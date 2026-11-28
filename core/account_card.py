@@ -765,9 +765,11 @@ def profile_html(model: dict) -> str:
         pct = (used / total * 100) if total else 0
         return (f'<div class="box"><div class="top"><div class="lb">{name}</div>'
                 f'<div class="pct">{pct:.0f}%</div></div>'
-                f'<div class="v">{used}<s> 已用 / {total}</s></div>'
-                f'<div class="track"><div class="fill" style="width:{max(2, min(100, pct)):.0f}%"></div></div>'
-                f'<div class="sub2">现存 {now}</div></div>')
+                f'<div class="duo">'
+                f'<div class="u"><b>{used}</b><i>已用</i></div>'
+                f'<div class="r"><b>{now}</b><i>剩余</i></div>'
+                f'</div>'
+                f'<div class="sub2">共 {total}</div></div>')
 
     res_html = "".join(res_box(k, v) for k, v in res_pct.items())
 
