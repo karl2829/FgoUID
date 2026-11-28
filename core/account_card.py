@@ -412,6 +412,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
             gcls = "beast"
         grand.append({
             "cls": gcls,
+            "np": int(r.get("treasureDeviceLv") or 0),
             "icon": f"cls_{CLASS_ICON_KEY.get(gcls, 'saber')}.png",
             "icon_url": CLASS_ICON.format(CLASS_ICON_KEY.get(gcls, "saber")),
             "name": meta.get("name", ""),
@@ -787,13 +788,15 @@ def profile_html(model: dict) -> str:
     class_rows = "".join(cls_row(c) for c in (model.get("class_cnt") or []))
 
     def gslot(g: dict) -> str:
+        np_ = int(g.get("np") or 0)
         ce_icons = "".join(
             f'<div class="c"><img src="../assets/{c["face"]}"><div class="cn">{esc(c["name"][:7])}</div></div>'
             for c in (g.get("ces") or [])[:3])
+        np_html = f'<div class="np">宝具{np_}</div>' if np_ else ""
         return (f'<div class="gslot"><div class="pic"><img src="../assets/{g["face"]}">'
-                f'<div class="cic"><img src="../assets/{g["icon"]}"></div></div>'
-                f'<div class="tx"><div class="cl">{esc(CLASS_CN.get(g["cls"], g["cls"]))} · Lv.{g["lv"]}</div>'
-                f'<div class="nm">{esc(g["name"][:10])}</div>'
+                f'<div class="cic"><img src="../assets/{g["icon"]}"></div>{np_html}'
+                f'<div class="lvbar">Lv.{g["lv"]}</div></div>'
+                f'<div class="tx"><div class="nm">{esc(g["name"][:10])}</div>'
                 f'<div class="ces">{ce_icons}</div></div></div>')
 
     grand = "".join(gslot(g) for g in (model.get("grand") or []))
