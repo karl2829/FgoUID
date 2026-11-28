@@ -86,7 +86,7 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 
 /* 冠位助战 */
 .grand{margin:8px var(--pad-x) 0;display:flex;flex-wrap:wrap;gap:8px}
-.gslot{width:115px;height:206px;border-radius:12px;overflow:hidden;
+.gslot{width:115px;height:232px;border-radius:12px;overflow:hidden;
   background:linear-gradient(180deg,#1B2A45,#16223A);box-shadow:inset 0 0 0 1px rgba(201,162,39,.32)}
 .gslot .pic{position:relative;width:115px;height:110px;overflow:hidden;background:var(--slot)}
 .gslot .pic>img{display:block;width:115px;height:110px}
@@ -96,11 +96,11 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .gslot .tx{padding:6px 7px 6px}
 .gslot .cl{font-size:10px;color:#93A2B6}
 .gslot .nm{font-size:11px;color:#FFFFFF;margin-top:2px;line-height:1.25}
-.gslot .ces{display:flex;gap:4px;margin-top:5px}
-.gslot .ces .c{width:26px;height:26px;border-radius:5px;overflow:hidden;
+.gslot .ces{margin-top:5px}
+.gslot .ces .c{display:flex;align-items:center;gap:5px;margin-top:3px}
+.gslot .ces .c img{display:block;width:22px;height:22px;border-radius:4px;flex:0 0 22px;
   box-shadow:inset 0 0 0 1px rgba(201,162,39,.4)}
-.gslot .ces .c img{display:block;width:26px;height:26px}
-.gslot .ce0{font-size:9px;color:#C9A227;margin-top:4px;line-height:1.3}
+.gslot .ces .cn{font-size:9px;color:#C9A227;line-height:1.25}
 
 /* 通关一览 */
 .quests{margin:8px var(--pad-x) 0;display:flex;flex-direction:column;gap:6px}
@@ -122,13 +122,12 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
     <div class="eyebrow">M A S T E R&nbsp;／&nbsp;<b>P R O F I L E</b></div>
     <div class="name">御主档案</div>
   </div>
-  <div class="lvbadge">Lv.{{LV}}</div>
 </div>
 
 <div class="who">
   <div class="pic"><img src="{{PUSH_FACE}}"></div>
   <div class="info">
-    <div class="line1"><span class="nick">{{NAME}}</span></div>
+    <div class="line1"><span class="nick">{{NAME}}</span><span class="lv">Lv.{{LV}}</span></div>
     <div class="line2">UID {{FRIEND}}　·　启程 {{START}}　·　累计登录 {{LOGIN}} 天</div>
   </div>
   <div class="fav">
@@ -148,8 +147,8 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
     <div class="sub">好友上限 {{FRIEND_HEAD}}</div></div>
   <div class="box"><div class="lb">果实</div><div class="v">{{APPLE_GOLD}}<s>金</s></div>
     <div class="sub">银 {{APPLE_SILVER}} · 赤铜 {{APPLE_RED}} · 青铜 {{APPLE_BRONZE}}</div></div>
-  <div class="box"><div class="lb">稀有棱镜</div><div class="v">{{PRISM}}</div>
-    <div class="sub">稀有魔力棱镜</div></div>
+  <div class="box"><div class="lb">棱镜</div><div class="v">{{PRISM}}<s>稀有</s></div>
+    <div class="sub">魔力 {{PRISM_MANA}} · 纯净 {{PRISM_PURE}}</div></div>
 </div>
 <div class="res2">{{RES_PCT}}</div>
 

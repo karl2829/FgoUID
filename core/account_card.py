@@ -104,6 +104,10 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         ce = by_id("SELECT id, name, rarity FROM craft_essences WHERE region='CN'")
         gtype = by_id("SELECT id, name, gacha_type, started_at, ended_at FROM gacha_names")
         try:
+            ce_names = {int(r[0]): str(r[1] or "") for r in con.execute("SELECT id, name FROM ce_names")}
+        except sqlite3.Error:
+            ce_names = {}
+        try:
             newyear_pools = [(r[0] or "", r[1] or "[]", int(r[2] or 0)) for r in con.execute(
                 "SELECT name, featured, started_at FROM gacha_names"
                 " WHERE name LIKE '新年%' ORDER BY started_at ASC")]
@@ -331,6 +335,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
     extra = {
         "呼符": items.get(4001, 0),
         "稀有魔力棱镜": items.get(18, 0),
+        "魔力棱镜": items.get(3, 0),
+        "纯净棱镜": items.get(46, 0),
     }
     # 无记名灵基：同一五星第 6 个起每个 +1
     us_from_dup = 0
@@ -393,9 +399,10 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
             e = r.get(k)
             if isinstance(e, dict):
                 cid = int(e.get("svtId") or 0)
-                nm = str((ce.get(cid) or {}).get("name") or "")
-                if nm:
-                    ces.append({"name": nm, "face": f"ce_{cid}.png", "face_url": CE_FACE.format(cid)})
+                if not cid:
+                    continue
+                nm = str((ce.get(cid) or {}).get("name") or ce_names.get(cid) or "")
+                ces.append({"name": nm, "face": f"ce_{cid}.png", "face_url": CE_FACE.format(cid)})
         gcls = str(meta.get("servant_class") or "")
         if gcls.lower().startswith("beast") or gcls.startswith("Beast"):
             gcls = "beast"
@@ -774,16 +781,13 @@ def profile_html(model: dict) -> str:
 
     def gslot(g: dict) -> str:
         ce_icons = "".join(
-            f'<div class="c"><img src="../assets/{c["face"]}"></div>'
+            f'<div class="c"><img src="../assets/{c["face"]}"><div class="cn">{esc(c["name"][:7])}</div></div>'
             for c in (g.get("ces") or [])[:3])
-        first = (g.get("ces") or [{}])[0].get("name", "") if g.get("ces") else ""
         return (f'<div class="gslot"><div class="pic"><img src="../assets/{g["face"]}">'
                 f'<div class="cic"><img src="../assets/{g["icon"]}"></div></div>'
                 f'<div class="tx"><div class="cl">{esc(CLASS_CN.get(g["cls"], g["cls"]))} · Lv.{g["lv"]}</div>'
                 f'<div class="nm">{esc(g["name"][:10])}</div>'
-                f'<div class="ces">{ce_icons}</div>'
-                + (f'<div class="ce0">{esc(first[:8])}</div>' if first else '')
-                + '</div></div>')
+                f'<div class="ces">{ce_icons}</div></div></div>')
 
     grand = "".join(gslot(g) for g in (model.get("grand") or []))
 
@@ -810,6 +814,8 @@ def profile_html(model: dict) -> str:
         "FRIEND_HEAD": str(base.get("friend_head", 0)),
         "TICKET": str(extra.get("呼符", 0)),
         "PRISM": str(extra.get("稀有魔力棱镜", 0)),
+        "PRISM_MANA": str(extra.get("魔力棱镜", 0)),
+        "PRISM_PURE": str(extra.get("纯净棱镜", 0)),
         "APPLE_GOLD": str(apples.get("金", 0)),
         "APPLE_SILVER": str(apples.get("银", 0)),
         "APPLE_RED": str(apples.get("赤铜", 0)),
