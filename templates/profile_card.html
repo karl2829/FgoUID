@@ -21,10 +21,12 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .top-gloss{position:absolute;left:0;right:0;top:0;height:1.5px;
   background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55) 20%,rgba(255,255,255,.14) 48%,rgba(255,255,255,0) 74%)}
 
-.head{padding:22px var(--pad-x) 0}
+.head{display:flex;align-items:flex-end;justify-content:space-between;padding:22px var(--pad-x) 0}
 .head .eyebrow{font-size:12px;color:#AFBCCE;letter-spacing:.22em}
 .head .eyebrow b{color:var(--gold-mid);font-weight:400}
 .head .name{font-size:34px;color:var(--gold-hi);letter-spacing:.14em;margin-top:6px}
+.head .lvbadge{font-size:15px;color:var(--gold-hi);padding:5px 12px;border-radius:8px;
+  box-shadow:inset 0 0 0 1px rgba(201,162,39,.55);background:rgba(201,162,39,.10);margin-bottom:6px}
 
 .sec-h{display:flex;align-items:center;gap:14px;margin:16px var(--pad-x) 0}
 .sec-h .bar{width:5px;height:20px;border-radius:2px;background:linear-gradient(180deg,#F8EDCB,#C9A227 52%,#8A6E1A)}
@@ -32,60 +34,73 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .sec-h .line{flex:1;height:1px;background:linear-gradient(90deg,rgba(201,162,39,.6),rgba(201,162,39,0))}
 .sec-h .n{font-size:12.5px;color:#C3CFDF;letter-spacing:.1em}
 
-/* 御主 */
-.who{margin:8px var(--pad-x) 0;display:flex;align-items:center;gap:18px;padding:14px 18px;border-radius:14px;
+/* 御主：与召唤记录卡同款 */
+.who{margin:8px var(--pad-x) 0;display:flex;align-items:center;gap:20px;padding:16px 20px;border-radius:16px;
   background:linear-gradient(180deg,#1E2F4D,#182742);box-shadow:inset 0 0 0 1px rgba(201,162,39,.28)}
-.who .pic{width:84px;height:84px;border-radius:12px;overflow:hidden;flex:0 0 84px;background:var(--slot);
-  box-shadow:0 0 0 2px rgba(11,18,32,.72), 0 0 0 3px rgba(201,162,39,.62)}
-.who .pic img{display:block;width:84px;height:84px}
+.who .pic{width:96px;height:96px;border-radius:14px;overflow:hidden;flex:0 0 96px;background:var(--slot);
+  box-shadow:0 0 0 2px rgba(11,18,32,.72), 0 0 0 3.5px rgba(201,162,39,.62)}
+.who .pic img{display:block;width:96px;height:96px}
 .who .info{flex:1 1 auto;min-width:0}
-.who .line1{display:flex;align-items:baseline;gap:12px}
+.who .line1{display:flex;align-items:baseline;gap:14px}
 .who .nick{font-size:{{NAME_SIZE}}px;color:var(--gold-hi);white-space:nowrap;line-height:1.15}
-.who .lv{font-size:16px;color:#C6D2E2}
-.who .line2{font-size:13px;color:#C9D5E5;margin-top:7px}
-.who .fav{flex:0 0 auto;text-align:right;padding-left:16px;border-left:1px solid rgba(255,255,255,.10)}
-.who .fav .lb{font-size:11px;color:#93A2B6;letter-spacing:.14em}
-.who .fav .nm{font-size:16px;color:var(--gold);margin-top:5px}
+.who .lv{font-size:17px;color:#C6D2E2}
+.who .line2{font-size:13.5px;color:#C9D5E5;margin-top:8px}
+.who .fav{flex:0 0 auto;text-align:right;padding-left:18px;border-left:1px solid rgba(255,255,255,.10)}
+.who .fav .lb{font-size:11.5px;color:#93A2B6;letter-spacing:.16em}
+.who .fav .nm{font-size:18px;color:var(--gold);margin-top:6px}
 
-/* 资源：主资源一行 */
-.res{display:flex;gap:9px;margin:8px var(--pad-x) 0}
+/* 资源主行 */
+.res{display:flex;gap:8px;margin:8px var(--pad-x) 0}
 .res .box{flex:1 1 0;min-width:0;padding:11px 13px;border-radius:12px;
   background:linear-gradient(180deg,#1B2A45,#16223A);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
-.res .box .lb{font-size:11.5px;color:#A9B8CC;letter-spacing:.08em}
-.res .box .v{font-size:23px;color:var(--num);margin-top:6px;line-height:1.05;white-space:nowrap}
-.res .box .v s{font-size:12px;color:#A9B8CC;text-decoration:none;margin-left:3px}
-.res .box .sub{font-size:10.5px;color:#8E9CB0;margin-top:5px}
+.res .lb{font-size:11.5px;color:#A9B8CC;letter-spacing:.06em}
+.res .v{font-size:23px;color:var(--num);margin-top:6px;line-height:1.05;white-space:nowrap}
+.res .v s{font-size:12px;color:#A9B8CC;text-decoration:none;margin-left:3px}
+.res .sub{font-size:10.5px;color:#8E9CB0;margin-top:5px}
 
-/* 限定资源：现存/总量 + 百分比 */
-.res2{display:flex;gap:9px;margin:9px var(--pad-x) 0}
+/* 限定资源：分段条 */
+.res2{display:flex;gap:8px;margin:9px var(--pad-x) 0}
 .res2 .box{flex:1 1 0;min-width:0;padding:11px 13px;border-radius:12px;
-  background:linear-gradient(180deg,#1B2A45,#16223A);box-shadow:inset 0 0 0 1px rgba(201,162,39,.24)}
-.res2 .lb{font-size:11.5px;color:#A9B8CC;letter-spacing:.06em}
-.res2 .v{font-size:20px;color:var(--num);margin-top:6px;white-space:nowrap}
-.res2 .v s{font-size:12px;color:#8E9CB0;text-decoration:none}
-.res2 .track{height:5px;border-radius:3px;background:rgba(0,0,0,.35);margin-top:7px}
-.res2 .fill{height:5px;border-radius:3px;background:linear-gradient(90deg,#8A6E1A,#C9A227,#F8EDCB)}
-.res2 .pct{font-size:11px;color:#B9C7DA;margin-top:5px}
+  background:linear-gradient(180deg,#1B2A45,#16223A);box-shadow:inset 0 0 0 1px rgba(201,162,39,.26)}
+.res2 .top{display:flex;align-items:baseline;gap:6px}
+.res2 .lb{font-size:11.5px;color:#A9B8CC;flex:1 1 auto}
+.res2 .pct{font-size:12px;color:var(--gold)}
+.res2 .v{font-size:22px;color:var(--num);margin-top:5px;white-space:nowrap}
+.res2 .v s{font-size:11.5px;color:#8E9CB0;text-decoration:none}
+.res2 .segs{display:flex;gap:4px;margin-top:8px}
+.res2 .seg{flex:1 1 0;height:9px;border-radius:2px;background:rgba(255,255,255,.10)}
+.res2 .seg.on{background:linear-gradient(180deg,#F8EDCB,#C9A227)}
+.res2 .sub2{font-size:10.5px;color:#8E9CB0;margin-top:6px}
+.res2 .pct{font-size:11px;color:var(--gold);white-space:nowrap}
 
-/* 图鉴：职阶两列 */
-.vgrid{margin:8px var(--pad-x) 0;display:flex;flex-wrap:wrap;gap:7px 10px}
-.vrow{width:478px;display:flex;align-items:center;gap:9px}
-.vrow .cls{flex:0 0 62px;font-size:12px;color:#B9C7DA}
-.vrow .track{flex:1 1 auto;height:12px;border-radius:6px;background:rgba(0,0,0,.3);
+/* 图鉴：带职阶图标 */
+.vgrid{margin:8px var(--pad-x) 0;display:flex;flex-wrap:wrap;gap:7px 9px}
+.vrow{width:478px;display:flex;align-items:center;gap:8px}
+.vrow .ic{width:22px;height:22px;flex:0 0 22px}
+.vrow .ic img{display:block;width:22px;height:22px}
+.vrow .cls{flex:0 0 54px;font-size:12px;color:#B9C7DA}
+.vrow .track{flex:1 1 auto;height:11px;border-radius:6px;background:rgba(0,0,0,.3);
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
-.vrow .fill{height:12px;border-radius:6px;background:linear-gradient(90deg,#8A6E1A,#C9A227 60%,#F8EDCB)}
-.vrow .n{flex:0 0 84px;text-align:right;font-size:12px;color:var(--gold-hi)}
+.vrow .fill{height:11px;border-radius:6px;background:linear-gradient(90deg,#8A6E1A,#C9A227 60%,#F8EDCB)}
+.vrow .n{flex:0 0 78px;text-align:right;font-size:12px;color:var(--gold-hi)}
 
 /* 冠位助战 */
 .grand{margin:8px var(--pad-x) 0;display:flex;flex-wrap:wrap;gap:8px}
-.gslot{width:115px;height:186px;border-radius:11px;overflow:hidden;background:linear-gradient(180deg,#1B2A45,#16223A);
-  box-shadow:inset 0 0 0 1px rgba(201,162,39,.32)}
-.gslot .pic{width:115px;height:115px;overflow:hidden;background:var(--slot)}
-.gslot .pic img{display:block;width:115px;height:115px}
-.gslot .tx{padding:6px 7px 7px}
+.gslot{width:115px;height:206px;border-radius:12px;overflow:hidden;
+  background:linear-gradient(180deg,#1B2A45,#16223A);box-shadow:inset 0 0 0 1px rgba(201,162,39,.32)}
+.gslot .pic{position:relative;width:115px;height:110px;overflow:hidden;background:var(--slot)}
+.gslot .pic>img{display:block;width:115px;height:110px}
+.gslot .cic{position:absolute;left:5px;top:5px;width:24px;height:24px;border-radius:50%;
+  background:rgba(8,13,21,.72);box-shadow:inset 0 0 0 1px rgba(201,162,39,.6)}
+.gslot .cic img{display:block;width:24px;height:24px}
+.gslot .tx{padding:6px 7px 6px}
 .gslot .cl{font-size:10px;color:#93A2B6}
 .gslot .nm{font-size:11px;color:#FFFFFF;margin-top:2px;line-height:1.25}
-.gslot .ce{font-size:9px;color:#C9A227;margin-top:2px;line-height:1.3;word-wrap:none}
+.gslot .ces{display:flex;gap:4px;margin-top:5px}
+.gslot .ces .c{width:26px;height:26px;border-radius:5px;overflow:hidden;
+  box-shadow:inset 0 0 0 1px rgba(201,162,39,.4)}
+.gslot .ces .c img{display:block;width:26px;height:26px}
+.gslot .ce0{font-size:9px;color:#C9A227;margin-top:4px;line-height:1.3}
 
 /* 通关一览 */
 .quests{margin:8px var(--pad-x) 0;display:flex;flex-direction:column;gap:6px}
@@ -94,7 +109,7 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .q .rk{flex:0 0 22px;font-size:13px;color:var(--gold-mid)}
 .q .nm{flex:1 1 auto;min-width:0;font-size:13px;color:#FFFFFF;white-space:nowrap}
 .q .war{flex:0 0 auto;font-size:11px;color:#8E9CB0}
-.q .n{flex:0 0 88px;text-align:right;font-size:14px;color:var(--num)}
+.q .n{flex:0 0 86px;text-align:right;font-size:14px;color:var(--num)}
 
 .foot{display:flex;justify-content:center;margin-top:18px}
 .foot .l1{font-size:12.5px;color:#6C7A90}
@@ -103,16 +118,17 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 <div class="top-gloss"></div>
 
 <div class="head">
-  <div class="eyebrow">M A S T E R&nbsp;／&nbsp;<b>P R O F I L E</b></div>
-  <div class="name">御主档案</div>
+  <div>
+    <div class="eyebrow">M A S T E R&nbsp;／&nbsp;<b>P R O F I L E</b></div>
+    <div class="name">御主档案</div>
+  </div>
+  <div class="lvbadge">Lv.{{LV}}</div>
 </div>
 
-<div class="sec-h"><div class="bar"></div><div class="t">御主</div>
-  <div class="line"></div><div class="n">MASTER</div></div>
 <div class="who">
   <div class="pic"><img src="{{PUSH_FACE}}"></div>
   <div class="info">
-    <div class="line1"><span class="nick">{{NAME}}</span><span class="lv">Lv.{{LV}}</span></div>
+    <div class="line1"><span class="nick">{{NAME}}</span></div>
     <div class="line2">UID {{FRIEND}}　·　启程 {{START}}　·　累计登录 {{LOGIN}} 天</div>
   </div>
   <div class="fav">
@@ -124,17 +140,15 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 <div class="sec-h"><div class="bar"></div><div class="t">资源</div>
   <div class="line"></div><div class="n">RESOURCES</div></div>
 <div class="res">
-  <div class="box"><div class="lb">圣晶石</div><div class="v">{{STONE}}<s>颗</s></div>
+  <div class="box"><div class="lb">圣晶石</div><div class="v">{{STONE}}</div>
     <div class="sub">免费 {{FREE_STONE}} · 有偿 {{CHARGE_STONE}}</div></div>
-  <div class="box"><div class="lb">QP</div><div class="v">{{QP}}</div>
-    <div class="sub">好友上限 {{FRIEND_HEAD}}</div></div>
-  <div class="box"><div class="lb">AP</div><div class="v">{{AP}}<s>/149</s></div>
-    <div class="sub">行动力</div></div>
   <div class="box"><div class="lb">呼符</div><div class="v">{{TICKET}}<s>张</s></div>
     <div class="sub">召唤券</div></div>
+  <div class="box"><div class="lb">QP</div><div class="v">{{QP}}</div>
+    <div class="sub">好友上限 {{FRIEND_HEAD}}</div></div>
   <div class="box"><div class="lb">果实</div><div class="v">{{APPLE_GOLD}}<s>金</s></div>
     <div class="sub">银 {{APPLE_SILVER}} · 赤铜 {{APPLE_RED}} · 青铜 {{APPLE_BRONZE}}</div></div>
-  <div class="box"><div class="lb">稀有棱镜</div><div class="v">{{PRISM}}<s>个</s></div>
+  <div class="box"><div class="lb">稀有棱镜</div><div class="v">{{PRISM}}</div>
     <div class="sub">稀有魔力棱镜</div></div>
 </div>
 <div class="res2">{{RES_PCT}}</div>

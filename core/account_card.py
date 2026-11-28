@@ -32,6 +32,16 @@ CLASS_CN = {
     "moonCancer": "月之癌", "foreigner": "降临者", "pretender": "伪装者",
     "shielder": "盾兵", "beast": "兽", "grandCaster": "冠位魔术师",
 }
+CLASS_ICON = "https://cdn.jsdelivr.net/gh/karl2829/fgo-images@main/fgo/classes/{}_gold.png"
+CLASS_ICON_KEY = {
+    "saber": "saber", "archer": "archer", "lancer": "lancer", "rider": "rider",
+    "caster": "caster", "assassin": "assassin", "berserker": "berserker",
+    "ruler": "ruler", "avenger": "avenger", "alterEgo": "alterego",
+    "moonCancer": "mooncancer", "foreigner": "foreigner", "pretender": "pretender",
+    "beast": "beast",
+}
+CE_FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+
 CLASS_ORDER = {"saber": 1, "archer": 2, "lancer": 3, "rider": 4, "caster": 5,
                "assassin": 6, "berserker": 7, "ruler": 8, "avenger": 9,
                "alterEgo": 10, "moonCancer": 11, "foreigner": 12, "pretender": 13}
@@ -382,11 +392,17 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         for k in ("equipTarget1", "equipTarget2", "equipTarget3"):
             e = r.get(k)
             if isinstance(e, dict):
-                nm = str((ce.get(int(e.get("svtId") or 0)) or {}).get("name") or "")
+                cid = int(e.get("svtId") or 0)
+                nm = str((ce.get(cid) or {}).get("name") or "")
                 if nm:
-                    ces.append(nm)
+                    ces.append({"name": nm, "face": f"ce_{cid}.png", "face_url": CE_FACE.format(cid)})
+        gcls = str(meta.get("servant_class") or "")
+        if gcls.lower().startswith("beast") or gcls.startswith("Beast"):
+            gcls = "beast"
         grand.append({
-            "cls": str(meta.get("servant_class") or ""),
+            "cls": gcls,
+            "icon": f"cls_{CLASS_ICON_KEY.get(gcls, 'saber')}.png",
+            "icon_url": CLASS_ICON.format(CLASS_ICON_KEY.get(gcls, "saber")),
             "name": meta.get("name", ""),
             "lv": int(r.get("lv") or 0),
             "face": f"face_{sid}.png", "face_url": FACE.format(sid),
@@ -601,6 +617,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         "quest_top": quest_top,
         "base": base,
         "class_cnt": [{"cls": k, "name": CLASS_CN.get(k, k), "n": v,
+                       "icon": f"cls_{CLASS_ICON_KEY.get(k, 'saber')}.png",
+                       "icon_url": CLASS_ICON.format(CLASS_ICON_KEY.get(k, "saber")),
                        "total": int(class_total.get(k) or v),
                        "pct": round(v / max(int(class_total.get(k) or v), 1) * 100)}
                       for k, v in sorted(class_cnt.items(), key=lambda kv: -kv[1])],
@@ -730,34 +748,41 @@ def profile_html(model: dict) -> str:
     apples = model.get("apples") or {}
     extra = model.get("extra") or {}
 
-    def pct_box(name: str, d: dict) -> str:
+    def res_box(name: str, d: dict) -> str:
+        """资源看「已用」：与图鉴的「已有」形成对照。"""
         now, total = int(d.get("now", 0)), int(d.get("total", 0))
-        if d.get("simple") or not total:
-            return (f'<div class="box"><div class="lb">{name}</div>'
-                    f'<div class="v">{now}<s>个</s></div>'
-                    f'<div class="sub">当前持有</div></div>')
-        pct = (now / total * 100) if total else 0
-        return (f'<div class="box"><div class="lb">{name}</div>'
-                f'<div class="v">{now}<s>/ {total}</s></div>'
-                f'<div class="track"><div class="fill" style="width:{max(2, min(100, pct)):.0f}%"></div></div>'
-                f'<div class="pct">{pct:.0f}%　{esc(d.get("note", ""))}</div></div>')
+        used = max(total - now, 0)
+        pct = (used / total * 100) if total else 0
+        segs = "".join('<div class="seg on"></div>' if i < round(pct / 10) else '<div class="seg"></div>'
+                       for i in range(10))
+        return (f'<div class="box"><div class="top"><div class="lb">{name}</div>'
+                f'<div class="pct">已用 {pct:.0f}%</div></div>'
+                f'<div class="v">{used}<s> / {total}</s></div>'
+                f'<div class="segs">{segs}</div>'
+                f'<div class="sub2">现存 {now}</div></div>')
 
-    res_html = "".join(pct_box(k, v) for k, v in res_pct.items())
+    res_html = "".join(res_box(k, v) for k, v in res_pct.items())
 
     def cls_row(c: dict) -> str:
         pct = int(c.get("pct") or 0)
-        return (f'<div class="vrow"><div class="cls">{esc(c["name"])}</div>'
+        return (f'<div class="vrow"><div class="ic"><img src="../assets/{c["icon"]}"></div>'
+                f'<div class="cls">{esc(c["name"])}</div>'
                 f'<div class="track"><div class="fill" style="width:{max(3, min(100, pct)):.0f}%"></div></div>'
                 f'<div class="n">{c["n"]} / {c["total"]}</div></div>')
 
     class_rows = "".join(cls_row(c) for c in (model.get("class_cnt") or []))
 
     def gslot(g: dict) -> str:
-        ces = " · ".join((g.get("ces") or [])[:2])[:16]
-        return (f'<div class="gslot"><div class="pic"><img src="../assets/{g["face"]}"></div>'
+        ce_icons = "".join(
+            f'<div class="c"><img src="../assets/{c["face"]}"></div>'
+            for c in (g.get("ces") or [])[:3])
+        first = (g.get("ces") or [{}])[0].get("name", "") if g.get("ces") else ""
+        return (f'<div class="gslot"><div class="pic"><img src="../assets/{g["face"]}">'
+                f'<div class="cic"><img src="../assets/{g["icon"]}"></div></div>'
                 f'<div class="tx"><div class="cl">{esc(CLASS_CN.get(g["cls"], g["cls"]))} · Lv.{g["lv"]}</div>'
                 f'<div class="nm">{esc(g["name"][:10])}</div>'
-                + (f'<div class="ce">{esc(ces)}</div>' if ces else '')
+                f'<div class="ces">{ce_icons}</div>'
+                + (f'<div class="ce0">{esc(first[:8])}</div>' if first else '')
                 + '</div></div>')
 
     grand = "".join(gslot(g) for g in (model.get("grand") or []))
@@ -783,7 +808,6 @@ def profile_html(model: dict) -> str:
         "CHARGE_STONE": str(base.get("charge_stone", 0)),
         "QP": f"{base.get('qp', 0) / 100000000:.2f}<s>亿</s>",
         "FRIEND_HEAD": str(base.get("friend_head", 0)),
-        "AP": str(base.get("act", 0)),
         "TICKET": str(extra.get("呼符", 0)),
         "PRISM": str(extra.get("稀有魔力棱镜", 0)),
         "APPLE_GOLD": str(apples.get("金", 0)),
@@ -821,6 +845,13 @@ async def get_profile_png(model: dict, quality: str = "std") -> bytes | None:
         mapping[model["push"]["face"]] = model["push"]["face_url"]
     for d2 in (model.get("deck") or []) + (model.get("grand") or []):
         mapping[d2["face"]] = d2["face_url"]
+        if d2.get("icon"):
+            mapping[d2["icon"]] = d2.get("icon_url") or ""
+        for c in (d2.get("ces") or []):
+            if isinstance(c, dict) and c.get("face"):
+                mapping[c["face"]] = c.get("face_url") or ""
+    for c in (model.get("class_cnt") or []):
+        mapping[c["icon"]] = c.get("icon_url") or ""
     images = await asyncio.to_thread(card_fetch.remote_images, mapping, 8)
     png = await render.render_png(html, PROFILE_TEMPLATE.parent, quality=quality,
                                   extra_images=images, bleed=28, margin=8)
