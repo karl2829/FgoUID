@@ -42,6 +42,7 @@ CLASS_ICON_KEY = {
 }
 CE_FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
 ITEM_ICON = "https://static.atlasacademy.io/CN/Items/{}.png"
+RES_ICON = {"圣杯": 7999, "传承结晶": 6999, "迦勒底梦火": 1000, "无记名灵基": 17}
 
 CLASS_ORDER = {"saber": 1, "archer": 2, "lancer": 3, "rider": 4, "caster": 5,
                "assassin": 6, "berserker": 7, "ruler": 8, "avenger": 9,
@@ -763,7 +764,10 @@ def profile_html(model: dict) -> str:
         now, total = int(d.get("now", 0)), int(d.get("total", 0))
         used = max(total - now, 0)
         pct = (used / total * 100) if total else 0
-        return (f'<div class="box"><div class="top"><div class="lb">{name}</div>'
+        icon_id = RES_ICON.get(name)
+        icon_html = f'<img src="../assets/item_{icon_id}.png">' if icon_id else ''
+        return (f'<div class="box"><div class="top">'
+                f'<div class="lb">{icon_html}{name}</div>'
                 f'<div class="pct">{pct:.0f}%</div></div>'
                 f'<div class="duo">'
                 f'<div class="u"><b>{used}</b><i>已用</i></div>'
@@ -861,7 +865,7 @@ async def get_profile_png(model: dict, quality: str = "std") -> bytes | None:
                 mapping[c["face"]] = c.get("face_url") or ""
     for c in (model.get("class_cnt") or []):
         mapping[c["icon"]] = c.get("icon_url") or ""
-    for iid in (1, 3, 18, 46, 100, 4001):
+    for iid in (5, 6, 7, 18, 46, 100, 4001, 7999, 6999, 1000, 17):
         mapping[f"item_{iid}.png"] = ITEM_ICON.format(iid)
     images = await asyncio.to_thread(card_fetch.remote_images, mapping, 8)
     png = await render.render_png(html, PROFILE_TEMPLATE.parent, quality=quality,
