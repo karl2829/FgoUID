@@ -77,7 +77,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
             return {int(r["id"]): dict(r) for r in con.execute(sql)}
 
         # 只取国服行（同 id 有 CN/JP 两份）
-        svt = by_id("SELECT id, name, rarity, servant_class, cost, gacha FROM servants WHERE region='CN'")
+        svt = by_id("SELECT id, name, rarity, servant_class, cost, gacha, max_level"
+                    " FROM servants WHERE region='CN'")
         cno = {}
         try:
             import zlib
@@ -287,6 +288,115 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         "friend_head": int(ug.get("friendKeepBase") or 0),
         "svt_head": int(ug.get("svtKeepBase") or 0),
     }
+    # ===== 限定资源：现存 / 总量（总量 = 现存 + 已消耗，能推的才推）=====
+    grail_used = 0
+    crystal_used = 0
+    dream_used = 0
+    for r in coll:
+        try:
+            sid = int(r["svtId"])
+        except (TypeError, ValueError):
+            continue
+        meta = svt.get(sid) or {}
+        try:
+            base_lv = int(meta.get("max_level") or 0)
+            cur_lv = int(r.get("maxLv") or 0)
+            if base_lv and cur_lv > base_lv:
+                grail_used += (cur_lv - base_lv) // 5
+        except (TypeError, ValueError):
+            pass
+        dream_used += int(r.get("friendshipExceedCount") or 0)
+    for r in (rep.get("userSvt") or []):
+        for k in ("skillLv1", "skillLv2", "skillLv3"):
+            try:
+                if int(r.get(k) or 0) >= 10:
+                    crystal_used += 1
+            except (TypeError, ValueError):
+                pass
+
+    def _stock(iid: int, used: int) -> dict:
+        now = items.get(iid, 0)
+        return {"now": now, "total": now + max(used, 0)}
+
+    extra = {
+        "呼符": items.get(4001, 0),
+        "稀有魔力棱镜": items.get(18, 0),
+    }
+    res_pct = {
+        "圣杯": _stock(7999, grail_used),
+        "传承结晶": _stock(6999, crystal_used),
+        "迦勒底梦火": _stock(1000, dream_used),
+        "无记名灵基": {"now": items.get(17, 0), "total": items.get(17, 0)},
+    }
+    apples = {
+        "金": items.get(100, 0), "银": items.get(101, 0),
+        "赤铜": items.get(102, 0), "青铜": items.get(104, 0),
+    }
+
+    # ===== 图鉴：各职阶 持有 / 各职阶可获得五星总数 =====
+    class_total = Counter()
+    for sid, meta in svt.items():
+        if int(meta.get("rarity") or 0) == 5 and meta.get("gacha") != "enemyCollectionDetail":
+            cls = str(meta.get("servant_class") or "other")
+            if cls.lower().startswith("beast") or cls.startswith("Beast"):
+                cls = "beast"
+            class_total[cls] += 1
+
+    # ===== 冠位助战 =====
+    grand = []
+    for r in (rep.get("userSvtGrand") or []):
+        try:
+            sid = int(r["svtId"])
+        except (TypeError, ValueError):
+            continue
+        meta = svt.get(sid) or {}
+        ces = []
+        for k in ("equipTarget1", "equipTarget2", "equipTarget3"):
+            e = r.get(k)
+            if isinstance(e, dict):
+                nm = str((ce.get(int(e.get("svtId") or 0)) or {}).get("name") or "")
+                if nm:
+                    ces.append(nm)
+        grand.append({
+            "cls": str(meta.get("servant_class") or ""),
+            "name": meta.get("name", ""),
+            "lv": int(r.get("lv") or 0),
+            "face": f"face_{sid}.png", "face_url": FACE.format(sid),
+            "ces": ces,
+        })
+    grand.sort(key=lambda d: CLASS_ORDER.get(d["cls"], 99))
+
+    # ===== 通关一览：刷取次数 TOP5 =====
+    quest_top = []
+    try:
+        cleared = sorted(
+            ((int(r.get("questId") or 0), int(r.get("clearNum") or 0))
+             for r in (rep.get("userQuest") or [])),
+            key=lambda x: -x[1])[:30]
+        names = {}
+        try:
+            import sqlite3 as _sq
+            with _sq.connect(f"file:{DB_PATH}?mode=ro", uri=True) as c2:
+                ids = [q for q, n in cleared if n >= 5]
+                if ids:
+                    marks = ",".join("?" * len(ids))
+                    names = {int(a): (b or "", c or "", d or "")
+                             for a, b, c, d in c2.execute(
+                                 f"SELECT id, name, type, war FROM quest_names WHERE id IN ({marks})", ids)}
+        except Exception:
+            names = {}
+        for qid, n in cleared:
+            if n < 5:
+                continue
+            nm, typ, war = names.get(qid, ("", "", ""))
+            if not nm:
+                continue
+            quest_top.append({"name": nm, "type": typ, "war": war.replace("\n", " "), "n": n})
+            if len(quest_top) >= 5:
+                break
+    except (TypeError, ValueError):
+        quest_top = []
+
     # 持有五星的职阶分布
     class_cnt = Counter()
     for sid in (int(r["svtId"]) for r in (rep.get("userSvt") or [])):
@@ -454,8 +564,16 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         "tier_desc": desc,
         "tier_color": tier_color,
         "res": res,
+        "res_pct": res_pct,
+        "apples": apples,
+        "extra": extra,
+        "class_total": dict(class_total),
+        "grand": grand,
+        "quest_top": quest_top,
         "base": base,
-        "class_cnt": [{"cls": k, "name": CLASS_CN.get(k, k), "n": v}
+        "class_cnt": [{"cls": k, "name": CLASS_CN.get(k, k), "n": v,
+                       "total": int(class_total.get(k) or v),
+                       "pct": round(v / max(int(class_total.get(k) or v), 1) * 100)}
                       for k, v in sorted(class_cnt.items(), key=lambda kv: -kv[1])],
         "deck": deck,
         "grid": grid,
@@ -576,23 +694,47 @@ PROFILE_TEMPLATE = TEMPLATE.parent / "profile_card.html"
 
 
 def profile_html(model: dict) -> str:
-    """御主档案卡：御主 / 资源 / 图鉴 / 主助战。"""
+    """御主档案卡：御主 / 资源 / 图鉴 / 冠位助战 / 通关一览。"""
     esc = _html.escape
     base = model.get("base") or {}
-    res = model.get("res") or {}
-    max_n = max((c["n"] for c in model.get("class_cnt") or []), default=1) or 1
-    bars = "".join(
-        f'<div class="bar"><div class="cls">{esc(c["name"])}</div>'
-        f'<div class="track"><div class="fill" style="width:{max(6, c["n"] / max_n * 100):.0f}%"></div></div>'
-        f'<div class="n">{c["n"]}</div></div>'
-        for c in (model.get("class_cnt") or []))
-    deck = "".join(
-        f'<div class="slot"><div class="pic"><img src="../assets/{d["face"]}"></div>'
-        f'<div class="tx"><div class="cl">{esc(CLASS_CN.get(d["cls"], d["cls"]))} · Lv.{d["lv"]}</div>'
-        f'<div class="nm">{esc(d["name"][:10])}</div>'
-        + (f'<div class="ce">{esc(d["ce"][:12])}</div>' if d.get("ce") else '')
-        + '</div></div>'
-        for d in (model.get("deck") or []))
+    res_pct = model.get("res_pct") or {}
+    apples = model.get("apples") or {}
+    extra = model.get("extra") or {}
+
+    def pct_box(name: str, d: dict) -> str:
+        now, total = int(d.get("now", 0)), int(d.get("total", 0))
+        pct = (now / total * 100) if total else 0
+        return (f'<div class="box"><div class="lb">{name}</div>'
+                f'<div class="v">{now}<s>/ {total}</s></div>'
+                f'<div class="track"><div class="fill" style="width:{max(2, min(100, pct)):.0f}%"></div></div>'
+                f'<div class="pct">{pct:.0f}%</div></div>')
+
+    res_html = "".join(pct_box(k, v) for k, v in res_pct.items())
+
+    def cls_row(c: dict) -> str:
+        pct = int(c.get("pct") or 0)
+        return (f'<div class="vrow"><div class="cls">{esc(c["name"])}</div>'
+                f'<div class="track"><div class="fill" style="width:{max(3, min(100, pct)):.0f}%"></div></div>'
+                f'<div class="n">{c["n"]} / {c["total"]}</div></div>')
+
+    class_rows = "".join(cls_row(c) for c in (model.get("class_cnt") or []))
+
+    def gslot(g: dict) -> str:
+        ces = " · ".join((g.get("ces") or [])[:2])[:16]
+        return (f'<div class="gslot"><div class="pic"><img src="../assets/{g["face"]}"></div>'
+                f'<div class="tx"><div class="cl">{esc(CLASS_CN.get(g["cls"], g["cls"]))} · Lv.{g["lv"]}</div>'
+                f'<div class="nm">{esc(g["name"][:10])}</div>'
+                + (f'<div class="ce">{esc(ces)}</div>' if ces else '')
+                + '</div></div>')
+
+    grand = "".join(gslot(g) for g in (model.get("grand") or []))
+
+    quests = "".join(
+        f'<div class="q"><div class="rk">{i}</div><div class="nm">{esc(q["name"][:22])}</div>'
+        f'<div class="war">{esc(q.get("war", "")[:16])}</div>'
+        f'<div class="n">{q["n"]:,} 次</div></div>'
+        for i, q in enumerate(model.get("quest_top") or [], 1))
+
     html = PROFILE_TEMPLATE.read_text(encoding="utf-8")
     for key, val in {
         "NAME": _nick_html(model.get("name", "")),
@@ -607,15 +749,20 @@ def profile_html(model: dict) -> str:
         "FREE_STONE": str(base.get("free_stone", 0)),
         "CHARGE_STONE": str(base.get("charge_stone", 0)),
         "QP": f"{base.get('qp', 0) / 100000000:.2f}<s>亿</s>",
-        "BOND_QP": f"{base.get('friend_head', 0)}",
         "FRIEND_HEAD": str(base.get("friend_head", 0)),
         "AP": str(base.get("act", 0)),
-        "R1": str(res.get("圣杯", 0)), "R2": str(res.get("梦火", 0)),
-        "R3": str(res.get("传承结晶", 0)), "R4": str(res.get("无记名灵基", 0)),
+        "TICKET": str(extra.get("呼符", 0)),
+        "PRISM": str(extra.get("稀有魔力棱镜", 0)),
+        "APPLE_GOLD": str(apples.get("金", 0)),
+        "APPLE_SILVER": str(apples.get("银", 0)),
+        "APPLE_RED": str(apples.get("赤铜", 0)),
+        "APPLE_BRONZE": str(apples.get("青铜", 0)),
+        "RES_PCT": res_html or '<div class="box"><div class="lb">暂无</div></div>',
         "FIVE": str(model.get("five_owned", 0)),
         "FIVE_ALL": str(model.get("five", 0)),
-        "BARS": bars or '<div class="hint">暂无数据</div>',
-        "DECK": deck or '<div class="hint">暂无助战数据</div>',
+        "CLASS_ROWS": class_rows or '<div class="hint">暂无职阶数据</div>',
+        "GRAND": grand or '<div class="hint">暂无冠位助战数据</div>',
+        "QUESTS": quests or '<div class="hint">暂无通关数据</div>',
     }.items():
         html = html.replace("{{%s}}" % key, val)
     left = [m for m in html.split("{{") if "}}" in m and m.split("}}")[0].isupper()]
@@ -639,7 +786,7 @@ async def get_profile_png(model: dict, quality: str = "std") -> bytes | None:
     mapping = {}
     if model.get("push"):
         mapping[model["push"]["face"]] = model["push"]["face_url"]
-    for d2 in (model.get("deck") or []):
+    for d2 in (model.get("deck") or []) + (model.get("grand") or []):
         mapping[d2["face"]] = d2["face_url"]
     images = await asyncio.to_thread(card_fetch.remote_images, mapping, 8)
     png = await render.render_png(html, PROFILE_TEMPLATE.parent, quality=quality,
