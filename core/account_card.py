@@ -780,10 +780,11 @@ def profile_html(model: dict) -> str:
 
     def cls_row(c: dict) -> str:
         pct = int(c.get("pct") or 0)
-        return (f'<div class="vrow"><div class="ic"><img src="../assets/{c["icon"]}"></div>'
+        return (f'<div class="vcell"><div class="row1">'
+                f'<img src="../assets/{c["icon"]}">'
                 f'<div class="cls">{esc(c["name"])}</div>'
-                f'<div class="track"><div class="fill" style="width:{max(3, min(100, pct)):.0f}%"></div></div>'
-                f'<div class="n">{c["n"]} / {c["total"]}</div></div>')
+                f'<div class="n">{c["n"]}<s> / {c["total"]}</s></div></div>'
+                f'<div class="track"><div class="fill" style="width:{max(3, min(100, pct)):.0f}%"></div></div></div>')
 
     class_rows = "".join(cls_row(c) for c in (model.get("class_cnt") or []))
 
