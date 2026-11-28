@@ -326,7 +326,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         "圣杯": _stock(7999, grail_used),
         "传承结晶": _stock(6999, crystal_used),
         "迦勒底梦火": _stock(1000, dream_used),
-        "无记名灵基": {"now": items.get(17, 0), "total": items.get(17, 0)},
+        "无记名灵基": {"now": items.get(17, 0), "total": 0, "simple": True},
     }
     apples = {
         "金": items.get(100, 0), "银": items.get(101, 0),
@@ -703,6 +703,10 @@ def profile_html(model: dict) -> str:
 
     def pct_box(name: str, d: dict) -> str:
         now, total = int(d.get("now", 0)), int(d.get("total", 0))
+        if d.get("simple") or not total:
+            return (f'<div class="box"><div class="lb">{name}</div>'
+                    f'<div class="v">{now}<s>个</s></div>'
+                    f'<div class="sub">当前持有</div></div>')
         pct = (now / total * 100) if total else 0
         return (f'<div class="box"><div class="lb">{name}</div>'
                 f'<div class="v">{now}<s>/ {total}</s></div>'
