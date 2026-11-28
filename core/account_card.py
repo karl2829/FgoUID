@@ -322,11 +322,29 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         "呼符": items.get(4001, 0),
         "稀有魔力棱镜": items.get(18, 0),
     }
+    # 无记名灵基：同一五星第 6 个起每个 +1
+    us_from_dup = 0
+    for r in coll:
+        try:
+            sid = int(r["svtId"])
+        except (TypeError, ValueError):
+            continue
+        meta = svt.get(sid) or {}
+        if int(meta.get("rarity") or 0) != 5 or meta.get("gacha") == "enemyCollectionDetail":
+            continue
+        try:
+            n = int(r.get("totalGetNum") or 0)
+        except (TypeError, ValueError):
+            continue
+        if n > 5:
+            us_from_dup += n - 5
+    us_now = items.get(17, 0)
     res_pct = {
         "圣杯": _stock(7999, grail_used),
         "传承结晶": _stock(6999, crystal_used),
         "迦勒底梦火": _stock(1000, dream_used),
-        "无记名灵基": {"now": items.get(17, 0), "total": 0, "simple": True},
+        "无记名灵基": {"now": us_now, "total": max(us_from_dup, us_now),
+                     "note": f"重复五星折算 {us_from_dup}"},
     }
     apples = {
         "金": items.get(100, 0), "银": items.get(101, 0),
@@ -567,6 +585,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         "res_pct": res_pct,
         "apples": apples,
         "extra": extra,
+        "us_from_dup": us_from_dup,
         "class_total": dict(class_total),
         "grand": grand,
         "quest_top": quest_top,
@@ -711,7 +730,7 @@ def profile_html(model: dict) -> str:
         return (f'<div class="box"><div class="lb">{name}</div>'
                 f'<div class="v">{now}<s>/ {total}</s></div>'
                 f'<div class="track"><div class="fill" style="width:{max(2, min(100, pct)):.0f}%"></div></div>'
-                f'<div class="pct">{pct:.0f}%</div></div>')
+                f'<div class="pct">{pct:.0f}%　{esc(d.get("note", ""))}</div></div>')
 
     res_html = "".join(pct_box(k, v) for k, v in res_pct.items())
 
