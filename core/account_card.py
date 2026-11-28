@@ -339,12 +339,22 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         if n > 5:
             us_from_dup += n - 5
     us_now = items.get(17, 0)
+    us_servants = 0
+    for r in coll:
+        try:
+            sid = int(r["svtId"])
+            meta = svt.get(sid) or {}
+            if int(meta.get("rarity") or 0) == 5 and meta.get("gacha") != "enemyCollectionDetail" \
+                    and int(r.get("totalGetNum") or 0) > 5:
+                us_servants += 1
+        except (TypeError, ValueError):
+            continue
     res_pct = {
         "圣杯": _stock(7999, grail_used),
         "传承结晶": _stock(6999, crystal_used),
         "迦勒底梦火": _stock(1000, dream_used),
         "无记名灵基": {"now": us_now, "total": max(us_from_dup, us_now),
-                     "note": f"重复五星折算 {us_from_dup}"},
+                     "note": f"第6骑起 {us_servants} 骑 · 共 {us_from_dup}"},
     }
     apples = {
         "金": items.get(100, 0), "银": items.get(101, 0),
