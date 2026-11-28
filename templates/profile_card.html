@@ -45,6 +45,10 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .who .nick{font-size:{{NAME_SIZE}}px;color:var(--gold-hi);white-space:nowrap;line-height:1.15}
 .who .lv{font-size:17px;color:#C6D2E2}
 .who .line2{font-size:13.5px;color:#C9D5E5;margin-top:8px}
+.who .dates{flex:0 0 150px;display:flex;flex-direction:column;gap:10px;justify-content:center;
+  padding-left:18px;border-left:1px solid rgba(255,255,255,.10)}
+.who .dates .kv i{font-style:normal;font-size:11px;color:#93A2B6;letter-spacing:.1em;display:block}
+.who .dates .kv b{font-weight:400;font-size:15px;color:#FFFFFF;display:block;margin-top:3px}
 .who .fav{flex:0 0 auto;text-align:right;padding-left:18px;border-left:1px solid rgba(255,255,255,.10)}
 .who .fav .lb{font-size:11.5px;color:#93A2B6;letter-spacing:.16em}
 .who .fav .nm{font-size:18px;color:var(--gold);margin-top:6px}
@@ -53,6 +57,8 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .res{display:flex;gap:8px;margin:8px var(--pad-x) 0}
 .res .box{flex:1 1 0;min-width:0;padding:11px 13px;border-radius:12px;
   background:linear-gradient(180deg,#1B2A45,#16223A);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.res .hd{display:flex;align-items:center;gap:7px}
+.res .hd img{display:block;width:24px;height:24px}
 .res .lb{font-size:11.5px;color:#A9B8CC;letter-spacing:.06em}
 .res .v{font-size:23px;color:var(--num);margin-top:6px;line-height:1.05;white-space:nowrap}
 .res .v s{font-size:12px;color:#A9B8CC;text-decoration:none;margin-left:3px}
@@ -64,14 +70,13 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   background:linear-gradient(180deg,#1B2A45,#16223A);box-shadow:inset 0 0 0 1px rgba(201,162,39,.26)}
 .res2 .top{display:flex;align-items:baseline;gap:6px}
 .res2 .lb{font-size:11.5px;color:#A9B8CC;flex:1 1 auto}
-.res2 .pct{font-size:12px;color:var(--gold)}
+.res2 .pct{font-size:15px;color:var(--gold-hi)}
 .res2 .v{font-size:22px;color:var(--num);margin-top:5px;white-space:nowrap}
 .res2 .v s{font-size:11.5px;color:#8E9CB0;text-decoration:none}
-.res2 .segs{display:flex;gap:4px;margin-top:8px}
-.res2 .seg{flex:1 1 0;height:9px;border-radius:2px;background:rgba(255,255,255,.10)}
-.res2 .seg.on{background:linear-gradient(180deg,#F8EDCB,#C9A227)}
+.res2 .track{height:8px;border-radius:4px;background:rgba(255,255,255,.10);margin-top:8px;overflow:hidden}
+.res2 .fill{height:8px;border-radius:4px;background:linear-gradient(90deg,#8A6E1A,#C9A227 60%,#F8EDCB)}
 .res2 .sub2{font-size:10.5px;color:#8E9CB0;margin-top:6px}
-.res2 .pct{font-size:11px;color:var(--gold);white-space:nowrap}
+.res2 .pct{font-size:15px;color:var(--gold-hi);white-space:nowrap}
 
 /* 图鉴：带职阶图标 */
 .vgrid{margin:8px var(--pad-x) 0;display:flex;flex-wrap:wrap;gap:7px 9px}
@@ -128,27 +133,44 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   <div class="pic"><img src="{{PUSH_FACE}}"></div>
   <div class="info">
     <div class="line1"><span class="nick">{{NAME}}</span><span class="lv">Lv.{{LV}}</span></div>
-    <div class="line2">UID {{FRIEND}}　·　启程 {{START}}　·　累计登录 {{LOGIN}} 天</div>
+    <div class="line2">UID {{FRIEND}}</div>
   </div>
   <div class="fav">
     <div class="lb">中意从者</div>
     <div class="nm">{{PUSH_NAME}}</div>
+  </div>
+  <div class="dates">
+    <div class="kv"><i>启程日</i><b>{{START}}</b></div>
+    <div class="kv"><i>累计登录</i><b>{{LOGIN}} 天</b></div>
   </div>
 </div>
 
 <div class="sec-h"><div class="bar"></div><div class="t">资源</div>
   <div class="line"></div><div class="n">RESOURCES</div></div>
 <div class="res">
-  <div class="box"><div class="lb">圣晶石</div><div class="v">{{STONE}}</div>
+  <div class="box"><div class="hd"><img src="../assets/item_1.png"><span class="lb">圣晶石</span></div>
+    <div class="v">{{STONE}}</div>
     <div class="sub">免费 {{FREE_STONE}} · 有偿 {{CHARGE_STONE}}</div></div>
-  <div class="box"><div class="lb">呼符</div><div class="v">{{TICKET}}<s>张</s></div>
+  <div class="box"><div class="hd"><img src="../assets/item_4001.png"><span class="lb">呼符</span></div>
+    <div class="v">{{TICKET}}</div>
     <div class="sub">召唤券</div></div>
-  <div class="box"><div class="lb">QP</div><div class="v">{{QP}}</div>
+  <div class="box"><div class="hd"><span class="lb">QP</span></div>
+    <div class="v">{{QP}}</div>
     <div class="sub">好友上限 {{FRIEND_HEAD}}</div></div>
-  <div class="box"><div class="lb">果实</div><div class="v">{{APPLE_GOLD}}<s>金</s></div>
+  <div class="box"><div class="hd"><img src="../assets/item_100.png"><span class="lb">果实</span></div>
+    <div class="v">{{APPLE_GOLD}}<s>金</s></div>
     <div class="sub">银 {{APPLE_SILVER}} · 赤铜 {{APPLE_RED}} · 青铜 {{APPLE_BRONZE}}</div></div>
-  <div class="box"><div class="lb">棱镜</div><div class="v">{{PRISM_MANA}}<s>魔力</s></div>
-    <div class="sub">稀有 {{PRISM}} · 纯净 {{PRISM_PURE}}</div></div>
+</div>
+<div class="res">
+  <div class="box"><div class="hd"><img src="../assets/item_18.png"><span class="lb">稀有魔力棱镜</span></div>
+    <div class="v">{{PRISM}}</div>
+    <div class="sub">金方块</div></div>
+  <div class="box"><div class="hd"><img src="../assets/item_3.png"><span class="lb">魔力棱镜</span></div>
+    <div class="v">{{PRISM_MANA}}</div>
+    <div class="sub">绿方块</div></div>
+  <div class="box"><div class="hd"><img src="../assets/item_46.png"><span class="lb">纯净棱镜</span></div>
+    <div class="v">{{PRISM_PURE}}</div>
+    <div class="sub">蓝方块</div></div>
 </div>
 <div class="res2">{{RES_PCT}}</div>
 

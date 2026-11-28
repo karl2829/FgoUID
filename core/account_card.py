@@ -41,6 +41,7 @@ CLASS_ICON_KEY = {
     "beast": "beast",
 }
 CE_FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+ITEM_ICON = "https://static.atlasacademy.io/CN/Items/{}.png"
 
 CLASS_ORDER = {"saber": 1, "archer": 2, "lancer": 3, "rider": 4, "caster": 5,
                "assassin": 6, "berserker": 7, "ruler": 8, "avenger": 9,
@@ -758,16 +759,14 @@ def profile_html(model: dict) -> str:
     extra = model.get("extra") or {}
 
     def res_box(name: str, d: dict) -> str:
-        """资源看「已用」：与图鉴的「已有」形成对照。"""
+        """资源看「已用」：大号百分比 + 双色条（金=已用，暗=剩余）。"""
         now, total = int(d.get("now", 0)), int(d.get("total", 0))
         used = max(total - now, 0)
         pct = (used / total * 100) if total else 0
-        segs = "".join('<div class="seg on"></div>' if i < round(pct / 10) else '<div class="seg"></div>'
-                       for i in range(10))
         return (f'<div class="box"><div class="top"><div class="lb">{name}</div>'
-                f'<div class="pct">已用 {pct:.0f}%</div></div>'
-                f'<div class="v">{used}<s> / {total}</s></div>'
-                f'<div class="segs">{segs}</div>'
+                f'<div class="pct">{pct:.0f}%</div></div>'
+                f'<div class="v">{used}<s> 已用 / {total}</s></div>'
+                f'<div class="track"><div class="fill" style="width:{max(2, min(100, pct)):.0f}%"></div></div>'
                 f'<div class="sub2">现存 {now}</div></div>')
 
     res_html = "".join(res_box(k, v) for k, v in res_pct.items())
@@ -860,6 +859,8 @@ async def get_profile_png(model: dict, quality: str = "std") -> bytes | None:
                 mapping[c["face"]] = c.get("face_url") or ""
     for c in (model.get("class_cnt") or []):
         mapping[c["icon"]] = c.get("icon_url") or ""
+    for iid in (1, 3, 18, 46, 100, 4001):
+        mapping[f"item_{iid}.png"] = ITEM_ICON.format(iid)
     images = await asyncio.to_thread(card_fetch.remote_images, mapping, 8)
     png = await render.render_png(html, PROFILE_TEMPLATE.parent, quality=quality,
                                   extra_images=images, bleed=28, margin=8)
