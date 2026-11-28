@@ -300,6 +300,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         "qp": int(ug.get("qp") or 0),
         "act": int(ug.get("actMax") or 0),
         "friend_head": int(ug.get("friendKeepBase") or 0),
+        "mana": int(ug.get("mana") or 0),            # 魔力棱镜
+        "rare_pri": int(ug.get("rarePri") or 0),     # 稀有魔力棱镜
         "svt_head": int(ug.get("svtKeepBase") or 0),
     }
     # ===== 限定资源：现存 / 总量（总量 = 现存 + 已消耗，能推的才推）=====
@@ -334,8 +336,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
 
     extra = {
         "呼符": items.get(4001, 0),
-        "稀有魔力棱镜": items.get(18, 0),
-        "魔力棱镜": items.get(3, 0),
+        "稀有魔力棱镜": int(ug.get("rarePri") or 0),
+        "魔力棱镜": int(ug.get("mana") or 0),
         "纯净棱镜": items.get(46, 0),
     }
     # 无记名灵基：同一五星第 6 个起每个 +1
@@ -814,8 +816,8 @@ def profile_html(model: dict) -> str:
         "FRIEND_HEAD": str(base.get("friend_head", 0)),
         "TICKET": str(extra.get("呼符", 0)),
         "PRISM": str(extra.get("稀有魔力棱镜", 0)),
-        "PRISM_MANA": str(extra.get("魔力棱镜", 0)),
-        "PRISM_PURE": str(extra.get("纯净棱镜", 0)),
+        "PRISM_MANA": f"{extra.get('魔力棱镜', 0):,}",
+        "PRISM_PURE": f"{extra.get('纯净棱镜', 0):,}",
         "APPLE_GOLD": str(apples.get("金", 0)),
         "APPLE_SILVER": str(apples.get("银", 0)),
         "APPLE_RED": str(apples.get("赤铜", 0)),
