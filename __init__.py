@@ -210,6 +210,9 @@ async def send_ce_card(bot: Bot, ev: Event, row) -> None:
 @sv.on_command("fgo从者", block=True)
 async def fgo_servant(bot: Bot, ev: Event):
     name = (ev.text or "").strip()
+    # fgo从者币 / fgo从者币 <名字> 转给硬币查询
+    if name.startswith("币"):
+        return await fgo_coins(bot, ev, name[1:].strip())
     if not name:
         return await bot.send("用法：fgo从者 <名称>，例如 fgo从者 摩根")
     rows = find_servants(name)
@@ -1224,7 +1227,7 @@ async def fgo_daily(bot: Bot, ev: Event):
 
 
 @sv.on_command(("fgo硬币", "fgo币", "fgo金币"), block=True)
-async def fgo_coins(bot: Bot, ev: Event):
+async def fgo_coins(bot: Bot, ev: Event, arg: str | None = None):
     from .core import profile_store, userprofile
     from .core.account_card import CLASS_CN
     from .core.coins_card import get_coins_png
@@ -1240,7 +1243,7 @@ async def fgo_coins(bot: Bot, ev: Event):
         return await bot.send("从者币数据是旧格式，发一次 fgo刷新 就能更新。")
     saved_at = int((meta.get("sync") or {}).get("at") or 0)
 
-    arg = (ev.text or "").strip()
+    arg = arg if arg is not None else (ev.text or "").strip()
     alias = {"4": 4, "四星": 4, "4星": 4, "四": 4, "5": 5, "五星": 5, "5星": 5, "五": 5}
 
     # 指定稀有度
