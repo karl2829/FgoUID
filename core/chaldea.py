@@ -1,0 +1,559 @@
+# -*- coding: utf-8 -*-
+"""Chaldea 阵容查询（只读）：关卡 → 玩家共享阵容 → 结构化模型。
+
+三条外部接口，**都不需要账号**：
+
+  Atlas API   https://api.atlas.chaldea.center          关卡 / 活动 / war 结构
+  Chaldea     https://api.chaldea.center/api/v1/teams/  玩家上传的阵容（按关卡）
+
+从者 / 礼装 / 御主礼装的**名称走本地 data/fgo.db**，查不到才回落 Atlas——
+这样热路径零网络、也不依赖仓库外的东西。
+
+照搬 wiki 版 ``~/chaldea/chaldea_query.py`` 实测出来的坑（别重踩）：
+
+  * 阵容 ``data`` = ``'G' + base64url(gzip(json))``，**首字符必须去掉**
+  * 阵容参数必须 camelCase（``questId``），写成 ``quest_id`` 会被静默忽略、
+    返回全库数据（``total`` 会飙到上万，所以下面加了 total 上限断言）
+  * 阵容按 ``questId + phase + enemyHash`` 三者对齐，缺一个就会混进别的关卡
+  * ``backupSvts`` 定长 6 槽，空位是 ``null``
+  * 国服 quest 经常没有 ``enemyHash``，要回落日服拿
+  * 社区接口没有限流承诺：默认 0.5s 一个请求，并且全部落盘缓存
+"""
+from __future__ import annotations
+
+import gzip
+import base64
+import hashlib
+import json
+import re
+import sqlite3
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Any, Optional
+
+from . import store
+from .db import DB_PATH
+
+ATLAS = "https://api.atlas.chaldea.center"
+API = "https://api.chaldea.center"
+UA = "FGOUID/0.2 (GsCore plugin, read-only)"
+
+TTL = {
+    "events": 24 * 3600,     # basic_event 索引
+    "wars": 24 * 3600,       # basic_war 索引
+    "war": 7 * 86400,        # 单个 war 的关卡表
+    "quest": 7 * 86400,      # 单个关卡
+    "teams": 1800,           # 玩家阵容（点赞数会变，别缓存太久）
+    "current": 1800,         # 「当前活动最高难度」的解析结果
+}
+
+MAX_TOTAL = 5000       # 阵容接口没按关卡过滤时的兜底阈值
+THROTTLE = 0.5         # 两次请求最小间隔（秒），社区服务器别打太狠
+
+_lock = threading.Lock()
+_last_req = [0.0]
+_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+# ---------------------------------------------------------------- 缓存 + HTTP
+
+def cache_dir() -> Path:
+    p = store.file("chaldea")
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def _throttle() -> None:
+    with _lock:
+        gap = time.time() - _last_req[0]
+        if gap < THROTTLE:
+            time.sleep(THROTTLE - gap)
+        _last_req[0] = time.time()
+
+
+def _cache_file(url: str) -> Path:
+    return cache_dir() / (hashlib.sha1(url.encode("utf-8")).hexdigest() + ".json")
+
+
+def _get(url: str, ttl: Optional[int] = None, retries: int = 3) -> Any:
+    """带磁盘缓存的 GET。ttl=None 表示不缓存。"""
+    cf = _cache_file(url)
+    if ttl:
+        try:
+            blob = json.loads(cf.read_text(encoding="utf-8"))
+            if time.time() - blob["t"] < ttl:
+                return blob["d"]
+        except Exception:
+            pass
+    last: Optional[Exception] = None
+    for i in range(retries):
+        try:
+            _throttle()
+            req = urllib.request.Request(url, headers={"User-Agent": UA,
+                                                       "Accept": "application/json"})
+            with _opener.open(req, timeout=30) as r:
+                data = json.loads(r.read())
+            if ttl:
+                try:
+                    cf.write_text(json.dumps({"t": time.time(), "d": data},
+                                             ensure_ascii=False), encoding="utf-8")
+                except Exception:
+                    pass
+            return data
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code in (400, 401, 403, 404, 422):
+                break
+            time.sleep(0.8 * (i + 1))
+        except Exception as e:  # noqa: BLE001
+            last = e
+            time.sleep(0.8 * (i + 1))
+    raise RuntimeError(f"请求失败 {url}: {last}")
+
+
+# ---------------------------------------------------------------- 本地名称库
+
+_names: dict[str, dict] = {"svt": {}, "ce": {}, "mc": {}}
+
+
+def _db() -> sqlite3.Connection:
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+    con.row_factory = sqlite3.Row
+    return con
+
+
+def svt_info(svt_id: int | str) -> dict:
+    """{name, cls, rarity}；先本地库（CN 优先），miss 再问 Atlas。"""
+    sid = str(svt_id)
+    hit = _names["svt"].get(sid)
+    if hit is not None:
+        return hit
+    info = {"name": sid, "cls": "", "rarity": 0}
+    try:
+        with _db() as con:
+            rows = con.execute(
+                "SELECT name, servant_class, rarity FROM servants WHERE id=?", (sid,)
+            ).fetchall()
+        if rows:
+            cn = next((r for r in rows if (r["name"] or "").strip()), rows[0])
+            info = {"name": cn["name"] or sid, "cls": cn["servant_class"] or "",
+                    "rarity": int(cn["rarity"] or 0)}
+    except Exception:
+        pass
+    if info["rarity"] == 0:
+        try:
+            d = _get(f"{ATLAS}/nice/CN/svt/{sid}", TTL["quest"])
+            info = {"name": d.get("name") or sid, "cls": d.get("className") or "",
+                    "rarity": int(d.get("rarity") or 0)}
+        except Exception:
+            pass
+    _names["svt"][sid] = info
+    return info
+
+
+def svt_name(svt_id: int | str) -> str:
+    return svt_info(svt_id)["name"]
+
+
+def svt_class_key(svt_id: int | str) -> str:
+    """Atlas className → card/assets 里的职阶图标键。"""
+    cls = (svt_info(svt_id).get("cls") or "").lower()
+    if cls in CLASS_KEYS:
+        return cls
+    if cls.startswith("beast"):
+        return "beast"
+    return ""
+
+
+CLASS_KEYS = {"saber", "archer", "lancer", "rider", "caster", "assassin", "berserker",
+              "shielder", "ruler", "avenger", "alterego", "mooncancer", "foreigner",
+              "pretender", "beast"}
+
+
+def ce_name(ce_id: int | str) -> str:
+    cid = str(ce_id)
+    if cid in _names["ce"]:
+        return _names["ce"][cid]
+    name = ""
+    try:
+        with _db() as con:
+            row = con.execute("SELECT name FROM ce_names WHERE id=?", (cid,)).fetchone()
+        name = (row["name"] if row else "") or ""
+    except Exception:
+        pass
+    if not name:
+        for region in ("CN", "JP"):
+            try:
+                name = _get(f"{ATLAS}/nice/{region}/equip/{cid}", TTL["quest"]).get("name") or ""
+                if name:
+                    break
+            except Exception:
+                continue
+    _names["ce"][cid] = name or f"礼装 {cid}"
+    return _names["ce"][cid]
+
+
+def mc_info(mc_id: int | str) -> dict:
+    """御主礼装 {id, name, icon_url}。"""
+    mid = str(mc_id)
+    hit = _names["mc"].get(mid)
+    if hit is not None:
+        return hit
+    info = {"id": int(mid) if mid.isdigit() else 0, "name": f"御主礼装 {mid}",
+            "icon_url": ""}
+    try:
+        with _db() as con:
+            row = con.execute("SELECT name, icon_url FROM mystic_codes WHERE id=?",
+                              (mid,)).fetchone()
+        if row:
+            info = {"id": info["id"], "name": row["name"] or info["name"],
+                    "icon_url": row["icon_url"] or ""}
+    except Exception:
+        pass
+    if info["name"].startswith("御主礼装 "):
+        for region in ("CN", "JP"):
+            try:
+                d = _get(f"{ATLAS}/nice/{region}/MC/{mid}", TTL["quest"])
+                if d.get("name"):
+                    info["name"] = d["name"]
+                    break
+            except Exception:
+                continue
+    _names["mc"][mid] = info
+    return info
+
+
+def mc_name(mc_id: int | str) -> str:
+    return mc_info(mc_id)["name"]
+
+
+# ---------------------------------------------------------------- 关卡 / 活动
+
+URL_RE = re.compile(r"quest/(\d+)(?:/(\d+))?")
+SPEC_RE = re.compile(r"^(\d{4,})(?:/(\d+))?$")
+
+
+def parse_quest_spec(spec: str) -> Optional[tuple[int, Optional[int]]]:
+    """94150109 / 94150109/1 / chaldea、atlas 的 quest URL。"""
+    s = (spec or "").strip()
+    m = URL_RE.search(s) or SPEC_RE.match(s)
+    if not m:
+        return None
+    return int(m.group(1)), (int(m.group(2)) if m.group(2) else None)
+
+
+def fetch_quest(qid: int, phase: Optional[int] = None, region: str = "CN") -> dict:
+    """按 region 优先取；缺数据自动回落另一个区服。"""
+    errors = []
+    for r in [region] + [x for x in ("CN", "JP") if x != region]:
+        path = f"/nice/{r}/quest/{qid}" + (f"/{phase}" if phase else "")
+        try:
+            return _get(ATLAS + path, TTL["quest"])
+        except Exception as e:  # noqa: BLE001
+            errors.append(str(e))
+    raise RuntimeError(f"关卡 {qid}/{phase or ''} 查不到：{errors[-1] if errors else '-'}")
+
+
+def fetch_war(wid: int, region: str = "CN") -> dict:
+    return _get(f"{ATLAS}/nice/{region}/war/{wid}", TTL["war"])
+
+
+def _war_quests(war: dict) -> list[dict]:
+    out: list[dict] = []
+    out.extend(war.get("quests") or [])
+    for spot in war.get("spots") or []:
+        out.extend(spot.get("quests") or [])
+    return out
+
+
+def flat(text: str) -> str:
+    """Atlas 的 longName 里带换行，展示前压成一行。"""
+    return re.sub(r"\s+", " ", text or "").strip()
+
+
+def _canon(text: str) -> str:
+    return re.sub(r"[\s：:·・/／\n\-—－！!？?【】\[\]]", "", text or "").lower()
+
+
+def current_quest(region: str = "CN") -> Optional[dict]:
+    """当前活动 → 最高难度周回本。
+
+    顺序：进行中的活动按开始时间倒序 → war（优先 warIds，缺失时按名字匹配，
+    冠位戴冠战这类活动就是 warIds 为空的）→ 该 war 里 ``type in (event, free)``
+    且 AP≥20 的关卡 → AP 最大、并列取 quest id 最新（= 最后一站）。
+    结果缓存 30 分钟。
+    """
+    key = f"__current_{region}"
+    cf = cache_dir() / f"{key}.json"
+    try:
+        blob = json.loads(cf.read_text(encoding="utf-8"))
+        if time.time() - blob["t"] < TTL["current"]:
+            return blob["d"]
+    except Exception:
+        pass
+
+    try:
+        events = _get(f"{ATLAS}/export/{region}/basic_event.json", TTL["events"])
+        wars = _get(f"{ATLAS}/export/{region}/basic_war.json", TTL["wars"])
+    except Exception:
+        return None
+
+    now = time.time()
+    live = [e for e in events
+            if (e.get("startedAt") or 0) < now < (e.get("endedAt") or 9e18)]
+    live.sort(key=lambda e: -(e.get("startedAt") or 0))
+
+    war_index = [(w.get("id"), _canon(w.get("longName") or w.get("name") or "")) for w in wars]
+    found: Optional[dict] = None
+    tries = 0
+    for ev in live:
+        if ev.get("type") != "eventQuest":
+            continue
+        wids = [int(w) for w in (ev.get("warIds") or [])]
+        if not wids:
+            ce = _canon(ev.get("name") or "")
+            if len(ce) < 3:
+                continue
+            wids = [wid for wid, cw in war_index if cw and cw in ce]
+        for wid in wids[:4]:
+            tries += 1
+            if tries > 6:          # 最多探 6 个 war，别让首屏等太久
+                break
+            try:
+                war = fetch_war(wid, region)
+            except Exception:
+                continue
+            pool = [q for q in _war_quests(war)
+                    if q.get("type") in ("event", "free") and (q.get("consume") or 0) >= 20]
+            if not pool:
+                continue
+            best = max(pool, key=lambda q: ((q.get("consume") or 0), int(q.get("id") or 0)))
+            found = {
+                "qid": int(best["id"]),
+                "name": best.get("name") or f"关卡 {best['id']}",
+                "ap": int(best.get("consume") or 0),
+                "war": war.get("longName") or war.get("name") or "",
+                "event": ev.get("name") or "",
+                "event_id": ev.get("id"),
+            }
+            break
+        if found:
+            break
+
+    if found:
+        try:
+            cf.write_text(json.dumps({"t": time.time(), "d": found}, ensure_ascii=False),
+                          encoding="utf-8")
+        except Exception:
+            pass
+    return found
+
+
+def search_quests(query: str, limit: int = 8) -> list[sqlite3.Row]:
+    """本地库按关卡名 / 活动名搜关卡（不带 AP，AP 由 fetch_quest 补）。"""
+    q = (query or "").strip()
+    if not q:
+        return []
+    try:
+        with _db() as con:
+            rows = con.execute(
+                "SELECT id, name, type, war FROM quest_names "
+                "WHERE name LIKE ? OR war LIKE ? ORDER BY (name LIKE ?) DESC, id DESC LIMIT ?",
+                (f"%{q}%", f"%{q}%", f"{q}%", limit),
+            ).fetchall()
+        return rows
+    except Exception:
+        return []
+
+
+# ---------------------------------------------------------------- 阵容接口
+
+def decode_team(payload: str) -> dict:
+    """'G' + base64url(gzip(json))。首字符是格式标记，去掉才能解压。"""
+    body = payload[1:]
+    raw = base64.urlsafe_b64decode(body + "=" * (-len(body) % 4))
+    return json.loads(gzip.decompress(raw))
+
+
+def fetch_teams(qid: int, phase: int, enemy_hash: Optional[str],
+                n: int = 3, sort: str = "upvotes") -> dict:
+    """按关卡取玩家阵容 → {total, rows:[{row, payload}]}。"""
+    params = {"questId": qid, "phase": phase, "sort": sort, "limit": n}
+    if enemy_hash:
+        params["enemyHash"] = enemy_hash
+    url = f"{API}/api/v1/teams/?{urllib.parse.urlencode(params)}"
+    d = _get(url, TTL["teams"]) or {}
+    total = int(d.get("total") or 0)
+    if total > MAX_TOTAL:
+        raise RuntimeError(f"接口没按关卡过滤（total={total}）")
+    rows = []
+    for row in d.get("data") or []:
+        try:
+            rows.append({"row": row, "payload": decode_team(row["data"])})
+        except Exception:
+            continue
+    return {"total": total, "rows": rows}
+
+
+def resolve_quest(qid: int, phase: Optional[int] = None,
+                  region: str = "CN") -> dict:
+    """补齐 phase / enemyHash（国服经常缺 enemyHash，回落日服）。"""
+    q = fetch_quest(qid, phase, region)
+    phase = phase or q.get("phase") or (q.get("phases") or [1])[-1]
+    if not q.get("enemyHash"):
+        q = fetch_quest(qid, phase, region)
+    hash_ = q.get("enemyHash") or (q.get("availableEnemyHashes") or [None])[0]
+    if not hash_ and region != "JP":
+        try:
+            jq = fetch_quest(qid, phase, "JP")
+            hash_ = jq.get("enemyHash") or (jq.get("availableEnemyHashes") or [None])[0]
+        except Exception:
+            pass
+    return {"qid": qid, "phase": int(phase), "enemy_hash": hash_,
+            "name": q.get("name") or f"关卡 {qid}",
+            "ap": int(q.get("consume") or 0),
+            "war": flat(q.get("warLongName") or "")}
+
+
+# ---------------------------------------------------------------- 阵容 → 座位
+
+def _slot(svt: dict) -> dict:
+    sid = int(svt["svtId"])
+    info = svt_info(sid)
+    eq = svt.get("equip1") or {}
+    ce = svt.get("ceId") or eq.get("id") or 0
+    if svt.get("ceLimitBreak") is not None:
+        ce_mb = bool(svt.get("ceLimitBreak"))
+    else:
+        ce_mb = bool(eq.get("limitBreak"))
+    return {
+        "svt": sid,
+        "name": info["name"],
+        "cls_key": svt_class_key(sid),
+        "rarity": int(info.get("rarity") or 0),
+        "np": int(svt.get("tdLv") or 0),
+        "lv": int(svt.get("lv") or 0),
+        "skills": [int(x) for x in (svt.get("skillLvs") or []) if x is not None],
+        "ce": int(ce or 0),
+        "ce_name": ce_name(ce) if ce else "",
+        "ce_lv": int(svt.get("ceLv") or eq.get("lv") or 0),
+        "ce_mb": ce_mb,
+        "support": (svt.get("supportType") or "none") != "none",
+        "backup": False,
+    }
+
+
+def team_seats(payload: dict) -> list[dict]:
+    team = payload.get("team") or {}
+    seats = [_slot(s) for s in (team.get("onFieldSvts") or []) if s]
+    for s in (team.get("backupSvts") or []):
+        if s:
+            d = _slot(s)
+            d["backup"] = True
+            seats.append(d)
+    return seats
+
+
+def _labels(names: list[str]) -> list[str]:
+    """同名从者用 ①② 区分（双拐阵容里很常见）。"""
+    out, seen = [], {}
+    for nm in names:
+        if names.count(nm) > 1:
+            k = seen.get(nm, 0) + 1
+            seen[nm] = k
+            out.append(f"{nm}{'①②③④⑤⑥'[k - 1] if k <= 6 else k}")
+        else:
+            out.append(nm)
+    return out
+
+
+CARD_CN = {"buster": "B", "arts": "A", "quick": "Q"}
+
+
+def action_tokens(payload: dict) -> list[str]:
+    """行动脚本 → 可读 token：『C呆①1 → 宝具』「[宝具A]」之类。"""
+    team = payload.get("team") or {}
+    labels = _labels([svt_name(s["svtId"]) for s in (team.get("onFieldSvts") or []) if s])
+    out: list[str] = []
+    for a in payload.get("actions") or []:
+        t = a.get("type")
+        if t == "skill":
+            i = int(a.get("svt") or 0)
+            who = labels[i] if 0 <= i < len(labels) else f"#{i}"
+            out.append(f"{who}{int(a.get('skill') or 0) + 1}")
+        elif t == "attack":
+            cards = []
+            for at in a.get("attacks") or []:
+                if at.get("isTD"):
+                    cards.append("宝具")
+                else:
+                    cards.append(CARD_CN.get(at.get("cardType") or "", "追"))
+            out.append("[" + "".join(cards) + "]")
+        elif t in ("svtChange", "servantChange"):
+            out.append("换人")
+    return out
+
+
+def wrap_tokens(tokens: list[str], width: int = 22) -> list[str]:
+    """token 流折行（按 → 连接）。"""
+    lines, cur = [], ""
+    for tk in tokens:
+        piece = ("→ " if cur else "") + tk
+        if len(cur) + len(piece) > width:
+            lines.append(cur + " →")
+            cur = tk
+        else:
+            cur += piece
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+# ---------------------------------------------------------------- 一步到位
+
+def build(qid: Optional[int] = None, phase: Optional[int] = None,
+          n: int = 3, region: str = "CN") -> dict:
+    """qid 为空时自动取「当前活动最高难度」。返回可直接渲染的模型。"""
+    auto = qid is None
+    ap = 0
+    event_name = ""
+    if qid is None:
+        cur = current_quest(region)
+        if not cur:
+            return {"empty": "没找到正在进行的活动关卡，试试 fgo阵容 <关卡名> 或 fgo阵容 <关卡ID>"}
+        qid, ap, event_name = int(cur["qid"]), int(cur.get("ap") or 0), cur.get("event") or ""
+    meta = resolve_quest(int(qid), phase, region)
+    res = fetch_teams(meta["qid"], meta["phase"], meta["enemy_hash"], n=n)
+    teams = []
+    for i, item in enumerate(res["rows"], 1):
+        payload = item["payload"]
+        team = payload.get("team") or {}
+        mc = team.get("mysticCode") or {}
+        mid = mc.get("mysticCodeId")
+        teams.append({
+            "idx": i,
+            "up": int(item["row"].get("up") or 0),
+            "down": int(item["row"].get("down") or 0),
+            "user": item["row"].get("username") or "",
+            "seats": team_seats(payload),
+            "mc": mc_info(mid) if mid else {"name": "", "icon_url": ""},
+            "mc_lv": int(mc.get("level") or 0),
+            "ops": wrap_tokens(action_tokens(payload)),
+        })
+    return {
+        "auto": auto,
+        "qid": meta["qid"],
+        "phase": meta["phase"],
+        "name": meta["name"],
+        "ap": ap or meta.get("ap") or 0,
+        "war": meta.get("war") or "",
+        "event": event_name,
+        "total": res["total"],
+        "teams": teams,
+        "at": int(time.time()),
+        "empty": "" if teams else "这个关卡还没有人上传阵容",
+    }
