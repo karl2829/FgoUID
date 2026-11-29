@@ -979,6 +979,13 @@ async def fgo_daily(bot: Bot, ev: Event):
     lines.append(f"队伍 COST　上限 {st['cost_max']}")
     lines.append(f"从者栏　　 {st['svt_keep']} · 礼装栏 {st['equip_keep']}")
     lines.append(f"好友　　　 {st['friends']}")
+    if image_on(ev):
+        from .core.daily_card import get_daily_png
+
+        model = userprofile.load(uid) or {}
+        png = await get_daily_png(d, model.get("name", ""), quality_of(ev))
+        if png:
+            return await bot.send(MessageSegment.image(png))
     await bot.send("\n".join(lines))
 
 

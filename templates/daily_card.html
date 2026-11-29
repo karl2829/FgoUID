@@ -1,0 +1,108 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<style>
+:root{
+  --bg-top:#17243D; --bg-base:#131E33; --bg-bottom:#0C1524;
+  --gold-hi:#F5E3AE; --gold:#E3C36B; --gold-mid:#C9A227; --num:#FFE9AE;
+  --metal-ring:linear-gradient(128deg,#6E5620 0%,#C9A227 9%,#F8EDCB 19%,#E8C877 31%,
+               #A8862F 47%,#C9A227 63%,#F5E3AE 79%,#8A6E1A 93%,#C9A227 100%);
+  --pad-x:44px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-serif;
+  -webkit-font-smoothing:antialiased;color:#FFFFFF}
+.card{width:1080px;padding:1.5px;border-radius:22px;background:var(--metal-ring);
+  box-shadow:0 0 0 1px rgba(227,195,107,.16), 0 0 32px rgba(227,195,107,.10), 0 26px 70px rgba(0,0,0,.66)}
+.inner{position:relative;border-radius:20.5px;overflow:hidden;
+  background:linear-gradient(180deg,var(--bg-top) 0%,var(--bg-base) 46%,var(--bg-bottom) 100%);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.08);
+  padding-bottom:20px}
+.top-gloss{position:absolute;left:0;right:0;top:0;height:1.5px;
+  background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55) 20%,rgba(255,255,255,.14) 48%,rgba(255,255,255,0) 74%)}
+
+.head{display:flex;align-items:flex-end;justify-content:space-between;padding:22px var(--pad-x) 0}
+.head .eyebrow{font-size:12px;color:#AFBCCE;letter-spacing:.22em}
+.head .eyebrow b{color:var(--gold-mid);font-weight:400}
+.head .name{font-size:34px;color:var(--gold-hi);letter-spacing:.14em;margin-top:6px}
+.head .lv{font-size:15px;color:var(--gold-hi);padding:5px 12px;border-radius:8px;
+  box-shadow:inset 0 0 0 1px rgba(201,162,39,.55);background:rgba(201,162,39,.10);margin-bottom:6px}
+
+.sec-h{display:flex;align-items:center;gap:12px;margin:18px var(--pad-x) 0}
+.sec-h .bar{width:5px;height:20px;border-radius:2px;background:linear-gradient(180deg,#F8EDCB,#C9A227 52%,#8A6E1A)}
+.sec-h .t{font-size:18px;color:var(--gold-hi);letter-spacing:.16em}
+.sec-h .line{flex:1;height:1px;background:linear-gradient(90deg,rgba(201,162,39,.5),rgba(201,162,39,0))}
+.sec-h .n{font-size:12px;color:#C3CFDF;letter-spacing:.1em}
+
+/* ① 基础信息：低调 */
+.base{display:flex;flex-wrap:wrap;gap:8px;margin:10px var(--pad-x) 0}
+.base .it{width:239px;display:flex;align-items:baseline;justify-content:space-between;
+  padding:8px 12px;border-radius:9px;background:rgba(255,255,255,.035)}
+.base .k{font-size:12px;color:#8E9CB0}
+.base .v{font-size:14px;color:#D7E0ED}
+
+/* ② 周：中等 */
+.week{margin:10px var(--pad-x) 0;padding:14px 18px;border-radius:14px;
+  background:linear-gradient(180deg,rgba(201,162,39,.10),rgba(201,162,39,.03));
+  box-shadow:inset 0 0 0 1px rgba(201,162,39,.30)}
+.week .top{display:flex;align-items:baseline;justify-content:space-between}
+.week .lb{font-size:13px;color:#C9D5E5;letter-spacing:.08em}
+.week .cnt{font-size:26px;color:var(--gold-hi)}
+.week .cnt s{font-size:14px;color:#8E9CB0;text-decoration:none;margin-left:3px}
+.week .segs{display:flex;gap:5px;margin-top:10px}
+.week .seg{flex:1 1 0;height:8px;border-radius:4px;background:rgba(255,255,255,.10)}
+.week .seg.on{background:linear-gradient(90deg,#C9A227,#F8EDCB)}
+.week .todo{margin-top:10px}
+.week .td{font-size:12px;color:#B9C7DA;margin-top:4px;line-height:1.4}
+.week .td b{color:#F8EDCB;font-weight:400;margin-right:6px}
+
+/* ③ 月：最醒目 */
+.month{display:flex;gap:10px;margin:10px var(--pad-x) 0}
+.mrow{flex:1 1 0;padding:16px 18px;border-radius:16px;
+  background:linear-gradient(180deg,#23345A,#1A2740);
+  box-shadow:inset 0 0 0 1.5px rgba(201,162,39,.55), 0 6px 22px rgba(0,0,0,.35)}
+.mrow.warn{background:linear-gradient(180deg,#3A2A18,#241A0F);
+  box-shadow:inset 0 0 0 1.5px rgba(255,168,64,.75), 0 0 22px rgba(255,168,64,.18)}
+.mrow .hd{display:flex;align-items:center;gap:8px}
+.mrow .hd img{display:block;width:28px;height:28px}
+.mrow .lb{font-size:14px;color:#E7EEF9;letter-spacing:.06em}
+.mrow .big{font-size:40px;color:#FFFFFF;margin-top:10px;line-height:1.05}
+.mrow .big s{font-size:18px;color:#A9B8CC;text-decoration:none;margin-left:2px}
+.mrow.warn .big{color:#FFD08A}
+.mrow .st{margin-top:8px;font-size:13px}
+.mrow.warn .st{color:#FFB05C}
+.mrow.done .st{color:#8FE3B0}
+
+.foot{display:flex;justify-content:center;margin-top:18px}
+.foot .l1{font-size:12.5px;color:#6C7A90}
+</style></head><body>
+<div class="card"><div class="inner">
+<div class="top-gloss"></div>
+
+<div class="head">
+  <div>
+    <div class="eyebrow">D A I L Y&nbsp;／&nbsp;<b>C H E C K</b></div>
+    <div class="name">日常</div>
+  </div>
+  <div class="lv">Lv.{{LV}}</div>
+</div>
+
+<div class="sec-h"><div class="bar"></div><div class="t">基础</div>
+  <div class="line"></div><div class="n">{{NAME}}</div></div>
+<div class="base">{{BASE}}</div>
+
+<div class="sec-h"><div class="bar"></div><div class="t">本周</div>
+  <div class="line"></div><div class="n">WEEKLY</div></div>
+<div class="week">
+  <div class="top"><div class="lb">御主任务</div>
+    <div class="cnt">{{W_DONE}}<s>/ {{W_TOTAL}}</s></div></div>
+  <div class="segs">{{W_SEGS}}</div>
+  <div class="todo">{{W_TODO}}</div>
+</div>
+
+<div class="sec-h"><div class="bar"></div><div class="t">本月</div>
+  <div class="line"></div><div class="n">MONTHLY</div></div>
+<div class="month">{{MONTH}}</div>
+
+<footer class="foot">
+  <div class="l1">数据来源　游戏登录快照 · Atlas Academy　｜　版权所有　TYPE-MOON / FGO PROJECT</div>
+</footer>
+</div></div></body></html>

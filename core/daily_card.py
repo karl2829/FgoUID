@@ -1,0 +1,111 @@
+"""日常卡片：基础 / 本周 / 本月，越往下越醒目。"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import html as _html
+
+from . import render, store
+from .account_card import PKG, TEMPLATE, _nick_html
+
+ITEM_ICON = "https://static.atlasacademy.io/CN/Items/{}.png"
+TEMPLATE_FILE = TEMPLATE.parent / "daily_card.html"
+
+
+def _tile(label: str, icon_id: int, got: int, cap: int, unit: str, warn_text: str) -> str:
+    ok = got >= cap
+    cls = "mrow done" if ok else "mrow warn"
+    status = "已完成" if ok else warn_text
+    return (f'<div class="{cls}"><div class="hd">'
+            f'<img src="../assets/item_{icon_id}.png"><div class="lb">{label}</div></div>'
+            f'<div class="big">{got}<s>/ {cap}{unit}</s></div>'
+            f'<div class="st">{status}</div></div>')
+
+
+def daily_html(d: dict, name: str = "") -> str:
+    esc = _html.escape
+    st = d.get("stats") or {}
+    bd = d.get("board") or {}
+    wk = d.get("weekly") or {}
+    mo = d.get("monthly") or {}
+    gr = d.get("grail") or {}
+
+    base_it = [
+        ("连续登录", f"{st.get('seq_login', 0):,} 天"),
+        ("累计登录", f"{st.get('total_login', 0):,} 天"),
+        ("好友", f"{st.get('friends', 0)}"),
+        ("队伍 COST", f"{st.get('cost_max', 0)}"),
+        ("从者栏", f"{st.get('svt_keep', 0)}"),
+        ("礼装栏", f"{st.get('equip_keep', 0)}"),
+        ("礼物箱", f"{d.get('present', 0)} 件"),
+        ("职阶星图", f"{bd.get('got', 0)} / {bd.get('total', 0)}"),
+    ]
+    base_html = "".join(
+        f'<div class="it"><span class="k">{k}</span><span class="v">{v}</span></div>'
+        for k, v in base_it)
+
+    total = int(wk.get("total") or 0)
+    done = int(wk.get("done") or 0)
+    segs = "".join('<div class="seg on"></div>' if i < done else '<div class="seg"></div>'
+                   for i in range(total)) if total else ""
+    todo = "".join(f'<div class="td"><b>·</b>{esc(t[:34])}</div>' for t in (wk.get("todo") or [])[:4])
+
+    month_html = ""
+    tk, dm = mo.get("ticket") or {}, mo.get("dream") or {}
+    if tk:
+        month_html += _tile("呼符兑换", 4001, int(tk.get("got", 0)), int(tk.get("cap", 5)), " 张",
+                            f"还有 {tk.get('cap', 5) - tk.get('got', 0)} 张没换")
+    if dm:
+        month_html += _tile("梦火兑换", 1000, int(dm.get("got", 0)), int(dm.get("cap", 1)), " 个",
+                            "本月还没换")
+    if gr:
+        left = int(gr.get("month_left", 0))
+        month_html += (
+            f'<div class="mrow {"done" if left <= 0 else "warn"}">'
+            f'<div class="hd"><img src="../assets/item_7999.png"><div class="lb">圣杯铸造</div></div>'
+            f'<div class="big">{int(gr.get("month_used", 0))}'
+            f'<s>/ {int(gr.get("month_cap", 2))} 次</s></div>'
+            f'<div class="st">{"本月已铸满" if left <= 0 else f"还剩 {left} 次没铸"}</div></div>')
+
+    html = TEMPLATE_FILE.read_text(encoding="utf-8")
+    for key, val in {
+        "NAME": esc(name),
+        "LV": str(st.get("lv", "")),
+        "BASE": base_html,
+        "W_DONE": str(done),
+        "W_TOTAL": str(total),
+        "W_SEGS": segs,
+        "W_TODO": todo or '<div class="td">本周任务已全部完成</div>',
+        "MONTH": month_html,
+    }.items():
+        html = html.replace("{{%s}}" % key, val)
+    left = [m for m in html.split("{{") if "}}" in m and m.split("}}")[0].isupper()]
+    if left:
+        raise ValueError(f"日常卡模板还有未填充占位符：{left[:3]}")
+    return html
+
+
+async def get_daily_png(d: dict, name: str = "", quality: str = "std") -> bytes | None:
+    if not render.available() or not d:
+        return None
+    html = daily_html(d, name)
+    key = hashlib.sha1((html + quality + "d").encode("utf-8")).hexdigest()[:12]
+    folder = store.file("cards")
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"daily_{key}.img"
+    if path.is_file():
+        return path.read_bytes()
+    from ..card import fetch as card_fetch
+
+    mapping = {f"item_{i}.png": ITEM_ICON.format(i) for i in (4001, 1000, 7999)}
+    images = await asyncio.to_thread(card_fetch.remote_images, mapping, 8)
+    png = await render.render_png(html, TEMPLATE_FILE.parent, quality=quality,
+                                  extra_images=images, bleed=28, margin=8)
+    try:
+        path.write_bytes(png)
+        for stale in folder.glob("daily_*.img"):
+            if stale.name != path.name:
+                stale.unlink(missing_ok=True)
+    except Exception:
+        pass
+    return png
