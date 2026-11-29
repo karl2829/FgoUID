@@ -1227,57 +1227,67 @@ async def fgo_daily(bot: Bot, ev: Event):
 async def fgo_coins(bot: Bot, ev: Event):
     from .core import profile_store, userprofile
     from .core.account_card import CLASS_CN
+    from .core.coins_card import get_coins_png
 
     uid = profile_store.uid_of(ev.user_id)
     if not uid:
         return await bot.send("还没有你的账号数据。\n使用 fgo登录 扫码授权，或用 fgo导入 上传抓包数据。")
-    rows = (userprofile.load_meta(uid) or {}).get("coins") or []
+    meta = userprofile.load_meta(uid) or {}
+    rows = meta.get("coins") or []
     if not rows:
         return await bot.send("这份数据是旧版本同步的，缺少从者币。请重新 fgo登录 或 fgo刷新。")
-    if rows and "rarity" not in rows[0]:
+    if "rarity" not in rows[0]:
         return await bot.send("从者币数据是旧格式，发一次 fgo刷新 就能更新。")
+    saved_at = int((meta.get("sync") or {}).get("at") or 0)
 
     arg = (ev.text or "").strip()
-    alias = {"4": 4, "四星": 4, "4星": 4, "四": 4,
-             "3": 3, "三星": 3, "3星": 3, "三": 3,
-             "5": 5, "五星": 5, "5星": 5, "五": 5,
-             "全部": 0, "所有": 0, "all": 0}
+    alias = {"4": 4, "四星": 4, "4星": 4, "四": 4, "5": 5, "五星": 5, "5星": 5, "五": 5}
 
-    if arg and arg.lower() in alias:
+    # 指定稀有度
+    if arg.lower() in alias:
         want = alias[arg.lower()]
-        pool = [r for r in rows if want == 0 or r.get("rarity") == want]
+        pool = [r for r in rows if r.get("rarity") == want]
         if not pool:
-            return await bot.send("没有这个稀有度的从者币记录。")
-        total = sum(r["num"] for r in pool)
-        title = {5: "五星", 4: "四星", 3: "三星", 0: "全部"}[want]
+            return await bot.send(f"没有 {want}★ 的从者币记录。")
+        if image_on(ev):
+            png = await get_coins_png(pool[:20], want, quality_of(ev), saved_at, all_rows=pool)
+            if png:
+                return await bot.send(MessageSegment.image(png))
         body = "\n".join(f"{i:>2}. {r['name']}　{r['num']:,}"
                           for i, r in enumerate(pool[:30], 1))
-        more = f"\n……共 {len(pool)} 骑" if len(pool) > 30 else ""
-        return await bot.send(f"从者币 · {title}（{len(pool)} 骑 · 合计 {total:,}）\n"
-                              f"──────────────\n{body}{more}")
+        return await bot.send(f"从者币 · {want}★（{len(pool)} 骑）\n──────\n{body}")
 
+    # 单个从者
     if arg:
         hit = [r for r in rows if arg in r["name"]]
         if not hit:
             return await bot.send(
                 f"没有找到「{arg}」的从者币记录。\n"
                 "用法：fgo硬币 ／ fgo硬币 四星 ／ fgo硬币 <从者名>")
-        body = "\n".join(
-            f"{CLASS_CN.get(r['cls'], r['cls'])} {r['name']}　{r['num']:,}"
-            for r in hit[:8])
-        return await bot.send(f"从者币查询\n──────────────\n{body}")
+        target = max(hit, key=lambda r: int(r.get("num") or 0))
+        same = [r for r in rows if r.get("rarity") == target.get("rarity")]
+        rank = 1 + sum(1 for r in same if int(r["num"]) > int(target["num"]))
+        target = dict(target)
+        target["rank_text"] = f"{target.get('rarity', 0)}★ 中第 {rank} / {len(same)} 名"
+        if image_on(ev):
+            png = await get_coins_png([target], target.get("rarity", 0),
+                                      quality_of(ev), saved_at, single=target)
+            if png:
+                return await bot.send(MessageSegment.image(png))
+        return await bot.send(
+            f"{CLASS_CN.get(target.get('cls'), target.get('cls'))} {target['name']}\n"
+            f"{target['num']:,} 枚 · {target['rank_text']}")
 
-    # 默认：只列五星，按币倒序
+    # 默认：五星前十
     five = [r for r in rows if r.get("rarity") == 5]
     if not five:
         return await bot.send("还没有五星从者币记录。")
-    total = sum(r["num"] for r in five)
+    if image_on(ev):
+        png = await get_coins_png(five[:20], 5, quality_of(ev), saved_at, all_rows=five)
+        if png:
+            return await bot.send(MessageSegment.image(png))
     body = "\n".join(f"{i:>2}. {r['name']}　{r['num']:,}" for i, r in enumerate(five[:30], 1))
-    more = f"\n……共 {len(five)} 骑" if len(five) > 30 else ""
-    await bot.send(f"从者币 · 五星（{len(five)} 骑 · 合计 {total:,}）\n"
-                   f"──────────────\n{body}{more}\n"
-                   "──────────────\n"
-                   "看四星：fgo硬币 四星　·　查单个：fgo硬币 <从者名>")
+    await bot.send(f"从者币 · 五星（{len(five)} 骑）\n──────\n{body}")
 
 
 @sv.on_fullmatch(("fgo档案", "fgo我的", "fgo御主档案"), block=True)

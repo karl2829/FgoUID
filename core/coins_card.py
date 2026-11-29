@@ -1,0 +1,103 @@
+"""从者币卡片：五星/四星排行，或单个从者查询。"""
+from __future__ import annotations
+
+import asyncio
+import datetime as _dt
+import hashlib
+import html as _html
+import time
+
+from . import render, store
+from .account_card import CLASS_CN, FACE, PKG, TEMPLATE, _nick_html
+
+TEMPLATE_FILE = TEMPLATE.parent / "coins_card.html"
+
+
+def _stamp(model_saved_at: int = 0) -> tuple[str, str]:
+    now = _dt.datetime.now()
+    today = now.strftime("%Y-%m-%d") + "　周" + "一二三四五六日"[now.weekday()]
+    ts = int(model_saved_at or time.time())
+    return today, _dt.datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M")
+
+
+def coins_html(rows: list[dict], rarity: int, saved_at: int = 0,
+               single: dict | None = None, all_rows: list[dict] | None = None) -> str:
+    esc = _html.escape
+    today, data_at = _stamp(saved_at)
+    full = all_rows if all_rows is not None else rows
+    total = sum(int(r.get("num") or 0) for r in full)
+    peak = int(full[0]["num"]) if full else 0
+
+    summary = "" if single else "".join([
+        f'<div class="b"><div class="k">从者数</div><div class="v">{len(full)} 骑</div></div>',
+        f'<div class="b"><div class="k">合计从者币</div><div class="v">{total:,}</div></div>',
+        f'<div class="b"><div class="k">最高</div><div class="v">{peak:,}</div></div>',
+    ])
+
+    if single:
+        sid = int(single["svt_id"])
+        body = (f'<div class="single"><div class="face"><img src="../assets/face_{sid}.png"></div>'
+                f'<div class="info"><div class="nm">{esc(single["name"])}</div>'
+                f'<div class="cl">{esc(CLASS_CN.get(single.get("cls", ""), single.get("cls", "")))}'
+                f'　·　{single.get("rarity", 0)}★</div>'
+                f'<div class="v">{int(single["num"]):,}<s>枚</s></div>'
+                f'<div class="tag">{esc(single.get("rank_text", ""))}</div></div></div>')
+        title = "从者币"
+    else:
+        top = max((int(r.get("num") or 0) for r in rows), default=1) or 1
+        items = []
+        for i, r in enumerate(rows, 1):
+            sid = int(r["svt_id"])
+            w = max(4, round(int(r.get("num") or 0) / top * 100))
+            cls = "row top" if i <= 3 else "row"
+            items.append(
+                f'<div class="{cls}"><div class="rk">{i}</div>'
+                f'<div class="face"><img src="../assets/face_{sid}.png"></div>'
+                f'<div class="info"><div class="nm">{esc(r["name"])}</div>'
+                f'<div class="bar"><div class="fill" style="width:{w}%"></div></div></div>'
+                f'<div class="n">{int(r.get("num") or 0):,}</div></div>')
+        body = f'<div class="list">{"".join(items)}</div>'
+        title = f"从者币 · {rarity}★" if rarity else "从者币"
+
+    html = TEMPLATE_FILE.read_text(encoding="utf-8")
+    for key, val in {"TITLE": title, "TODAY": today, "DATA_AT": data_at,
+                     "SUMMARY": summary, "BODY": body}.items():
+        html = html.replace("{{%s}}" % key, val)
+    left = [m for m in html.split("{{") if "}}" in m and m.split("}}")[0].isupper()]
+    if left:
+        raise ValueError(f"从者币卡模板还有未填充占位符：{left[:3]}")
+    return html
+
+
+async def get_coins_png(rows: list[dict], rarity: int, quality: str = "std",
+                        saved_at: int = 0, single: dict | None = None,
+                        all_rows: list[dict] | None = None) -> bytes | None:
+    if not render.available() or not rows:
+        return None
+    html = coins_html(rows, rarity, saved_at, single, all_rows)
+    key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]
+    folder = store.file("cards")
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"coins_{key}.img"
+    if path.is_file():
+        return path.read_bytes()
+    from ..card import fetch as card_fetch
+
+    mapping = {}
+    for r in rows:
+        sid = int(r["svt_id"])
+        mapping[f"face_{sid}.png"] = FACE.format(sid)
+    if single:
+        sid = int(single["svt_id"])
+        mapping[f"face_{sid}.png"] = FACE.format(sid)
+    images = await asyncio.to_thread(card_fetch.remote_images, mapping, 12)
+    png = await render.render_png(html, TEMPLATE_FILE.parent, quality=quality,
+                                  extra_images=images, bleed=28, margin=8)
+    try:
+        path.write_bytes(png)
+        for stale in folder.glob("coins_*.img"):
+            if stale.name != path.name:
+                stale.unlink(missing_ok=True)
+    except Exception:
+        pass
+    return png
