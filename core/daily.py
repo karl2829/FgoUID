@@ -1,0 +1,106 @@
+"""日常状态：圣杯铸造、礼物箱、职阶星图、连续登录等。"""
+from __future__ import annotations
+
+import datetime as _dt
+import json
+import sqlite3
+
+from .db import DB_PATH
+
+
+def _now() -> _dt.datetime:
+    return _dt.datetime.now()
+
+
+def _shop(rep: dict, shop_id: int) -> dict | None:
+    for r in rep.get("userShop") or []:
+        try:
+            if int(r.get("shopId") or 0) == shop_id:
+                return r
+        except (TypeError, ValueError):
+            continue
+    return None
+
+
+def build_daily(rep: dict) -> dict:
+    ug = (rep.get("userGame") or [{}])[0] or {}
+    login_row = ((rep.get("__updated__") or {}).get("userLogin") or rep.get("userLogin") or [{}])[0]
+    items = {int(r["itemId"]): int(r.get("num") or 0) for r in (rep.get("userItem") or [])
+             if str(r.get("itemId", "")).isdigit()}
+
+    # ===== 圣杯铸造（shopId 11000002，7 个圣杯之滴 / 次，每月 1 次）=====
+    grail_cost = 7
+    craft = _shop(rep, 11000002) or {}
+    drops = items.get(7998, 0)
+    last_ts = int(craft.get("updatedAt") or 0)
+    last_dt = _dt.datetime.fromtimestamp(last_ts) if last_ts else None
+    now = _now()
+    month_done = bool(last_dt and (last_dt.year, last_dt.month) == (now.year, now.month))
+    grail = {
+        "crafts": int(craft.get("num") or 0),
+        "drops": drops,
+        "cost": grail_cost,
+        "can_craft": drops >= grail_cost,
+        "month_done": month_done,
+        "last_date": last_dt.strftime("%Y-%m-%d") if last_dt else "",
+        "affordable": drops // grail_cost,
+    }
+
+    # ===== 礼物箱 =====
+    present = len(rep.get("userPresentBox") or [])
+
+    # ===== 职阶星图 =====
+    boards = []
+    for r in (rep.get("userClassBoardSquare") or []):
+        try:
+            total = len(r.get("classBoardSquareIds") or [])
+            got = len(r.get("classBoardUnlockSquareIds") or [])
+        except (TypeError, ValueError):
+            continue
+        if total:
+            boards.append({"base": int(r.get("classBoardBaseId") or 0), "got": got, "total": total})
+    board = {
+        "boards": boards,
+        "got": sum(b["got"] for b in boards),
+        "total": sum(b["total"] for b in boards),
+    }
+
+    # ===== 连续登录 / 等级 / 经验 / 好友 / COST =====
+    stats = {
+        "lv": int(ug.get("lv") or 0),
+        "exp": int(ug.get("exp") or 0),
+        "seq_login": int(login_row.get("seqLoginCount") or 0),
+        "total_login": int(login_row.get("totalLoginCount") or 0),
+        "friends": int(ug.get("friendKeep") or 0),
+        "friend_base": int(ug.get("friendKeepBase") or 0),
+        "cost_max": int(ug.get("costMax") or 0),
+        "svt_keep": int(ug.get("svtKeep") or 0),
+        "equip_keep": int(ug.get("svtEquipKeep") or 0),
+        "last_login": int(login_row.get("lastLoginAt") or 0),
+    }
+    return {"grail": grail, "present": present, "board": board, "stats": stats}
+
+
+def servant_coins(rep: dict, limit: int = 0) -> list[dict]:
+    """从者币排行（需要名字时再查库）。"""
+    rows = []
+    for r in rep.get("userSvtCoin") or []:
+        try:
+            sid, num = int(r["svtId"]), int(r.get("num") or 0)
+        except (TypeError, ValueError):
+            continue
+        if num > 0:
+            rows.append({"svt_id": sid, "num": num})
+    rows.sort(key=lambda x: -x["num"])
+    if limit:
+        rows = rows[:limit]
+    names = {}
+    try:
+        with sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True) as con:
+            for sid, name in con.execute("SELECT id, name FROM servants WHERE region='CN'"):
+                names[int(sid)] = name
+    except sqlite3.Error:
+        pass
+    for r in rows:
+        r["name"] = names.get(r["svt_id"], f"#{r['svt_id']}")
+    return rows

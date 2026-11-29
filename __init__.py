@@ -733,6 +733,22 @@ def calendar_text(limit: int = 12) -> str:
     return "\n".join(lines)
 
 
+def _extra_meta(rep: dict, pools: int = 0) -> dict:
+    """同步时顺带算好日常/从者币，避免重复拉数据。"""
+    from .core.daily import build_daily, servant_coins
+
+    meta = {"pools": pools}
+    try:
+        meta["daily"] = build_daily(rep)
+    except Exception:
+        meta["daily"] = {}
+    try:
+        meta["coins"] = servant_coins(rep, 60)
+    except Exception:
+        meta["coins"] = []
+    return meta
+
+
 # ---------- 个人数据：扫码登录 ----------
 _LOGIN_LOCK: dict[str, float] = {}
 _LOGIN_TASKS: set[str] = set()
@@ -811,7 +827,7 @@ async def fgo_login(bot: Bot, ev: Event):
             rep, histories = await fgo_login_core.fetch_all(sess, progress=_prog)
             model = card_model(rep, histories, "year")
             fgo_uid = int((rep.get("userGame") or [{}])[0].get("userId") or sess["sguid"])
-            userprofile.save(fgo_uid, model, {"pools": len(histories)})
+            userprofile.save(fgo_uid, model, _extra_meta(rep, len(histories)))
             profile_store.bind(qq, fgo_uid)
             await bot.send(f"同步完成：{model['five_owned']} 骑五星 · 导出 {get_year_span(model)}")
             card = await get_card_png(model, quality_of(ev))
@@ -902,7 +918,9 @@ async def fgo_import(bot: Bot, ev: Event):
         uid = int((rep.get("userGame") or [{}])[0].get("userId") or 0)
         if not uid:
             return await bot.send("数据里没有找到 UID")
-        userprofile.save(uid, model, {"source": "import"})
+        meta = _extra_meta(rep)
+        meta["source"] = "import"
+        userprofile.save(uid, model, meta)
         profile_store.bind(ev.user_id, uid)
     except Exception as e:
         logger.warning(f"[FGOUID] 导入建档失败：{e}")
@@ -915,6 +933,57 @@ async def fgo_import(bot: Bot, ev: Event):
     if png:
         return await bot.send(MessageSegment.image(png))
     await bot.send(_summon_text(model, "year"))
+
+
+@sv.on_fullmatch(("fgo日常", "fgo状态", "fgo待办"), block=True)
+async def fgo_daily(bot: Bot, ev: Event):
+    from .core import profile_store
+    uid = profile_store.uid_of(ev.user_id)
+    if not uid:
+        return await bot.send("还没有你的账号数据。\n使用 fgo登录 扫码授权，或用 fgo导入 上传抓包数据。")
+    meta = userprofile.load_meta(uid)
+    d = meta.get("daily") or {}
+    if not d:
+        return await bot.send("这份数据是旧版本同步的，缺少日常信息。请重新 fgo登录 或 fgo导入。")
+    st, gr, bd = d["stats"], d["grail"], d["board"]
+    lines = [f"{st['lv']} 级御主 · 日常状态", "──────────────"]
+    if gr["month_done"]:
+        lines.append(f"圣杯铸造　本月已铸造（上次 {gr['last_date']}）")
+    else:
+        warn = "⚠ 本月未铸造" if gr["can_craft"] else "本月未铸造（圣杯之滴不足）"
+        lines.append(f"圣杯铸造　{warn}")
+    lines.append(f"　　　　　圣杯之滴 {gr['drops']} · 每次 {gr['cost']} · 可铸 {gr['affordable']} 次")
+    lines.append(f"礼物箱　　 {d['present']} 件待领")
+    if bd["total"]:
+        lines.append(f"职阶星图　 {bd['got']} / {bd['total']} 格（{bd['got'] / bd['total'] * 100:.0f}%）")
+    lines.append("──────────────")
+    lines.append(f"连续登录　 {st['seq_login']:,} 天")
+    lines.append(f"累计登录　 {st['total_login']:,} 天")
+    lines.append(f"队伍 COST　上限 {st['cost_max']}")
+    lines.append(f"从者栏　　 {st['svt_keep']} · 礼装栏 {st['equip_keep']}")
+    lines.append(f"好友　　　 {st['friends']}")
+    await bot.send("\n".join(lines))
+
+
+@sv.on_command(("fgo从者币", "fgo硬币"), block=True)
+async def fgo_coins(bot: Bot, ev: Event):
+    from .core import profile_store
+    uid = profile_store.uid_of(ev.user_id)
+    if not uid:
+        return await bot.send("还没有你的账号数据。\n使用 fgo登录 扫码授权，或用 fgo导入 上传抓包数据。")
+    rows = (userprofile.load_meta(uid) or {}).get("coins") or []
+    if not rows:
+        return await bot.send("这份数据是旧版本同步的，缺少从者币。请重新 fgo登录 或 fgo导入。")
+    arg = (ev.text or "").strip()
+    if arg:
+        hit = [r for r in rows if arg in r["name"]]
+        if not hit:
+            return await bot.send(f"没有找到「{arg}」的从者币记录。")
+        body = "\n".join(f"{r['name']}　{r['num']:,}" for r in hit[:8])
+        return await bot.send(f"从者币查询\n──────────────\n{body}")
+    total = sum(r["num"] for r in rows)
+    top = "\n".join(f"{i:>2}. {r['name']}　{r['num']:,}" for i, r in enumerate(rows[:10], 1))
+    await bot.send(f"从者币排行（共 {len(rows)} 骑 · 合计 {total:,}）\n──────────────\n{top}")
 
 
 @sv.on_fullmatch(("fgo档案", "fgo我的", "fgo御主档案"), block=True)

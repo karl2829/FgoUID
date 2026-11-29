@@ -47,6 +47,18 @@ def load(uid: int | str) -> dict | None:
     return doc.get("model") or None
 
 
+def load_meta(uid: int | str) -> dict:
+    """读取 meta（日常数据等）。"""
+    path = path_for(uid)
+    if not path.is_file():
+        return {}
+    try:
+        doc = json.loads(gzip.decompress(path.read_bytes()))
+    except Exception:
+        return {}
+    return doc.get("meta") or {}
+
+
 def info(uid: int | str) -> dict:
     path = path_for(uid)
     if not path.is_file():
