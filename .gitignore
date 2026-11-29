@@ -7,3 +7,4 @@ data/FGOUID/users/*.db
 # 个人汇总档不进仓库
 data/FGOUID/users/*
 !data/FGOUID/users/.gitkeep
+data/FGOUID/sessions/
