@@ -783,6 +783,7 @@ def _extra_meta(rep: dict, pools: int = 0) -> dict:
         meta["coins"] = []
     try:
         meta["diag"] = _diagnostics(rep)
+        meta["diag"]["home_keys"] = _HOME_DEBUG[0]
     except Exception:
         meta["diag"] = {}
     return meta
@@ -791,6 +792,7 @@ def _extra_meta(rep: dict, pools: int = 0) -> dict:
 
 
 _SESSIONS: dict[str, dict] = {}
+_HOME_DEBUG: list = []
 
 
 async def _sync_account(sess: dict, progress=None) -> tuple[dict, dict, dict]:
@@ -800,6 +802,7 @@ async def _sync_account(sess: dict, progress=None) -> tuple[dict, dict, dict]:
 
     rep, usk = await fgo_login_core.top_login(sess)
     home = await fgo_login_core.fetch_home(sess, usk)
+    _HOME_DEBUG[0] = sorted(home)[:40] if home else []
     if home and rep.get("userGame"):
         merged_game = dict(rep["userGame"][0])
         merged_game.update({k: v for k, v in home.items() if v not in (None, "")})

@@ -85,6 +85,8 @@ def build_daily(rep: dict) -> dict:
     # ===== 连续登录 / 等级 / 经验 / 好友 / COST =====
     stats = {
         "ap": int(ug.get("act") if ug.get("act") is not None else -1),
+        "stone": int(ug.get("stone") or 0),
+        "ticket": int(items.get(4001, 0)),
         "ap_max": int(ug.get("actMax") or 0),
         "lv": int(ug.get("lv") or 0),
         "exp": int(ug.get("exp") or 0),
