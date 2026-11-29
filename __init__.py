@@ -986,6 +986,8 @@ async def fgo_login(bot: Bot, ev: Event):
 @sv.on_fullmatch(("fgo确认", "fgo继续", "fgo登录确认"), block=True)
 async def fgo_login_confirm(bot: Bot, ev: Event):
     from .core import login as fgo_login_core
+    from .core import profile_store, userprofile
+    from .core.account_card import card_model, get_card_png
     from .core.qr import make_png
 
     qq = str(ev.user_id)
