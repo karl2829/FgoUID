@@ -778,15 +778,25 @@ def profile_html(model: dict) -> str:
 
     res_html = "".join(res_box(k, v) for k, v in res_pct.items())
 
-    def cls_row(c: dict) -> str:
+    NORMAL = ("saber", "archer", "lancer", "rider", "caster", "assassin", "berserker")
+
+    def cls_col(c: dict) -> str:
         pct = int(c.get("pct") or 0)
-        return (f'<div class="vcell"><div class="row1">'
+        return (f'<div class="vcol"><div class="pct">{pct}%</div>'
+                f'<div class="bar"><div class="fill" style="height:{max(4, min(100, pct)):.0f}%"></div></div>'
                 f'<img src="../assets/{c["icon"]}">'
                 f'<div class="cls">{esc(c["name"])}</div>'
-                f'<div class="n">{c["n"]}<s> / {c["total"]}</s></div></div>'
-                f'<div class="track"><div class="fill" style="width:{max(3, min(100, pct)):.0f}%"></div></div></div>')
+                f'<div class="n">{c["n"]}/{c["total"]}</div></div>')
 
-    class_rows = "".join(cls_row(c) for c in (model.get("class_cnt") or []))
+    cnt = {c["cls"]: c for c in (model.get("class_cnt") or [])}
+    normals = [cnt[k] for k in NORMAL if k in cnt]
+    # 补位：常规职阶不足 7 个时用空位占住网格
+    pad_n = "".join('<div class="vcol"></div>' for _ in range(7 - len(normals)))
+    specials = [c for c in (model.get("class_cnt") or []) if c["cls"] not in NORMAL]
+    pad_s = "".join('<div class="vcol"></div>' for _ in range(max(0, 7 - len(specials))))
+    class_rows = (f'<div class="vrow7">{"".join(cls_col(c) for c in normals)}{pad_n}</div>'
+                  + (f'<div class="vrow7">{"".join(cls_col(c) for c in specials[:7])}{pad_s}</div>'
+                     if specials else ''))
 
     def gslot(g: dict) -> str:
         np_ = int(g.get("np") or 0)
@@ -869,7 +879,7 @@ async def get_profile_png(model: dict, quality: str = "std") -> bytes | None:
                 mapping[c["face"]] = c.get("face_url") or ""
     for c in (model.get("class_cnt") or []):
         mapping[c["icon"]] = c.get("icon_url") or ""
-    for iid in (5, 6, 7, 18, 46, 100, 4001, 7999, 6999, 1000, 17):
+    for iid in (5, 6, 7, 18, 46, 100, 101, 102, 104, 4001, 7999, 6999, 1000, 17):
         mapping[f"item_{iid}.png"] = ITEM_ICON.format(iid)
     images = await asyncio.to_thread(card_fetch.remote_images, mapping, 8)
     png = await render.render_png(html, PROFILE_TEMPLATE.parent, quality=quality,
