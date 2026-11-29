@@ -1,0 +1,87 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<style>
+:root{
+  --bg-top:#17243D; --bg-base:#131E33; --bg-bottom:#0C1524;
+  --gold-hi:#F5E3AE; --gold:#E3C36B; --gold-mid:#C9A227; --num:#FFE9AE;
+  --metal-ring:linear-gradient(128deg,#6E5620 0%,#C9A227 9%,#F8EDCB 19%,#E8C877 31%,
+               #A8862F 47%,#C9A227 63%,#F5E3AE 79%,#8A6E1A 93%,#C9A227 100%);
+  --pad-x:44px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-serif;
+  -webkit-font-smoothing:antialiased;color:#FFFFFF}
+.card{width:1080px;padding:1.5px;border-radius:22px;background:var(--metal-ring);
+  box-shadow:0 0 0 1px rgba(227,195,107,.16), 0 0 32px rgba(227,195,107,.10), 0 26px 70px rgba(0,0,0,.66)}
+.inner{position:relative;border-radius:20.5px;overflow:hidden;
+  background:linear-gradient(180deg,var(--bg-top) 0%,var(--bg-base) 46%,var(--bg-bottom) 100%);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.08);
+  padding-bottom:20px}
+.top-gloss{position:absolute;left:0;right:0;top:0;height:1.5px;
+  background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55) 20%,rgba(255,255,255,.14) 48%,rgba(255,255,255,0) 74%)}
+
+.head{display:flex;align-items:flex-end;justify-content:space-between;padding:22px var(--pad-x) 4px}
+.head .eyebrow{font-size:12px;color:#AFBCCE;letter-spacing:.22em}
+.head .eyebrow b{color:var(--gold-mid);font-weight:400}
+.head .name{font-size:34px;color:var(--gold-hi);letter-spacing:.14em;margin-top:6px}
+.head .stamp{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin-bottom:6px}
+.head .when{font-size:13px;color:#C9D5E5;letter-spacing:.06em}
+.head .at{font-size:12px;color:#8E9CB0}
+
+.sum{display:flex;gap:10px;margin:12px var(--pad-x) 0}
+.sum .b{flex:1 1 0;padding:11px 14px;border-radius:12px;
+  background:linear-gradient(180deg,#1B2A45,#16223A);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.sum .b .k{font-size:11.5px;color:#A9B8CC;letter-spacing:.06em}
+.sum .b .v{font-size:24px;color:var(--num);margin-top:6px}
+
+.list{margin:12px var(--pad-x) 0;display:flex;flex-direction:column;gap:6px}
+.row{display:flex;align-items:center;gap:12px;padding:7px 12px;border-radius:11px;
+  background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.row.top{background:linear-gradient(90deg,rgba(201,162,39,.16),rgba(201,162,39,.03));
+  box-shadow:inset 0 0 0 1px rgba(201,162,39,.40)}
+.row .rk{flex:0 0 26px;font-size:14px;color:var(--gold-mid);text-align:right}
+.row .face{width:44px;height:44px;border-radius:9px;overflow:hidden;flex:0 0 44px;
+  background:#0F1729;box-shadow:0 0 0 1.5px rgba(201,162,39,.45)}
+.row .face img{display:block;width:44px;height:44px}
+.row .info{flex:1 1 auto;min-width:0}
+.row .nm{font-size:14px;color:#FFFFFF;white-space:nowrap}
+.row .bar{height:6px;border-radius:3px;background:rgba(0,0,0,.32);margin-top:6px}
+.row .fill{height:6px;border-radius:3px;background:linear-gradient(90deg,#8A6E1A,#C9A227 60%,#F8EDCB)}
+.row .n{flex:0 0 110px;text-align:right;font-size:17px;color:var(--num)}
+
+.single{margin:14px var(--pad-x) 0;display:flex;align-items:center;gap:20px;
+  padding:18px 22px;border-radius:16px;background:linear-gradient(180deg,#1E2F4D,#182742);
+  box-shadow:inset 0 0 0 1px rgba(201,162,39,.35)}
+.single .face{width:110px;height:110px;border-radius:14px;overflow:hidden;flex:0 0 110px;
+  background:#0F1729;box-shadow:0 0 0 2px rgba(11,18,32,.72), 0 0 0 3.5px rgba(201,162,39,.62)}
+.single .face img{display:block;width:110px;height:110px}
+.single .info{flex:1 1 auto}
+.single .nm{font-size:26px;color:var(--gold-hi)}
+.single .cl{font-size:13px;color:#A9B8CC;margin-top:8px}
+.single .v{font-size:44px;color:var(--num);margin-top:10px}
+.single .v s{font-size:15px;color:#8E9CB0;text-decoration:none;margin-left:6px}
+.single .tag{margin-top:10px;font-size:13px;color:#C9A227}
+
+.foot{display:flex;justify-content:center;margin-top:18px}
+.foot .l1{font-size:12.5px;color:#6C7A90}
+</style></head><body>
+<div class="card"><div class="inner">
+<div class="top-gloss"></div>
+
+<div class="head">
+  <div>
+    <div class="eyebrow">S E R V A N T&nbsp;／&nbsp;<b>C O I N S</b></div>
+    <div class="name">{{TITLE}}</div>
+  </div>
+  <div class="stamp">
+    <div class="when">{{TODAY}}</div>
+    <div class="at">数据 {{DATA_AT}}</div>
+  </div>
+</div>
+
+<div class="sum">{{SUMMARY}}</div>
+{{BODY}}
+
+<footer class="foot">
+  <div class="l1">数据来源　游戏登录快照 · Atlas Academy　｜　版权所有　TYPE-MOON / FGO PROJECT</div>
+</footer>
+</div></div></body></html>
