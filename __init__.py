@@ -937,7 +937,7 @@ async def fgo_import(bot: Bot, ev: Event):
 
 @sv.on_fullmatch(("fgo日常", "fgo状态", "fgo待办"), block=True)
 async def fgo_daily(bot: Bot, ev: Event):
-    from .core import profile_store
+    from .core import profile_store, userprofile
     uid = profile_store.uid_of(ev.user_id)
     if not uid:
         return await bot.send("还没有你的账号数据。\n使用 fgo登录 扫码授权，或用 fgo导入 上传抓包数据。")
@@ -967,7 +967,7 @@ async def fgo_daily(bot: Bot, ev: Event):
 
 @sv.on_command(("fgo从者币", "fgo硬币"), block=True)
 async def fgo_coins(bot: Bot, ev: Event):
-    from .core import profile_store
+    from .core import profile_store, userprofile
     uid = profile_store.uid_of(ev.user_id)
     if not uid:
         return await bot.send("还没有你的账号数据。\n使用 fgo登录 扫码授权，或用 fgo导入 上传抓包数据。")
