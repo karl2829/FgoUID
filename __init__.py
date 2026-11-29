@@ -1216,7 +1216,8 @@ async def fgo_daily(bot: Bot, ev: Event):
 
         model = userprofile.load(uid) or {}
         png = await get_daily_png(d, model.get("name", ""), quality_of(ev),
-                                  str(model.get("friend_code") or uid))
+                                  str(model.get("friend_code") or uid),
+                                  int((meta.get("sync") or {}).get("at") or 0))
         if png:
             return await bot.send(MessageSegment.image(png))
     await bot.send("\n".join(lines))

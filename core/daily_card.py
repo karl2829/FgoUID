@@ -29,9 +29,15 @@ def _today_label() -> str:
     return f"{now.year}-{now.month:02d}-{now.day:02d}　周{week}"
 
 
-def daily_html(d: dict, name: str = "", uid: str = "") -> str:
+def daily_html(d: dict, name: str = "", uid: str = "", data_at: int = 0) -> str:
     esc = _html.escape
     today_label = _today_label()
+    import datetime as _dt
+
+    ts = int(data_at or 0) or int(__import__("time").time())
+    dd = _dt.datetime.fromtimestamp(ts)
+    same_day = dd.date() == _dt.datetime.now().date()
+    data_label = dd.strftime("%H:%M") if same_day else dd.strftime("%m-%d %H:%M")
     model_uid = uid
     st = d.get("stats") or {}
     bd = d.get("board") or {}
@@ -110,6 +116,7 @@ def daily_html(d: dict, name: str = "", uid: str = "") -> str:
         "W_DONE": str(done),
         "W_TOTAL": str(total),
         "DATE": today_label,
+        "DATA_AT": data_label,
         "W_TODO": todo,
         "W_STEPS": steps,
         "MONTH": month_html,
@@ -122,10 +129,10 @@ def daily_html(d: dict, name: str = "", uid: str = "") -> str:
 
 
 async def get_daily_png(d: dict, name: str = "", quality: str = "std",
-                        uid: str = "") -> bytes | None:
+                        uid: str = "", data_at: int = 0) -> bytes | None:
     if not render.available() or not d:
         return None
-    html = daily_html(d, name, uid)
+    html = daily_html(d, name, uid, data_at)
     key = hashlib.sha1((html + quality + "d").encode("utf-8")).hexdigest()[:12]
     folder = store.file("cards")
     folder.mkdir(parents=True, exist_ok=True)

@@ -44,7 +44,10 @@ def load(uid: int | str) -> dict | None:
         doc = json.loads(gzip.decompress(path.read_bytes()))
     except Exception:
         return None
-    return doc.get("model") or None
+    model = doc.get("model") or None
+    if isinstance(model, dict):
+        model["_saved_at"] = doc.get("saved_at") or 0
+    return model
 
 
 def load_meta(uid: int | str) -> dict:

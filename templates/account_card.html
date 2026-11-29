@@ -30,7 +30,10 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .head .eyebrow b{color:var(--gold-mid);font-weight:400}
 .head .name{font-size:40px;color:var(--gold-hi);letter-spacing:.14em;margin-top:7px}
 .head .ybadge{font-size:17px;color:var(--gold-hi);letter-spacing:.08em;padding:6px 14px;border-radius:8px;
-  box-shadow:inset 0 0 0 1px rgba(201,162,39,.6);background:rgba(201,162,39,.10);margin-bottom:5px}
+  box-shadow:inset 0 0 0 1px rgba(201,162,39,.6);background:rgba(201,162,39,.10)}
+.head .stamp{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin-bottom:5px}
+.head .when{font-size:13px;color:#C9D5E5;letter-spacing:.06em}
+.head .at{font-size:12px;color:#8E9CB0}
 
 /* 分区标题 */
 .sec-h{display:flex;align-items:center;gap:16px;margin:22px var(--pad-x) 0}
@@ -124,7 +127,11 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
     <div class="eyebrow">S U M M O N&nbsp;／&nbsp;<b>ARCHIVE</b></div>
     <div class="name">召唤记录</div>
   </div>
-  <div class="ybadge">{{TITLE_YEAR}} 记录</div>
+  <div class="stamp">
+    <div class="ybadge">{{TITLE_YEAR}} 记录</div>
+    <div class="when">{{TODAY}}</div>
+    <div class="at">数据 {{DATA_AT}}</div>
+  </div>
 </div>
 
 <div class="sec-h"><div class="bar"></div><div class="t">御主</div>
