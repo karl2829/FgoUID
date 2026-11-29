@@ -1032,7 +1032,6 @@ async def fgo_login_confirm(bot: Bot, ev: Event):
         await bot.send("授权成功，正在登录游戏…")
         sess = await asyncio.to_thread(fgo_login_core.login_game, access_key, uid, nickname)
         _save_session(qq, sess)
-        _LOGIN_LOCK[qq] = time.time()      # 只有真正登录成功才计时
         global _SYNC_QUEUE
         lock = _sync_lock()
         queued = lock.locked()
@@ -1057,6 +1056,7 @@ async def fgo_login_confirm(bot: Bot, ev: Event):
             fgo_uid = int((rep.get("userGame") or [{}])[0].get("userId") or sess["sguid"])
             userprofile.save(fgo_uid, model, meta)
             profile_store.bind(qq, fgo_uid)
+            _LOGIN_LOCK[qq] = time.time()      # 全部成功后才计冷却
             await bot.send(f"同步完成：{model['five_owned']} 骑五星 · 导出 {get_year_span(model)}")
             card = await get_card_png(model, quality_of(ev))
             if card:
