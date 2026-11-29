@@ -935,7 +935,7 @@ async def fgo_import(bot: Bot, ev: Event):
     await bot.send(_summon_text(model, "year"))
 
 
-@sv.on_fullmatch(("fgo日常", "fgo状态", "fgo待办"), block=True)
+@sv.on_fullmatch(("fgo日常", "fgo状态", "fgo待办", "fgo周常", "fgo月常"), block=True)
 async def fgo_daily(bot: Bot, ev: Event):
     from .core import profile_store, userprofile
     uid = profile_store.uid_of(ev.user_id)
@@ -983,7 +983,8 @@ async def fgo_daily(bot: Bot, ev: Event):
         from .core.daily_card import get_daily_png
 
         model = userprofile.load(uid) or {}
-        png = await get_daily_png(d, model.get("name", ""), quality_of(ev))
+        png = await get_daily_png(d, model.get("name", ""), quality_of(ev),
+                                  str(model.get("friend_code") or uid))
         if png:
             return await bot.send(MessageSegment.image(png))
     await bot.send("\n".join(lines))

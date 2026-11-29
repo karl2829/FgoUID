@@ -22,23 +22,37 @@ def _tile(label: str, icon_id: int, got: int, cap: int, unit: str, warn_text: st
             f'<div class="st">{status}</div></div>')
 
 
-def daily_html(d: dict, name: str = "") -> str:
+def daily_html(d: dict, name: str = "", uid: str = "") -> str:
     esc = _html.escape
+    model_uid = uid
     st = d.get("stats") or {}
     bd = d.get("board") or {}
     wk = d.get("weekly") or {}
     mo = d.get("monthly") or {}
     gr = d.get("grail") or {}
 
+    slots = d.get("slots") or {}
+    master_it = [
+        ("UID", str(model_uid or "")),
+        ("等级", f"Lv.{st.get('lv', 0)}"),
+        ("队伍 COST", str(st.get("cost_max", 0))),
+        ("连续登录", f"{st.get('seq_login', 0):,}<s>天</s>"),
+        ("累计登录", f"{st.get('total_login', 0):,}<s>天</s>"),
+        ("好友", str(st.get("friends", 0))),
+    ]
+    master_html = "".join(
+        f'<div class="it"><div class="k">{k}</div><div class="v">{v}</div></div>'
+        for k, v in master_it)
+
+    def pair(used: int, cap: int) -> str:
+        return f"{used:,}<s>/ {cap:,}</s>" if cap else f"{used:,}"
+
     base_it = [
-        ("连续登录", f"{st.get('seq_login', 0):,} 天"),
-        ("累计登录", f"{st.get('total_login', 0):,} 天"),
-        ("好友", f"{st.get('friends', 0)}"),
-        ("队伍 COST", f"{st.get('cost_max', 0)}"),
-        ("从者栏", f"{st.get('svt_keep', 0)}"),
-        ("礼装栏", f"{st.get('equip_keep', 0)}"),
-        ("礼物箱", f"{d.get('present', 0)} 件"),
-        ("职阶星图", f"{bd.get('got', 0)} / {bd.get('total', 0)}"),
+        ("从者栏", pair(slots.get("svt_used", 0), slots.get("svt_cap", 0))),
+        ("礼装栏", pair(slots.get("ce_used", 0), slots.get("ce_cap", 0))),
+        ("纹章栏", pair(slots.get("code_used", 0), 0)),
+        ("礼物箱", "131" if False else f"{d.get('present', 0)}<s>件</s>"),
+        ("职阶星图", f"{bd.get('got', 0)}<s>/ {bd.get('total', 0)}</s>"),
     ]
     base_html = "".join(
         f'<div class="it"><span class="k">{k}</span><span class="v">{v}</span></div>'
@@ -48,7 +62,10 @@ def daily_html(d: dict, name: str = "") -> str:
     done = int(wk.get("done") or 0)
     segs = "".join('<div class="seg on"></div>' if i < done else '<div class="seg"></div>'
                    for i in range(total)) if total else ""
-    todo = "".join(f'<div class="td"><b>·</b>{esc(t[:34])}</div>' for t in (wk.get("todo") or [])[:4])
+    todo_items = wk.get("todo") or []
+    todo = ('<div class="lb2">未完成</div>' + "".join(
+        f'<div class="td"><b>·</b>{esc(t[:30])}</div>' for t in todo_items[:4])) if todo_items else \
+        '<div class="td">本周任务已全部完成</div>'
 
     month_html = ""
     tk, dm = mo.get("ticket") or {}, mo.get("dream") or {}
@@ -70,6 +87,7 @@ def daily_html(d: dict, name: str = "") -> str:
     html = TEMPLATE_FILE.read_text(encoding="utf-8")
     for key, val in {
         "NAME": esc(name),
+        "MASTER": master_html,
         "LV": str(st.get("lv", "")),
         "BASE": base_html,
         "W_DONE": str(done),
@@ -85,10 +103,11 @@ def daily_html(d: dict, name: str = "") -> str:
     return html
 
 
-async def get_daily_png(d: dict, name: str = "", quality: str = "std") -> bytes | None:
+async def get_daily_png(d: dict, name: str = "", quality: str = "std",
+                        uid: str = "") -> bytes | None:
     if not render.available() or not d:
         return None
-    html = daily_html(d, name)
+    html = daily_html(d, name, uid)
     key = hashlib.sha1((html + quality + "d").encode("utf-8")).hexdigest()[:12]
     folder = store.file("cards")
     folder.mkdir(parents=True, exist_ok=True)
