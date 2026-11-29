@@ -60,11 +60,11 @@ def daily_html(d: dict, name: str = "", uid: str = "") -> str:
     base_it = []
     if ap >= 0 and ap_max:
         base_it.append(("体力 AP", f"{ap}<s>/ {ap_max}</s>"))
-    base_it += [
-        ("圣晶石", f"{st.get('stone', 0):,}<s>颗</s>"),
-        ("呼符", f"{st.get('ticket', 0)}<s>张</s>"),
-        ("礼物箱", f"{d.get('present', 0)}<s>件</s>"),
-    ]
+    if "stone" in st:
+        base_it.append(("圣晶石", f"{int(st['stone']):,}<s>颗</s>"))
+    if "ticket" in st:
+        base_it.append(("呼符", f"{int(st['ticket'])}<s>张</s>"))
+    base_it.append(("礼物箱", f"{d.get('present', 0)}<s>件</s>"))
     base_html = "".join(
         f'<div class="it"><span class="k">{k}</span><span class="v">{v}</span></div>'
         for k, v in base_it)
