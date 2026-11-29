@@ -965,7 +965,7 @@ async def fgo_daily(bot: Bot, ev: Event):
     await bot.send("\n".join(lines))
 
 
-@sv.on_command(("fgo从者币", "fgo硬币"), block=True)
+@sv.on_command(("fgo硬币", "fgo币", "fgo金币"), block=True)
 async def fgo_coins(bot: Bot, ev: Event):
     from .core import profile_store, userprofile
     uid = profile_store.uid_of(ev.user_id)
