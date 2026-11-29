@@ -658,8 +658,7 @@ def _stamp(model: dict) -> tuple[str, str, bool]:
     if not ts:
         ts = int(time.time())
     d = datetime.fromtimestamp(ts)
-    same_day = d.date() == now.date()
-    label = d.strftime("%H:%M") if same_day else d.strftime("%m-%d %H:%M")
+    label = d.strftime("%Y-%m-%d %H:%M")
     stale = (now - d).total_seconds() > 7200
     return now.strftime("%Y-%m-%d") + "　周" + "一二三四五六日"[now.weekday()], label, stale
 
