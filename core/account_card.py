@@ -796,7 +796,7 @@ def profile_html(model: dict) -> str:
     owned_all = int(model.get("five_owned") or 0)
     total_all = int(model.get("five") or 1)
     pct_all = (owned_all / total_all * 100) if total_all else 0
-    all_h = max(4, round(124 * min(100, pct_all) / 100))
+    all_h = max(5, round(172 * min(100, pct_all) / 100))
     all_html = (f'<div class="vall"><div class="pct">{pct_all:.0f}%</div>'
                 f'<div class="bar"><div class="fill" style="height:{all_h}px"></div></div>'
                 f'<img src="../assets/all_gold.png">'
