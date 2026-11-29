@@ -743,7 +743,7 @@ def _extra_meta(rep: dict, pools: int = 0) -> dict:
     except Exception:
         meta["daily"] = {}
     try:
-        meta["coins"] = servant_coins(rep, 60)
+        meta["coins"] = servant_coins(rep)
     except Exception:
         meta["coins"] = []
     return meta
@@ -979,9 +979,12 @@ async def fgo_coins(bot: Bot, ev: Event):
         hit = [r for r in rows if arg in r["name"]]
         if not hit:
             return await bot.send(f"没有找到「{arg}」的从者币记录。")
-        body = "\n".join(f"{r['name']}　{r['num']:,}" for r in hit[:8])
+        from .core.account_card import CLASS_CN
+        body = "\n".join(f"{CLASS_CN.get(r['cls'], r['cls'])} {r['name']}　{r['num']:,}"
+                          for r in hit[:8])
         return await bot.send(f"从者币查询\n──────────────\n{body}")
     total = sum(r["num"] for r in rows)
+    from .core.account_card import CLASS_CN
     top = "\n".join(f"{i:>2}. {r['name']}　{r['num']:,}" for i, r in enumerate(rows[:10], 1))
     await bot.send(f"从者币排行（共 {len(rows)} 骑 · 合计 {total:,}）\n──────────────\n{top}")
 
