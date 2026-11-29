@@ -782,21 +782,31 @@ def profile_html(model: dict) -> str:
 
     def cls_col(c: dict) -> str:
         pct = int(c.get("pct") or 0)
+        h = max(3, round(56 * min(100, pct) / 100))
         return (f'<div class="vcol"><div class="pct">{pct}%</div>'
-                f'<div class="bar"><div class="fill" style="height:{max(4, min(100, pct)):.0f}%"></div></div>'
+                f'<div class="bar"><div class="fill" style="height:{h}px"></div></div>'
                 f'<img src="../assets/{c["icon"]}">'
-                f'<div class="cls">{esc(c["name"])}</div>'
                 f'<div class="n">{c["n"]}/{c["total"]}</div></div>')
 
     cnt = {c["cls"]: c for c in (model.get("class_cnt") or [])}
     normals = [cnt[k] for k in NORMAL if k in cnt]
-    # 补位：常规职阶不足 7 个时用空位占住网格
     pad_n = "".join('<div class="vcol"></div>' for _ in range(7 - len(normals)))
-    specials = [c for c in (model.get("class_cnt") or []) if c["cls"] not in NORMAL]
+    specials = [c for c in (model.get("class_cnt") or []) if c["cls"] not in NORMAL][:7]
     pad_s = "".join('<div class="vcol"></div>' for _ in range(max(0, 7 - len(specials))))
-    class_rows = (f'<div class="vrow7">{"".join(cls_col(c) for c in normals)}{pad_n}</div>'
-                  + (f'<div class="vrow7">{"".join(cls_col(c) for c in specials[:7])}{pad_s}</div>'
-                     if specials else ''))
+    owned_all = int(model.get("five_owned") or 0)
+    total_all = int(model.get("five") or 1)
+    pct_all = (owned_all / total_all * 100) if total_all else 0
+    all_h = max(4, round(124 * min(100, pct_all) / 100))
+    all_html = (f'<div class="vall"><div class="pct">{pct_all:.0f}%</div>'
+                f'<div class="bar"><div class="fill" style="height:{all_h}px"></div></div>'
+                f'<img src="../assets/all_gold.png">'
+                f'<div class="tag">ALL</div>'
+                f'<div class="n">{owned_all}/{total_all}</div></div>')
+    class_rows = (f'{all_html}<div class="vrows">'
+                  f'<div class="vrow7">{"".join(cls_col(c) for c in normals)}{pad_n}</div>'
+                  + (f'<div class="vrow7">{"".join(cls_col(c) for c in specials)}{pad_s}</div>'
+                     if specials else '')
+                  + '</div>')
 
     def gslot(g: dict) -> str:
         np_ = int(g.get("np") or 0)
@@ -882,6 +892,9 @@ async def get_profile_png(model: dict, quality: str = "std") -> bytes | None:
     for iid in (5, 6, 7, 18, 46, 100, 101, 102, 104, 4001, 7999, 6999, 1000, 17):
         mapping[f"item_{iid}.png"] = ITEM_ICON.format(iid)
     images = await asyncio.to_thread(card_fetch.remote_images, mapping, 8)
+    local_all = PKG / "assets" / "all_gold.png"
+    if local_all.is_file():
+        images["../assets/all_gold.png"] = local_all.read_bytes()
     png = await render.render_png(html, PROFILE_TEMPLATE.parent, quality=quality,
                                   extra_images=images, bleed=28, margin=8)
     try:
