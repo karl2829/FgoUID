@@ -733,6 +733,41 @@ def calendar_text(limit: int = 12) -> str:
     return "\n".join(lines)
 
 
+def _diagnostics(rep: dict) -> dict:
+    """把各种候选计数量都存下来，方便和游戏内显示核对。"""
+    from collections import Counter
+
+    coll = rep.get("userSvtCollection") or []
+    svt_rows = [r for r in coll if not str(r.get("svtId", "")).startswith("94")]
+    ce_rows = [r for r in coll if str(r.get("svtId", "")).startswith("94")]
+    usvt = rep.get("userSvt") or []
+    ust = rep.get("userSvtStorage") or []
+    ug = (rep.get("userGame") or [{}])[0] or {}
+    return {
+        "userSvt": len(usvt),
+        "userSvt_uniq": len({str(r.get("svtId")) for r in usvt}),
+        "storage": len(ust),
+        "storage_uniq": len({str(r.get("svtId")) for r in ust}),
+        "coll_svt": len(svt_rows),
+        "coll_ce": len(ce_rows),
+        "coll_svt_status": dict(Counter(str(r.get("status")) for r in svt_rows)),
+        "coll_ce_status": dict(Counter(str(r.get("status")) for r in ce_rows)),
+        "coll_getnum_pos": len([r for r in svt_rows if int(r.get("getNum") or 0) > 0]),
+        "codes": len(rep.get("userCommandCode") or []),
+        "code_coll": len(rep.get("userCommandCodeCollection") or []),
+        "present": len(rep.get("userPresentBox") or []),
+        "friendKeep": ug.get("friendKeep"),
+        "friendKeepBase": ug.get("friendKeepBase"),
+        "friendKeepAdjust": ug.get("friendKeepAdjust"),
+        "svtKeep": ug.get("svtKeep"),
+        "svtEquipKeep": ug.get("svtEquipKeep"),
+        "board": [(str(r.get("classBoardBaseId")),
+                   len(r.get("classBoardSquareIds") or []),
+                   len(r.get("classBoardUnlockSquareIds") or []))
+                  for r in (rep.get("userClassBoardSquare") or [])],
+    }
+
+
 def _extra_meta(rep: dict, pools: int = 0) -> dict:
     """同步时顺带算好日常/从者币，避免重复拉数据。"""
     from .core.daily import build_daily, servant_coins
@@ -746,6 +781,10 @@ def _extra_meta(rep: dict, pools: int = 0) -> dict:
         meta["coins"] = servant_coins(rep)
     except Exception:
         meta["coins"] = []
+    try:
+        meta["diag"] = _diagnostics(rep)
+    except Exception:
+        meta["diag"] = {}
     return meta
 
 
