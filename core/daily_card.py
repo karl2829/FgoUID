@@ -22,8 +22,16 @@ def _tile(label: str, icon_id: int, got: int, cap: int, unit: str, warn_text: st
             f'<div class="st">{status}</div></div>')
 
 
+def _today_label() -> str:
+    import datetime as _dt
+    now = _dt.datetime.now()
+    week = "一二三四五六日"[now.weekday()]
+    return f"{now.year}-{now.month:02d}-{now.day:02d}　周{week}"
+
+
 def daily_html(d: dict, name: str = "", uid: str = "") -> str:
     esc = _html.escape
+    today_label = _today_label()
     model_uid = uid
     st = d.get("stats") or {}
     bd = d.get("board") or {}
@@ -50,7 +58,7 @@ def daily_html(d: dict, name: str = "", uid: str = "") -> str:
     base_it = [
         ("从者栏", pair(slots.get("svt_used", 0), slots.get("svt_cap", 0))),
         ("礼装栏", pair(slots.get("ce_used", 0), slots.get("ce_cap", 0))),
-        ("纹章栏", pair(slots.get("code_used", 0), 0)),
+        ("纹章栏", pair(slots.get("code_used", 0), slots.get("code_cap", 0))),
         ("礼物箱", "131" if False else f"{d.get('present', 0)}<s>件</s>"),
         ("职阶星图", f"{bd.get('got', 0)}<s>/ {bd.get('total', 0)}</s>"),
     ]
@@ -62,10 +70,11 @@ def daily_html(d: dict, name: str = "", uid: str = "") -> str:
     done = int(wk.get("done") or 0)
     segs = "".join('<div class="seg on"></div>' if i < done else '<div class="seg"></div>'
                    for i in range(total)) if total else ""
+    done_names = wk.get("done_names") or []
     todo_items = wk.get("todo") or []
-    todo = ('<div class="lb2">未完成</div>' + "".join(
-        f'<div class="td"><b>·</b>{esc(t[:30])}</div>' for t in todo_items[:4])) if todo_items else \
-        '<div class="td">本周任务已全部完成</div>'
+    rows = [f'<div class="tk ok">✔ {esc(t[:30])}</div>' for t in done_names] if done_names else []
+    rows += [f'<div class="tk no">· {esc(t[:30])}</div>' for t in todo_items]
+    todo = "".join(rows) or '<div class="tk ok">本周任务已全部完成</div>'
 
     month_html = ""
     tk, dm = mo.get("ticket") or {}, mo.get("dream") or {}
@@ -86,14 +95,14 @@ def daily_html(d: dict, name: str = "", uid: str = "") -> str:
 
     html = TEMPLATE_FILE.read_text(encoding="utf-8")
     for key, val in {
-        "NAME": esc(name),
+        "NAME": _nick_html(name),
         "MASTER": master_html,
         "LV": str(st.get("lv", "")),
         "BASE": base_html,
         "W_DONE": str(done),
         "W_TOTAL": str(total),
-        "W_SEGS": segs,
-        "W_TODO": todo or '<div class="td">本周任务已全部完成</div>',
+        "DATE": today_label,
+        "W_TODO": todo,
         "MONTH": month_html,
     }.items():
         html = html.replace("{{%s}}" % key, val)

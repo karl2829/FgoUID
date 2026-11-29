@@ -23,14 +23,16 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .head .eyebrow{font-size:12px;color:#AFBCCE;letter-spacing:.22em}
 .head .eyebrow b{color:var(--gold-mid);font-weight:400}
 .head .name{font-size:34px;color:var(--gold-hi);letter-spacing:.14em;margin-top:6px}
-.head .lv{font-size:15px;color:var(--gold-hi);padding:5px 12px;border-radius:8px;
-  box-shadow:inset 0 0 0 1px rgba(201,162,39,.55);background:rgba(201,162,39,.10);margin-bottom:6px}
+.head .date{font-size:14px;color:#C9D5E5;letter-spacing:.06em;margin-bottom:8px}
+.head .date b{color:var(--gold-hi);font-weight:400;font-size:17px}
 
 .sec-h{display:flex;align-items:center;gap:12px;margin:18px var(--pad-x) 0}
 .sec-h .bar{width:5px;height:20px;border-radius:2px;background:linear-gradient(180deg,#F8EDCB,#C9A227 52%,#8A6E1A)}
 .sec-h .t{font-size:18px;color:var(--gold-hi);letter-spacing:.16em}
 .sec-h .line{flex:1;height:1px;background:linear-gradient(90deg,rgba(201,162,39,.5),rgba(201,162,39,0))}
 .sec-h .n{font-size:12px;color:#C3CFDF;letter-spacing:.1em}
+.sec-h .nick{font-size:20px;color:var(--gold-hi);letter-spacing:.06em;white-space:nowrap}
+.sec-h .nick i{font-style:normal;color:#C9A227}
 
 /* 御主信息 */
 .master{display:flex;flex-wrap:wrap;gap:8px;margin:10px var(--pad-x) 0}
@@ -57,11 +59,12 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .week .lb{font-size:13px;color:#C9D5E5;letter-spacing:.08em}
 .week .cnt{font-size:26px;color:var(--gold-hi)}
 .week .cnt s{font-size:14px;color:#8E9CB0;text-decoration:none;margin-left:3px}
-.week .segs{display:flex;gap:4px;margin-top:10px;width:420px}
-.week .seg{flex:1 1 0;height:8px;border-radius:4px;background:rgba(255,255,255,.10)}
-.week .seg.on{background:linear-gradient(90deg,#C9A227,#F8EDCB)}
+
 .week .todo{margin-top:10px}
-.week .todo .lb2{font-size:11.5px;color:#8E9CB0;letter-spacing:.1em;margin-bottom:4px}
+.week .todo{margin-top:12px}
+.week .tk{font-size:12.5px;line-height:1.65}
+.week .tk.ok{color:#6F8098}
+.week .tk.no{color:#F8EDCB}
 .week .td{font-size:12px;color:#B9C7DA;margin-top:4px;line-height:1.4}
 .week .td b{color:#F8EDCB;font-weight:400;margin-right:6px}
 
@@ -93,29 +96,28 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
     <div class="eyebrow">D A I L Y&nbsp;／&nbsp;<b>C H E C K</b></div>
     <div class="name">日常</div>
   </div>
-  <div class="lv">Lv.{{LV}}</div>
+  <div class="date">{{DATE}}</div>
 </div>
 
 <div class="sec-h"><div class="bar"></div><div class="t">御主</div>
-  <div class="line"></div><div class="n">{{NAME}}</div></div>
+  <div class="line"></div><div class="nick">{{NAME}}</div></div>
 <div class="master">{{MASTER}}</div>
 
 <div class="sec-h"><div class="bar"></div><div class="t">基础</div>
-  <div class="line"></div><div class="n">{{NAME}}</div></div>
+  <div class="line"></div><div class="n">BASIC</div></div>
 <div class="base">{{BASE}}</div>
-
-<div class="sec-h"><div class="bar"></div><div class="t">本月</div>
-  <div class="line"></div><div class="n">MONTHLY</div></div>
-<div class="month">{{MONTH}}</div>
 
 <div class="sec-h"><div class="bar"></div><div class="t">本周</div>
   <div class="line"></div><div class="n">WEEKLY</div></div>
 <div class="week">
   <div class="top"><div class="lb">御主任务</div>
     <div class="cnt">{{W_DONE}}<s>/ {{W_TOTAL}}</s></div></div>
-  <div class="segs">{{W_SEGS}}</div>
   <div class="todo">{{W_TODO}}</div>
 </div>
+
+<div class="sec-h"><div class="bar"></div><div class="t">本月</div>
+  <div class="line"></div><div class="n">MONTHLY</div></div>
+<div class="month">{{MONTH}}</div>
 
 <footer class="foot">
   <div class="l1">数据来源　游戏登录快照 · Atlas Academy　｜　版权所有　TYPE-MOON / FGO PROJECT</div>

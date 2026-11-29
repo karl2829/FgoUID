@@ -52,12 +52,13 @@ def build_daily(rep: dict) -> dict:
     exp1 = int((_shop(rep, 11000000) or {}).get("num") or 0)   # 从者栏扩张次数（每次 +5）
     exp2 = int((_shop(rep, 11000001) or {}).get("num") or 0)   # 礼装栏扩张次数
     slots = {
-        "svt_used": len(rep.get("userSvt") or []),
-        "svt_cap": 300 + exp1 * 5,
+        "svt_used": len({str(r.get("svtId")) for r in (rep.get("userSvt") or [])}),
+        "svt_cap": 1000,
         "ce_used": len([r for r in (rep.get("userSvtCollection") or [])
                         if str(r.get("svtId", "")).startswith("94")]),
-        "ce_cap": 300 + exp2 * 5,
+        "ce_cap": 1000,
         "code_used": len(rep.get("userCommandCodeCollection") or []),
+        "code_cap": 1000,
     }
 
     # ===== 周常（御主任务 7 条/周）=====
@@ -122,6 +123,7 @@ def _weekly_progress(rep: dict) -> dict:
         return {}
     done_ids = {int(r.get("missionId") or 0) for r in (rep.get("userEventMission") or [])}
     tasks = [m for m in missions if int(m["id"]) in done_ids]
+    done_names = [m.get("name", "") for m in tasks]
     missing = [m for m in missions if int(m["id"]) not in done_ids]
     missing.sort(key=lambda m: "完成本周所有的" in str(m.get("name")))
     return {
@@ -129,6 +131,7 @@ def _weekly_progress(rep: dict) -> dict:
         "total": len(missions),
         "done": len(tasks),
         "todo": [m.get("name", "") for m in missing],
+        "done_names": done_names,
     }
 
 
