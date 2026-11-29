@@ -36,12 +36,14 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 
 /* 御主信息 */
 .master{display:flex;flex-wrap:wrap;gap:8px;margin:10px var(--pad-x) 0}
-.master .it{width:156px;padding:10px 12px;border-radius:10px;
+.master .it{width:150px;padding:10px 12px;border-radius:10px;
   background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.025));
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
 .master .k{font-size:11.5px;color:#8E9CB0;letter-spacing:.06em}
 .master .v{font-size:19px;color:#E7EEF9;margin-top:5px}
 .master .v s{font-size:11px;color:#8E9CB0;text-decoration:none;margin-left:3px}
+.master .it.wide{width:190px}
+.master .it.wide .v{color:var(--gold-hi);font-size:21px}
 
 /* ① 基础信息：低调 */
 .base{display:flex;flex-wrap:wrap;gap:8px;margin:10px var(--pad-x) 0}
@@ -61,6 +63,12 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .week .cnt s{font-size:14px;color:#8E9CB0;text-decoration:none;margin-left:3px}
 
 .week .todo{margin-top:10px}
+.week .steps{display:flex;gap:6px;margin-top:12px}
+.week .step{width:52px;height:26px;border-radius:7px;background:rgba(255,255,255,.06);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.10);text-align:center;
+  font-size:12px;line-height:26px;color:#5D6B80}
+.week .step.ok{background:linear-gradient(180deg,#F8EDCB,#C9A227);color:#20242E;
+  box-shadow:0 0 10px rgba(201,162,39,.35)}
 .week .todo{margin-top:12px}
 .week .tk{font-size:12.5px;line-height:1.65}
 .week .tk.ok{color:#6F8098}
@@ -93,14 +101,14 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 
 <div class="head">
   <div>
-    <div class="eyebrow">D A I L Y&nbsp;／&nbsp;<b>C H E C K</b></div>
-    <div class="name">日常</div>
+    <div class="eyebrow">W E E K L Y&nbsp;／&nbsp;<b>C H E C K</b></div>
+    <div class="name">周常</div>
   </div>
   <div class="date">{{DATE}}</div>
 </div>
 
 <div class="sec-h"><div class="bar"></div><div class="t">御主</div>
-  <div class="line"></div><div class="nick">{{NAME}}</div></div>
+  <div class="line"></div><div class="n">MASTER</div></div>
 <div class="master">{{MASTER}}</div>
 
 <div class="sec-h"><div class="bar"></div><div class="t">基础</div>
@@ -112,6 +120,7 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 <div class="week">
   <div class="top"><div class="lb">御主任务</div>
     <div class="cnt">{{W_DONE}}<s>/ {{W_TOTAL}}</s></div></div>
+  <div class="steps">{{W_STEPS}}</div>
   <div class="todo">{{W_TODO}}</div>
 </div>
 

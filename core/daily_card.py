@@ -41,16 +41,15 @@ def daily_html(d: dict, name: str = "", uid: str = "") -> str:
 
     slots = d.get("slots") or {}
     master_it = [
-        ("UID", str(model_uid or "")),
-        ("等级", f"Lv.{st.get('lv', 0)}"),
-        ("队伍 COST", str(st.get("cost_max", 0))),
-        ("连续登录", f"{st.get('seq_login', 0):,}<s>天</s>"),
-        ("累计登录", f"{st.get('total_login', 0):,}<s>天</s>"),
-        ("好友上限", str(st.get("friends", 0))),
+        ("昵称", _nick_html(name), " wide"),
+        ("UID", str(model_uid or ""), ""),
+        ("等级", f"Lv.{st.get('lv', 0)}", ""),
+        ("队伍 COST", str(st.get("cost_max", 0)), ""),
+        ("连续登录", f"{st.get('seq_login', 0):,}<s>天</s>", ""),
     ]
     master_html = "".join(
-        f'<div class="it"><div class="k">{k}</div><div class="v">{v}</div></div>'
-        for k, v in master_it)
+        f'<div class="it{cls}"><div class="k">{k}</div><div class="v">{v}</div></div>'
+        for k, v, cls in master_it)
 
     def pair(used: int, cap: int) -> str:
         return f"{used:,}<s>/ {cap:,}</s>" if cap else f"{used:,}"
@@ -65,6 +64,8 @@ def daily_html(d: dict, name: str = "", uid: str = "") -> str:
     if "ticket" in st:
         base_it.append(("呼符", f"{int(st['ticket'])}<s>张</s>"))
     base_it.append(("礼物箱", f"{d.get('present', 0)}<s>件</s>"))
+    base_it.append(("累计登录", f"{st.get('total_login', 0):,}<s>天</s>"))
+    base_it.append(("好友上限", str(st.get("friends", 0))))
     base_html = "".join(
         f'<div class="it"><span class="k">{k}</span><span class="v">{v}</span></div>'
         for k, v in base_it)
@@ -75,6 +76,10 @@ def daily_html(d: dict, name: str = "", uid: str = "") -> str:
                    for i in range(total)) if total else ""
     done_names = wk.get("done_names") or []
     todo_items = wk.get("todo") or []
+    total_n = int(wk.get("total") or 0)
+    done_n = int(wk.get("done") or 0)
+    steps = "".join(
+        f'<div class="step{" ok" if i < done_n else ""}">{i + 1}</div>' for i in range(total_n))
     rows = [f'<div class="tk ok">✔ {esc(t[:30])}</div>' for t in done_names] if done_names else []
     rows += [f'<div class="tk no">· {esc(t[:30])}</div>' for t in todo_items]
     todo = "".join(rows) or '<div class="tk ok">本周任务已全部完成</div>'
@@ -106,6 +111,7 @@ def daily_html(d: dict, name: str = "", uid: str = "") -> str:
         "W_TOTAL": str(total),
         "DATE": today_label,
         "W_TODO": todo,
+        "W_STEPS": steps,
         "MONTH": month_html,
     }.items():
         html = html.replace("{{%s}}" % key, val)
