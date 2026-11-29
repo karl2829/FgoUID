@@ -48,6 +48,18 @@ def build_daily(rep: dict) -> dict:
         "drops": items.get(7998, 0),
     }
 
+    # ===== 栏位占用 =====
+    exp1 = int((_shop(rep, 11000000) or {}).get("num") or 0)   # 从者栏扩张次数（每次 +5）
+    exp2 = int((_shop(rep, 11000001) or {}).get("num") or 0)   # 礼装栏扩张次数
+    slots = {
+        "svt_used": len(rep.get("userSvt") or []),
+        "svt_cap": 300 + exp1 * 5,
+        "ce_used": len([r for r in (rep.get("userSvtCollection") or [])
+                        if str(r.get("svtId", "")).startswith("94")]),
+        "ce_cap": 300 + exp2 * 5,
+        "code_used": len(rep.get("userCommandCodeCollection") or []),
+    }
+
     # ===== 周常（御主任务 7 条/周）=====
     weekly = _weekly_progress(rep)
 
@@ -87,7 +99,7 @@ def build_daily(rep: dict) -> dict:
         "equip_keep": int(ug.get("svtEquipKeep") or 0),
         "last_login": int(login_row.get("lastLoginAt") or 0),
     }
-    return {"grail": grail, "weekly": weekly, "monthly": monthly, "present": present,
+    return {"grail": grail, "slots": slots, "weekly": weekly, "monthly": monthly, "present": present,
             "board": board, "stats": stats}
 
 
