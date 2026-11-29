@@ -51,6 +51,8 @@ def daily_html(d: dict, name: str = "", uid: str = "", data_at: int = 0) -> str:
         ("等级", f"Lv.{st.get('lv', 0)}", ""),
         ("队伍 COST", str(st.get("cost_max", 0)), ""),
         ("连续登录", f"{st.get('seq_login', 0):,}<s>天</s>", ""),
+        ("好友上限", str(st.get("friends", 0)), ""),
+        ("礼物箱", f"{d.get('present', 0)}<s>件</s>", ""),
     ]
     master_html = "".join(
         f'<div class="it{cls}"><div class="k">{k}</div><div class="v">{v}</div></div>'
@@ -61,19 +63,7 @@ def daily_html(d: dict, name: str = "", uid: str = "", data_at: int = 0) -> str:
 
     ap = int(st.get("ap", -1))
     ap_max = int(st.get("ap_max", 0) or 0)
-    base_it = []
-    if ap >= 0 and ap_max:
-        base_it.append(("体力 AP", f"{ap}<s>/ {ap_max}</s>"))
-    if "stone" in st:
-        base_it.append(("圣晶石", f"{int(st['stone']):,}<s>颗</s>"))
-    if "ticket" in st:
-        base_it.append(("呼符", f"{int(st['ticket'])}<s>张</s>"))
-    base_it.append(("礼物箱", f"{d.get('present', 0)}<s>件</s>"))
-    base_it.append(("累计登录", f"{st.get('total_login', 0):,}<s>天</s>"))
-    base_it.append(("好友上限", str(st.get("friends", 0))))
-    base_html = "".join(
-        f'<div class="it"><span class="k">{k}</span><span class="v">{v}</span></div>'
-        for k, v in base_it)
+    base_html = ""
 
     total = int(wk.get("total") or 0)
     done = int(wk.get("done") or 0)
@@ -83,6 +73,9 @@ def daily_html(d: dict, name: str = "", uid: str = "", data_at: int = 0) -> str:
     todo_items = wk.get("todo") or []
     total_n = int(wk.get("total") or 0)
     done_n = int(wk.get("done") or 0)
+    frag_got = done_n * 3
+    frag_max = total_n * 3
+    frag_left = frag_max - frag_got
     steps = "".join(
         f'<div class="step{" ok" if i < done_n else ""}">{i + 1}</div>' for i in range(total_n))
     rows = [f'<div class="tk ok">✔ {esc(t[:30])}</div>' for t in done_names] if done_names else []
@@ -118,6 +111,9 @@ def daily_html(d: dict, name: str = "", uid: str = "", data_at: int = 0) -> str:
         "DATA_AT": data_label,
         "W_TODO": todo,
         "W_STEPS": steps,
+        "FRAG_GOT": str(frag_got),
+        "FRAG_MAX": str(frag_max),
+        "FRAG_LEFT": str(frag_left),
         "MONTH": month_html,
     }.items():
         html = html.replace("{{%s}}" % key, val)
@@ -140,7 +136,7 @@ async def get_daily_png(d: dict, name: str = "", quality: str = "std",
         return path.read_bytes()
     from ..card import fetch as card_fetch
 
-    mapping = {f"item_{i}.png": ITEM_ICON.format(i) for i in (4001, 1000, 7999)}
+    mapping = {f"item_{i}.png": ITEM_ICON.format(i) for i in (4001, 1000, 7999, 16)}
     images = await asyncio.to_thread(card_fetch.remote_images, mapping, 8)
     png = await render.render_png(html, TEMPLATE_FILE.parent, quality=quality,
                                   extra_images=images, bleed=28, margin=8)
