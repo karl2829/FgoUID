@@ -56,6 +56,9 @@ C = {
 
 KICKER = "S P I R I T   O R I G I N   L I S T"
 
+import asyncio as _asyncio
+_RENDER_SEM = _asyncio.Semaphore(1)
+
 
 def p(v: float) -> int:
     """设计坐标 → 实际像素。"""
@@ -561,13 +564,21 @@ async def get_png(model: dict, quality: str = "std") -> bytes | None:
         return path.read_bytes()
     import asyncio
 
-    await asyncio.to_thread(prewarm, model)
-    png = await asyncio.to_thread(encode, model, quality)
+    # 一张 1880x3070 的 RGBA 图加中间层约 100MB 峰值，串行出图更稳
+    async with _RENDER_SEM:
+        await asyncio.to_thread(prewarm, model)
+        png = await asyncio.to_thread(encode, model, quality)
     try:
         path.write_bytes(png)
-        for stale in path.parent.glob("teams_*.img"):
-            if stale.name != path.name:
-                stale.unlink(missing_ok=True)
+        _trim_cache(path)
     except Exception:
         pass
     return png
+
+
+def _trim_cache(keep: Path, limit: int = 8) -> None:
+    """只保留最近 8 张阵容卡，免得换个关卡就把缓存冲掉。"""
+    files = sorted(keep.parent.glob("teams_*.img"),
+                   key=lambda f: f.stat().st_mtime, reverse=True)
+    for stale in files[limit:]:
+        stale.unlink(missing_ok=True)

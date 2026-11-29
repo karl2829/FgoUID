@@ -406,6 +406,10 @@ async def fgo_teams(bot: Bot, ev: Event):
     if not arg:
         return await _teams_query(bot, ev, None)
 
+    # ②b 口语化的「最高难度」也认（90++/90+/最高）
+    if arg in ("最高难度", "最高", "顶配", "90++", "90+", "90+++", "90"):
+        return await _teams_query(bot, ev, None)
+
     # ③ 关卡 ID / Chaldea/Atlas 的 quest URL
     spec = chaldea.parse_quest_spec(arg)
     if spec:
