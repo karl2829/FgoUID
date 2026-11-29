@@ -181,13 +181,14 @@ def servant_coins(rep: dict, limit: int = 0) -> list[dict]:
     names = {}
     try:
         with sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True) as con:
-            for sid, name, cls in con.execute(
-                    "SELECT id, name, servant_class FROM servants WHERE region='CN'"):
-                names[int(sid)] = (name, cls or "")
+            for sid, name, cls, rar in con.execute(
+                    "SELECT id, name, servant_class, rarity FROM servants WHERE region='CN'"):
+                names[int(sid)] = (name, cls or "", int(rar or 0))
     except sqlite3.Error:
         pass
     for r in rows:
-        nm, cls = names.get(r["svt_id"], (f"#{r['svt_id']}", ""))
+        nm, cls, rar = names.get(r["svt_id"], (f"#{r['svt_id']}", "", 0))
         r["name"] = nm
         r["cls"] = cls
+        r["rarity"] = rar
     return rows
