@@ -953,6 +953,14 @@ async def fgo_daily(bot: Bot, ev: Event):
         lines.append(f"圣杯铸造　本月已铸满（{gr['month_used']}/{gr['month_cap']}），下月重置")
     lines.append(f"　　　　　每个 {gr['cost']} 从者币 · 持有 {gr['coins']:,}")
     lines.append(f"　　　　　累计已铸造 {gr['total_casts']} 个")
+    mo = d.get("monthly") or {}
+    tk, dm = mo.get("ticket") or {}, mo.get("dream") or {}
+    if tk:
+        flag = "" if tk["got"] >= tk["cap"] else "⚠ "
+        lines.append(f"呼符兑换　{flag}{tk['got']}/{tk['cap']}（魔力棱镜 20/张）")
+    if dm:
+        flag = "" if dm["got"] >= dm["cap"] else "⚠ "
+        lines.append(f"梦火兑换　{flag}{dm['got']}/{dm['cap']}（稀有棱镜 3/个）")
     lines.append(f"礼物箱　　 {d['present']} 件待领")
     if bd["total"]:
         lines.append(f"职阶星图　 {bd['got']} / {bd['total']} 格（{bd['got'] / bd['total'] * 100:.0f}%）")
