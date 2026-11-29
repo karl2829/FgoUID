@@ -174,7 +174,9 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
     bag_five = bag_times                       # 每个福袋 ≈ 1 个五星
     coll_five = sum(max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0))
                     for r in five)             # 累计获得的五星（含重复，不含未获得的）
-    pure_five = max(coll_five - bag_five, 1)   # 扣除福袋后的五星
+    # 自选/赠送/无记名兑换等非抽卡获得的五星：全服统一按 4 个扣除
+    NON_GACHA_FIVE = 4
+    pure_five = max(coll_five - bag_five - NON_GACHA_FIVE, 1)
     avg = stone_draws / pure_five              # 平均每五星（石抽口径）
     rate = (pure_five / stone_draws * 100) if stone_draws else 0.0
     ratio = rate / 1.0                         # 相对官方 1%
@@ -527,7 +529,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
                 continue
             events.append({
                 "ts": int(r["createdAt"]),
-                "pool": g.get("name", f"卡池 {gid}"),
+                "pool": g.get("name") or f"早期卡池 #{gid}",
                 "name": name,
                 "kind": kind,
                 "rarity": rarity,
@@ -564,7 +566,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         pools.append({
             "kind": kind,
             "faces": faces[:12],
-            "name": (g.get("name") or f"卡池 {gid}").replace("\n", " "),
+            "name": (g.get("name") or f"早期卡池 #{gid}").replace("\n", " "),
             "draws": gacha_num.get(int(gid), 0),
             "records": len(cards),
             "five": five_n,

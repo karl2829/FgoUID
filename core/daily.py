@@ -219,9 +219,10 @@ def servant_coins(rep: dict, limit: int = 0) -> list[dict]:
         c = coll.get(sid) or {}
         copies = int(c.get("totalGetNum") or 0) or 1
         if rar == 5:
-            unit = 90
+            unit = 90                     # 圣晶石池 5★ 恒定 90，口径精确
         elif rar == 4:
-            unit = 50 if pool.get(sid) in ("限定", "剧情限定") else 30
+            # 石池限定 50 / 常驻 30 / 友情池 30；限定标记不可靠，统一按 30 估算
+            unit = 30
         elif rar == 3:
             unit = 30 if pool.get(sid) in ("限定", "剧情限定") else 15
         elif rar == 2:
@@ -229,5 +230,6 @@ def servant_coins(rep: dict, limit: int = 0) -> list[dict]:
         else:
             unit = 2
         r["total"] = copies * unit + bond_coins(int(c.get("friendshipRank") or 0))
+        r["total_est"] = rar < 5          # 4★ 及以下为估算
         r["spent"] = max(0, r["total"] - r["num"])
     return rows
