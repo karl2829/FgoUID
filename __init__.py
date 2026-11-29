@@ -953,6 +953,15 @@ async def fgo_daily(bot: Bot, ev: Event):
         lines.append(f"圣杯铸造　本月已铸满（{gr['month_used']}/{gr['month_cap']}），下月重置")
     lines.append(f"　　　　　每个 {gr['cost']} 从者币 · 持有 {gr['coins']:,}")
     lines.append(f"　　　　　累计已铸造 {gr['total_casts']} 个")
+    wk = d.get("weekly") or {}
+    if wk:
+        left = wk["total"] - wk["done"]
+        if left > 0:
+            lines.append(f"周常任务　⚠ {wk['done']}/{wk['total']}，还差 {left} 条")
+            for nm in wk["todo"][:3]:
+                lines.append(f"　　　　　· {nm[:26]}")
+        else:
+            lines.append(f"周常任务　已完成 {wk['done']}/{wk['total']}")
     mo = d.get("monthly") or {}
     tk, dm = mo.get("ticket") or {}, mo.get("dream") or {}
     if tk:

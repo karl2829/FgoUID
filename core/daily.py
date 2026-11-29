@@ -48,6 +48,9 @@ def build_daily(rep: dict) -> dict:
         "drops": items.get(7998, 0),
     }
 
+    # ===== 周常（御主任务 7 条/周）=====
+    weekly = _weekly_progress(rep)
+
     # ===== 每月兑换（呼符=魔力棱镜、迦勒底梦火=稀有棱镜）=====
     # 每月会新建一批 shopId，按记录 createdAt 的月份归集即可判断本月换没换
     monthly = _monthly_exchange(rep)
@@ -84,8 +87,37 @@ def build_daily(rep: dict) -> dict:
         "equip_keep": int(ug.get("svtEquipKeep") or 0),
         "last_login": int(login_row.get("lastLoginAt") or 0),
     }
-    return {"grail": grail, "monthly": monthly, "present": present,
+    return {"grail": grail, "weekly": weekly, "monthly": monthly, "present": present,
             "board": board, "stats": stats}
+
+
+def _weekly_progress(rep: dict) -> dict:
+    """本周御主任务完成情况（以任务 id 是否出现在 userEventMission 判断）。"""
+    now = int(_now().timestamp())
+    row = None
+    try:
+        with sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True) as con:
+            row = con.execute(
+                "SELECT id, missions FROM weekly_sets WHERE started_at <= ? AND ended_at > ?"
+                " ORDER BY started_at DESC LIMIT 1", (now, now)).fetchone()
+    except sqlite3.Error:
+        row = None
+    if not row:
+        return {}
+    try:
+        missions = json.loads(row[1])
+    except Exception:
+        return {}
+    done_ids = {int(r.get("missionId") or 0) for r in (rep.get("userEventMission") or [])}
+    tasks = [m for m in missions if int(m["id"]) in done_ids]
+    missing = [m for m in missions if int(m["id"]) not in done_ids]
+    missing.sort(key=lambda m: "完成本周所有的" in str(m.get("name")))
+    return {
+        "set": int(row[0]),
+        "total": len(missions),
+        "done": len(tasks),
+        "todo": [m.get("name", "") for m in missing],
+    }
 
 
 def _monthly_exchange(rep: dict) -> dict:
