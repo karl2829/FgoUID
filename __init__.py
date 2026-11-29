@@ -849,7 +849,7 @@ async def fgo_refresh(bot: Bot, ev: Event):
     uid = profile_store.uid_of(ev.user_id)
     if not uid:
         return await bot.send("还没有你的账号数据。\n使用 fgo登录 扫码授权，或用 fgo导入 上传抓包数据。")
-    info = _SESSIONS.get(ev.user_id)
+    info = _load_session(ev.user_id)
     if not info or time.time() - info["at"] > SESSION_TTL:
         _SESSIONS.pop(ev.user_id, None)
         return await bot.send("登录会话已失效（约 1 小时），需要重新 fgo登录 一次。")
@@ -862,7 +862,7 @@ async def fgo_refresh(bot: Bot, ev: Event):
         sess = info["sess"]
         rep, model, meta = await _sync_account(sess, None)
         userprofile.save(uid, model, meta)
-        _SESSIONS[ev.user_id] = {"sess": sess, "at": time.time()}
+        _save_session(ev.user_id, sess)
         await bot.send(f"刷新完成：{model['five_owned']} 骑五星 · {get_year_span(model)}")
         if image_on(ev):
             from .core.account_card import get_card_png, reconcile
@@ -899,9 +899,48 @@ LOGIN_COOLDOWN = 3600          # 1 小时只允许扫码登录 1 次
 SESSION_TTL = 3300             # 会话可用 55 分钟
 
 
+def _sess_file(qq: str):
+    from pathlib import Path
+
+    d = Path(__file__).resolve().parent / "data" / "FGOUID" / "sessions"
+    d.mkdir(parents=True, exist_ok=True)
+    return d / f"{qq}.json"
+
+
+def _load_session(qq: str) -> dict | None:
+    """内存优先，其次磁盘（重启后仍可用）。"""
+    info = _SESSIONS.get(qq)
+    if info:
+        return info
+    f = _sess_file(qq)
+    if not f.is_file():
+        return None
+    try:
+        import json as _json
+
+        data = _json.loads(f.read_text())
+        _SESSIONS[qq] = data
+        return data
+    except Exception:
+        return None
+
+
+def _save_session(qq: str, sess: dict) -> None:
+    import json as _json
+
+    info = {"sess": sess, "at": time.time()}
+    _SESSIONS[qq] = info
+    try:
+        f = _sess_file(qq)
+        f.write_text(_json.dumps(info, ensure_ascii=False))
+        f.chmod(0o600)
+    except Exception:
+        pass
+
+
 def _session_left(qq: str) -> int:
     """当前会话还剩多少秒可用（0 表示没有）。"""
-    info = _SESSIONS.get(qq)
+    info = _load_session(qq)
     if not info:
         return 0
     return max(0, int(SESSION_TTL - (time.time() - info["at"])))
@@ -988,7 +1027,7 @@ async def fgo_login_confirm(bot: Bot, ev: Event):
         uid, nickname, access_key = access_key
         await bot.send("授权成功，正在登录游戏…")
         sess = await asyncio.to_thread(fgo_login_core.login_game, access_key, uid, nickname)
-        _SESSIONS[qq] = {"sess": sess, "at": time.time()}
+        _save_session(qq, sess)
         global _SYNC_QUEUE
         lock = _sync_lock()
         queued = lock.locked()
