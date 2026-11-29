@@ -359,6 +359,8 @@ async def _teams_ops(bot: Bot, ev: Event, idx: int):
     lines.append("操作　" + (ops[0] if ops else "作者没写行动脚本"))
     for more in ops[1:]:
         lines.append("　　　" + more)
+    if ops:
+        lines.append("（名字后的数字＝技能编号，①②＝同名从者第几只，[宝具追追]＝该回合出卡）")
     await bot.send("\n".join(lines))
 
 
@@ -382,9 +384,8 @@ async def _teams_query(bot: Bot, ev: Event, qid: int | None, phase: int | None =
     if image_on(ev):
         png = await teams_card.get_png(model, quality_of(ev))
         if png:
-            head = f"当前活动最高难度 · {model['name']}" if model.get("auto") else ""
-            if head:
-                await bot.send(head)
+            if model.get("auto"):
+                await bot.send(f"当前活动最高难度 · {model['name']}（回 1/2/3 看该队操作）")
             await bot.send(MessageSegment.image(png))
             return
     await bot.send(_teams_text(model))
@@ -419,7 +420,8 @@ async def fgo_teams(bot: Bot, ev: Event):
     if len(rows) > 1:
         lines = [f"「{arg}」命中 {len(rows)} 个关卡，挑一个发 fgo阵容 <关卡ID>："]
         for r in rows[:8]:
-            lines.append(f"· {r['id']}　{r['name'][:26]}　（{r['war'][:14] if r['war'] else r['type']}）")
+            where = chaldea.flat(r["war"] or r["type"] or "")
+            lines.append(f"· {r['id']}　{chaldea.flat(r['name'])[:26]}　（{where[:16]}）")
         return await bot.send("\n".join(lines))
     return await _teams_query(bot, ev, int(rows[0]["id"]))
 
