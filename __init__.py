@@ -893,16 +893,47 @@ def _sync_lock() -> asyncio.Lock:
     return _SYNC_LOCK
 
 
+_PENDING_CONFIRM: dict[str, float] = {}
+CONFIRM_TTL = 300
+
+
 @sv.on_fullmatch(("fgo登录", "fgo绑定", "fgo授权"), block=True)
 async def fgo_login(bot: Bot, ev: Event):
+    qq = str(ev.user_id)
+    if getattr(ev, "group_id", None):
+        return await bot.send("扫码登录涉及账号授权，请私聊我再发送 fgo登录")
+    _PENDING_CONFIRM[qq] = time.time() + CONFIRM_TTL
+    await bot.send(
+        "扫码登录前请先看这几条：\n"
+        "──────────────\n"
+        "⚠ 登录会顶掉当前游戏会话\n"
+        "手机上正在玩的客户端会立刻断线，需要重新连接；\n"
+        "建议先关闭游戏再操作。\n"
+        "\n"
+        "⚠ 不建议在不信任的机器人上登录\n"
+        "更安全的方式是用 fgo导入 <链接>，不需要扫码。\n"
+        "\n"
+        "授权范围\n"
+        "· 只做游戏侧一次性授权，不会登录你的 B 站账号\n"
+        "· 授权凭证一次性使用，过期即失效\n"
+        "· 只读数据，不领奖、不抽卡、不改动任何游戏内容\n"
+        "· 数据仅用于生成个人卡片（抽卡记录 / 御主档案 / 日常），"
+        "可用 fgo登出 随时删除\n"
+        "──────────────\n"
+        f"确认无误请回复 fgo确认（{CONFIRM_TTL // 60} 分钟内有效）")
+
+
+@sv.on_fullmatch(("fgo确认", "fgo继续", "fgo登录确认"), block=True)
+async def fgo_login_confirm(bot: Bot, ev: Event):
     from .core import login as fgo_login_core
-    from .core import profile_store, userprofile
-    from .core.account_card import card_model, get_card_png
     from .core.qr import make_png
 
     qq = str(ev.user_id)
     if getattr(ev, "group_id", None):
-        return await bot.send("扫码登录涉及账号授权，请私聊我再发送 fgo登录")
+        return await bot.send("请私聊我发送 fgo确认")
+    exp = _PENDING_CONFIRM.pop(qq, 0)
+    if not exp or time.time() > exp:
+        return await bot.send("没有待确认的登录，请先发送 fgo登录")
     now = time.time()
     if qq in _LOGIN_TASKS:
         return await bot.send("上一次登录还没结束，稍等一下")
@@ -925,13 +956,7 @@ async def fgo_login(bot: Bot, ev: Event):
     await bot.send([MessageSegment.image(png),
                     MessageSegment.text(
                         "\n请用 B站App 扫码并确认授权（应用应显示「命运-冠位指定」）\n"
-                        "二维码 3 分钟内有效；授权后我会自动同步数据\n"
-                        "\n⚠ 不建议在不信任的机器人上登录。更安全的方式是 "
-                        "fgo导入 <链接>（不用扫码）\n"
-                        "· 只会进行游戏侧一次性授权，不会登录你的 B 站账号\n"
-                        "· 授权凭证一次性使用，过期即失效\n"
-                        "· 数据仅用于生成你的个人卡片（抽卡记录 / 御主档案 / 日常），"
-                        "可用 fgo登出 随时删除")])
+                        "二维码 3 分钟内有效；授权后会自动同步数据")])
     try:
         access_key = await _wait_scan(ticket, timeout=150)
         if not access_key:
