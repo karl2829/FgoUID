@@ -950,7 +950,7 @@ async def fgo_daily(bot: Bot, ev: Event):
     if gr["month_left"] > 0:
         lines.append(f"圣杯铸造　⚠ 本月还剩 {gr['month_left']}/{gr['month_cap']} 次未铸造")
     else:
-        lines.append(f"圣杯铸造　本月 {gr['month_used']}/{gr['month_cap']} 次，已铸满")
+        lines.append(f"圣杯铸造　本月已铸满（{gr['month_used']}/{gr['month_cap']}），下月重置")
     lines.append(f"　　　　　每个 {gr['cost']} 从者币 · 持有 {gr['coins']:,}")
     lines.append(f"　　　　　累计已铸造 {gr['total_casts']} 个")
     lines.append(f"礼物箱　　 {d['present']} 件待领")
