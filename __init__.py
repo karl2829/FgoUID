@@ -13,6 +13,8 @@ from gsuid_core.segment import MessageSegment
 from gsuid_core.sv import SV, Plugins
 
 from .core import aliases as alias_store
+from .core import profile_store as profile_store
+from .core import userprofile as userprofile
 from .core import news as news_mod
 from .core import search as searcher
 from .core.card import render_cards
@@ -844,7 +846,7 @@ async def _sync_account(sess: dict, progress=None) -> tuple[dict, dict, dict]:
 @sv.on_fullmatch(("fgo刷新", "fgo增量"), block=True)
 async def fgo_refresh(bot: Bot, ev: Event):
     """用当前会话做增量同步，不重新扫码。"""
-    from .core import profile_store
+    from .core import profile_store, userprofile
 
     uid = profile_store.uid_of(ev.user_id)
     if not uid:
