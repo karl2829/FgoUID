@@ -43,10 +43,12 @@ def coins_html(rows: list[dict], rarity: int, saved_at: int = 0,
                 f'<div class="cl">{esc(CLASS_CN.get(single.get("cls", ""), single.get("cls", "")))}'
                 f'　·　{single.get("rarity", 0)}★</div>'
                 f'<div class="v">{int(single["num"]):,}<s>枚 现存</s></div>'
-                f'<div class="sub2">累计 '
-                f'<b>{"≈" if single.get("total_est") else ""}{int(single.get("total") or 0):,}</b>'
-                f'　·　已消耗 <b>{int(single.get("spent") or 0):,}</b></div>'
-                f'<div class="tag">{esc(single.get("rank_text", ""))}</div></div></div>')
+                + ('<div class="sub2">活动赠送从者，累计无法推算</div>'
+                   if single.get("no_total") else
+                   f'<div class="sub2">累计 '
+                   f'<b>{"≈" if single.get("total_est") else ""}{int(single.get("total") or 0):,}</b>'
+                   f'　·　已消耗 <b>{int(single.get("spent") or 0):,}</b></div>')
+                + f'<div class="tag">{esc(single.get("rank_text", ""))}</div></div></div>')
         title = "从者币"
     else:
         top = max((int(r.get("num") or 0) for r in rows), default=1) or 1
@@ -61,7 +63,8 @@ def coins_html(rows: list[dict], rarity: int, saved_at: int = 0,
                 f'<div class="info"><div class="nm">{esc(r["name"])}</div>'
                 f'<div class="bar"><div class="fill" style="width:{w}%"></div></div></div>'
                 f'<div class="n"><b>{int(r.get("num") or 0):,}</b>'
-                f'<i>累计 {"≈" if r.get("total_est") else ""}{int(r.get("total") or 0):,}</i></div></div>')
+                + ('<i>累计 —</i>' if r.get("no_total") else
+                   f'<i>累计 {int(r.get("total") or 0):,}</i>') + '</div></div>')
         body = f'<div class="list">{"".join(items)}</div>'
         title = f"从者币 · {rarity}★" if rarity else "从者币"
 
