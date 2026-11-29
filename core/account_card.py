@@ -161,6 +161,13 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
     four = [r for r in coll if rarity_of(r) == 4 and obtainable(r)]
     bag_draws = totals["chargeStone"]           # 福袋抽数
     stone_draws = totals["stone"]               # 圣晶石池抽数
+    # 早期卡池（2016~2019）本地表没有名字，id 与石池同段、抽数与石池同构，
+    # 且不是友情池，按圣晶石池计入分母
+    fp_ids = {g for g, v in gtype.items() if (v or {}).get("gacha_type") == "friendPoint"}
+    unknown_draws = sum(n for gid, n in
+                        ((int(r["gachaId"]), int(r.get("num") or 0)) for r in (rep.get("userGacha") or []))
+                        if gid not in gtype and gid not in fp_ids)
+    stone_draws += unknown_draws
     total_draws = bag_draws + stone_draws
     # 福袋一次 10 连（必出 1 五星）；2020-08 后国服改 11 连，按 11 计
     bag_times = math.ceil(bag_draws / 11.0) if bag_draws else 0
@@ -607,6 +614,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         "draws": total_draws,
         "stone_draws": stone_draws,
         "bag_draws": bag_draws,
+        "unknown_draws": unknown_draws,
         "bag_times": bag_times,
         "bag_five": bag_five,
         "coll_five": coll_five,
