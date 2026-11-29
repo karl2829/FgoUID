@@ -749,6 +749,87 @@ def _extra_meta(rep: dict, pools: int = 0) -> dict:
     return meta
 
 
+
+
+_SESSIONS: dict[str, dict] = {}
+
+
+async def _sync_account(sess: dict, progress=None) -> tuple[dict, dict, dict]:
+    """登录/刷新共用：能增量就增量，返回 (rep, model, meta)。"""
+    from .core import login as fgo_login_core, userprofile
+    from .core.account_card import card_model
+
+    rep, usk = await fgo_login_core.top_login(sess)
+    fgo_uid = int((rep.get("userGame") or [{}])[0].get("userId") or sess.get("sguid") or 0)
+    old = userprofile.load_meta(fgo_uid) if fgo_uid else {}
+    sync_old = old.get("sync") or {}
+    known_nums = sync_old.get("nums") or {}
+    known_hist = sync_old.get("hist") or {}
+
+    fresh: dict[str, list[dict]] = {}
+    if known_hist:
+        todo = fgo_login_core.changed_pools(rep, known_nums, known_hist)
+        if todo:
+            fresh, _usk = await fgo_login_core.fetch_histories(
+                sess, rep, usk, only=todo, progress=progress)
+    else:
+        fresh, _usk = await fgo_login_core.fetch_histories(sess, rep, usk, progress=progress)
+
+    merged: dict[str, list[dict]] = {}
+    for pid, rows in known_hist.items():
+        merged[pid] = fgo_login_core.expand(rows)
+    for pid, rows in fresh.items():
+        merged[pid] = rows
+
+    model = card_model(rep, merged, "year")
+    nums = {str(int(r["gachaId"])): int(r.get("num") or 0)
+            for r in (rep.get("userGacha") or [])}
+    meta = _extra_meta(rep, len(merged))
+    meta["sync"] = {
+        "at": int(time.time()),
+        "nums": nums,
+        "hist": {pid: fgo_login_core.compact(rows) for pid, rows in merged.items()},
+    }
+    logger.info(f"[FGOUID] 同步完成：卡池 {len(merged)}，本次拉取 {len(fresh)}")
+    return rep, model, meta
+
+
+@sv.on_fullmatch(("fgo刷新", "fgo增量"), block=True)
+async def fgo_refresh(bot: Bot, ev: Event):
+    """用当前会话做增量同步，不重新扫码。"""
+    from .core import profile_store
+
+    uid = profile_store.uid_of(ev.user_id)
+    if not uid:
+        return await bot.send("还没有你的账号数据。\n使用 fgo登录 扫码授权，或用 fgo导入 上传抓包数据。")
+    info = _SESSIONS.get(ev.user_id)
+    if not info or time.time() - info["at"] > 3300:      # 55 分钟
+        _SESSIONS.pop(ev.user_id, None)
+        return await bot.send("登录会话已失效（约 1 小时），需要重新 fgo登录 一次。")
+    lock = _sync_lock()
+    if lock.locked():
+        return await bot.send("另一个账号正在同步，稍后再试。")
+    await lock.acquire()
+    try:
+        await bot.send("开始增量同步…")
+        sess = info["sess"]
+        rep, model, meta = await _sync_account(sess, None)
+        userprofile.save(uid, model, meta)
+        _SESSIONS[ev.user_id] = {"sess": sess, "at": time.time()}
+        await bot.send(f"刷新完成：{model['five_owned']} 骑五星 · {get_year_span(model)}")
+        if image_on(ev):
+            from .core.account_card import get_card_png, reconcile
+
+            png = await get_card_png(reconcile(model), quality_of(ev))
+            if png:
+                return await bot.send(MessageSegment.image(png))
+    except Exception as e:
+        logger.warning(f"[FGOUID] 刷新失败：{e}")
+        await bot.send("刷新失败，可能需要重新 fgo登录。")
+    finally:
+        lock.release()
+
+
 # ---------- 个人数据：扫码登录 ----------
 _LOGIN_LOCK: dict[str, float] = {}
 _LOGIN_TASKS: set[str] = set()
@@ -795,8 +876,15 @@ async def fgo_login(bot: Bot, ev: Event):
     _LOGIN_TASKS.add(qq)
     _LOGIN_LOCK[qq] = now
     await bot.send([MessageSegment.image(png),
-                    MessageSegment.text("\n请用 B站App 扫码并确认授权（应用应显示「命运-冠位指定」）\n"
-                                        "二维码 2 分钟内有效；授权后我会自动同步数据")])
+                    MessageSegment.text(
+                        "\n请用 B站App 扫码并确认授权（应用应显示「命运-冠位指定」）\n"
+                        "二维码 3 分钟内有效；授权后我会自动同步数据\n"
+                        "\n⚠ 不建议在不信任的机器人上登录。更安全的方式是 "
+                        "fgo导入 <链接>（不用扫码）\n"
+                        "· 只会进行游戏侧一次性授权，不会登录你的 B 站账号\n"
+                        "· 授权凭证一次性使用，过期即失效\n"
+                        "· 数据仅用于生成你的个人卡片（抽卡记录 / 御主档案 / 日常），"
+                        "可用 fgo登出 随时删除")])
     try:
         access_key = await _wait_scan(ticket, timeout=150)
         if not access_key:
@@ -804,6 +892,7 @@ async def fgo_login(bot: Bot, ev: Event):
         uid, nickname, access_key = access_key
         await bot.send("授权成功，正在登录游戏…")
         sess = await asyncio.to_thread(fgo_login_core.login_game, access_key, uid, nickname)
+        _SESSIONS[qq] = {"sess": sess, "at": time.time()}
         global _SYNC_QUEUE
         lock = _sync_lock()
         queued = lock.locked()
@@ -812,7 +901,7 @@ async def fgo_login(bot: Bot, ev: Event):
             await bot.send(f"登录成功。当前有账号正在同步，你排第 {pos} 位，"
                            f"预计等待 {pos * 6} 分钟左右，轮到你我会直接发卡片")
         else:
-            await bot.send("登录成功，开始同步抽卡数据（约 3~8 分钟，完成后会发卡片）")
+            await bot.send("登录成功，开始同步抽卡数据（首次约 3~8 分钟，之后只补新卡池，几十秒）")
         _SYNC_QUEUE += 1
         await lock.acquire()
         _SYNC_QUEUE = max(_SYNC_QUEUE - 1, 0)
@@ -824,10 +913,9 @@ async def fgo_login(bot: Bot, ev: Event):
                 if done in (total,) or done % 150 == 0:
                     logger.info(f"[FGOUID] 同步进度 {done}/{total}，已取 {got} 个卡池")
 
-            rep, histories = await fgo_login_core.fetch_all(sess, progress=_prog)
-            model = card_model(rep, histories, "year")
+            rep, model, meta = await _sync_account(sess, _prog)
             fgo_uid = int((rep.get("userGame") or [{}])[0].get("userId") or sess["sguid"])
-            userprofile.save(fgo_uid, model, _extra_meta(rep, len(histories)))
+            userprofile.save(fgo_uid, model, meta)
             profile_store.bind(qq, fgo_uid)
             await bot.send(f"同步完成：{model['five_owned']} 骑五星 · 导出 {get_year_span(model)}")
             card = await get_card_png(model, quality_of(ev))

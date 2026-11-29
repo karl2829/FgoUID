@@ -185,19 +185,27 @@ def initial_usk(st: dict) -> str:
     return _md5(profile()["session_prefix"] + st["sgusk"])
 
 
-async def fetch_all(st: dict, delay: float = 0.45, limit: int = 0,
-                    progress=None) -> tuple[dict, dict]:
-    """拉全量 + 所有卡池记录，返回 (payload_replaced, histories)。"""
-    proto = profile()
+async def top_login(st: dict) -> tuple[dict, str]:
+    """只取一次 topLogin（全量快照），返回 (rep, usk)。"""
     root, usk = await asyncio.to_thread(ac_action, st, "toplogin", initial_usk(st))
     cache = root.get("cache") or {}
     rep = cache.get("replaced") or {}
     rep["__updated__"] = cache.get("updated") or {}
+    return rep, usk
+
+
+async def fetch_histories(st: dict, rep: dict, usk: str,
+                          only: set[int] | None = None,
+                          delay: float = 0.45, limit: int = 0,
+                          progress=None) -> tuple[dict[str, list[dict]], str]:
+    """按需拉卡池召唤记录。返回 (histories, usk)。"""
     pools = [(int(r["gachaId"]), int(r.get("num") or 0))
              for r in (rep.get("userGacha") or []) if int(r.get("num") or 0) > 0]
     pools.sort(key=lambda x: -x[1])
     if limit:
         pools = pools[:limit]
+    if only is not None:
+        pools = [p for p in pools if p[0] in only]
     histories: dict[str, list[dict]] = {}
     for i, (gid, _n) in enumerate(pools, 1):
         try:
@@ -211,4 +219,50 @@ async def fetch_all(st: dict, delay: float = 0.45, limit: int = 0,
         if progress and (i % 25 == 0 or i == len(pools)):
             await progress(i, len(pools), len(histories))
         await asyncio.sleep(delay)
+    return histories, usk
+
+
+async def fetch_all(st: dict, delay: float = 0.45, limit: int = 0,
+                    progress=None) -> tuple[dict, dict]:
+    """全量：topLogin + 所有卡池记录。"""
+    rep, usk = await top_login(st)
+    histories, _usk = await fetch_histories(st, rep, usk, delay=delay, limit=limit,
+                                            progress=progress)
     return rep, histories
+
+
+def compact(rows: list[dict]) -> list[list]:
+    """只保留计算需要的字段：[giftType, objectId, createdAt]。"""
+    out = []
+    for r in rows:
+        try:
+            out.append([int(r.get("giftType") or 0), int(r.get("objectId") or 0),
+                        int(r.get("createdAt") or 0)])
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def expand(rows: list[list]) -> list[dict]:
+    return [{"giftType": g, "objectId": o, "createdAt": t} for g, o, t in rows]
+
+
+def changed_pools(rep: dict, known_nums: dict, known_hist: dict) -> set[int]:
+    """算出需要重新拉取的卡池：抽数变了、或上次没同步过。
+
+    known_nums 记录上次所有抽数>0 的池子（含没有记录的池），
+    所以「没记录」不会导致每次重拉。
+    """
+    todo = set()
+    for r in rep.get("userGacha") or []:
+        try:
+            gid = int(r["gachaId"])
+            num = int(r.get("num") or 0)
+        except (TypeError, ValueError):
+            continue
+        if num <= 0:
+            continue
+        prev = known_nums.get(str(gid))
+        if prev is None or int(prev) != num:
+            todo.add(gid)
+    return todo
