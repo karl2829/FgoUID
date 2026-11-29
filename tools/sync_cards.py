@@ -54,6 +54,39 @@ def load_card_render(cr_dir: Path, wiki: Path):
     return mod
 
 
+def _norm_availability(lim: str) -> str:
+    """把 MD 里的「获取方式」规范成 限定 / 剧情限定 / 常驻 / 活动 / 不可获得。"""
+    lim = (lim or "").strip()
+    if not lim:
+        return "未知"
+    if "无法获得" in lim:
+        return "不可获得"
+    if "剧情限定" in lim:
+        return "剧情限定"
+    if "期间限定" in lim:
+        return "限定"
+    if "友情" in lim or "常驻" in lim or "通关报酬" in lim:
+        return "常驻"
+    if "活动" in lim:
+        return "活动"
+    return "未知"
+
+
+def _sync_availability(con: sqlite3.Connection) -> int:
+    """用 servant_cards 里的「获取方式」刷新 servants.gacha（唯一权威口径）。"""
+    upd = []
+    for sid, blob in con.execute("SELECT id, data FROM servant_cards"):
+        try:
+            d = json.loads(zlib.decompress(blob))
+        except Exception:
+            continue
+        upd.append((_norm_availability(d.get("limited")), str(sid)))
+    if upd:
+        con.executemany("UPDATE servants SET gacha = ? WHERE id = ?", upd)
+        con.commit()
+    return len(upd)
+
+
 def servant_ids(con: sqlite3.Connection, region: str) -> list[str]:
     return [r[0] for r in con.execute(
         "SELECT id FROM servants WHERE region = ? ORDER BY CAST(id AS INTEGER)", (region,))]
@@ -108,7 +141,9 @@ def main() -> int:
             con.commit()
             print(f"  … {i}/{len(ids)}  ok={ok} fail={fail}")
     con.commit()
+    synced = _sync_availability(con)
     con.close()
+    print(f"获取方式：已按解析结果更新 {synced} 个从者")
 
     el = time.perf_counter() - t0
     after = a.db.stat().st_size
