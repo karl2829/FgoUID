@@ -48,6 +48,10 @@ def build_daily(rep: dict) -> dict:
         "drops": items.get(7998, 0),
     }
 
+    # ===== 每月兑换（呼符=魔力棱镜、迦勒底梦火=稀有棱镜）=====
+    # 每月会新建一批 shopId，按记录 createdAt 的月份归集即可判断本月换没换
+    monthly = _monthly_exchange(rep)
+
     # ===== 礼物箱 =====
     present = len(rep.get("userPresentBox") or [])
 
@@ -80,7 +84,39 @@ def build_daily(rep: dict) -> dict:
         "equip_keep": int(ug.get("svtEquipKeep") or 0),
         "last_login": int(login_row.get("lastLoginAt") or 0),
     }
-    return {"grail": grail, "present": present, "board": board, "stats": stats}
+    return {"grail": grail, "monthly": monthly, "present": present,
+            "board": board, "stats": stats}
+
+
+def _monthly_exchange(rep: dict) -> dict:
+    """本月兑换进度：呼符 5 张、迦勒底梦火 1 个。"""
+    names = {}
+    try:
+        with sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True) as con:
+            for sid, nm, pay in con.execute("SELECT id, name, pay_type FROM shop_names"):
+                names[int(sid)] = (nm, pay)
+    except sqlite3.Error:
+        pass
+    now = _now()
+    got = {"呼符": 0, "迦勒底梦火": 0}
+    for r in rep.get("userShop") or []:
+        try:
+            sid = int(r.get("shopId") or 0)
+        except (TypeError, ValueError):
+            continue
+        nm, _pay = names.get(sid, ("", ""))
+        if nm not in got:
+            continue
+        ts = int(r.get("createdAt") or 0)
+        if not ts:
+            continue
+        dt = _dt.datetime.fromtimestamp(ts)
+        if (dt.year, dt.month) == (now.year, now.month):
+            got[nm] += int(r.get("num") or 0)
+    return {
+        "ticket": {"got": got["呼符"], "cap": 5},
+        "dream": {"got": got["迦勒底梦火"], "cap": 1},
+    }
 
 
 def servant_coins(rep: dict, limit: int = 0) -> list[dict]:
