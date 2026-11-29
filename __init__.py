@@ -850,7 +850,7 @@ async def fgo_refresh(bot: Bot, ev: Event):
     if not uid:
         return await bot.send("还没有你的账号数据。\n使用 fgo登录 扫码授权，或用 fgo导入 上传抓包数据。")
     info = _SESSIONS.get(ev.user_id)
-    if not info or time.time() - info["at"] > 3300:      # 55 分钟
+    if not info or time.time() - info["at"] > SESSION_TTL:
         _SESSIONS.pop(ev.user_id, None)
         return await bot.send("登录会话已失效（约 1 小时），需要重新 fgo登录 一次。")
     lock = _sync_lock()
@@ -895,6 +895,16 @@ def _sync_lock() -> asyncio.Lock:
 
 _PENDING_CONFIRM: dict[str, float] = {}
 CONFIRM_TTL = 300
+LOGIN_COOLDOWN = 3600          # 1 小时只允许扫码登录 1 次
+SESSION_TTL = 3300             # 会话可用 55 分钟
+
+
+def _session_left(qq: str) -> int:
+    """当前会话还剩多少秒可用（0 表示没有）。"""
+    info = _SESSIONS.get(qq)
+    if not info:
+        return 0
+    return max(0, int(SESSION_TTL - (time.time() - info["at"])))
 
 
 @sv.on_fullmatch(("fgo登录", "fgo绑定", "fgo授权"), block=True)
@@ -902,6 +912,11 @@ async def fgo_login(bot: Bot, ev: Event):
     qq = str(ev.user_id)
     if getattr(ev, "group_id", None):
         return await bot.send("扫码登录涉及账号授权，请私聊我再发送 fgo登录")
+    left = _session_left(qq)
+    if left > 60:
+        return await bot.send(
+            f"当前登录状态仍然有效（还能用 {left // 60} 分钟）。\n"
+            "直接用 fgo刷新 就能更新数据，不需要重新扫码，也不会消耗授权次数。")
     _PENDING_CONFIRM[qq] = time.time() + CONFIRM_TTL
     await bot.send(
         "扫码登录前请先看这几条：\n"
@@ -920,7 +935,8 @@ async def fgo_login(bot: Bot, ev: Event):
         "· 数据仅用于生成个人卡片（抽卡记录 / 御主档案 / 日常），"
         "可用 fgo登出 随时删除\n"
         "──────────────\n"
-        f"确认无误请回复 fgo确认（{CONFIRM_TTL // 60} 分钟内有效）")
+        f"确认无误请回复 fgo确认（{CONFIRM_TTL // 60} 分钟内有效）\n"
+        "注：每小时只能扫码登录 1 次，日常更新请用 fgo刷新。")
 
 
 @sv.on_fullmatch(("fgo确认", "fgo继续", "fgo登录确认"), block=True)
@@ -934,11 +950,19 @@ async def fgo_login_confirm(bot: Bot, ev: Event):
     exp = _PENDING_CONFIRM.pop(qq, 0)
     if not exp or time.time() > exp:
         return await bot.send("没有待确认的登录，请先发送 fgo登录")
+    left = _session_left(qq)
+    if left > 60:
+        return await bot.send(
+            f"当前登录状态仍然有效（还能用 {left // 60} 分钟），不用重新扫码。\n"
+            "直接发送 fgo刷新 即可更新数据。")
     now = time.time()
     if qq in _LOGIN_TASKS:
         return await bot.send("上一次登录还没结束，稍等一下")
-    if now - _LOGIN_LOCK.get(qq, 0) < 600:
-        return await bot.send("10 分钟内已经登录过，请稍后再试")
+    if now - _LOGIN_LOCK.get(qq, 0) < LOGIN_COOLDOWN:
+        wait = int((LOGIN_COOLDOWN - (now - _LOGIN_LOCK[qq])) // 60) + 1
+        return await bot.send(
+            f"扫码登录每小时只能 1 次，请 {wait} 分钟后再试。\n"
+            "期间可以用 fgo刷新 更新数据。")
     if len(_LOGIN_TASKS) >= QR_PENDING_LIMIT:
         return await bot.send(f"现在有 {len(_LOGIN_TASKS)} 个账号在登录中，请稍后再试")
 
