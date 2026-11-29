@@ -947,12 +947,12 @@ async def fgo_daily(bot: Bot, ev: Event):
         return await bot.send("这份数据是旧版本同步的，缺少日常信息。请重新 fgo登录 或 fgo导入。")
     st, gr, bd = d["stats"], d["grail"], d["board"]
     lines = [f"{st['lv']} 级御主 · 日常状态", "──────────────"]
-    if gr["month_done"]:
-        lines.append(f"圣杯铸造　本月已铸造（上次 {gr['last_date']}）")
+    if gr["month_left"] > 0:
+        lines.append(f"圣杯铸造　⚠ 本月还剩 {gr['month_left']}/{gr['month_cap']} 次未铸造")
     else:
-        warn = "⚠ 本月未铸造" if gr["can_craft"] else "本月未铸造（圣杯之滴不足）"
-        lines.append(f"圣杯铸造　{warn}")
-    lines.append(f"　　　　　圣杯之滴 {gr['drops']} · 每次 {gr['cost']} · 可铸 {gr['affordable']} 次")
+        lines.append(f"圣杯铸造　本月 {gr['month_used']}/{gr['month_cap']} 次，已铸满")
+    lines.append(f"　　　　　每个 {gr['cost']} 从者币 · 持有 {gr['coins']:,}")
+    lines.append(f"　　　　　累计已铸造 {gr['total_casts']} 个")
     lines.append(f"礼物箱　　 {d['present']} 件待领")
     if bd["total"]:
         lines.append(f"职阶星图　 {bd['got']} / {bd['total']} 格（{bd['got'] / bd['total'] * 100:.0f}%）")

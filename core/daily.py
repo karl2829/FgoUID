@@ -28,22 +28,23 @@ def build_daily(rep: dict) -> dict:
     items = {int(r["itemId"]): int(r.get("num") or 0) for r in (rep.get("userItem") or [])
              if str(r.get("itemId", "")).isdigit()}
 
-    # ===== 圣杯铸造（shopId 11000002，7 个圣杯之滴 / 次，每月 1 次）=====
-    grail_cost = 7
-    craft = _shop(rep, 11000002) or {}
-    drops = items.get(7998, 0)
-    last_ts = int(craft.get("updatedAt") or 0)
-    last_dt = _dt.datetime.fromtimestamp(last_ts) if last_ts else None
-    now = _now()
-    month_done = bool(last_dt and (last_dt.year, last_dt.month) == (now.year, now.month))
+    # ===== 圣杯铸造（userCoinRoom：从者币 1000 / 次，每月上限 num 次）=====
+    room = (rep.get("userCoinRoom") or [{}])[0] or {}
+    coin_cost = 1000
+    month_used = int(room.get("cnt") or 0)
+    month_cap = int(room.get("num") or 0)
+    total_casts = int(room.get("totalNum") or 0)
+    coins_total = sum(int(r.get("num") or 0) for r in (rep.get("userSvtCoin") or []))
     grail = {
-        "crafts": int(craft.get("num") or 0),
-        "drops": drops,
-        "cost": grail_cost,
-        "can_craft": drops >= grail_cost,
-        "month_done": month_done,
-        "last_date": last_dt.strftime("%Y-%m-%d") if last_dt else "",
-        "affordable": drops // grail_cost,
+        "month_used": month_used,
+        "month_cap": month_cap,
+        "month_left": max(month_cap - month_used, 0),
+        "total_casts": total_casts,
+        "cost": coin_cost,
+        "coins": coins_total,
+        "affordable": coins_total // coin_cost,
+        "reset_at": int(room.get("updatedAt") or 0),
+        "drops": items.get(7998, 0),
     }
 
     # ===== 礼物箱 =====
