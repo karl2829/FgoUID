@@ -783,7 +783,7 @@ def _extra_meta(rep: dict, pools: int = 0) -> dict:
         meta["coins"] = []
     try:
         meta["diag"] = _diagnostics(rep)
-        meta["diag"]["home_keys"] = _HOME_DEBUG[0]
+        meta["diag"]["home_keys"] = list(_HOME_DEBUG)
     except Exception:
         meta["diag"] = {}
     return meta
@@ -802,7 +802,7 @@ async def _sync_account(sess: dict, progress=None) -> tuple[dict, dict, dict]:
 
     rep, usk = await fgo_login_core.top_login(sess)
     home = await fgo_login_core.fetch_home(sess, usk)
-    _HOME_DEBUG[0] = sorted(home)[:40] if home else []
+    _HOME_DEBUG[:] = sorted(home)[:40] if home else []
     if home and rep.get("userGame"):
         merged_game = dict(rep["userGame"][0])
         merged_game.update({k: v for k, v in home.items() if v not in (None, "")})
@@ -1015,7 +1015,6 @@ async def fgo_login_confirm(bot: Bot, ev: Event):
         return await bot.send(f"缺少二维码依赖，请让管理员安装 qrcode。\n扫码地址：{url}")
 
     _LOGIN_TASKS.add(qq)
-    _LOGIN_LOCK[qq] = now
     await bot.send([MessageSegment.image(png),
                     MessageSegment.text(
                         "\n请用 B站App 扫码并确认授权（应用应显示「命运-冠位指定」）\n"
@@ -1028,6 +1027,7 @@ async def fgo_login_confirm(bot: Bot, ev: Event):
         await bot.send("授权成功，正在登录游戏…")
         sess = await asyncio.to_thread(fgo_login_core.login_game, access_key, uid, nickname)
         _save_session(qq, sess)
+        _LOGIN_LOCK[qq] = time.time()      # 只有真正登录成功才计时
         global _SYNC_QUEUE
         lock = _sync_lock()
         queued = lock.locked()
