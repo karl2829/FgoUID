@@ -311,6 +311,120 @@ async def fgo_gacha(bot: Bot, ev: Event):
     await bot.send(format_gacha(rows))
 
 
+# ---------------------------------------------------------------- Chaldea 阵容
+
+_TEAMS_STATE: dict[str, tuple[float, dict]] = {}
+TEAMS_TTL = 1800
+NUM_CN = "①②③④⑤⑥"
+
+
+def _teams_text(model: dict) -> str:
+    """没有图（或出图关闭）时的文字版。"""
+    head = f"【{model['name']}】"
+    if model.get("ap"):
+        head += f" {model['ap']}AP"
+    lines = [head, f"共享 {model.get('total') or 0} 队　关卡 {model['qid']}/{model['phase']}"]
+    if model.get("empty"):
+        lines.append(model["empty"])
+        return "\n".join(lines)
+    for t in model.get("teams") or []:
+        seats = " ｜ ".join(
+            f"{s['name']} 宝{s['np']} Lv{s['lv']}" + (f" +{s['ce_name']}" if s.get("ce_name") else "")
+            for s in t.get("seats") or [])
+        mc = (t.get("mc") or {}).get("name") or "—"
+        lines.append(f"{NUM_CN[t['idx'] - 1]} 👍{t['up']}　{seats}　｜ {mc}")
+    lines.append(f"回复 {'/'.join(str(t['idx']) for t in model['teams'])} 看该队操作顺序")
+    return "\n".join(lines)
+
+
+async def _teams_ops(bot: Bot, ev: Event, idx: int):
+    st = _TEAMS_STATE.get(str(ev.user_id))
+    if not st or time.time() - st[0] > TEAMS_TTL:
+        return await bot.send("先发 fgo阵容 查一次，再回 1/2/3 看那一队的操作顺序（30 分钟内有效）")
+    model = st[1]
+    team = next((x for x in model.get("teams") or [] if x["idx"] == idx), None)
+    if team is None:
+        rng = "/".join(str(x["idx"]) for x in model.get("teams") or [])
+        return await bot.send(f"没有第 {idx} 队，这次查到的是 {rng}")
+    lines = [f"{NUM_CN[idx - 1]} {team['user']}　👍{team['up']}　{model['name']}"]
+    for s in team.get("seats") or []:
+        sk = "/".join(str(x) for x in s.get("skills") or [])
+        tag = "（后备）" if s.get("backup") else ""
+        ce = f"　+{s['ce_name']}" if s.get("ce_name") else ""
+        lines.append(f"{s['name']}{tag}　宝{s['np']} Lv{s['lv']}　{sk}{ce}")
+    mc = (team.get("mc") or {}).get("name")
+    if mc:
+        lines.append(f"御主礼装　{mc}")
+    ops = team.get("ops") or []
+    lines.append("操作　" + (ops[0] if ops else "作者没写行动脚本"))
+    for more in ops[1:]:
+        lines.append("　　　" + more)
+    await bot.send("\n".join(lines))
+
+
+async def _teams_query(bot: Bot, ev: Event, qid: int | None, phase: int | None = None):
+    from .core import chaldea, teams_card
+
+    try:
+        model = await asyncio.wait_for(
+            asyncio.to_thread(chaldea.build, qid, phase, 3), timeout=45)
+    except asyncio.TimeoutError:
+        return await bot.send("阵容接口响应太慢，稍后再试一次（数据会缓存，第二次快很多）")
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"[FGOUID] 阵容查询失败：{e}")
+        return await bot.send(f"阵容查询失败：{e}\n（Chaldea 是社区接口，偶尔会抽风）")
+
+    if not model.get("teams"):
+        return await bot.send(model.get("empty") or "这个关卡还没有人上传阵容")
+
+    _TEAMS_STATE[str(ev.user_id)] = (time.time(), model)
+
+    if image_on(ev):
+        png = await teams_card.get_png(model, quality_of(ev))
+        if png:
+            head = f"当前活动最高难度 · {model['name']}" if model.get("auto") else ""
+            if head:
+                await bot.send(head)
+            await bot.send(MessageSegment.image(png))
+            return
+    await bot.send(_teams_text(model))
+
+
+@sv.on_command(("fgo阵容", "fgo配队", "fgo队伍"), block=True)
+async def fgo_teams(bot: Bot, ev: Event):
+    """Chaldea 玩家共享阵容：默认取当前活动最高难度周回本的前 3 队。"""
+    from .core import chaldea
+
+    arg = (ev.text or "").strip()
+
+    # ① 追问：单个数字 = 看第 N 队的操作（不重新请求接口）
+    if len(arg) == 1 and arg.isdigit() and 1 <= int(arg) <= 6:
+        return await _teams_ops(bot, ev, int(arg))
+
+    # ② 没给关卡 → 当前活动最高难度
+    if not arg:
+        return await _teams_query(bot, ev, None)
+
+    # ③ 关卡 ID / Chaldea/Atlas 的 quest URL
+    spec = chaldea.parse_quest_spec(arg)
+    if spec:
+        return await _teams_query(bot, ev, spec[0], spec[1])
+
+    # ④ 按关卡名 / 活动名搜本地库
+    rows = chaldea.search_quests(arg)
+    if not rows:
+        return await bot.send(
+            f"没找到含「{arg}」的关卡。\n"
+            "用法：fgo阵容（当前活动）／fgo阵容 90++／fgo阵容 94150847")
+    if len(rows) > 1:
+        lines = [f"「{arg}」命中 {len(rows)} 个关卡，挑一个发 fgo阵容 <关卡ID>："]
+        for r in rows[:8]:
+            lines.append(f"· {r['id']}　{r['name'][:26]}　（{r['war'][:14] if r['war'] else r['type']}）")
+        return await bot.send("\n".join(lines))
+    return await _teams_query(bot, ev, int(rows[0]["id"]))
+
+
+
 @sv.on_fullmatch(("fgo今日老婆", "今日老婆", "fgo老婆"), block=True)
 async def fgo_waifu(bot: Bot, ev: Event):
     pick = today_waifu(ev.user_id)
