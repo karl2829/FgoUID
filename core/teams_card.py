@@ -523,6 +523,36 @@ def cache_path(model: dict, quality: str) -> Path:
     return folder / f"teams_{key}.img"
 
 
+def prewarm(model: dict, workers: int = 8) -> None:
+    """先把这张卡要用的头像/礼装/御主礼装并发抓下来。
+
+    冷启动时如果边画边下，一次要 30 秒；并发预取能压到 5 秒级。
+    """
+    mapping: dict[str, str] = {}
+    for t in model.get("teams") or []:
+        for s in t.get("seats") or []:
+            if s.get("svt"):
+                mapping[f"face_{int(s['svt'])}0.png"] = FACE_URL.format(int(s["svt"]))
+            if s.get("ce"):
+                mapping[f"ce_{int(s['ce'])}0.png"] = CE_URL.format(int(s["ce"]))
+        mc = t.get("mc") or {}
+        if mc.get("id") and mc.get("icon_url"):
+            mapping[f"mc_icon_{int(mc['id'])}.png"] = mc["icon_url"]
+    if not mapping:
+        return
+    try:
+        from ..card import fetch as card_fetch
+    except Exception:
+        try:
+            from card import fetch as card_fetch
+        except Exception:
+            return
+    try:
+        card_fetch.remote_images(mapping, workers)
+    except Exception:
+        pass
+
+
 async def get_png(model: dict, quality: str = "std") -> bytes | None:
     if not model.get("teams"):
         return None
@@ -531,6 +561,7 @@ async def get_png(model: dict, quality: str = "std") -> bytes | None:
         return path.read_bytes()
     import asyncio
 
+    await asyncio.to_thread(prewarm, model)
     png = await asyncio.to_thread(encode, model, quality)
     try:
         path.write_bytes(png)
