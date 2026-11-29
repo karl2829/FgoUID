@@ -101,11 +101,48 @@ def parse_servant_query(query: str) -> tuple[str, str | None, int | None]:
     return _parse_servant_query(_resolve(query))
 
 
+# 图鉴编号查询：002 / #002 / No.2 / 图鉴2
+_CNO_PATTERNS = (
+    re.compile(r"^#?(\d{1,6})$"),
+    re.compile(r"^no\.?\s*(\d{1,6})$", re.I),
+    re.compile(r"^图鉴\s*#?(\d{1,6})$"),
+)
+
+
+def parse_cno(query: str) -> int | None:
+    """从查询里解析图鉴编号（002 / #2 / No.2 / 图鉴2）。"""
+    q = (query or "").strip()
+    for pat in _CNO_PATTERNS:
+        m = pat.match(q)
+        if m:
+            try:
+                return int(m.group(1))
+            except ValueError:
+                return None
+    return None
+
+
 def _search_rows(con, query: str, limit: int = 12):
-    """先精确别名，再前缀/包含匹配；同一名字的多条都返回（不要 LIMIT 1）。"""
+    """先图鉴编号，再精确别名，最后前缀/包含匹配。"""
     q = (query or "").strip()
     if not q:
         return []
+    cno = parse_cno(q)
+    if cno is not None:
+        rows = con.execute(
+            """SELECT s.* FROM servant_cno c JOIN servants s ON s.id = c.id
+                WHERE c.cno = ?
+                ORDER BY CASE s.region WHEN 'CN' THEN 0 ELSE 1 END""",
+            (cno,),
+        ).fetchall()
+        if not rows:      # 编号没命中时按从者内部 ID 再试
+            rows = con.execute(
+                """SELECT * FROM servants WHERE id = ?
+                    ORDER BY CASE region WHEN 'CN' THEN 0 ELSE 1 END""",
+                (cno,),
+            ).fetchall()
+        if rows:
+            return rows
     rows = con.execute(
         """SELECT DISTINCT t.* FROM servants t
             WHERE t.id IN (SELECT entity_id FROM aliases
