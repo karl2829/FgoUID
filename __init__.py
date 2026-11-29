@@ -212,7 +212,7 @@ async def fgo_servant(bot: Bot, ev: Event):
     name = (ev.text or "").strip()
     # fgo从者币 / fgo从者币 <名字> 转给硬币查询
     if name.startswith("币"):
-        return await fgo_coins(bot, ev, name[1:].strip())
+        return await _coins_impl(bot, ev, name[1:].strip())
     if not name:
         return await bot.send("用法：fgo从者 <名称>，例如 fgo从者 摩根")
     rows = find_servants(name)
@@ -1226,8 +1226,7 @@ async def fgo_daily(bot: Bot, ev: Event):
     await bot.send("\n".join(lines))
 
 
-@sv.on_command(("fgo硬币", "fgo币", "fgo金币"), block=True)
-async def fgo_coins(bot: Bot, ev: Event, arg: str | None = None):
+async def _coins_impl(bot: Bot, ev: Event, arg: str | None):
     from .core import profile_store, userprofile
     from .core.account_card import CLASS_CN
     from .core.coins_card import get_coins_png
@@ -1291,6 +1290,11 @@ async def fgo_coins(bot: Bot, ev: Event, arg: str | None = None):
             return await bot.send(MessageSegment.image(png))
     body = "\n".join(f"{i:>2}. {r['name']}　{r['num']:,}" for i, r in enumerate(five[:30], 1))
     await bot.send(f"从者币 · 五星（{len(five)} 骑）\n──────\n{body}")
+
+
+@sv.on_command(("fgo硬币", "fgo币", "fgo金币"), block=True)
+async def fgo_coins(bot: Bot, ev: Event):
+    return await _coins_impl(bot, ev, None)
 
 
 @sv.on_fullmatch(("fgo档案", "fgo我的", "fgo御主档案"), block=True)
