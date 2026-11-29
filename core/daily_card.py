@@ -46,7 +46,7 @@ def daily_html(d: dict, name: str = "", uid: str = "") -> str:
         ("队伍 COST", str(st.get("cost_max", 0))),
         ("连续登录", f"{st.get('seq_login', 0):,}<s>天</s>"),
         ("累计登录", f"{st.get('total_login', 0):,}<s>天</s>"),
-        ("好友", str(st.get("friends", 0))),
+        ("好友上限", str(st.get("friends", 0))),
     ]
     master_html = "".join(
         f'<div class="it"><div class="k">{k}</div><div class="v">{v}</div></div>'
@@ -55,13 +55,14 @@ def daily_html(d: dict, name: str = "", uid: str = "") -> str:
     def pair(used: int, cap: int) -> str:
         return f"{used:,}<s>/ {cap:,}</s>" if cap else f"{used:,}"
 
+    ap = int(st.get("ap", -1))
+    ap_max = int(st.get("ap_max", 0) or 0)
     base_it = [
-        ("从者栏", pair(slots.get("svt_used", 0), slots.get("svt_cap", 0))),
-        ("礼装栏", pair(slots.get("ce_used", 0), slots.get("ce_cap", 0))),
         ("纹章栏", pair(slots.get("code_used", 0), slots.get("code_cap", 0))),
-        ("礼物箱", "131" if False else f"{d.get('present', 0)}<s>件</s>"),
-        ("职阶星图", f"{bd.get('got', 0)}<s>/ {bd.get('total', 0)}</s>"),
+        ("礼物箱", f"{d.get('present', 0)}<s>件</s>"),
     ]
+    if ap >= 0 and ap_max:
+        base_it.insert(0, ("体力 AP", f"{ap}<s>/ {ap_max}</s>"))
     base_html = "".join(
         f'<div class="it"><span class="k">{k}</span><span class="v">{v}</span></div>'
         for k, v in base_it)

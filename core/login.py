@@ -231,6 +231,17 @@ async def fetch_all(st: dict, delay: float = 0.45, limit: int = 0,
     return rep, histories
 
 
+async def fetch_home(st: dict, usk: str) -> dict:
+    """取一次 home，拿到当前体力等 topLogin 里没有的字段。失败返回 {}。"""
+    try:
+        r, _usk = await asyncio.to_thread(ac_action, st, "home", usk)
+        rep = ((r.get("cache") or {}).get("replaced") or {})
+        rows = rep.get("userGame") or []
+        return rows[0] if rows else {}
+    except Exception:
+        return {}
+
+
 def compact(rows: list[dict]) -> list[list]:
     """只保留计算需要的字段：[giftType, objectId, createdAt]。"""
     out = []

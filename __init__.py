@@ -799,6 +799,11 @@ async def _sync_account(sess: dict, progress=None) -> tuple[dict, dict, dict]:
     from .core.account_card import card_model
 
     rep, usk = await fgo_login_core.top_login(sess)
+    home = await fgo_login_core.fetch_home(sess, usk)
+    if home and rep.get("userGame"):
+        merged_game = dict(rep["userGame"][0])
+        merged_game.update({k: v for k, v in home.items() if v not in (None, "")})
+        rep["userGame"] = [merged_game]
     fgo_uid = int((rep.get("userGame") or [{}])[0].get("userId") or sess.get("sguid") or 0)
     old = userprofile.load_meta(fgo_uid) if fgo_uid else {}
     sync_old = old.get("sync") or {}

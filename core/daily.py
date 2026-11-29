@@ -48,16 +48,11 @@ def build_daily(rep: dict) -> dict:
         "drops": items.get(7998, 0),
     }
 
-    # ===== 栏位占用 =====
+    # ===== 栏位占用（只保留能确认的纹章）=====
     exp1 = int((_shop(rep, 11000000) or {}).get("num") or 0)   # 从者栏扩张次数（每次 +5）
     exp2 = int((_shop(rep, 11000001) or {}).get("num") or 0)   # 礼装栏扩张次数
     slots = {
-        "svt_used": len({str(r.get("svtId")) for r in (rep.get("userSvt") or [])}),
-        "svt_cap": 1000,
-        "ce_used": len([r for r in (rep.get("userSvtCollection") or [])
-                        if str(r.get("svtId", "")).startswith("94")]),
-        "ce_cap": 1000,
-        "code_used": len(rep.get("userCommandCodeCollection") or []),
+        "code_used": len(rep.get("userCommandCode") or []),
         "code_cap": 1000,
     }
 
@@ -89,6 +84,8 @@ def build_daily(rep: dict) -> dict:
 
     # ===== 连续登录 / 等级 / 经验 / 好友 / COST =====
     stats = {
+        "ap": int(ug.get("act") if ug.get("act") is not None else -1),
+        "ap_max": int(ug.get("actMax") or 0),
         "lv": int(ug.get("lv") or 0),
         "exp": int(ug.get("exp") or 0),
         "seq_login": int(login_row.get("seqLoginCount") or 0),
