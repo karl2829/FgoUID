@@ -769,12 +769,11 @@ def profile_html(model: dict) -> str:
         icon_html = f'<img src="../assets/item_{icon_id}.png">' if icon_id else ''
         return (f'<div class="box"><div class="top">'
                 f'<div class="lb">{icon_html}{name}</div>'
-                f'<div class="pct">{pct:.0f}%</div></div>'
+                f'<div class="pct">{pct:.0f}%<s>共 {total}</s></div></div>'
                 f'<div class="duo">'
                 f'<div class="u"><b>{used}</b><i>已用</i></div>'
                 f'<div class="r"><b>{now}</b><i>剩余</i></div>'
-                f'</div>'
-                f'<div class="sub2">共 {total}</div></div>')
+                f'</div></div>')
 
     res_html = "".join(res_box(k, v) for k, v in res_pct.items())
 
