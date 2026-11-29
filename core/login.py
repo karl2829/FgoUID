@@ -194,7 +194,7 @@ async def top_login(st: dict) -> tuple[dict, str]:
     root, usk = await asyncio.to_thread(ac_action, st, "toplogin", initial_usk(st))
     row = (root.get("response") or [{}])[0]
     code = str(row.get("resCode") or "0")
-    if code != "0":
+    if code not in ("0", "00"):      # 国服成功码是 "00"
         detail = ((row.get("fail") or {}).get("detail") or "")
         raise SessionExpired(f"resCode {code}: {detail[:60]}")
     cache = root.get("cache") or {}
