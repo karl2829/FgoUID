@@ -651,6 +651,19 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
     }
 
 
+def _stamp(model: dict) -> tuple[str, str, bool]:
+    """返回 (日期, 数据时间, 是否过期)。"""
+    now = datetime.now()
+    ts = int(model.get("_saved_at") or 0)
+    if not ts:
+        ts = int(time.time())
+    d = datetime.fromtimestamp(ts)
+    same_day = d.date() == now.date()
+    label = d.strftime("%H:%M") if same_day else d.strftime("%m-%d %H:%M")
+    stale = (now - d).total_seconds() > 7200
+    return now.strftime("%Y-%m-%d") + "　周" + "一二三四五六日"[now.weekday()], label, stale
+
+
 def _name_size(name: str) -> int:
     """昵称越长字号越小，保证单行不换行。"""
     n = len(re.sub(r"^\[[a-zA-Z]\]", "", name or ""))
@@ -853,6 +866,8 @@ def profile_html(model: dict) -> str:
         "APPLE_RED": str(apples.get("赤铜", 0)),
         "APPLE_BRONZE": str(apples.get("青铜", 0)),
         "RES_PCT": res_html or '<div class="box"><div class="lb">暂无</div></div>',
+        "TODAY": _stamp(model)[0],
+        "DATA_AT": _stamp(model)[1],
         "FIVE": str(model.get("five_owned", 0)),
         "FIVE_ALL": str(model.get("five", 0)),
         "CLASS_ROWS": class_rows or '<div class="hint">暂无职阶数据</div>',
@@ -976,6 +991,8 @@ def card_html(model: dict) -> str:
         "POOL_DRAWS": f"{model['pool_draws']:,}",
         "YEAR": str(model["year"]),
         "TITLE_YEAR": model.get("title_year", str(model["year"])),
+        "TODAY": _stamp(model)[0],
+        "DATA_AT": _stamp(model)[1],
         "GRID_CLASS": "compact" if model.get("mode") == "all" else "",
         "POOL_TITLE": pool_title,
         "POOL_SUB": pool_sub,
