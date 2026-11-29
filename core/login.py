@@ -189,9 +189,10 @@ class SessionExpired(RuntimeError):
     """会话失效，需要重新扫码登录。"""
 
 
-async def top_login(st: dict) -> tuple[dict, str]:
+async def top_login(st: dict, usk: str | None = None) -> tuple[dict, str]:
     """只取一次 topLogin（全量快照），返回 (rep, usk)。会话失效抛 SessionExpired。"""
-    root, usk = await asyncio.to_thread(ac_action, st, "toplogin", initial_usk(st))
+    root, usk = await asyncio.to_thread(
+        ac_action, st, "toplogin", usk or initial_usk(st))
     row = (root.get("response") or [{}])[0]
     code = str(row.get("resCode") or "0")
     if code not in ("0", "00"):      # 国服成功码是 "00"

@@ -797,18 +797,13 @@ _SESSIONS: dict[str, dict] = {}
 _HOME_DEBUG: list = []
 
 
-async def _sync_account(sess: dict, progress=None) -> tuple[dict, dict, dict]:
-    """登录/刷新共用：能增量就增量，返回 (rep, model, meta)。"""
+async def _sync_account(sess: dict, progress=None, usk: str | None = None
+                        ) -> tuple[dict, dict, dict, str]:
+    """登录/刷新共用：能增量就增量，返回 (rep, model, meta, latest_usk)。"""
     from .core import login as fgo_login_core, userprofile
     from .core.account_card import card_model
 
-    rep, usk = await fgo_login_core.top_login(sess)
-    home = await fgo_login_core.fetch_home(sess, usk)
-    _HOME_DEBUG[:] = sorted(home)[:40] if home else []
-    if home and rep.get("userGame"):
-        merged_game = dict(rep["userGame"][0])
-        merged_game.update({k: v for k, v in home.items() if v not in (None, "")})
-        rep["userGame"] = [merged_game]
+    rep, usk = await fgo_login_core.top_login(sess, usk)
     fgo_uid = int((rep.get("userGame") or [{}])[0].get("userId") or sess.get("sguid") or 0)
     old = userprofile.load_meta(fgo_uid) if fgo_uid else {}
     sync_old = old.get("sync") or {}
@@ -819,10 +814,10 @@ async def _sync_account(sess: dict, progress=None) -> tuple[dict, dict, dict]:
     if known_hist:
         todo = fgo_login_core.changed_pools(rep, known_nums, known_hist)
         if todo:
-            fresh, _usk = await fgo_login_core.fetch_histories(
+            fresh, usk = await fgo_login_core.fetch_histories(
                 sess, rep, usk, only=todo, progress=progress)
     else:
-        fresh, _usk = await fgo_login_core.fetch_histories(sess, rep, usk, progress=progress)
+        fresh, usk = await fgo_login_core.fetch_histories(sess, rep, usk, progress=progress)
 
     merged: dict[str, list[dict]] = {}
     for pid, rows in known_hist.items():
@@ -840,7 +835,7 @@ async def _sync_account(sess: dict, progress=None) -> tuple[dict, dict, dict]:
         "hist": {pid: fgo_login_core.compact(rows) for pid, rows in merged.items()},
     }
     logger.info(f"[FGOUID] 同步完成：卡池 {len(merged)}，本次拉取 {len(fresh)}")
-    return rep, model, meta
+    return rep, model, meta, usk
 
 
 @sv.on_fullmatch(("fgo刷新", "fgo增量"), block=True)
@@ -862,9 +857,9 @@ async def fgo_refresh(bot: Bot, ev: Event):
     try:
         await bot.send("开始增量同步…")
         sess = info["sess"]
-        rep, model, meta = await _sync_account(sess, None)
+        rep, model, meta, latest_usk = await _sync_account(sess, None, info.get("usk"))
         userprofile.save(uid, model, meta)
-        _save_session(ev.user_id, sess)
+        _save_session(ev.user_id, sess, latest_usk)
         await bot.send(f"刷新完成：{model['five_owned']} 骑五星 · {get_year_span(model)}")
         if image_on(ev):
             from .core.account_card import get_card_png, reconcile
@@ -942,10 +937,10 @@ def _drop_session(qq: str) -> None:
         pass
 
 
-def _save_session(qq: str, sess: dict) -> None:
+def _save_session(qq: str, sess: dict, usk: str | None = None) -> None:
     import json as _json
 
-    info = {"sess": sess, "at": time.time()}
+    info = {"sess": sess, "usk": usk, "at": time.time()}
     _SESSIONS[qq] = info
     try:
         f = _sess_file(qq)
@@ -1056,10 +1051,11 @@ async def fgo_login_confirm(bot: Bot, ev: Event):
                 if done in (total,) or done % 150 == 0:
                     logger.info(f"[FGOUID] 同步进度 {done}/{total}，已取 {got} 个卡池")
 
-            rep, model, meta = await _sync_account(sess, _prog)
+            rep, model, meta, latest_usk = await _sync_account(sess, _prog)
             fgo_uid = int((rep.get("userGame") or [{}])[0].get("userId") or sess["sguid"])
             userprofile.save(fgo_uid, model, meta)
             profile_store.bind(qq, fgo_uid)
+            _save_session(qq, sess, latest_usk)
             _LOGIN_LOCK[qq] = time.time()      # 全部成功后才计冷却
             await bot.send(f"同步完成：{model['five_owned']} 骑五星 · 导出 {get_year_span(model)}")
             card = await get_card_png(model, quality_of(ev))
