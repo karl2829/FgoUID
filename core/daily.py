@@ -31,14 +31,15 @@ def build_daily(rep: dict) -> dict:
     # ===== 圣杯铸造（userCoinRoom：从者币 1000 / 次，每月上限 num 次）=====
     room = (rep.get("userCoinRoom") or [{}])[0] or {}
     coin_cost = 1000
-    month_used = int(room.get("cnt") or 0)
-    month_cap = int(room.get("num") or 0)
+    month_left = int(room.get("cnt") or 0)   # 剩余可铸造次数
+    month_cap = int(room.get("num") or 0)    # 每月上限
+    month_used = max(month_cap - month_left, 0)
     total_casts = int(room.get("totalNum") or 0)
     coins_total = sum(int(r.get("num") or 0) for r in (rep.get("userSvtCoin") or []))
     grail = {
         "month_used": month_used,
         "month_cap": month_cap,
-        "month_left": max(month_cap - month_used, 0),
+        "month_left": month_left,
         "total_casts": total_casts,
         "cost": coin_cost,
         "coins": coins_total,
