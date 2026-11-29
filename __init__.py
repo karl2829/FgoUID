@@ -872,7 +872,11 @@ async def fgo_refresh(bot: Bot, ev: Event):
                 return await bot.send(MessageSegment.image(png))
     except Exception as e:
         logger.warning(f"[FGOUID] 刷新失败：{e}")
-        await bot.send("刷新失败，可能需要重新 fgo登录。")
+        if "SessionExpired" in type(e).__name__ or "resCode 88" in str(e):
+            _SESSIONS.pop(ev.user_id, None)
+            await bot.send("登录会话失效了（游戏会定期踢下线），需要重新 fgo登录 一次。")
+        else:
+            await bot.send("刷新失败，稍后再试；一直失败就重新 fgo登录 一次。")
     finally:
         lock.release()
 
@@ -1050,7 +1054,10 @@ async def fgo_login_confirm(bot: Bot, ev: Event):
             lock.release()
     except Exception as e:
         logger.warning(f"[FGOUID] 登录流程失败：{e}")
-        await bot.send("登录过程中出错了，请稍后重试")
+        if "SessionExpired" in type(e).__name__ or "resCode 88" in str(e):
+            await bot.send("游戏会话没建立成功（可能被其它端顶掉），请重新 fgo登录。")
+        else:
+            await bot.send("登录过程中出错了，请稍后重试")
     finally:
         _LOGIN_TASKS.discard(qq)
 

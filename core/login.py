@@ -185,11 +185,22 @@ def initial_usk(st: dict) -> str:
     return _md5(profile()["session_prefix"] + st["sgusk"])
 
 
+class SessionExpired(RuntimeError):
+    """会话失效，需要重新扫码登录。"""
+
+
 async def top_login(st: dict) -> tuple[dict, str]:
-    """只取一次 topLogin（全量快照），返回 (rep, usk)。"""
+    """只取一次 topLogin（全量快照），返回 (rep, usk)。会话失效抛 SessionExpired。"""
     root, usk = await asyncio.to_thread(ac_action, st, "toplogin", initial_usk(st))
+    row = (root.get("response") or [{}])[0]
+    code = str(row.get("resCode") or "0")
+    if code != "0":
+        detail = ((row.get("fail") or {}).get("detail") or "")
+        raise SessionExpired(f"resCode {code}: {detail[:60]}")
     cache = root.get("cache") or {}
     rep = cache.get("replaced") or {}
+    if not rep.get("userGame"):
+        raise SessionExpired("响应里没有 userGame")
     rep["__updated__"] = cache.get("updated") or {}
     return rep, usk
 
