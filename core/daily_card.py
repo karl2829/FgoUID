@@ -36,8 +36,7 @@ def daily_html(d: dict, name: str = "", uid: str = "", data_at: int = 0) -> str:
 
     ts = int(data_at or 0) or int(__import__("time").time())
     dd = _dt.datetime.fromtimestamp(ts)
-    same_day = dd.date() == _dt.datetime.now().date()
-    data_label = dd.strftime("%H:%M") if same_day else dd.strftime("%m-%d %H:%M")
+    data_label = dd.strftime("%Y-%m-%d %H:%M")
     model_uid = uid
     st = d.get("stats") or {}
     bd = d.get("board") or {}
