@@ -165,6 +165,20 @@ def _monthly_exchange(rep: dict) -> dict:
     }
 
 
+def bond_coins(rank: int) -> int:
+    """羁绊等级累计给出的从者币（2024-08 之后的数值）。"""
+    r = max(0, min(int(rank or 0), 15))
+    if r <= 6:
+        return r * 5
+    if r <= 9:
+        return 30 + (r - 6) * 20
+    if r == 10:
+        return 130
+    if r == 11:
+        return 180
+    return 180 + (r - 11) * 60
+
+
 def servant_coins(rep: dict, limit: int = 0) -> list[dict]:
     """从者币排行（需要名字时再查库）。"""
     rows = []
@@ -186,9 +200,34 @@ def servant_coins(rep: dict, limit: int = 0) -> list[dict]:
                 names[int(sid)] = (name, cls or "", int(rar or 0))
     except sqlite3.Error:
         pass
+    # 累计获得 = 召唤每份 × 单价 + 羁绊等级奖励（不含玛修的少量任务奖励）
+    coll = {int(x["svtId"]): x for x in (rep.get("userSvtCollection") or [])
+            if str(x.get("svtId", "")).isdigit()}
+    pool = {}
+    try:
+        with sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True) as con:
+            for sid, g in con.execute("SELECT id, gacha FROM servants WHERE region='CN'"):
+                pool[int(sid)] = g or ""
+    except sqlite3.Error:
+        pass
     for r in rows:
-        nm, cls, rar = names.get(r["svt_id"], (f"#{r['svt_id']}", "", 0))
+        sid = r["svt_id"]
+        nm, cls, rar = names.get(sid, (f"#{sid}", "", 0))
         r["name"] = nm
         r["cls"] = cls
         r["rarity"] = rar
+        c = coll.get(sid) or {}
+        copies = int(c.get("totalGetNum") or 0) or 1
+        if rar == 5:
+            unit = 90
+        elif rar == 4:
+            unit = 50 if pool.get(sid) in ("限定", "剧情限定") else 30
+        elif rar == 3:
+            unit = 30 if pool.get(sid) in ("限定", "剧情限定") else 15
+        elif rar == 2:
+            unit = 6
+        else:
+            unit = 2
+        r["total"] = copies * unit + bond_coins(int(c.get("friendshipRank") or 0))
+        r["spent"] = max(0, r["total"] - r["num"])
     return rows

@@ -28,9 +28,11 @@ def coins_html(rows: list[dict], rarity: int, saved_at: int = 0,
     total = sum(int(r.get("num") or 0) for r in full)
     peak = int(full[0]["num"]) if full else 0
 
+    grand = sum(int(r.get("total") or 0) for r in full)
     summary = "" if single else "".join([
         f'<div class="b"><div class="k">从者数</div><div class="v">{len(full)} 骑</div></div>',
-        f'<div class="b"><div class="k">合计从者币</div><div class="v">{total:,}</div></div>',
+        f'<div class="b"><div class="k">现存从者币</div><div class="v">{total:,}</div></div>',
+        f'<div class="b"><div class="k">累计获得</div><div class="v">{grand:,}</div></div>',
         f'<div class="b"><div class="k">最高</div><div class="v">{peak:,}</div></div>',
     ])
 
@@ -40,7 +42,9 @@ def coins_html(rows: list[dict], rarity: int, saved_at: int = 0,
                 f'<div class="info"><div class="nm">{esc(single["name"])}</div>'
                 f'<div class="cl">{esc(CLASS_CN.get(single.get("cls", ""), single.get("cls", "")))}'
                 f'　·　{single.get("rarity", 0)}★</div>'
-                f'<div class="v">{int(single["num"]):,}<s>枚</s></div>'
+                f'<div class="v">{int(single["num"]):,}<s>枚 现存</s></div>'
+                f'<div class="sub2">累计 <b>{int(single.get("total") or 0):,}</b>'
+                f'　·　已消耗 <b>{int(single.get("spent") or 0):,}</b></div>'
                 f'<div class="tag">{esc(single.get("rank_text", ""))}</div></div></div>')
         title = "从者币"
     else:
@@ -55,7 +59,8 @@ def coins_html(rows: list[dict], rarity: int, saved_at: int = 0,
                 f'<div class="face"><img src="../assets/face_{sid}.png"></div>'
                 f'<div class="info"><div class="nm">{esc(r["name"])}</div>'
                 f'<div class="bar"><div class="fill" style="width:{w}%"></div></div></div>'
-                f'<div class="n">{int(r.get("num") or 0):,}</div></div>')
+                f'<div class="n"><b>{int(r.get("num") or 0):,}</b>'
+                f'<i>累计 {int(r.get("total") or 0):,}</i></div></div>')
         body = f'<div class="list">{"".join(items)}</div>'
         title = f"从者币 · {rarity}★" if rarity else "从者币"
 
