@@ -1259,14 +1259,30 @@ async def _coins_impl(bot: Bot, ev: Event, arg: str | None):
                           for i, r in enumerate(pool[:30], 1))
         return await bot.send(f"从者币 · {want}★（{len(pool)} 骑）\n──────\n{body}")
 
-    # 单个从者
+    # 单个从者：复用从者查询的解析（职阶 / 星级 / 别名）
     if arg:
-        hit = [r for r in rows if arg in r["name"]]
-        if not hit:
+        from .core.db import find_servants
+
+        by_sid = {r["svt_id"]: r for r in rows}
+        svt_rows = find_servants(arg)
+        hit = [by_sid[int(r["id"])] for r in svt_rows if int(r["id"]) in by_sid]
+        if not svt_rows and not hit:
+            hit = [r for r in rows if arg in r["name"]]
+        if not svt_rows and not hit:
             return await bot.send(
                 f"没有找到「{arg}」的从者币记录。\n"
-                "用法：fgo硬币 ／ fgo硬币 四星 ／ fgo硬币 <从者名>")
-        target = max(hit, key=lambda r: int(r.get("num") or 0))
+                "用法：fgo硬币 ／ fgo硬币 四星 ／ fgo从者币 <职阶> <从者名>")
+        if len(hit) > 1:
+            lines = [f"「{arg}」命中 {len(hit)} 位，加职阶或星级区分："]
+            for r in hit[:8]:
+                cn = CLASS_CN.get(r.get("cls", ""), r.get("cls", ""))
+                lines.append(f"· {cn} {r.get('rarity', 0)}★ {r['name']}　{r['num']:,} 枚"
+                             f"　→ fgo从者币 {cn} {r.get('rarity', 0)}星 {r['name']}")
+            return await bot.send("\n".join(lines))
+        if not hit:
+            return await bot.send(
+                f"「{arg}」没有从者币记录（可能还没获得，或数据未同步）。")
+        target = hit[0]
         same = [r for r in rows if r.get("rarity") == target.get("rarity")]
         rank = 1 + sum(1 for r in same if int(r["num"]) > int(target["num"]))
         target = dict(target)
