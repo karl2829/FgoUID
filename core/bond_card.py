@@ -21,7 +21,7 @@ CE_ART = "https://static.atlasacademy.io/CN/CharaGraph/{0}/{0}a.png"
 CE_ART_JP = "https://static.atlasacademy.io/JP/EquipFaces/f_{}0.png"
 FACE_URL_JP = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"   # 日服限定从者国服图库里没有
 
-RENDER_VERSION = 3      # 改渲染/预缩逻辑时 +1，强制作废旧卡
+RENDER_VERSION = 4      # 改渲染/预缩逻辑时 +1，强制作废旧卡
 PER_PAGE = 96          # 每页头像上限（8 个/行 × 12 行）
 COLS = 9
 WIDTH, BLEED, MARGIN = 1080, 32, 8
@@ -323,7 +323,7 @@ async def get_class_png(classes, page: int = 0, quality: str = "std"):
     images = await asyncio.to_thread(fetch.remote_images, mapping, 3)
     for k in list(images):
         if k.endswith(".png") and k.replace("../assets/", "").startswith("ce_"):
-            images[k] = _fit(images[k], 240, 410)      # 行内卡面 120×205 @2x
+            images[k] = _fit(images[k], 120, 205)      # 行内卡面按 CSS 尺寸
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
                                   extra_images=images, width=WIDTH,
                                   bleed=BLEED, margin=MARGIN)
@@ -373,7 +373,7 @@ async def get_bond_png(ce_no: str, page: int = 0, show_all: bool = False,
     images = await asyncio.to_thread(fetch.remote_images, mapping, 3)
     for k in list(images):
         if k.replace("../assets/", "").startswith("ce_"):
-            images[k] = _fit(images[k], 248, 424)      # 标题旁卡面 124×212 @2x
+            images[k] = _fit(images[k], 124, 212)      # 标题旁卡面按 CSS 尺寸
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
                                   extra_images=images, width=WIDTH,
                                   bleed=BLEED, margin=MARGIN)
