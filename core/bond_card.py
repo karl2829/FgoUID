@@ -322,8 +322,18 @@ async def get_class_png(classes, page: int = 0, quality: str = "std"):
                 mapping[f"ce_{cid}.png"] = url or CE_ART.format(cid)
     images = await asyncio.to_thread(fetch.remote_images, mapping, 3)
     for k in list(images):
-        if k.endswith(".png") and k.replace("../assets/", "").startswith("ce_"):
+        if k.replace("../assets/", "").startswith("ce_"):
             images[k] = _fit(images[k], 120, 205)      # 行内卡面按 CSS 尺寸
+    try:
+        import logging
+        from PIL import Image as _I
+        import io as _io
+        logging.getLogger("gsuid_core").warning(
+            "[BONDDBG] n=%s sizes=%s",
+            len(images),
+            {k: _I.open(_io.BytesIO(v)).size for k, v in list(images.items())[:3]})
+    except Exception as e:
+        pass
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
                                   extra_images=images, width=WIDTH,
                                   bleed=BLEED, margin=MARGIN)
