@@ -311,7 +311,7 @@ def _layout(model: dict) -> dict:
     max_n = max([len(t.get("seats") or []) for t in teams] or [3]) or 3
     inner_w = W - PAD * 2
     cell = inner_w / max(1, max_n)
-    av = int(min(190, max(96, cell - 58)))
+    av = int(min(160, max(88, cell - 70)))
     card_w = av + 24
     card_h = int(card_w * 155 / 142)
     ce_w, ce_h = card_w, int(card_w / 2)
@@ -319,15 +319,15 @@ def _layout(model: dict) -> dict:
     header_h = 162
     foot_h = 58
 
-    # 每队单独算高度：只有带 3 礼装的队才需要多一排
+    # 每队单独算高度：礼装有几个就排几排
     rows = []
     total = header_h
     for t in teams:
-        multi = any(len(s.get("ces") or []) > 1 for s in (t.get("seats") or []))
-        ce_block = ce_h + (ce_h // 2 + 8 if multi else 0)
+        max_ce = max([len(s.get("ces") or []) for s in (t.get("seats") or [])] or [0])
+        ce_block = (max_ce * ce_h + (max_ce - 1) * 8) if max_ce else 44
         row_h = card_h + 8 + 24 + 8 + ce_block + 12
         team_h = band_h + row_h + 12
-        rows.append({"multi": multi, "ce_block": ce_block, "row_h": row_h,
+        rows.append({"max_ce": max_ce, "ce_block": ce_block, "row_h": row_h,
                      "team_h": team_h})
         total += team_h + 14
     total += foot_h + 24
@@ -364,11 +364,12 @@ def draw(model: dict) -> Image.Image:
 
     # ---------------- 页头
     f_kick, f_title, f_meta, f_tag = font(11), font(34), font(14), font(17)
-    f_stamp, f_stamp2 = font(13), font(11.5)
     y = 30
     d.text((p(PAD), p(y)), KICKER_L, font=f_kick, fill=C["gold_mid"])
-    d.text((p(W - PAD), p(y)), time.strftime("%Y-%m-%d", time.localtime(model.get("at") or time.time())),
-           font=f_stamp, fill=C["sub"], anchor="ra")
+    kw = _tw(d, KICKER_L, f_kick)
+    d.text((p(PAD) + kw + p(14), p(y + 1)),
+           time.strftime("生成 %m-%d %H:%M", time.localtime(model.get("at") or time.time())),
+           font=font(11), fill=C["dim"])
 
     title = model.get("name") or "未知关卡"
     tag = f"{int(model.get('ap') or 0)}AP" if model.get("ap") else ""
@@ -380,11 +381,6 @@ def draw(model: dict) -> Image.Image:
         tx = int(p(PAD) + _tw(d, title, f_title) + p(16))
         canvas.alpha_composite(_pill(tag_w, p(28), C["gold_mid"], None, p(14)), (tx, p(ty + 10)))
         d.text((tx + tag_w / 2, p(ty + 24)), tag, font=f_tag, fill=(26, 20, 6), anchor="mm")
-
-    # 日期右上的第二行：数据时间
-    d.text((p(W - PAD), p(y + 20)),
-           time.strftime("数据 %m-%d %H:%M", time.localtime(model.get("at") or time.time())),
-           font=f_stamp2, fill=C["dim"], anchor="ra")
 
     my = ty + 42
     d.text((p(PAD), p(my)), _meta_text(model), font=f_meta, fill=C["sub"])
@@ -460,12 +456,6 @@ def draw(model: dict) -> Image.Image:
             else:
                 d.text((right, cy_mid2), label, font=f_head, fill=C["text"], anchor="rm")
 
-        author = str(t.get("user") or "")
-        if author:
-            ax = label_right - label_w - (p(22) if mc.get("name") else 0)
-            d.text((ax, cy_mid2), _ellipsis(d, author, font(11.5), p(170)),
-                   font=font(11.5), fill=C["dim"], anchor="rm")
-
         # ---- 灵基格
         n = len(seats)
         cell = p(L["inner_w"]) / max(1, n)
@@ -523,11 +513,15 @@ def draw(model: dict) -> Image.Image:
                    font=f_name, fill=(38, 26, 8), anchor="mm")
 
             sk = "/".join(str(x) for x in (s.get("skills") or []))
-            lv_text = f"Lv{s.get('lv') or 0}" + (f"   {sk}" if sk else "")
+            lv_text = f"Lv{s.get('lv') or 0}" + (f"  {sk}" if sk else "")
+            app = s.get("append") or []
+            if any(app):
+                lv_text += "  追" + "/".join(str(x) for x in app)
+            f_line = f_lv if card_w >= p(150) else font(10.5)
             parts = []
             if s.get("grand"):
                 parts.append(("冠位 ", font(11), C["gold"]))
-            parts.append((lv_text, f_lv, C["text"]))
+            parts.append((lv_text, f_line, C["text"]))
             _line_center(canvas, d, ccx, ay + card_h + p(5), parts)
 
             # 礼装：1 张全宽；冠位 3 张时下面再排两小张
@@ -535,16 +529,8 @@ def draw(model: dict) -> Image.Image:
             cey = ay + card_h + p(8) + p(20)
             cex = int(ccx - ce_w / 2)
             if ces:
-                _ce_slot(canvas, d, ces[0], cex, cey, ce_w, ce_h, f_tiny,
-                         chip=True)
-                rest = ces[1:3]
-                if rest:
-                    sw = (ce_w - p(6)) // 2
-                    sh = sw // 2
-                    for i, ce in enumerate(rest):
-                        sx = cex + i * (sw + p(6))
-                        _ce_slot(canvas, d, ce, sx, cey + ce_h + p(8), sw, sh, font(9.5),
-                                 chip=True, small=True)
+                for ci, ce in enumerate(ces):
+                    _ce_slot(canvas, d, ce, cex, cey + ci * (ce_h + p(8)), ce_w, ce_h, f_tiny)
             else:
                 eh = min(ce_h, p(44))
                 d.rounded_rectangle([cex, cey, cex + ce_w - 1, cey + eh - 1], p(6),
@@ -563,9 +549,6 @@ def draw(model: dict) -> Image.Image:
         gdd.line([(x, 0), (x, grad.height)], fill=C["gold_mid"] + (max(0, a),))
     canvas.alpha_composite(grad, (p(PAD), fy - p(14)))
     d.text((p(PAD), fy), _foot_left(model), font=font(11.5), fill=C["dim"], anchor="lm")
-    d.text((p(W - PAD), fy), time.strftime("%Y-%m-%d %H:%M",
-                                           time.localtime(model.get("at") or time.time())),
-           font=font(11.5), fill=C["dim"], anchor="rm")
     return canvas
 
 
@@ -606,12 +589,12 @@ def _cover(im: Image.Image, w: int, h: int, radius: int = 0) -> Image.Image:
 
 
 def _meta_text(model: dict) -> str:
-    bits = ["灵基一览"]
+    bits = []
     if model.get("war"):
         bits.append(str(model["war"]))
     bits.append(f"共享阵容 {model.get('total') or 0} 队")
     bits.append(f"关卡 {model.get('qid')}/{model.get('phase')}")
-    return "　·　".join(bits)
+    return "　·　".join(bits) or f"关卡 {model.get('qid')}/{model.get('phase')}"
 
 
 def _foot_left(model: dict) -> str:
