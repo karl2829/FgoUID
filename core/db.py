@@ -532,6 +532,31 @@ def bond_bonus_servants(ce_no: str) -> list[sqlite3.Row]:
         return []
 
 
+def bond_bonus_by_class(classes) -> list[sqlite3.Row]:
+    """某个（组）职阶下，每张羁绊加成礼装能加成的从者。
+
+    返回行：ce_no / name / cond / mx / svt_id / svt_name / rarity / jp
+    """
+    cls = [classes] if isinstance(classes, str) else list(classes)
+    if not cls:
+        return []
+    marks = ",".join("?" * len(cls))
+    try:
+        con = _conn()
+        try:
+            return con.execute(
+                "SELECT b.ce_no, b.name AS ce_name, b.cond, b.base, b.mx, b.server,"
+                "       s.svt_id, s.name AS svt_name, s.cls, s.rarity, s.jp"
+                "  FROM bond_bonus_svt s JOIN bond_bonus b ON b.ce_no = s.ce_no"
+                f" WHERE s.cls IN ({marks})"
+                " ORDER BY CAST(b.ce_no AS INTEGER), s.rarity DESC, CAST(s.svt_id AS INTEGER)",
+                cls).fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return []
+
+
 def bond_bonus_for_svt(svt_id: str | int) -> list[sqlite3.Row]:
     """这骑能吃到哪些限定条件型羁绊礼装。"""
     try:
