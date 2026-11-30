@@ -900,9 +900,16 @@ async def fgo_bond_ce(bot: Bot, ev: Event):
             "· 查礼装 → 归属从者：fgo羁绊礼装从者 星之王冠\n"
             "· 查从者 → 羁绊礼装：fgo羁绊礼装从者 阿尔托莉雅")
 
-    # ① 先当从者：列他的羁绊礼装
+    # ① 先当从者：列他的羁绊礼装（同名不同职阶按职阶/编号区分）
     svts = find_servants(arg)
-    if svts and len({r["name"] for r in svts}) == 1:
+    if svts:
+        names = {r["name"] for r in svts}
+        if len(names) > 1:
+            lines = [f"「{arg}」命中 {len(names)} 位从者，写全名或加职阶再试："]
+            for r in svts[:8]:
+                lines.append(f"· {r['name']}　{CLASS_CN.get(str(r['servant_class']).lower(), '')}"
+                             f" {r['rarity']}★")
+            return await bot.send("\n".join(lines))
         row = svts[0]
         ces = bond_ce_of(row["id"])
         if not ces:
@@ -910,7 +917,7 @@ async def fgo_bond_ce(bot: Bot, ev: Event):
         lines = [f"{row['name']} 的羁绊礼装："]
         for c in ces:
             lines.append(f"· No.{c['ce_id']}　{c['name']}")
-        lines.append("想看礼装效果直接发 fgo" + ces[0]["name"])
+        lines.append(f"想看效果直接发 fgo{ces[0]['name']}")
         return await bot.send("\n".join(lines))
 
     # ② 再当礼装：查归属从者
@@ -922,7 +929,6 @@ async def fgo_bond_ce(bot: Bot, ev: Event):
         cls = CLASS_CN.get(str(rows[0]["servant_class"]).lower(), "") if rows else ""
         return await bot.send(
             f"「{ce['name']}」是 {name}{('（' + cls + '）') if cls else ''} 的羁绊礼装")
-
     if ce:
         return await bot.send(f"「{ce['name']}」不是羁绊礼装，没有归属从者")
     return await bot.send(f"没找到「{arg}」对应的从者或礼装")
