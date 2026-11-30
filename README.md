@@ -42,35 +42,32 @@
 
 ## 丨安装方式
 
-### 方式 A：让 core 自己装（推荐）
-
-对机器人发送：
-
-```
-core安装插件FGOUID
-```
-
-然后：
-
-```
-gs重启
-```
-
-### 方式 B：手动 clone
+### 方式 A：手动 clone（当前就用这个）
 
 ```bash
 cd gsuid_core/gsuid_core/plugins
 git clone https://github.com/karl2829/FgoUID.git FGOUID
 ```
 
-重启 core：
+然后重启 core：
 
 ```bash
 # 容器部署
 docker restart <你的 gscore 容器名>
-# 或 bot 里发
+# 或者直接在群里发
 gs重启
 ```
+
+### 方式 B：让 core 自己装（等上架后可用）
+
+```
+core安装插件FGOUID
+gs重启
+```
+
+> 插件商店的名单在 [docs.sayu-bot.com/plugin_list.json](https://docs.sayu-bot.com/plugin_list.json)，
+> FGOUID **暂时还没上架**，所以现在发这条会提示找不到。仓库里已经备好登记用的条目：
+> [`docs/plugin_list_entry.json`](./docs/plugin_list_entry.json)，上架后这条就能用。
 
 ### 依赖
 

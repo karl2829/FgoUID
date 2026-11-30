@@ -1,0 +1,13 @@
+{
+  "FGOUID": {
+    "link": "https://github.com/karl2829/FgoUID",
+    "avatar": "https://github.com/karl2829.png",
+    "cover": "https://raw.githubusercontent.com/karl2829/FgoUID/master/assets/emblem.png",
+    "branch": "master",
+    "type": "tip",
+    "content": "普通",
+    "info": "FGO 国服查询插件：从者/礼装/御主衣服/活动/卡池/日历/别名，个人档案与抽卡记录，Chaldea 共享阵容与羁绊加成速查，暗金主题出图",
+    "installMsg": "首次使用建议发 fgo下载资源 预热素材；查个人数据用 fgo导入（推荐）或 fgo登录",
+    "alias": ["fgouid", "fgo", "命运冠位指定", "fgo查询"]
+  }
+}
