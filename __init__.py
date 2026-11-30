@@ -991,9 +991,14 @@ BOND_CLS = {
 
 
 # ex1 = 盾兵 + 尺子(裁定者) + 复仇者 + 月癌；ex2 = 丑阶 + 外星人(降临者) + 伪装者 + 兽
+NORMAL7 = ("剑士", "弓兵", "枪兵", "骑兵", "魔术师", "暗杀者", "狂战士")
+EX1 = ("盾兵", "裁定者", "复仇者", "MoonCancer")
+EX2 = ("Alterego", "降临者", "Pretender", "Beast")
 BOND_GROUPS = {
-    "ex1": ("盾兵", "裁定者", "复仇者", "MoonCancer"),
-    "ex2": ("Alterego", "降临者", "Pretender", "Beast"),
+    "ex": EX1 + EX2,        # 全部特殊职阶
+    "ex1": EX1,
+    "ex2": EX2,
+    "常规": NORMAL7, "七骑": NORMAL7, "7骑": NORMAL7,
 }
 
 
@@ -1057,18 +1062,17 @@ async def fgo_bond_bonus(bot: Bot, ev: Event):
             lines.append(f"· No.{r['ce_no']}　{r['name']}　{r['cond']}　{r['total']} 名{tag}")
         lines.append("查详情：fgo羁绊加成 献给幸福的新娘 剑")
         lines.append("按职阶反查（戴冠战用）：fgo羁绊加成 术")
+        lines.append("特殊职阶：fgo羁绊加成 献给幸福的新娘 ex")
         return await bot.send("\n".join(lines))
 
     # ① 只给职阶：反查这个职阶下所有生效的羁绊加成礼装
     if not name and cls:
         return await _bond_send(bot, ev, "", 0, True, cls)
 
-    # ② 礼装 → 达标从者（默认 5★/4★，可带职阶）
+    # ② 礼装 → 达标从者（默认常规七骑 + 5★/4★，ex 看特殊职阶）
     ce = bond_bonus_one(name)
     if ce:
-        if image_on(ev):
-            return await _bond_send(bot, ev, ce["ce_no"], 0, show_all, cls)
-        return await _bond_text(bot, ev, ce["ce_no"], show_all, cls)
+        return await _bond_send(bot, ev, ce["ce_no"], 0, show_all, cls or NORMAL7)
 
     # ② 从者 → 能吃到哪些
     svts = find_servants(name or arg)

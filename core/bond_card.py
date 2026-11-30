@@ -24,6 +24,10 @@ COLS = 9
 WIDTH, BLEED, MARGIN = 1080, 32, 8
 
 # 中文职阶 → 资源里的图标名
+NORMAL7 = ("剑士", "弓兵", "枪兵", "骑兵", "魔术师", "暗杀者", "狂战士")
+EX1 = ("盾兵", "裁定者", "复仇者", "MoonCancer")
+EX2 = ("Alterego", "降临者", "Pretender", "Beast")
+
 CLS_KEY = {
     "剑士": "saber", "弓兵": "archer", "枪兵": "lancer", "骑兵": "rider",
     "魔术师": "caster", "暗杀者": "assassin", "狂战士": "berserker",
