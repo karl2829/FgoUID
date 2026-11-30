@@ -1040,17 +1040,30 @@ async def fgo_alias(bot: Bot, ev: Event):
     name = searcher.entity_name(etype_one, row)
     eid = str(row["id"])
 
-    # 内置叫法优先：已经指向同一条目的，不用重复加；指向别人才算冲突
+    # 内置叫法优先：已经指向同一条目的，不用重复加；指向别人才算冲突。
+    # 同一从者在库里可能有多个 id（100100 / 900900 都叫阿尔托莉雅），按名字判等。
+    def _same_target(other_t: str, other_i: str) -> bool:
+        if other_t != etype_one:
+            return False
+        if str(other_i) == eid:
+            return True
+        try:
+            from .core.db import load_entity
+
+            a = load_entity(etype_one, eid)
+            b = load_entity(etype_one, str(other_i))
+            return bool(a and b and a.get("name") and a.get("name") == b.get("name"))
+        except Exception:
+            return False
+
     builtin = alias_targets(alias)
     if builtin:
-        if (etype_one, eid) in builtin:
+        if any(_same_target(t, i) for t, i in builtin):
             return await bot.send(
                 f"「{alias}」本来就是{searcher.TYPE_CN[etype_one]}「{name}」的内置叫法，"
                 "直接发就行")
-        other = next((t for t in builtin if t != (etype_one, eid)), None)
-        if other:
-            return await bot.send(
-                f"「{alias}」已经被内置别名表指向别的条目了，换一个叫法吧")
+        return await bot.send(
+            f"「{alias}」已经被内置别名表指向别的条目了，换一个叫法吧")
 
     status = alias_store.add(scope, alias, etype_one, eid, name, by=ev.user_id)
     if status == "reserved":
