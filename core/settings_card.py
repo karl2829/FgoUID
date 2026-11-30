@@ -67,7 +67,8 @@ async def get_settings_png(ev, quality: str = "std") -> bytes | None:
     path = folder / f"set_{key}.img"
     if path.is_file():
         return path.read_bytes()
-    png = await render.render_png(html, TEMPLATE.parent, quality=quality, bleed=24, margin=8)
+    png = await render.render_png(html, TEMPLATE.parent, quality=quality,
+                                  width=760, bleed=24, margin=8)
     try:
         path.write_bytes(png)
         for stale in folder.glob("set_*.img"):
