@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sqlite3
 from datetime import datetime
 
@@ -113,17 +114,23 @@ def missing(servant_id: str) -> list[str]:
             if not (fetch.BUNDLED / n).is_file() and not (fetch.cache_dir() / n).is_file()]
 
 
-async def run(limit: int = DEFAULT_BATCH, workers: int = 4) -> dict:
+WORKERS = int(os.environ.get("FGOUID_PREWARM_WORKERS") or 2)   # 保守：默认 2 路
+
+
+async def run(limit: int = DEFAULT_BATCH, workers: int = 0) -> dict:
     """预热一批，返回 {asked, ok, failed, status}。
 
-    并发跑（默认 4）：串行时一批 60 只要能拖好几分钟，而回源带宽本来就只有
-    130KB/s 左右，4 路并发刚好打满又不会把社区接口惹毛。
+    默认 2 路并发（``FGOUID_PREWARM_WORKERS`` 可调，上限 4）。
+
+    Atlas / Chaldea 的文档里**没有写限流或封禁政策**，只说「优先用 static export」。
+    我们拉的都是 ``static.atlasacademy.io`` 的图，走 CDN；但社区镜像毕竟是别人的服务，
+    所以刻意保守：2 路足够把 130KB/s 的回源带宽用满，也不至于像扫库。
     """
     batch = next_batch(max(1, min(limit, MAX_BATCH)))
     if not batch:
         return {"asked": 0, "ok": 0, "failed": 0, "status": status()}
     state = _load()
-    sem = asyncio.Semaphore(max(1, min(workers, 8)))
+    sem = asyncio.Semaphore(max(1, min(workers or WORKERS, 4)))
 
     async def one(sid: str) -> bool:
         async with sem:
