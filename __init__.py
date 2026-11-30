@@ -901,19 +901,25 @@ def _bond_set(scope: str, model: dict) -> None:
 
 
 async def _bond_send(bot, ev, ce_no: str, page: int = 0, show_all: bool = False,
-                     only_cls: str = ""):
-    """出羁绊加成卡；出不了图就回落文字。"""
+                     only_cls=""):
+    """出羁绊加成卡；ce_no 为空时按职阶反查。出不了图回落文字。"""
     scope = scope_of(ev)
     if image_on(ev):
         try:
-            from .core.bond_card import get_bond_png
+            from .core.bond_card import get_bond_png, get_class_png
 
-            got = await asyncio.wait_for(
-                get_bond_png(ce_no, page, show_all, quality_of(ev), only_cls),
-                timeout=45)
+            if ce_no:
+                got = await asyncio.wait_for(
+                    get_bond_png(ce_no, page, show_all, quality_of(ev), only_cls),
+                    timeout=45)
+            else:
+                got = await asyncio.wait_for(
+                    get_class_png(only_cls, page, quality_of(ev)), timeout=60)
             if got:
                 png, model = got
-                _bond_set(scope, model)
+                _BOND_STATE[scope] = {"ce_no": "" if not ce_no else ce_no,
+                                      "all": show_all, "page": model["page"],
+                                      "cls": only_cls, "ts": time.time()}
                 return await bot.send(MessageSegment.image(png))
         except Exception as e:
             logger.warning(f"[FGOUID] 羁绊加成卡渲染失败，降级文字：{e}")
@@ -921,14 +927,33 @@ async def _bond_send(bot, ev, ce_no: str, page: int = 0, show_all: bool = False,
 
 
 async def _bond_text(bot, ev, ce_no: str, show_all: bool = False, only_cls=""):
-    from .core.db import bond_bonus_one, bond_bonus_servants
+    from .core.bond_card import CLS_ORDER
+    from .core.db import bond_bonus_by_class, bond_bonus_one, bond_bonus_servants
+
+    want = {only_cls} if isinstance(only_cls, str) else set(only_cls or ())
+
+    if not ce_no:                       # 按职阶反查
+        rows = bond_bonus_by_class(only_cls)
+        if not rows:
+            return await bot.send("这个职阶没有可用的羁绊加成礼装")
+        label = only_cls if isinstance(only_cls, str) else " / ".join(only_cls)
+        out = [f"{label} 能用的羁绊加成礼装："]
+        seen = set()
+        for r in rows:
+            if r["ce_no"] in seen:
+                continue
+            seen.add(r["ce_no"])
+            names = [x["svt_name"] for x in rows if x["ce_no"] == r["ce_no"]]
+            out.append(f"· No.{r['ce_no']} {r['ce_name']}　{r['cond']}　{r['mx']}"
+                       f"　{len(names)} 名：{'、'.join(names[:8])}"
+                       + (f" 等" if len(names) > 8 else ""))
+        return await bot.send("\n".join(out))
 
     ce = bond_bonus_one(ce_no)
     if not ce:
         return await bot.send("没找到这张礼装")
     svts = bond_bonus_servants(ce_no)
-    if only_cls:
-        want = {only_cls} if isinstance(only_cls, str) else set(only_cls)
+    if want:
         svts = [r for r in svts if r["cls"] in want]
     if not show_all:
         svts = [r for r in svts if int(r["rarity"] or 0) >= 4]
@@ -939,8 +964,6 @@ async def _bond_text(bot, ev, ce_no: str, show_all: bool = False, only_cls=""):
     for r in svts:
         by.setdefault(r["cls"], []).append(r)
     parts = []
-    from .core.bond_card import CLS_ORDER
-
     for cls in sorted(by, key=lambda c: CLS_ORDER.index(c) if c in CLS_ORDER else 99):
         rows = by[cls]
         names = "、".join(f"{r['name']}{'*' if r['jp'] else ''}" for r in rows[:5])
@@ -1019,7 +1042,7 @@ async def fgo_bond_bonus(bot: Bot, ev: Event):
             return await bot.send("先查一张礼装吧：fgo羁绊加成 献给幸福的新娘")
         st["ts"] = time.time()
         return await _bond_send(bot, ev, st["ce_no"], st["page"] + 1,
-                                st["all"], st.get("cls", ""))
+                                st.get("all", False), st.get("cls", ""))
 
     name, cls, show_all = _bond_parse(arg)
 
@@ -1033,9 +1056,14 @@ async def fgo_bond_bonus(bot: Bot, ev: Event):
             tag = "（日服）" if r["server"] == "日服" else ""
             lines.append(f"· No.{r['ce_no']}　{r['name']}　{r['cond']}　{r['total']} 名{tag}")
         lines.append("查详情：fgo羁绊加成 献给幸福的新娘 剑")
+        lines.append("按职阶反查（戴冠战用）：fgo羁绊加成 术")
         return await bot.send("\n".join(lines))
 
-    # ① 礼装 → 达标从者（默认 5★/4★，可带职阶）
+    # ① 只给职阶：反查这个职阶下所有生效的羁绊加成礼装
+    if not name and cls:
+        return await _bond_send(bot, ev, "", 0, True, cls)
+
+    # ② 礼装 → 达标从者（默认 5★/4★，可带职阶）
     ce = bond_bonus_one(name)
     if ce:
         if image_on(ev):

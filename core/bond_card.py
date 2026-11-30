@@ -93,46 +93,111 @@ def model_for(ce_no: str, page: int = 0, show_all: bool = False,
             "show_all": show_all, "only_cls": only_cls, "total": len(pages)}
 
 
-def _sec_html(cls: str, rows: list) -> str:
+def _sec_html(title: str, rows: list, icon: str = "", sub: str = "") -> str:
     esc = _html.escape
-    key = CLS_KEY.get(cls, "saber")
     cells = "".join(
         f'<div class="cell"><img src="../assets/face_{r["svt_id"]}.png">'
         + ('<div class="jp">日服</div>' if r["jp"] else "")
         + f'<div class="nm">{esc(r["name"])}</div></div>'
         for r in rows)
-    return (f'<div class="sec"><div class="bar"></div>'
-            f'<img src="../assets/cls_{key}.png">'
-            f'<div class="t">{esc(cls)}</div><div class="line"></div>'
+    icon_html = f'<img src="../assets/{icon}">' if icon else ""
+    sub_html = f'<span class="sub">{esc(sub)}</span>' if sub else ""
+    return (f'<div class="sec"><div class="bar"></div>{icon_html}'
+            f'<div class="t">{esc(title)}</div>{sub_html}<div class="line"></div>'
             f'<div class="n">{len(rows)} 名</div></div>'
             f'<div class="grid">{cells}</div>')
 
 
+def class_pages(classes, page: int = 0) -> tuple[list[list[tuple[str, list]]], dict]:
+    """按职阶反查：每张羁绊加成礼装一节，列出该职阶里吃得到的从者。"""
+    from .db import bond_bonus_by_class
+
+    rows = bond_bonus_by_class(classes)
+    by: dict[str, dict] = {}
+    for r in rows:
+        slot = by.setdefault(r["ce_no"], {"ce": r, "rows": []})
+        slot["rows"].append({"svt_id": r["svt_id"], "name": r["svt_name"],
+                             "rarity": r["rarity"], "jp": r["jp"]})
+
+    pages: list[list[tuple[str, list]]] = []
+    cur: list[tuple[str, list]] = []
+    used = 0
+    for ce_no in sorted(by, key=lambda c: int(c) if c.isdigit() else 9999):
+        slot = by[ce_no]
+        ce = slot["ce"]
+        rest, first = list(slot["rows"]), True
+        while rest:
+            room = PER_PAGE - used
+            if room <= 0:
+                pages.append(cur)
+                cur, used = [], 0
+                room = PER_PAGE
+            take = rest[:room]
+            title = f"{ce['ce_name']}" + ("（续）" if not first else "")
+            cur.append((title, take, ce))
+            used += len(take)
+            rest = rest[len(take):]
+            first = False
+            if rest:
+                pages.append(cur)
+                cur, used = [], 0
+    if cur:
+        pages.append(cur)
+    meta = {"ces": len(by), "servants": len({r["svt_id"] for r in rows})}
+    return pages or [[]], meta
+
+
+def class_model(classes, page: int = 0) -> dict:
+    pages, meta = class_pages(classes, page)
+    page = max(0, min(page, len(pages) - 1))
+    label = classes if isinstance(classes, str) else " / ".join(classes)
+    return {"mode": "class", "pages": pages, "page": page, "only_cls": classes,
+            "label": label, "total": len(pages), "meta": meta}
+
+
 def bond_html(model: dict) -> str:
     esc = _html.escape
-    ce = model["ce"]
     page_secs = model["pages"][model["page"]] or []
-    n_page = sum(len(rows) for _, rows in page_secs)
-    total = int(ce.get("total") or 0)
+    n_page = sum(len(x[1]) for x in page_secs)
 
-    chips = [f'条件　<b>{esc(ce.get("cond") or "—")}</b>',
-             f'加成　{esc(ce.get("base") or "4%")} → <b>{esc(ce.get("mx") or "20%")}</b>',
-             f'达标　<b>{total}</b> 名']
-    if ce.get("server") == "日服":
-        chips.append('<span class="chip hot">日服限定</span>')
-    if model.get("only_cls"):
-        oc = model["only_cls"]
-        label = oc if isinstance(oc, str) else " / ".join(oc)
-        chips.append(f'只看 <b>{esc(label)}</b>')
-    chips.append("全部星级" if model["show_all"] else "只显示 5★ / 4★")
+    if model.get("mode") == "class":
+        label = model["label"]
+        chips = [f'职阶　<b>{esc(label)}</b>',
+                 f'生效礼装　<b>{model["meta"]["ces"]}</b> 张',
+                 f'相关从者　<b>{model["meta"]["servants"]}</b> 名',
+                 "全部星级"]
+        title, no = f"羁绊加成 · {label}", "按职阶反查"
+    else:
+        ce = model["ce"]
+        total = int(ce.get("total") or 0)
+        chips = [f'条件　<b>{esc(ce.get("cond") or "—")}</b>',
+                 f'加成　{esc(ce.get("base") or "4%")} → <b>{esc(ce.get("mx") or "20%")}</b>',
+                 f'达标　<b>{total}</b> 名']
+        if ce.get("server") == "日服":
+            chips.append('<span class="chip hot">日服限定</span>')
+        if model.get("only_cls"):
+            oc = model["only_cls"]
+            cl = oc if isinstance(oc, str) else " / ".join(oc)
+            chips.append(f'只看 <b>{esc(cl)}</b>')
+        chips.append("全部星级" if model["show_all"] else "只显示 5★ / 4★")
+        title, no = ce["name"], f'No.{ce["ce_no"]}'
 
-    body = "".join(_sec_html(c, r) for c, r in page_secs)
+    body = ""
+    for item in page_secs:
+        title, rows = item[0], item[1]
+        ce = item[2] if len(item) > 2 else None
+        if ce:
+            sub = f"{ce['cond']}　{ce['base']}→{ce['mx']}"
+            body += _sec_html(title, rows, "", sub)
+        else:
+            key = CLS_KEY.get(title, "saber")
+            body += _sec_html(title, rows, f"cls_{key}.png")
     if not body:
         body = '<div class="grid"><div class="empty">这个星级段没有达标从者</div></div>'
 
     stat = f"第 {model['page'] + 1}/{model['total']} 页 · 本页 {n_page} 名"
     html = TEMPLATE.read_text(encoding="utf-8")
-    for key, val in {"NAME": esc(ce["name"]), "NO": esc(ce["ce_no"]),
+    for key, val in {"NAME": esc(title), "NO": esc(no),
                      "PAGE": stat,
                      "META": "".join(f'<div class="chip">{c}</div>' for c in chips),
                      "BODY": body}.items():
@@ -141,6 +206,43 @@ def bond_html(model: dict) -> str:
     if left:
         raise ValueError(f"羁绊卡模板还有未填充占位符：{left[:3]}")
     return html
+
+
+async def get_class_png(classes, page: int = 0, quality: str = "std"):
+    """按职阶反查卡：每张礼装一节。"""
+    from ..card import fetch
+
+    model = class_model(classes, page)
+    html = bond_html(model)
+    oc = model["only_cls"]
+    key_sig = oc if isinstance(oc, str) else ",".join(oc)
+    sig = f"|{WIDTH}x{BLEED}x{MARGIN}|{model['page']}|cls|{key_sig}"
+    key = hashlib.sha1((html + quality + sig).encode("utf-8")).hexdigest()[:12]
+    folder = store.file("cards")
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"bondc_{key}.img"
+    if path.is_file():
+        return path.read_bytes(), model
+    if not render.available():
+        return None
+    mapping = {}
+    for _, rows, *_ in model["pages"][model["page"]]:
+        for r in rows:
+            sid = str(r["svt_id"])
+            if sid:
+                mapping[f"face_{sid}.png"] = (FACE_URL_JP if r["jp"] else FACE_URL).format(sid)
+    images = await asyncio.to_thread(fetch.remote_images, mapping, 3)
+    png = await render.render_png(html, TEMPLATE.parent, quality=quality,
+                                  extra_images=images, width=WIDTH,
+                                  bleed=BLEED, margin=MARGIN)
+    try:
+        path.write_bytes(png)
+        for stale in folder.glob("bondc_*.img"):
+            if stale.name != path.name:
+                stale.unlink(missing_ok=True)
+    except Exception:
+        pass
+    return png, model
 
 
 async def get_bond_png(ce_no: str, page: int = 0, show_all: bool = False,
