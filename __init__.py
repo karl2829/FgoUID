@@ -693,6 +693,15 @@ async def fgo_daily_draw(bot: Bot, ev: Event):
 
 @sv.on_fullmatch("fgo设置", block=True)
 async def fgo_settings(bot: Bot, ev: Event):
+    if image_on(ev):
+        try:
+            from .core.settings_card import get_settings_png
+
+            png = await get_settings_png(ev, quality_of(ev))
+            if png:
+                return await bot.send(MessageSegment.image(png))
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"[FGOUID] 设置卡渲染失败，降级文字：{e}")
     await bot.send(format_settings(ev))
 
 
