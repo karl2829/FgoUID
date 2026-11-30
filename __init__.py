@@ -87,6 +87,10 @@ Plugins(name="FGOUID", alias=["fgo"])
 
 sv = SV("FGO查询")
 
+from .core import blacklist as blacklist_mod  # noqa: E402
+
+blacklist_mod.bind(sv)   # 黑名单直接写进 GsCore 的 SV 配置
+
 # 预渲染兜底图：pytakumi 不可用 / 渲染失败时发这个（构建期生成，随仓库分发）
 HELP_IMG = Path(__file__).resolve().parent / "assets" / "help.png"
 
@@ -205,6 +209,77 @@ async def send_ce_card(bot: Bot, ev: Event, row) -> None:
     if png:
         return await bot.send(MessageSegment.image(png))
     await bot.send(format_ce(row))
+
+
+def _qq_targets(ev: Event, text: str) -> list[str]:
+    """从 @ 和文本里拾取 QQ 号。"""
+    out: list[str] = []
+    at = getattr(ev, "at", None)
+    if isinstance(at, (list, tuple)):
+        for x in at:
+            q = str(x or "").strip()
+            if q.isdigit():
+                out.append(q)
+    elif isinstance(at, str) and at.strip().isdigit():
+        out.append(at.strip())
+    for tok in re.split(r"[\s,，、]+", text or ""):
+        tok = tok.strip().lstrip("@")
+        if tok.isdigit() and 5 <= len(tok) <= 12:
+            out.append(tok)
+    seen, uniq = set(), []
+    for q in out:
+        if q not in seen:
+            seen.add(q)
+            uniq.append(q)
+    return uniq
+
+
+@sv.on_command(("fgo拉黑", "fgo屏蔽"), block=True)
+async def fgo_block(bot: Bot, ev: Event):
+    if not blacklist_mod.is_admin(ev.user_id):
+        return await bot.send("只有机器人管理员能用这个指令（GsCore 配置里的 masters）")
+    targets = _qq_targets(ev, ev.text or "")
+    if not targets:
+        return await bot.send("用法：fgo拉黑 <QQ号>（也可以直接 @ 他）")
+    ok, skipped = [], []
+    for q in targets:
+        r = blacklist_mod.add(q)
+        (ok if r == "ok" else skipped).append((q, r))
+    lines = []
+    if ok:
+        lines.append(f"已拉黑 {len(ok)} 个：" + "、".join(q for q, _ in ok))
+        lines.append("他们之后发 fgo 指令不会得到任何回复")
+    for q, r in skipped:
+        lines.append({"exists": f"{q} 已经在黑名单里了",
+                      "admin": f"{q} 是机器人管理员，不能拉黑",
+                      "bad": f"{q} 不是有效 QQ 号",
+                      "fail": f"{q} 写入失败（可能是 GsCore 配置不可写）"}.get(r, f"{q} 失败"))
+    await bot.send("\n".join(lines))
+
+
+@sv.on_command(("fgo解黑", "fgo解除屏蔽"), block=True)
+async def fgo_unblock(bot: Bot, ev: Event):
+    if not blacklist_mod.is_admin(ev.user_id):
+        return await bot.send("只有机器人管理员能用这个指令（GsCore 配置里的 masters）")
+    targets = _qq_targets(ev, ev.text or "")
+    if not targets:
+        return await bot.send("用法：fgo解黑 <QQ号>")
+    done, missing = [], []
+    for q in targets:
+        (done if blacklist_mod.remove(q) == "ok" else missing).append(q)
+    lines = []
+    if done:
+        lines.append("已解除：" + "、".join(done))
+    if missing:
+        lines.append("不在名单里：" + "、".join(missing))
+    await bot.send("\n".join(lines))
+
+
+@sv.on_command(("fgo黑名单", "fgo拉黑列表"), block=True)
+async def fgo_block_list(bot: Bot, ev: Event):
+    if not blacklist_mod.is_admin(ev.user_id):
+        return await bot.send("只有机器人管理员能看这个（GsCore 配置里的 masters）")
+    await bot.send(blacklist_mod.describe())
 
 
 @sv.on_command("fgo从者", block=True)
