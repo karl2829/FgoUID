@@ -890,6 +890,106 @@ def _maybe_tip_prewarm(bot, servant_id) -> None:
         "（这骑的素材是临时下的，第一次会慢；想后面都快就发 fgo下载资源 后台预热）"))
 
 
+_BOND_STATE: dict[str, dict] = {}
+BOND_TTL = 600
+
+
+def _bond_set(scope: str, model: dict) -> None:
+    _BOND_STATE[scope] = {"ce_no": model["ce"]["ce_no"], "all": model["show_all"],
+                          "page": model["page"], "cls": model.get("only_cls") or "",
+                          "ts": time.time()}
+
+
+async def _bond_send(bot, ev, ce_no: str, page: int = 0, show_all: bool = False,
+                     only_cls: str = ""):
+    """出羁绊加成卡；出不了图就回落文字。"""
+    scope = scope_of(ev)
+    if image_on(ev):
+        try:
+            from .core.bond_card import get_bond_png
+
+            got = await asyncio.wait_for(
+                get_bond_png(ce_no, page, show_all, quality_of(ev), only_cls),
+                timeout=45)
+            if got:
+                png, model = got
+                _bond_set(scope, model)
+                return await bot.send(MessageSegment.image(png))
+        except Exception as e:
+            logger.warning(f"[FGOUID] 羁绊加成卡渲染失败，降级文字：{e}")
+    await _bond_text(bot, ev, ce_no, show_all, only_cls)
+
+
+async def _bond_text(bot, ev, ce_no: str, show_all: bool = False, only_cls: str = ""):
+    from .core.db import bond_bonus_one, bond_bonus_servants
+
+    ce = bond_bonus_one(ce_no)
+    if not ce:
+        return await bot.send("没找到这张礼装")
+    svts = bond_bonus_servants(ce_no)
+    if only_cls:
+        svts = [r for r in svts if r["cls"] == only_cls]
+    if not show_all:
+        svts = [r for r in svts if int(r["rarity"] or 0) >= 4]
+    head = (f"No.{ce['ce_no']}　{ce['name']}\n"
+            f"条件：{ce['cond']}　加成：{ce['base']} → {ce['mx']}（满破）"
+            f"　达标 {ce['total']} 名" + ("　·　日服限定" if ce["server"] == "日服" else ""))
+    by: dict[str, list] = {}
+    for r in svts:
+        by.setdefault(r["cls"], []).append(r)
+    parts = []
+    from .core.bond_card import CLS_ORDER
+
+    for cls in sorted(by, key=lambda c: CLS_ORDER.index(c) if c in CLS_ORDER else 99):
+        rows = by[cls]
+        names = "、".join(f"{r['name']}{'*' if r['jp'] else ''}" for r in rows[:5])
+        more = f" 等 {len(rows)} 名" if len(rows) > 5 else ""
+        parts.append(f"[{cls}] {names}{more}")
+    await bot.send(head + "\n\n" + "\n".join(parts))
+
+
+BOND_CLS = {
+    "剑": "剑士", "剑士": "剑士", "saber": "剑士",
+    "弓": "弓兵", "弓兵": "弓兵", "archer": "弓兵",
+    "枪": "枪兵", "槍": "枪兵", "枪兵": "枪兵", "lancer": "枪兵",
+    "骑": "骑兵", "騎": "骑兵", "骑兵": "骑兵", "rider": "骑兵",
+    "术": "魔术师", "術": "魔术师", "魔术师": "魔术师", "caster": "魔术师",
+    "杀": "暗杀者", "殺": "暗杀者", "暗杀者": "暗杀者", "assassin": "暗杀者",
+    "狂": "狂战士", "狂战士": "狂战士", "berserker": "狂战士",
+    "裁": "裁定者", "裁定者": "裁定者", "ruler": "裁定者",
+    "仇": "复仇者", "复仇者": "复仇者", "avenger": "复仇者",
+    "月": "MoonCancer", "mooncancer": "MoonCancer",
+    "降": "降临者", "降临者": "降临者", "foreigner": "降临者",
+    "伪": "Pretender", "偽": "Pretender", "pretender": "Pretender",
+    "盾": "盾兵", "盾兵": "盾兵", "shielder": "盾兵",
+    "ae": "Alterego", "alterego": "Alterego",
+}
+
+
+def _bond_parse(arg: str) -> tuple[str, str, bool]:
+    """拆「礼装名 + 职阶 + 全部」。容忍前面粘着「查询/查/看/找」。"""
+    t = (arg or "").strip()
+    for w in ("查询", "查看", "查", "看", "找"):
+        if t.startswith(w):
+            t = t[len(w):].strip()
+            break
+    show_all = False
+    cls = ""
+    tokens = t.split()
+    while tokens:
+        last = tokens[-1]
+        if last in ("全部", "所有", "全", "all"):
+            show_all = True
+            tokens.pop()
+            continue
+        if last.lower() in BOND_CLS:
+            cls = BOND_CLS[last.lower()]
+            tokens.pop()
+            continue
+        break
+    return " ".join(tokens).strip(), cls, show_all
+
+
 @sv.on_command(("fgo羁绊加成", "fgo羁绊加成礼装"), block=True)
 async def fgo_bond_bonus(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
@@ -897,10 +997,22 @@ async def fgo_bond_bonus(bot: Bot, ev: Event):
     from .core.db import (bond_bonus_for_svt, bond_bonus_list, bond_bonus_one,
                           bond_bonus_servants, find_servants)
 
+    scope = scope_of(ev)
     arg = (ev.text or "").strip()
 
+    # 翻页
+    if arg in ("下一页", "下页", "next"):
+        st = _BOND_STATE.get(scope)
+        if not st or time.time() - st["ts"] > BOND_TTL:
+            return await bot.send("先查一张礼装吧：fgo羁绊加成 献给幸福的新娘")
+        st["ts"] = time.time()
+        return await _bond_send(bot, ev, st["ce_no"], st["page"] + 1,
+                                st["all"], st.get("cls", ""))
+
+    name, cls, show_all = _bond_parse(arg)
+
     # 无参数：列出全部限定条件礼装
-    if not arg:
+    if not name and not cls:
         rows = bond_bonus_list()
         if not rows:
             return await bot.send("羁绊加成礼装数据还没同步（跑 tools/sync_bond_bonus.py）")
@@ -908,43 +1020,27 @@ async def fgo_bond_bonus(bot: Bot, ev: Event):
         for r in rows:
             tag = "（日服）" if r["server"] == "日服" else ""
             lines.append(f"· No.{r['ce_no']}　{r['name']}　{r['cond']}　{r['total']} 名{tag}")
-        lines.append("查详情：fgo羁绊加成 献给幸福的新娘")
+        lines.append("查详情：fgo羁绊加成 献给幸福的新娘 剑")
         return await bot.send("\n".join(lines))
 
-    # ① 礼装 → 达标从者
-    ce = bond_bonus_one(arg)
+    # ① 礼装 → 达标从者（默认 5★/4★，可带职阶）
+    ce = bond_bonus_one(name)
     if ce:
-        svts = bond_bonus_servants(ce["ce_no"])
-        by: dict[str, list] = {}
-        for r in svts:
-            by.setdefault(r["cls"], []).append(r)
-        head = (f"No.{ce['ce_no']}　{ce['name']}\n"
-                f"条件：{ce['cond']}　加成：{ce['base']} → {ce['mx']}（满破）"
-                f"　达标 {ce['total']} 名" + ("　·　日服限定" if ce["server"] == "日服" else ""))
-        order = {"剑士": 1, "弓兵": 2, "枪兵": 3, "骑兵": 4, "魔术师": 5, "暗杀者": 6,
-                 "狂战士": 7, "裁定者": 8, "复仇者": 9, "Alterego": 10,
-                 "MoonCancer": 11, "降临者": 12, "Pretender": 13, "盾兵": 14}
-        parts = []
-        for cls in sorted(by, key=lambda c: order.get(c, 99)):
-            rows = by[cls]
-            names = "、".join(f"{r['name']}{'*' if r['jp'] else ''}" for r in rows[:5])
-            more = f" 等 {len(rows)} 名" if len(rows) > 5 else ""
-            parts.append(f"[{cls}] {names}{more}")
-        return await bot.send(head + "\n\n" + "\n".join(parts)
-                              + ("\n（* 为日服限定）" if any(r["jp"] for r in svts) else ""))
+        if image_on(ev):
+            return await _bond_send(bot, ev, ce["ce_no"], 0, show_all, cls)
+        return await _bond_text(bot, ev, ce["ce_no"], show_all, cls)
 
     # ② 从者 → 能吃到哪些
-    svts = find_servants(arg)
-    exact = [r for r in svts if str(r["name"]) == arg]
+    svts = find_servants(name or arg)
+    exact = [r for r in svts if str(r["name"]) == (name or arg)]
     if exact:
         svts = exact
     if svts:
         names = {r["name"] for r in svts}
         if len(names) > 1:
-            lines = [f"「{arg}」命中 {len(names)} 位从者，写全名再试："]
-            lines += [f"· {r['name']}　"
-                      f"{CLASS_CN.get(str(r['servant_class']).lower(), '')} {r['rarity']}★"
-                      for r in svts[:8]]
+            lines = [f"「{name or arg}」命中 {len(names)} 位从者，写全名再试："]
+            lines += [f"· {r['name']}　{CLASS_CN.get(str(r['servant_class']).lower(), '')}"
+                      f" {r['rarity']}★" for r in svts[:8]]
             return await bot.send("\n".join(lines))
         row = svts[0]
         ces = bond_bonus_for_svt(row["id"])
@@ -957,8 +1053,9 @@ async def fgo_bond_bonus(bot: Bot, ev: Event):
         return await bot.send("\n".join(lines))
 
     return await bot.send(
-        f"没找到「{arg}」。\n"
-        "用法：fgo羁绊加成 献给幸福的新娘（查达标从者）／fgo羁绊加成 阿尔托莉雅（查能吃哪些）")
+        f"没找到「{name or arg}」。\n"
+        "用法：fgo羁绊加成 献给幸福的新娘　/　加职阶 fgo羁绊加成 献给幸福的新娘 剑\n"
+        "　　　加「全部」看三星以下：fgo羁绊加成 献给幸福的新娘 全部")
 
 
 @sv.on_command(("fgo羁绊礼装从者", "fgo羁绊礼装"), block=True)
