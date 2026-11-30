@@ -686,6 +686,9 @@ async def fgo_teams(bot: Bot, ev: Event):
     from .core.db import find_servants
 
     svts = find_servants(arg)
+    exact = [r for r in svts if str(r["name"]) == arg]   # 名字完全一致就先只用这几条
+    if exact:
+        svts = exact
     if svts:
         names = {r["name"] for r in svts}
         if len(names) == 1:
@@ -902,6 +905,9 @@ async def fgo_bond_ce(bot: Bot, ev: Event):
 
     # ① 先当从者：列他的羁绊礼装（同名不同职阶按职阶/编号区分）
     svts = find_servants(arg)
+    exact = [r for r in svts if str(r["name"]) == arg]   # 名字完全一致就先只用这几条
+    if exact:
+        svts = exact
     if svts:
         names = {r["name"] for r in svts}
         if len(names) > 1:
