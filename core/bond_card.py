@@ -43,6 +43,29 @@ CLS_ORDER = ["剑士", "弓兵", "枪兵", "骑兵", "魔术师", "暗杀者", "
              "Beast"]
 
 
+def _fit(blob: bytes, w: int, h: int) -> bytes:
+    """把礼装卡面缩到显示尺寸。
+
+    pytakumi 对「大图塞小框」的处理不统一（会按原尺寸裁切而不是缩放），
+    所以这里先按 2 倍 dpr 预缩，画的时候就是 1:1，不会裁也不会拉伸。
+    """
+    try:
+        import io
+
+        from PIL import Image
+
+        im = Image.open(io.BytesIO(blob)).convert("RGBA")
+        if im.size == (w, h):
+            return blob
+        need = im.width > w or im.height > h
+        im = im.resize((w, h), Image.LANCZOS if need else Image.BICUBIC)
+        buf = io.BytesIO()
+        im.save(buf, format="PNG")
+        return buf.getvalue()
+    except Exception:
+        return blob
+
+
 def _cls_set(only) -> set:
     if not only:
         return set()
@@ -297,6 +320,9 @@ async def get_class_png(classes, page: int = 0, quality: str = "std"):
                 url = ce_row["art_url"] if "art_url" in ce_row.keys() else ""
                 mapping[f"ce_{cid}.png"] = url or CE_ART.format(cid)
     images = await asyncio.to_thread(fetch.remote_images, mapping, 3)
+    for k in list(images):
+        if k.endswith(".png") and k.replace("../assets/", "").startswith("ce_"):
+            images[k] = _fit(images[k], 240, 410)      # 行内卡面 120×205 @2x
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
                                   extra_images=images, width=WIDTH,
                                   bleed=BLEED, margin=MARGIN)
@@ -344,6 +370,9 @@ async def get_bond_png(ce_no: str, page: int = 0, show_all: bool = False,
         url = ce_row["art_url"] if "art_url" in ce_row.keys() else ""
         mapping[f"ce_{cid}.png"] = url or CE_ART.format(cid)
     images = await asyncio.to_thread(fetch.remote_images, mapping, 3)
+    for k in list(images):
+        if k.replace("../assets/", "").startswith("ce_"):
+            images[k] = _fit(images[k], 248, 424)      # 标题旁卡面 124×212 @2x
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
                                   extra_images=images, width=WIDTH,
                                   bleed=BLEED, margin=MARGIN)
