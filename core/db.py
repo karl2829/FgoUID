@@ -523,13 +523,35 @@ def bond_bonus_servants(ce_no: str) -> list[sqlite3.Row]:
     try:
         con = _conn()
         try:
-            return con.execute(
+            rows = con.execute(
                 "SELECT * FROM bond_bonus_svt WHERE ce_no = ?"
                 " ORDER BY rarity DESC, CAST(svt_id AS INTEGER)", (str(ce_no),)).fetchall()
         finally:
             con.close()
     except sqlite3.Error:
         return []
+    bad = _unobtainable_ids()
+    return [r for r in rows if str(r["svt_id"] or "") not in bad]
+
+
+def _unobtainable_ids() -> set[str]:
+    """所有区服都标「不可获得」的从者（所罗门/提亚马特本体/Beast 这类剧情 NPC）。
+
+    只有一个区服标不可获得的不算——比如所罗门(Pretender) 国服还没开、日服是常驻。
+    """
+    out = {}
+    try:
+        con = _conn()
+        try:
+            for sid, gacha in con.execute("SELECT id, gacha FROM servants"):
+                sid = str(sid)
+                got = out.setdefault(sid, set())
+                got.add(str(gacha or ""))
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return set()
+    return {sid for sid, vals in out.items() if vals == {"不可获得"}}
 
 
 def bond_bonus_by_class(classes) -> list[sqlite3.Row]:
@@ -544,7 +566,7 @@ def bond_bonus_by_class(classes) -> list[sqlite3.Row]:
     try:
         con = _conn()
         try:
-            return con.execute(
+            rows = con.execute(
                 "SELECT b.ce_no, b.name AS ce_name, b.cond, b.base, b.mx, b.server, b.ce_id,"
                 "       s.svt_id, s.name AS svt_name, s.cls, s.rarity, s.jp"
                 "  FROM bond_bonus_svt s JOIN bond_bonus b ON b.ce_no = s.ce_no"
@@ -555,6 +577,8 @@ def bond_bonus_by_class(classes) -> list[sqlite3.Row]:
             con.close()
     except sqlite3.Error:
         return []
+    bad = _unobtainable_ids()
+    return [r for r in rows if str(r["svt_id"] or "") not in bad]
 
 
 def bond_bonus_class_only(classes) -> list[sqlite3.Row]:
