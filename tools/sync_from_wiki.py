@@ -257,5 +257,9 @@ def main() -> None:
     print(json.dumps(meta, ensure_ascii=False))
 
 
+# 注意：全量重跑本脚本后，alias_map.json 里同名从者的别名可能又挂到非本体上，
+# 记得再跑一次 `python3 tools/fix_default_aliases.py` 校正。
+
+
 if __name__ == "__main__":
     main()
