@@ -614,6 +614,20 @@ def bond_bonus_for_svt(svt_id: str | int) -> list[sqlite3.Row]:
         return []
 
 
+def summon_text(svt_id: str | int) -> str:
+    """从者的召唤台词（只有文本，没有语音）。没有就返回空串。"""
+    try:
+        con = _conn()
+        try:
+            row = con.execute("SELECT text FROM svt_voice WHERE id = ?",
+                              (str(svt_id),)).fetchone()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return ""
+    return str(row[0] or "").strip() if row else ""
+
+
 def bond_ce_of(svt_id: str | int) -> list[sqlite3.Row]:
     """这骑从者的羁绊礼装（通常 1 件）。"""
     try:
