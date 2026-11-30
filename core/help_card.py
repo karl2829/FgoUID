@@ -127,9 +127,10 @@ def _counts_by_region() -> dict:
 def _stats_html(model: dict) -> str:
     """四张数字卡：国服/日服 的从者与礼装（两服 id 有重复，不能加总）。"""
     cnt = model["region_counts"]
-    return "".join(
+    cards = "".join(
         f'<div class="st"><i>{lb}</i><b>{cnt[reg][key]:,}</b></div>'
         for lb, reg, key in model["stats"])
+    return f'<div class="stats">{cards}</div>'
 
 
 def _alias_count() -> int:
