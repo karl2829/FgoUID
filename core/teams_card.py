@@ -23,7 +23,7 @@ import time
 from functools import lru_cache
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 from . import render, store
 
@@ -44,6 +44,7 @@ RARITY_COLOR = {5: (198, 152, 66), 4: (198, 152, 66), 3: (150, 160, 180),
 CLS_TIER = {5: "gold", 4: "gold", 3: "silver", 2: "bronze", 1: "bronze"}
 
 FACE_URL = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+GRAND_ICON_URL = "https://static.atlasacademy.io/CN/ClassIcons/class1_{}.png"
 CE_URL = "https://static.atlasacademy.io/CN/EquipFaces/f_{}0.png"
 
 # ---- FGOUID 暗金主题 ----
@@ -224,6 +225,39 @@ def _mc_img(mc_id: int, icon_url: str, box: int) -> tuple[Image.Image | None, in
     return nm, nm.width
 
 
+@lru_cache(maxsize=8)
+def _grand_plate(size: tuple[int, int]) -> Image.Image | None:
+    """冠位专用底板：把官方 listframes3 金属底板染成冰蓝（冠位箱是蓝的）。
+
+    游戏里冠位从者的卡框在加密 bundle（GrandServantList）里，Atlas 只镜像了
+    「未开放」的职阶图标，所以底色用官方底板派生，边框质感保持一致。
+    """
+    fp = TEAM_ASSETS / "listframes3_bg.png"
+    if not fp.is_file():
+        return None
+    try:
+        src = Image.open(fp).convert("RGBA")
+    except Exception:
+        return None
+    gray = ImageOps.grayscale(src)
+    blue = ImageOps.colorize(gray, black=(3, 12, 30), mid=(16, 68, 124),
+                             white=(86, 170, 220)).convert("RGBA")
+    blue.putalpha(src.split()[3])
+    return blue.resize(size, Image.LANCZOS)
+
+
+@lru_cache(maxsize=32)
+def _grand_class_icon(grand_id: int, size: int) -> Image.Image | None:
+    im = _remote(f"grandcls_{grand_id}.png", GRAND_ICON_URL.format(grand_id))
+    if im is None:
+        return None
+    bb = im.split()[3].getbbox()
+    if bb:
+        im = im.crop(bb)
+    k = size / max(im.width, im.height)
+    return im.resize((max(1, int(im.width * k)), max(1, int(im.height * k))), Image.LANCZOS)
+
+
 @lru_cache(maxsize=16)
 def _class_icon(cls_key: str, rarity: int, size: int) -> Image.Image | None:
     fp = ASSETS / f"{cls_key}_{CLS_TIER.get(int(rarity or 0), 'bronze')}.png"
@@ -323,12 +357,14 @@ def _layout(model: dict) -> dict:
     rows = []
     total = header_h
     for t in teams:
-        max_ce = max([len(s.get("ces") or []) for s in (t.get("seats") or [])] or [0])
+        seats = t.get("seats") or []
+        max_ce = max([len(s.get("ces") or []) for s in seats] or [0])
+        has_app = any(any(s.get("append") or []) for s in seats)
         ce_block = (max_ce * ce_h + (max_ce - 1) * 8) if max_ce else 44
-        row_h = card_h + 8 + 24 + 8 + ce_block + 12
+        row_h = card_h + 8 + 24 + (18 if has_app else 0) + 8 + ce_block + 12
         team_h = band_h + row_h + 12
         rows.append({"max_ce": max_ce, "ce_block": ce_block, "row_h": row_h,
-                     "team_h": team_h})
+                     "team_h": team_h, "has_app": has_app})
         total += team_h + 14
     total += foot_h + 24
     return {"av": av, "card_w": card_w, "card_h": card_h, "ce_w": ce_w, "ce_h": ce_h,
@@ -366,10 +402,9 @@ def draw(model: dict) -> Image.Image:
     f_kick, f_title, f_meta, f_tag = font(11), font(34), font(14), font(17)
     y = 30
     d.text((p(PAD), p(y)), KICKER_L, font=f_kick, fill=C["gold_mid"])
-    kw = _tw(d, KICKER_L, f_kick)
-    d.text((p(PAD) + kw + p(14), p(y + 1)),
+    d.text((p(W - PAD), p(y)),
            time.strftime("生成 %m-%d %H:%M", time.localtime(model.get("at") or time.time())),
-           font=font(11), fill=C["dim"])
+           font=font(11), fill=C["dim"], anchor="ra")
 
     title = model.get("name") or "未知关卡"
     tag = f"{int(model.get('ap') or 0)}AP" if model.get("ap") else ""
@@ -399,7 +434,7 @@ def draw(model: dict) -> Image.Image:
     f_idx, f_head = font(19), font(14)
     f_name = font(18 if L["av"] >= 120 else 16)
     f_lv, f_np, f_tiny = font(13), font(15), font(12)
-    thumb = _thumb_icon(p(15), C["num"])
+    thumb = _thumb_icon(p(19), C["num"])
 
     y0 = L["header_h"]
     for ti, t in enumerate(teams):
@@ -430,6 +465,10 @@ def draw(model: dict) -> Image.Image:
             canvas.alpha_composite(thumb, (vx, int(cy_mid - thumb.height / 2)))
             vx += thumb.width + p(6)
         d.text((vx, cy_mid), str(t.get("up") or 0), font=font(20), fill=C["num"], anchor="lm")
+        vx += int(_tw(d, str(t.get("up") or 0), font(20))) + p(12)
+        if t.get("user"):
+            d.text((vx, cy_mid + p(1)), _ellipsis(d, str(t["user"]), font(11.5), p(190)),
+                   font=font(11.5), fill=C["dim"], anchor="lm")
 
         mc = t.get("mc") or {}
         mid = mc.get("id") or 0
@@ -471,7 +510,10 @@ def draw(model: dict) -> Image.Image:
             ay = int(ry)
             rc = RARITY_COLOR.get(int(s.get("rarity") or 0), C["dim"])
 
-            plate = _plate(int(s.get("rarity") or 0), card_w, card_h)
+            if s.get("grand"):
+                plate = _grand_plate((card_w, card_h))
+            else:
+                plate = _plate(int(s.get("rarity") or 0), card_w, card_h)
             if plate:
                 canvas.alpha_composite(plate, (ax, ay))
 
@@ -480,12 +522,18 @@ def draw(model: dict) -> Image.Image:
             face = _face(int(s.get("svt") or 0))
             if face:
                 canvas.alpha_composite(_round(face.resize((av, av), Image.LANCZOS), 4), (fx, fy))
+            if s.get("grand"):
+                rc = (128, 214, 255)
             d.rounded_rectangle([fx, fy, fx + av - 1, fy + av - 1], p(4),
                                 outline=rc + (255,), width=max(2, SCALE * 2))
 
             csz = max(p(16), round(av * 0.21))
             cls = s.get("cls_key") or ""
-            icon = _class_icon(cls, int(s.get("rarity") or 0), csz) if cls else None
+            icon = None
+            if s.get("grand") and s.get("grand_cls"):
+                icon = _grand_class_icon(int(s["grand_cls"]), csz)
+            if icon is None and cls:
+                icon = _class_icon(cls, int(s.get("rarity") or 0), csz)
             if icon:
                 canvas.alpha_composite(_add_outline(icon, max(1, SCALE)), (fx + p(3), fy + p(3)))
 
@@ -503,30 +551,37 @@ def draw(model: dict) -> Image.Image:
 
             # 金色名字条
             bar_y = ay + card_h - p(30)
-            bar = _vgrad((card_w - p(10), p(26)), [(0, (246, 226, 168)), (1, (198, 154, 72))])
-            bar.putalpha(235)
+            if s.get("grand"):
+                bar = _vgrad((card_w - p(10), p(26)), [(0, (78, 148, 208)), (1, (26, 70, 124))])
+                bar.putalpha(238)
+                bar_name, bar_text = (214, 240, 255), (240, 250, 255)
+            else:
+                bar = _vgrad((card_w - p(10), p(26)), [(0, (246, 226, 168)), (1, (198, 154, 72))])
+                bar.putalpha(235)
+                bar_name, bar_text = (255, 246, 214), (38, 26, 8)
             canvas.alpha_composite(bar, (ax + p(5), bar_y))
             d.line([(ax + p(5), bar_y), (ax + card_w - p(5), bar_y)],
-                   fill=(255, 246, 214), width=max(1, SCALE))
+                   fill=bar_name + (255,), width=max(1, SCALE))
             d.text((ccx, bar_y + p(13)),
                    _ellipsis(d, s.get("name") or "", f_name, card_w - p(14)),
-                   font=f_name, fill=(38, 26, 8), anchor="mm")
+                   font=f_name, fill=bar_text, anchor="mm")
 
             sk = "/".join(str(x) for x in (s.get("skills") or []))
-            lv_text = f"Lv{s.get('lv') or 0}" + (f"  {sk}" if sk else "")
             app = s.get("append") or []
-            if any(app):
-                lv_text += "  追" + "/".join(str(x) for x in app)
+            lv_text = f"Lv{s.get('lv') or 0}" + (f"  {sk}" if sk else "")
             f_line = f_lv if card_w >= p(150) else font(10.5)
             parts = []
             if s.get("grand"):
                 parts.append(("冠位 ", font(11), C["gold"]))
             parts.append((lv_text, f_line, C["text"]))
             _line_center(canvas, d, ccx, ay + card_h + p(5), parts)
+            if any(app):
+                _line_center(canvas, d, ccx, ay + card_h + p(23),
+                             [(f"追 {'/'.join(str(x) for x in app)}", font(11.5), C["gold"])])
 
             # 礼装：1 张全宽；冠位 3 张时下面再排两小张
             ces = s.get("ces") or []
-            cey = ay + card_h + p(8) + p(20)
+            cey = ay + card_h + p(8) + p(20) + (p(18) if any(s.get("append") or []) else 0)
             cex = int(ccx - ce_w / 2)
             if ces:
                 for ci, ce in enumerate(ces):
@@ -548,7 +603,7 @@ def draw(model: dict) -> Image.Image:
         a = int(110 * math.sin(math.pi * x / max(1, grad.width - 1)))
         gdd.line([(x, 0), (x, grad.height)], fill=C["gold_mid"] + (max(0, a),))
     canvas.alpha_composite(grad, (p(PAD), fy - p(14)))
-    d.text((p(PAD), fy), _foot_left(model), font=font(11.5), fill=C["dim"], anchor="lm")
+    d.text((p(W / 2), fy), _foot_left(model), font=font(11.5), fill=C["dim"], anchor="mm")
     return canvas
 
 
@@ -592,8 +647,13 @@ def _meta_text(model: dict) -> str:
     bits = []
     if model.get("war"):
         bits.append(str(model["war"]))
+    if model.get("filtered") and model.get("svt_name"):
+        bits.append(f"只看 {model['svt_name']}")
     bits.append(f"共享阵容 {model.get('total') or 0} 队")
     bits.append(f"关卡 {model.get('qid')}/{model.get('phase')}")
+    page, pages = int(model.get("page") or 1), int(model.get("pages") or 1)
+    if pages > 1:
+        bits.append(f"第 {page}/{pages} 页")
     return "　·　".join(bits) or f"关卡 {model.get('qid')}/{model.get('phase')}"
 
 
@@ -611,6 +671,9 @@ def prewarm(model: dict, workers: int = 8) -> None:
         for s in t.get("seats") or []:
             if s.get("svt"):
                 mapping[f"face_{int(s['svt'])}0.png"] = FACE_URL.format(int(s["svt"]))
+            if s.get("grand") and s.get("grand_cls"):
+                mapping[f"grandcls_{int(s['grand_cls'])}.png"] = GRAND_ICON_URL.format(
+                    int(s["grand_cls"]))
             for ce in (s.get("ces") or []):
                 if ce.get("id"):
                     mapping[f"ce_{int(ce['id'])}0.png"] = CE_URL.format(int(ce["id"]))
