@@ -546,9 +546,10 @@ def draw(model: dict) -> Image.Image:
                         _ce_slot(canvas, d, ce, sx, cey + ce_h + p(8), sw, sh, font(9.5),
                                  chip=True, small=True)
             else:
-                d.rounded_rectangle([cex, cey, cex + ce_w - 1, cey + ce_h - 1], p(6),
-                                    outline=C["line"] + (200,), width=max(1, SCALE))
-                d.text((ccx, cey + ce_h / 2), "无礼装", font=font(13), fill=C["dim"],
+                eh = min(ce_h, p(44))
+                d.rounded_rectangle([cex, cey, cex + ce_w - 1, cey + eh - 1], p(6),
+                                    outline=C["line"] + (150,), width=max(1, SCALE))
+                d.text((ccx, cey + eh / 2), "无礼装", font=font(12), fill=C["dim"],
                        anchor="mm")
 
         y0 += TL["team_h"] + 14
