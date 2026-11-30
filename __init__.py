@@ -385,14 +385,14 @@ async def _teams_ops(bot: Bot, ev: Event, idx: int):
 
 async def _teams_query(bot: Bot, ev: Event, qid: int | None, phase: int | None = None,
                        svt_ids: tuple = (), offset: int = 0, max_pages: int | None = None,
-                       next_event: bool = False):
+                       next_event: bool = False, preview: bool = False):
     from .core import chaldea, teams_card
 
     limit = max_pages or (TEAMS_FILTER_PAGES if svt_ids else TEAMS_MAX_PAGES)
     try:
         model = await asyncio.wait_for(
             asyncio.to_thread(chaldea.build, qid, phase, TEAMS_PER_PAGE, "CN", offset,
-                              svt_ids, next_event),
+                              svt_ids, next_event, preview),
             timeout=90)
     except asyncio.TimeoutError:
         return await bot.send("阵容接口响应太慢，稍后再试一次（数据会缓存，第二次快很多）")
@@ -412,7 +412,7 @@ async def _teams_query(bot: Bot, ev: Event, qid: int | None, phase: int | None =
     _TEAMS_STATE[str(ev.user_id)] = {
         "ts": time.time(), "qid": model["qid"], "phase": model["phase"],
         "svt": tuple(svt_ids), "page": page, "max_pages": limit, "model": model,
-        "next": next_event,
+        "next": next_event, "preview": preview or bool(model.get("preview")),
     }
 
     if image_on(ev):
@@ -448,7 +448,57 @@ async def _teams_turn(bot: Bot, ev: Event, delta: int):
             f"最多翻到第 {st['max_pages']} 页（共 {st['max_pages'] * TEAMS_PER_PAGE} 队）")
     return await _teams_query(bot, ev, st["qid"], st["phase"], st["svt"],
                               (page - 1) * TEAMS_PER_PAGE, st["max_pages"],
-                              st.get("next", False))
+                              st.get("next", False), st.get("preview", False))
+
+
+def _split_quest_servant(arg: str) -> tuple[str, tuple]:
+    """「术冠 伊什塔尔」这种两段式：后面是从者名就拆出来。"""
+    from .core.db import find_servants
+
+    parts = arg.split()
+    if len(parts) < 2:
+        return arg, ()
+    svts = find_servants(parts[-1])
+    names = {r["name"] for r in svts} if svts else set()
+    if len(names) == 1:
+        head = " ".join(parts[:-1]).strip()
+        if head:
+            return head, tuple(int(r["id"]) for r in svts)
+    return arg, ()
+
+
+async def _teams_for(bot: Bot, ev: Event, qpart: str, svt_ids: tuple = ()):
+    """把「关卡/活动关键词」解析成关卡再查阵容；解析不了返回 False。"""
+    from .core import chaldea
+
+    spec = chaldea.parse_quest_spec(qpart)
+    if spec:
+        await _teams_query(bot, ev, spec[0], spec[1], svt_ids)
+        return True
+
+    rows = chaldea.search_quests(qpart)
+    if rows:
+        wars = {int(r["war_id"] or 0) for r in rows}
+        if len(wars) == 1 and len(rows) > 1:
+            best = max(rows, key=lambda r: int(r["id"]))
+            await _teams_query(bot, ev, int(best["id"]), None, svt_ids)
+            return True
+        if len(rows) > 1:
+            lines = [f"「{qpart}」命中 {len(rows)} 个关卡，挑一个发 fgo阵容 <关卡ID>："]
+            for r in rows[:8]:
+                where = chaldea.flat(r["war"] or r["type"] or "")
+                lines.append(f"· {r['id']}　{chaldea.flat(r['name'])[:26]}　（{where[:16]}）")
+            await bot.send("\n".join(lines))
+            return True
+        await _teams_query(bot, ev, int(rows[0]["id"]), None, svt_ids)
+        return True
+
+    # 国服还没有的活动（术冠这种）→ 走日服前瞻
+    nxt = chaldea.search_next_quests(qpart)
+    if nxt:
+        await _teams_query(bot, ev, int(nxt["qid"]), None, svt_ids, preview=True)
+        return True
+    return False
 
 
 @sv.on_command(("fgo阵容", "fgo配队", "fgo队伍"), block=True)
@@ -480,10 +530,19 @@ async def fgo_teams(bot: Bot, ev: Event):
     if arg in ("下个", "下个活动", "下期", "前瞻", "未来", "下个卡池"):
         return await _teams_query(bot, ev, None, next_event=True)
 
-    # ⑤ 关卡 ID / Chaldea/Atlas 的 quest URL
-    spec = chaldea.parse_quest_spec(arg)
-    if spec:
-        return await _teams_query(bot, ev, spec[0], spec[1])
+    # ⑤ 先拆「关卡 + 从者」两段式（术冠 伊什塔尔）
+    qpart, paired = _split_quest_servant(arg)
+    if paired:
+        if await _teams_for(bot, ev, qpart, paired):
+            return
+        # 拆错了（比如「弓 5星 伊什塔尔」）：整串再当从者查询试一次
+        from .core.db import find_servants as _fs
+
+        svts = _fs(arg)
+        if svts and len({r["name"] for r in svts}) == 1:
+            return await _teams_query(bot, ev, None,
+                                      svt_ids=tuple(int(r["id"]) for r in svts))
+        return await bot.send(f"没找到关卡「{qpart}」，试试 fgo阵容 弓冠 或 fgo阵容 94150847")
 
     # ⑥ 先按从者名筛（从者在当前活动最高难度里出现过）
     from .core.db import find_servants
@@ -500,25 +559,13 @@ async def fgo_teams(bot: Bot, ev: Event):
         lines.append("例：fgo阵容 弓 5星 伊什塔尔")
         return await bot.send("\n".join(lines))
 
-    # ⑦ 按关卡名 / 活动名搜本地库
-    rows = chaldea.search_quests(arg)
-    if rows:
-        # 命中都落在同一个活动里 → 直接取该活动最高难度（关「弓冠」这种缩略叫法）
-        wars = {int(r["war_id"] or 0) for r in rows}
-        if len(wars) == 1 and len(rows) > 1:
-            best = max(rows, key=lambda r: int(r["id"]))
-            return await _teams_query(bot, ev, int(best["id"]))
-        if len(rows) > 1:
-            lines = [f"「{arg}」命中 {len(rows)} 个关卡，挑一个发 fgo阵容 <关卡ID>："]
-            for r in rows[:8]:
-                where = chaldea.flat(r["war"] or r["type"] or "")
-                lines.append(f"· {r['id']}　{chaldea.flat(r['name'])[:26]}　（{where[:16]}）")
-            return await bot.send("\n".join(lines))
-        return await _teams_query(bot, ev, int(rows[0]["id"]))
-
-    return await bot.send(
+    # ⑦ 关卡名 / 活动名（含国服还没有的，走日服前瞻）
+    if await _teams_for(bot, ev, arg):
+        return
+    await bot.send(
         f"没找到「{arg}」对应的关卡或从者。\n"
-        "用法：fgo阵容（当前活动）／fgo阵容 弓冠／fgo阵容 94150847／fgo阵容 伊什塔尔")
+        "用法：fgo阵容（当前活动）／fgo阵容 弓冠／fgo阵容 94150847／"
+        "fgo阵容 伊什塔尔／fgo阵容 术冠 伊什塔尔")
 
 
 @sv.on_command("fgo冠位下一页", block=True)
