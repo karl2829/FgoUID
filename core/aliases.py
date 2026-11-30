@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
-"""用户自定义别名：群/人维度持久化，支持从者、礼装、御主衣服三类目标。
+"""自定义别名：**整个机器人共用一份**，支持从者、礼装、御主衣服三类目标。
 
-存 ``<data>/FGOUID/user_aliases.json``：``{"g:<群号>": [ {...} ], "u:<QQ号>": [ {...} ]}``
-群聊里加的别名全群可用，私聊加的只自己可用（与 settings 同一套 scope 逻辑）。
+存 ``<data>/FGOUID/user_aliases.json``，统一放在 ``"bot"`` 这个桶里——
+谁加的大家都能用，也能反向查「某个从者有哪些叫法」。
+
+早期是按群/人分桶（``g:<群号>`` / ``u:<QQ号>``），加载时会自动并到 bot 桶里。
 """
 from __future__ import annotations
 
@@ -13,6 +15,7 @@ from datetime import datetime
 from .store import file
 
 FILE = "user_aliases.json"
+SCOPE = "bot"          # 全局共用（不再按群/人分）
 MAX_ALIAS = 20
 _lock = threading.Lock()
 
@@ -29,9 +32,30 @@ def _load() -> dict:
     if not p.is_file():
         return {}
     try:
-        return json.loads(p.read_text(encoding="utf-8"))
+        data = json.loads(p.read_text(encoding="utf-8"))
     except Exception:
         return {}
+    return _migrate(data) if isinstance(data, dict) else {}
+
+
+def _migrate(data: dict) -> dict:
+    """老的 g:/u: 分桶并进 bot 桶（同名保留最早那条）。"""
+    legacy = [k for k in data if not k.startswith("bot")]
+    if not legacy:
+        return data
+    bucket = data.setdefault(SCOPE, [])
+    seen = {_norm(i.get("alias")) for i in bucket if isinstance(i, dict)}
+    for key in legacy:
+        for it in data.get(key) or []:
+            if not isinstance(it, dict):
+                continue
+            a = _norm(it.get("alias"))
+            if not a or a in seen:
+                continue
+            bucket.append(it)
+            seen.add(a)
+        data.pop(key, None)
+    return data
 
 
 def _save(data: dict) -> None:
@@ -46,6 +70,7 @@ def _norm(text: str) -> str:
 
 
 def add(scope: str, alias: str, etype: str, eid: str, ename: str, by: str = "") -> str:
+    scope = SCOPE
     """返回 ok / reserved / exists（同名同目标）/ conflict（同名不同目标）/ bad。"""
     alias = (alias or "").strip()
     if not alias or len(alias) > MAX_ALIAS:
@@ -69,6 +94,7 @@ def add(scope: str, alias: str, etype: str, eid: str, ename: str, by: str = "") 
 
 
 def remove(scope: str, alias: str) -> dict | None:
+    scope = SCOPE
     with _lock:
         data = _load()
         items = data.get(scope, [])
@@ -80,10 +106,24 @@ def remove(scope: str, alias: str) -> dict | None:
     return None
 
 
-def list_of(scope: str) -> list[dict]:
+def list_of(scope: str = "") -> list[dict]:
     with _lock:
         data = _load()
-    return list(data.get(scope, []))
+    return list(data.get(SCOPE, []))
+
+
+def for_target(etype: str, eid: str | int) -> list[dict]:
+    """某个条目上的全部别名（新的在前）。"""
+    eid = str(eid)
+    items = [i for i in list_of() if i.get("type") == etype and str(i.get("id")) == eid]
+    items.sort(key=lambda i: str(i.get("at") or ""), reverse=True)
+    return items
+
+
+def stats() -> tuple[int, int]:
+    """(别名总数, 覆盖条目数)。"""
+    items = list_of()
+    return len(items), len({(i.get("type"), str(i.get("id"))) for i in items})
 
 
 def find(scope: str, text: str) -> dict | None:
