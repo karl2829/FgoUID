@@ -76,7 +76,9 @@ def model_for(pick: dict) -> dict | None:
     if not quote:
         seed = hashlib.sha1(f"quote:{pick.get('id')}:{day}".encode()).hexdigest()
         quote = QUOTES[int(seed, 16) % len(QUOTES)]
-    quote = quote.replace("\n", " ").strip()
+    quote = " ".join(quote.split())          # 多行台词压成一行
+    if len(quote) > 54:                      # 气泡放得下，长了就截断
+        quote = quote[:54].rstrip("，、, ") + "……"
     cls_en = str(d.get("class") or "").lower()
     return {
         "date": day,
