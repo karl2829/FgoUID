@@ -23,17 +23,19 @@ DEFAULTS: dict[str, object] = {
     "quality": "std",  # hd 高清 PNG ／ std WebP（默认）／ lite 小图 WebP
     "skill": "compact",  # compact 只显示 Lv.1/6/10 ／ full 显示十级数值
     "notice": False,     # 订阅官网维护公告（每小时扫一次，白天 8-23 点）
+    "rate": 12,          # 每分钟最多几条指令（0 = 不限）
 }
 
 # 给「fgo设置」文案用的中文名
 LABELS = {"image": "出图", "lang": "语言", "quality": "画质", "skill": "技能数值",
-          "notice": "公告订阅"}
+          "notice": "公告订阅", "rate": "限频"}
 CHOICES = {
     "image": {True: "开", False: "关"},
     "lang": {"zh": "中文", "jp": "日文"},
     "quality": {"hd": "高清（PNG）", "std": "标准（WebP，默认）", "lite": "省流（小图 WebP）"},
     "skill": {"compact": "精简（Lv.1/6/10）", "full": "完整（十级）"},
     "notice": {True: "开（维护公告）", False: "关"},
+    "rate": None,        # 数字，单独显示
 }
 
 
@@ -132,9 +134,9 @@ def format_settings(ev) -> str:
     cur = all_of(scope)
     where = "本群" if scope.startswith("g:") else "私聊"
     lines = [f"【FGOUID 设置】{where}"]
-    for key in ("image", "lang", "quality", "skill", "notice"):
+    for key in ("image", "lang", "quality", "skill", "notice", "rate"):
         val = cur.get(key)
-        shown = CHOICES.get(key, {}).get(val, str(val))
+        shown = CHOICES.get(key, {}).get(val, str(val)) if CHOICES.get(key) else f"{val} 次/分"
         lines.append(f"{LABELS[key]}：{shown}")
     lines.append("")
     lines.append("fgo设置出图 开/关 — 关掉后只看文字")
@@ -142,4 +144,5 @@ def format_settings(ev) -> str:
     lines.append("fgo设置画质 高清/标准/省流 — 图大小：1.3MB / 360KB / 200KB")
     lines.append("fgo设置技能 完整/精简 — 技能数值显示十级，还是只显示 Lv.1/6/10")
     lines.append("fgo设置公告 开/关 — 订阅官网维护公告（8-23 点每小时扫一次）")
+    lines.append("fgo设置限频 <次数> — 每分钟最多几条指令，0 = 不限（默认 12）")
     return "\n".join(lines)

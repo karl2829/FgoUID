@@ -96,24 +96,50 @@ def _warm_one(servant_id: str) -> bool:
     )
 
 
-async def run(limit: int = DEFAULT_BATCH) -> dict:
-    """预热一批，返回 {asked, ok, failed, status}。"""
+def is_done(servant_id: str) -> bool:
+    """这骑的素材是否已经预热过（用来判断「首图慢」是不是正常的）。"""
+    return str(servant_id) in _load()["done"]
+
+
+def missing(servant_id: str) -> list[str]:
+    """这张卡还缺哪些素材（没下过就算缺）。"""
+    from ..card import build, fetch
+
+    model = load_card_model(servant_id)
+    if not model:
+        return []
+    names = build.assets_used(build.build_html(model))
+    return [n for n in names
+            if not (fetch.BUNDLED / n).is_file() and not (fetch.cache_dir() / n).is_file()]
+
+
+async def run(limit: int = DEFAULT_BATCH, workers: int = 4) -> dict:
+    """预热一批，返回 {asked, ok, failed, status}。
+
+    并发跑（默认 4）：串行时一批 60 只要能拖好几分钟，而回源带宽本来就只有
+    130KB/s 左右，4 路并发刚好打满又不会把社区接口惹毛。
+    """
     batch = next_batch(max(1, min(limit, MAX_BATCH)))
     if not batch:
         return {"asked": 0, "ok": 0, "failed": 0, "status": status()}
     state = _load()
+    sem = asyncio.Semaphore(max(1, min(workers, 8)))
+
+    async def one(sid: str) -> bool:
+        async with sem:
+            try:
+                return await asyncio.to_thread(_warm_one, sid)
+            except Exception:
+                return False
+
+    results = await asyncio.gather(*(one(sid) for sid in batch))
     ok = failed = 0
-    for sid in batch:
-        try:
-            good = await asyncio.to_thread(_warm_one, sid)
-        except Exception:
-            good = False
+    for sid, good in zip(batch, results):
         if good:
             state["done"][sid] = datetime.now().isoformat(timespec="seconds")
             ok += 1
         else:
             failed += 1
-        await asyncio.sleep(0)          # 让出事件循环，别卡住消息收发
     _save(state)
     return {"asked": len(batch), "ok": ok, "failed": failed, "status": status()}
 
