@@ -25,7 +25,7 @@ EYEBROW_LEFT = "F G O U I D"
 EYEBROW_RIGHT = "C R A F T　E S S E N C E"
 FOOTER = {
     "l1": "数据来源　fgo-wiki 快照　·　Mooncell / Atlas Academy API",
-    "l2": "版权所有　TYPE-MOON / FGO PROJECT　·　非官方插件",
+    "l2": "版权所有　TYPE-MOON / FGO PROJECT",
     "r1": "DESIGN BY MILA",
     "r2": "DARK-CHALDEA FRAME ／ CE v1",
 }
