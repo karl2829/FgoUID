@@ -31,7 +31,9 @@
 - [x] **同名从者的默认别名按编号归位**：wiki `alias_map` 按名字合并，容易挂到编号更大的
       变体上（蓝呆/呆毛/吾王/棉被王 → 曾指向〔Ruler〕No.265，应为〔Saber〕No.2）。
       工具 `tools/fix_default_aliases.py`：组内按「别名里的职阶词」或「编号最小=本体」纠正，
-      例外写 `overrides/default_aliases_exceptions.json`；本次修正 74 条
+      例外写 `overrides/default_aliases_exceptions.json`；本次修正 74 条 + 男团长 1 条
+      **wiki 侧已同步修好**：新增 `scripts/normalize_aliases.py` 并挂进 `update_kb.py` 第 6 步，
+      以后新增从者时自动归位（例外表 `overrides/alias_exceptions.json`）
 - [x] 插件黑名单（`fgo拉黑/解黑/黑名单`，管理员取自 GsCore masters，写进 SV 配置）
 
 ### 阵容功能 · 遗留（暂不做）
