@@ -19,7 +19,7 @@ PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "alias_card.html"
 
 FACE_URL = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
-CE_FACE_URL = "https://static.atlasacademy.io/CN/EquipFaces/f_{}0.png"
+CE_FACE_URL = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"   # 方脸图，比 EquipFaces 的异形卡框清楚
 
 
 def _stamp() -> str:
