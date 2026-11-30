@@ -1212,6 +1212,8 @@ async def fgo_feedback(bot: Bot, ev: Event):
     from .core import feedback
 
     arg = (ev.text or "").strip()
+    if arg.startswith(("列表", "list")):
+        return await _feedback_list(bot, ev)
     module, text = feedback.parse(arg)
 
     # 只发 fgo问题：给格式说明
@@ -1233,10 +1235,7 @@ async def fgo_feedback(bot: Bot, ev: Event):
         "修好会在群里说。补充信息直接再发一条 fgo问题 就行")
 
 
-@sv.on_command(("fgo问题列表", "fgo反馈列表"), block=True)
-async def fgo_feedback_list(bot: Bot, ev: Event):
-    if _rate_limited(bot, ev):
-        return
+async def _feedback_list(bot: Bot, ev: Event):
     from .core import feedback
 
     if not feedback.is_admin(ev.user_id):
@@ -1250,6 +1249,13 @@ async def fgo_feedback_list(bot: Bot, ev: Event):
         lines.append(f"#{r.get('no')} {t} [{r.get('module')}] {str(r.get('text'))[:60]}")
     lines.append("原始记录：data/FGOUID/feedback.jsonl")
     await bot.send("\n".join(lines))
+
+
+@sv.on_command(("fgo问题列表", "fgo反馈列表"), block=True)
+async def fgo_feedback_list(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
+    await _feedback_list(bot, ev)
 
 
 @sv.on_command("fgo设置限频", block=True)
