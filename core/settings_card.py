@@ -16,6 +16,7 @@ from .settings import CHOICES, LABELS, all_of, scope_of
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "settings_card.html"
+WIDTH, BLEED, MARGIN = 760, 24, 8
 
 CMDS = [
     ("fgo设置出图 开/关", "关掉后所有卡片命令只回文字"),
@@ -61,14 +62,16 @@ async def get_settings_png(ev, quality: str = "std") -> bytes | None:
         return None
     model = model_for(ev)
     html = settings_html(model)
-    key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]
+    # 画布参数也进 key：只改宽高/裁边时缓存才不会命中旧图
+    sig = f"|{WIDTH}x{BLEED}x{MARGIN}"
+    key = hashlib.sha1((html + quality + sig).encode("utf-8")).hexdigest()[:12]
     folder = store.file("cards")
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"set_{key}.img"
     if path.is_file():
         return path.read_bytes()
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
-                                  width=760, bleed=24, margin=8)
+                                  width=WIDTH, bleed=BLEED, margin=MARGIN)
     try:
         path.write_bytes(png)
         for stale in folder.glob("set_*.img"):
