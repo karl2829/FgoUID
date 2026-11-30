@@ -1372,7 +1372,13 @@ async def fgo_any(bot: Bot, ev: Event):
     避免同一条消息被回两遍。
     """
     text = (ev.text or "").strip()
-    if not text or text.startswith(KNOWN_SUBCOMMANDS):
+    if not text:
+        return
+    # 抽卡记录的各种词序（fgo抽卡全部记录 / fgo记录抽卡…）统一走记录卡
+    if ("抽卡" in text or "召唤" in text) and "记录" in text:
+        return await _send_summon_card(bot, ev,
+                                       mode="all" if "全部" in text else "year")
+    if text.startswith(KNOWN_SUBCOMMANDS):
         return
     # 去掉可能残留的空格/标点
     query = text.strip(" 　·・,，。")
@@ -2242,14 +2248,16 @@ async def fgo_profile(bot: Bot, ev: Event):
     await bot.send("档案卡渲染失败，稍后再试")
 
 
-@sv.on_fullmatch(("fgo抽卡记录", "fgo召唤记录"), block=True)
+@sv.on_fullmatch(("fgo抽卡记录", "fgo召唤记录", "fgo记录抽卡"), block=True)
 async def fgo_summon_record(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
     await _send_summon_card(bot, ev, mode="year")
 
 
-@sv.on_fullmatch(("fgo全部抽卡记录", "fgo全部召唤记录"), block=True)
+@sv.on_fullmatch(("fgo全部抽卡记录", "fgo全部召唤记录",
+                  "fgo抽卡全部记录", "fgo召唤全部记录",
+                  "fgo抽卡记录全部", "fgo召唤记录全部"), block=True)
 async def fgo_summon_record_all(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
