@@ -21,7 +21,7 @@ CE_ART = "https://static.atlasacademy.io/CN/CharaGraph/{0}/{0}a.png"
 CE_ART_JP = "https://static.atlasacademy.io/JP/EquipFaces/f_{}0.png"
 FACE_URL_JP = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"   # 日服限定从者国服图库里没有
 
-RENDER_VERSION = 4      # 改渲染/预缩逻辑时 +1，强制作废旧卡
+RENDER_VERSION = 5      # 改渲染/预缩逻辑时 +1，强制作废旧卡
 PER_PAGE = 96          # 每页头像上限（8 个/行 × 12 行）
 COLS = 9
 WIDTH, BLEED, MARGIN = 1080, 32, 8
