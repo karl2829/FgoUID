@@ -117,14 +117,15 @@ def _counts_by_region() -> dict:
 
 
 def _stats_html(model: dict) -> str:
+    """国服/日服两行的计数表（用 flex 排，pytakumi 对 grid 支持不全）。"""
     cnt = model["region_counts"]
-    cols = "".join(f'<span>{lb}</span>' for lb, _ in model["stats"])
+    head = '<div class="r hd"><span class="rg"></span>' + "".join(
+        f'<span>{lb}</span>' for lb, _ in model["stats"]) + "</div>"
     rows = []
     for r, name in (("CN", "国服"), ("JP", "日服")):
         cells = "".join(f'<b>{cnt[r][k]:,}</b>' for _, k in model["stats"])
-        rows.append(f'<div class="rw"><span class="rg">{name}</span>{cells}</div>')
-    return ('<div class="st2"><div class="hrow" style="display:contents">'
-            f'<span></span>{cols}</div>' + "".join(rows) + "</div>")
+        rows.append(f'<div class="r"><span class="rg">{name}</span>{cells}</div>')
+    return '<div class="st2">' + head + "".join(rows) + "</div>"
 
 
 def _alias_count() -> int:
