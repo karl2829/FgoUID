@@ -17,11 +17,13 @@ from .db import bond_bonus_servants, bond_bonus_one
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "bond_card.html"
 FACE_URL = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
-CE_ART = "https://static.atlasacademy.io/CN/CharaGraph/{0}/{0}a.png"
+# 官方小图：礼装的方脸图（128×128），比从 512×875 大图里硬裁靠谱得多
+CE_FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+CE_FACE_JP = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 CE_ART_JP = "https://static.atlasacademy.io/JP/EquipFaces/f_{}0.png"
 FACE_URL_JP = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"   # 日服限定从者国服图库里没有
 
-RENDER_VERSION = 6      # 改渲染/预缩逻辑时 +1，强制作废旧卡
+RENDER_VERSION = 7      # 改渲染/预缩逻辑时 +1，强制作废旧卡
 PER_PAGE = 96          # 每页头像上限（8 个/行 × 12 行）
 COLS = 9
 WIDTH, BLEED, MARGIN = 1080, 32, 8
@@ -323,12 +325,12 @@ async def get_class_png(classes, page: int = 0, quality: str = "std"):
             ce_row = item[2]
             cid = ce_row["ce_id"] if "ce_id" in ce_row.keys() else ""
             if cid:
-                url = ce_row["art_url"] if "art_url" in ce_row.keys() else ""
-                mapping[f"ce_{cid}.png"] = url or CE_ART.format(cid)
+                jp = str(ce_row["server"]) == "日服"
+                mapping[f"ce_{cid}.png"] = (CE_FACE_JP if jp else CE_FACE).format(cid)
     images = await asyncio.to_thread(fetch.remote_images, mapping, 3)
     for k in list(images):
         if k.replace("../assets/", "").startswith("ce_"):
-            images[k] = _fit(images[k], 120, 120)      # 行内卡面：顶部方形半身
+            images[k] = _fit(images[k], 120, 120)      # 官方 128 方脸图，缩到 120
     try:
         import logging
         from PIL import Image as _I
@@ -383,12 +385,12 @@ async def get_bond_png(ce_no: str, page: int = 0, show_all: bool = False,
     ce_row = model["ce"]
     cid = ce_row["ce_id"] if "ce_id" in ce_row.keys() else ""
     if cid:                                     # 单礼装模式：标题旁的卡面
-        url = ce_row["art_url"] if "art_url" in ce_row.keys() else ""
-        mapping[f"ce_{cid}.png"] = url or CE_ART.format(cid)
+        jp = str(ce_row["server"]) == "日服"
+        mapping[f"ce_{cid}.png"] = (CE_FACE_JP if jp else CE_FACE).format(cid)
     images = await asyncio.to_thread(fetch.remote_images, mapping, 3)
     for k in list(images):
         if k.replace("../assets/", "").startswith("ce_"):
-            images[k] = _fit(images[k], 124, 124)      # 标题旁卡面：同上
+            images[k] = _fit(images[k], 124, 124)      # 标题旁卡面
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
                                   extra_images=images, width=WIDTH,
                                   bleed=BLEED, margin=MARGIN)
