@@ -37,10 +37,8 @@ SECTION_WIKI = {
     "en": "W I K I",
     "kind": "rows",
     "rows": [
-        {"k": "fgo&lt;名称&gt;", "d": "从者 ／ 礼装 ／ 御主衣服，别名也能直接打",
-         "e": "fgo宝石翁"},
-        {"k": "fgo&lt;名称&gt;别名", "d": "反查这个条目有哪些叫法（内置＋大家加的）",
-         "e": "fgoC呆别名"},
+        {"k": "fgo&lt;名称&gt;", "d": "支持从者／礼装／御主衣服／自定义别名", "e": ""},
+        {"k": "fgo&lt;名称&gt;别名", "d": "支持自定义从者／礼装／御主衣服别名", "e": ""},
     ],
 }
 
@@ -49,12 +47,9 @@ SECTION_TEAMS = {
     "en": "C H A L D E A",
     "kind": "rows",
     "rows": [
-        {"k": "fgo阵容", "d": "当前活动最高难度的前 3 队；回 1-3 看该队 3T 操作",
-         "e": "fgo阵容"},
-        {"k": "fgo阵容 &lt;活动名称&gt;", "d": "指定活动／关卡，也能只筛某个从者；`下一页` 翻页",
-         "e": "fgo阵容 弓冠"},
-        {"k": "fgo阵容 下个活动", "d": "日服进度前瞻：国服还没开的活动最快本",
-         "e": "fgo阵容 术冠 陈宫"},
+        {"k": "fgo阵容", "d": "查询当前活动阵容推荐", "e": ""},
+        {"k": "fgo阵容 &lt;活动名称&gt;", "d": "支持当前活动／常驻戴冠战", "e": ""},
+        {"k": "fgo阵容 下个活动", "d": "备战下个活动", "e": ""},
     ],
 }
 
@@ -84,6 +79,19 @@ SECTION_FUN = {
         {"k": "fgo今日老婆", "d": "每天一位，按 ID+日期定种子", "on": True},
         {"k": "fgo每日一抽", "d": "一天一抽，出货记进图鉴", "on": True},
         {"k": "fgo图鉴", "d": "收集进度与最近几抽", "on": True},
+    ],
+}
+
+SECTION_SETTINGS = {
+    "title": "设置",
+    "en": "S E T T I N G S",
+    "kind": "grid",
+    "cols": 2,
+    "items": [
+        {"k": "fgo设置", "d": "出图／语言／画质／技能／公告等全部设置项", "on": True},
+        {"k": "fgo设置公告 开/关", "d": "订阅官网维护公告（8-23 点每小时）", "on": True},
+        {"k": "fgo下载资源", "d": "后台预热立绘／图标", "on": True},
+        {"k": "fgo拉黑 &lt;QQ&gt;", "d": "管理员：拉黑／解黑／看名单", "on": True},
     ],
 }
 
@@ -117,15 +125,11 @@ def _counts_by_region() -> dict:
 
 
 def _stats_html(model: dict) -> str:
-    """国服/日服两行的计数表（用 flex 排，pytakumi 对 grid 支持不全）。"""
+    """四张数字卡：国服/日服 的从者与礼装（两服 id 有重复，不能加总）。"""
     cnt = model["region_counts"]
-    head = '<div class="r hd"><span class="rg"></span>' + "".join(
-        f'<span>{lb}</span>' for lb, _ in model["stats"]) + "</div>"
-    rows = []
-    for r, name in (("CN", "国服"), ("JP", "日服")):
-        cells = "".join(f'<b>{cnt[r][k]:,}</b>' for _, k in model["stats"])
-        rows.append(f'<div class="r"><span class="rg">{name}</span>{cells}</div>')
-    return '<div class="st2">' + head + "".join(rows) + "</div>"
+    return "".join(
+        f'<div class="st"><i>{lb}</i><b>{cnt[reg][key]:,}</b></div>'
+        for lb, reg, key in model["stats"])
 
 
 def _alias_count() -> int:
@@ -143,26 +147,15 @@ def help_model() -> dict:
     return {
         "header": {"eyebrow_left": EYEBROW_LEFT, "eyebrow_right": EYEBROW_RIGHT,
                    "title": TITLE, "sub": SUB, "pill": PILL},
-        "stats": [("从　者", "servants"), ("礼　装", "ce"),
-                  ("活　动", "events"), ("卡　池", "gacha")],
+        "stats": [("国服 从者", "CN", "servants"), ("日服 从者", "JP", "servants"),
+                  ("国服 礼装", "CN", "ce"), ("日服 礼装", "JP", "ce")],
         "region_counts": region_counts,
         "sections": [
             SECTION_WIKI,
             SECTION_TEAMS,
             SECTION_ACCOUNT,
             SECTION_FUN,
-            {
-                "title": "使用提醒",
-                "en": "N O T E S",
-                "kind": "notes",
-                "notes": [
-                    {"mark": "◆", "hl": True,
-                     "html": f"内置 <b>{aliases:,}</b> 条叫法可直接打（C呆、宝石翁、黑杯…），"
-                             "<b>fgo别名</b> 看全部；新人从 <b>fgo帮助</b> 开始"},
-                    {"mark": "◇", "hl": False,
-                     "html": "直接发指令即可，不用 @；数据是离线快照，查询不联网"},
-                ],
-            },
+            SECTION_SETTINGS,
         ],
         "footer": FOOTER,
     }
@@ -201,7 +194,8 @@ def _section_html(sec: dict) -> str:
         rows = "".join(
             f'<div class="row"><div class="k">{r["k"]}</div>'
             f'<div class="d">{r["d"]}</div>'
-            f'<div class="e">例　<b>{r["e"]}</b></div></div>'
+            + (f'<div class="e">例　<b>{r["e"]}</b></div>' if r.get("e") else "")
+            + "</div>"
             for r in sec["rows"]
         )
         return head + f'<div class="cmds">{rows}</div>'
