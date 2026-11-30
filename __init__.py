@@ -890,6 +890,72 @@ def _maybe_tip_prewarm(bot, servant_id) -> None:
         "（这骑的素材是临时下的，第一次会慢；想后面都快就发 fgo下载资源 后台预热）"))
 
 
+@sv.on_command(("fgo羁绊加成", "fgo羁绊加成礼装"), block=True)
+async def fgo_bond_bonus(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
+    from .core.db import (bond_bonus_for_svt, bond_bonus_list, bond_bonus_one,
+                          bond_bonus_servants, find_servants)
+
+    arg = (ev.text or "").strip()
+
+    # 无参数：列出全部限定条件礼装
+    if not arg:
+        rows = bond_bonus_list()
+        if not rows:
+            return await bot.send("羁绊加成礼装数据还没同步（跑 tools/sync_bond_bonus.py）")
+        lines = ["羁绊加成礼装（按从者特性生效，满破 +20%）："]
+        for r in rows:
+            tag = "（日服）" if r["server"] == "日服" else ""
+            lines.append(f"· No.{r['ce_no']}　{r['name']}　{r['cond']}　{r['total']} 名{tag}")
+        lines.append("查详情：fgo羁绊加成 献给幸福的新娘")
+        return await bot.send("\n".join(lines))
+
+    # ① 礼装 → 达标从者
+    ce = bond_bonus_one(arg)
+    if ce:
+        svts = bond_bonus_servants(ce["ce_no"])
+        by: dict[str, list] = {}
+        for r in svts:
+            by.setdefault(r["cls"], []).append(r)
+        head = (f"No.{ce['ce_no']}　{ce['name']}\n"
+                f"条件：{ce['cond']}　加成：{ce['base']} → {ce['mx']}（满破）"
+                f"　达标 {ce['total']} 名" + ("　·　日服限定" if ce["server"] == "日服" else ""))
+        parts = []
+        for cls, rows in by.items():
+            names = "、".join(
+                f"{r['name']}{'*' if r['jp'] else ''}" for r in rows[:6])
+            more = f" 等 {len(rows)} 名" if len(rows) > 6 else ""
+            parts.append(f"[{cls}] {names}{more}")
+        return await bot.send(head + "\n\n" + "\n".join(parts[:8])
+                              + ("\n（* 为日服限定）" if any(r["jp"] for r in svts) else ""))
+
+    # ② 从者 → 能吃到哪些
+    svts = find_servants(arg)
+    exact = [r for r in svts if str(r["name"]) == arg]
+    if exact:
+        svts = exact
+    if svts:
+        names = {r["name"] for r in svts}
+        if len(names) > 1:
+            lines = [f"「{arg}」命中 {len(names)} 位从者，写全名再试："]
+            lines += [f"· {r['name']}　{r['servant_class']} {r['rarity']}★" for r in svts[:8]]
+            return await bot.send("\n".join(lines))
+        row = svts[0]
+        ces = bond_bonus_for_svt(row["id"])
+        if not ces:
+            return await bot.send(f"「{row['name']}」吃不到限定条件型羁绊加成礼装")
+        lines = [f"{row['name']} 能吃到："]
+        for c in ces:
+            lines.append(f"· No.{c['ce_no']}　{c['name']}　{c['cond']}　{c['mx']}")
+        lines.append("（指条件限定礼装；无条件的通用礼装对谁都生效）")
+        return await bot.send("\n".join(lines))
+
+    return await bot.send(
+        f"没找到「{arg}」。\n"
+        "用法：fgo羁绊加成 献给幸福的新娘（查达标从者）／fgo羁绊加成 阿尔托莉雅（查能吃哪些）")
+
+
 @sv.on_command(("fgo羁绊礼装从者", "fgo羁绊礼装"), block=True)
 async def fgo_bond_ce(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
