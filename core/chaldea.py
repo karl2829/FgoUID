@@ -429,16 +429,17 @@ def _teams_raw(qid: int, phase: int, enemy_hash: Optional[str],
 
 def fetch_teams(qid: int, phase: int, enemy_hash: Optional[str],
                 n: int = 3, sort: str = "upvotes", offset: int = 0,
-                svt_id: int = 0) -> dict:
+                svt_ids: tuple = ()) -> dict:
     """按关卡取玩家阵容 → {total, rows:[{row, payload}]}。
 
-    svt_id 非 0 时按从者筛选：接口没有这个参数，只能拉一大页（上限 200）
+    svt_ids 非空时按从者筛选：接口没有这个参数，只能拉一大页（上限 200）
     在本地解码后过滤，结果缓存 10 分钟，翻页不重复拉。
     """
-    if not svt_id:
+    if not svt_ids:
         return _teams_raw(qid, phase, enemy_hash, n, offset, sort)
 
-    key = (qid, phase, svt_id)
+    want = set(int(x) for x in svt_ids)
+    key = (qid, phase, tuple(sorted(want)))
     hit = _FILTER_CACHE.get(key)
     if hit and time.time() - hit[0] < 600:
         hits = hit[1]
@@ -449,7 +450,7 @@ def fetch_teams(qid: int, phase: int, enemy_hash: Optional[str],
             team = item["payload"].get("team") or {}
             ids = {int(x["svtId"]) for x in
                    (team.get("onFieldSvts") or []) + (team.get("backupSvts") or []) if x}
-            if svt_id in ids:
+            if ids & want:
                 hits.append(item)
         _FILTER_CACHE[key] = (time.time(), hits)
     return {"total": len(hits), "rows": hits[offset:offset + n],
@@ -593,7 +594,7 @@ def wrap_tokens(tokens: list[str], width: int = 22) -> list[str]:
 
 def build(qid: Optional[int] = None, phase: Optional[int] = None,
           n: int = 3, region: str = "CN", offset: int = 0,
-          svt_id: int = 0) -> dict:
+          svt_ids: tuple = ()) -> dict:
     """qid 为空时自动取「当前活动最高难度」。返回可直接渲染的模型。
 
     offset 用于翻页（每页 n 队）；svt_id 用于「只看用过某从者的阵容」。
@@ -608,7 +609,7 @@ def build(qid: Optional[int] = None, phase: Optional[int] = None,
         qid, ap, event_name = int(cur["qid"]), int(cur.get("ap") or 0), cur.get("event") or ""
     meta = resolve_quest(int(qid), phase, region)
     res = fetch_teams(meta["qid"], meta["phase"], meta["enemy_hash"], n=n,
-                      offset=offset, svt_id=svt_id)
+                      offset=offset, svt_ids=svt_ids)
     teams = []
     for i, item in enumerate(res["rows"], 1):
         payload = item["payload"]
@@ -639,8 +640,8 @@ def build(qid: Optional[int] = None, phase: Optional[int] = None,
         "page": offset // max(n, 1) + 1,
         "filtered": bool(res.get("filtered")),
         "scanned": res.get("scanned") or 0,
-        "svt_id": svt_id,
-        "svt_name": svt_name(svt_id) if svt_id else "",
+        "svt_ids": list(svt_ids),
+        "svt_name": svt_name(svt_ids[0]) if svt_ids else "",
         "teams": teams,
         "at": int(time.time()),
         "empty": "" if teams else "这个关卡还没有人上传阵容",
