@@ -1844,7 +1844,7 @@ async def fgo_notice_test(bot: Bot, ev: Event):
     await bot.send(f"【FGO 维护公告】{item['title']}\n维护日：{item.get('start_at', '')}")
 
 
-@sv.on_command("fgo设置公告", block=True)
+@sv.on_command(("fgo设置公告", "fgo设置公共"), block=True)
 async def fgo_set_notice(bot: Bot, ev: Event):
     arg = (ev.text or "").strip()
     sub_type = "session" if getattr(ev, "user_type", "") == "group" else "single"
