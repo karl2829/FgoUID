@@ -17,6 +17,7 @@ from .db import bond_bonus_servants, bond_bonus_one
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "bond_card.html"
 FACE_URL = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+FACE_URL_JP = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"   # 日服限定从者国服图库里没有
 
 PER_PAGE = 72          # 每页头像上限（9 个/行 × 8 行）
 COLS = 9
@@ -30,9 +31,10 @@ CLS_KEY = {
     "MoonCancer": "mooncancer", "降临者": "foreigner", "Pretender": "pretender",
     "盾兵": "shielder", "Beast": "beast",
 }
-CLS_ORDER = ["剑士", "弓兵", "枪兵", "骑兵", "魔术师", "暗杀者", "狂战士",
-             "裁定者", "复仇者", "Alterego", "MoonCancer", "降临者", "Pretender",
-             "盾兵", "Beast"]
+# 游戏里的职阶顺序：常规七 → 盾 → 特殊
+CLS_ORDER = ["剑士", "弓兵", "枪兵", "骑兵", "魔术师", "暗杀者", "狂战士", "盾兵",
+             "裁定者", "复仇者", "MoonCancer", "Alterego", "降临者", "Pretender",
+             "Beast"]
 
 
 def _cls_set(only) -> set:
@@ -167,7 +169,8 @@ async def get_bond_png(ce_no: str, page: int = 0, show_all: bool = False,
         for r in rows:
             sid = str(r["svt_id"])
             if sid:
-                mapping[f"face_{sid}.png"] = FACE_URL.format(sid)
+                url = FACE_URL_JP if r["jp"] else FACE_URL
+                mapping[f"face_{sid}.png"] = url.format(sid)
     images = await asyncio.to_thread(fetch.remote_images, mapping, 3)
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
                                   extra_images=images, width=WIDTH,
