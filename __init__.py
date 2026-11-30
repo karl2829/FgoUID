@@ -1002,6 +1002,38 @@ BOND_GROUPS = {
 }
 
 
+def _bond_ce_lookup(word: str, scope: str = ""):
+    """礼装名 → 羁绊加成礼装；直接查不到就用别名库解析（灵衣加成礼装 这种）。"""
+    from .core.db import bond_bonus_one
+
+    q = (word or "").strip()
+    if not q:
+        return None
+    row = bond_bonus_one(q)
+    if row:
+        return row
+    try:
+        for etype, rows in searcher.resolve(q, scope or "u:0"):
+            if etype != "ce":
+                continue
+            for r in rows[:3]:
+                hit = bond_bonus_one(str(r["name"])) or _bond_by_ce_id(str(r["id"]))
+                if hit:
+                    return hit
+    except Exception:
+        pass
+    return None
+
+
+def _bond_by_ce_id(ce_id: str):
+    from .core.db import bond_bonus_list
+
+    for r in bond_bonus_list():
+        if str(r["ce_id"] or "") == str(ce_id):
+            return r
+    return None
+
+
 def _bond_parse(arg: str):
     """拆「礼装名 + 职阶 + 全部」。容忍前面粘着「查询/查/看/找」。"""
     t = (arg or "").strip()
@@ -1029,12 +1061,11 @@ def _bond_parse(arg: str):
         break
     name = " ".join(tokens).strip()
     if name:                                  # 粘着写（无空格）：Xxxex / Xxx剑
-        from .core.db import bond_bonus_one
 
         for suf in ("ex1", "ex2", "ex", "全部", "所有"):
             if name.lower().endswith(suf) and len(name) > len(suf):
                 cand = name[: -len(suf)].strip()
-                if cand and bond_bonus_one(cand):
+                if cand and _bond_ce_lookup(cand):
                     name = cand
                     if suf.startswith("ex"):
                         cls = BOND_GROUPS[suf]
@@ -1045,7 +1076,7 @@ def _bond_parse(arg: str):
             for tok, real in BOND_CLS.items():
                 if name.endswith(tok) and len(name) > len(tok):
                     cand = name[: -len(tok)].strip()
-                    if cand and bond_bonus_one(cand):
+                    if cand and _bond_ce_lookup(cand):
                         name, cls = cand, real
                         break
     return name, cls, show_all
@@ -1091,7 +1122,7 @@ async def fgo_bond_bonus(bot: Bot, ev: Event):
         return await _bond_send(bot, ev, "", 0, True, cls)
 
     # ② 礼装 → 达标从者（默认常规七骑 + 5★/4★，ex 看特殊职阶）
-    ce = bond_bonus_one(name)
+    ce = _bond_ce_lookup(name, scope)
     if ce:
         return await _bond_send(bot, ev, ce["ce_no"], 0,
                                 show_all or bool(cls), cls or NORMAL7)
