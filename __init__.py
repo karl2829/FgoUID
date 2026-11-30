@@ -1027,7 +1027,28 @@ def _bond_parse(arg: str):
             tokens.pop()
             continue
         break
-    return " ".join(tokens).strip(), cls, show_all
+    name = " ".join(tokens).strip()
+    if name:                                  # 粘着写（无空格）：Xxxex / Xxx剑
+        from .core.db import bond_bonus_one
+
+        for suf in ("ex1", "ex2", "ex", "全部", "所有"):
+            if name.lower().endswith(suf) and len(name) > len(suf):
+                cand = name[: -len(suf)].strip()
+                if cand and bond_bonus_one(cand):
+                    name = cand
+                    if suf.startswith("ex"):
+                        cls = BOND_GROUPS[suf]
+                    else:
+                        show_all = True
+                    break
+        else:
+            for tok, real in BOND_CLS.items():
+                if name.endswith(tok) and len(name) > len(tok):
+                    cand = name[: -len(tok)].strip()
+                    if cand and bond_bonus_one(cand):
+                        name, cls = cand, real
+                        break
+    return name, cls, show_all
 
 
 @sv.on_command(("fgo羁绊加成", "fgo羁绊加成礼装"), block=True)
@@ -1072,7 +1093,8 @@ async def fgo_bond_bonus(bot: Bot, ev: Event):
     # ② 礼装 → 达标从者（默认常规七骑 + 5★/4★，ex 看特殊职阶）
     ce = bond_bonus_one(name)
     if ce:
-        return await _bond_send(bot, ev, ce["ce_no"], 0, show_all, cls or NORMAL7)
+        return await _bond_send(bot, ev, ce["ce_no"], 0,
+                                show_all or bool(cls), cls or NORMAL7)
 
     # ② 从者 → 能吃到哪些
     svts = find_servants(name or arg)
