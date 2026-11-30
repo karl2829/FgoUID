@@ -346,6 +346,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         "无记名灵基": items.get(17, 0),
     }
     base = {
+        # 圣晶片：国服 id 11，日服/历史 id 16
+        "frag": int(items.get(11, 0) or items.get(16, 0)),
         "stone": int(ug.get("stone") or 0),
         "free_stone": int(ug.get("freeStone") or 0),
         "charge_stone": int(ug.get("chargeStone") or 0),
@@ -944,6 +946,7 @@ def profile_html(model: dict) -> str:
         "PUSH_FACE": f'../assets/{model["push"]["face"]}' if model.get("push") else "",
         "PUSH_NAME": esc(model["push"].get("name", "")) if model.get("push") else "",
         "STONE": f"{base.get('stone', 0):,}",
+        "FRAG": (f"{base['frag']:,}" if 'frag' in base else "—"),
         "FREE_STONE": str(base.get("free_stone", 0)),
         "CHARGE_STONE": str(base.get("charge_stone", 0)),
         "QP": f"{base.get('qp', 0) / 100000000:.2f}<s>亿</s>",
@@ -996,7 +999,7 @@ async def get_profile_png(model: dict, quality: str = "std") -> bytes | None:
                 mapping[c["face"]] = c.get("face_url") or ""
     for c in (model.get("class_cnt") or []):
         mapping[c["icon"]] = c.get("icon_url") or ""
-    for iid in (5, 6, 7, 18, 46, 100, 101, 102, 104, 4001, 7999, 6999, 1000, 17):
+    for iid in (5, 6, 7, 11, 18, 46, 100, 101, 102, 104, 4001, 7999, 6999, 1000, 17):
         mapping[f"item_{iid}.png"] = ITEM_ICON.format(iid)
     images = await asyncio.to_thread(card_fetch.remote_images, mapping, 8)
     local_all = PKG / "assets" / "all_gold.png"

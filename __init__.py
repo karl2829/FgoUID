@@ -62,6 +62,8 @@ from .core.prewarm import (
     DEFAULT_BATCH,
     MAX_BATCH,
     format_status,
+    is_done as prewarm_done,
+    missing as prewarm_missing,
     run as prewarm_run,
     status as prewarm_status,
 )
@@ -126,6 +128,8 @@ async def fgo_bare(bot: Bot, ev: Event):
 
 @sv.on_fullmatch("fgo帮助", block=True)
 async def fgo_help(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     if not image_on(ev):
         return await bot.send(HELP_TEXT)
     # 三级降级：服务器端渲染 → 仓库内预渲染图 → 纯文字
@@ -168,7 +172,9 @@ async def send_servant_card(bot: Bot, ev: Event, row) -> None:
         logger.warning(f"[FGOUID] 从者卡渲染失败，降级文字：{e}")
         pngs = []
     if pngs:
-        return await bot.send([MessageSegment.image(p) for p in pngs])
+        await bot.send([MessageSegment.image(p) for p in pngs])
+        _maybe_tip_prewarm(bot, row["id"])
+        return
     await bot.send(format_servant(row))
 
 
@@ -230,8 +236,46 @@ def _qq_targets(ev: Event, text: str) -> list[str]:
     return uniq
 
 
+# ---------------------------------------------------------------- 回复频率限制
+# 按 scope（群/私聊）滑动窗口计数，超了只回一次「慢点」，窗口内不刷屏。
+_RATE_HITS: dict[str, list[float]] = {}
+_RATE_WARNED: dict[str, float] = {}
+
+
+def _rate_limited(bot: Bot, ev: Event) -> bool:
+    """超过每分钟上限就回一句并返回 True（调用方直接 return）。"""
+    scope = scope_of(ev)
+    try:
+        limit = int(all_of(scope).get("rate") or 0)
+    except Exception:
+        limit = 0
+    if limit <= 0:
+        return False
+    if not limit:
+        return False
+    import time as _t
+
+    now = _t.time()
+    hits = [t for t in _RATE_HITS.get(scope, []) if now - t < 60]
+    if len(hits) < limit:
+        hits.append(now)
+        _RATE_HITS[scope] = hits
+        return False
+    _RATE_HITS[scope] = hits
+    last = _RATE_WARNED.get(scope, 0)
+    if now - last > 30:              # 半分钟最多提示一次
+        _RATE_WARNED[scope] = now
+        wait = int(60 - (now - hits[0])) + 1
+        asyncio.create_task(bot.send(
+            f"慢点，{limit} 次/分钟的额度用完了，约 {wait} 秒后再试\n"
+            "（额度可调：管理员发 fgo设置限频 <次数>，0 为不限）"))
+    return True
+
+
 @sv.on_command(("fgo拉黑", "fgo屏蔽"), block=True)
 async def fgo_block(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     if not blacklist_mod.is_admin(ev.user_id):
         return await bot.send("只有机器人管理员能用这个指令（GsCore 配置里的 masters）")
     targets = _qq_targets(ev, ev.text or "")
@@ -255,6 +299,8 @@ async def fgo_block(bot: Bot, ev: Event):
 
 @sv.on_command(("fgo解黑", "fgo解除屏蔽"), block=True)
 async def fgo_unblock(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     if not blacklist_mod.is_admin(ev.user_id):
         return await bot.send("只有机器人管理员能用这个指令（GsCore 配置里的 masters）")
     targets = _qq_targets(ev, ev.text or "")
@@ -273,6 +319,8 @@ async def fgo_unblock(bot: Bot, ev: Event):
 
 @sv.on_command(("fgo黑名单", "fgo拉黑列表"), block=True)
 async def fgo_block_list(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     if not blacklist_mod.is_admin(ev.user_id):
         return await bot.send("只有机器人管理员能看这个（GsCore 配置里的 masters）")
     await bot.send(blacklist_mod.describe())
@@ -280,6 +328,8 @@ async def fgo_block_list(bot: Bot, ev: Event):
 
 @sv.on_command("fgo从者", block=True)
 async def fgo_servant(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     name = (ev.text or "").strip()
     # fgo从者币 / fgo从者币 <名字> 转给硬币查询
     if name.startswith("币"):
@@ -297,6 +347,8 @@ async def fgo_servant(bot: Bot, ev: Event):
 
 @sv.on_command("fgo礼装", block=True)
 async def fgo_ce(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     name = (ev.text or "").strip()
     if not name:
         return await bot.send("用法：fgo礼装 <名称>，例如 fgo礼装 宝石翁")
@@ -313,6 +365,8 @@ async def fgo_ce(bot: Bot, ev: Event):
 
 @sv.on_command("fgo御主衣服", block=True)
 async def fgo_mystic(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     name = (ev.text or "").strip()
     if not name:
         return await bot.send("用法：fgo御主衣服 <名称>，例如 fgo御主衣服 决战用迦勒底制服")
@@ -329,6 +383,8 @@ async def fgo_mystic(bot: Bot, ev: Event):
 
 @sv.on_command("fgo活动", block=True)
 async def fgo_event(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     kw = (ev.text or "").strip()
     if not kw:                       # 不带词 = 日历（活动 + 维护），不再单独出一张列表卡
         return await fgo_calendar(bot, ev)
@@ -350,6 +406,8 @@ async def fgo_event(bot: Bot, ev: Event):
 
 @sv.on_command("fgo卡池", block=True)
 async def fgo_gacha(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     kw = (ev.text or "").strip()
     rows = list_gacha(kw)
     if not kw:
@@ -581,6 +639,8 @@ async def _teams_for(bot: Bot, ev: Event, qpart: str, svt_ids: tuple = ()):
 
 @sv.on_command(("fgo阵容", "fgo配队", "fgo队伍"), block=True)
 async def fgo_teams(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     """Chaldea 玩家共享阵容：默认取当前活动最高难度周回本的前 3 队。"""
     from .core import chaldea
 
@@ -648,11 +708,15 @@ async def fgo_teams(bot: Bot, ev: Event):
 
 @sv.on_command("fgo冠位下一页", block=True)
 async def fgo_teams_next(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     return await _teams_turn(bot, ev, 1)
 
 
 @sv.on_fullmatch(("fgo今日老婆", "今日老婆", "fgo老婆"), block=True)
 async def fgo_waifu(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     pick = today_waifu(ev.user_id)
     if pick is None:
         return await bot.send("数据还没同步好，稍后再试")
@@ -671,6 +735,8 @@ async def fgo_waifu(bot: Bot, ev: Event):
 
 @sv.on_fullmatch(("fgo每日一抽", "每日一抽", "fgo一抽"), block=True)
 async def fgo_daily_draw(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     try:
         res = draw(ev.user_id)
     except Exception as e:
@@ -693,6 +759,8 @@ async def fgo_daily_draw(bot: Bot, ev: Event):
 
 @sv.on_fullmatch("fgo设置", block=True)
 async def fgo_settings(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     if image_on(ev):
         try:
             from .core.settings_card import get_settings_png
@@ -707,6 +775,8 @@ async def fgo_settings(bot: Bot, ev: Event):
 
 @sv.on_command("fgo设置出图", block=True)
 async def fgo_set_image(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     arg = (ev.text or "").strip()
     val = parse_bool(arg)
     if val is None:
@@ -717,6 +787,8 @@ async def fgo_set_image(bot: Bot, ev: Event):
 
 @sv.on_command("fgo设置语言", block=True)
 async def fgo_set_lang(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     arg = (ev.text or "").strip()
     if arg in ("中", "中文", "zh"):
         want = "zh"
@@ -736,6 +808,8 @@ async def fgo_set_lang(bot: Bot, ev: Event):
 
 @sv.on_command("fgo设置画质", block=True)
 async def fgo_set_quality(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     arg = (ev.text or "").strip()
     val = parse_quality(arg)
     if val is None:
@@ -749,6 +823,8 @@ async def fgo_set_quality(bot: Bot, ev: Event):
 
 @sv.on_command("fgo设置技能", block=True)
 async def fgo_set_skill(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     arg = (ev.text or "").strip()
     val = parse_skill(arg)
     if val is None:
@@ -761,6 +837,8 @@ async def fgo_set_skill(bot: Bot, ev: Event):
 
 @sv.on_fullmatch(("fgo图鉴", "从者图鉴"), block=True)
 async def fgo_collection(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     await bot.send(format_stats(stats(ev.user_id)))
 
 
@@ -789,8 +867,47 @@ async def _prewarm_then_report(bot: Bot, limit: int) -> None:
         logger.debug(f"[FGOUID] 预热完成消息发送失败：{e}")
 
 
+_TIP_SENT: set[str] = set()
+
+
+def _maybe_tip_prewarm(bot, servant_id) -> None:
+    """这骑素材还没预热过、且确实缺文件 → 补一句「下次慢就发 fgo下载资源」。"""
+    sid = str(servant_id)
+    try:
+        if prewarm_done(sid) or not prewarm_missing(sid):
+            return
+    except Exception:
+        return
+    if sid in _TIP_SENT:          # 同一骑只提醒一次，免得刷屏
+        return
+    _TIP_SENT.add(sid)
+    if len(_TIP_SENT) > 400:
+        _TIP_SENT.clear()
+    asyncio.create_task(bot.send(
+        "（这骑的素材是临时下的，第一次会慢；想后面都快就发 fgo下载资源 后台预热）"))
+
+
+@sv.on_command("fgo设置限频", block=True)
+async def fgo_set_rate(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
+    arg = (ev.text or "").strip()
+    if not arg.isdigit():
+        cur = all_of(scope_of(ev)).get("rate", 12)
+        return await bot.send(
+            f"当前限频：{cur} 次/分钟（0 = 不限）\n"
+            "用法：fgo设置限频 <次数>，例如 fgo设置限频 20 / fgo设置限频 0")
+    n = max(0, min(int(arg), 120))
+    put(scope_of(ev), "rate", n)
+    if n == 0:
+        return await bot.send("已关闭限频（本群/私聊不限次数）✅")
+    await bot.send(f"已限制为每分钟 {n} 次 ✅（超了会回一句「慢点」）")
+
+
 @sv.on_command("fgo下载资源", block=True)
 async def fgo_prewarm(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     arg = (ev.text or "").strip()
     if arg in ("全部", "all"):
         limit = MAX_BATCH
@@ -929,6 +1046,8 @@ async def _alias_query(bot: Bot, ev: Event, name: str):
 
 @sv.on_prefix("fgo", block=False)
 async def fgo_any(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     """fgo<任意词>：从者（含用户别名）/ 礼装 / 御主衣服 统一检索。
 
     内置指令（fgo从者、fgo活动…）有各自的 handler，这里遇到就跳过，
@@ -980,6 +1099,8 @@ def _alias_parse(arg: str) -> tuple[str, str]:
 
 @sv.on_command("fgo别名", block=True)
 async def fgo_alias(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     from .core.db import alias_targets, alias_total
 
     scope = scope_of(ev)
@@ -1290,6 +1411,8 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
 
 @sv.on_fullmatch(("fgo刷新", "fgo增量"), block=True)
 async def fgo_refresh(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     """用当前会话做增量同步，不重新扫码。"""
     from .core import profile_store, userprofile
 
@@ -1410,6 +1533,8 @@ def _session_left(qq: str) -> int:
 
 @sv.on_fullmatch(("fgo登录", "fgo绑定", "fgo授权"), block=True)
 async def fgo_login(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     qq = str(ev.user_id)
     if getattr(ev, "group_id", None):
         return await bot.send("扫码登录涉及账号授权，请私聊我再发送 fgo登录")
@@ -1432,6 +1557,8 @@ async def fgo_login(bot: Bot, ev: Event):
 
 @sv.on_fullmatch(("fgo确认", "fgo继续", "fgo登录确认"), block=True)
 async def fgo_login_confirm(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     from .core import login as fgo_login_core
     from .core import profile_store, userprofile
     from .core.account_card import card_model, get_card_png
@@ -1553,6 +1680,8 @@ async def _wait_scan(ticket: str, timeout: int = 150):
 
 @sv.on_fullmatch(("fgo登出", "fgo解绑"), block=True)
 async def fgo_logout(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     from .core import profile_store, userprofile
 
     qq = str(ev.user_id)
@@ -1569,6 +1698,8 @@ async def fgo_logout(bot: Bot, ev: Event):
 
 @sv.on_command(("fgo导入", "fgo导入数据"), block=True)
 async def fgo_import(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     """导入抓包/导出数据（A 路线）：不扫码也能出卡。"""
     import urllib.request
 
@@ -1619,6 +1750,8 @@ async def fgo_import(bot: Bot, ev: Event):
 
 @sv.on_fullmatch(("fgo日常", "fgo状态", "fgo待办", "fgo周常", "fgo月常"), block=True)
 async def fgo_daily(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     from .core import profile_store, userprofile
     uid = profile_store.uid_of(ev.user_id)
     if not uid:
@@ -1757,11 +1890,15 @@ async def _coins_impl(bot: Bot, ev: Event, arg: str | None):
 
 @sv.on_command(("fgo硬币", "fgo币", "fgo金币"), block=True)
 async def fgo_coins(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     return await _coins_impl(bot, ev, None)
 
 
 @sv.on_fullmatch(("fgo档案", "fgo我的", "fgo御主档案"), block=True)
 async def fgo_profile(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     from .core import profile_store
     from .core.account_card import get_profile_png, reconcile
 
@@ -1789,11 +1926,15 @@ async def fgo_profile(bot: Bot, ev: Event):
 
 @sv.on_fullmatch(("fgo抽卡记录", "fgo召唤记录"), block=True)
 async def fgo_summon_record(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     await _send_summon_card(bot, ev, mode="year")
 
 
 @sv.on_fullmatch(("fgo全部抽卡记录", "fgo全部召唤记录"), block=True)
 async def fgo_summon_record_all(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     await _send_summon_card(bot, ev, mode="all")
 
 
@@ -1849,6 +1990,8 @@ def _summon_text(model: dict, mode: str) -> str:
 
 @sv.on_fullmatch(("fgo日历", "fgo活动日历"), block=True)
 async def fgo_calendar(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     try:
         if not news_mod.timeline(1):                  # 库空就先抓一次
             await asyncio.to_thread(news_mod.sync, 4)
@@ -1870,6 +2013,8 @@ async def fgo_calendar(bot: Bot, ev: Event):
 
 @sv.on_fullmatch(("fgo公告测试", "fgo推送测试"), block=True)
 async def fgo_notice_test(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     """把最近一条维护公告发到当前会话，用来确认推送链路。"""
     try:
         await asyncio.to_thread(news_mod.sync, 1)
@@ -1897,6 +2042,8 @@ async def fgo_notice_test(bot: Bot, ev: Event):
 
 @sv.on_command(("fgo设置公告", "fgo设置公共"), block=True)
 async def fgo_set_notice(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
     arg = (ev.text or "").strip()
     sub_type = "session" if getattr(ev, "user_type", "") == "group" else "single"
     if arg in ("开", "开启", "on", "1"):
