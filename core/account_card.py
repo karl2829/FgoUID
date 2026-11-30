@@ -999,7 +999,8 @@ async def get_profile_png(model: dict, quality: str = "std") -> bytes | None:
                 mapping[c["face"]] = c.get("face_url") or ""
     for c in (model.get("class_cnt") or []):
         mapping[c["icon"]] = c.get("icon_url") or ""
-    for iid in (5, 6, 7, 11, 18, 46, 100, 101, 102, 104, 4001, 7999, 6999, 1000, 17):
+    # 圣晶片用 16 的图标：11 的官方 icon 被活动改成了「2倍!!」宣传图
+    for iid in (5, 6, 7, 16, 18, 46, 100, 101, 102, 104, 4001, 7999, 6999, 1000, 17):
         mapping[f"item_{iid}.png"] = ITEM_ICON.format(iid)
     images = await asyncio.to_thread(card_fetch.remote_images, mapping, 4)
     local_all = PKG / "assets" / "all_gold.png"
