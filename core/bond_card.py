@@ -181,7 +181,18 @@ def bond_html(model: dict) -> str:
             chips.append('<span class="chip hot">日服限定</span>')
         if model.get("only_cls"):
             oc = model["only_cls"]
-            cl = oc if isinstance(oc, str) else " / ".join(oc)
+            if isinstance(oc, str):
+                cl = oc
+            elif set(oc) == set(NORMAL7):
+                cl = "常规七骑"
+            elif set(oc) == set(EX1 + EX2):
+                cl = "EX（特殊职阶）"
+            elif set(oc) == set(EX1):
+                cl = "EX1"
+            elif set(oc) == set(EX2):
+                cl = "EX2"
+            else:
+                cl = " / ".join(oc)
             chips.append(f'只看 <b>{esc(cl)}</b>')
         chips.append("全部星级" if model["show_all"] else "只显示 5★ / 4★")
         title, no = ce["name"], ce["ce_no"]
