@@ -630,7 +630,8 @@ def fetch_teams(qid: int, phase: int, enemy_hash: Optional[str],
         for item in raw["rows"]:
             team = item["payload"].get("team") or {}
             ids = {int(x["svtId"]) for x in
-                   (team.get("onFieldSvts") or []) + (team.get("backupSvts") or []) if x}
+                   (team.get("onFieldSvts") or []) + (team.get("backupSvts") or [])
+                   if x and x.get("svtId")}
             if ids & want:
                 hits.append(item)
         _FILTER_CACHE[key] = (time.time(), hits)
@@ -709,9 +710,9 @@ def _slot(svt: dict) -> dict:
 
 def team_seats(payload: dict) -> list[dict]:
     team = payload.get("team") or {}
-    seats = [_slot(s) for s in (team.get("onFieldSvts") or []) if s]
+    seats = [_slot(s) for s in (team.get("onFieldSvts") or []) if s and s.get("svtId")]
     for s in (team.get("backupSvts") or []):
-        if s:
+        if s and s.get("svtId"):
             d = _slot(s)
             d["backup"] = True
             seats.append(d)
@@ -737,7 +738,8 @@ CARD_CN = {"buster": "B", "arts": "A", "quick": "Q"}
 def action_tokens(payload: dict) -> list[str]:
     """行动脚本 → 可读 token：『C呆①1 → 宝具』「[宝具A]」之类。"""
     team = payload.get("team") or {}
-    labels = _labels([svt_name(s["svtId"]) for s in (team.get("onFieldSvts") or []) if s])
+    labels = _labels([svt_name(s["svtId"]) for s in (team.get("onFieldSvts") or [])
+                      if s and s.get("svtId")])
     out: list[str] = []
     for a in payload.get("actions") or []:
         t = a.get("type")
