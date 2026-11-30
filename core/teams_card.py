@@ -663,11 +663,19 @@ def encode(model: dict, quality: str = "std") -> bytes:
     return buf.getvalue()
 
 
-LAYOUT_VERSION = 2          # 版式改了就 +1，避免老卡缓存不刷新
+def _src_hash() -> str:
+    """用渲染器源码指纹当版式版本：改了版式老卡缓存自然失效。"""
+    try:
+        return hashlib.sha1(Path(__file__).read_bytes()).hexdigest()[:10]
+    except Exception:
+        return "0"
+
+
+LAYOUT_VERSION = _src_hash()
 
 
 def cache_path(model: dict, quality: str) -> Path:
-    blob = (str(LAYOUT_VERSION) + str(model.get("qid")) + str(model.get("phase")) + quality
+    blob = (LAYOUT_VERSION + str(model.get("qid")) + str(model.get("phase")) + quality
             + str([(t.get("idx"), t.get("up"),
                     [(s.get("svt"), [c.get("id") for c in (s.get("ces") or [])])
                      for s in t.get("seats") or []])
