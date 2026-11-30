@@ -954,79 +954,117 @@ async def fgo_any(bot: Bot, ev: Event):
     await _reply_matches(bot, ev, query, matches)
 
 
+ALIAS_ACTIONS = (("添加", "add"), ("增加", "add"), ("加", "add"), ("新增", "add"),
+                 ("删除", "del"), ("移除", "del"), ("删", "del"),
+                 ("查询", "query"), ("查看", "query"), ("查", "query"))
+
+
+def _alias_parse(arg: str) -> tuple[str, str]:
+    """拆「动作 + 内容」，尽量容错：
+
+    fgo别名 添加 蓝呆 棉被王     fgo别名添加蓝呆 棉被王
+    fgo别名 添加别名 蓝呆 棉被王  fgo别名 别名添加 蓝呆 棉被王
+    fgo别名 奥伯龙               fgo别名 删除 棉被王
+    """
+    t = (arg or "").strip()
+    if not t or t in ("列表", "list", "ls"):
+        return "list", ""
+    t = re.sub(r"^别名\s*", "", t)          # 「别名 添加 …」
+    for word, act in ALIAS_ACTIONS:
+        if t.startswith(word):
+            rest = t[len(word):].strip()
+            rest = re.sub(r"^别名\s*", "", rest)   # 「添加别名 …」
+            return act, rest
+    return "query", t
+
+
 @sv.on_command("fgo别名", block=True)
 async def fgo_alias(bot: Bot, ev: Event):
-    arg = (ev.text or "").strip()
+    from .core.db import alias_targets, alias_total
+
     scope = scope_of(ev)
-    if not arg or arg in ("列表", "list", "ls"):
-        return await bot.send(alias_store.describe(alias_store.list_of(scope)))
+    action, rest = _alias_parse(ev.text or "")
 
-    parts = arg.split()
-    action = parts[0]
-    rest = parts[1:]
+    if action == "list":
+        custom = alias_store.list_of(scope)
+        head = (f"叫法库：内置 {alias_total():,} 条（玩家约定俗成的），"
+                f"大家又加了 {len(custom)} 条")
+        tip = ("· 查某个从者有哪些叫法：fgo别名 奥伯龙　（或 fgo奥伯龙别名）\n"
+               "· 加叫法：fgo别名 添加 <名称> <叫法>\n"
+               "· 删叫法：fgo别名 删除 <叫法>")
+        return await bot.send(head + "\n" + tip + "\n\n" + alias_store.describe(custom))
 
-    if action in ("添加", "add", "加"):
-        if len(rest) < 2:
+    if action == "query":
+        return await _alias_query(bot, ev, rest)
+
+    if action == "del":
+        alias = rest.strip()
+        if not alias:
+            return await bot.send("用法：fgo别名 删除 <叫法>")
+        removed = alias_store.remove(scope, alias)
+        if removed:
+            return await bot.send(f"已删除别名「{removed['alias']}」")
+        if alias_targets(alias):
             return await bot.send(
-                "用法：fgo别名 添加 <名称> <你的叫法>\n"
-                "例：fgo别名 添加 摩根 老婆\n"
-                "重名时先在前面写类型：fgo别名 添加 礼装 万华镜 宝石爷"
-            )
-        etype = None
-        if rest[0] in TYPE_WORDS and len(rest) >= 3:
-            etype = TYPE_WORDS[rest[0]]
-            rest = rest[1:]
-        alias = rest[-1]
-        target = " ".join(rest[:-1]).strip()
+                f"「{alias}」是内置叫法（玩家约定俗成的），删不掉——"
+                "删了大家对它就查不到了")
+        return await bot.send(f"没找到别名「{alias}」")
 
-        matches = searcher.resolve(target, scope)
-        if etype:
-            matches = [(t, rows) for t, rows in matches if t == etype]
-        if not matches:
-            return await bot.send(f"没找到「{target}」，先在前面加上类型试试（从者/礼装/御主衣服）")
-        total = sum(len(rows) for _, rows in matches)
-        if total > 1:
-            lines = [f"「{target}」有 {total} 个候选，请写清楚是哪一个（可在前面加类型）："]
-            lines += [f"· {searcher.describe_hit(t, r)}" for t, rows in matches for r in rows[:5]]
-            return await bot.send("\n".join(lines))
-
-        etype_one, rows_one = matches[0]
-        row = rows_one[0]
-        name = searcher.entity_name(etype_one, row)
-        eid = str(row["id"])
-        status = alias_store.add(scope, alias, etype_one, eid, name, by=ev.user_id)
-        if status == "reserved":
-            return await bot.send(f"「{alias}」是内置指令词，换一个吧")
-        if status == "bad":
-            return await bot.send("别名不能为空，且不超过 20 个字")
-        if status == "exists":
-            return await bot.send(f"「{alias}」已经指向 {searcher.TYPE_CN[etype_one]}「{name}」了")
-        if status == "conflict":
-            return await bot.send(
-                f"「{alias}」已经被别的条目占用了，先发「fgo别名 删除 {alias}」再添加"
-            )
+    # ---- 添加 ----
+    tokens = rest.split()
+    if len(tokens) < 2:
         return await bot.send(
-            f"已记住：「{alias}」= {searcher.TYPE_CN[etype_one]}「{name}」✅\n"
-            f"以后直接发 fgo{alias} 就行（全机器人共用，谁加的大家都能用）"
-        )
+            "用法：fgo别名 添加 <名称> <叫法>\n"
+            "例：fgo别名 添加 蓝呆 棉被王\n"
+            "（名称可以是全名，也可以用它已有的叫法）")
+    etype = None
+    if tokens[0] in TYPE_WORDS and len(tokens) >= 3:
+        etype = TYPE_WORDS[tokens[0]]
+        tokens = tokens[1:]
+    alias = tokens[-1]
+    target = " ".join(tokens[:-1]).strip()
 
-    if action in ("查询", "查", "看"):
-        return await _alias_query(bot, ev, " ".join(rest))
+    matches = searcher.resolve(target, scope)
+    if etype:
+        matches = [(t, rows) for t, rows in matches if t == etype]
+    if not matches:
+        return await bot.send(f"没找到「{target}」，先在前面加上类型试试（从者/礼装/御主衣服）")
+    total = sum(len(rows) for _, rows in matches)
+    if total > 1:
+        lines = [f"「{target}」有 {total} 个候选，请写清楚是哪一个（可在前面加类型）："]
+        lines += [f"· {searcher.describe_hit(t, r)}" for t, rows in matches for r in rows[:5]]
+        return await bot.send("\n".join(lines))
 
-    if action in ("删除", "del", "删", "移除"):
-        if not rest:
-            return await bot.send("用法：fgo别名 删除 <你的叫法>")
-        removed = alias_store.remove(scope, rest[0])
-        if not removed:
-            return await bot.send(f"没找到别名「{rest[0]}」")
-        return await bot.send(f"已删除别名「{removed['alias']}」")
+    etype_one, rows_one = matches[0]
+    row = rows_one[0]
+    name = searcher.entity_name(etype_one, row)
+    eid = str(row["id"])
 
+    # 内置叫法优先：已经指向同一条目的，不用重复加；指向别人才算冲突
+    builtin = alias_targets(alias)
+    if builtin:
+        if (etype_one, eid) in builtin:
+            return await bot.send(
+                f"「{alias}」本来就是{searcher.TYPE_CN[etype_one]}「{name}」的内置叫法，"
+                "直接发就行")
+        other = next((t for t in builtin if t != (etype_one, eid)), None)
+        if other:
+            return await bot.send(
+                f"「{alias}」已经被内置别名表指向别的条目了，换一个叫法吧")
+
+    status = alias_store.add(scope, alias, etype_one, eid, name, by=ev.user_id)
+    if status == "reserved":
+        return await bot.send(f"「{alias}」是内置指令词，换一个吧")
+    if status == "bad":
+        return await bot.send("别名不能为空，且不超过 20 个字")
+    if status == "exists":
+        return await bot.send(f"「{alias}」已经指向 {searcher.TYPE_CN[etype_one]}「{name}」了")
+    if status == "conflict":
+        return await bot.send(
+            f"「{alias}」已经被别的条目占用了，先发「fgo别名 删除 {alias}」再添加")
     return await bot.send(
-        "别名用法：\n"
-        "· fgo别名 添加 <名称> <你的叫法>\n"
-        "· fgo别名 删除 <你的叫法>\n"
-        "· fgo别名 — 看当前有哪些别名"
-    )
+        f"已记住：「{alias}」= {searcher.TYPE_CN[etype_one]}「{name}」✅\n"
+        f"以后直接发 fgo{alias} 就行（全机器人共用，谁加的大家都能用）")
 
 
 # ---------------------------------------------------------------- 官网公告 / 日历
