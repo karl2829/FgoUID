@@ -1,0 +1,83 @@
+# AI 一句话安装 FGOUID
+
+> 把下面 **「给 AI 的话」** 整段复制给任意具备终端权限的 AI 助手（Claude Code / Cursor / Codex / Copilot 均可），
+> 它会自己判断环境、装插件、重启 core 并自检。
+> 如果不放心让 AI 动你的服务器，看文末的「人工三步」。
+
+---
+
+## 给 AI 的话（复制这一段）
+
+```
+帮我在这台机器上安装 FGOUID 插件（FGO 国服查询插件，GsCore 扩展），装完自检并告诉我结果。
+
+背景：
+- 目标插件仓库：https://github.com/karl2829/FgoUID.git
+- 它运行在 gsuid_core（早柚核心）上，是 GsCore 的插件，不是独立服务
+- 依赖由 gsCore 的 AutoInstallDep 自动安装；pyproject.toml 里已声明 pytakumi==0.1.5 / pillow / qrcode
+
+请按顺序做，每步失败就停下来告诉我具体报错：
+
+1. 找到本机 gsuid_core 的插件目录（通常是 <gsuid_core>/gsuid_core/plugins，
+   容器部署时用 `docker ps` 找到 gscore 容器，再 `docker exec <容器> ls /gsuid_core/gsuid_core/plugins` 确认）。
+2. 在插件目录里 clone：
+   git clone https://github.com/karl2829/FgoUID.git FGOUID
+   如果目录已存在，改成 cd FGOUID && git pull --ff-only。
+3. 确认目录里有 __init__.py、pyproject.toml、templates/、data/fgo.db。
+4. 重启 core（容器：docker restart <容器名>；裸机：按你的 supervisor/systemd 方式重启）。
+5. 等 15 秒，然后看日志确认插件加载：
+   docker logs <容器名> --since 2m | grep -i fgo
+   出现 FGOUID 相关日志或没有 ImportError 即算成功。
+6. 让用户在群里（或私聊机器人）依次发：
+   fgo测试            → 应回「FGOUID 插件链路正常 ✅」
+   fgo帮助            → 应出一张帮助卡图片
+   fgo摩根            → 应出一张从者卡（首次较慢）
+   如果 fgo测试 没反应，检查插件是否 enabled、命令前缀是否为 fgo。
+7. 告诉用户：第一次用建议发 `fgo下载资源` 预热素材，之后出图会快很多。
+
+注意：
+- 不要修改插件源码，不要 pip install 到系统 Python（gsCore 用自己的 venv）
+- 不要提交 data/FGOUID/users/ 下的任何文件（那是用户账号数据）
+- 如果 gsCore 版本过低导致加载失败，告诉我版本号，我再看兼容性
+```
+
+---
+
+## 人工三步（不想让 AI 动手时）
+
+```bash
+# 1. 进插件目录并 clone
+cd <gsuid_core>/gsuid_core/plugins
+git clone https://github.com/karl2829/FgoUID.git FGOUID
+
+# 2. 重启
+docker restart <gscore 容器名>
+
+# 3. 群里验证
+#    fgo测试  → FGOUID 插件链路正常 ✅
+```
+
+更省事：直接对机器人发 `core安装插件FGOUID`，再发 `gs重启`。
+
+---
+
+## 给 AI 的补充信息（判断问题用）
+
+| 项 | 值 |
+|---|---|
+| 插件名 | `FGOUID` |
+| 命令前缀 | `fgo`（帮助里所有指令都以它开头） |
+| 入口 | `__init__.py`，注册在 `sv = SV("FGO查询")` |
+| 依赖 | `pytakumi==0.1.5`、`pillow>=10,<14`、`qrcode>=7` |
+| 数据 | `data/fgo.db`（随仓库分发，约 7MB）、`data/FGOUID/`（运行时缓存，gitignore） |
+| 最小 GsCore | 0.10.x（用到 `SV` / `on_command` / `on_prefix` / `on_fullmatch`） |
+| 渲染失败时 | 插件会自动降级成纯文字，不会崩；想强制纯文字发 `fgo设置出图 关` |
+
+### 常见加载失败原因
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| 日志里 `ImportError: pytakumi` | 依赖没装上 | `pip install pytakumi==0.1.5`（装到 gsCore 的 venv） |
+| `takes 2 positional arguments but 3 were given` | GsCore 版本太老，`on_command` 包装行为不同 | 升级 gsCore |
+| 发指令没反应 | 插件没 enabled / 前缀冲突 | Web 控制台里检查 FGOUID 是否启用 |
+| 出图空白 | 素材没下到 | 发 `fgo下载资源`，或检查服务器能否访问 `static.atlasacademy.io` |
