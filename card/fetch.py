@@ -167,8 +167,8 @@ def ensure_remote(name: str, url: str, timeout: int = 25) -> bytes | None:
     return None
 
 
-def remote_images(mapping: dict[str, str], workers: int = 4) -> dict[str, bytes]:
-    """{缓存名: 外链} → {``../assets/<缓存名>``: bytes}，并发下载。"""
+def remote_images(mapping: dict[str, str], workers: int = 3) -> dict[str, bytes]:
+    """{缓存名: 外链} → {``../assets/<缓存名>``: bytes}，并发下载（默认 3 路，别把 CDN 当自家硬盘）。"""
     from concurrent.futures import ThreadPoolExecutor
 
     want = [(n, u) for n, u in mapping.items() if u and not (cache_dir() / n).is_file()]

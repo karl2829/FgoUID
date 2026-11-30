@@ -1001,7 +1001,7 @@ async def get_profile_png(model: dict, quality: str = "std") -> bytes | None:
         mapping[c["icon"]] = c.get("icon_url") or ""
     for iid in (5, 6, 7, 11, 18, 46, 100, 101, 102, 104, 4001, 7999, 6999, 1000, 17):
         mapping[f"item_{iid}.png"] = ITEM_ICON.format(iid)
-    images = await asyncio.to_thread(card_fetch.remote_images, mapping, 8)
+    images = await asyncio.to_thread(card_fetch.remote_images, mapping, 4)
     local_all = PKG / "assets" / "all_gold.png"
     if local_all.is_file():
         images["../assets/all_gold.png"] = local_all.read_bytes()
@@ -1127,7 +1127,7 @@ async def get_card_png(model: dict, quality: str = "std") -> bytes | None:
             mapping[f["face"]] = f["face_url"]
     if model.get("push"):
         mapping[model["push"]["face"]] = model["push"]["face_url"]
-    images = await asyncio.to_thread(card_fetch.remote_images, mapping, 8)
+    images = await asyncio.to_thread(card_fetch.remote_images, mapping, 4)
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
                                   extra_images=images, bleed=28, margin=8)
     try:

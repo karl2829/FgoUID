@@ -704,7 +704,7 @@ def prewarm(model: dict, workers: int = 8) -> None:
         except Exception:
             return
     try:
-        card_fetch.remote_images(mapping, workers)
+        card_fetch.remote_images(mapping, min(workers, 4))
     except Exception:
         pass
 
