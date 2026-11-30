@@ -34,7 +34,7 @@ def main() -> int:
     con = sqlite3.connect(DB)
     con.execute("CREATE TABLE IF NOT EXISTS bond_bonus("
                 "ce_no TEXT PRIMARY KEY, name TEXT, cond TEXT, base TEXT, mx TEXT,"
-                " server TEXT, total INT, ce_id TEXT, cls_only TEXT)")
+                " server TEXT, total INT, ce_id TEXT, cls_only TEXT, art_url TEXT)")
     con.execute("CREATE TABLE IF NOT EXISTS bond_bonus_svt("
                 "ce_no TEXT, svt_id TEXT, name TEXT, cls TEXT, rarity INT, jp INT)")
     con.execute("CREATE INDEX IF NOT EXISTS idx_bb_svt ON bond_bonus_svt(svt_id)")
@@ -51,6 +51,7 @@ def main() -> int:
     for cid, cname in con.execute(
             "SELECT id, name FROM craft_essences ORDER BY CASE region WHEN 'CN' THEN 0 ELSE 1 END"):
         name2id.setdefault(cname, str(cid))
+    id2art = {str(i): (u or "") for i, u in con.execute("SELECT id, art_url FROM ce_details")}
 
     ces, svts = [], []
     for fp in sorted(WIKI.glob("羁绊礼装：No.*.md")):
@@ -85,7 +86,9 @@ def main() -> int:
                 svts.append((no, sid, sm.group(2).strip(), cur_cls, rarity,
                              1 if sm.group(4) else 0))
                 count += 1
-        ces.append((no, name, cond, base, mx, server, count, name2id.get(name, ""), ""))
+        cid = name2id.get(name, "")
+        ces.append((no, name, cond, base, mx, server, count, cid,
+                    "", id2art.get(cid, "")))
 
     # 按职阶限定的羁绊加成礼装（wiki 索引刻意没收录，因为职阶本身就是检索维度）。
     # 按职阶反查时这几张要排在最前面，达标的就是整个职阶，用职阶图标代替头像墙。
@@ -94,11 +97,12 @@ def main() -> int:
             ("2142", "秘密任务", "9408220", "骑兵", "国服"),
             ("2607", "流転の剣聖", "9409320", "剑士", "日服")):
         if not any(c[0] == no for c in ces):
-            ces.append((no, name, f"〔{cls}〕", "4%", "20%", server, 0, ce_id, cls))
+            ces.append((no, name, f"〔{cls}〕", "4%", "20%", server, 0, ce_id, cls,
+                        id2art.get(ce_id, "")))
         else:
-            ces = [c[:8] + (cls,) if c[0] == no else c for c in ces]
+            ces = [c[:8] + (cls, c[9]) if c[0] == no else c for c in ces]
 
-    con.executemany("INSERT OR REPLACE INTO bond_bonus VALUES (?,?,?,?,?,?,?,?,?)", ces)
+    con.executemany("INSERT OR REPLACE INTO bond_bonus VALUES (?,?,?,?,?,?,?,?,?,?)", ces)
     con.executemany("INSERT INTO bond_bonus_svt VALUES (?,?,?,?,?,?)", svts)
     con.commit()
     con.close()
