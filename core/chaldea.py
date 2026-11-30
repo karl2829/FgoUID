@@ -296,8 +296,7 @@ def current_quest(region: str = "CN") -> Optional[dict]:
     且 AP≥20 的关卡 → AP 最大、并列取 quest id 最新（= 最后一站）。
     结果缓存 30 分钟。
     """
-    key = f"__current_{region}"
-    cf = cache_dir() / f"{key}.json"
+    cf = cache_dir() / f"__current_v2_{region}.json"
     try:
         blob = json.loads(cf.read_text(encoding="utf-8"))
         if time.time() - blob["t"] < TTL["current"]:
@@ -343,6 +342,7 @@ def current_quest(region: str = "CN") -> Optional[dict]:
             best = max(pool, key=lambda q: ((q.get("consume") or 0), int(q.get("id") or 0)))
             found = {
                 "qid": int(best["id"]),
+                "war_id": int(wid),
                 "name": best.get("name") or f"关卡 {best['id']}",
                 "ap": int(best.get("consume") or 0),
                 "war": war.get("longName") or war.get("name") or "",
@@ -353,6 +353,84 @@ def current_quest(region: str = "CN") -> Optional[dict]:
         if found:
             break
 
+    if found:
+        try:
+            cf.write_text(json.dumps({"t": time.time(), "d": found}, ensure_ascii=False),
+                          encoding="utf-8")
+        except Exception:
+            pass
+    return found
+
+
+JP_CLASS_CN = {"セイバー": "剑士", "アーチャー": "弓兵", "ランサー": "枪兵", "ライダー": "骑兵",
+               "キャスター": "术士", "アサシン": "暗匿者", "バーサーカー": "狂战士",
+               "エクストラ": "额外职阶"}
+
+
+JP_TERM_CN = {"冠位戴冠戦": "冠位戴冠战", "冠位研鑽戦": "冠位钻研战",
+              "冠位解放戦": "冠位解放战", "冠位認定戦": "冠位认定战",
+              "研鑽戦": "钻研战", "解放戦": "解放战", "認定戦": "认定战",
+              "戴冠戦": "戴冠战"}
+
+
+def _jp_name(text: str) -> str:
+    out = flat(text)
+    for jp, cn in JP_TERM_CN.items():
+        out = out.replace(jp, cn)
+    for jp, cn in JP_CLASS_CN.items():
+        out = out.replace(jp, cn)
+    return out
+
+
+def next_quest(region: str = "CN") -> Optional[dict]:
+    """下一个还没在国服开放的内容（用日服进度前瞻）的最高难度关卡。
+
+    做法：国服 war 索引里没有、但日服有，且 id 紧挨着当前活动 war 的那个，
+    就是「下一个」。国服开服后它自然进了索引，这里会自动跳到再下一个。
+    """
+    cf = cache_dir() / f"__next_v2_{region}.json"
+    try:
+        blob = json.loads(cf.read_text(encoding="utf-8"))
+        if time.time() - blob["t"] < TTL["current"]:
+            return blob["d"]
+    except Exception:
+        pass
+
+    cur = current_quest(region)
+    if not cur or not cur.get("war_id"):
+        return None
+    base = int(cur["war_id"])
+    try:
+        cn_ids = {int(w["id"]) for w in _get(f"{ATLAS}/export/{region}/basic_war.json", TTL["wars"])}
+        jp_wars = _get(f"{ATLAS}/export/JP/basic_war.json", TTL["wars"])
+    except Exception:
+        return None
+
+    cands = sorted((w for w in jp_wars
+                    if int(w["id"]) not in cn_ids and base < int(w["id"]) <= base + 60),
+                   key=lambda w: int(w["id"]))
+    found = None
+    for w in cands[:4]:
+        wid = int(w["id"])
+        try:
+            war = fetch_war(wid, "JP")
+        except Exception:
+            continue
+        pool = [q for q in _war_quests(war)
+                if q.get("type") in ("event", "free") and (q.get("consume") or 0) >= 20]
+        if not pool:
+            continue
+        best = max(pool, key=lambda q: ((q.get("consume") or 0), int(q.get("id") or 0)))
+        found = {
+            "qid": int(best["id"]),
+            "war_id": wid,
+            "name": _jp_name(best.get("name") or f"关卡 {best['id']}"),
+            "ap": int(best.get("consume") or 0),
+            "war": _jp_name(war.get("longName") or war.get("name") or ""),
+            "event": _jp_name(w.get("longName") or w.get("name") or ""),
+            "preview": True,
+        }
+        break
     if found:
         try:
             cf.write_text(json.dumps({"t": time.time(), "d": found}, ensure_ascii=False),
@@ -490,11 +568,13 @@ def _equips(svt: dict) -> list[dict]:
         if not cid:
             continue
         out.append({"id": cid, "lv": int(e.get("lv") or 0),
-                    "mb": bool(e.get("limitBreak")), "name": ce_name(cid)})
+                    "mb": bool(e.get("limitBreak")), "name": ce_name(cid),
+                    "bond": str(cid).startswith("93")})
     if not out and svt.get("ceId"):          # 老格式兜底：只有 ceId
         cid = int(svt["ceId"])
         out.append({"id": cid, "lv": int(svt.get("ceLv") or 0),
-                    "mb": bool(svt.get("ceLimitBreak")), "name": ce_name(cid)})
+                    "mb": bool(svt.get("ceLimitBreak")), "name": ce_name(cid),
+                    "bond": str(cid).startswith("93")})
     return out
 
 
@@ -594,7 +674,7 @@ def wrap_tokens(tokens: list[str], width: int = 22) -> list[str]:
 
 def build(qid: Optional[int] = None, phase: Optional[int] = None,
           n: int = 3, region: str = "CN", offset: int = 0,
-          svt_ids: tuple = ()) -> dict:
+          svt_ids: tuple = (), next_event: bool = False) -> dict:
     """qid 为空时自动取「当前活动最高难度」。返回可直接渲染的模型。
 
     offset 用于翻页（每页 n 队）；svt_id 用于「只看用过某从者的阵容」。
@@ -602,12 +682,17 @@ def build(qid: Optional[int] = None, phase: Optional[int] = None,
     auto = qid is None
     ap = 0
     event_name = ""
+    preview = False
     if qid is None:
-        cur = current_quest(region)
+        cur = next_quest(region) if next_event else current_quest(region)
         if not cur:
-            return {"empty": "没找到正在进行的活动关卡，试试 fgo阵容 <关卡名> 或 fgo阵容 <关卡ID>"}
+            return {"empty": "没找到下一个活动关卡（日服也没有更新的进度）"}
         qid, ap, event_name = int(cur["qid"]), int(cur.get("ap") or 0), cur.get("event") or ""
+        preview = bool(cur.get("preview"))
     meta = resolve_quest(int(qid), phase, region)
+    if preview:
+        meta["name"] = _jp_name(meta.get("name") or "")
+        meta["war"] = _jp_name(meta.get("war") or "")
     res = fetch_teams(meta["qid"], meta["phase"], meta["enemy_hash"], n=n,
                       offset=offset, svt_ids=svt_ids)
     teams = []
@@ -627,7 +712,8 @@ def build(qid: Optional[int] = None, phase: Optional[int] = None,
             "ops": wrap_tokens(action_tokens(payload)),
         })
     return {
-        "auto": auto,
+        "auto": auto and not preview,
+        "preview": preview,
         "qid": meta["qid"],
         "phase": meta["phase"],
         "name": meta["name"],
