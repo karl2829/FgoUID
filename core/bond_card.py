@@ -118,8 +118,14 @@ def class_pages(classes, page: int = 0) -> tuple[list[list[tuple[str, list]]], d
     """按职阶反查：每张羁绊加成礼装一节，列出该职阶里吃得到的从者。"""
     from .db import bond_bonus_by_class
 
+    from .db import bond_bonus_class_only
+
+    cls_list = [classes] if isinstance(classes, str) else list(classes)
     rows = bond_bonus_by_class(classes)
     by: dict[str, dict] = {}
+    # 职阶限定的放最前面（达标=整个职阶，卡片上用职阶图标代替头像墙）
+    for r in bond_bonus_class_only(base_cls := cls_list):
+        by[r["ce_no"]] = {"ce": r, "rows": [], "cls_only": r["cls_only"]}
     for r in rows:
         slot = by.setdefault(r["ce_no"], {"ce": r, "rows": []})
         slot["rows"].append({"svt_id": r["svt_id"], "name": r["svt_name"],
@@ -128,9 +134,14 @@ def class_pages(classes, page: int = 0) -> tuple[list[list[tuple[str, list]]], d
     pages: list[list[tuple[str, list]]] = []
     cur: list[tuple[str, list]] = []
     used = 0
-    for ce_no in sorted(by, key=lambda c: int(c) if c.isdigit() else 9999):
+    order = sorted(by, key=lambda c: (0 if by[c].get("cls_only") else 1,
+                                      int(c) if c.isdigit() else 9999))
+    for ce_no in order:
         slot = by[ce_no]
         ce = slot["ce"]
+        if not slot["rows"]:            # 职阶限定礼装：没有具体从者，占一整节
+            cur.append((ce["ce_name"], [], ce))
+            continue
         rest, first = list(slot["rows"]), True
         while rest:
             room = PER_PAGE - used
@@ -159,17 +170,23 @@ def _ce_row(ce: dict, rows: list) -> str:
     cid = ce["ce_id"] if "ce_id" in ce.keys() else ""
     art = (f'<div class="art"><img src="../assets/ce_{cid}.png"></div>'
            if cid else '<div class="art"></div>')
-    cells = "".join(
-        f'<div class="cell"><img src="../assets/face_{r["svt_id"]}.png">'
-        + ('<div class="jp">日服</div>' if r["jp"] else "")
-        + f'<div class="nm">{esc(r["name"])}</div></div>'
-        for r in rows)
+    cls_only = ce["cls_only"] if "cls_only" in ce.keys() else ""
+    if not rows and cls_only:
+        key = CLS_KEY.get(cls_only, "saber")
+        cells = (f'<div class="cell big"><img src="../assets/cls_{key}.png">'
+                 f'<div class="nm">整个{esc(cls_only)}</div></div>')
+    else:
+        cells = "".join(
+            f'<div class="cell"><img src="../assets/face_{r["svt_id"]}.png">'
+            + ('<div class="jp">日服</div>' if r["jp"] else "")
+            + f'<div class="nm">{esc(r["name"])}</div></div>'
+            for r in rows)
     return (f'<div class="cerow">{art}'
             f'<div class="right"><div class="hd">'
             f'<span class="cn">{esc(ce["ce_name"])}</span>'
             f'<span class="cd">{esc(ce["cond"] or "")}</span>'
             f'<span class="mx">{esc(ce["base"] or "")} → {esc(ce["mx"] or "")}</span>'
-            f'<span class="n">{len(rows)} 名</span></div>'
+            f'<span class="n">{"整个职阶" if cls_only else f"{len(rows)} 名"}</span></div>'
             f'<div class="grid">{cells}</div></div></div>')
 
 
