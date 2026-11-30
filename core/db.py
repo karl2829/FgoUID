@@ -487,6 +487,36 @@ def override_aliases(name: str) -> list[str]:
     return [a for a, target in _overrides().items() if target == name]
 
 
+def alias_targets(alias: str) -> list[tuple[str, str]]:
+    """内置别名表里某条叫法指向哪些条目（用于添加时判重/判冲突）。"""
+    q = _resolve((alias or "").strip())
+    if not q:
+        return []
+    try:
+        con = _conn()
+        try:
+            rows = con.execute(
+                "SELECT DISTINCT entity_type, entity_id FROM aliases WHERE alias = ?",
+                (q,)).fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return []
+    return [(str(r[0]), str(r[1])) for r in rows if r[0]]
+
+
+def alias_total() -> int:
+    """内置别名总条数（help / 列表里显示用）。"""
+    try:
+        con = _conn()
+        try:
+            return int(con.execute("SELECT COUNT(*) FROM aliases").fetchone()[0] or 0)
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return 0
+
+
 def alias_types(query: str) -> set[str]:
     """查询词在内置别名表里精确命中的实体类型集合（servant / ce / mystic）。"""
     q = _resolve(query).strip()
