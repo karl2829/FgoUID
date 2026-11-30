@@ -35,12 +35,19 @@ CLS_ORDER = ["剑士", "弓兵", "枪兵", "骑兵", "魔术师", "暗杀者", "
              "盾兵", "Beast"]
 
 
+def _cls_set(only) -> set:
+    if not only:
+        return set()
+    return {only} if isinstance(only, str) else set(only)
+
+
 def pages_for(ce_no: str, show_all: bool = False,
-              only_cls: str = "") -> list[list[tuple[str, list]]]:
+              only_cls="") -> list[list[tuple[str, list]]]:
     """把达标从者按职阶分组后切成若干页；每页是 [(职阶, [从者行…])]。"""
     rows = bond_bonus_servants(ce_no)
-    if only_cls:
-        rows = [r for r in rows if r["cls"] == only_cls]
+    want = _cls_set(only_cls)
+    if want:
+        rows = [r for r in rows if r["cls"] in want]
     if not show_all:
         rows = [r for r in rows if int(r["rarity"] or 0) >= 4]
 
@@ -74,7 +81,7 @@ def pages_for(ce_no: str, show_all: bool = False,
 
 
 def model_for(ce_no: str, page: int = 0, show_all: bool = False,
-              only_cls: str = "") -> dict | None:
+              only_cls="") -> dict | None:
     ce = bond_bonus_one(ce_no)
     if not ce:
         return None
@@ -112,7 +119,9 @@ def bond_html(model: dict) -> str:
     if ce.get("server") == "日服":
         chips.append('<span class="chip hot">日服限定</span>')
     if model.get("only_cls"):
-        chips.append(f'只看 <b>{esc(model["only_cls"])}</b>')
+        oc = model["only_cls"]
+        label = oc if isinstance(oc, str) else " / ".join(oc)
+        chips.append(f'只看 <b>{esc(label)}</b>')
     chips.append("全部星级" if model["show_all"] else "只显示 5★ / 4★")
 
     body = "".join(_sec_html(c, r) for c, r in page_secs)
@@ -133,15 +142,16 @@ def bond_html(model: dict) -> str:
 
 
 async def get_bond_png(ce_no: str, page: int = 0, show_all: bool = False,
-                       quality: str = "std", only_cls: str = "") -> tuple[bytes, dict] | None:
+                       quality: str = "std", only_cls="") -> tuple[bytes, dict] | None:
     from ..card import fetch
 
     model = model_for(ce_no, page, show_all, only_cls)
     if not model:
         return None
     html = bond_html(model)
+    oc = model.get("only_cls") or ""
     sig = (f"|{WIDTH}x{BLEED}x{MARGIN}|{model['page']}|{int(show_all)}|"
-           f"{model.get('only_cls') or ''}")
+           + (oc if isinstance(oc, str) else ",".join(oc)))
     key = hashlib.sha1((html + quality + sig).encode("utf-8")).hexdigest()[:12]
     folder = store.file("cards")
     folder.mkdir(parents=True, exist_ok=True)
