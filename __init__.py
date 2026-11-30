@@ -1205,6 +1205,53 @@ async def fgo_bond_ce(bot: Bot, ev: Event):
     return await bot.send(f"没找到「{arg}」对应的从者或礼装")
 
 
+@sv.on_command(("fgo问题", "fgo反馈", "fgobug"), block=True)
+async def fgo_feedback(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
+    from .core import feedback
+
+    arg = (ev.text or "").strip()
+    module, text = feedback.parse(arg)
+
+    # 只发 fgo问题：给格式说明
+    if not text:
+        if module and module != "其他":
+            return await bot.send(
+                f"收到模块「{module}」，但还没写问题描述。\n"
+                f"补一句就行：fgo问题 {module} <你遇到的情况>")
+        return await bot.send(feedback.format_prompt())
+
+    if len(text) < 4:
+        return await bot.send("描述太短了，多写几个字我才能定位问题：\n"
+                              f"fgo问题 {module} <发生了什么 / 你发的什么指令>")
+
+    no = feedback.add(ev, module, text)
+    await bot.send(
+        f"已记录 #{no}：模块「{module}」\n"
+        f"{text[:120]}{'…' if len(text) > 120 else ''}\n"
+        "修好会在群里说。补充信息直接再发一条 fgo问题 就行")
+
+
+@sv.on_command(("fgo问题列表", "fgo反馈列表"), block=True)
+async def fgo_feedback_list(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
+    from .core import feedback
+
+    if not feedback.is_admin(ev.user_id):
+        return await bot.send("只有管理员能看反馈列表")
+    rows = feedback.recent(20)
+    if not rows:
+        return await bot.send("还没有收到反馈")
+    lines = [f"最近 {len(rows)} 条反馈（共 {feedback.count()} 条）："]
+    for r in rows:
+        t = time.strftime("%m-%d %H:%M", time.localtime(int(r.get("ts") or 0)))
+        lines.append(f"#{r.get('no')} {t} [{r.get('module')}] {str(r.get('text'))[:60]}")
+    lines.append("原始记录：data/FGOUID/feedback.jsonl")
+    await bot.send("\n".join(lines))
+
+
 @sv.on_command("fgo设置限频", block=True)
 async def fgo_set_rate(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
