@@ -52,6 +52,8 @@ TTL = {
 }
 
 MAX_TOTAL = 5000       # 阵容接口没按关卡过滤时的兜底阈值
+FILTER_SCAN = 200      # 按从者筛时一次最多看多少队（接口 limit 上限）
+_FILTER_CACHE: dict = {}
 THROTTLE = 0.5         # 两次请求最小间隔（秒），社区服务器别打太狠
 
 _lock = threading.Lock()
@@ -168,6 +170,13 @@ def svt_class_key(svt_id: int | str) -> str:
         return "beast"
     return ""
 
+
+# 冠位职阶 id = 10000 + 普通职阶 id（Atlas ClassIcons/class1_{id}.png）
+GRAND_CLASS_ID = {"saber": 10001, "archer": 10002, "lancer": 10003, "rider": 10004,
+                  "caster": 10005, "assassin": 10006, "berserker": 10007,
+                  "shielder": 10008, "ruler": 10009, "alterego": 10010,
+                  "avenger": 10011, "mooncancer": 10023, "foreigner": 10025,
+                  "pretender": 10028}
 
 CLASS_KEYS = {"saber", "archer", "lancer", "rider", "caster", "assassin", "berserker",
               "shielder", "ruler", "avenger", "alterego", "mooncancer", "foreigner",
@@ -397,10 +406,11 @@ def decode_team(payload: str) -> dict:
     return json.loads(gzip.decompress(raw))
 
 
-def fetch_teams(qid: int, phase: int, enemy_hash: Optional[str],
-                n: int = 3, sort: str = "upvotes") -> dict:
-    """按关卡取玩家阵容 → {total, rows:[{row, payload}]}。"""
-    params = {"questId": qid, "phase": phase, "sort": sort, "limit": n}
+def _teams_raw(qid: int, phase: int, enemy_hash: Optional[str],
+               limit: int = 3, offset: int = 0, sort: str = "upvotes") -> dict:
+    params = {"questId": qid, "phase": phase, "sort": sort, "limit": limit}
+    if offset:
+        params["offset"] = offset
     if enemy_hash:
         params["enemyHash"] = enemy_hash
     url = f"{API}/api/v1/teams/?{urllib.parse.urlencode(params)}"
@@ -415,6 +425,35 @@ def fetch_teams(qid: int, phase: int, enemy_hash: Optional[str],
         except Exception:
             continue
     return {"total": total, "rows": rows}
+
+
+def fetch_teams(qid: int, phase: int, enemy_hash: Optional[str],
+                n: int = 3, sort: str = "upvotes", offset: int = 0,
+                svt_id: int = 0) -> dict:
+    """按关卡取玩家阵容 → {total, rows:[{row, payload}]}。
+
+    svt_id 非 0 时按从者筛选：接口没有这个参数，只能拉一大页（上限 200）
+    在本地解码后过滤，结果缓存 10 分钟，翻页不重复拉。
+    """
+    if not svt_id:
+        return _teams_raw(qid, phase, enemy_hash, n, offset, sort)
+
+    key = (qid, phase, svt_id)
+    hit = _FILTER_CACHE.get(key)
+    if hit and time.time() - hit[0] < 600:
+        hits = hit[1]
+    else:
+        raw = _teams_raw(qid, phase, enemy_hash, FILTER_SCAN, 0, sort)
+        hits = []
+        for item in raw["rows"]:
+            team = item["payload"].get("team") or {}
+            ids = {int(x["svtId"]) for x in
+                   (team.get("onFieldSvts") or []) + (team.get("backupSvts") or []) if x}
+            if svt_id in ids:
+                hits.append(item)
+        _FILTER_CACHE[key] = (time.time(), hits)
+    return {"total": len(hits), "rows": hits[offset:offset + n],
+            "filtered": True, "scanned": FILTER_SCAN}
 
 
 def resolve_quest(qid: int, phase: Optional[int] = None,
@@ -471,13 +510,14 @@ def _slot(svt: dict) -> dict:
         "np": int(svt.get("tdLv") or 0),
         "lv": int(svt.get("lv") or 0),
         "skills": [int(x) for x in (svt.get("skillLvs") or []) if x is not None],
-        "append": [int(x or 0) for x in (svt.get("appendLvs") or [])][:3],
+        "append": [int(x or 0) for x in (svt.get("appendLvs") or [])][:5],
         "ces": equips,                        # 全部礼装（1~3 个）
         "ce": int(first.get("id") or 0),
         "ce_name": first.get("name") or "",
         "ce_lv": int(first.get("lv") or 0),
         "ce_mb": bool(first.get("mb")),
         "grand": bool(svt.get("grandSvt")),
+        "grand_cls": GRAND_CLASS_ID.get(svt_class_key(sid), 0),
         "support": (svt.get("supportType") or "none") != "none",
         "backup": False,
     }
@@ -552,8 +592,12 @@ def wrap_tokens(tokens: list[str], width: int = 22) -> list[str]:
 # ---------------------------------------------------------------- 一步到位
 
 def build(qid: Optional[int] = None, phase: Optional[int] = None,
-          n: int = 3, region: str = "CN") -> dict:
-    """qid 为空时自动取「当前活动最高难度」。返回可直接渲染的模型。"""
+          n: int = 3, region: str = "CN", offset: int = 0,
+          svt_id: int = 0) -> dict:
+    """qid 为空时自动取「当前活动最高难度」。返回可直接渲染的模型。
+
+    offset 用于翻页（每页 n 队）；svt_id 用于「只看用过某从者的阵容」。
+    """
     auto = qid is None
     ap = 0
     event_name = ""
@@ -563,7 +607,8 @@ def build(qid: Optional[int] = None, phase: Optional[int] = None,
             return {"empty": "没找到正在进行的活动关卡，试试 fgo阵容 <关卡名> 或 fgo阵容 <关卡ID>"}
         qid, ap, event_name = int(cur["qid"]), int(cur.get("ap") or 0), cur.get("event") or ""
     meta = resolve_quest(int(qid), phase, region)
-    res = fetch_teams(meta["qid"], meta["phase"], meta["enemy_hash"], n=n)
+    res = fetch_teams(meta["qid"], meta["phase"], meta["enemy_hash"], n=n,
+                      offset=offset, svt_id=svt_id)
     teams = []
     for i, item in enumerate(res["rows"], 1):
         payload = item["payload"]
@@ -571,7 +616,7 @@ def build(qid: Optional[int] = None, phase: Optional[int] = None,
         mc = team.get("mysticCode") or {}
         mid = mc.get("mysticCodeId")
         teams.append({
-            "idx": i,
+            "idx": offset + i,
             "up": int(item["row"].get("up") or 0),
             "down": int(item["row"].get("down") or 0),
             "user": item["row"].get("username") or "",
@@ -589,6 +634,13 @@ def build(qid: Optional[int] = None, phase: Optional[int] = None,
         "war": meta.get("war") or "",
         "event": event_name,
         "total": res["total"],
+        "offset": offset,
+        "enemy_hash": meta["enemy_hash"] or "",
+        "page": offset // max(n, 1) + 1,
+        "filtered": bool(res.get("filtered")),
+        "scanned": res.get("scanned") or 0,
+        "svt_id": svt_id,
+        "svt_name": svt_name(svt_id) if svt_id else "",
         "teams": teams,
         "at": int(time.time()),
         "empty": "" if teams else "这个关卡还没有人上传阵容",

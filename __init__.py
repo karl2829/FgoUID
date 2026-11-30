@@ -313,9 +313,14 @@ async def fgo_gacha(bot: Bot, ev: Event):
 
 # ---------------------------------------------------------------- Chaldea 阵容
 
-_TEAMS_STATE: dict[str, tuple[float, dict]] = {}
+_TEAMS_STATE: dict[str, dict] = {}
 TEAMS_TTL = 1800
-NUM_CN = "①②③④⑤⑥"
+TEAMS_PER_PAGE = 3
+TEAMS_MAX_PAGES = 5        # 关卡浏览：最多 5 页 / 15 队
+TEAMS_FILTER_PAGES = 3     # 按从者筛：最多 3 页 / 9 队
+PAGE_NEXT = ("下一页", "下页", "翻页", "next", "+1")
+PAGE_PREV = ("上一页", "上页", "prev", "-1")
+NUM_CN = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮"
 
 
 def _teams_text(model: dict) -> str:
@@ -323,7 +328,13 @@ def _teams_text(model: dict) -> str:
     head = f"【{model['name']}】"
     if model.get("ap"):
         head += f" {model['ap']}AP"
-    lines = [head, f"共享 {model.get('total') or 0} 队　关卡 {model['qid']}/{model['phase']}"]
+    tags = []
+    if model.get("filtered"):
+        tags.append(f"只看 {model.get('svt_name')}")
+    if int(model.get("page") or 1) > 1:
+        tags.append(f"第 {model.get('page')} 页")
+    lines = [head + ("　" + "　".join(tags) if tags else ""),
+             f"共享 {model.get('total') or 0} 队　关卡 {model['qid']}/{model['phase']}"]
     if model.get("empty"):
         lines.append(model["empty"])
         return "\n".join(lines)
@@ -335,15 +346,18 @@ def _teams_text(model: dict) -> str:
             for s in t.get("seats") or [])
         mc = (t.get("mc") or {}).get("name") or "—"
         lines.append(f"{NUM_CN[t['idx'] - 1]} 👍{t['up']}　{seats}　｜ {mc}")
-    lines.append(f"回复 {'/'.join(str(t['idx']) for t in model['teams'])} 看该队操作顺序")
+    rng = "/".join(str(t["idx"]) for t in model["teams"])
+    lines.append(f"回复 {rng} 看该队操作顺序")
+    if int(model.get("page") or 1) < int(model.get("pages") or 1):
+        lines.append("「下一页」继续翻")
     return "\n".join(lines)
 
 
 async def _teams_ops(bot: Bot, ev: Event, idx: int):
     st = _TEAMS_STATE.get(str(ev.user_id))
-    if not st or time.time() - st[0] > TEAMS_TTL:
+    if not st or time.time() - st["ts"] > TEAMS_TTL:
         return await bot.send("先发 fgo阵容 查一次，再回 1/2/3 看那一队的操作顺序（30 分钟内有效）")
-    model = st[1]
+    model = st["model"]
     team = next((x for x in model.get("teams") or [] if x["idx"] == idx), None)
     if team is None:
         rng = "/".join(str(x["idx"]) for x in model.get("teams") or [])
@@ -369,12 +383,15 @@ async def _teams_ops(bot: Bot, ev: Event, idx: int):
     await bot.send("\n".join(lines))
 
 
-async def _teams_query(bot: Bot, ev: Event, qid: int | None, phase: int | None = None):
+async def _teams_query(bot: Bot, ev: Event, qid: int | None, phase: int | None = None,
+                       svt_id: int = 0, offset: int = 0, max_pages: int | None = None):
     from .core import chaldea, teams_card
 
+    limit = max_pages or (TEAMS_FILTER_PAGES if svt_id else TEAMS_MAX_PAGES)
     try:
         model = await asyncio.wait_for(
-            asyncio.to_thread(chaldea.build, qid, phase, 3), timeout=45)
+            asyncio.to_thread(chaldea.build, qid, phase, TEAMS_PER_PAGE, "CN", offset, svt_id),
+            timeout=90)
     except asyncio.TimeoutError:
         return await bot.send("阵容接口响应太慢，稍后再试一次（数据会缓存，第二次快很多）")
     except Exception as e:  # noqa: BLE001
@@ -382,18 +399,48 @@ async def _teams_query(bot: Bot, ev: Event, qid: int | None, phase: int | None =
         return await bot.send(f"阵容查询失败：{e}\n（Chaldea 是社区接口，偶尔会抽风）")
 
     if not model.get("teams"):
+        if offset:
+            return await bot.send("没有更多阵容了（已经到底）")
+        if svt_id:
+            return await bot.send(f"{model['name']} 里暂时没有用过 {model.get('svt_name')} 的共享阵容")
         return await bot.send(model.get("empty") or "这个关卡还没有人上传阵容")
 
-    _TEAMS_STATE[str(ev.user_id)] = (time.time(), model)
+    page = int(model.get("page") or 1)
+    model["pages"] = limit
+    _TEAMS_STATE[str(ev.user_id)] = {
+        "ts": time.time(), "qid": model["qid"], "phase": model["phase"],
+        "svt": svt_id, "page": page, "max_pages": limit, "model": model,
+    }
 
     if image_on(ev):
         png = await teams_card.get_png(model, quality_of(ev))
         if png:
+            bits = []
             if model.get("auto"):
-                await bot.send(f"当前活动最高难度 · {model['name']}（回 1/2/3 看该队操作）")
+                bits.append(f"当前活动最高难度 · {model['name']}")
+            if svt_id:
+                bits.append(f"只看 {model.get('svt_name')} · 共 {model['total']} 队")
+            bits.append(f"第 {page}/{limit} 页")
+            if page < limit:
+                bits.append("「下一页」继续")
+            await bot.send("　·　".join(bits))
             await bot.send(MessageSegment.image(png))
             return
     await bot.send(_teams_text(model))
+
+
+async def _teams_turn(bot: Bot, ev: Event, delta: int):
+    st = _TEAMS_STATE.get(str(ev.user_id))
+    if not st or time.time() - st["ts"] > TEAMS_TTL:
+        return await bot.send("先发 fgo阵容 查一次，再用「下一页」翻页（30 分钟内有效）")
+    page = int(st["page"]) + delta
+    if page < 1:
+        return await bot.send("已经是第一页了")
+    if page > int(st["max_pages"]):
+        return await bot.send(
+            f"最多翻到第 {st['max_pages']} 页（共 {st['max_pages'] * TEAMS_PER_PAGE} 队）")
+    return await _teams_query(bot, ev, st["qid"], st["phase"], st["svt"],
+                              (page - 1) * TEAMS_PER_PAGE, st["max_pages"])
 
 
 @sv.on_command(("fgo阵容", "fgo配队", "fgo队伍"), block=True)
@@ -403,43 +450,66 @@ async def fgo_teams(bot: Bot, ev: Event):
 
     arg = (ev.text or "").strip()
 
-    # ① 追问：单个数字 = 看第 N 队的操作（不重新请求接口）
-    if len(arg) == 1 and arg.isdigit() and 1 <= int(arg) <= 6:
+    # ① 翻页
+    if arg in PAGE_NEXT:
+        return await _teams_turn(bot, ev, 1)
+    if arg in PAGE_PREV:
+        return await _teams_turn(bot, ev, -1)
+
+    # ② 追问：单个数字 = 看第 N 队的操作（不重新请求接口）
+    if arg.isdigit() and 1 <= int(arg) <= 15 and len(arg) <= 2:
         return await _teams_ops(bot, ev, int(arg))
 
-    # ② 没给关卡 → 当前活动最高难度
+    # ③ 没给关卡 → 当前活动最高难度
     if not arg:
         return await _teams_query(bot, ev, None)
 
-    # ②b 口语化的「最高难度」也认（90++/90+/最高）
+    # ④ 口语化的「最高难度」也认（90++/90+/最高）
     if arg in ("最高难度", "最高", "顶配", "90++", "90+", "90+++", "90"):
         return await _teams_query(bot, ev, None)
 
-    # ③ 关卡 ID / Chaldea/Atlas 的 quest URL
+    # ⑤ 关卡 ID / Chaldea/Atlas 的 quest URL
     spec = chaldea.parse_quest_spec(arg)
     if spec:
         return await _teams_query(bot, ev, spec[0], spec[1])
 
-    # ④ 按关卡名 / 活动名搜本地库
+    # ⑥ 按关卡名 / 活动名搜本地库
     rows = chaldea.search_quests(arg)
-    if not rows:
-        return await bot.send(
-            f"没找到含「{arg}」的关卡。\n"
-            "用法：fgo阵容（当前活动）／fgo阵容 90++／fgo阵容 94150847")
-    # 命中都落在同一个活动里 → 直接取该活动最高难度（关「弓冠」这种缩略叫法）
-    wars = {int(r["war_id"] or 0) for r in rows}
-    if len(wars) == 1 and len(rows) > 1:
-        best = max(rows, key=lambda r: int(r["id"]))
-        return await _teams_query(bot, ev, int(best["id"]))
+    if rows:
+        # 命中都落在同一个活动里 → 直接取该活动最高难度（关「弓冠」这种缩略叫法）
+        wars = {int(r["war_id"] or 0) for r in rows}
+        if len(wars) == 1 and len(rows) > 1:
+            best = max(rows, key=lambda r: int(r["id"]))
+            return await _teams_query(bot, ev, int(best["id"]))
+        if len(rows) > 1:
+            lines = [f"「{arg}」命中 {len(rows)} 个关卡，挑一个发 fgo阵容 <关卡ID>："]
+            for r in rows[:8]:
+                where = chaldea.flat(r["war"] or r["type"] or "")
+                lines.append(f"· {r['id']}　{chaldea.flat(r['name'])[:26]}　（{where[:16]}）")
+            return await bot.send("\n".join(lines))
+        return await _teams_query(bot, ev, int(rows[0]["id"]))
 
-    if len(rows) > 1:
-        lines = [f"「{arg}」命中 {len(rows)} 个关卡，挑一个发 fgo阵容 <关卡ID>："]
-        for r in rows[:8]:
-            where = chaldea.flat(r["war"] or r["type"] or "")
-            lines.append(f"· {r['id']}　{chaldea.flat(r['name'])[:26]}　（{where[:16]}）")
-        return await bot.send("\n".join(lines))
-    return await _teams_query(bot, ev, int(rows[0]["id"]))
+    # ⑦ 当成从者名：在当前活动最高难度里筛「用过这个从者」的阵容
+    from .core.db import find_servants
 
+    svts = find_servants(arg)
+    if svts:
+        if len(svts) > 1:
+            lines = [f"「{arg}」命中 {len(svts)} 位从者，加职阶或星级再试："]
+            for r in svts[:8]:
+                lines.append(f"· {r['name']}　{r['servant_class']} {r['rarity']}★")
+            lines.append("例：fgo阵容 弓 5星 伊什塔尔")
+            return await bot.send("\n".join(lines))
+        return await _teams_query(bot, ev, None, svt_id=int(svts[0]["id"]))
+
+    return await bot.send(
+        f"没找到「{arg}」对应的关卡或从者。\n"
+        "用法：fgo阵容（当前活动）／fgo阵容 弓冠／fgo阵容 94150847／fgo阵容 伊什塔尔")
+
+
+@sv.on_command("fgo冠位下一页", block=True)
+async def fgo_teams_next(bot: Bot, ev: Event):
+    return await _teams_turn(bot, ev, 1)
 
 
 @sv.on_fullmatch(("fgo今日老婆", "今日老婆", "fgo老婆"), block=True)
