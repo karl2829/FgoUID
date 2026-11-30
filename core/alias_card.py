@@ -67,21 +67,14 @@ def model_for(etype: str, row, aliases: list[dict]) -> dict:
         furl = str(g("icon_url") or "")
         sub = "御主衣服"
         cno = f"ID {eid}"
-    builtin = _split_builtin(g("aliases")) if etype == "servant" else []
+    from .db import builtin_aliases, override_aliases
+
+    builtin = builtin_aliases(etype, eid)
+    for a in override_aliases(name):
+        if a not in builtin:
+            builtin.append(a)
     return {"etype": etype, "id": eid, "name": name, "face": face, "face_url": furl,
             "sub": sub, "cno": cno, "aliases": aliases, "builtin": builtin}
-
-
-def _split_builtin(raw) -> list[str]:
-    """servants.aliases 是「284、C呆、aetly、…」这种，去掉纯数字（图鉴号）。"""
-    out, seen = [], set()
-    for part in str(raw or "").replace(",", "、").split("、"):
-        p = part.strip()
-        if not p or p.isdigit() or p in seen:
-            continue
-        seen.add(p)
-        out.append(p)
-    return out
 
 
 def alias_html(model: dict) -> str:

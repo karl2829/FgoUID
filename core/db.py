@@ -460,6 +460,33 @@ def format_mystic(row) -> str:
     return "\n".join(lines)
 
 
+def builtin_aliases(etype: str, eid: str | int) -> list[str]:
+    """内置别名表里某个条目的全部叫法（从者/礼装/御主衣服通用）。"""
+    out, seen = [], set()
+    try:
+        con = _conn()
+        try:
+            rows = con.execute(
+                "SELECT alias FROM aliases WHERE entity_type=? AND entity_id=?",
+                (etype, str(eid))).fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return []
+    for r in rows:
+        a = str(r[0] or "").strip()
+        if not a or a.isdigit() or a in seen:   # 纯数字是图鉴编号，卡上已有
+            continue
+        seen.add(a)
+        out.append(a)
+    return out
+
+
+def override_aliases(name: str) -> list[str]:
+    """overrides/aliases.json 里指向这个名字的手工叫法（宝石翁/黑杯这类）。"""
+    return [a for a, target in _overrides().items() if target == name]
+
+
 def alias_types(query: str) -> set[str]:
     """查询词在内置别名表里精确命中的实体类型集合（servant / ce / mystic）。"""
     q = _resolve(query).strip()
