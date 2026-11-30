@@ -487,6 +487,33 @@ def override_aliases(name: str) -> list[str]:
     return [a for a, target in _overrides().items() if target == name]
 
 
+def bond_ce_of(svt_id: str | int) -> list[sqlite3.Row]:
+    """这骑从者的羁绊礼装（通常 1 件）。"""
+    try:
+        con = _conn()
+        try:
+            return con.execute(
+                "SELECT ce_id, name FROM bond_ce WHERE svt_id = ?", (str(svt_id),)).fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return []
+
+
+def bond_ce_owner(ce_id: str | int) -> str:
+    """羁绊礼装 → 归属从者 svtId（不是羁绊礼装就返回空）。"""
+    try:
+        con = _conn()
+        try:
+            row = con.execute("SELECT svt_id FROM bond_ce WHERE ce_id = ?",
+                              (str(ce_id),)).fetchone()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return ""
+    return str(row[0]) if row else ""
+
+
 def alias_targets(alias: str) -> list[tuple[str, str]]:
     """内置别名表里某条叫法指向哪些条目（用于添加时判重/判冲突）。"""
     q = _resolve((alias or "").strip())
