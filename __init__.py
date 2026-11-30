@@ -725,6 +725,15 @@ async def fgo_waifu(bot: Bot, ev: Event):
         return await bot.send("数据还没同步好，稍后再试")
     if not image_on(ev):
         return await bot.send(format_waifu(pick))
+    # 先出专门的「今日老婆」卡（粉色 + 立绘 + 召唤语），失败再回落到从者卡
+    try:
+        from .core.waifu_card import get_waifu_png
+
+        png = await asyncio.wait_for(get_waifu_png(pick, quality_of(ev)), timeout=45)
+        if png:
+            return await bot.send(MessageSegment.image(png))
+    except Exception as e:
+        logger.warning(f"[FGOUID] 今日老婆卡渲染失败，回落从者卡：{e}")
     try:
         pngs = await render_cards(pick["id"], lang=lang_of(ev), quality=quality_of(ev),
                                   skill=skill_of(ev))
