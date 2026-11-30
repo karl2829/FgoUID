@@ -1,0 +1,62 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<style>
+:root{
+  --bg-top:#17243D; --bg-base:#131E33; --bg-bottom:#0C1524;
+  --gold-hi:#F5E3AE; --gold:#E3C36B; --gold-mid:#C9A227; --num:#FFE9AE;
+  --metal-ring:linear-gradient(128deg,#6E5620 0%,#C9A227 9%,#F8EDCB 19%,#E8C877 31%,
+               #A8862F 47%,#C9A227 63%,#F5E3AE 79%,#8A6E1A 93%,#C9A227 100%);
+  --pad-x:34px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{padding:28px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-serif;
+  -webkit-font-smoothing:antialiased;color:#FFFFFF}
+.card{width:760px;padding:1.5px;border-radius:20px;background:var(--metal-ring);
+  box-shadow:0 0 0 1px rgba(227,195,107,.16), 0 26px 70px rgba(0,0,0,.66)}
+.inner{position:relative;border-radius:18.5px;overflow:hidden;
+  background:linear-gradient(180deg,var(--bg-top) 0%,var(--bg-base) 46%,var(--bg-bottom) 100%);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.08);
+  padding-bottom:16px}
+.top-gloss{position:absolute;left:0;right:0;top:0;height:1.5px;
+  background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55) 20%,rgba(255,255,255,.14) 48%,rgba(255,255,255,0) 74%)}
+
+.head{display:flex;align-items:flex-end;justify-content:space-between;padding:20px var(--pad-x) 2px}
+.head .t{font-size:27px;color:var(--gold-hi);letter-spacing:.10em}
+.head .s{font-size:12px;color:#8E9CB0;margin-top:6px;letter-spacing:.06em}
+
+.cur{display:flex;gap:8px;margin:14px var(--pad-x) 0}
+.cur .b{flex:1 1 0;padding:9px 12px;border-radius:10px;text-align:center;
+  background:linear-gradient(180deg,#1B2A45,#16223A);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.cur .k{font-size:11px;color:#A9B8CC;letter-spacing:.10em}
+.cur .v{font-size:16px;color:var(--num);margin-top:5px}
+
+.split{display:flex;align-items:center;gap:10px;margin:16px var(--pad-x) 0}
+.split .bar{width:3px;height:14px;border-radius:2px;background:var(--gold-mid)}
+.split .l{font-size:12.5px;color:#AFBCCE;letter-spacing:.16em}
+.split .ln{flex:1;height:1px;background:linear-gradient(90deg,rgba(201,162,39,.45),rgba(201,162,39,0))}
+
+.cmds{margin:10px var(--pad-x) 0;display:flex;flex-direction:column;gap:6px}
+.cmd{display:flex;align-items:baseline;gap:14px;padding:7px 12px;border-radius:9px;
+  background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.cmd .k{flex:0 0 250px;font-size:13.5px;color:var(--gold-hi)}
+.cmd .d{flex:1 1 auto;font-size:12px;color:#9FB0C6}
+
+.foot{display:flex;justify-content:center;margin-top:14px}
+.foot div{font-size:10.5px;color:#4E5A6E}
+</style></head><body>
+<div class="card"><div class="inner">
+<div class="top-gloss"></div>
+
+<div class="head">
+  <div>
+    <div class="t">设置</div>
+    <div class="s">{{WHERE}}　·　改完当场生效</div>
+  </div>
+</div>
+
+<div class="cur">{{CUR}}</div>
+
+<div class="split"><div class="bar"></div><div class="l">指 令</div><div class="ln"></div></div>
+<div class="cmds">{{CMDS}}</div>
+
+<footer class="foot"><div>FGOUID · 设置项按群/私聊各自生效</div></footer>
+</div></div></body></html>
