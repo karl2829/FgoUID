@@ -27,6 +27,15 @@ def _stamp() -> str:
     return now.strftime("%Y-%m-%d") + "　周" + "一二三四五六日"[now.weekday()]
 
 
+def _icon_key(cls: str) -> str:
+    """servants.servant_class → card/assets 里的图标键。"""
+    return {"alterego": "alterego", "mooncancer": "mooncancer"}.get(
+        cls, cls if cls in {
+            "saber", "archer", "lancer", "rider", "caster", "assassin", "berserker",
+            "ruler", "avenger", "foreigner", "pretender", "shielder", "beast",
+        } else "beast")
+
+
 def model_for(etype: str, row, aliases: list[dict]) -> dict:
     """把命中行 + 别名列表转成卡片模型。"""
     from .db import CLASS_CN
@@ -42,7 +51,11 @@ def model_for(etype: str, row, aliases: list[dict]) -> dict:
         cls = str(g("servant_class") or "").lower()
         name = str(g("name") or "")
         face, furl = f"face_{eid}.png", FACE_URL.format(eid)
-        sub = f"{CLASS_CN.get(cls, cls) or '从者'}　·　{int(g('rarity', 0) or 0)}★"
+        rarity = int(g("rarity", 0) or 0)
+        tier = "gold" if rarity >= 4 else ("silver" if rarity == 3 else "bronze")
+        icon = f"../card/assets/{_icon_key(cls)}_{tier}.png"
+        sub = (f'<img src="{icon}"><span>{CLASS_CN.get(cls, cls) or "从者"}</span>'
+               f'<span class="star">{"★" * min(rarity, 5)}</span>')
         cno = f"ID {eid}"
         try:
             from .db import _conn
@@ -74,7 +87,8 @@ def model_for(etype: str, row, aliases: list[dict]) -> dict:
         if a not in builtin:
             builtin.append(a)
     return {"etype": etype, "id": eid, "name": name, "face": face, "face_url": furl,
-            "sub": sub, "cno": cno, "aliases": aliases, "builtin": builtin}
+            "sub": sub, "sub_is_html": etype == "servant",
+            "cno": cno, "aliases": aliases, "builtin": builtin}
 
 
 def alias_html(model: dict) -> str:
@@ -90,11 +104,11 @@ def alias_html(model: dict) -> str:
             for a in items)
 
     body = (
-        '<div class="sec"><div class="bar"></div><b>内置叫法</b>'
+        '<div class="sec"><div class="bar"></div><b>默认别名</b>'
         f'<div class="n">{len(builtin)} 个</div></div>'
         + (f'<div class="chips">{chips(builtin, False)}</div>' if builtin
-           else '<div class="empty">这个条目没有内置叫法</div>')
-        + '<div class="sec"><div class="bar"></div><b>机器人里大家加的</b>'
+           else '<div class="empty">这个条目没有默认别名</div>')
+        + '<div class="sec"><div class="bar"></div><b>自定义别名</b>'
         f'<div class="n">{len(custom)} 个</div></div>'
         + (f'<div class="chips">{chips(custom, True)}</div>' if custom
            else '<div class="empty">还没有人加过，发「fgo别名 添加 …」试试</div>')
@@ -106,7 +120,7 @@ def alias_html(model: dict) -> str:
         "TODAY": _stamp(),
         "FACE": model["face"],
         "NAME": esc(model.get("name") or ""),
-        "SUB": esc(model.get("sub") or ""),
+        "SUB": (model.get("sub") or "") if model.get("sub_is_html") else esc(model.get("sub") or ""),
         "CNO": esc(model.get("cno") or ""),
         "COUNT": str(total),
         "BODY": body,
