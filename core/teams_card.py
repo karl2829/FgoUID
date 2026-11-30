@@ -45,7 +45,8 @@ CLS_TIER = {5: "gold", 4: "gold", 3: "silver", 2: "bronze", 1: "bronze"}
 
 FACE_URL = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
 GRAND_ICON_URL = "https://static.atlasacademy.io/CN/ClassIcons/class1_{}.png"
-CE_URL = "https://static.atlasacademy.io/CN/EquipFaces/f_{}0.png"
+# 礼装的方脸图（128×128）：EquipFaces 是 150×68 的异形卡框，塞方格要裁剪
+CE_URL = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
 
 # ---- FGOUID 暗金主题 ----
 C = {
