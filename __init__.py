@@ -887,6 +887,47 @@ def _maybe_tip_prewarm(bot, servant_id) -> None:
         "（这骑的素材是临时下的，第一次会慢；想后面都快就发 fgo下载资源 后台预热）"))
 
 
+@sv.on_command(("fgo羁绊礼装从者", "fgo羁绊礼装"), block=True)
+async def fgo_bond_ce(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
+    from .core.db import bond_ce_of, bond_ce_owner, find_ce, find_servants
+
+    arg = (ev.text or "").strip()
+    if not arg:
+        return await bot.send(
+            "用法：fgo羁绊礼装从者 <礼装名或从者名>\n"
+            "· 查礼装 → 归属从者：fgo羁绊礼装从者 星之王冠\n"
+            "· 查从者 → 羁绊礼装：fgo羁绊礼装从者 阿尔托莉雅")
+
+    # ① 先当从者：列他的羁绊礼装
+    svts = find_servants(arg)
+    if svts and len({r["name"] for r in svts}) == 1:
+        row = svts[0]
+        ces = bond_ce_of(row["id"])
+        if not ces:
+            return await bot.send(f"「{row['name']}」还没有羁绊礼装（羁绊礼装随羁绊等级开放）")
+        lines = [f"{row['name']} 的羁绊礼装："]
+        for c in ces:
+            lines.append(f"· No.{c['ce_id']}　{c['name']}")
+        lines.append("想看礼装效果直接发 fgo" + ces[0]["name"])
+        return await bot.send("\n".join(lines))
+
+    # ② 再当礼装：查归属从者
+    ce = find_ce(arg)
+    owner = bond_ce_owner(ce["id"]) if ce else ""
+    if owner:
+        rows = [r for r in find_servants(owner) if str(r["id"]) == owner] or find_servants(owner)
+        name = rows[0]["name"] if rows else f"svtId {owner}"
+        cls = CLASS_CN.get(str(rows[0]["servant_class"]).lower(), "") if rows else ""
+        return await bot.send(
+            f"「{ce['name']}」是 {name}{('（' + cls + '）') if cls else ''} 的羁绊礼装")
+
+    if ce:
+        return await bot.send(f"「{ce['name']}」不是羁绊礼装，没有归属从者")
+    return await bot.send(f"没找到「{arg}」对应的从者或礼装")
+
+
 @sv.on_command("fgo设置限频", block=True)
 async def fgo_set_rate(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
