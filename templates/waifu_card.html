@@ -1,0 +1,97 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<style>
+:root{
+  --pink-bg1:#FFF1F6; --pink-bg2:#FFD9E8; --pink-bg3:#FFC2DA;
+  --rose:#E04B7C; --rose-d:#B92A5B; --rose-l:#FF8FB4;
+  --ink:#4A2033; --ink-2:#8A5570;
+  --white:#FFFFFF;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{padding:34px;background:#FBE9F1;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-serif;
+  -webkit-font-smoothing:antialiased;color:var(--ink)}
+.card{width:1080px;border-radius:30px;position:relative;overflow:hidden;
+  background:linear-gradient(160deg,var(--pink-bg1) 0%,var(--pink-bg2) 46%,var(--pink-bg3) 100%);
+  box-shadow:0 0 0 3px rgba(224,75,124,.22), 0 28px 70px rgba(180,60,110,.28)}
+
+/* 背景：大心形水印 */
+.blob{position:absolute;border-radius:50%;background:rgba(255,255,255,.45)}
+.b1{width:420px;height:420px;left:-120px;top:-140px}
+.b2{width:300px;height:300px;right:-90px;top:180px;background:rgba(255,255,255,.35)}
+.hw{position:absolute;color:rgba(255,255,255,.55);font-size:120px;line-height:1}
+.hw1{left:36px;top:150px;font-size:150px}
+.hw2{right:48px;bottom:120px;font-size:96px;color:rgba(255,255,255,.42)}
+.hw3{left:520px;top:40px;font-size:56px;color:rgba(255,255,255,.5)}
+
+/* 顶栏 */
+.top{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;
+  padding:26px 44px 0}
+.top .l{display:flex;align-items:center;gap:12px}
+.top .heart{font-size:26px;color:var(--rose)}
+.top .t{font-size:20px;letter-spacing:.20em;color:var(--rose-d)}
+.top .d{font-size:15px;color:var(--ink-2);letter-spacing:.10em}
+.top .r{font-size:14px;letter-spacing:.22em;color:var(--rose);opacity:.85}
+
+/* 主体：左文右图 */
+.body{position:relative;z-index:2;display:flex;align-items:flex-end;gap:8px;padding:6px 30px 0}
+.left{flex:1 1 auto;min-width:0;padding:0 0 60px 14px}
+.name{font-size:54px;line-height:1.12;color:var(--rose-d);letter-spacing:.02em}
+.jp{font-size:17px;color:var(--ink-2);margin-top:8px;letter-spacing:.02em}
+.tags{display:flex;align-items:center;gap:10px;margin-top:16px}
+.tags .cls{display:flex;align-items:center;gap:7px;padding:6px 14px;border-radius:20px;
+  background:rgba(255,255,255,.85);box-shadow:inset 0 0 0 1px rgba(224,75,124,.30);
+  font-size:16px;color:var(--rose-d)}
+.tags .cls img{display:block;width:22px;height:22px}
+.tags .st{font-size:19px;color:var(--rose);letter-spacing:2px}
+.quote{position:relative;margin-top:26px;padding:20px 24px;border-radius:18px;
+  background:rgba(255,255,255,.82);box-shadow:inset 0 0 0 1.5px rgba(224,75,124,.22);
+  font-size:21px;line-height:1.65;color:var(--ink)}
+.quote .q{position:absolute;left:14px;top:2px;font-size:34px;color:rgba(224,75,124,.35)}
+.quote .tx{padding-left:22px}
+
+/* 立绘 */
+.right{flex:0 0 auto;position:relative;display:flex;align-items:flex-end;justify-content:center;
+  width:470px}
+.right .glow{position:absolute;bottom:0;left:50%;width:420px;height:120px;margin-left:-210px;
+  border-radius:50%;background:radial-gradient(ellipse at center,rgba(224,75,124,.28),rgba(224,75,124,0) 70%)}
+.right img{position:relative;display:block;width:470px}
+
+/* 底部 */
+.foot{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;
+  padding:10px 44px 26px}
+.foot .n{font-size:14px;color:var(--rose-d);letter-spacing:.06em}
+.foot .s{font-size:12px;color:var(--ink-2);letter-spacing:.04em}
+</style></head><body>
+<div class="card">
+  <div class="blob b1"></div><div class="blob b2"></div>
+  <div class="hw hw1">♥</div><div class="hw hw2">♥</div><div class="hw hw3">♥</div>
+
+  <div class="top">
+    <div class="l">
+      <div class="heart">♥</div>
+      <div class="t">今 日 老 婆</div>
+      <div class="d">{{DATE}}</div>
+    </div>
+    <div class="r">F G O U I D</div>
+  </div>
+
+  <div class="body">
+    <div class="left">
+      <div class="name">{{NAME}}</div>
+      <div class="jp">{{NAME_JP}}</div>
+      <div class="tags">
+        <div class="cls"><img src="../assets/{{ICON}}">{{CLASS}}</div>
+        <div class="st">{{STARS}}</div>
+      </div>
+      <div class="quote"><div class="q">“</div><div class="tx">{{QUOTE}}</div></div>
+    </div>
+    <div class="right">
+      <div class="glow"></div>
+      <img src="../assets/{{ART}}">
+    </div>
+  </div>
+
+  <div class="foot">
+    <div class="n">从 {{POOL}} 位从者里抽的　·　最近 3 天不重复</div>
+    <div class="s">{{DAY_NO}}</div>
+  </div>
+</div></body></html>
