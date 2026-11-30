@@ -420,7 +420,7 @@ async def _teams_query(bot: Bot, ev: Event, qid: int | None, phase: int | None =
         if png:
             bits = []
             if model.get("preview"):
-                bits.append(f"下个活动（日服前瞻） · {model['name']}")
+                bits.append(f"日服前瞻 · {model['name']}")
             elif model.get("auto"):
                 bits.append(f"当前活动最高难度 · {model['name']}")
             else:
