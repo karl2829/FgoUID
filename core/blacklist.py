@@ -62,18 +62,26 @@ def is_blocked(qq: str | int) -> bool:
 
 
 def _save(items: list[str]) -> bool:
+    """写进 GsCore 的 SV 配置并落盘（SV.set 只标脏不落盘，这里补一次 save）。"""
     sv = _sv()
     if sv is None:
         return False
+    items = [str(x) for x in items]
+    sv.black_list = items                      # 当前进程立即生效
+    name = getattr(sv, "self_plugin_name", "") or "FGOUID"
     try:
-        sv.set(black_list=items)      # 同时更新内存属性和 GsCore 配置
+        sv.set(black_list=items)               # 同步到 config_plugins
+    except Exception:
+        pass
+    try:
+        from gsuid_core.config import plugin_config_store
+
+        cfg = plugin_config_store.get_all().setdefault(name, {})
+        cfg.setdefault("sv", {}).setdefault(getattr(sv, "name", SV_NAME), {})["black_list"] = items
+        plugin_config_store.save(name)         # 真正落盘
         return True
     except Exception:
-        try:
-            sv.black_list = items     # 至少让当前进程生效
-            return True
-        except Exception:
-            return False
+        return False
 
 
 def add(qq: str | int) -> str:
