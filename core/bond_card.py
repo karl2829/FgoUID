@@ -21,7 +21,7 @@ CE_ART = "https://static.atlasacademy.io/CN/CharaGraph/{0}/{0}a.png"
 CE_ART_JP = "https://static.atlasacademy.io/JP/EquipFaces/f_{}0.png"
 FACE_URL_JP = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"   # 日服限定从者国服图库里没有
 
-RENDER_VERSION = 5      # 改渲染/预缩逻辑时 +1，强制作废旧卡
+RENDER_VERSION = 6      # 改渲染/预缩逻辑时 +1，强制作废旧卡
 PER_PAGE = 96          # 每页头像上限（8 个/行 × 12 行）
 COLS = 9
 WIDTH, BLEED, MARGIN = 1080, 32, 8
@@ -44,7 +44,7 @@ CLS_ORDER = ["剑士", "弓兵", "枪兵", "骑兵", "魔术师", "暗杀者", "
              "Beast"]
 
 
-def _fit(blob: bytes, w: int, h: int) -> bytes:
+def _fit(blob: bytes, w: int, h: int, crop_top: bool = True) -> bytes:
     """把礼装卡面缩到显示尺寸。
 
     pytakumi 对「大图塞小框」的处理不统一（会按原尺寸裁切而不是缩放），
@@ -56,6 +56,11 @@ def _fit(blob: bytes, w: int, h: int) -> bytes:
         from PIL import Image
 
         im = Image.open(io.BytesIO(blob)).convert("RGBA")
+        if crop_top and im.width != im.height:
+            # 礼装卡面是 512×875 的长图；渲染引擎在嵌套 flex 里会按原尺寸裁切，
+            # 所以先自己截一张顶部方图（人物半身），再等比缩放到目标尺寸。
+            side = min(im.width, im.height)
+            im = im.crop((0, 0, side, side))
         if im.size == (w, h):
             return blob
         need = im.width > w or im.height > h
@@ -323,7 +328,7 @@ async def get_class_png(classes, page: int = 0, quality: str = "std"):
     images = await asyncio.to_thread(fetch.remote_images, mapping, 3)
     for k in list(images):
         if k.replace("../assets/", "").startswith("ce_"):
-            images[k] = _fit(images[k], 120, 205)      # 行内卡面按 CSS 尺寸
+            images[k] = _fit(images[k], 120, 120)      # 行内卡面：顶部方形半身
     try:
         import logging
         from PIL import Image as _I
@@ -383,7 +388,7 @@ async def get_bond_png(ce_no: str, page: int = 0, show_all: bool = False,
     images = await asyncio.to_thread(fetch.remote_images, mapping, 3)
     for k in list(images):
         if k.replace("../assets/", "").startswith("ce_"):
-            images[k] = _fit(images[k], 124, 212)      # 标题旁卡面按 CSS 尺寸
+            images[k] = _fit(images[k], 124, 124)      # 标题旁卡面：同上
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
                                   extra_images=images, width=WIDTH,
                                   bleed=BLEED, margin=MARGIN)
