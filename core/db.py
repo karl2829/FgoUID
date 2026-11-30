@@ -545,7 +545,7 @@ def bond_bonus_by_class(classes) -> list[sqlite3.Row]:
         con = _conn()
         try:
             return con.execute(
-                "SELECT b.ce_no, b.name AS ce_name, b.cond, b.base, b.mx, b.server,"
+                "SELECT b.ce_no, b.name AS ce_name, b.cond, b.base, b.mx, b.server, b.ce_id,"
                 "       s.svt_id, s.name AS svt_name, s.cls, s.rarity, s.jp"
                 "  FROM bond_bonus_svt s JOIN bond_bonus b ON b.ce_no = s.ce_no"
                 f" WHERE s.cls IN ({marks})"

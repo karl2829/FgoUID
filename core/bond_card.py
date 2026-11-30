@@ -17,6 +17,8 @@ from .db import bond_bonus_servants, bond_bonus_one
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "bond_card.html"
 FACE_URL = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+CE_ART = "https://static.atlasacademy.io/CN/EquipFaces/f_{}0.png"
+CE_ART_JP = "https://static.atlasacademy.io/JP/EquipFaces/f_{}0.png"
 FACE_URL_JP = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"   # 日服限定从者国服图库里没有
 
 PER_PAGE = 72          # 每页头像上限（9 个/行 × 8 行）
@@ -151,6 +153,26 @@ def class_pages(classes, page: int = 0) -> tuple[list[list[tuple[str, list]]], d
     return pages or [[]], meta
 
 
+def _ce_row(ce: dict, rows: list) -> str:
+    """左边礼装卡面，右边达标从者头像。"""
+    esc = _html.escape
+    cid = ce["ce_id"] if "ce_id" in ce.keys() else ""
+    art = (f'<div class="art"><img src="../assets/ce_{cid}.png"></div>'
+           if cid else '<div class="art"></div>')
+    cells = "".join(
+        f'<div class="cell"><img src="../assets/face_{r["svt_id"]}.png">'
+        + ('<div class="jp">日服</div>' if r["jp"] else "")
+        + f'<div class="nm">{esc(r["name"])}</div></div>'
+        for r in rows)
+    return (f'<div class="cerow">{art}'
+            f'<div class="right"><div class="hd">'
+            f'<span class="cn">{esc(ce["ce_name"])}</span>'
+            f'<span class="cd">{esc(ce["cond"] or "")}</span>'
+            f'<span class="mx">{esc(ce["base"] or "")} → {esc(ce["mx"] or "")}</span>'
+            f'<span class="n">{len(rows)} 名</span></div>'
+            f'<div class="grid">{cells}</div></div></div>')
+
+
 def class_model(classes, page: int = 0) -> dict:
     pages, meta = class_pages(classes, page)
     page = max(0, min(page, len(pages) - 1))
@@ -202,8 +224,7 @@ def bond_html(model: dict) -> str:
         sec_title, rows = item[0], item[1]
         ce_info = item[2] if len(item) > 2 else None
         if ce_info:
-            sub = f"{ce_info['cond']}　{ce_info['base']}→{ce_info['mx']}"
-            body += _sec_html(sec_title, rows, "", sub)
+            body += _ce_row(ce_info, rows)
         else:
             key = CLS_KEY.get(sec_title, "saber")
             body += _sec_html(sec_title, rows, f"cls_{key}.png")
@@ -212,7 +233,13 @@ def bond_html(model: dict) -> str:
 
     stat = f"第 {model['page'] + 1}/{model['total']} 页 · 本页 {n_page} 名"
     html = TEMPLATE.read_text(encoding="utf-8")
-    for key, val in {"NAME": esc(title), "NO": esc(no),
+    art = ""
+    if model.get("mode") != "class":
+        ce_row = model["ce"]
+        cid = ce_row["ce_id"] if "ce_id" in ce_row.keys() else ""
+        if cid:
+            art = f'<div class="art"><img src="../assets/ce_{cid}.png"></div>'
+    for key, val in {"NAME": esc(title), "NO": esc(no), "ART": art,
                      "PAGE": stat,
                      "META": "".join(f'<div class="chip">{c}</div>' for c in chips),
                      "BODY": body}.items():
@@ -241,11 +268,16 @@ async def get_class_png(classes, page: int = 0, quality: str = "std"):
     if not render.available():
         return None
     mapping = {}
-    for _, rows, *_ in model["pages"][model["page"]]:
-        for r in rows:
+    for item in model["pages"][model["page"]]:
+        for r in item[1]:
             sid = str(r["svt_id"])
             if sid:
                 mapping[f"face_{sid}.png"] = (FACE_URL_JP if r["jp"] else FACE_URL).format(sid)
+        if len(item) > 2:                       # 按职阶模式：这一节的礼装卡面
+            cid = item[2]["ce_id"] if "ce_id" in item[2].keys() else ""
+            if cid:
+                url = CE_ART_JP if item[2]["server"] == "日服" else CE_ART
+                mapping[f"ce_{cid}.png"] = url.format(cid)
     images = await asyncio.to_thread(fetch.remote_images, mapping, 3)
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
                                   extra_images=images, width=WIDTH,
@@ -288,6 +320,10 @@ async def get_bond_png(ce_no: str, page: int = 0, show_all: bool = False,
             if sid:
                 url = FACE_URL_JP if r["jp"] else FACE_URL
                 mapping[f"face_{sid}.png"] = url.format(sid)
+    cid = model["ce"]["ce_id"] if "ce_id" in model["ce"].keys() else ""
+    if cid:                                     # 单礼装模式：标题旁的卡面
+        url = CE_ART_JP if model["ce"]["server"] == "日服" else CE_ART
+        mapping[f"ce_{cid}.png"] = url.format(cid)
     images = await asyncio.to_thread(fetch.remote_images, mapping, 3)
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
                                   extra_images=images, width=WIDTH,

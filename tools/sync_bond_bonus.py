@@ -34,7 +34,7 @@ def main() -> int:
     con = sqlite3.connect(DB)
     con.execute("CREATE TABLE IF NOT EXISTS bond_bonus("
                 "ce_no TEXT PRIMARY KEY, name TEXT, cond TEXT, base TEXT, mx TEXT,"
-                " server TEXT, total INT)")
+                " server TEXT, total INT, ce_id TEXT)")
     con.execute("CREATE TABLE IF NOT EXISTS bond_bonus_svt("
                 "ce_no TEXT, svt_id TEXT, name TEXT, cls TEXT, rarity INT, jp INT)")
     con.execute("CREATE INDEX IF NOT EXISTS idx_bb_svt ON bond_bonus_svt(svt_id)")
@@ -45,6 +45,12 @@ def main() -> int:
     cno2svt = {}
     for cno, sid in con.execute("SELECT cno, id FROM servant_cno"):
         cno2svt.setdefault(str(cno), str(sid))
+
+    # 图鉴编号 → 礼装内部 id（卡片要拿卡面图）
+    name2id = {}
+    for cid, cname in con.execute(
+            "SELECT id, name FROM craft_essences ORDER BY CASE region WHEN 'CN' THEN 0 ELSE 1 END"):
+        name2id.setdefault(cname, str(cid))
 
     ces, svts = [], []
     for fp in sorted(WIKI.glob("羁绊礼装：No.*.md")):
@@ -79,9 +85,9 @@ def main() -> int:
                 svts.append((no, sid, sm.group(2).strip(), cur_cls, rarity,
                              1 if sm.group(4) else 0))
                 count += 1
-        ces.append((no, name, cond, base, mx, server, count))
+        ces.append((no, name, cond, base, mx, server, count, name2id.get(name, "")))
 
-    con.executemany("INSERT OR REPLACE INTO bond_bonus VALUES (?,?,?,?,?,?,?)", ces)
+    con.executemany("INSERT OR REPLACE INTO bond_bonus VALUES (?,?,?,?,?,?,?,?)", ces)
     con.executemany("INSERT INTO bond_bonus_svt VALUES (?,?,?,?,?,?)", svts)
     con.commit()
     con.close()
