@@ -80,8 +80,10 @@ def model_for(pick: dict) -> dict | None:
     if len(quote) > 54:                      # 气泡放得下，长了就截断
         quote = quote[:54].rstrip("，、, ") + "……"
     cls_en = str(d.get("class") or "").lower()
+    is_husband = str(pick.get("kind") or "wife") == "husband"
     return {
         "date": day,
+        "title": "今 日 老 公" if is_husband else "今 日 老 婆",
         "name": d.get("name") or pick.get("name") or "",
         "name_jp": d.get("name_jp") or "",
         "class": CLASS_CN.get(cls_en, cls_en or "从者"),
@@ -99,8 +101,11 @@ def waifu_html(model: dict) -> str:
     esc = _html.escape
     html = TEMPLATE.read_text(encoding="utf-8")
     html = html.replace("{{ART}}", esc(model["art"]))
+    if model.get("title", "").endswith("公"):        # 老公卡换蓝色调
+        html = html.replace('<div class="card">', '<div class="card male">')
     for key, val in {
         "DATE": esc(model["date"]),
+        "TITLE": esc(model.get("title") or "今 日 老 婆"),
         "NAME": esc(model["name"]),
         "NAME_JP": esc(model["name_jp"] or "&nbsp;") if model["name_jp"] else "&nbsp;",
         "ICON": esc(model["icon"]),
