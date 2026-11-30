@@ -440,6 +440,46 @@ def next_quest(region: str = "CN") -> Optional[dict]:
     return found
 
 
+def search_next_quests(query: str, region: str = "CN") -> Optional[dict]:
+    """关键词命中国服还没开、日服已有的 war（如「术冠」→ 冠位戴冠戦 キャスター）。
+
+    返回和 next_quest 一样的结构（preview=True）。国服已经有的走本地库，不在这查。
+    """
+    q = (query or "").strip()
+    if len(q) < 2:
+        return None
+    try:
+        cn_ids = {int(w["id"]) for w in
+                  _get(f"{ATLAS}/export/{region}/basic_war.json", TTL["wars"])}
+        jp_wars = _get(f"{ATLAS}/export/JP/basic_war.json", TTL["wars"])
+    except Exception:
+        return None
+
+    cands = []
+    for w in jp_wars:
+        wid = int(w["id"])
+        if wid in cn_ids:
+            continue
+        nm = _jp_name(w.get("longName") or w.get("name") or "")
+        if nm and all(ch in nm for ch in q):
+            cands.append((wid, nm))
+    for wid, nm in sorted(cands)[:4]:
+        try:
+            war = fetch_war(wid, "JP")
+        except Exception:
+            continue
+        pool = [x for x in _war_quests(war)
+                if x.get("type") in ("event", "free") and (x.get("consume") or 0) >= 20]
+        if not pool:
+            continue
+        best = max(pool, key=lambda x: ((x.get("consume") or 0), int(x.get("id") or 0)))
+        return {"qid": int(best["id"]), "war_id": wid,
+                "name": _jp_name(best.get("name") or ""),
+                "ap": int(best.get("consume") or 0), "war": nm, "event": nm,
+                "preview": True}
+    return None
+
+
 def search_quests(query: str, limit: int = 8) -> list[sqlite3.Row]:
     """本地库按关卡名 / 活动名搜关卡（不带 AP，AP 由 fetch_quest 补）。
 
@@ -674,7 +714,8 @@ def wrap_tokens(tokens: list[str], width: int = 22) -> list[str]:
 
 def build(qid: Optional[int] = None, phase: Optional[int] = None,
           n: int = 3, region: str = "CN", offset: int = 0,
-          svt_ids: tuple = (), next_event: bool = False) -> dict:
+          svt_ids: tuple = (), next_event: bool = False,
+          preview: bool = False) -> dict:
     """qid 为空时自动取「当前活动最高难度」。返回可直接渲染的模型。
 
     offset 用于翻页（每页 n 队）；svt_id 用于「只看用过某从者的阵容」。
@@ -682,13 +723,12 @@ def build(qid: Optional[int] = None, phase: Optional[int] = None,
     auto = qid is None
     ap = 0
     event_name = ""
-    preview = False
     if qid is None:
         cur = next_quest(region) if next_event else current_quest(region)
         if not cur:
             return {"empty": "没找到下一个活动关卡（日服也没有更新的进度）"}
         qid, ap, event_name = int(cur["qid"]), int(cur.get("ap") or 0), cur.get("event") or ""
-        preview = bool(cur.get("preview"))
+        preview = bool(cur.get("preview")) or preview
     meta = resolve_quest(int(qid), phase, region)
     if preview:
         meta["name"] = _jp_name(meta.get("name") or "")
