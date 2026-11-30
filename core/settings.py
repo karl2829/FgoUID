@@ -20,7 +20,8 @@ _lock = threading.Lock()
 DEFAULTS: dict[str, object] = {
     "image": True,     # 出图开关：关掉后所有卡片命令回落到文字
     "lang": "zh",      # zh / jp（名称语言，日文名数据来自模型里的 name_jp）
-    "quality": "std",  # hd 高清 PNG ／ std WebP（默认）／ lite 小图 WebP
+    # 默认 PNG：WebP 在部分 QQ 客户端/适配器下会「图片无法预览」
+    "quality": "hd",   # hd 高清 PNG（默认）／ std WebP ／ lite 小图 WebP
     "skill": "compact",  # compact 只显示 Lv.1/6/10 ／ full 显示十级数值
     "notice": False,     # 订阅官网维护公告（每小时扫一次，白天 8-23 点）
     "rate": 12,          # 每分钟最多几条指令（0 = 不限）
@@ -32,7 +33,7 @@ LABELS = {"image": "出图", "lang": "语言", "quality": "画质", "skill": "�
 CHOICES = {
     "image": {True: "开", False: "关"},
     "lang": {"zh": "中文", "jp": "日文"},
-    "quality": {"hd": "高清（PNG）", "std": "标准（WebP，默认）", "lite": "省流（小图 WebP）"},
+    "quality": {"hd": "高清（PNG，默认）", "std": "标准（WebP）", "lite": "省流（小图 WebP）"},
     "skill": {"compact": "精简（Lv.1/6/10）", "full": "完整（十级）"},
     "notice": {True: "开（维护公告）", False: "关"},
     "rate": None,        # 数字，单独显示
