@@ -61,11 +61,53 @@ TIERS = (
 )
 
 
+def _class_rows(cnt, totals: dict) -> list[dict]:
+    """职阶持有/分母行（御主档案卡的图鉴柱状图）。"""
+    rows = []
+    for k, v in sorted(cnt.items(), key=lambda kv: -kv[1]):
+        tot = int(totals.get(k) or v)
+        rows.append({
+            "cls": k, "name": CLASS_CN.get(k, k), "n": int(v),
+            "icon": f"cls_{CLASS_ICON_KEY.get(k, 'saber')}.png",
+            "icon_url": CLASS_ICON.format(CLASS_ICON_KEY.get(k, "saber")),
+            "total": tot, "pct": round(int(v) / max(tot, 1) * 100),
+        })
+    return rows
+
+
 def _rating(ratio: float) -> tuple[str, str, str]:
     for limit, name, desc, color in TIERS:
         if ratio >= limit:
             return name, desc, color
     return TIERS[-1][1], TIERS[-1][2], TIERS[-1][3]
+
+
+# 国服可获得五星的口径：剔除「不可获得」的 NPC 兽 / 所罗门，以及日服口的 enemyCollectionDetail
+FIVE_WHERE = ("region='CN' AND rarity=5"
+              " AND (gacha IS NULL OR gacha NOT IN ('不可获得', 'enemyCollectionDetail'))")
+
+
+def five_totals() -> tuple[int, dict]:
+    """国服可获得五星总数 + 各职阶分母（图鉴卡的固定口径）。"""
+    out: dict[str, int] = {}
+    total = 0
+    try:
+        con = _con()
+        try:
+            total = int(con.execute(
+                f"SELECT COUNT(*) FROM servants WHERE {FIVE_WHERE}").fetchone()[0] or 0)
+            for r in con.execute(
+                    f"SELECT servant_class, COUNT(*) FROM servants WHERE {FIVE_WHERE}"
+                    " GROUP BY servant_class"):
+                cls = str(r[0] or "other")
+                if cls.lower().startswith("beast"):
+                    cls = "beast"
+                out[cls] = out.get(cls, 0) + int(r[1] or 0)
+        finally:
+            con.close()
+    except sqlite3.Error:
+        pass
+    return total, out
 
 
 def _con():
@@ -116,8 +158,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         except sqlite3.Error:
             newyear_pools = []
         total_five = con.execute(
-            "SELECT COUNT(*) FROM servants WHERE region='CN' AND rarity=5"
-            " AND (gacha IS NULL OR gacha <> 'enemyCollectionDetail')").fetchone()[0]
+            f"SELECT COUNT(*) FROM servants WHERE {FIVE_WHERE}").fetchone()[0]
         try:
             featured_map = {int(r[0]): json.loads(r[1] or "[]") for r in con.execute(
                 "SELECT id, featured FROM gacha_names WHERE featured IS NOT NULL AND featured NOT IN ('[]','')")}
@@ -378,12 +419,25 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
                 us_servants += 1
         except (TypeError, ValueError):
             continue
+    # 无记名灵基只能「10 个换 1 骑五星」，所以（累计 - 现存）必是 10 的倍数。
+    # totalGetNum 会把「自选拿到的那一骑」也算成重复，导致累计虚高几位数；
+    # 用个位数把虚高的零头抹掉，反推真实累计 + 自选次数。
+    us_diff = max(us_from_dup - us_now, 0)
+    us_exchanges = us_diff // 10
+    us_spent = us_exchanges * 10
+    us_total = us_now + us_spent
+    if not us_from_dup:
+        us_note = "没有重复五星，无法推算自选次数"
+    elif us_diff < 10:
+        us_note = f"第6骑起 {us_servants} 骑 · 未兑换过"
+    else:
+        us_note = f"第6骑起 {us_servants} 骑 · 兑换 {us_exchanges} 次（{us_spent} 个）"
     res_pct = {
         "圣杯": _stock(7999, grail_used),
         "传承结晶": _stock(6999, crystal_used),
         "迦勒底梦火": _stock(1000, dream_used),
-        "无记名灵基": {"now": us_now, "total": max(us_from_dup, us_now),
-                     "note": f"第6骑起 {us_servants} 骑 · 共 {us_from_dup}"},
+        "无记名灵基": {"now": us_now, "total": us_total, "spent": us_spent,
+                     "exchanges": us_exchanges, "note": us_note},
     }
     apples = {
         "金": items.get(100, 0), "银": items.get(101, 0),
@@ -393,7 +447,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
     # ===== 图鉴：各职阶 持有 / 各职阶可获得五星总数 =====
     class_total = Counter()
     for sid, meta in svt.items():
-        if int(meta.get("rarity") or 0) == 5 and meta.get("gacha") != "enemyCollectionDetail":
+        if int(meta.get("rarity") or 0) == 5 and str(meta.get("gacha") or "") not in (
+                "不可获得", "enemyCollectionDetail"):
             cls = str(meta.get("servant_class") or "other")
             if cls.lower().startswith("beast") or cls.startswith("Beast"):
                 cls = "beast"
@@ -462,15 +517,13 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
     except (TypeError, ValueError):
         quest_top = []
 
-    # 持有五星的职阶分布
+    # 持有五星的职阶分布：跟 grid 同源，保证各职阶之和 == ALL
     class_cnt = Counter()
-    for sid in (int(r["svtId"]) for r in (rep.get("userSvt") or [])):
-        meta = svt.get(sid)
-        if meta and int(meta.get("rarity") or 0) == 5:
-            cls = str(meta.get("servant_class") or "other")
-            if cls.lower().startswith("beast") or cls.startswith("Beast"):
-                cls = "beast"
-            class_cnt[cls] += 1
+    for g in grid:
+        cls = str(g.get("class") or "other")
+        if cls.lower().startswith("beast"):
+            cls = "beast"
+        class_cnt[cls] += 1
     # 主助战编成（supportDeckId = 1）
     deck = []
     for r in (rep.get("userSvtLeader") or []):
@@ -635,16 +688,12 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         "apples": apples,
         "extra": extra,
         "us_from_dup": us_from_dup,
+        "us_servants": us_servants,
         "class_total": dict(class_total),
         "grand": grand,
         "quest_top": quest_top,
         "base": base,
-        "class_cnt": [{"cls": k, "name": CLASS_CN.get(k, k), "n": v,
-                       "icon": f"cls_{CLASS_ICON_KEY.get(k, 'saber')}.png",
-                       "icon_url": CLASS_ICON.format(CLASS_ICON_KEY.get(k, "saber")),
-                       "total": int(class_total.get(k) or v),
-                       "pct": round(v / max(int(class_total.get(k) or v), 1) * 100)}
-                      for k, v in sorted(class_cnt.items(), key=lambda kv: -kv[1])],
+        "class_cnt": _class_rows(class_cnt, class_total),
         "deck": deck,
         "grid": grid,
         "grid_year": recent,
@@ -739,21 +788,52 @@ def year_five_total(year: int) -> int:
 
 
 def reconcile(model: dict) -> dict:
-    """给旧汇总档补齐「固定口径」字段（图鉴分母），避免必须重新同步。"""
+    """给旧汇总档重算「固定口径」字段，避免必须重新同步。
+
+    口径改过两次（图鉴分母剔除不可获得、无记名灵基按 10 个/次折算），
+    老档案不重算就会一直显示旧数字，所以读的时候统一修一遍。
+    """
     if not model:
         return model
-    try:
-        con = _con()
-        try:
-            total = con.execute(
-                "SELECT COUNT(*) FROM servants WHERE region='CN' AND rarity=5"
-                " AND (gacha IS NULL OR gacha <> 'enemyCollectionDetail')").fetchone()[0]
-        finally:
-            con.close()
-        if total:
-            model["five"] = int(total)
-    except sqlite3.Error:
-        pass
+
+    # 1) 图鉴分母 + 各职阶分母
+    total, totals = five_totals()
+    if total:
+        model["five"] = int(total)
+        grid = model.get("grid") or []
+        if grid:
+            cnt = Counter()
+            for g in grid:
+                cls = str(g.get("class") or "other")
+                if cls.lower().startswith("beast"):
+                    cls = "beast"
+                cnt[cls] += 1
+            model["class_cnt"] = _class_rows(cnt, totals)
+            model["five_owned"] = len(grid)
+
+    # 2) 无记名灵基：10 个换 1 骑，用（累计-现存）折算出兑换次数
+    rp = model.get("res_pct") or {}
+    us = rp.get("无记名灵基")
+    if isinstance(us, dict):
+        now = int(us.get("now") or 0)
+        dup = int(model.get("us_from_dup") or 0)
+        diff = max(dup - now, 0)
+        k = diff // 10
+        us["total"] = now + k * 10
+        us["spent"] = k * 10
+        us["exchanges"] = k
+        n6 = model.get("us_servants")
+        if n6 is None:
+            m = re.search(r"第6骑起\s*(\d+)\s*骑", str(us.get("note") or ""))
+            n6 = int(m.group(1)) if m else 0
+        if not dup:
+            us["note"] = "没有重复五星，无法推算自选次数"
+        elif diff < 10:
+            us["note"] = f"第6骑起 {n6} 骑 · 未兑换过"
+        else:
+            us["note"] = f"第6骑起 {n6} 骑 · 兑换 {k} 次（{k * 10} 个）"
+        model["us_servants"] = n6
+
     try:
         year = int(model.get("year") or 0)
         if year:
@@ -790,13 +870,15 @@ def profile_html(model: dict) -> str:
         pct = (used / total * 100) if total else 0
         icon_id = RES_ICON.get(name)
         icon_html = f'<img src="../assets/item_{icon_id}.png">' if icon_id else ''
+        note = str(d.get("note") or "")
+        note_html = f'<div class="sub2">{esc(note)}</div>' if note else ""
         return (f'<div class="box"><div class="top">'
                 f'<div class="lb">{icon_html}{name}</div>'
                 f'<div class="pct">{pct:.0f}%<s>共 {total}</s></div></div>'
                 f'<div class="duo">'
                 f'<div class="u"><b>{used}</b><i>已用</i></div>'
                 f'<div class="r"><b>{now}</b><i>剩余</i></div>'
-                f'</div></div>')
+                f'</div>{note_html}</div>')
 
     res_html = "".join(res_box(k, v) for k, v in res_pct.items())
 
