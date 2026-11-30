@@ -921,13 +921,16 @@ async def fgo_bond_bonus(bot: Bot, ev: Event):
         head = (f"No.{ce['ce_no']}　{ce['name']}\n"
                 f"条件：{ce['cond']}　加成：{ce['base']} → {ce['mx']}（满破）"
                 f"　达标 {ce['total']} 名" + ("　·　日服限定" if ce["server"] == "日服" else ""))
+        order = {"剑士": 1, "弓兵": 2, "枪兵": 3, "骑兵": 4, "魔术师": 5, "暗杀者": 6,
+                 "狂战士": 7, "裁定者": 8, "复仇者": 9, "Alterego": 10,
+                 "MoonCancer": 11, "降临者": 12, "Pretender": 13, "盾兵": 14}
         parts = []
-        for cls, rows in by.items():
-            names = "、".join(
-                f"{r['name']}{'*' if r['jp'] else ''}" for r in rows[:6])
-            more = f" 等 {len(rows)} 名" if len(rows) > 6 else ""
+        for cls in sorted(by, key=lambda c: order.get(c, 99)):
+            rows = by[cls]
+            names = "、".join(f"{r['name']}{'*' if r['jp'] else ''}" for r in rows[:5])
+            more = f" 等 {len(rows)} 名" if len(rows) > 5 else ""
             parts.append(f"[{cls}] {names}{more}")
-        return await bot.send(head + "\n\n" + "\n".join(parts[:8])
+        return await bot.send(head + "\n\n" + "\n".join(parts)
                               + ("\n（* 为日服限定）" if any(r["jp"] for r in svts) else ""))
 
     # ② 从者 → 能吃到哪些
