@@ -348,6 +348,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
     base = {
         # 圣晶片：国服 id 11，日服/历史 id 16
         "frag": int(items.get(11, 0) or items.get(16, 0)),
+        # 圣杯之滴（7 滴 = 1 杯），老档案没有这个键
+        "drops": grail_drops,
         "stone": int(ug.get("stone") or 0),
         "free_stone": int(ug.get("freeStone") or 0),
         "charge_stone": int(ug.get("chargeStone") or 0),
@@ -434,8 +436,14 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         us_note = f"第6骑起 {us_servants} 骑 · 未兑换过"
     else:
         us_note = f"第6骑起 {us_servants} 骑 · 兑换 {us_exchanges} 次（{us_spent} 个）"
+    # 圣杯之滴：7 滴 = 1 杯，挂在圣杯格子的脚注上
+    grail_drops = int(items.get(7998, 0))
+    grail_can = grail_drops // 7
+    grail_note = f"圣杯之滴 {grail_drops} 个"
+    if grail_can:
+        grail_note += f"（可合 {grail_can} 杯）"
     res_pct = {
-        "圣杯": _stock(7999, grail_used),
+        "圣杯": {**_stock(7999, grail_used), "note": grail_note},
         "传承结晶": _stock(6999, crystal_used),
         "迦勒底梦火": _stock(1000, dream_used),
         "无记名灵基": {"now": us_now, "total": us_total, "spent": us_spent,
@@ -812,6 +820,15 @@ def reconcile(model: dict) -> dict:
                 cnt[cls] += 1
             model["class_cnt"] = _class_rows(cnt, totals)
             model["five_owned"] = len(grid)
+
+    # 1.5) 圣杯之滴脚注（老档案没有 base.drops 就跳过）
+    drops = (model.get("base") or {}).get("drops")
+    if isinstance(drops, int):
+        cup = model.get("res_pct") or {}
+        if "圣杯" in cup:
+            txt = f"圣杯之滴 {drops} 个" + (f"（可合 {drops // 7} 杯）" if drops // 7 else "")
+            cup["圣杯"]["note"] = txt
+            model["res_pct"] = cup
 
     # 2) 无记名灵基：10 个换 1 骑，用（累计-现存）折算出兑换次数
     rp = model.get("res_pct") or {}
