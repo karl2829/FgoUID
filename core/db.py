@@ -487,6 +487,66 @@ def override_aliases(name: str) -> list[str]:
     return [a for a, target in _overrides().items() if target == name]
 
 
+def bond_bonus_list() -> list[sqlite3.Row]:
+    try:
+        con = _conn()
+        try:
+            return con.execute("SELECT * FROM bond_bonus ORDER BY CAST(ce_no AS INTEGER)").fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return []
+
+
+def bond_bonus_one(word: str) -> sqlite3.Row | None:
+    """按礼装名 / 编号找一张羁绊加成礼装。"""
+    q = (word or "").strip()
+    if not q:
+        return None
+    try:
+        con = _conn()
+        try:
+            if q.isdigit():
+                return con.execute("SELECT * FROM bond_bonus WHERE ce_no = ?", (q,)).fetchone()
+            row = con.execute("SELECT * FROM bond_bonus WHERE name = ?", (q,)).fetchone()
+            if row:
+                return row
+            return con.execute("SELECT * FROM bond_bonus WHERE name LIKE ? LIMIT 1",
+                               (f"%{q}%",)).fetchone()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return None
+
+
+def bond_bonus_servants(ce_no: str) -> list[sqlite3.Row]:
+    try:
+        con = _conn()
+        try:
+            return con.execute(
+                "SELECT * FROM bond_bonus_svt WHERE ce_no = ?"
+                " ORDER BY rarity DESC, CAST(svt_id AS INTEGER)", (str(ce_no),)).fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return []
+
+
+def bond_bonus_for_svt(svt_id: str | int) -> list[sqlite3.Row]:
+    """这骑能吃到哪些限定条件型羁绊礼装。"""
+    try:
+        con = _conn()
+        try:
+            return con.execute(
+                "SELECT b.*, s.cls, s.rarity, s.jp FROM bond_bonus_svt s"
+                " JOIN bond_bonus b ON b.ce_no = s.ce_no WHERE s.svt_id = ?"
+                " ORDER BY CAST(b.ce_no AS INTEGER)", (str(svt_id),)).fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return []
+
+
 def bond_ce_of(svt_id: str | int) -> list[sqlite3.Row]:
     """这骑从者的羁绊礼装（通常 1 件）。"""
     try:
