@@ -235,23 +235,21 @@ def cache_dir() -> Path:
         return p
 
 
-def _cache_key(model: dict, quality: str = "hd") -> str:
-    blob = (json.dumps(model, ensure_ascii=False, sort_keys=True) + quality
-            + TEMPLATE.read_text(encoding="utf-8"))
-    return hashlib.sha1(blob.encode("utf-8")).hexdigest()[:12]
-
-
 async def get_help_png(quality: str = "hd") -> bytes | None:
-    """返回帮助图 bytes；pytakumi 不可用或渲染失败时返回 None（调用方降级）。"""
+    """返回帮助图 bytes；pytakumi 不可用或渲染失败时返回 None（调用方降级）。
+
+    缓存 key 用**最终 HTML**，这样改版式（哪怕只是投影代码）也会自动失效。
+    """
     model = help_model()
-    key = _cache_key(model, quality)
+    html = help_html(model)
+    key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]
     path = cache_dir() / f"help_{key}.img"
     if path.is_file():
         return path.read_bytes()
     if not render.available():
         return None
 
-    png = await render.render_png(help_html(model), TEMPLATE.parent, quality=quality)
+    png = await render.render_png(html, TEMPLATE.parent, quality=quality)
     try:
         path.write_bytes(png)
         for stale in path.parent.glob("help_*.img"):
