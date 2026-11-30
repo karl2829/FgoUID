@@ -103,6 +103,7 @@ def waifu_html(model: dict) -> str:
     html = html.replace("{{ART}}", esc(model["art"]))
     if model.get("title", "").endswith("公"):        # 老公卡换蓝色调
         html = html.replace('<div class="card">', '<div class="card male">')
+        html = html.replace("<body>", '<body class="male">')
     for key, val in {
         "DATE": esc(model["date"]),
         "TITLE": esc(model.get("title") or "今 日 老 婆"),
