@@ -9,6 +9,13 @@
 *{margin:0;padding:0;box-sizing:border-box}
 body{padding:34px;background:#FBE9F1;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-serif;
   -webkit-font-smoothing:antialiased;color:var(--ink)}
+.card.male{
+  --pink-bg1:#EDF6FF; --pink-bg2:#CFE5FA; --pink-bg3:#B4D6F2;
+  --rose:#2F6FA8; --rose-d:#1E4C76; --rose-l:#7FB8E8;
+  --ink:#213449; --ink-2:#5B7593;
+  background:linear-gradient(160deg,#EDF6FF 0%,#CFE5FA 46%,#B4D6F2 100%) !important;
+  box-shadow:0 0 0 3px rgba(47,111,168,.20), 0 28px 70px rgba(40,90,140,.26) !important;
+}
 .card{width:1080px;border-radius:30px;position:relative;overflow:hidden;
   background:linear-gradient(160deg,var(--pink-bg1) 0%,var(--pink-bg2) 46%,var(--pink-bg3) 100%);
   box-shadow:0 0 0 3px rgba(224,75,124,.22), 0 28px 70px rgba(180,60,110,.28)}
@@ -56,7 +63,7 @@ body{padding:34px;background:#FBE9F1;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .right img{position:relative;display:block;width:470px}
 
 /* 底部 */
-.foot{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;
+.foot{position:relative;z-index:2;display:flex;align-items:center;justify-content:flex-end;
   padding:10px 44px 26px}
 .foot .n{font-size:14px;color:var(--rose-d);letter-spacing:.06em}
 .foot .s{font-size:12px;color:var(--ink-2);letter-spacing:.04em}
@@ -68,7 +75,7 @@ body{padding:34px;background:#FBE9F1;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   <div class="top">
     <div class="l">
       <div class="heart">♥</div>
-      <div class="t">今 日 老 婆</div>
+      <div class="t">{{TITLE}}</div>
       <div class="d">{{DATE}}</div>
     </div>
     <div class="r">F G O U I D</div>
@@ -91,7 +98,6 @@ body{padding:34px;background:#FBE9F1;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   </div>
 
   <div class="foot">
-    <div class="n">从 {{POOL}} 位从者里抽的　·　最近 3 天不重复</div>
     <div class="s">{{DAY_NO}}</div>
   </div>
 </div></body></html>

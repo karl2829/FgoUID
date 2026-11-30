@@ -716,11 +716,20 @@ async def fgo_teams_next(bot: Bot, ev: Event):
     return await _teams_turn(bot, ev, 1)
 
 
+@sv.on_fullmatch(("fgo今日老公", "今日老公", "fgo老公"), block=True)
+async def fgo_husband(bot: Bot, ev: Event):
+    return await _waifu_impl(bot, ev, kind="husband")
+
+
 @sv.on_fullmatch(("fgo今日老婆", "今日老婆", "fgo老婆"), block=True)
 async def fgo_waifu(bot: Bot, ev: Event):
+    return await _waifu_impl(bot, ev, kind="wife")
+
+
+async def _waifu_impl(bot: Bot, ev: Event, kind: str = "wife"):
     if _rate_limited(bot, ev):
         return
-    pick = today_waifu(ev.user_id)
+    pick = today_waifu(ev.user_id, kind=kind)
     if pick is None:
         return await bot.send("数据还没同步好，稍后再试")
     if not image_on(ev):
