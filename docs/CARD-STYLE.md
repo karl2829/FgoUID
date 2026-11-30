@@ -1,0 +1,188 @@
+# FGOUID 出图标准
+
+> 最后更新：2026-11-30　｜　适用版本：`fgo` 插件当前 master
+
+一句话：**所有卡片都是 1080 宽、暗金主题、pytakumi（HTML/CSS→Skia）渲染；只有阵容卡走 PIL**。
+下面按「通用底层 → 视觉骨架 → 五类卡片 → 接入清单」四段写。
+
+---
+
+## 一、通用底层
+
+### 1.1 渲染管线
+
+| 项 | 值 |
+|---|---|
+| 引擎 | `pytakumi 0.1.5`（HTML/CSS → Skia 位图），不启浏览器 |
+| 入口 | `core/render.py::render_png(html, base, quality=, extra_images=, bleed=, margin=)` |
+| 画布宽 | **1080px**（设计稿固定值，全部卡片一致） |
+| 边距 | `body padding`: 36px（档案/统计/时间轴/别名：`profile` `account` `coins` `daily` `gacha` `calendar` `news` `alias`）；40px（单条目卡：`base` `ce` `mystic` `help` `list`） |
+| 出血/裁边 | 默认 `bleed=40, margin=10`；后加的卡统一 `bleed=28, margin=8`（裁得更紧，四周不浪费） |
+| 并发 | `Semaphore(2)`；实测 2C2G 容器 dpr=2 单张 ≈1.1s、峰值 +82MB |
+
+### 1.2 画质档（用户 `fgo设置画质`）
+
+| 档 | dpr | 编码 | 体积 |
+|---|---|---|---|
+| `hd` 高清 | 2 | PNG | ~1.3MB |
+| `std` 标准（默认） | 2 | WebP q88 | ~1/3.6 |
+| `lite` 省流 | 1.5 | WebP q85 | ~1/6 |
+
+### 1.3 字体
+
+1. GsCore 自带 **MiSans**（`FONT_ORIGIN_PATH`）
+2. 回落系统 **文泉驿**（zenhei / microhei）
+3. 再挂一个 **DejaVu Sans** 兜底，补 `∅`、箭头、数学符号这类 MiSans 缺的字形
+
+> pytakumi 不扫系统字体，字体必须显式注入；缺字会渲染成豆腐块。
+
+### 1.4 图片素材
+
+| 层 | 位置 | 说明 |
+|---|---|---|
+| 随包小素材 | `card/assets/`（约 880KB） | 职阶图标、星级、徽标、指令卡、阵容金属底板 |
+| 运行时大图 | `<data>/FGOUID/art/` | 立绘 / 礼装卡面 / 御主衣服图标 / 技能图标，300MB LRU |
+| 卡面缓存 | `<data>/FGOUID/cards/` | 渲染结果，key = 模型 JSON + 模板内容 + 画质 |
+
+远程图必须通过 `extra_images` 注入（pytakumi 不自己读盘、不自己联网）；模板里用
+`src="../assets/<name>"` 当 key。
+
+---
+
+## 二、视觉骨架（所有卡片共用）
+
+### 2.1 画布与卡片
+
+```
+页面底色   #080d15
+卡片描边   1.5px 金属渐变（9 段金：#6E5620 → #C9A227 → #F8EDCB → … → #8A6E1A）
+圆角       22px（内层 20.5px）
+卡内底色   三段渐变 #17243D → #131E33(46%) → #0C1524
+质感       内阴影 inset 0 0 0 1px rgba(0,0,0,.30) + 顶部 1.5px 高光带
+```
+
+### 2.2 配色
+
+| 变量 | 值 | 用途 |
+|---|---|---|
+| `--gold-hi` | `#F5E3AE` | 标题、高亮 |
+| `--gold` | `#E3C36B` | 次级高亮 |
+| `--gold-mid` | `#C9A227` | 描边、竖条、英文小字 |
+| `--num` | `#FFE9AE` | 大号数字 |
+| 正文 | `#FFFFFF` / `#A9B8CC` / `#8E9CB0` | 主 / 次 / 弱 |
+
+### 2.3 页眉
+
+```
+eyebrow   12px，letter-spacing .22em，金色系，左「F G O U I D」，右「模块名」
+标题      34px，#F5E3AE，letter-spacing .06–.14em
+右侧      一行日期（13px）+ 一行数据时间（12px，弱色）
+```
+
+### 2.4 分节头
+
+```
+▌ 竖条 5×24px（金渐变）+ 中文标题 22px（letter-spacing .22em）
++ 右侧英文 13.5px（letter-spacing .18em，弱色）
++ 中间 1px 金色渐隐横线
+```
+
+### 2.5 页脚
+
+12.5px 居中灰字：`数据来源 … ｜ 版权所有 TYPE-MOON / FGO PROJECT`。
+阵容卡例外（来源写「Chaldea 玩家共享」）。
+
+### 2.6 硬性约束（pytakumi 不支持）
+
+`::before/::after`、`clip-path`、`filter:blur`、`backdrop-filter`、CSS `calc()`
+—— 版式里一律不用；需要图形就用真元素 + `background-image`。
+flex 子元素**禁止用百分比高度**，一律算 px。
+
+---
+
+## 三、五类卡片
+
+### A. 公共 wiki 查询（不需要登录）
+
+| 指令 | 出图 | 模板 | padding | 版式要点 |
+|---|---|---|---|---|
+| `fgo<任意词>` / `fgo从者` | 从者卡 | `base_card.html` | 40 | 立绘 + 六维 + 宝具 + 技能；中日双语名（`fgo设置语言`） |
+| `fgo礼装` | 礼装卡 | `ce_card.html` | 40 | 卡面 + 星级/COST + 未破/满破双效果 |
+| `fgo御主衣服` | 衣服卡 | `mystic_card.html` | 40 | 衣服图 + 技能词条逐级数值 |
+| `fgo活动 [词]` | 活动列表 | `list_card.html` | 40 | 横幅 + 标题 + 时间条 |
+| `fgo卡池 [词]` | 卡池时间轴 | `gacha_card.html` | 36 | 时间轴 + UP 从者头像 |
+| `fgo日历` | 日历 | `calendar_card.html` | 36 | 按周排的公告轴 |
+| `fgo帮助` | 帮助卡 | `help_card.html` | 40 | 统计条 + 四栏指令网格 + 提示 |
+| `fgo<名称>别名` | 别名卡 | `alias_card.html` | 36 | 条目信息条 + 「内置叫法」「大家加的」两栏胶囊 |
+
+共性：先查本地 `fgo.db`，命中直接出；卡片失败**降级成纯文字**，帮助卡还有仓库内预渲染图兜底。
+
+### B. 登录 / 个人数据（需扫码或导入）
+
+| 指令 | 出图 | 模板 | 版式要点 |
+|---|---|---|---|
+| `fgo登录` → `fgo确认` | 二维码（**PIL/qrcode**，非模板） | — | `core/qr.py`，box=8，border=2 |
+| `fgo档案` | 御主档案卡 | `profile_card.html` | 页眉信息块 + 资源格 + 图鉴柱状图（ALL + 7+7 职阶）+ 冠位助战 + 通关 TOP5 |
+| `fgo抽卡记录` / `fgo全部抽卡记录` | 召唤记录卡 | `account_card.html` | 总记录（评级/出货率/平均） + 年度五星网格 + 卡池明细 |
+| `fgo周常` | 周常卡 | `daily_card.html` | 御主 7 chips + 本周步进方块 + 本月 3 格 |
+| `fgo硬币` | 从者币卡 | `coins_card.html` | 统计条 + 排行条（头像/进度条/现存/累计）或单从者大图 |
+
+规则：
+- 这三张个人卡右上角固定「今天日期 + 数据同步时间」，让用户知道数字是哪次的
+- 数据来自 `<data>/FGOUID/users/<uid>.json.gz`（只存解析后的模型，不存逐抽）
+- 读的时候过一遍 `reconcile()`，把「口径类」字段（图鉴分母、无记名灵基折算）按当前标准重算，**老档案不用重新同步**
+
+### C. 设置（纯文字，不出图）
+
+`fgo设置` / `fgo设置出图` / `fgo设置语言` / `fgo设置画质` / `fgo设置技能` / `fgo设置公告`
+—— 都是一行确认 + 当前值，刻意不出图（设置类高频、图反而慢）。
+
+管理类 `fgo拉黑 / fgo解黑 / fgo黑名单` 同样纯文字。
+
+### D. 互动
+
+| 指令 | 出图 | 说明 |
+|---|---|---|
+| `fgo今日老婆` | 从者卡（复用 A 的 `base_card.html`） | 按「账号 + 日期」定种子，同一天固定 |
+| `fgo每日一抽` | 纯文字 | 出货记进图鉴 |
+| `fgo图鉴` | 纯文字 | 星级分布 + 最近几抽 |
+
+### E. 阵容（唯一 PIL 卡）
+
+| 项 | 值 |
+|---|---|
+| 模块 | `core/teams_card.py`（**不用 pytakumi**） |
+| 尺寸 | 设计稿 **1080 宽**，`SCALE=2` → 实际 2160 宽 |
+| 为什么 PIL | 版式靠官方位图素材（金属底板、金星、职阶徽章）逐层 alpha 合成，HTML 复刻反而走样 |
+| 并发 | `Semaphore(1)`（单张 2160×~4000 RGBA，峰值 ~100MB） |
+| 配色 | 与 HTML 卡同一套暗金：金属描边 + 深蓝渐变 + 金色分节 |
+| 冠位特例 | 冰蓝底板（官方 listframes3 派生）+ 官方冠位职阶图标 + 蓝色名字条 + 外发光 |
+| 素材 | `card/assets/teams/`（listframes 底板、单颗金星、Bootstrap 点赞图标） |
+| 缓存 | key 含**渲染器源码 sha1**，改版式自动失效 |
+
+版式：页眉（kicker + 标题 + AP 胶囊 + meta）→ 每队一条头带（队号菱形 / 👍+作者 / 御主礼装）→ 灵基格（底板 + 头像 + 职阶 + 星级 + 宝具 + 金名字条 + Lv/技能 + 追加技能 + 礼装逐排）→ 页脚居中。
+
+---
+
+## 四、新增一张卡片的接入清单
+
+1. **模板**：`templates/xxx_card.html`，照抄 `coins_card.html` 的 `:root` 变量与 `.card/.inner/.head/.foot` 结构
+2. **模块**：`core/xxx_card.py`
+   - `xxx_html(model)`：只做字符串替换，末尾**必须检查未填充占位符**（`left = [m for m in html.split("{{") …]`）
+   - `get_xxx_png(model, quality)`：缓存 key = `sha1(html + quality)` → `store.file("cards")/xxx_<key>.img`
+   - 远程图走 `card/fetch.py::remote_images`，冷启动先并发预取
+3. **指令**：`__init__.py` 里 `image_on(ev)` 判断 → 渲染失败/超时**一定降级文字**
+4. **帮助卡**：`core/help_card.py` 对应区块加一行（`on=True/False`）
+5. **文档**：README 指令表 + `docs/TODO.md`
+
+---
+
+## 附：降级策略
+
+| 场景 | 行为 |
+|---|---|
+| `fgo设置出图 关` | 全部发文字 |
+| pytakumi 不可用 | 帮助卡发仓库内预渲染图 `assets/help.png`，其余发文字 |
+| 渲染超时 | 活动/卡池 25s、礼装卡 45s、御主衣服 40s（这三条显式 `wait_for`）；从者卡不设超时、异常即降级。超时先发文字并提示「再发一次就有图」 |
+| 渲染异常 | 记 `logger.warning`，发文字 |
+| 远程图拉不到 | 缺图位置留同尺寸占位，版式不跳 |
