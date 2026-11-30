@@ -93,7 +93,7 @@ def alias_html(model: dict) -> str:
         return "".join(
             f'<div class="chip">{esc(a)}</div>' if not with_author else
             f'<div class="chip">{esc(a.get("alias") or "")}'
-            + (f'<i>{esc(str(a.get("by") or "")[:12])}</i>' if a.get("by") else "")
+            + (f'<i>· {esc(str(a.get("by") or "")[-6:])}</i>' if a.get("by") else "")
             + '</div>'
             for a in items)
 
