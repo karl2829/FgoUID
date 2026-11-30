@@ -14,7 +14,7 @@ import json
 from pathlib import Path
 
 from . import render, store
-from .db import CLASS_CN, DB_PATH, _conn
+from .db import CLASS_CN, DB_PATH, _conn, summon_text
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "waifu_card.html"
@@ -71,8 +71,12 @@ def model_for(pick: dict) -> dict | None:
     if not d:
         return None
     day = str(pick.get("date") or "")
-    seed = hashlib.sha1(f"quote:{pick.get('id')}:{day}".encode()).hexdigest()
-    quote = QUOTES[int(seed, 16) % len(QUOTES)]
+    # 优先用官方召唤台词（纯文本），没有再回落到通用句池
+    quote = summon_text(pick.get("id"))
+    if not quote:
+        seed = hashlib.sha1(f"quote:{pick.get('id')}:{day}".encode()).hexdigest()
+        quote = QUOTES[int(seed, 16) % len(QUOTES)]
+    quote = quote.replace("\n", " ").strip()
     cls_en = str(d.get("class") or "").lower()
     return {
         "date": day,
