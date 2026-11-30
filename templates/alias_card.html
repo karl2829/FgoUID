@@ -35,7 +35,9 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .main .face img{display:block;width:118px;height:118px}
 .main .info{flex:1 1 auto;min-width:0}
 .main .nm{font-size:26px;color:var(--gold-hi)}
-.main .cl{font-size:14px;color:#A9B8CC;margin-top:10px}
+.main .cl{font-size:14px;color:#A9B8CC;margin-top:10px;display:flex;align-items:center;gap:8px}
+.main .cl img{display:block;width:26px;height:26px}
+.main .cl .star{color:#E3C36B;letter-spacing:2px;font-size:15px}
 .main .cno{font-size:13px;color:#8E9CB0;margin-top:6px}
 .main .cnt{margin-left:auto;text-align:right}
 .main .cnt b{display:block;font-size:44px;color:var(--num);font-weight:400;line-height:1}
@@ -57,7 +59,7 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .hint{margin:10px var(--pad-x) 0;font-size:13px;color:#7D8DA4}
 
 .foot{display:flex;justify-content:center;margin-top:18px}
-.foot .l1{font-size:12.5px;color:#6C7A90}
+.foot .l1{font-size:10.5px;color:#3C4657}
 </style></head><body>
 <div class="card"><div class="inner">
 <div class="top-gloss"></div>
@@ -65,12 +67,9 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 <div class="head">
   <div>
     <div class="eyebrow">A L I A S&nbsp;／&nbsp;<b>叫 法 库</b></div>
-    <div class="name">{{TITLE}}</div>
+    <div class="name">别名库</div>
   </div>
-  <div class="stamp">
-    <div class="when">{{TODAY}}</div>
-    <div class="at">全机器人共用</div>
-  </div>
+  <div class="stamp"><div class="at">别名</div></div>
 </div>
 
 <div class="main">
@@ -80,12 +79,12 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
     <div class="cl">{{SUB}}</div>
     <div class="cno">{{CNO}}</div>
   </div>
-  <div class="cnt"><b>{{COUNT}}</b><i>个 叫 法</i></div>
+  <div class="cnt"><b>{{COUNT}}</b><i>别 名</i></div>
 </div>
 
 {{BODY}}
 
 <footer class="foot">
-  <div class="l1">别名全机器人共用，谁加的大家都能用　｜　添加：fgo别名 添加 &lt;名称&gt; &lt;叫法&gt;</div>
+  <div class="l1">数据来源　fgo-wiki 快照　·　Mooncell / Atlas Academy API　｜　版权所有　TYPE-MOON / FGO PROJECT</div>
 </footer>
 </div></div></body></html>
