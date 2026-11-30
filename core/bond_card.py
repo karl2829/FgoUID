@@ -184,18 +184,18 @@ def bond_html(model: dict) -> str:
             cl = oc if isinstance(oc, str) else " / ".join(oc)
             chips.append(f'只看 <b>{esc(cl)}</b>')
         chips.append("全部星级" if model["show_all"] else "只显示 5★ / 4★")
-        title, no = ce["name"], f'No.{ce["ce_no"]}'
+        title, no = ce["name"], ce["ce_no"]
 
     body = ""
     for item in page_secs:
-        title, rows = item[0], item[1]
-        ce = item[2] if len(item) > 2 else None
-        if ce:
-            sub = f"{ce['cond']}　{ce['base']}→{ce['mx']}"
-            body += _sec_html(title, rows, "", sub)
+        sec_title, rows = item[0], item[1]
+        ce_info = item[2] if len(item) > 2 else None
+        if ce_info:
+            sub = f"{ce_info['cond']}　{ce_info['base']}→{ce_info['mx']}"
+            body += _sec_html(sec_title, rows, "", sub)
         else:
-            key = CLS_KEY.get(title, "saber")
-            body += _sec_html(title, rows, f"cls_{key}.png")
+            key = CLS_KEY.get(sec_title, "saber")
+            body += _sec_html(sec_title, rows, f"cls_{key}.png")
     if not body:
         body = '<div class="grid"><div class="empty">这个星级段没有达标从者</div></div>'
 
