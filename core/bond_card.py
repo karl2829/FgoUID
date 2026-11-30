@@ -170,7 +170,7 @@ def bond_html(model: dict) -> str:
                  f'生效礼装　<b>{model["meta"]["ces"]}</b> 张',
                  f'相关从者　<b>{model["meta"]["servants"]}</b> 名',
                  "全部星级"]
-        title, no = f"羁绊加成 · {label}", "按职阶反查"
+        title, no = f"羁绊加成 · {label}", ""
     else:
         ce = model["ce"]
         total = int(ce.get("total") or 0)
@@ -195,7 +195,7 @@ def bond_html(model: dict) -> str:
                 cl = " / ".join(oc)
             chips.append(f'只看 <b>{esc(cl)}</b>')
         chips.append("全部星级" if model["show_all"] else "只显示 5★ / 4★")
-        title, no = ce["name"], ce["ce_no"]
+        title, no = ce["name"], f"No.{ce['ce_no']}"
 
     body = ""
     for item in page_secs:
