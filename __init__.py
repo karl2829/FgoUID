@@ -732,7 +732,13 @@ async def fgo_waifu(bot: Bot, ev: Event):
         logger.warning(f"[FGOUID] 今日老婆卡渲染失败，降级文字：{e}")
         pngs = []
     if pngs:
-        return await bot.send([MessageSegment.image(p) for p in pngs])
+        # 带一行说明，不然和普通从者卡看不出区别
+        cap = (f"🎴 今日老婆 · {pick['date']}\n"
+               f"{pick['name']}　{'★' * int(pick.get('rarity') or 0)}　"
+               f"{CLASS_CN.get(str(pick.get('servant_class')).lower(), '')}"
+               f"　｜　从 {pick['pool']} 位里抽的，最近 3 天不重复")
+        return await bot.send([MessageSegment.text(cap + "\n"),
+                               *[MessageSegment.image(p) for p in pngs]])
     await bot.send(format_waifu(pick))
 
 
