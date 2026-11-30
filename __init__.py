@@ -920,7 +920,7 @@ async def _bond_send(bot, ev, ce_no: str, page: int = 0, show_all: bool = False,
     await _bond_text(bot, ev, ce_no, show_all, only_cls)
 
 
-async def _bond_text(bot, ev, ce_no: str, show_all: bool = False, only_cls: str = ""):
+async def _bond_text(bot, ev, ce_no: str, show_all: bool = False, only_cls=""):
     from .core.db import bond_bonus_one, bond_bonus_servants
 
     ce = bond_bonus_one(ce_no)
@@ -928,7 +928,8 @@ async def _bond_text(bot, ev, ce_no: str, show_all: bool = False, only_cls: str 
         return await bot.send("没找到这张礼装")
     svts = bond_bonus_servants(ce_no)
     if only_cls:
-        svts = [r for r in svts if r["cls"] == only_cls]
+        want = {only_cls} if isinstance(only_cls, str) else set(only_cls)
+        svts = [r for r in svts if r["cls"] in want]
     if not show_all:
         svts = [r for r in svts if int(r["rarity"] or 0) >= 4]
     head = (f"No.{ce['ce_no']}　{ce['name']}\n"
@@ -966,7 +967,14 @@ BOND_CLS = {
 }
 
 
-def _bond_parse(arg: str) -> tuple[str, str, bool]:
+# ex1 = 盾兵 + 尺子(裁定者) + 复仇者 + 月癌；ex2 = 丑阶 + 外星人(降临者) + 伪装者 + 兽
+BOND_GROUPS = {
+    "ex1": ("盾兵", "裁定者", "复仇者", "MoonCancer"),
+    "ex2": ("Alterego", "降临者", "Pretender", "Beast"),
+}
+
+
+def _bond_parse(arg: str):
     """拆「礼装名 + 职阶 + 全部」。容忍前面粘着「查询/查/看/找」。"""
     t = (arg or "").strip()
     for w in ("查询", "查看", "查", "看", "找"):
@@ -980,6 +988,10 @@ def _bond_parse(arg: str) -> tuple[str, str, bool]:
         last = tokens[-1]
         if last in ("全部", "所有", "全", "all"):
             show_all = True
+            tokens.pop()
+            continue
+        if last.lower() in BOND_GROUPS:          # ex1 / ex2
+            cls = BOND_GROUPS[last.lower()]
             tokens.pop()
             continue
         if last.lower() in BOND_CLS:
