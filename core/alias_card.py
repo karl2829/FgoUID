@@ -118,7 +118,6 @@ def alias_html(model: dict) -> str:
         "CNO": esc(model.get("cno") or ""),
         "COUNT": str(total),
         "BODY": body,
-        "HINT": "加叫法：fgo别名 添加 &lt;名称&gt; &lt;叫法&gt;　·　删：fgo别名 删除 &lt;叫法&gt;",
     }.items():
         html = html.replace("{{%s}}" % key, val)
     left = [m for m in html.split("{{") if "}}" in m and m.split("}}")[0].isupper()]
