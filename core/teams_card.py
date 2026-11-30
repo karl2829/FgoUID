@@ -1,19 +1,18 @@
 # -*- coding: utf-8 -*-
-"""阵容卡：把 Chaldea 的玩家上传阵容画成「灵基一览」。
+"""阵容卡：Chaldea 玩家共享阵容 → FGOUID 暗金主题（PIL 出图）。
 
-版式直接照搬 wiki 版定稿 ``~/chaldea/render_teams_v5.py``（2026-11-15 定为 V1），
-只做两件事的替换：
+版式底子是 wiki 版定稿 v5「灵基一览」（2026-11-15），改成和御主档案/召唤记录
+一套的暗金风格：卡片金属描边、深蓝渐变底、金色分节、官方 listframes 金属底板。
 
-  * 素材来源 → 插件自带的 ``card/assets``（职阶图标）+ 仓库内小图
-    （``card/assets/teams``：官方 listframes 金属底板、单颗金星、👍）
-  * 远程图 → 复用 ``card.fetch.ensure_remote`` 的 300MB LRU 缓存
+两个和 wiki 版不同的地方：
+  * **冠位从者能带 3 张礼装**（戴冠战），座位下方按 1 大 + 2 小排开
+  * 点赞图标换成 Bootstrap Icons 的 hand-thumbs-up-fill（MIT，见 assets/teams/README）
 
-**为什么用 PIL 而不是 pytakumi**：这个版式大量依赖官方位图素材（金属底板、
-金星、职阶徽章）叠在固定格子里，PIL 逐层 alpha_composite 是照着设计图直接
-落地的；换成 HTML 再复刻一遍反而容易走样。插件其它卡仍走 pytakumi，互不影响。
+为什么还用 PIL：这个版式全靠官方位图素材（金属底板、金星、职阶徽章）叠在
+固定格子里，PIL 逐层 alpha_composite 就是照着设计图落地；插件其它卡仍走
+pytakumi，互不影响。
 
-设计坐标按 940px 宽写死（和定稿一致），真正出图时整体 × ``SCALE`` —— 所有
-尺寸都是线性的，所以 2 倍图与定稿像素级同构，只是更清晰。
+设计坐标按 1080 宽写死，出图时整体 × SCALE。
 """
 from __future__ import annotations
 
@@ -28,9 +27,10 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 from . import render, store
 
-SCALE = 2                     # 出图倍率（设计稿 940 → 实际 1880）
-W = 940                       # 设计稿宽度
-PAD = 26
+SCALE = 2                     # 出图倍率（设计稿 1080 → 实际 2160）
+W = 1080                      # 设计稿宽度
+PAD = 40                      # 内容左右留白
+RADIUS = 22
 
 ASSETS = Path(__file__).resolve().parent.parent / "card" / "assets"
 TEAM_ASSETS = ASSETS / "teams"
@@ -46,15 +46,25 @@ CLS_TIER = {5: "gold", 4: "gold", 3: "silver", 2: "bronze", 1: "bronze"}
 FACE_URL = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
 CE_URL = "https://static.atlasacademy.io/CN/EquipFaces/f_{}0.png"
 
+# ---- FGOUID 暗金主题 ----
 C = {
-    "bg_top": (250, 253, 255), "bg_bottom": (224, 236, 250),
-    "blue": (27, 63, 143), "navy": (15, 26, 54), "blue_bright": (72, 122, 218),
-    "gold": (198, 152, 66), "gold_light": (236, 202, 118),
-    "ink": (20, 28, 48), "sub": (98, 110, 138), "faint": (150, 160, 182),
-    "paper": (241, 237, 226),
+    "page": (8, 13, 21),
+    "bg_top": (23, 36, 61), "bg_mid": (19, 30, 51), "bg_bot": (12, 21, 36),
+    "gold": (227, 195, 107), "gold_hi": (245, 227, 174), "gold_mid": (201, 162, 39),
+    "num": (255, 233, 174),
+    "text": (231, 238, 249), "sub": (169, 184, 204), "dim": (142, 156, 176),
+    "band_top": (30, 47, 77), "band_bot": (20, 33, 56),
+    "line": (58, 74, 100),
 }
+RING_STOPS = [
+    (0.00, (110, 86, 32)), (0.09, (201, 162, 39)), (0.19, (248, 237, 203)),
+    (0.31, (232, 200, 119)), (0.47, (168, 134, 47)), (0.63, (201, 162, 39)),
+    (0.79, (245, 227, 174)), (0.93, (138, 110, 26)), (1.00, (201, 162, 39)),
+]
+BG_STOPS = [(0.0, C["bg_top"]), (0.46, C["bg_mid"]), (1.0, C["bg_bot"])]
 
-KICKER = "S P I R I T   O R I G I N   L I S T"
+KICKER_L = "F G O U I D"
+KICKER_R = "S P I R I T   O R I G I N"
 
 import asyncio as _asyncio
 _RENDER_SEM = _asyncio.Semaphore(1)
@@ -63,6 +73,99 @@ _RENDER_SEM = _asyncio.Semaphore(1)
 def p(v: float) -> int:
     """设计坐标 → 实际像素。"""
     return int(round(v * SCALE))
+
+
+# ---------------------------------------------------------------- 渐变 / 图形
+
+def _lerp_stops(stops, t: float) -> tuple[int, int, int]:
+    t = min(1.0, max(0.0, t))
+    for i in range(len(stops) - 1):
+        a, b = stops[i], stops[i + 1]
+        if a[0] <= t <= b[0]:
+            k = (t - a[0]) / max(b[0] - a[0], 1e-6)
+            return tuple(int(a[1][j] + (b[1][j] - a[1][j]) * k) for j in range(3))
+    return stops[-1][1]
+
+
+def _vgrad(size: tuple[int, int], stops) -> Image.Image:
+    w, h = size
+    im = Image.new("RGB", (1, 128))
+    px = im.load()
+    for y in range(128):
+        px[0, y] = _lerp_stops(stops, y / 127)
+    return im.resize((w, h), Image.BILINEAR).convert("RGBA")
+
+
+def _diag_grad(size: tuple[int, int], stops, angle: float = 128.0) -> Image.Image:
+    sw = sh = 96
+    a = math.radians(angle)
+    ca, sa = math.cos(a), math.sin(a)
+    im = Image.new("RGB", (sw, sh))
+    px = im.load()
+    for y in range(sh):
+        ny = y / (sh - 1) - 0.5
+        for x in range(sw):
+            nx = x / (sw - 1) - 0.5
+            px[x, y] = _lerp_stops(stops, nx * ca + ny * sa + 0.5)
+    return im.resize(size, Image.BILINEAR).convert("RGBA")
+
+
+def _ring(size: tuple[int, int], radius: int, bw: int, stops) -> Image.Image:
+    grad = _diag_grad(size, stops)
+    mask = Image.new("L", size, 0)
+    d = ImageDraw.Draw(mask)
+    d.rounded_rectangle([0, 0, size[0] - 1, size[1] - 1], radius, fill=255)
+    d.rounded_rectangle([bw, bw, size[0] - 1 - bw, size[1] - 1 - bw],
+                        max(0, radius - bw), fill=0)
+    out = Image.new("RGBA", size, (0, 0, 0, 0))
+    out.paste(grad, (0, 0), mask)
+    return out
+
+
+def _diamond(size: int, fill: tuple, outline: tuple | None = None,
+             width: int = 2) -> Image.Image:
+    im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    half = size / 2
+    ImageDraw.Draw(im).polygon([(half, 0), (size, half), (half, size), (0, half)],
+                               fill=fill + (255,),
+                               outline=(outline + (255,)) if outline else None,
+                               width=max(1, int(width * SCALE)))
+    return im
+
+
+def _pill(w: int, h: int, fill: tuple, outline: tuple | None = None,
+          radius: int = 0) -> Image.Image:
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    ImageDraw.Draw(im).rounded_rectangle(
+        [0, 0, w - 1, h - 1], radius or h // 2, fill=fill + (255,),
+        outline=(outline + (255,)) if outline else None, width=max(1, SCALE))
+    return im
+
+
+def _add_outline(layer: Image.Image, px: int = 1,
+                 color=(16, 12, 6, 220)) -> Image.Image:
+    a = layer.split()[3]
+    ring = ImageChops.subtract(a.filter(ImageFilter.MaxFilter(px * 2 + 1)), a)
+    out = Image.new("RGBA", layer.size, (0, 0, 0, 0))
+    out.paste(Image.new("RGBA", layer.size, color), (0, 0), ring)
+    return Image.alpha_composite(out, layer)
+
+
+def _round(im: Image.Image, radius: int) -> Image.Image:
+    r = max(0, int(radius * SCALE))
+    if r <= 0:
+        return im
+    mask = Image.new("L", im.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, im.width - 1, im.height - 1], r, fill=255)
+    out = im.copy()
+    out.putalpha(mask)
+    return out
+
+
+def _tint(im: Image.Image, color: tuple[int, int, int]) -> Image.Image:
+    out = Image.new("RGBA", im.size, color + (255,))
+    out.putalpha(im.split()[3])
+    return out
 
 
 # ---------------------------------------------------------------- 字体 / 素材
@@ -82,7 +185,6 @@ def font(size: int) -> ImageFont.FreeTypeFont:
 def _remote(name: str, url: str) -> Image.Image | None:
     if not url:
         return None
-    card_fetch = None
     try:
         from ..card import fetch as card_fetch  # 作为插件包导入时
     except Exception:
@@ -111,7 +213,6 @@ def _ce_img(cid: int) -> Image.Image | None:
 
 
 def _mc_img(mc_id: int, icon_url: str, box: int) -> tuple[Image.Image | None, int]:
-    """Mooncell 图标 → 等比缩进 box 方框（不拉伸）。"""
     im = _remote(f"mc_icon_{mc_id}.png", icon_url) if icon_url else None
     if im is None:
         return None, 0
@@ -125,8 +226,7 @@ def _mc_img(mc_id: int, icon_url: str, box: int) -> tuple[Image.Image | None, in
 
 @lru_cache(maxsize=16)
 def _class_icon(cls_key: str, rarity: int, size: int) -> Image.Image | None:
-    tier = CLS_TIER.get(int(rarity or 0), "bronze")
-    fp = ASSETS / f"{cls_key}_{tier}.png"
+    fp = ASSETS / f"{cls_key}_{CLS_TIER.get(int(rarity or 0), 'bronze')}.png"
     if not fp.is_file():
         return None
     try:
@@ -145,64 +245,24 @@ def _plate(rarity: int, w: int, h: int) -> Image.Image | None:
     if not fp.is_file():
         return None
     try:
-        im = Image.open(fp).convert("RGBA")
+        return Image.open(fp).convert("RGBA").resize((w, h), Image.LANCZOS)
     except Exception:
         return None
-    return im.resize((w, h), Image.LANCZOS)
 
 
-def _add_outline(layer: Image.Image, px: int = 1,
-                 color=(16, 12, 6, 220)) -> Image.Image:
-    a = layer.split()[3]
-    ring = ImageChops.subtract(a.filter(ImageFilter.MaxFilter(px * 2 + 1)), a)
-    out = Image.new("RGBA", layer.size, (0, 0, 0, 0))
-    out.paste(Image.new("RGBA", layer.size, color), (0, 0), ring)
-    return Image.alpha_composite(out, layer)
+@lru_cache(maxsize=2)
+def _thumb_icon(height: int, color: tuple[int, int, int]) -> Image.Image | None:
+    if not THUMB.is_file():
+        return None
+    try:
+        im = Image.open(THUMB).convert("RGBA")
+    except Exception:
+        return None
+    w = max(1, round(im.width * height / im.height))
+    return _tint(im.resize((w, height), Image.LANCZOS), color)
 
 
-def _round(im: Image.Image, radius: int) -> Image.Image:
-    r = max(0, int(radius * SCALE))
-    if r <= 0:
-        return im
-    mask = Image.new("L", im.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, im.width - 1, im.height - 1], r, fill=255)
-    out = im.copy()
-    out.putalpha(mask)
-    return out
-
-
-# ---------------------------------------------------------------- 绘图小件
-
-def _vgrad(size: tuple[int, int], top: tuple, bottom: tuple) -> Image.Image:
-    w, h = size
-    base = Image.new("RGBA", (1, h))
-    for y in range(h):
-        t = y / max(1, h - 1)
-        base.putpixel((0, y), tuple(int(top[i] + (bottom[i] - top[i]) * t) for i in range(3))
-                      + (255,))
-    return base.resize((w, h), Image.BILINEAR)
-
-
-def _diamond(size: int, fill: tuple, outline: tuple | None = None,
-             width: int = 2) -> Image.Image:
-    im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    half = size / 2
-    pts = [(half, 0), (size, half), (half, size), (0, half)]
-    d.polygon(pts, fill=fill + (255,), outline=(outline + (255,)) if outline else None,
-              width=max(1, int(width * SCALE)))
-    return im
-
-
-def _banner(w: int, h: int, fill: tuple, outline: tuple | None = None) -> Image.Image:
-    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    notch = int(h * 0.22)
-    d.polygon([(0, 0), (w - notch, 0), (w, h / 2), (w - notch, h), (0, h),
-               (notch, h / 2)], fill=fill + (255,),
-              outline=(outline + (220,)) if outline else None, width=max(1, SCALE))
-    return im
-
+# ---------------------------------------------------------------- 文本小件
 
 def _tw(d: ImageDraw.ImageDraw, text: str, f) -> float:
     return d.textlength(text, font=f)
@@ -214,6 +274,16 @@ def _ellipsis(d: ImageDraw.ImageDraw, text: str, f, max_w: float) -> str:
     while text and _tw(d, text + "…", f) > max_w:
         text = text[:-1]
     return text + "…"
+
+
+def _line_center(canvas: Image.Image, d: ImageDraw.ImageDraw, cx: float, y: float,
+                 parts: list) -> None:
+    """一行里混排不同颜色/字号并居中。parts = [(文本, 字体, 颜色)]。"""
+    widths = [_tw(d, t, f) for t, f, _c in parts]
+    x = cx - sum(widths) / 2
+    for (t, f, c), w in zip(parts, widths):
+        d.text((x, y), t, font=f, fill=c, anchor="la")
+        x += w
 
 
 def _star_row(base: Image.Image, right_x: float, bottom_y: float, n: int, av: int) -> None:
@@ -234,149 +304,173 @@ def _star_row(base: Image.Image, right_x: float, bottom_y: float, n: int, av: in
         base.alpha_composite(sp, (x, y))
 
 
-# ---------------------------------------------------------------- 主渲染
+# ---------------------------------------------------------------- 布局
 
 def _layout(model: dict) -> dict:
     teams = model.get("teams") or []
     max_n = max([len(t.get("seats") or []) for t in teams] or [3]) or 3
-    inner_w = W - PAD * 2 - 40
-    cell_max = inner_w / max(1, max_n)
-    av = int(min(148, max(84, cell_max - 58)))
+    inner_w = W - PAD * 2
+    cell = inner_w / max(1, max_n)
+    av = int(min(190, max(96, cell - 58)))
     card_w = av + 24
     card_h = int(card_w * 155 / 142)
     ce_w, ce_h = card_w, int(card_w / 2)
-    band_h = ce_h + 20
-    row_h = card_h + 6 + 22 + 6 + ce_h + 10
-    team_h = band_h + row_h + 10
-    header_h = 142
-    foot_h = 44
-    height = header_h + team_h * len(teams) + 12 * max(0, len(teams) - 1) + foot_h + PAD
-    return {"av": av, "card_w": card_w, "card_h": card_h, "ce_w": ce_w, "ce_h": ce_h,
-            "band_h": band_h, "row_h": row_h, "team_h": team_h,
-            "header_h": header_h, "foot_h": foot_h,
-            "inner_w": inner_w, "width": W, "height": int(height)}
+    band_h = 106
+    header_h = 162
+    foot_h = 58
 
+    # 每队单独算高度：只有带 3 礼装的队才需要多一排
+    rows = []
+    total = header_h
+    for t in teams:
+        multi = any(len(s.get("ces") or []) > 1 for s in (t.get("seats") or []))
+        ce_block = ce_h + (ce_h // 2 + 8 if multi else 0)
+        row_h = card_h + 8 + 24 + 8 + ce_block + 12
+        team_h = band_h + row_h + 12
+        rows.append({"multi": multi, "ce_block": ce_block, "row_h": row_h,
+                     "team_h": team_h})
+        total += team_h + 14
+    total += foot_h + 24
+    return {"av": av, "card_w": card_w, "card_h": card_h, "ce_w": ce_w, "ce_h": ce_h,
+            "band_h": band_h, "header_h": header_h, "foot_h": foot_h,
+            "inner_w": inner_w, "rows": rows, "width": W, "height": int(total)}
+
+
+# ---------------------------------------------------------------- 主渲染
 
 def draw(model: dict) -> Image.Image:
     L = _layout(model)
     teams = model.get("teams") or []
-    width, height = p(L["width"]), p(L["height"])
-    base = _vgrad((width, height), C["bg_top"], C["bg_bottom"])
+    width, height = p(W), p(L["height"])
+    canvas = Image.new("RGBA", (width, height), C["page"] + (255,))
 
-    # 背景：深蓝菱形网格 + 顶部白光
-    deco = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    dd = ImageDraw.Draw(deco)
-    step = p(118)
-    for gx in range(-p(70), width + p(140), step):
-        for gy in range(-p(70), height + p(140), step):
-            r = p(30)
-            dd.polygon([(gx, gy - r), (gx + r, gy), (gx, gy + r), (gx - r, gy)],
-                       outline=C["blue_bright"] + (26,), width=max(1, SCALE))
-    base.alpha_composite(deco)
-    glow = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    ImageDraw.Draw(glow).ellipse([-width * 0.3, -height * 0.5, width * 1.3, height * 0.24],
-                                 fill=(255, 255, 255, 205))
-    base.alpha_composite(glow.filter(ImageFilter.GaussianBlur(p(40))))
+    # 卡片本体：金属描边 + 深蓝渐变
+    canvas.alpha_composite(_ring((width, height), p(RADIUS), p(2), RING_STOPS))
+    body = _vgrad((width, height), BG_STOPS)
+    mask = Image.new("L", (width, height), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([p(2), p(2), width - p(2), height - p(2)],
+                                           p(RADIUS), fill=255)
+    inv = Image.new("L", (width, height), 0)
+    inv.paste(mask, (0, 0))
+    body.putalpha(inv)
+    canvas.alpha_composite(body)
+    # 顶部一道高光
+    gloss = Image.new("RGBA", (width, p(6)), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(gloss)
+    gd.rectangle([p(PAD), 0, width - p(PAD), p(1)], fill=(255, 255, 255, 70))
+    canvas.alpha_composite(gloss, (0, p(2)))
 
-    d = ImageDraw.Draw(base)
+    d = ImageDraw.Draw(canvas)
 
     # ---------------- 页头
-    f_kick, f_title, f_meta, f_tag = font(13), font(33), font(17), font(21)
-    d.text((p(PAD + 2), p(20)), KICKER, font=f_kick, fill=C["gold"])
+    f_kick, f_title, f_meta, f_tag = font(11), font(34), font(14), font(17)
+    f_stamp, f_stamp2 = font(13), font(11.5)
+    y = 30
+    d.text((p(PAD), p(y)), KICKER_L, font=f_kick, fill=C["gold_mid"])
+    d.text((p(W - PAD), p(y)), time.strftime("%Y-%m-%d", time.localtime(model.get("at") or time.time())),
+           font=f_stamp, fill=C["sub"], anchor="ra")
+
     title = model.get("name") or "未知关卡"
-    tag = str(model.get("ap") or "")
-    tag = f"{tag} AP" if tag and tag != "0" else ""
-    tag_w = int(_tw(d, tag, f_tag) + p(56)) if tag else 0
-    title = _ellipsis(d, title, f_title, p(W - PAD * 2) - (tag_w + p(20) if tag else 0))
-    for dx in (0, SCALE):
-        d.text((p(PAD) + dx, p(41)), title, font=f_title, fill=C["navy"])
+    tag = f"{int(model.get('ap') or 0)}AP" if model.get("ap") else ""
+    ty = y + 30
+    tag_w = int(_tw(d, tag, f_tag) + p(26)) if tag else 0
+    title = _ellipsis(d, title, f_title, p(W - PAD * 2) - (tag_w + p(18) if tag else 0))
+    d.text((p(PAD), p(ty)), title, font=f_title, fill=C["gold_hi"])
     if tag:
         tx = int(p(PAD) + _tw(d, title, f_title) + p(16))
-        base.alpha_composite(_banner(tag_w, p(42), C["blue"], C["gold_light"]), (tx, p(43)))
-        d.text((tx + tag_w / 2, p(64)), tag, font=f_tag, fill=(255, 255, 255), anchor="mm")
+        canvas.alpha_composite(_pill(tag_w, p(28), C["gold_mid"], None, p(14)), (tx, p(ty + 10)))
+        d.text((tx + tag_w / 2, p(ty + 24)), tag, font=f_tag, fill=(26, 20, 6), anchor="mm")
+
+    # 日期右上的第二行：数据时间
+    d.text((p(W - PAD), p(y + 20)),
+           time.strftime("数据 %m-%d %H:%M", time.localtime(model.get("at") or time.time())),
+           font=f_stamp2, fill=C["dim"], anchor="ra")
+
+    my = ty + 42
+    d.text((p(PAD), p(my)), _meta_text(model), font=f_meta, fill=C["sub"])
 
     # 金色分隔线 + 中间菱形
-    ly = p(94)
-    line = Image.new("RGBA", (p(W - PAD * 2 - 60), max(1, p(2))), C["gold"] + (0,))
-    grad = Image.new("RGBA", line.size, (0, 0, 0, 0))
-    gd = ImageDraw.Draw(grad)
-    for x in range(line.width):
-        a = int(178 * math.sin(math.pi * x / max(1, line.width)))
-        gd.line([(x, 0), (x, line.height)], fill=C["gold"] + (max(0, a),))
-    base.alpha_composite(grad, (p(PAD + 30), ly))
-    dia = _diamond(p(13), C["gold"], C["blue"], width=1)
-    base.alpha_composite(dia, (int(p(W / 2) - dia.width / 2), ly - int(dia.height / 2)))
+    ly = p(my + 32)
+    grad = Image.new("RGBA", (p(W - PAD * 2), max(1, p(1))), (0, 0, 0, 0))
+    gdd = ImageDraw.Draw(grad)
+    for x in range(grad.width):
+        a = int(150 * (0.35 + 0.65 * math.sin(math.pi * x / max(1, grad.width - 1))))
+        gdd.line([(x, 0), (x, grad.height)], fill=C["gold_mid"] + (max(0, a),))
+    canvas.alpha_composite(grad, (p(PAD), ly))
+    dia = _diamond(p(11), C["gold_mid"], None)
+    canvas.alpha_composite(dia, (int(p(W / 2) - dia.width / 2), ly - dia.height // 2))
 
-    meta = _meta_text(model)
-    d.text((p(PAD + 2), p(106)), meta, font=f_meta, fill=C["sub"])
-
-    f_idx, f_head = font(20), font(16)
-    f_name = font(19 if L["av"] >= 110 else 17)
-    f_lv, f_np, f_tiny = font(14), font(16), font(16)
-    thumb = None
-    if THUMB.is_file():
-        thumb = Image.open(THUMB).convert("RGBA").resize((p(20), p(20)), Image.LANCZOS)
+    f_idx, f_head = font(19), font(14)
+    f_name = font(18 if L["av"] >= 120 else 16)
+    f_lv, f_np, f_tiny = font(13), font(15), font(12)
+    thumb = _thumb_icon(p(15), C["num"])
 
     y0 = L["header_h"]
-    ax0 = p(PAD + 20)
-
-    for t in teams:
+    for ti, t in enumerate(teams):
+        TL = L["rows"][ti]
         seats = t.get("seats") or []
         band_w = p(W - PAD * 2)
+        bh = p(L["band_h"])
 
         # ---- 队伍头带
-        band = Image.new("RGBA", (band_w, p(L["band_h"])), (0, 0, 0, 0))
-        bmask = Image.new("L", band.size, 0)
-        ImageDraw.Draw(bmask).rounded_rectangle(
-            [0, 0, band_w - 1, band.height - 1], p(10), fill=255)
-        fill = _vgrad(band.size, (36, 66, 128), (20, 40, 88))
-        fill.putalpha(bmask)
-        band.alpha_composite(fill)
-        base.alpha_composite(band, (p(PAD), p(y0)))
-        d = ImageDraw.Draw(base)
-        d.rounded_rectangle([p(PAD), p(y0), p(PAD) + band_w - 1, p(y0) + band.height - 1],
-                            p(10), outline=C["gold"] + (200,), width=max(1, SCALE))
+        band = _vgrad((band_w, bh), [(0.0, C["band_top"]), (1.0, C["band_bot"])])
+        bmask = Image.new("L", (band_w, bh), 0)
+        ImageDraw.Draw(bmask).rounded_rectangle([0, 0, band_w - 1, bh - 1], p(12), fill=255)
+        band.putalpha(bmask)
+        canvas.alpha_composite(band, (p(PAD), p(y0)))
+        d.rounded_rectangle([p(PAD), p(y0), p(PAD) + band_w - 1, p(y0) + bh - 1], p(12),
+                            outline=C["gold_mid"] + (120,), width=max(1, SCALE))
 
-        sz = p(28)
-        cx = p(PAD + 16)
-        cy = p(y0 + (L["band_h"] - 28) / 2)
-        base.alpha_composite(_diamond(sz, (255, 255, 255), C["gold"], width=2), (cx, cy))
+        sz = p(26)
+        cx = p(PAD + 18)
+        cy = p(y0 + (L["band_h"] - 26) / 2)
+        canvas.alpha_composite(_diamond(sz, C["gold_mid"], None), (cx, cy))
         d.text((cx + sz / 2, cy + sz / 2), str(t.get("idx") or ""), font=f_idx,
-               fill=C["navy"], anchor="mm")
+               fill=(26, 20, 6), anchor="mm")
 
         vx = int(cx + sz + p(14))
         cy_mid = cy + sz / 2
         if thumb:
-            base.alpha_composite(thumb, (vx, int(cy_mid - p(10))))
-            vx += p(25)
-        d.text((vx, cy_mid), str(t.get("up") or 0), font=font(19), fill=C["gold_light"],
-               anchor="lm")
+            canvas.alpha_composite(thumb, (vx, int(cy_mid - thumb.height / 2)))
+            vx += thumb.width + p(6)
+        d.text((vx, cy_mid), str(t.get("up") or 0), font=font(20), fill=C["num"], anchor="lm")
 
         mc = t.get("mc") or {}
         mid = mc.get("id") or 0
+        right = p(PAD) + band_w - p(16)
+        cy_mid2 = p(y0) + bh / 2
+        label_right = right
+        label_w = 0.0
         if mc.get("name"):
-            box = p(L["ce_h"] - 6)
+            box = p(L["ce_h"] - 24)
             ico, iw = _mc_img(mid, mc.get("icon_url") or "", box)
-            label = _ellipsis(d, mc["name"], f_head, p(320))
-            right = p(PAD) + band_w - p(16)
+            label = _ellipsis(d, mc["name"], f_head, p(400))
+            label_w = _tw(d, label, f_head)
             if ico:
-                px0 = right - (box + p(12))
-                py0 = p(y0) + (band.height - (box + p(12))) / 2
-                d.rounded_rectangle([px0, py0, px0 + box + p(12), py0 + box + p(12)],
-                                    p(6), fill=(255, 255, 255, 240),
-                                    outline=C["gold"] + (170,), width=max(1, SCALE))
-                base.alpha_composite(ico, (int(px0 + p(6) + (box - iw) / 2), int(py0 + p(6))))
-                d.text((px0 - p(12), p(y0) + band.height / 2), label, font=f_head,
-                       fill=(228, 236, 250), anchor="rm")
+                pad_box = box + p(12)
+                px0 = right - pad_box
+                py0 = p(y0) + (bh - pad_box) / 2
+                canvas.alpha_composite(_pill(pad_box, pad_box, (255, 255, 255),
+                                             C["gold_mid"], p(8)), (int(px0), int(py0)))
+                canvas.alpha_composite(ico, (int(px0 + (pad_box - iw) / 2),
+                                             int(py0 + (pad_box - ico.height) / 2)))
+                label_right = int(px0 - p(12))
+                d.text((label_right, cy_mid2), label, font=f_head,
+                       fill=C["text"], anchor="rm")
             else:
-                d.text((right, p(y0) + band.height / 2), label, font=f_head,
-                       fill=(228, 236, 250), anchor="rm")
+                d.text((right, cy_mid2), label, font=f_head, fill=C["text"], anchor="rm")
+
+        author = str(t.get("user") or "")
+        if author:
+            ax = label_right - label_w - (p(22) if mc.get("name") else 0)
+            d.text((ax, cy_mid2), _ellipsis(d, author, font(11.5), p(170)),
+                   font=font(11.5), fill=C["dim"], anchor="rm")
 
         # ---- 灵基格
         n = len(seats)
         cell = p(L["inner_w"]) / max(1, n)
-        ry = p(y0 + L["band_h"] + 4)
-        start = ax0 + (p(L["inner_w"]) - cell * n) / 2
+        ry = p(y0 + L["band_h"] + 6)
+        start = p(PAD) + (p(L["inner_w"]) - cell * n) / 2
         card_w, card_h = p(L["card_w"]), p(L["card_h"])
         ce_w, ce_h = p(L["ce_w"]), p(L["ce_h"])
         av = p(L["av"])
@@ -385,17 +479,17 @@ def draw(model: dict) -> Image.Image:
             ccx = start + cell * si + cell / 2
             ax = int(ccx - card_w / 2)
             ay = int(ry)
-            rc = RARITY_COLOR.get(int(s.get("rarity") or 0), C["faint"])
+            rc = RARITY_COLOR.get(int(s.get("rarity") or 0), C["dim"])
 
             plate = _plate(int(s.get("rarity") or 0), card_w, card_h)
             if plate:
-                base.alpha_composite(plate, (ax, ay))
+                canvas.alpha_composite(plate, (ax, ay))
 
             fx = int(ccx - av / 2)
-            fy = ay + p(9)
+            fy = ay + p(10)
             face = _face(int(s.get("svt") or 0))
             if face:
-                base.alpha_composite(_round(face.resize((av, av), Image.LANCZOS), 4), (fx, fy))
+                canvas.alpha_composite(_round(face.resize((av, av), Image.LANCZOS), 4), (fx, fy))
             d.rounded_rectangle([fx, fy, fx + av - 1, fy + av - 1], p(4),
                                 outline=rc + (255,), width=max(2, SCALE * 2))
 
@@ -403,89 +497,99 @@ def draw(model: dict) -> Image.Image:
             cls = s.get("cls_key") or ""
             icon = _class_icon(cls, int(s.get("rarity") or 0), csz) if cls else None
             if icon:
-                base.alpha_composite(_add_outline(icon, max(1, SCALE)), (fx + p(2), fy + p(2)))
+                canvas.alpha_composite(_add_outline(icon, max(1, SCALE)), (fx + p(3), fy + p(3)))
 
-            _star_row(base, fx + av - p(4), fy + av - p(4), int(s.get("rarity") or 0), av)
+            _star_row(canvas, fx + av - p(5), fy + av - p(5), int(s.get("rarity") or 0), av)
 
             if s.get("np"):
                 txt = f"宝{int(s['np'])}"
                 bw = int(_tw(d, txt, f_np) + p(14))
-                bh = p(24)
-                bx, by = fx + av - bw - p(2), fy + p(2)
-                col = (246, 208, 108) if int(s["np"]) >= 5 else C["blue"]
-                d.rounded_rectangle([bx, by, bx + bw, by + bh], p(4), fill=col,
-                                    outline=(255, 255, 255, 200), width=max(1, SCALE))
-                d.text((bx + bw / 2, by + bh / 2), txt, font=f_np,
-                       fill=(34, 24, 8) if int(s["np"]) >= 5 else (255, 255, 255), anchor="mm")
+                bh2 = p(23)
+                bx, by = fx + av - bw - p(3), fy + p(3)
+                col = C["gold_mid"] if int(s["np"]) >= 5 else (27, 63, 143)
+                canvas.alpha_composite(_pill(bw, bh2, col, (255, 255, 255), p(4)), (bx, by))
+                d.text((bx + bw / 2, by + bh2 / 2), txt, font=f_np,
+                       fill=(30, 22, 6) if int(s["np"]) >= 5 else (255, 255, 255), anchor="mm")
 
             # 金色名字条
             bar_y = ay + card_h - p(30)
-            bar = _vgrad((card_w - p(10), p(26)), (246, 226, 168), (198, 154, 72))
-            bar.putalpha(230)
-            base.alpha_composite(bar, (ax + p(5), bar_y))
+            bar = _vgrad((card_w - p(10), p(26)), [(0, (246, 226, 168)), (1, (198, 154, 72))])
+            bar.putalpha(235)
+            canvas.alpha_composite(bar, (ax + p(5), bar_y))
             d.line([(ax + p(5), bar_y), (ax + card_w - p(5), bar_y)],
                    fill=(255, 246, 214), width=max(1, SCALE))
-            d.text((ccx, bar_y + p(13)), _ellipsis(d, s.get("name") or "", f_name, card_w - p(14)),
+            d.text((ccx, bar_y + p(13)),
+                   _ellipsis(d, s.get("name") or "", f_name, card_w - p(14)),
                    font=f_name, fill=(38, 26, 8), anchor="mm")
 
             sk = "/".join(str(x) for x in (s.get("skills") or []))
-            d.text((ccx, ay + card_h + p(4)), f"Lv{s.get('lv') or 0}" + (f"   {sk}" if sk else ""),
-                   font=f_lv, fill=C["ink"], anchor="ma")
+            lv_text = f"Lv{s.get('lv') or 0}" + (f"   {sk}" if sk else "")
+            parts = []
+            if s.get("grand"):
+                parts.append(("冠位 ", font(11), C["gold"]))
+            parts.append((lv_text, f_lv, C["text"]))
+            _line_center(canvas, d, ccx, ay + card_h + p(5), parts)
 
-            cey = ay + card_h + p(6) + p(22)
+            # 礼装：1 张全宽；冠位 3 张时下面再排两小张
+            ces = s.get("ces") or []
+            cey = ay + card_h + p(8) + p(20)
             cex = int(ccx - ce_w / 2)
-            if s.get("ce"):
-                before = bool(s.get("ce_mb")) and int(s.get("ce_lv") or 0) >= 12
-                d.rounded_rectangle([cex - p(2), cey - p(2), cex + ce_w + p(2), cey + ce_h + p(2)],
-                                    p(5), fill=(255, 255, 255), outline=C["gold"] + (170,),
-                                    width=max(1, SCALE))
-                ce_img = _ce_img(int(s["ce"]))
-                if ce_img:
-                    base.alpha_composite(_cover(ce_img, ce_w, ce_h, 4), (cex, cey))
-                chip = f"Lv{int(s.get('ce_lv') or 0)}" + (" 满破" if before else " 未满")
-                cw = int(_tw(d, chip, f_tiny) + p(14))
-                cy0 = cey + ce_h - p(24)
-                d.rounded_rectangle([cex + p(2), cy0, cex + p(2) + cw, cy0 + p(22)], p(4),
-                                    fill=(10, 18, 36, 235))
-                d.text((cex + p(9), cy0 + p(11)), chip, font=f_tiny,
-                       fill=(250, 214, 120) if before else (238, 243, 252), anchor="lm")
+            if ces:
+                _ce_slot(canvas, d, ces[0], cex, cey, ce_w, ce_h, f_tiny,
+                         chip=True)
+                rest = ces[1:3]
+                if rest:
+                    sw = (ce_w - p(6)) // 2
+                    sh = sw // 2
+                    for i, ce in enumerate(rest):
+                        sx = cex + i * (sw + p(6))
+                        _ce_slot(canvas, d, ce, sx, cey + ce_h + p(8), sw, sh, font(9.5),
+                                 chip=True, small=True)
             else:
-                d.rounded_rectangle([cex - p(2), cey - p(2), cex + ce_w + p(2), cey + ce_h + p(2)],
-                                    p(5), outline=C["faint"] + (130,), width=max(1, SCALE))
-                d.text((ccx, cey + ce_h / 2), "无礼装", font=font(14), fill=C["faint"],
+                d.rounded_rectangle([cex, cey, cex + ce_w - 1, cey + ce_h - 1], p(6),
+                                    outline=C["line"] + (200,), width=max(1, SCALE))
+                d.text((ccx, cey + ce_h / 2), "无礼装", font=font(13), fill=C["dim"],
                        anchor="mm")
 
-        y0 += L["team_h"] + 12
+        y0 += TL["team_h"] + 14
 
     # ---------------- 页脚
-    fy = p(L["height"] - 36)
-    d.rounded_rectangle([p(PAD), fy, p(W - PAD), fy + p(26)], p(6), fill=C["paper"],
-                        outline=C["gold"] + (120,), width=max(1, SCALE))
-    d.text((p(PAD + 16), fy + p(13)), _foot_left(model), font=font(14), fill=C["sub"],
-           anchor="lm")
-    d.text((p(W - PAD - 16), fy + p(13)),
-           time.strftime("%Y-%m-%d %H:%M", time.localtime(model.get("at") or time.time())),
-           font=font(14), fill=C["sub"], anchor="rm")
-    return base
+    fy = p(L["height"] - 40)
+    grad = Image.new("RGBA", (p(W - PAD * 2), max(1, p(1))), (0, 0, 0, 0))
+    gdd = ImageDraw.Draw(grad)
+    for x in range(grad.width):
+        a = int(110 * math.sin(math.pi * x / max(1, grad.width - 1)))
+        gdd.line([(x, 0), (x, grad.height)], fill=C["gold_mid"] + (max(0, a),))
+    canvas.alpha_composite(grad, (p(PAD), fy - p(14)))
+    d.text((p(PAD), fy), _foot_left(model), font=font(11.5), fill=C["dim"], anchor="lm")
+    d.text((p(W - PAD), fy), time.strftime("%Y-%m-%d %H:%M",
+                                           time.localtime(model.get("at") or time.time())),
+           font=font(11.5), fill=C["dim"], anchor="rm")
+    return canvas
 
 
-def _meta_text(model: dict) -> str:
-    bits = ["灵基一览"]
-    if model.get("event"):
-        bits.append(str(model["event"]))
-    bits.append(f"共享阵容 {model.get('total') or 0} 队")
-    bits.append(f"关卡 {model.get('qid')}/{model.get('phase')}")
-    return "　·　".join(bits)
-
-
-def _foot_left(model: dict) -> str:
-    if model.get("auto"):
-        return "灵基一览　·　当前活动最高难度　·　数据：Chaldea 玩家上传阵容"
-    return "灵基一览　·　数据：Chaldea 玩家上传阵容"
+def _ce_slot(canvas: Image.Image, d: ImageDraw.ImageDraw, ce: dict,
+             x: int, y: int, w: int, h: int, f, chip: bool = True,
+             small: bool = False) -> None:
+    """一张礼装：深色描边 + 卡面 + 右下角 Lv/满破 小角标。"""
+    canvas.alpha_composite(_pill(w, h, (255, 255, 255), C["gold_mid"], p(5)), (x, y))
+    img = _ce_img(int(ce.get("id") or 0))
+    if img:
+        canvas.alpha_composite(_cover(img, w - p(3), h - p(3), 3), (x + p(2), y + p(2)))
+    else:
+        d.rectangle([x + p(2), y + p(2), x + w - p(3), y + h - p(3)], fill=(22, 32, 52))
+    if chip:
+        before = bool(ce.get("mb")) and int(ce.get("lv") or 0) >= 12
+        label = f"Lv{int(ce.get('lv') or 0)}" + ("满破" if before else "")
+        cw = int(_tw(d, label, f) + p(8))
+        ch = p(13) if small else p(17)
+        cx, cy = x + p(2), y + h - ch - p(2)
+        canvas.alpha_composite(_pill(cw, ch, (10, 18, 36), None, p(3)), (cx, cy))
+        d.text((cx + cw / 2, cy + ch / 2), label, font=f,
+               fill=(250, 214, 120) if before else (226, 234, 246), anchor="mm")
 
 
 def _cover(im: Image.Image, w: int, h: int, radius: int = 0) -> Image.Image:
-    """中心裁切铺满 w:h（礼装卡面是 2:1）。"""
     bb = im.split()[3].getbbox()
     if bb:
         im = im.crop(bb)
@@ -500,44 +604,32 @@ def _cover(im: Image.Image, w: int, h: int, radius: int = 0) -> Image.Image:
     return _round(im, radius) if radius else im
 
 
+def _meta_text(model: dict) -> str:
+    bits = ["灵基一览"]
+    if model.get("war"):
+        bits.append(str(model["war"]))
+    bits.append(f"共享阵容 {model.get('total') or 0} 队")
+    bits.append(f"关卡 {model.get('qid')}/{model.get('phase')}")
+    return "　·　".join(bits)
+
+
+def _foot_left(model: dict) -> str:
+    tail = "当前活动最高难度　·　" if model.get("auto") else ""
+    return f"{tail}阵容来自 Chaldea 玩家共享　·　版权所有 TYPE-MOON / FGO PROJECT"
+
+
 # ---------------------------------------------------------------- 对外入口
 
-def encode(model: dict, quality: str = "std") -> bytes:
-    im = draw(model)
-    buf = io.BytesIO()
-    if quality == "hd":
-        im.convert("RGB").save(buf, format="PNG", optimize=True)
-    elif quality == "lite":
-        small = im.convert("RGB")
-        small = small.resize((int(small.width * 0.7), int(small.height * 0.7)), Image.LANCZOS)
-        small.save(buf, format="WEBP", quality=82, method=6)
-    else:
-        im.convert("RGB").save(buf, format="WEBP", quality=88, method=6)
-    return buf.getvalue()
-
-
-def cache_path(model: dict, quality: str) -> Path:
-    blob = (str(model.get("qid")) + str(model.get("phase")) + quality
-            + str([(t.get("idx"), t.get("up"), [s.get("svt") for s in t.get("seats") or []])
-                   for t in model.get("teams") or []]))
-    key = hashlib.sha1(blob.encode("utf-8")).hexdigest()[:12]
-    folder = store.file("cards")
-    folder.mkdir(parents=True, exist_ok=True)
-    return folder / f"teams_{key}.img"
-
-
 def prewarm(model: dict, workers: int = 8) -> None:
-    """先把这张卡要用的头像/礼装/御主礼装并发抓下来。
-
-    冷启动时如果边画边下，一次要 30 秒；并发预取能压到 5 秒级。
-    """
+    """先把这张卡要用的头像/礼装/御主礼装并发抓下来。"""
     mapping: dict[str, str] = {}
     for t in model.get("teams") or []:
         for s in t.get("seats") or []:
             if s.get("svt"):
                 mapping[f"face_{int(s['svt'])}0.png"] = FACE_URL.format(int(s["svt"]))
-            if s.get("ce"):
-                mapping[f"ce_{int(s['ce'])}0.png"] = CE_URL.format(int(s["ce"]))
+            for ce in (s.get("ces") or []):
+                if ce.get("id"):
+                    mapping[f"ce_{int(ce['id'])}0.png"] = CE_URL.format(int(ce["id"]))
         mc = t.get("mc") or {}
         if mc.get("id") and mc.get("icon_url"):
             mapping[f"mc_icon_{int(mc['id'])}.png"] = mc["icon_url"]
@@ -556,6 +648,35 @@ def prewarm(model: dict, workers: int = 8) -> None:
         pass
 
 
+def encode(model: dict, quality: str = "std") -> bytes:
+    im = draw(model)
+    buf = io.BytesIO()
+    if quality == "hd":
+        im.convert("RGB").save(buf, format="PNG", optimize=True)
+    elif quality == "lite":
+        small = im.convert("RGB")
+        small = small.resize((int(small.width * 0.7), int(small.height * 0.7)), Image.LANCZOS)
+        small.save(buf, format="WEBP", quality=82, method=6)
+    else:
+        im.convert("RGB").save(buf, format="WEBP", quality=88, method=6)
+    return buf.getvalue()
+
+
+LAYOUT_VERSION = 2          # 版式改了就 +1，避免老卡缓存不刷新
+
+
+def cache_path(model: dict, quality: str) -> Path:
+    blob = (str(LAYOUT_VERSION) + str(model.get("qid")) + str(model.get("phase")) + quality
+            + str([(t.get("idx"), t.get("up"),
+                    [(s.get("svt"), [c.get("id") for c in (s.get("ces") or [])])
+                     for s in t.get("seats") or []])
+                   for t in model.get("teams") or []]))
+    key = hashlib.sha1(blob.encode("utf-8")).hexdigest()[:12]
+    folder = store.file("cards")
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / f"teams_{key}.img"
+
+
 async def get_png(model: dict, quality: str = "std") -> bytes | None:
     if not model.get("teams"):
         return None
@@ -564,7 +685,6 @@ async def get_png(model: dict, quality: str = "std") -> bytes | None:
         return path.read_bytes()
     import asyncio
 
-    # 一张 1880x3070 的 RGBA 图加中间层约 100MB 峰值，串行出图更稳
     async with _RENDER_SEM:
         await asyncio.to_thread(prewarm, model)
         png = await asyncio.to_thread(encode, model, quality)
@@ -577,7 +697,6 @@ async def get_png(model: dict, quality: str = "std") -> bytes | None:
 
 
 def _trim_cache(keep: Path, limit: int = 8) -> None:
-    """只保留最近 8 张阵容卡，免得换个关卡就把缓存冲掉。"""
     files = sorted(keep.parent.glob("teams_*.img"),
                    key=lambda f: f.stat().st_mtime, reverse=True)
     for stale in files[limit:]:
