@@ -330,6 +330,7 @@ def _teams_text(model: dict) -> str:
     for t in model.get("teams") or []:
         seats = " ｜ ".join(
             f"{s['name']} 宝{s['np']} Lv{s['lv']}"
+            + (f" 追{'/'.join(str(x) for x in s['append'])}" if any(s.get("append") or []) else "")
             + "".join(f" +{c['name']}" for c in (s.get("ces") or []))
             for s in t.get("seats") or [])
         mc = (t.get("mc") or {}).get("name") or "—"
@@ -350,6 +351,9 @@ async def _teams_ops(bot: Bot, ev: Event, idx: int):
     lines = [f"{NUM_CN[idx - 1]} {team['user']}　👍{team['up']}　{model['name']}"]
     for s in team.get("seats") or []:
         sk = "/".join(str(x) for x in s.get("skills") or [])
+        ap_ = s.get("append") or []
+        if any(ap_):
+            sk += "　追" + "/".join(str(x) for x in ap_)
         tag = "（后备）" if s.get("backup") else ""
         ce = "".join(f"　+{c['name']}" for c in (s.get("ces") or []))
         lines.append(f"{s['name']}{tag}　宝{s['np']} Lv{s['lv']}　{sk}{ce}")
@@ -422,6 +426,12 @@ async def fgo_teams(bot: Bot, ev: Event):
         return await bot.send(
             f"没找到含「{arg}」的关卡。\n"
             "用法：fgo阵容（当前活动）／fgo阵容 90++／fgo阵容 94150847")
+    # 命中都落在同一个活动里 → 直接取该活动最高难度（关「弓冠」这种缩略叫法）
+    wars = {int(r["war_id"] or 0) for r in rows}
+    if len(wars) == 1 and len(rows) > 1:
+        best = max(rows, key=lambda r: int(r["id"]))
+        return await _teams_query(bot, ev, int(best["id"]))
+
     if len(rows) > 1:
         lines = [f"「{arg}」命中 {len(rows)} 个关卡，挑一个发 fgo阵容 <关卡ID>："]
         for r in rows[:8]:

@@ -354,18 +354,36 @@ def current_quest(region: str = "CN") -> Optional[dict]:
 
 
 def search_quests(query: str, limit: int = 8) -> list[sqlite3.Row]:
-    """本地库按关卡名 / 活动名搜关卡（不带 AP，AP 由 fetch_quest 补）。"""
+    """本地库按关卡名 / 活动名搜关卡（不带 AP，AP 由 fetch_quest 补）。
+
+    先做整串匹配；整串没命中再按「所有字都出现」兜底 —— 这样「弓冠」这种
+    缩略叫法（冠位戴冠战 + 弓兵）也能落到对应关卡。
+    """
     q = (query or "").strip()
     if not q:
         return []
+    cols = "id, name, type, war, war_id"
     try:
         with _db() as con:
             rows = con.execute(
-                "SELECT id, name, type, war FROM quest_names "
+                f"SELECT {cols} FROM quest_names "
                 "WHERE name LIKE ? OR war LIKE ? ORDER BY (name LIKE ?) DESC, id DESC LIMIT ?",
                 (f"%{q}%", f"%{q}%", f"{q}%", limit),
             ).fetchall()
-        return rows
+            if rows:
+                return rows
+            chars = [c for c in q if not c.isspace()]
+            if len(chars) < 2:
+                return []
+            cond = " AND ".join("(name LIKE ? OR war LIKE ?)" for _ in chars)
+            params: list = []
+            for c in chars:
+                params.extend([f"%{c}%", f"%{c}%"])
+            params.append(limit)
+            return con.execute(
+                f"SELECT {cols} FROM quest_names WHERE {cond} ORDER BY id DESC LIMIT ?",
+                params,
+            ).fetchall()
     except Exception:
         return []
 
@@ -453,6 +471,7 @@ def _slot(svt: dict) -> dict:
         "np": int(svt.get("tdLv") or 0),
         "lv": int(svt.get("lv") or 0),
         "skills": [int(x) for x in (svt.get("skillLvs") or []) if x is not None],
+        "append": [int(x or 0) for x in (svt.get("appendLvs") or [])][:3],
         "ces": equips,                        # 全部礼装（1~3 个）
         "ce": int(first.get("id") or 0),
         "ce_name": first.get("name") or "",
