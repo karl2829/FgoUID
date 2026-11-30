@@ -240,8 +240,8 @@ def _grand_plate(size: tuple[int, int]) -> Image.Image | None:
     except Exception:
         return None
     gray = ImageOps.grayscale(src)
-    blue = ImageOps.colorize(gray, black=(3, 12, 30), mid=(16, 68, 124),
-                             white=(86, 170, 220)).convert("RGBA")
+    blue = ImageOps.colorize(gray, black=(8, 30, 70), mid=(30, 130, 205),
+                             white=(120, 225, 255)).convert("RGBA")
     blue.putalpha(src.split()[3])
     return blue.resize(size, Image.LANCZOS)
 
@@ -361,7 +361,7 @@ def _layout(model: dict) -> dict:
         max_ce = max([len(s.get("ces") or []) for s in seats] or [0])
         has_app = any(any(s.get("append") or []) for s in seats)
         ce_block = (max_ce * ce_h + (max_ce - 1) * 8) if max_ce else 44
-        row_h = card_h + 8 + 24 + (18 if has_app else 0) + 8 + ce_block + 12
+        row_h = card_h + 8 + 24 + 18 + 8 + ce_block + 12
         team_h = band_h + row_h + 12
         rows.append({"max_ce": max_ce, "ce_block": ce_block, "row_h": row_h,
                      "team_h": team_h, "has_app": has_app})
@@ -511,6 +511,11 @@ def draw(model: dict) -> Image.Image:
             rc = RARITY_COLOR.get(int(s.get("rarity") or 0), C["dim"])
 
             if s.get("grand"):
+                glow = Image.new("RGBA", (card_w + p(18), card_h + p(18)), (0, 0, 0, 0))
+                ImageDraw.Draw(glow).rounded_rectangle(
+                    [p(9), p(9), card_w + p(8), card_h + p(8)], p(10), fill=(96, 200, 255, 105))
+                canvas.alpha_composite(glow.filter(ImageFilter.GaussianBlur(p(7))),
+                                       (ax - p(9), ay - p(9)))
                 plate = _grand_plate((card_w, card_h))
             else:
                 plate = _plate(int(s.get("rarity") or 0), card_w, card_h)
@@ -581,7 +586,7 @@ def draw(model: dict) -> Image.Image:
 
             # 礼装：1 张全宽；冠位 3 张时下面再排两小张
             ces = s.get("ces") or []
-            cey = ay + card_h + p(8) + p(20) + (p(18) if any(s.get("append") or []) else 0)
+            cey = ay + card_h + p(8) + p(20) + p(18)
             cex = int(ccx - ce_w / 2)
             if ces:
                 for ci, ce in enumerate(ces):
@@ -619,7 +624,11 @@ def _ce_slot(canvas: Image.Image, d: ImageDraw.ImageDraw, ce: dict,
         d.rectangle([x + p(2), y + p(2), x + w - p(3), y + h - p(3)], fill=(22, 32, 52))
     if chip:
         before = bool(ce.get("mb")) and int(ce.get("lv") or 0) >= 12
-        label = f"Lv{int(ce.get('lv') or 0)}" + ("满破" if before else "")
+        if ce.get("bond"):
+            # 羁绊礼装固定 Lv80、必满破，报文里的 lv=1 会误导，直接标「羁绊」
+            label, before = "羁绊", False
+        else:
+            label = f"Lv{int(ce.get('lv') or 0)}" + ("满破" if before else "")
         cw = int(_tw(d, label, f) + p(8))
         ch = p(13) if small else p(17)
         cx, cy = x + p(2), y + h - ch - p(2)
@@ -645,6 +654,8 @@ def _cover(im: Image.Image, w: int, h: int, radius: int = 0) -> Image.Image:
 
 def _meta_text(model: dict) -> str:
     bits = []
+    if model.get("preview"):
+        bits.append("日服前瞻 · 国服未开")
     if model.get("war"):
         bits.append(str(model["war"]))
     if model.get("filtered") and model.get("svt_name"):
@@ -658,7 +669,10 @@ def _meta_text(model: dict) -> str:
 
 
 def _foot_left(model: dict) -> str:
-    tail = "当前活动最高难度　·　" if model.get("auto") else ""
+    if model.get("preview"):
+        tail = "下个活动前瞻（日服进度）　·　"
+    else:
+        tail = "当前活动最高难度　·　" if model.get("auto") else ""
     return f"{tail}阵容来自 Chaldea 玩家共享　·　版权所有 TYPE-MOON / FGO PROJECT"
 
 

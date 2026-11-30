@@ -384,13 +384,15 @@ async def _teams_ops(bot: Bot, ev: Event, idx: int):
 
 
 async def _teams_query(bot: Bot, ev: Event, qid: int | None, phase: int | None = None,
-                       svt_ids: tuple = (), offset: int = 0, max_pages: int | None = None):
+                       svt_ids: tuple = (), offset: int = 0, max_pages: int | None = None,
+                       next_event: bool = False):
     from .core import chaldea, teams_card
 
     limit = max_pages or (TEAMS_FILTER_PAGES if svt_ids else TEAMS_MAX_PAGES)
     try:
         model = await asyncio.wait_for(
-            asyncio.to_thread(chaldea.build, qid, phase, TEAMS_PER_PAGE, "CN", offset, svt_ids),
+            asyncio.to_thread(chaldea.build, qid, phase, TEAMS_PER_PAGE, "CN", offset,
+                              svt_ids, next_event),
             timeout=90)
     except asyncio.TimeoutError:
         return await bot.send("阵容接口响应太慢，稍后再试一次（数据会缓存，第二次快很多）")
@@ -410,13 +412,16 @@ async def _teams_query(bot: Bot, ev: Event, qid: int | None, phase: int | None =
     _TEAMS_STATE[str(ev.user_id)] = {
         "ts": time.time(), "qid": model["qid"], "phase": model["phase"],
         "svt": tuple(svt_ids), "page": page, "max_pages": limit, "model": model,
+        "next": next_event,
     }
 
     if image_on(ev):
         png = await teams_card.get_png(model, quality_of(ev))
         if png:
             bits = []
-            if model.get("auto"):
+            if model.get("preview"):
+                bits.append(f"下个活动（日服前瞻） · {model['name']}")
+            elif model.get("auto"):
                 bits.append(f"当前活动最高难度 · {model['name']}")
             else:
                 bits.append(str(model["name"]))
@@ -442,7 +447,8 @@ async def _teams_turn(bot: Bot, ev: Event, delta: int):
         return await bot.send(
             f"最多翻到第 {st['max_pages']} 页（共 {st['max_pages'] * TEAMS_PER_PAGE} 队）")
     return await _teams_query(bot, ev, st["qid"], st["phase"], st["svt"],
-                              (page - 1) * TEAMS_PER_PAGE, st["max_pages"])
+                              (page - 1) * TEAMS_PER_PAGE, st["max_pages"],
+                              st.get("next", False))
 
 
 @sv.on_command(("fgo阵容", "fgo配队", "fgo队伍"), block=True)
@@ -469,6 +475,10 @@ async def fgo_teams(bot: Bot, ev: Event):
     # ④ 口语化的「最高难度」也认（90++/90+/最高）
     if arg in ("最高难度", "最高", "顶配", "90++", "90+", "90+++", "90"):
         return await _teams_query(bot, ev, None)
+
+    # ④b 下个活动前瞻（日服进度，国服还没开）
+    if arg in ("下个", "下个活动", "下期", "前瞻", "未来", "下个卡池"):
+        return await _teams_query(bot, ev, None, next_event=True)
 
     # ⑤ 关卡 ID / Chaldea/Atlas 的 quest URL
     spec = chaldea.parse_quest_spec(arg)
