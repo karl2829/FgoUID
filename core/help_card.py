@@ -156,14 +156,13 @@ def _sec_head(title: str, en: str, status: str = "") -> str:
 
 
 def _grid_html(items: list[dict], cols: int = 3) -> str:
-    """三列卡片：可用项金框实线，未开放项虚线灰字。"""
+    """网格卡片：可用的不标状态（都已上线），未开放才挂「施工中」。"""
     out = []
     for i in range(0, len(items), cols):
         cells = "".join(
-            '<div class="gi%s"><div class="gk">%s</div><div class="gd">%s</div>'
-            '<div class="go">%s</div></div>'
+            '<div class="gi%s"><div class="gk">%s</div><div class="gd">%s</div>%s</div>'
             % (" on" if it.get("on") else "", it["k"], it["d"],
-               "可　用" if it.get("on") else "施 工 中")
+               "" if it.get("on") else '<div class="go">施 工 中</div>')
             for it in items[i:i + cols]
         )
         out.append(f'<div class="grid">{cells}</div>')
