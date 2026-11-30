@@ -211,7 +211,8 @@ def _face(sid: int) -> Image.Image | None:
 
 
 def _ce_img(cid: int) -> Image.Image | None:
-    return _remote(f"ce_{cid}0.png", CE_URL.format(cid))
+    # 缓存名带上来源标记：之前存的是 EquipFaces 的异形图，同名会读到旧图
+    return _remote(f"ce_face_{cid}.png", CE_URL.format(cid))
 
 
 def _mc_img(mc_id: int, icon_url: str, box: int) -> tuple[Image.Image | None, int]:
@@ -691,7 +692,7 @@ def prewarm(model: dict, workers: int = 8) -> None:
                     int(s["grand_cls"]))
             for ce in (s.get("ces") or []):
                 if ce.get("id"):
-                    mapping[f"ce_{int(ce['id'])}0.png"] = CE_URL.format(int(ce["id"]))
+                    mapping[f"ce_face_{int(ce['id'])}.png"] = CE_URL.format(int(ce["id"]))
         mc = t.get("mc") or {}
         if mc.get("id") and mc.get("icon_url"):
             mapping[f"mc_icon_{int(mc['id'])}.png"] = mc["icon_url"]

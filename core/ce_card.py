@@ -22,6 +22,7 @@ TEMPLATE = PKG / "templates" / "ce_card.html"
 
 TITLE = "概念礼装"
 EYEBROW_LEFT = "F G O U I D"
+CE_FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"   # 礼装方脸小图（头像）
 EYEBROW_RIGHT = "C R A F T　E S S E N C E"
 FOOTER = {
     "l1": "数据来源　fgo-wiki 快照　·　Mooncell / Atlas Academy API",
@@ -162,6 +163,7 @@ def ce_html(model: dict) -> str:
         "EFFS": "".join(effs),
         "LORE": esc(model["lore"]) if model["lore"] else "—",
         "ART": model["art"],
+        "FACE": f"ceface_{model['id']}.png",
         "FOOT_L1": FOOTER["l1"],
         "FOOT_L2": FOOTER["l2"],
 
@@ -194,9 +196,9 @@ async def get_ce_png(ce: dict, detail: dict | None, lang: str = "zh",
 
     from ..card import fetch as card_fetch
 
-    images = await asyncio.to_thread(
-        card_fetch.remote_images, {model["art"]: model["art_url"]}
-    )
+    mapping = {model["art"]: model["art_url"]}
+    mapping[f"ceface_{model['id']}.png"] = CE_FACE.format(model["id"])
+    images = await asyncio.to_thread(card_fetch.remote_images, mapping)
     if not images:
         return None
     png = await render.render_png(ce_html(model), TEMPLATE.parent, extra_images=images,
