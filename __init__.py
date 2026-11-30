@@ -329,7 +329,8 @@ def _teams_text(model: dict) -> str:
         return "\n".join(lines)
     for t in model.get("teams") or []:
         seats = " ｜ ".join(
-            f"{s['name']} 宝{s['np']} Lv{s['lv']}" + (f" +{s['ce_name']}" if s.get("ce_name") else "")
+            f"{s['name']} 宝{s['np']} Lv{s['lv']}"
+            + "".join(f" +{c['name']}" for c in (s.get("ces") or []))
             for s in t.get("seats") or [])
         mc = (t.get("mc") or {}).get("name") or "—"
         lines.append(f"{NUM_CN[t['idx'] - 1]} 👍{t['up']}　{seats}　｜ {mc}")
@@ -350,7 +351,7 @@ async def _teams_ops(bot: Bot, ev: Event, idx: int):
     for s in team.get("seats") or []:
         sk = "/".join(str(x) for x in s.get("skills") or [])
         tag = "（后备）" if s.get("backup") else ""
-        ce = f"　+{s['ce_name']}" if s.get("ce_name") else ""
+        ce = "".join(f"　+{c['name']}" for c in (s.get("ces") or []))
         lines.append(f"{s['name']}{tag}　宝{s['np']} Lv{s['lv']}　{sk}{ce}")
     mc = (team.get("mc") or {}).get("name")
     if mc:

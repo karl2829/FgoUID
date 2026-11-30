@@ -421,15 +421,30 @@ def resolve_quest(qid: int, phase: Optional[int] = None,
 
 # ---------------------------------------------------------------- 阵容 → 座位
 
+def _equips(svt: dict) -> list[dict]:
+    """礼装槽：普通从者只有 equip1；冠位从者（戴冠战）能带 equip1~3。"""
+    out: list[dict] = []
+    for key in ("equip1", "equip2", "equip3"):
+        e = svt.get(key)
+        if not isinstance(e, dict):
+            continue
+        cid = int(e.get("id") or 0)
+        if not cid:
+            continue
+        out.append({"id": cid, "lv": int(e.get("lv") or 0),
+                    "mb": bool(e.get("limitBreak")), "name": ce_name(cid)})
+    if not out and svt.get("ceId"):          # 老格式兜底：只有 ceId
+        cid = int(svt["ceId"])
+        out.append({"id": cid, "lv": int(svt.get("ceLv") or 0),
+                    "mb": bool(svt.get("ceLimitBreak")), "name": ce_name(cid)})
+    return out
+
+
 def _slot(svt: dict) -> dict:
     sid = int(svt["svtId"])
     info = svt_info(sid)
-    eq = svt.get("equip1") or {}
-    ce = svt.get("ceId") or eq.get("id") or 0
-    if svt.get("ceLimitBreak") is not None:
-        ce_mb = bool(svt.get("ceLimitBreak"))
-    else:
-        ce_mb = bool(eq.get("limitBreak"))
+    equips = _equips(svt)
+    first = equips[0] if equips else {}
     return {
         "svt": sid,
         "name": info["name"],
@@ -438,10 +453,12 @@ def _slot(svt: dict) -> dict:
         "np": int(svt.get("tdLv") or 0),
         "lv": int(svt.get("lv") or 0),
         "skills": [int(x) for x in (svt.get("skillLvs") or []) if x is not None],
-        "ce": int(ce or 0),
-        "ce_name": ce_name(ce) if ce else "",
-        "ce_lv": int(svt.get("ceLv") or eq.get("lv") or 0),
-        "ce_mb": ce_mb,
+        "ces": equips,                        # 全部礼装（1~3 个）
+        "ce": int(first.get("id") or 0),
+        "ce_name": first.get("name") or "",
+        "ce_lv": int(first.get("lv") or 0),
+        "ce_mb": bool(first.get("mb")),
+        "grand": bool(svt.get("grandSvt")),
         "support": (svt.get("supportType") or "none") != "none",
         "backup": False,
     }
