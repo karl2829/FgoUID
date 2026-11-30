@@ -23,7 +23,7 @@ CE_FACE_JP = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 CE_ART_JP = "https://static.atlasacademy.io/JP/EquipFaces/f_{}0.png"
 FACE_URL_JP = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"   # 日服限定从者国服图库里没有
 
-RENDER_VERSION = 7      # 改渲染/预缩逻辑时 +1，强制作废旧卡
+RENDER_VERSION = 8      # 改渲染/预缩逻辑时 +1，强制作废旧卡
 PER_PAGE = 96          # 每页头像上限（8 个/行 × 12 行）
 COLS = 9
 WIDTH, BLEED, MARGIN = 1080, 32, 8
@@ -59,8 +59,7 @@ def _fit(blob: bytes, w: int, h: int, crop_top: bool = True) -> bytes:
 
         im = Image.open(io.BytesIO(blob)).convert("RGBA")
         if crop_top and im.width != im.height:
-            # 礼装卡面是 512×875 的长图；渲染引擎在嵌套 flex 里会按原尺寸裁切，
-            # 所以先自己截一张顶部方图（人物半身），再等比缩放到目标尺寸。
+            # 只有拿到的不是方图时才兜底裁一下；官方 Faces 本来就是方的
             side = min(im.width, im.height)
             im = im.crop((0, 0, side, side))
         if im.size == (w, h):
