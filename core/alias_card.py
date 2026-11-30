@@ -90,11 +90,10 @@ def alias_html(model: dict) -> str:
     custom = model.get("aliases") or []
 
     def chips(items, with_author):
+        # 作者不展示（卡片会外传，QQ 号留在上面不合适），只按新的在前排
         return "".join(
             f'<div class="chip">{esc(a)}</div>' if not with_author else
-            f'<div class="chip">{esc(a.get("alias") or "")}'
-            + (f'<i>· {esc(str(a.get("by") or "")[-6:])}</i>' if a.get("by") else "")
-            + '</div>'
+            f'<div class="chip">{esc(a.get("alias") or "")}</div>'
             for a in items)
 
     body = (
