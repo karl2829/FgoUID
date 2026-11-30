@@ -20,7 +20,7 @@ FACE_URL = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
 # 官方小图：礼装的方脸图（128×128），比从 512×875 大图里硬裁靠谱得多
 CE_FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
 CE_FACE_JP = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
-CE_ART_JP = "https://static.atlasacademy.io/JP/EquipFaces/f_{}0.png"
+
 FACE_URL_JP = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"   # 日服限定从者国服图库里没有
 
 RENDER_VERSION = 8      # 改渲染/预缩逻辑时 +1，强制作废旧卡
