@@ -493,7 +493,14 @@ async def _teams_for(bot: Bot, ev: Event, qpart: str, svt_ids: tuple = ()):
         await _teams_query(bot, ev, int(rows[0]["id"]), None, svt_ids)
         return True
 
-    # 国服还没有的活动（术冠这种）→ 走日服前瞻
+    # 冠位副本一直开放：剑冠/杀冠/术冠 这类词直接定位对应职阶
+    gq = chaldea.grand_quest(qpart)
+    if gq:
+        await _teams_query(bot, ev, int(gq["qid"]), None, svt_ids,
+                           preview=bool(gq.get("preview")))
+        return True
+
+    # 国服还没有的活动（未来活动名）→ 走日服前瞻
     nxt = chaldea.search_next_quests(qpart)
     if nxt:
         await _teams_query(bot, ev, int(nxt["qid"]), None, svt_ids, preview=True)

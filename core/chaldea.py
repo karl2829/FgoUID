@@ -367,7 +367,8 @@ JP_CLASS_CN = {"セイバー": "剑士", "アーチャー": "弓兵", "ランサ
                "エクストラ": "额外职阶"}
 
 
-JP_TERM_CN = {"冠位戴冠戦": "冠位戴冠战", "冠位研鑽戦": "冠位钻研战",
+JP_TERM_CN = {"冠位戴冠戦": "冠位戴冠战", "冠位名代戦": "冠位名代战",
+              "冠位研鑽戦": "冠位钻研战", "迎撃戦": "迎击战", "研鑽戦": "钻研战",
               "冠位解放戦": "冠位解放战", "冠位認定戦": "冠位认定战",
               "研鑽戦": "钻研战", "解放戦": "解放战", "認定戦": "认定战",
               "戴冠戦": "戴冠战"}
@@ -438,6 +439,68 @@ def next_quest(region: str = "CN") -> Optional[dict]:
         except Exception:
             pass
     return found
+
+
+# 冠位副本是常驻的：这些词都能直指对应职阶的戴冠战（中文/日文/英文都认）
+GRAND_WORDS = {
+    "剑": ("剑士", "セイバー", "saber"), "剑士": ("剑士", "セイバー", "saber"),
+    "弓": ("弓兵", "アーチャー", "archer"), "弓兵": ("弓兵", "アーチャー", "archer"),
+    "枪": ("枪兵", "ランサー", "lancer"), "槍": ("枪兵", "ランサー", "lancer"),
+    "骑": ("骑兵", "ライダー", "rider"), "騎": ("骑兵", "ライダー", "rider"),
+    "术": ("术士", "キャスター", "caster"), "術": ("术士", "キャスター", "caster"),
+    "杀": ("暗匿者", "アサシン", "assassin"), "殺": ("暗匿者", "アサシン", "assassin"),
+    "狂": ("狂战士", "バーサーカー", "berserker"),
+    "额外": ("额外职阶", "エクストラ", "extra"), "丑": ("额外职阶", "エクストラ", "extra"),
+    "ex": ("额外职阶", "エクストラ", "extra"),
+}
+
+
+def grand_quest(query: str, region: str = "CN") -> Optional[dict]:
+    """「术冠 / 杀冠 / 剑冠」这类词 → 对应职阶戴冠战的最高难度关卡。
+
+    冠位副本一直开放，所以不看活动时间；国服有就用国服，没有就日服（preview）。
+    """
+    q = (query or "").strip().lower()
+    for suffix in ("冠位副本", "冠位本", "副本", "冠", "战", "戦"):
+        if q.endswith(suffix):
+            q = q[: -len(suffix)]
+    q = q.strip()
+    words = GRAND_WORDS.get(q)
+    if not words:
+        return None
+    try:
+        cn_ids = {int(w["id"]) for w in
+                  _get(f"{ATLAS}/export/{region}/basic_war.json", TTL["wars"])}
+        jp_wars = _get(f"{ATLAS}/export/JP/basic_war.json", TTL["wars"])
+    except Exception:
+        return None
+
+    cands = []
+    for w in jp_wars:
+        nm = _jp_name(w.get("longName") or w.get("name") or "")
+        if "冠位" not in nm:
+            continue
+        if not any(x in nm for x in words):
+            continue
+        cands.append((int(w["id"]), nm))
+    # 国服已开的优先（本地有名字、不标前瞻），同类里取最新
+    cands.sort(key=lambda x: (x[0] not in cn_ids, -x[0]))
+    for wid, nm in cands[:4]:
+        r = region if wid in cn_ids else "JP"
+        try:
+            war = fetch_war(wid, r)
+        except Exception:
+            continue
+        pool = [x for x in _war_quests(war)
+                if x.get("type") in ("event", "free") and (x.get("consume") or 0) >= 20]
+        if not pool:
+            continue
+        best = max(pool, key=lambda x: ((x.get("consume") or 0), int(x.get("id") or 0)))
+        return {"qid": int(best["id"]), "war_id": wid,
+                "name": _jp_name(best.get("name") or ""),
+                "ap": int(best.get("consume") or 0), "war": nm, "event": nm,
+                "preview": r != region}
+    return None
 
 
 def search_next_quests(query: str, region: str = "CN") -> Optional[dict]:
