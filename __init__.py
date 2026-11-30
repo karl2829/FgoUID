@@ -751,6 +751,48 @@ async def _reply_matches(bot: Bot, ev: Event, query: str, matches) -> None:
     await bot.send(head + "\n" + _entity_rows("", matches))
 
 
+async def _alias_query(bot: Bot, ev: Event, name: str):
+    """某个条目有哪些叫法（卡片）。别名库全机器人共用。"""
+    from .core import alias_card
+    from .core import aliases as alias_store
+
+    name = (name or "").strip(" 　·・,，。")
+    if not name:
+        return await bot.send("用法：fgo<名称>别名，比如 fgoC呆别名 / fgo奥伯龙别名")
+    matches = searcher.resolve(name, scope_of(ev))
+    if not matches:
+        return await bot.send(
+            f"没找到「{name}」\n"
+            "· 先确认名字对不对：fgo从者 <名称>\n"
+            "· 加别名：fgo别名 添加 <名称> <叫法>")
+    total = sum(len(rows) for _, rows in matches)
+    if total > 1:
+        lines = [f"「{name}」有 {total} 个候选，写清楚一点再看别名："]
+        lines += [f"· {searcher.describe_hit(t, r)}" for t, rows in matches for r in rows[:5]]
+        return await bot.send("\n".join(lines))
+
+    etype, rows = matches[0]
+    row = rows[0]
+    items = alias_store.for_target(etype, row["id"])
+    model = alias_card.model_for(etype, row, items)
+
+    if image_on(ev):
+        png = await alias_card.get_alias_png(model, quality_of(ev))
+        if png:
+            return await bot.send(MessageSegment.image(png))
+    builtin = model.get("builtin") or []
+    if not items and not builtin:
+        return await bot.send(
+            f"「{model['name']}」还没有叫法。\n"
+            f"给它起一个：fgo别名 添加 {model['name']} <叫法>")
+    lines = [f"「{model['name']}」的叫法："]
+    if builtin:
+        lines.append("内置　" + "、".join(builtin))
+    if items:
+        lines.append("大家加的　" + "、".join(str(i.get("alias") or "") for i in items))
+    await bot.send("\n".join(lines))
+
+
 @sv.on_prefix("fgo", block=False)
 async def fgo_any(bot: Bot, ev: Event):
     """fgo<任意词>：从者（含用户别名）/ 礼装 / 御主衣服 统一检索。
@@ -765,6 +807,9 @@ async def fgo_any(bot: Bot, ev: Event):
     query = text.strip(" 　·・,，。")
     if not query:
         return
+    # fgoC呆别名 / fgo奥伯龙别名：查这个条目在机器人里的全部叫法
+    if query.endswith("别名") and len(query) > 2:
+        return await _alias_query(bot, ev, query[:-2])
     matches = searcher.resolve(query, scope_of(ev))
     if not matches:
         return await bot.send(
@@ -826,11 +871,13 @@ async def fgo_alias(bot: Bot, ev: Event):
             return await bot.send(
                 f"「{alias}」已经被别的条目占用了，先发「fgo别名 删除 {alias}」再添加"
             )
-        where = "本群" if scope.startswith("g:") else "你"
         return await bot.send(
-            f"已记住：{where}发「{alias}」= {searcher.TYPE_CN[etype_one]}「{name}」✅\n"
-            f"以后直接发 fgo{alias} 就行"
+            f"已记住：「{alias}」= {searcher.TYPE_CN[etype_one]}「{name}」✅\n"
+            f"以后直接发 fgo{alias} 就行（全机器人共用，谁加的大家都能用）"
         )
+
+    if action in ("查询", "查", "看"):
+        return await _alias_query(bot, ev, " ".join(rest))
 
     if action in ("删除", "del", "删", "移除"):
         if not rest:
