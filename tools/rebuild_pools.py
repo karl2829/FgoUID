@@ -113,6 +113,13 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict) -> list[
     for g in model.get("grid_year") or []:
         sid = int(g.get("svt_id") or 0)
         ts = int(g.get("ts") or 0)
+        if not ts:                       # 老档案只有「MM-DD」，用当年补成完整时间
+            try:
+                mo, dd = str(g.get("got") or "01-01").split("-")[:2]
+                ts = int(time.mktime((int(model.get("year") or time.localtime().tm_year),
+                                      int(mo), int(dd), 12, 0, 0, 0, 0, -1)))
+            except Exception:
+                ts = 0
         gid = sid_pool.get(sid, (0, 0))[1] or infer_pool(
             sid, ts, windows, {k: set(v) for k, v in _feat(gtype).items()}, nums)
         ginfo = gtype.get(gid) or {}
