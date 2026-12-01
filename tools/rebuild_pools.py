@@ -269,11 +269,14 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict,
             ent["draws"] += int(nums.get(gid) or 0)
         slot = next((c for c in ent["cards"] if c["svt_id"] == sid), None)
         if slot is None:
-            if str(g.get("from") or "coll") == "coll":
-                # 只有「首次获得在今年」的条目才用图鉴累计次数；
-                # userSvt / 逐抽记录补进来的，累计次数是历年总数，不能用
-                cnt = next((int(x.get("count") or 1) for x in (model.get("grid") or [])
-                            if int(x.get("svt_id") or 0) == sid), int(g.get("count") or 1))
+            # 只有「首次获得就是这次」的条目才用图鉴累计次数；
+            # 老档案没有 from 字段，就用时间戳一致性判断（差 2 天内算同一次）
+            _src = str(g.get("from") or "")
+            _g_row = next((x for x in (model.get("grid") or [])
+                           if int(x.get("svt_id") or 0) == sid), None)
+            _first_same = bool(_g_row) and abs(int(_g_row.get("ts") or 0) - ts) <= 2 * 86400
+            if _src == "coll" or (not _src and _first_same):
+                cnt = int((_g_row or {}).get("count") or g.get("count") or 1)
                 g["count"] = cnt
             ent["cards"].append(g)
         else:
