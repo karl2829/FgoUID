@@ -110,6 +110,13 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict) -> list[
             if ts:
                 recs.setdefault(sid, []).append((ts, int(gid)))
 
+    def _destiny(name: str) -> str | None:
+        if "Destiny" not in (name or ""):
+            return None
+        return "normal7" if "七" in name else ("extra" if "额外" in name else None)
+
+    NORMAL7 = {"saber", "archer", "lancer", "rider", "caster", "assassin", "berserker"}
+
     def match(sid: int, ts: int) -> int:
         """先看逐抽记录（时间对得上），再看「当时开着 + 你抽过 + UP 里有它」。"""
         best, gap = 0, 120
@@ -129,8 +136,13 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict) -> list[
                 feats = [int(x) for x in json.loads(g.get("featured") or "[]")]
             except Exception:
                 feats = []
+            grp = _destiny(str(g.get("name") or ""))
             if sid in feats:
                 cands.append((gid, str(g.get("gacha_type") or ""), len(feats)))
+            elif grp:
+                cls = str((svt.get(sid) or {}).get("servant_class") or "").lower()
+                if (grp == "normal7") == (cls in NORMAL7):
+                    cands.append((gid, str(g.get("gacha_type") or ""), 999))
         if not cands:
             return 0
         cands.sort(key=lambda x: (x[1] == "chargeStone", x[2], -int(nums.get(x[0]) or 0)))
