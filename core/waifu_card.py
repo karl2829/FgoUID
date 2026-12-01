@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 
 from . import render, store
+from . import stars as _stars
 from .db import CLASS_CN, DB_PATH, _conn, summon_text
 
 PKG = Path(__file__).resolve().parent.parent
@@ -88,7 +89,7 @@ def model_for(pick: dict) -> dict | None:
         "name_jp": d.get("name_jp") or "",
         "class": CLASS_CN.get(cls_en, cls_en or "从者"),
         "icon": f"cls_{CLS_KEY.get(cls_en, 'saber')}.png",
-        "stars": "★" * int(d.get("rarity") or 0),
+        "stars": int(d.get("rarity") or 0),
         "quote": quote,
         "pool": pick.get("pool") or 0,
         "art": f"art_{pick['id']}.png",
@@ -111,7 +112,7 @@ def waifu_html(model: dict) -> str:
         "NAME_JP": esc(model["name_jp"] or "&nbsp;") if model["name_jp"] else "&nbsp;",
         "ICON": esc(model["icon"]),
         "CLASS": esc(model["class"]),
-        "STARS": esc(model["stars"]),
+        "STARS": _stars.span(model["stars"], "font-size:19px"),
         "QUOTE": esc(model["quote"]),
         "POOL": str(model["pool"]),
         "DAY_NO": "D A I L Y　W I F U",
