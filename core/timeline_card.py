@@ -53,8 +53,7 @@ def _rows(model: dict) -> str:
     out = []
     for r in list(reversed(model["rows"]))[:6]:
         out.append(f'<div class="tr"><div class="c1">{esc(r["month"])}</div>'
-                   f'<div class="c2">{r["five"] or "—"}</div>'
-                   f'<div class="c3"></div><div class="c4"></div></div>')
+                   f'<div class="c2">{r["five"] or "—"}</div></div>')
     return "".join(out)
 
 
