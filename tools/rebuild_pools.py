@@ -157,6 +157,7 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict,
 
     _all_ts = sorted(t for lst in recs.values() for t, _g in lst)
     _lo = _all_ts[0] if _all_ts else 0
+    _hist_lo = _lo
     _hi = _all_ts[-1] if _all_ts else 0
 
     def is_non_gacha(ts: int, radius: int = 300) -> bool:
@@ -275,7 +276,13 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict,
             _g_row = next((x for x in (model.get("grid") or [])
                            if int(x.get("svt_id") or 0) == sid), None)
             _first_same = bool(_g_row) and abs(int(_g_row.get("ts") or 0) - ts) <= 2 * 86400
-            if _src == "coll" or (not _src and _first_same):
+            if not _src:
+                # 老档案没有来源标记：落在逐抽记录覆盖期内的算 hist（数量=记录条数），
+                # 否则看是不是「首次获得就是这次」（gap 内算 coll，用累计次数）
+                _src = "hist" if _hist_lo and ts >= _hist_lo else (
+                    "coll" if _first_same else "svt")
+                g["from"] = _src
+            if _src == "coll":
                 cnt = int((_g_row or {}).get("count") or g.get("count") or 1)
                 g["count"] = cnt
             ent["cards"].append(g)
