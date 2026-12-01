@@ -529,6 +529,39 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
             "face": f"face_{sid}.png", "face_url": FACE.format(sid),
         })
 
+    # ③ 逐抽记录里今年出的五星：上面两个源都覆盖不到的「早就 5 宝、今年又抽到」
+    by_sid: dict[int, list[tuple[int, int]]] = {}
+    for gid, rows in histories.items():
+        for r in rows:
+            if r.get("giftType") != 1:
+                continue
+            try:
+                sid = int(r["objectId"])
+                ts = int(r["createdAt"] or 0)
+            except (TypeError, ValueError):
+                continue
+            if not ts or not (year_start <= ts < year_end):
+                continue
+            if int(svt.get(sid, {}).get("rarity") or 0) != 5:
+                continue
+            by_sid.setdefault(sid, []).append((ts, int(gid)))
+    for sid, recs in by_sid.items():
+        if sid in seen_sid:
+            continue
+        seen_sid.add(sid)
+        recs.sort()
+        ts, gid = recs[-1]
+        ginfo = gtype.get(gid) or {}
+        src = "bag" if str(ginfo.get("gacha_type") or "") == "chargeStone" else "up"
+        s_meta = svt.get(sid, {})
+        yg.append({
+            "svt_id": sid, "name": s_meta.get("name", ""), "cno": cno.get(sid, 0),
+            "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "ts": ts,
+            "pool_id": gid, "src": src, "count": len(recs),
+            "owned": sid in owned_ids,
+            "face": f"face_{sid}.png", "face_url": FACE.format(sid),
+        })
+
     # 当年新增五星（全服口径）：以「新年{year}」卡池的从者为起点，图鉴号 >= 它的都算
     year_all = 0
     year_mine = 0
