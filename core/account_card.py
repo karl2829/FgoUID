@@ -327,7 +327,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         monthly_draws[mo] = monthly_draws.get(mo, 0) + draws_n
         if g.get("gacha_type") == "chargeStone":
             monthly_bag[mo] = monthly_bag.get(mo, 0) + 1
-    obtain_pool = {}
+    # 逐抽记录：从者 → [(获得时间, 卡池id)]，用于「精确匹配某一只来自哪个池」
+    draw_records: dict[int, list[tuple[int, int]]] = {}
     for gid, rows in histories.items():
         for r in rows:
             if r.get("giftType") != 1:
@@ -337,9 +338,19 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
                 ts = int(r["createdAt"] or 0)
             except (TypeError, ValueError):
                 continue
-            prev = obtain_pool.get(sid)
-            if not prev or ts > prev[1]:
-                obtain_pool[sid] = (int(gid), ts)
+            if ts:
+                draw_records.setdefault(sid, []).append((ts, int(gid)))
+
+    def match_pool(sid: int, ts: int) -> int:
+        """只有当逐抽记录里的时间与这只从者的获得时间对得上，才敢说它来自那个池。"""
+        if not ts:
+            return 0
+        best, best_gap = 0, 120          # 2 分钟内算同一次
+        for rec_ts, gid in draw_records.get(sid, []):
+            gap = abs(rec_ts - ts)
+            if gap <= best_gap:
+                best, best_gap = gid, gap
+        return best
 
     # 角色 → 抽过的 UP 卡池（Atlas featuredSvtIds + userGacha.num）
     feat_pools = defaultdict(list)
@@ -375,15 +386,14 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         meta = svt.get(sid, {})
         if int(meta.get("rarity") or 0) != 5:
             continue
-        gid = obtain_pool.get(sid, (0,))[0] or 0
+        gid = match_pool(sid, ts)
         yg.append({
             "svt_id": sid, "name": meta.get("name", ""),
             "cno": cno.get(sid, 0),
             "got": datetime.fromtimestamp(ts).strftime("%m-%d"),
             "ts": ts,
             "pool_id": gid,
-            "pool_draws": (gacha_num.get(gid, 0) if gid
-                           else sum(d for _g, d in feat_pools.get(sid, []))),
+            "pool_draws": gacha_num.get(gid, 0) if gid else 0,
             "count": 1,
             "owned": sid in owned_ids,
             "face": f"face_{sid}.png", "face_url": FACE.format(sid),
@@ -419,15 +429,14 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
     # 同一 UP 的池子合并；常驻放最后；其余按该池 UP 角色的实装顺序倒排
     groups: dict[frozenset, dict] = {}
     for g in yg:
-        gid = int(g.get("pool_id") or 0) or infer_pool(
-            int(g["svt_id"]), int(g.get("ts") or 0), windows, featured_map, gacha_num)
+        gid = int(g.get("pool_id") or 0)      # 只认逐抽记录精确匹配的，不猜
         ginfo = gtype.get(gid) or {}
         ups = {int(x) for x in featured_map.get(gid, []) if str(x).isdigit()}
         name = (ginfo.get("name") or "").replace("\n", " ").strip()
         if gid and not name:
             name = f"早期卡池 #{gid}"
         if not gid:
-            name = "常驻 / 其他"
+            name = "来源未确定"
         gtype_name = ginfo.get("gacha_type") or ""
         is_normal = (not gid) or ("剧情" in name or "常驻" in name)
         kind = "福袋" if gtype_name == "chargeStone" else ("常驻" if is_normal else "限定")
@@ -435,7 +444,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         ent = groups.get(key)
         if ent is None:
             ent = groups[key] = {
-                "name": name, "kind": kind, "draws": 0,
+                "name": name, "kind": kind, "draws": 0, "known": bool(gid),
                 "up_cno": max((cno.get(s, 0) for s in ups), default=0),
                 "up_ids": sorted(ups),
                 "cards": [], "last_ts": 0,
@@ -1181,9 +1190,10 @@ def card_html(model: dict) -> str:
                 f'{cnt}{gone}</div>')
 
     def _ypool(e: dict) -> str:
+        label = f'{e["draws"]:,}<s>抽</s>' if e.get("known") else "来源未确定"
         return (f'<div class="yp"><div class="ypbox">'
                 + "".join(_ycell(g) for g in e["cards"]) +
-                f'</div><div class="ypdraw">{e["draws"]:,}<s>抽</s></div></div>')
+                f'</div><div class="ypdraw">{label}</div></div>')
 
     year_pools = "".join(_ypool(e) for e in (model.get("year_pools") or []))
     cells = year_pools or "".join(_cell(g) for g in model["grid_year"])
