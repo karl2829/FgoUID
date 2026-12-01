@@ -2216,14 +2216,13 @@ async def fgo_timeline(bot: Bot, ev: Event):
     data = _tl(model, meta)
     if not data:
         return await bot.send("还没有可用的抽卡数据，先 fgo刷新 一次")
+    cum = data["cumulative"]
     lines = [f"抽卡时间轴（{data['span']}）",
-             f"总抽 {data['total_draws']:,} · 五星 {data['total_five']} · "
-             f"出货率 {data['rate']:.2f}%"]
+             f"五星 {cum['five']:,} · 累计出货率 {cum['rate']:.2f}% · "
+             f"近一年 {data['window_total']} 个"]
     for r in data["rows"][-6:]:
-        if not (r["five"] or r["draws"]):
-            continue
-        draws = f"{r['draws']:,} 抽" if r["draws"] is not None else "抽数无记录"
-        lines.append(f"· {r['month']}　{r['five']} 五星　{draws}")
+        if r["five"]:
+            lines.append(f"· {r['month']}　{r['five']} 个五星")
     await bot.send("\n".join(lines))
 
 
