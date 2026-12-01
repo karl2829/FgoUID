@@ -138,13 +138,18 @@ def infer_pool(sid: int, ts: int, windows: list[tuple[int, int, int, str]],
     """
     if not ts or not windows:
         return 0
-    opens = [(st, ed, gid, nm) for st, ed, gid, nm in windows
-             if st <= ts <= ed and not any(k in nm for k in NORMAL_POOL_KEYS)]
+    opens = [(st, ed, gid, nm) for st, ed, gid, nm in windows if st <= ts <= ed]
     if not opens:
         return 0
-    on_up = [gid for _st, _ed, gid, _nm in opens if sid in (featured_map.get(gid) or ())]
-    pool = on_up or [gid for _st, _ed, gid, _nm in opens]
-    return max(pool, key=lambda g: int(gacha_num.get(g, 0) or 0))
+    # ① 当时开着、且 UP 里有它 → 就是这个池（常驻池不可能 UP 它，所以不会误判）
+    on_up = [(gid, nm) for _st, _ed, gid, nm in opens if sid in (featured_map.get(gid) or ())]
+    if on_up:
+        return max(on_up, key=lambda x: int(gacha_num.get(x[0], 0) or 0))[0]
+    # ② 歪出来的：优先这个时间段你抽得最多的**限时**池（新手/剧情/友情池抽数会大得离谱）
+    limited = [(gid, nm) for _st, _ed, gid, nm in opens
+               if not any(k in nm for k in NORMAL_POOL_KEYS)]
+    pool = limited or [(gid, nm) for _st, _ed, gid, nm in opens]
+    return max(pool, key=lambda x: int(gacha_num.get(x[0], 0) or 0))[0]
 
 
 def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") -> dict:

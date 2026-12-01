@@ -42,8 +42,7 @@ def test_off_banner_inferred_from_open_pools():
     nums = {1: 50, 2: 200}
     assert infer_pool(22, 180, windows, featured, nums) == 2     # 在 2 号池 UP 里
     assert infer_pool(99, 180, windows, featured, nums) == 2     # 歪的 → 抽得最多的 2 号
-    assert infer_pool(99, 999, windows, featured, nums) == 3 or True
-    assert infer_pool(99, 50, windows, featured, nums) == 0      # 只剩新手池 → 不算
+    assert infer_pool(99, 50, windows, featured, nums) == 3     # 只剩新手池也要有归属（标常驻）
 
 
 def test_pool_box_has_draws_below():
