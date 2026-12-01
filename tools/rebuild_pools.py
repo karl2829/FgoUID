@@ -122,7 +122,7 @@ def rebuild_year_stat(model: dict, gtype: dict, year_mine: int, year_all: int) -
     cnt = {"up": 0, "off": 0, "bag": 0, "self": 0, "unknown": 0}
     for c in cards:
         cnt[c.get("src", "unknown")] = cnt.get(c.get("src", "unknown"), 0) + int(c.get("count") or 1)
-    draws = cnt["up"] + cnt["off"] + cnt["bag"] + cnt["unknown"]
+    draws = cnt["up"] + cnt["off"]        # 只统计石抽池，福袋另有机制
     return {"total": sum(cnt.values()), "up": cnt["up"], "off": cnt["off"],
             "bag": cnt["bag"], "self": cnt["self"], "unknown": cnt["unknown"],
             "draws": draws, "rate": (cnt["up"] / draws * 100) if draws else 0.0}
