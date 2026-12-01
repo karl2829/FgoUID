@@ -1638,6 +1638,23 @@ def _extra_meta(rep: dict, pools: int = 0) -> dict:
         meta["coins"] = servant_coins(rep)
     except Exception:
         meta["coins"] = []
+    # 五星图鉴原始字段留档（用于和游戏内「获取时间」核对）
+    try:
+        raw = {}
+        for r in rep.get("userSvtCollection") or []:
+            try:
+                sid = int(r["svtId"])
+                if int(r.get("rarity") or 5) and max(int(r.get("totalGetNum") or 0),
+                                                     int(r.get("getNum") or 0)) <= 0:
+                    continue
+            except (TypeError, ValueError, KeyError):
+                continue
+            raw[str(sid)] = {k: r.get(k) for k in
+                             ("createdAt", "updatedAt", "getNum", "totalGetNum",
+                              "treasureDeviceLv1", "isNew")}
+        meta["coll_raw"] = raw
+    except Exception:
+        pass
     # 五星累计次数快照：每年存一份当年最后一次同步的 totalGetNum，
     # 下一年就能用「当前 - 上一年快照」精确算出新增几只
     try:
