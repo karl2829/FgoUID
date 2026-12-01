@@ -155,6 +155,28 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict,
 
     NORMAL7 = {"saber", "archer", "lancer", "rider", "caster", "assassin", "berserker"}
 
+    release_ts: dict[int, int] = {}
+    for _gid, _g in gtype.items():
+        _st = int(_g.get("started_at") or 0)
+        if not _st:
+            continue
+        try:
+            _feats = [int(x) for x in json.loads(_g.get("featured") or "[]")]
+        except Exception:
+            continue
+        for _s in _feats:
+            if _s not in release_ts or _st < release_ts[_s]:
+                release_ts[_s] = _st
+    grid_first = {int(x.get("svt_id") or 0): int(x.get("ts") or 0)
+                  for x in (model.get("grid") or [])}
+    grid_total = {int(x.get("svt_id") or 0): int(x.get("count") or 1)
+                  for x in (model.get("grid") or [])}
+
+    def all_from_this_year(sid: int) -> bool:
+        first = grid_first.get(sid, 0)
+        rel = release_ts.get(sid, 0)
+        return bool(first and rel and first < rel - 86400)
+
     _all_ts = sorted(t for lst in recs.values() for t, _g in lst)
     _lo = _all_ts[0] if _all_ts else 0
     _hist_lo = _lo
@@ -282,11 +304,13 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict,
                 _src = "hist" if _hist_lo and ts >= _hist_lo else (
                     "coll" if _first_same else "svt")
                 g["from"] = _src
-            if _src == "hist":
-                # 逐抽记录补进来的：数量 = 今年的逐抽记录条数，别沿用被污染的值
-                g["count"] = max(len(recs.get(sid) or []), 1)
-            elif _src == "svt":
-                g["count"] = 1
+            if _src in ("hist", "svt"):
+                if all_from_this_year(sid):
+                    g["count"] = int(grid_total.get(sid) or 1)
+                elif _src == "hist":
+                    g["count"] = max(len(recs.get(sid) or []), 1)
+                else:
+                    g["count"] = 1
             if _src == "coll":
                 cnt = int((_g_row or {}).get("count") or g.get("count") or 1)
                 g["count"] = cnt
