@@ -1805,10 +1805,12 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
         "nums": nums,
         "hist": ({pid: fgo_login_core.compact(rows) for pid, rows in merged.items()}
                  if keep_hist else known_hist),
-        "hist_range": {"start": hist_info["start"], "end": hist_info["end"],
-                       "pools": hist_info["pools"], "rows": hist_info["rows"],
-                       "action": hist_info["action"], "gap_days": hist_info["gap_days"],
-                       "at": int(time.time())},
+        # 只读模式不覆盖已存的区间统计
+        "hist_range": ({"start": hist_info["start"], "end": hist_info["end"],
+                        "pools": hist_info["pools"], "rows": hist_info["rows"],
+                        "action": hist_info["action"], "gap_days": hist_info["gap_days"],
+                        "at": int(time.time())}
+                       if keep_hist else (sync_old.get("hist_range") or {})),
     }
     logger.info(f"[FGOUID] 同步完成：卡池 {len(merged)}，本次拉取 {len(fresh)}，"
                 f"记录 {hist_info['rows']} 条"
