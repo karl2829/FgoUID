@@ -574,6 +574,34 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
             "face": f"face_{sid}.png", "face_url": FACE.format(sid),
         })
 
+    # 人工修正（overrides/year_record.json）
+    try:
+        _fix = PKG / "overrides" / "year_record.json"
+        if _fix.is_file():
+            for _k, _v in json.loads(_fix.read_text(encoding="utf-8")).items():
+                if not str(_k).isdigit() or not isinstance(_v, dict):
+                    continue
+                _sid = int(_k)
+                _hit = next((x for x in yg if x["svt_id"] == _sid), None)
+                if _hit is None:
+                    _hit = {"svt_id": _sid, "name": (svt.get(_sid) or {}).get("name", ""),
+                            "cno": cno.get(_sid, 0), "ts": 0, "pool_id": 0, "count": 1,
+                            "owned": _sid in owned_ids,
+                            "face": f"face_{_sid}.png", "face_url": FACE.format(_sid)}
+                    yg.append(_hit)
+                for _f2 in ("count", "src", "gid", "pool_id"):
+                    if _f2 in _v:
+                        _hit["pool_id" if _f2 == "gid" else _f2] = _v[_f2]
+                if _v.get("ts"):
+                    try:
+                        _hit["ts"] = int(datetime.strptime(_v["ts"], "%Y-%m-%d %H:%M:%S").timestamp())
+                    except ValueError:
+                        pass
+                if _hit.get("ts"):
+                    _hit["got"] = datetime.fromtimestamp(_hit["ts"]).strftime("%m-%d")
+    except Exception:
+        pass
+
     # 当年新增五星（全服口径）：以「新年{year}」卡池的从者为起点，图鉴号 >= 它的都算
     year_all = 0
     year_mine = 0
