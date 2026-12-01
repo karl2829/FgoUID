@@ -463,6 +463,10 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
     # 今年获得的五星：用「图鉴累计次数」(totalGetNum)
     # userSvt 只保留当前持有的这一只（重复的都合进宝具等级了），
     # 所以「今年抽到几只」必须用 collection 的累计次数，否则 5 宝只能算成 1 只
+    def is_normal_pool(gid: int) -> bool:
+        nm = str((gtype.get(gid) or {}).get("name") or "")
+        return "剧情" in nm or "常驻" in nm
+
     yg = []
     seen_sid: set[int] = set()
     # ① 首次获得在今年的五星：数量用 totalGetNum（含重复，5 宝就是 5）
@@ -474,12 +478,16 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         if not ts or not (year_start <= ts < year_end):
             continue
         sid = int(r["svtId"])
+        if max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0)) <= 0:
+            continue                      # 图鉴里有这个从者但从没获得过
         seen_sid.add(sid)
         s_meta = svt.get(sid, {})
         got_n = max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0), 1)
         gid, src = 0, "self"
         if not is_non_gacha(ts):
             gid = match_pool(sid, ts) or attribute_pool(sid, ts)
+            if gid and is_normal_pool(gid):
+                continue                  # 常驻 / 剧情池不算
             ginfo = gtype.get(gid) or {}
             feats = {int(x) for x in (featured_map.get(gid) or []) if str(x).isdigit()}
             if str(ginfo.get("gacha_type") or "") == "chargeStone":
@@ -513,6 +521,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         gid, src = 0, "self"
         if not is_non_gacha(ts):
             gid = match_pool(sid, ts) or attribute_pool(sid, ts)
+            if gid and is_normal_pool(gid):
+                continue                  # 常驻 / 剧情池不算
             ginfo = gtype.get(gid) or {}
             feats = {int(x) for x in (featured_map.get(gid) or []) if str(x).isdigit()}
             if str(ginfo.get("gacha_type") or "") == "chargeStone":
@@ -551,6 +561,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         seen_sid.add(sid)
         recs.sort()
         ts, gid = recs[-1]
+        if gid and is_normal_pool(gid):
+            continue
         ginfo = gtype.get(gid) or {}
         src = "bag" if str(ginfo.get("gacha_type") or "") == "chargeStone" else "up"
         s_meta = svt.get(sid, {})
