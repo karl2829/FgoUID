@@ -463,6 +463,35 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
     # 今年获得的五星：用「图鉴累计次数」(totalGetNum)
     # userSvt 只保留当前持有的这一只（重复的都合进宝具等级了），
     # 所以「今年抽到几只」必须用 collection 的累计次数，否则 5 宝只能算成 1 只
+    # 从者首次登场时间：用 CN 卡池里最早开启的那个池近似
+    release_ts: dict[int, int] = {}
+    for _gid, _g in gtype.items():
+        _st = int(_g.get("started_at") or 0)
+        if not _st:
+            continue
+        for _s in (featured_map.get(_gid) or []):
+            try:
+                _s = int(_s)
+            except (TypeError, ValueError):
+                continue
+            if _s not in release_ts or _st < release_ts[_s]:
+                release_ts[_s] = _st
+    coll_first, coll_total = {}, {}
+    for r in coll:
+        try:
+            _sid = int(r["svtId"])
+        except (TypeError, ValueError):
+            continue
+        coll_first[_sid] = int(r.get("createdAt") or 0)
+        coll_total[_sid] = max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0))
+
+    def all_from_this_year(sid: int) -> bool:
+        """图鉴里的「首次获得时间」早于该从者登场时间 → 时间戳是脏数据，
+        说明这只从者实际是最近才获得的，今年拿到的数量就是累计次数。"""
+        first = coll_first.get(sid, 0)
+        rel = release_ts.get(sid, 0)
+        return bool(first and rel and first < rel - 86400)
+
     def is_normal_pool(gid: int) -> bool:
         nm = str((gtype.get(gid) or {}).get("name") or "")
         return "剧情" in nm or "常驻" in nm
@@ -534,7 +563,9 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         yg.append({
             "svt_id": sid, "name": s_meta.get("name", ""), "cno": cno.get(sid, 0),
             "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "ts": ts,
-            "pool_id": gid, "src": src, "count": 1, "from": "svt",
+            "pool_id": gid, "src": src,
+            "count": (coll_total.get(sid) or 1) if all_from_this_year(sid) else 1,
+            "from": "svt",
             "owned": sid in owned_ids,
             "face": f"face_{sid}.png", "face_url": FACE.format(sid),
         })
@@ -569,7 +600,9 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         yg.append({
             "svt_id": sid, "name": s_meta.get("name", ""), "cno": cno.get(sid, 0),
             "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "ts": ts,
-            "pool_id": gid, "src": src, "count": len(recs), "from": "hist",
+            "pool_id": gid, "src": src,
+            "count": (coll_total.get(sid) or 1) if all_from_this_year(sid) else len(recs),
+            "from": "hist",
             "owned": sid in owned_ids,
             "face": f"face_{sid}.png", "face_url": FACE.format(sid),
         })
