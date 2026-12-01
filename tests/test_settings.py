@@ -39,3 +39,13 @@ def test_parse_quality():
     assert settings.parse_quality("高清") == "hd"
     assert settings.parse_quality("省流") == "lite"
     assert settings.parse_quality("乱写") is None
+
+
+def test_hist_toggle_defaults_on_and_round_trips():
+    from core import settings
+
+    assert settings.hist_on() is True
+    settings.set_hist(False)
+    assert settings.hist_on() is False
+    settings.set_hist(True)
+    assert settings.hist_on() is True

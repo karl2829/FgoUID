@@ -25,17 +25,19 @@ DEFAULTS: dict[str, object] = {
     "skill": "compact",  # compact 只显示 Lv.1/6/10 ／ full 显示十级数值
     "notice": False,     # 订阅官网维护公告（每小时扫一次，白天 8-23 点）
     "rate": 12,          # 每分钟最多几条指令（0 = 不限）
+    "hist": True,        # 保留详细抽卡记录（关掉后不同步、也不起后台整理任务）
 }
 
 # 给「fgo设置」文案用的中文名
 LABELS = {"image": "出图", "lang": "语言", "quality": "画质", "skill": "技能数值",
-          "notice": "公告订阅", "rate": "限频"}
+          "notice": "公告订阅", "rate": "限频", "hist": "抽卡记录"}
 CHOICES = {
     "image": {True: "开", False: "关"},
     "lang": {"zh": "中文", "jp": "日文"},
     "quality": {"hd": "高清（PNG，默认）", "std": "标准（WebP）", "lite": "省流（小图 WebP）"},
     "skill": {"compact": "精简（Lv.1/6/10）", "full": "完整（十级）"},
     "notice": {True: "开（维护公告）", False: "关"},
+    "hist": {True: "保留（默认）", False: "不保留"},
     "rate": None,        # 数字，单独显示
 }
 
@@ -83,6 +85,24 @@ def all_of(scope: str) -> dict:
     merged = dict(DEFAULTS)
     merged.update(data.get(scope, {}))
     return merged
+
+
+HIST_SCOPE = "global"
+
+
+def hist_on() -> bool:
+    """是否保留详细抽卡记录（全局开关，默认开）。
+
+    关掉后：同步不再拉逐抽记录，后台整理任务也不会创建。
+    """
+    try:
+        return bool(get(HIST_SCOPE, "hist"))
+    except Exception:
+        return True
+
+
+def set_hist(on: bool) -> None:
+    put(HIST_SCOPE, "hist", bool(on))
 
 
 def image_on(ev) -> bool:
@@ -139,6 +159,7 @@ def format_settings(ev) -> str:
         val = cur.get(key)
         shown = CHOICES.get(key, {}).get(val, str(val)) if CHOICES.get(key) else f"{val} 次/分"
         lines.append(f"{LABELS[key]}：{shown}")
+    lines.append(f"抽卡记录：{CHOICES['hist'][hist_on()]}")
     lines.append("")
     lines.append("fgo设置出图 开/关 — 关掉后只看文字")
     lines.append("fgo设置语言 中/日 — 从者卡/礼装卡的名称语言")
@@ -146,4 +167,5 @@ def format_settings(ev) -> str:
     lines.append("fgo设置技能 完整/精简 — 技能数值显示十级，还是只显示 Lv.1/6/10")
     lines.append("fgo设置公告 开/关 — 订阅官网维护公告（8-23 点每小时扫一次）")
     lines.append("fgo设置限频 <次数> — 每分钟最多几条指令，0 = 不限（默认 12）")
+    lines.append("fgo设置抽卡记录 开/关 — 是否累积保留逐抽记录（全局，默认开）")
     return "\n".join(lines)
