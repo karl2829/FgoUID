@@ -305,9 +305,7 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict,
                     "coll" if _first_same else "svt")
                 g["from"] = _src
             if _src in ("hist", "svt"):
-                if all_from_this_year(sid):
-                    g["count"] = int(grid_total.get(sid) or 1)
-                elif _src == "hist":
+                if _src == "hist":
                     g["count"] = max(len(recs.get(sid) or []), 1)
                 else:
                     g["count"] = 1

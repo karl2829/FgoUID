@@ -1638,6 +1638,28 @@ def _extra_meta(rep: dict, pools: int = 0) -> dict:
         meta["coins"] = servant_coins(rep)
     except Exception:
         meta["coins"] = []
+    # 五星累计次数快照：每年存一份当年最后一次同步的 totalGetNum，
+    # 下一年就能用「当前 - 上一年快照」精确算出新增几只
+    try:
+        import time as _t
+
+        snap = {}
+        for r in rep.get("userSvtCollection") or []:
+            try:
+                sid = int(r["svtId"])
+                got = max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0))
+            except (TypeError, ValueError, KeyError):
+                continue
+            if got > 0:
+                snap[str(sid)] = got
+        year = _t.strftime("%Y")
+        snaps = dict(meta.get("snapshots") or {})
+        snaps[year] = snap
+        for k in sorted(snaps)[:-3]:          # 只留最近 3 年
+            snaps.pop(k, None)
+        meta["snapshots"] = snaps
+    except Exception:
+        pass
     try:
         meta["diag"] = _diagnostics(rep)
         meta["diag"]["home_keys"] = list(_HOME_DEBUG)
@@ -1683,7 +1705,7 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
     for pid, rows in fresh.items():
         merged[pid] = rows
 
-    model = card_model(rep, merged, "year")
+    model = card_model(rep, merged, "year", snapshots=(old.get("snapshots") or {}))
     nums = {str(int(r["gachaId"])): int(r.get("num") or 0)
             for r in (rep.get("userGacha") or [])}
     meta = _extra_meta(rep, len(merged))
@@ -2014,11 +2036,11 @@ async def fgo_import(bot: Bot, ev: Event):
         return await bot.send("这份数据解析不了，请确认是召唤记录/login 的响应")
 
     try:
-        model = card_model(rep, {}, "year")
+        meta = _extra_meta(rep)
+        model = card_model(rep, {}, "year", snapshots={})
         uid = int((rep.get("userGame") or [{}])[0].get("userId") or 0)
         if not uid:
             return await bot.send("数据里没有找到 UID")
-        meta = _extra_meta(rep)
         meta["source"] = "import"
         userprofile.save(uid, model, meta)
         profile_store.bind(ev.user_id, uid)
