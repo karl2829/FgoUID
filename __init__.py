@@ -2199,7 +2199,9 @@ async def fgo_timeline(bot: Bot, ev: Event):
     uid = profile_store.uid_of(ev.user_id)
     if not uid:
         return await bot.send("还没有你的账号数据。\n用 fgo导入 上传抓包数据，或 fgo登录 扫码授权。")
-    model = reconcile(userprofile_load(uid, "year"))
+    from .core.account_card import reconcile as _reconcile
+
+    model = _reconcile(userprofile_load(uid, "year"))
     if not model:
         return await bot.send("账号数据读取失败，请重新 fgo登录。")
     meta = userprofile.load_meta(uid) or {}
