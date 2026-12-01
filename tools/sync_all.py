@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""一键跑完全部 wiki → fgo.db 的同步脚本，并对比条数。
+
+用法：
+    python3 tools/sync_all.py            # 顺序执行全部同步
+    python3 tools/sync_all.py --check    # 只检查（不写库），报告条数差异
+    python3 tools/sync_all.py voice      # 只跑名字里含 voice 的那一步
+
+顺序有依赖：从者/礼装/卡池这类基础表要先有，派生表（别名、羁绊）才能算对。
+"""
+from __future__ import annotations
+
+import sqlite3
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DB = ROOT / "data" / "fgo.db"
+WIKI = Path("/home/mila/fgo-wiki")
+
+# (脚本, 说明, (表名, 条数 SQL))
+STEPS = [
+    ("sync_from_wiki.py", "从者 / 活动 / 道具名",
+     ("servants", "SELECT COUNT(*) FROM servants")),
+    ("sync_quests.py", "关卡名",
+     ("quest_names", "SELECT COUNT(*) FROM quest_names")),
+    ("sync_shops.py", "商店名",
+     ("shop_names", "SELECT COUNT(*) FROM shop_names")),
+    ("sync_gacha.py", "卡池一览（含往期卡池名）",
+     ("gacha_names", "SELECT COUNT(*) FROM gacha_names")),
+    ("sync_cards.py", "从者卡数据（立绘/技能/宝具）",
+     ("servant_cards", "SELECT COUNT(*) FROM servant_cards")),
+    ("sync_mystic.py", "御主礼装",
+     ("mystic_codes", "SELECT COUNT(*) FROM mystic_codes")),
+    ("sync_ce.py", "概念礼装",
+     ("craft_essences", "SELECT COUNT(*) FROM craft_essences")),
+    ("sync_servant_cno.py", "从者图鉴编号（含国服/日服差异）",
+     ("servant_cno", "SELECT COUNT(*) FROM servant_cno")),
+    ("sync_bond_ce.py", "羁绊礼装 → 从者",
+     ("bond_ce", "SELECT COUNT(*) FROM bond_ce")),
+    ("sync_bond_bonus.py", "羁绊加成礼装（wiki entities/bond-ce）",
+     ("bond_bonus", "SELECT COUNT(*) FROM bond_bonus")),
+    ("sync_voice.py", "召唤台词（纯文本）",
+     ("svt_voice", "SELECT COUNT(*) FROM svt_voice")),
+    ("fix_default_aliases.py", "内置别名表（wiki + 例外表）",
+     ("aliases", "SELECT COUNT(*) FROM aliases")),
+]
+
+
+def _count(sql: str) -> int | None:
+    try:
+        con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
+        try:
+            return int(con.execute(sql).fetchone()[0])
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return None
+
+
+def _run(script: str, check: bool) -> tuple[bool, str]:
+    path = ROOT / "tools" / script
+    if not path.is_file():
+        return False, "脚本不存在"
+    if check:                       # 检查模式只读库，不执行脚本
+        return True, "（未执行）"
+    r = subprocess.run([sys.executable, str(path)],
+                       capture_output=True, text=True, timeout=1800)
+    out = (r.stdout or "").strip().splitlines()
+    tail = out[-1] if out else (r.stderr or "").strip().splitlines()[-1:] or ""
+    return r.returncode == 0, str(tail)[:120]
+
+
+def main(argv: list[str]) -> int:
+    check = "--check" in argv
+    only = [a for a in argv[1:] if not a.startswith("-")]
+
+    if not WIKI.is_dir():
+        print(f"✗ 找不到 wiki 仓库：{WIKI}")
+        return 1
+    if not DB.is_file():
+        print(f"✗ 找不到数据库：{DB}")
+        return 1
+
+    steps = [s for s in STEPS if not only or any(k in s[0] for k in only)]
+    if not steps:
+        print("没有匹配的同步步骤")
+        return 1
+
+    print(f"{'检查' if check else '同步'} {len(steps)} 个步骤 → {DB}")
+    fails = []
+    for script, desc, (table, sql) in steps:
+        before = _count(sql)
+        ok, tail = _run(script, check)
+        after = _count(sql)
+        flag = "✓" if ok else "✗"
+        delta = "" if before is None or after is None or before == after else f"  {before} → {after}"
+        print(f"  {flag} {script:26s} {desc:34s} {table}={after}{delta}")
+        if not ok:
+            fails.append((script, tail))
+
+    print()
+    if fails:
+        print(f"✗ {len(fails)} 个步骤失败：")
+        for script, tail in fails:
+            print(f"  · {script}: {tail}")
+        return 1
+    print(f"✓ 全部完成（{len(steps)} 步）")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))
