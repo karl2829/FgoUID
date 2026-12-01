@@ -124,6 +124,23 @@ def load_payload(path: str | Path) -> dict:
     return rep
 
 
+def infer_pool(sid: int, ts: int, windows: list[tuple[int, int, int]],
+               featured_map: dict, gacha_num: dict) -> int:
+    """这次获得来自哪个卡池：先看当时开着的池里有没有 UP 它，再退到「你抽得最多的那个」。
+
+    逐抽记录只覆盖最近 60 天，更早的五星靠这个反推；
+    抽着 UP 池歪出来的角色，会被归到当时开着的那个池，而不是丢进「常驻」。
+    """
+    if not ts or not windows:
+        return 0
+    opens = [gid for st, ed, gid in windows if st <= ts <= ed]
+    if not opens:
+        return 0
+    on_up = [gid for gid in opens if sid in (featured_map.get(gid) or ())]
+    pool = on_up or opens
+    return max(pool, key=lambda g: int(gacha_num.get(g, 0) or 0))
+
+
 def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") -> dict:
     con = _con()
     try:
@@ -350,6 +367,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
                 "svt_id": sid, "name": meta.get("name", ""),
                 "cno": cno.get(sid, 0),
                 "got": datetime.fromtimestamp(ts).strftime("%m-%d"),
+                "ts": ts,
                 "pool_id": gid,
                 "pool_draws": (gacha_num.get(gid, 0) if gid
                                else sum(d for _g, d in feat_pools.get(sid, []))),
@@ -381,10 +399,14 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
     yg.sort(key=lambda x: -x["cno"] or -x["svt_id"])
 
     # ===== 2026 记录：按卡池分组 =====
+    windows = [(int(g.get("started_at") or 0), int(g.get("ended_at") or 2 ** 31), gid)
+               for gid, g in gtype.items()
+               if g.get("started_at") and g.get("gacha_type") != "friendPoint"]
     # 同一 UP 的池子合并；常驻放最后；其余按该池 UP 角色的实装顺序倒排
     groups: dict[frozenset, dict] = {}
     for g in yg:
-        gid = int(g.get("pool_id") or 0)
+        gid = int(g.get("pool_id") or 0) or infer_pool(
+            int(g["svt_id"]), int(g.get("ts") or 0), windows, featured_map, gacha_num)
         ginfo = gtype.get(gid) or {}
         ups = {int(x) for x in featured_map.get(gid, []) if str(x).isdigit()}
         name = (ginfo.get("name") or "").replace("\n", " ").strip()
@@ -401,13 +423,15 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
             ent = groups[key] = {
                 "name": name, "kind": kind, "draws": 0,
                 "up_cno": max((cno.get(s, 0) for s in ups), default=0),
+                "up_ids": sorted(ups),
                 "cards": [], "last_ts": 0,
             }
         ent["draws"] += int(gacha_num.get(gid, 0) or 0)
         ent["cards"].append(g)
     year_pools = []
     for ent in groups.values():
-        ent["cards"].sort(key=lambda x: -x["cno"])
+        up_set = {int(x) for x in (ent.get("up_ids") or [])}
+        ent["cards"].sort(key=lambda x: (x["svt_id"] not in up_set, -x["cno"]))
         year_pools.append(ent)
     year_pools.sort(key=lambda e: (e["kind"] == "常驻", -e["up_cno"], e["name"]))
 

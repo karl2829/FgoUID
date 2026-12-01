@@ -18,6 +18,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DB = ROOT / "data" / "fgo.db"
+sys.path.insert(0, str(ROOT))
+
+try:                                    # 与线上同一套反推逻辑
+    from core.account_card import infer_pool
+except Exception:                        # 独立运行时兜底
+    def infer_pool(sid, ts, windows, featured_map, gacha_num):
+        return 0
 FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
 USERS = ROOT / "data" / "FGOUID" / "users"
 
@@ -38,6 +45,12 @@ def _cno() -> dict[int, int]:
         return {int(r[0]): int(r[1]) for r in con.execute("SELECT id, cno FROM servant_cno")}
     finally:
         con.close()
+
+
+def _windows(gtype: dict) -> list[tuple[int, int, int]]:
+    return [(int(g.get("started_at") or 0), int(g.get("ended_at") or 2 ** 31), gid)
+            for gid, g in gtype.items()
+            if g.get("started_at") and g.get("gacha_type") != "friendPoint"]
 
 
 def _pools_by_servant(gtype: dict) -> dict[int, list[tuple[int, int, int]]]:
@@ -66,6 +79,16 @@ def _guess_pool(sid: int, ts: int, by_svt: dict) -> int:
     return max(hit, key=lambda c: c[0])[2] if hit else 0
 
 
+def _feat(gtype: dict) -> dict[int, set[int]]:
+    out = {}
+    for gid, g in gtype.items():
+        try:
+            out[gid] = {int(x) for x in json.loads(g.get("featured") or "[]")}
+        except Exception:
+            out[gid] = set()
+    return out
+
+
 def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict) -> list[dict]:
     """2026 记录：把当年获得的五星按「来源卡池」分组（同 UP 合并、常驻最后）。"""
     sync = (meta or {}).get("sync") or {}
@@ -85,12 +108,13 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict) -> list[
             if sid not in sid_pool or ts >= sid_pool[sid][0]:
                 sid_pool[sid] = (ts, int(gid))
 
-    by_svt = _pools_by_servant(gtype)
+    windows = _windows(gtype)
     groups: dict[frozenset, dict] = {}
     for g in model.get("grid_year") or []:
         sid = int(g.get("svt_id") or 0)
         ts = int(g.get("ts") or 0)
-        gid = sid_pool.get(sid, (0, 0))[1] or _guess_pool(sid, ts, by_svt)
+        gid = sid_pool.get(sid, (0, 0))[1] or infer_pool(
+            sid, ts, windows, {k: set(v) for k, v in _feat(gtype).items()}, nums)
         ginfo = gtype.get(gid) or {}
         ups = set()
         try:
@@ -105,12 +129,15 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict) -> list[
         ent = groups.get(key)
         if ent is None:
             ent = groups[key] = {"name": name, "kind": kind, "draws": 0,
-                                 "up_cno": max([cno.get(x, 0) for x in ups] or [0]), "cards": []}
+                                 "up_cno": max([cno.get(x, 0) for x in ups] or [0]),
+                                 "up_ids": sorted(ups), "cards": []}
         ent["draws"] += int(nums.get(str(gid)) or 0)
         ent["cards"].append(g)
     out = list(groups.values())
     for e in out:
-        e["cards"].sort(key=lambda x: -int(x.get("cno") or 0))
+        up_set = set(e.get("up_ids") or [])
+        e["cards"].sort(key=lambda x: (int(x.get("svt_id") or 0) not in up_set,
+                                       -int(x.get("cno") or 0)))
     out.sort(key=lambda e: (e["kind"] == "常驻", -e["up_cno"], e["name"]))
     return out
 
