@@ -364,6 +364,23 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
             if ts:
                 draw_records.setdefault(sid, []).append((ts, int(gid)))
 
+    _draw_ts = sorted(r for lst in draw_records.values() for r, _g in lst)
+    _hist_lo = _draw_ts[0] if _draw_ts else 0
+    _hist_hi = _draw_ts[-1] if _draw_ts else 0
+
+    def is_non_gacha(ts: int, radius: int = 1800) -> bool:
+        """这只五星不是抽出来的（自选/赠送）。
+
+        判据：获得时间落在逐抽记录的覆盖区间内，但前后半小时一笔都没抽。
+        区间外（60 天前）没有记录，判断不了，交给卡池推断。
+        """
+        if not _draw_ts or not (_hist_lo <= ts <= _hist_hi):
+            return False
+        import bisect
+
+        i = bisect.bisect_left(_draw_ts, ts - radius)
+        return not (i < len(_draw_ts) and _draw_ts[i] <= ts + radius)
+
     def attribute_pool(sid: int, ts: int) -> int:
         """这个五星来自哪个池：只看「当时开着 + 你抽过 + UP 名单里有它」。
 
@@ -458,6 +475,15 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         if int(meta.get("rarity") or 0) != 5:
             continue
         _ups = {int(x) for x in (featured_map.get(0) or [])}
+        if is_non_gacha(ts):
+            yg.append({
+                "svt_id": sid, "name": meta.get("name", ""), "cno": cno.get(sid, 0),
+                "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "ts": ts,
+                "pool_id": 0, "pool_draws": 0, "count": 1,
+                "off": False, "non_gacha": True, "owned": sid in owned_ids,
+                "face": f"face_{sid}.png", "face_url": FACE.format(sid),
+            })
+            continue
         gid = match_pool(sid, ts) or attribute_pool(sid, ts)
         try:
             _feats = {int(x) for x in (featured_map.get(int(gid)) or [])}
@@ -513,7 +539,9 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         name = (ginfo.get("name") or "").replace("\n", " ").strip()
         if gid and not name:
             name = f"早期卡池 #{gid}"
-        if not gid:
+        if g.get("non_gacha"):
+            name = "自选 / 赠送"
+        elif not gid:
             name = "来源未确定"
         gtype_name = ginfo.get("gacha_type") or ""
         is_normal = (not gid) or ("剧情" in name or "常驻" in name)
