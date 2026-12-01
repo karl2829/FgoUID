@@ -324,6 +324,13 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
 
     # 五星网格：限定/常驻简单用是否在常驻卡池近似不了，先按职阶+宝具等级排
     owned_ids = {int(r["svtId"]) for r in (rep.get("userSvt") or [])}
+    usv_first: dict[int, int] = {}
+    for r in rep.get("userSvt") or []:
+        try:
+            usv_first[int(r["svtId"])] = int(r.get("createdAt") or 0)
+        except (TypeError, ValueError, KeyError):
+            continue
+
     coll_by_id = {}
     for r in coll:
         try:
@@ -523,12 +530,6 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
                 continue
             if _s not in release_ts or _st < release_ts[_s]:
                 release_ts[_s] = _st
-    usv_first: dict[int, int] = {}
-    for r in rep.get("userSvt") or []:
-        try:
-            usv_first[int(r["svtId"])] = int(r.get("createdAt") or 0)
-        except (TypeError, ValueError, KeyError):
-            continue
     coll_first, coll_total = {}, {}
     for r in coll:
         try:
