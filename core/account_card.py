@@ -477,6 +477,12 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
                 continue
             if _s not in release_ts or _st < release_ts[_s]:
                 release_ts[_s] = _st
+    usv_first: dict[int, int] = {}
+    for r in rep.get("userSvt") or []:
+        try:
+            usv_first[int(r["svtId"])] = int(r.get("createdAt") or 0)
+        except (TypeError, ValueError, KeyError):
+            continue
     coll_first, coll_total = {}, {}
     for r in coll:
         try:
@@ -507,9 +513,10 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
     # ① 首次获得在今年的五星：数量用 totalGetNum（含重复，5 宝就是 5）
     for r in five:
         try:
-            ts = int(r.get("createdAt") or 0)
+            sid0 = int(r["svtId"])
         except (TypeError, ValueError):
-            ts = 0
+            continue
+        ts = usv_first.get(sid0) or int(r.get("createdAt") or 0)
         if not ts or not (year_start <= ts < year_end):
             continue
         sid = int(r["svtId"])
