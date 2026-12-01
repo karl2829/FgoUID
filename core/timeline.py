@@ -55,34 +55,54 @@ def _rate(model: dict) -> float:
 
 
 def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
-    """按月统计五星（全历史），窗口取最近一年。
+    """最近一年的抽卡汇总：五星出货 / 新增图鉴 / 抽数 / 出货率 / 福袋。
 
-    只出确定准确的数据：五星获得时间来自 ``userSvtCollection.createdAt``，
-    覆盖全部历史且含已卖掉的；抽数游戏只保留约 60 天，所以不画、不猜。
+    口径：
+      * 五星出货 = coll 里 createdAt 落在窗口内的五星，按 totalGetNum 累加（含重复）
+      * 新增图鉴 = 同一批里的**不重复**个数
+      * 抽数 / 福袋 = 卡池开卡时间落在窗口内的卡池汇总（卡池级，跨月略有偏差）
     """
     model = model or {}
+    axis = _recent_months(months)
+    window = set(axis)
 
-    fives_by: dict[str, int] = {}
     mf = model.get("monthly_five") or {}
-    if mf:
-        for mo, n in mf.items():
-            fives_by[str(mo)] = int(n or 0)
-    else:
-        for g in model.get("grid") or []:
-            mo = _month_of(g.get("ts") or 0)
-            if mo:
-                fives_by[mo] = fives_by.get(mo, 0) + int(g.get("count") or 1)
+    md = model.get("monthly_draws") or {}
+    mb = model.get("monthly_bag") or {}
 
-    if not fives_by:
+    rows, five_total, five_unique = [], 0, 0
+    for mo in axis:
+        v = mf.get(mo)
+        if isinstance(v, list):          # 新格式 [图鉴, 总数]
+            uniq, tot = int(v[0] or 0), int(v[1] or 0)
+        elif isinstance(v, int):         # 老档案只有个数
+            uniq, tot = v, v
+        else:
+            uniq = tot = 0
+        draws = int(md.get(mo) or 0)
+        bag = int(mb.get(mo) or 0)
+        rows.append({"month": mo, "five": tot, "unique": uniq,
+                     "draws": draws, "bag": bag,
+                     "rate": (tot / draws * 100) if draws else None})
+        five_total += tot
+        five_unique += uniq
+
+    if not five_total and not any(r["draws"] for r in rows):
         return {}
 
-    axis = _recent_months(months)
-    rows = [{"month": mo, "five": fives_by.get(mo, 0)} for mo in axis]
+    draws_total = sum(r["draws"] for r in rows)
+    bag_total = sum(r["bag"] for r in rows)
     top = max(rows, key=lambda r: r["five"]) if rows else {"month": "", "five": 0}
     return {
         "rows": rows,
-        "span": f"{rows[0]['month']} ~ {rows[-1]['month']}",
-        "window_total": sum(r["five"] for r in rows),
+        "span": f"{axis[0]} ~ {axis[-1]}",
+        "window": {
+            "five": five_total,
+            "unique": five_unique,
+            "draws": draws_total,
+            "bag": bag_total,
+            "rate": (five_total / draws_total * 100) if draws_total else 0.0,
+        },
         "max_five": max([r["five"] for r in rows] + [1]),
         "best_month": top["month"],
         "best_five": top["five"],

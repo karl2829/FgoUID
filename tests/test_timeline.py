@@ -1,61 +1,57 @@
 # -*- coding: utf-8 -*-
-"""抽卡时间轴：每月五星（最近一年），出货率与抽卡记录同口径。"""
+"""抽卡时间轴：近一年 五星出货 / 新增图鉴 / 抽数 / 出货率 / 福袋。"""
 import time
 
 from core import timeline
 
 
-def _ts(y, m, d=15):
-    return int(time.mktime((y, m, d, 12, 0, 0, 0, 0, -1)))
-
-
 def test_window_is_twelve_months():
-    m = timeline.build({"monthly_five": {"2026-01": 2}})
+    m = timeline.build({"monthly_five": {"2026-01": [1, 1]}})
     assert len(m["rows"]) == 12
 
 
-def test_monthly_five_buckets():
-    m = timeline.build({"monthly_five": {"2026-11": 3, "2026-10": 1}})
-    by = {r["month"]: r["five"] for r in m["rows"]}
-    assert by["2026-11"] == 3 and by["2026-10"] == 1
+def test_five_total_vs_unique():
+    m = timeline.build({"monthly_five": {"2026-08": [3, 5]}})
+    assert m["window"]["five"] == 5      # 含重复
+    assert m["window"]["unique"] == 3    # 图鉴
 
 
-def test_falls_back_to_grid_when_no_monthly():
-    m = timeline.build({"grid": [{"ts": _ts(2026, 9), "count": 2}]})
-    by = {r["month"]: r["five"] for r in m["rows"]}
-    assert by["2026-09"] == 2
+def test_draws_and_bag_by_pool_month():
+    m = timeline.build({"monthly_five": {"2026-08": [1, 1]},
+                        "monthly_draws": {"2026-08": 300, "2026-09": 200},
+                        "monthly_bag": {"2026-08": 1}})
+    assert m["window"]["draws"] == 500
+    assert m["window"]["bag"] == 1
 
 
-def test_rate_uses_record_card_formula():
-    """累计出货率必须和「抽卡记录」一致：(五星-福袋-非抽卡)/石抽。"""
-    model = {"monthly_five": {"2026-10": 1}, "coll_five": 480, "bag_five": 25,
-             "stone_draws": 39004, "draws": 39275}
-    m = timeline.build(model)
-    assert abs(m["cumulative"]["rate"] - 451 / 39004 * 100) < 1e-6
+def test_year_rate():
+    m = timeline.build({"monthly_five": {"2026-08": [1, 5]},
+                        "monthly_draws": {"2026-08": 500}})
+    assert abs(m["window"]["rate"] - 1.0) < 1e-9
 
 
-def test_rate_prefers_model_value():
-    m = timeline.build({"monthly_five": {"2026-10": 1}, "rate": 1.1563})
-    assert m["cumulative"]["rate"] == 1.1563
+def test_old_int_format_still_works():
+    m = timeline.build({"monthly_five": {"2026-08": 4}})
+    assert m["window"]["five"] == 4 and m["window"]["unique"] == 4
 
 
-def test_best_month_and_counts():
-    m = timeline.build({"monthly_five": {"2026-08": 5, "2026-07": 2}})
-    assert m["best_five"] == 5 and m["best_month"] == "2026-08"
-    assert m["window_total"] == 7
-    assert m["active_months"] == 2
+def test_outside_window_ignored():
+    m = timeline.build({"monthly_five": {"2020-01": [5, 9], "2026-08": [1, 1]}})
+    assert m["window"]["five"] == 1
 
 
 def test_empty_returns_nothing():
-    assert timeline.build({"grid": []}) == {}
+    assert timeline.build({"monthly_five": {}}) == {}
 
 
 def test_html_renders_without_missing_keys():
-    """模板占位符必须都能填上（之前 five_span → span 改名漏了，线上直接降级）。"""
     from core import timeline_card
 
-    m = timeline.build({"monthly_five": {"2026-10": 2}, "coll_five": 480,
-                        "draws": 39275, "rate": 1.1563})
+    m = timeline.build({"monthly_five": {"2026-08": [3, 5]},
+                        "monthly_draws": {"2026-08": 495},
+                        "monthly_bag": {"2026-08": 1},
+                        "coll_five": 480, "draws": 39275, "rate": 1.1563})
     html = timeline_card.timeline_html(m)
-    assert "每月获得五星" in html and "不是图鉴编号" in html
+    for label in ("五 星 出 货", "新 增 图 鉴", "总 抽 数", "福 袋"):
+        assert label in html
     assert "{{" not in html
