@@ -15,7 +15,8 @@ from __future__ import annotations
 import time
 from collections import defaultdict
 
-MONTHS = 12          # 展示最近 12 个月
+MONTHS = 12          # 只展示最近一年
+NON_GACHA_FIVE = 4   # 非抽卡获得的五星（自选/赠送/兑换），和抽卡记录同口径
 
 
 def _month_of(ts: int) -> str:
@@ -37,20 +38,30 @@ def _recent_months(n: int = MONTHS) -> list[str]:
     return list(reversed(out))
 
 
+def _rate(model: dict) -> float:
+    """累计出货率：和「抽卡记录」卡完全同口径。
+
+    = (五星总数 - 福袋五星 - 非抽卡五星) / 石抽数
+    直接用 model["rate"]（那边算好的），拿不到才自己按同公式算。
+    """
+    r = model.get("rate")
+    if isinstance(r, (int, float)) and r:
+        return float(r)
+    coll = int(model.get("coll_five") or 0)
+    bag = int(model.get("bag_five") or 0)
+    stone = int(model.get("stone_draws") or 0)
+    pure = max(coll - bag - NON_GACHA_FIVE, 1)
+    return (pure / stone * 100) if stone else 0.0
+
+
 def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
-    """按月聚合，**只出确定准确的部分**。
+    """按月统计五星（全历史），窗口取最近一年。
 
-    能确定的范围（实测）：
-      * 每月五星：``userSvtCollection.createdAt``，覆盖全部历史（含已卖掉的）
-      * 每月抽数：``userGachaDrawHistory.createdAt``，游戏只保留约 60 天，
-        所以只有最近 1~2 个月准；更早的月份不给抽数，也不去猜
-
-    返回 {} 表示完全没数据。
+    只出确定准确的数据：五星获得时间来自 ``userSvtCollection.createdAt``，
+    覆盖全部历史且含已卖掉的；抽数游戏只保留约 60 天，所以不画、不猜。
     """
     model = model or {}
-    meta = meta or {}
 
-    # ---- 五星（全历史）----
     fives_by: dict[str, int] = {}
     mf = model.get("monthly_five") or {}
     if mf:
@@ -62,60 +73,23 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
             if mo:
                 fives_by[mo] = fives_by.get(mo, 0) + int(g.get("count") or 1)
 
-    # ---- 抽数（只有逐抽记录覆盖的月份）----
-    draws_by: dict[str, int] = {}
-    hist = ((meta.get("sync") or {}).get("hist") or {})
-    for rows in hist.values():
-        for r in rows or []:
-            try:
-                ts = int(r[2])
-            except (IndexError, TypeError, ValueError):
-                continue
-            mo = _month_of(ts)
-            if mo:
-                draws_by[mo] = draws_by.get(mo, 0) + 1
-
-    if not fives_by and not draws_by:
+    if not fives_by:
         return {}
 
-    # 时间轴：五星全历史（最多 24 个月），抽数只在覆盖范围内出现
-    all_months = sorted(set(fives_by) | set(draws_by))
-    axis = all_months[-24:] if len(all_months) > 24 else all_months
-    # 补齐中间空月
-    if axis:
-        filled, y, m = [], int(axis[0][:4]), int(axis[0][5:])
-        end = (int(axis[-1][:4]), int(axis[-1][5:]))
-        while (y, m) <= end:
-            filled.append(f"{y:04d}-{m:02d}")
-            m += 1
-            if m == 13:
-                y, m = y + 1, 1
-        axis = filled[-24:]
-
-    rows = []
-    for mo in axis:
-        d = draws_by.get(mo)
-        f = fives_by.get(mo, 0)
-        rows.append({
-            "month": mo, "five": f,
-            "draws": d,                      # None = 这个月没有逐抽记录，不给数字
-            "rate": (f / d * 100) if d else None,
-        })
-
-    draw_months = [r["month"] for r in rows if r["draws"] is not None]
-    five_months = [r["month"] for r in rows if r["five"]]
+    axis = _recent_months(months)
+    rows = [{"month": mo, "five": fives_by.get(mo, 0)} for mo in axis]
+    top = max(rows, key=lambda r: r["five"]) if rows else {"month": "", "five": 0}
     return {
         "rows": rows,
-        "total_five": sum(r["five"] for r in rows),
-        "draw_total_known": sum(r["draws"] or 0 for r in rows),
-        "five_span": (f"{rows[0]['month']} ~ {rows[-1]['month']}" if rows else ""),
-        "draw_span": (f"{draw_months[0]} ~ {draw_months[-1]}" if draw_months else ""),
+        "span": f"{rows[0]['month']} ~ {rows[-1]['month']}",
+        "window_total": sum(r["five"] for r in rows),
         "max_five": max([r["five"] for r in rows] + [1]),
-        "max_draws": max([r["draws"] or 0 for r in rows] + [1]),
-        "draws_known": bool(draw_months),
-        "five_known": bool(five_months),
+        "best_month": top["month"],
+        "best_five": top["five"],
+        "active_months": len([r for r in rows if r["five"]]),
         "cumulative": {
-            "draws": int(model.get("draws") or 0),
             "five": int(model.get("coll_five") or model.get("five") or 0),
+            "draws": int(model.get("draws") or 0),
+            "rate": _rate(model),
         },
     }
