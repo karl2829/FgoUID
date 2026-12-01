@@ -556,7 +556,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
     ycount = Counter()
     for c in yg:
         ycount[c["src"]] += int(c.get("count") or 1)
-    draws_n = ycount["up"] + ycount["off"] + ycount["bag"] + ycount["unknown"]
+    # 命中率只统计石抽池：福袋是独立出率机制（必定出五星、池内角色多），混进来会失真
+    draws_n = ycount["up"] + ycount["off"]
     year_stat = {
         "total": sum(int(c.get("count") or 1) for c in yg),
         "up": ycount["up"], "off": ycount["off"], "bag": ycount["bag"],
