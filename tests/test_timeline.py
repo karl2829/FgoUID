@@ -57,5 +57,5 @@ def test_html_renders_without_missing_keys():
     m = timeline.build({"monthly_five": {"2026-10": 2}, "coll_five": 480,
                         "draws": 39275, "rate": 1.1563})
     html = timeline_card.timeline_html(m)
-    assert "近一年每月获得五星" in html
+    assert "每月获得五星" in html and "不是图鉴编号" in html
     assert "{{" not in html
