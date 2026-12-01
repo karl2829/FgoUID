@@ -1674,7 +1674,7 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
     else:
         # 首次：只拉近 12 个月还开过的卡池（窗口外的池不可能有窗口内的抽取，无损）
         fresh, usk = await fgo_login_core.fetch_histories(
-            sess, rep, usk, since=int(time.time()) - 365 * 86400, progress=progress)
+            sess, rep, usk, since=int(time.time()) - 70 * 86400, progress=progress)
 
     merged: dict[str, list[dict]] = {}
     for pid, rows in known_hist.items():
