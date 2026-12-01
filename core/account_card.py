@@ -460,19 +460,20 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
     if mode != "all":
         year_start = datetime(year - 1, 12, 31).timestamp()
         year_end = datetime(year, 12, 31).timestamp()
-    # 今年获得的五星：按 userSvt 逐只统计（每抽到一只就一条），老从者今年重新抽到也算
+    # 今年获得的五星：用「图鉴累计次数」(totalGetNum)
+    # userSvt 只保留当前持有的这一只（重复的都合进宝具等级了），
+    # 所以「今年抽到几只」必须用 collection 的累计次数，否则 5 宝只能算成 1 只
     yg = []
-    for r in rep.get("userSvt") or []:
+    for r in five:
         try:
-            sid = int(r.get("svtId") or 0)
             ts = int(r.get("createdAt") or 0)
         except (TypeError, ValueError):
-            continue
+            ts = 0
         if not ts or not (year_start <= ts < year_end):
             continue
+        sid = int(r["svtId"])
         s_meta = svt.get(sid, {})
-        if int(s_meta.get("rarity") or 0) != 5:
-            continue
+        got_n = max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0), 1)
         gid, src = 0, "self"
         if not is_non_gacha(ts):
             gid = match_pool(sid, ts) or attribute_pool(sid, ts)
@@ -487,7 +488,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         yg.append({
             "svt_id": sid, "name": s_meta.get("name", ""), "cno": cno.get(sid, 0),
             "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "ts": ts,
-            "pool_id": gid, "src": src, "count": 1,
+            "pool_id": gid, "src": src, "count": got_n,
             "owned": sid in owned_ids,
             "face": f"face_{sid}.png", "face_url": FACE.format(sid),
         })
@@ -552,10 +553,12 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
     year_pools.sort(key=lambda e: -e["ts"])
 
     # 2026 汇总：总数 / 各类来源 / UP 命中率
-    ycount = Counter(c["src"] for c in yg)
+    ycount = Counter()
+    for c in yg:
+        ycount[c["src"]] += int(c.get("count") or 1)
     draws_n = ycount["up"] + ycount["off"] + ycount["bag"] + ycount["unknown"]
     year_stat = {
-        "total": len(yg),
+        "total": sum(int(c.get("count") or 1) for c in yg),
         "up": ycount["up"], "off": ycount["off"], "bag": ycount["bag"],
         "self": ycount["self"], "unknown": ycount["unknown"],
         "rate": (ycount["up"] / draws_n * 100) if draws_n else 0.0,
