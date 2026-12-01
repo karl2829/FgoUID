@@ -213,7 +213,7 @@ def _section_html(sec: dict, idx: int = 0) -> str:
         return head + _grid_html(sec["items"], cols=sec.get("cols", 3))
     if kind == "rows":
         rows = "".join(
-            f'<div class="row"><div class="k">{r["k"]}</div>'
+            f'<div class="row"><div class="k"><i>›</i>{r["k"]}</div>'
             f'<div class="d">{r["d"]}</div>'
             + (f'<div class="e">例　<b>{r["e"]}</b></div>' if r.get("e") else "")
             + "</div>"
