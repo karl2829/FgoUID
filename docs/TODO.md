@@ -67,6 +67,15 @@
 | 5 | README / AI 安装说明 | ✅ 已完成：公开 README + `docs/AI-INSTALL.md` + 插件商店登记条目 |
 | 6 | API 限流核实 | 已查：Atlas 的 openapi 文档 + GitHub README **都没有限流/封禁条款**，只建议「优先用 static export」。我们用的正是 `/export/*` 且走 CDN。为稳妥起见并发已降到 prewarm 2 路 / 图片 3-4 路 |
 
+## 待办（2026-12-01 · 第四批）
+
+| # | 项 | 现状 |
+|---|---|---|
+| 1 | 数据同步自动化 | ✅ `tools/sync_all.py`：12 步串行 + `--check` 只读报告条数 |
+| 2 | 渲染层测试 | ✅ `tests/test_templates.py`：模板占位符必须被代码填充、渲染函数冒烟 |
+| 3 | pyflakes 清理 | ✅ 77 → 20 条（剩下的都是无害的局部变量未使用）；`tools/test.sh` 卡 undefined name |
+| 4 | `fgo诊断` 自检 | ✅ 数据版本 / 素材缓存 / 渲染可用 / 账号会话状态 |
+
 ## 待办（按优先级）
 
 ### P1 数据准确性
