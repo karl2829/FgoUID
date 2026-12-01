@@ -27,6 +27,8 @@ from .core.play import format_stats, stats
 from .core.settings import (
     all_of,
     format_settings,
+    hist_on,
+    set_hist,
     image_on,
     parse_bool,
     parse_quality,
@@ -769,6 +771,7 @@ SETTING_ITEMS = {
     "技能": "skill", "skill": "skill",
     "限频": "rate", "频率": "rate", "rate": "rate",
     "公告": "notice", "notice": "notice",
+    "抽卡记录": "hist", "记录": "hist", "hist": "hist",
 }
 
 
@@ -798,7 +801,7 @@ async def _settings_dispatch(bot: Bot, ev: Event, arg: str):
     item, _, val = arg.partition(" ")
     key = SETTING_ITEMS.get(item.strip().lower())
     if not key:
-        items = "出图 / 语言 / 画质 / 技能 / 限频 / 公告"
+        items = "出图 / 语言 / 画质 / 技能 / 限频 / 公告 / 抽卡记录"
         return await bot.send(f"用法：fgo设置 <项> <值>\n可选：{items}\n"
                               f"例：[b]fgo设置 画质 高清[/b]　[b]fgo设置 出图 关[/b]")
     ev2 = copy.copy(ev)
@@ -806,8 +809,27 @@ async def _settings_dispatch(bot: Bot, ev: Event, arg: str):
     handler = {
         "image": fgo_set_image, "lang": fgo_set_lang, "quality": fgo_set_quality,
         "skill": fgo_set_skill, "rate": fgo_set_rate, "notice": fgo_set_notice,
+        "hist": fgo_set_hist,
     }[key]
     return await handler(bot, ev2)
+
+
+@sv.on_command("fgo设置抽卡记录", block=True)
+async def fgo_set_hist(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
+    arg = (ev.text or "").strip()
+    val = parse_bool(arg)
+    if val is None:
+        return await bot.send("用法：fgo设置抽卡记录 开 / 关\n"
+                              "开会把每次登录拉到的 60 天逐抽记录永久累积，"
+                              "用于 2026 记录、抽卡时间轴等；关掉后不同步也不再整理（默认开）")
+    set_hist(val)
+    if val:
+        return await bot.send("抽卡记录保留：已开启 ✅ 下次登录开始累积；"
+                              "后台整理任务会在下次重启后启动")
+    return await bot.send("抽卡记录保留：已关闭 ✅ 之后同步不再拉逐抽记录，"
+                          "已完成累积的历史数据保留不动；后台整理任务下次重启后不再启动")
 
 
 @sv.on_command("fgo设置出图", block=True)
@@ -1249,7 +1271,10 @@ try:
     async def _fgouid_core_start() -> None:
         asyncio.create_task(_startup_prewarm())
         asyncio.create_task(_notice_loop())
-        asyncio.create_task(_hist_tidy_loop())
+        if hist_on():
+            asyncio.create_task(_hist_tidy_loop())
+        else:
+            logger.info("[FGOUID] 抽卡记录保留已关闭，不启动后台整理任务")
 except Exception as e:  # 老版本 core 没有这个钩子就跳过
     logger.debug(f"[FGOUID] on_core_start 不可用：{e}")
 
@@ -1744,6 +1769,8 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
     known_hist = sync_old.get("hist") or {}
 
     fresh: dict[str, list[dict]] = {}
+    if not hist_on():
+        known_hist = {}                     # 关掉保留：不同步、不写历史
     if known_hist:
         todo = fgo_login_core.changed_pools(rep, known_nums, known_hist)
         if todo:
