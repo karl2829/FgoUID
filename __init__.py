@@ -24,7 +24,7 @@ from .core.gacha_card import get_gacha_png, prewarm_banners
 from .core.fun import format_waifu, today_waifu
 from .core.help_card import get_help_png
 from .core.mystic_card import get_mystic_png
-from .core.play import draw, format_draw, format_stats, stats
+from .core.play import format_stats, stats
 from .core.settings import (
     all_of,
     format_settings,
@@ -109,7 +109,7 @@ HELP_TEXT = (
     "fgo登录 → fgo确认 ／ fgo刷新 ／ fgo导入 ／ fgo登出\n"
     "fgo档案 ／ fgo抽卡记录 ／ fgo周常 ／ fgo硬币\n"
     "— 趣味 / 设置 —\n"
-    "fgo今日老婆 ／ fgo每日一抽 ／ fgo图鉴\n"
+    "fgo今日老婆 ／ fgo今日老公 ／ fgo图鉴\n"
     "fgo设置 ／ fgo设置公告 开|关 ／ fgo下载资源\n"
     "— 其他 —\n"
     "fgo测试 ／ fgo帮助"
@@ -758,30 +758,6 @@ async def _waifu_impl(bot: Bot, ev: Event, kind: str = "wife"):
         return await bot.send([MessageSegment.text(cap + "\n"),
                                *[MessageSegment.image(p) for p in pngs]])
     await bot.send(format_waifu(pick))
-
-
-@sv.on_fullmatch(("fgo每日一抽", "每日一抽", "fgo一抽"), block=True)
-async def fgo_daily_draw(bot: Bot, ev: Event):
-    if _rate_limited(bot, ev):
-        return
-    try:
-        res = draw(ev.user_id)
-    except Exception as e:
-        logger.warning(f"[FGOUID] 每日一抽读写失败：{e}")
-        return await bot.send("抽卡记录暂时读写不了，稍后再试")
-    if res is None:
-        return await bot.send("数据还没同步好，稍后再试")
-    await bot.send(format_draw(res))
-    if not image_on(ev):
-        return
-    try:
-        pngs = await render_cards(res["servant_id"], lang=lang_of(ev), quality=quality_of(ev),
-                                  skill=skill_of(ev))
-    except Exception as e:
-        logger.warning(f"[FGOUID] 每日一抽卡图渲染失败，只发文字：{e}")
-        pngs = []
-    if pngs:
-        await bot.send([MessageSegment.image(p) for p in pngs])
 
 
 @sv.on_fullmatch("fgo设置", block=True)
@@ -1704,10 +1680,12 @@ async def fgo_refresh(bot: Bot, ev: Event):
         return await bot.send("登录会话已失效（约 1 小时），需要重新 fgo登录 一次。")
     lock = _sync_lock()
     if lock.locked():
-        return await bot.send("另一个账号正在同步，稍后再试。")
+        return await bot.send(
+            "另一个账号正在同步，稍后再试。\n"
+            "（同步是单线程排队的：一次只跑一个账号，不并发，所以会慢一些）")
     await lock.acquire()
     try:
-        await bot.send("开始增量同步…")
+        await bot.send("开始增量同步…（串行执行，一次只跑一个账号）")
         sess = info["sess"]
         rep, model, meta, latest_usk = await _sync_account(sess, None, info.get("usk"))
         userprofile.save(uid, model, meta)
@@ -1893,9 +1871,11 @@ async def fgo_login_confirm(bot: Bot, ev: Event):
         if queued:
             pos = _SYNC_QUEUE + 1
             await bot.send(f"登录成功。当前有账号正在同步，你排第 {pos} 位，"
-                           f"预计等待 {pos * 6} 分钟左右，轮到你我会直接发卡片")
+                           f"预计等待 {pos * 6} 分钟左右，轮到你我会直接发卡片\n"
+                           "（同步是单线程排队的，不并发——慢但稳）")
         else:
-            await bot.send("登录成功，开始同步抽卡数据（首次约 3~8 分钟，之后只补新卡池，几十秒）")
+            await bot.send("登录成功，开始同步抽卡数据（首次约 3~8 分钟，之后只补新卡池，几十秒）\n"
+                           "单线程串行跑，期间别的账号要排队")
         _SYNC_QUEUE += 1
         await lock.acquire()
         _SYNC_QUEUE = max(_SYNC_QUEUE - 1, 0)
@@ -2208,6 +2188,43 @@ async def fgo_summon_record(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
     await _send_summon_card(bot, ev, mode="year")
+
+
+@sv.on_fullmatch(("fgo抽卡时间轴", "fgo时间轴", "fgo抽卡曲线"), block=True)
+async def fgo_timeline(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
+    from .core import profile_store, userprofile
+
+    uid = profile_store.uid_of(ev.user_id)
+    if not uid:
+        return await bot.send("还没有你的账号数据。\n用 fgo导入 上传抓包数据，或 fgo登录 扫码授权。")
+    model = reconcile(userprofile_load(uid, "year"))
+    if not model:
+        return await bot.send("账号数据读取失败，请重新 fgo登录。")
+    meta = userprofile.load_meta(uid) or {}
+    if image_on(ev):
+        try:
+            from .core.timeline_card import get_timeline_png
+
+            png = await asyncio.wait_for(
+                get_timeline_png(model, meta, quality_of(ev)), timeout=45)
+            if png:
+                return await bot.send(MessageSegment.image(png))
+        except Exception as e:
+            logger.warning(f"[FGOUID] 时间轴渲染失败，降级文字：{e}")
+    from .core.timeline import build as _tl
+
+    data = _tl(model, meta)
+    if not data:
+        return await bot.send("还没有可用的抽卡数据，先 fgo刷新 一次")
+    lines = [f"抽卡时间轴（{data['span']}）",
+             f"总抽 {data['total_draws']:,} · 五星 {data['total_five']} · "
+             f"出货率 {data['rate']:.2f}%"]
+    for r in data["rows"][-6:]:
+        if r["draws"] or r["five"]:
+            lines.append(f"· {r['month']}　{r['draws']:,} 抽　{r['five']} 五星")
+    await bot.send("\n".join(lines))
 
 
 @sv.on_fullmatch(("fgo全部抽卡记录", "fgo全部召唤记录",
