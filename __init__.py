@@ -828,8 +828,8 @@ async def fgo_set_hist(bot: Bot, ev: Event):
     if val:
         return await bot.send("抽卡记录保留：已开启 ✅ 下次登录开始累积；"
                               "后台整理任务会在下次重启后启动")
-    return await bot.send("抽卡记录保留：已关闭 ✅ 仍会拉逐抽记录用于「近期卡池」展示，"
-                          "但不写回档案、也不起后台整理任务；已累积的历史数据保留不动")
+    return await bot.send("抽卡记录保留：已关闭 ✅ 按老规则照常拉取和存盘，"
+                          "但不做断档重置、也不起后台整理任务（数据会一直累积不清理）")
 
 
 @sv.on_command("fgo设置出图", block=True)
@@ -1789,7 +1789,8 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
         if hist_info["action"] == "reset":
             logger.info(f"[FGOUID] 抽卡记录断档 {hist_info['gap_days']} 天，旧记录已作废，重新累积")
     else:
-        # 只读模式：本次拉到的记录只用于渲染，不写回档案
+        # 关掉保留：退回加开关之前的老规则——照常拉、照常合并存盘，
+        # 只是不做断档判断、不起后台整理任务
         merged = dict(old_full)
         merged.update(fresh)
         hist_info = {"action": "keep", "start": 0, "end": 0,
@@ -1803,8 +1804,7 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
     meta["sync"] = {
         "at": int(time.time()),
         "nums": nums,
-        "hist": ({pid: fgo_login_core.compact(rows) for pid, rows in merged.items()}
-                 if keep_hist else known_hist),
+        "hist": {pid: fgo_login_core.compact(rows) for pid, rows in merged.items()},
         # 只读模式不覆盖已存的区间统计
         "hist_range": ({"start": hist_info["start"], "end": hist_info["end"],
                         "pools": hist_info["pools"], "rows": hist_info["rows"],
@@ -1814,7 +1814,7 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
     }
     logger.info(f"[FGOUID] 同步完成：卡池 {len(merged)}，本次拉取 {len(fresh)}，"
                 f"记录 {hist_info['rows']} 条"
-                + (f"（{hist_info['action']}）" if keep_hist else "（只读，未落盘）"))
+                + (f"（{hist_info['action']}，断档自动重置）" if keep_hist else "（未启用断档重置）"))
     return rep, model, meta, usk
 
 
