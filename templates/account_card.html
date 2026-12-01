@@ -102,21 +102,14 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 /* 2026 记录：按卡池分组的框 */
 .yps{display:flex;flex-wrap:wrap;gap:12px;margin:14px var(--pad-x) 0}
 .yp{display:flex;flex-direction:column;gap:6px}
-.ypbox{border-radius:12px;padding:10px 12px 11px;
+.ypbox{border-radius:12px;padding:6px;display:flex;gap:5px;
   background:linear-gradient(180deg,rgba(201,162,39,.10),rgba(201,162,39,.03));
   box-shadow:inset 0 0 0 1px rgba(201,162,39,.42), inset 0 1px 0 rgba(255,255,255,.07)}
-.yphead{display:flex;align-items:center;gap:7px;margin-bottom:8px;max-width:250px}
-.ypname{font-size:12px;color:#DCE5F2;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.ytag{flex:0 0 auto;font-size:10px;line-height:1.5;padding:0 5px;border-radius:4px;
-  color:#1d2330;background:linear-gradient(180deg,#F0DEA6,#C9A227)}
-.ytag.c{background:linear-gradient(180deg,#C8D6E8,#8FA6C2)}
-.ytag.f{background:linear-gradient(180deg,#E8C8A8,#C28F5F)}
-.ypcards{display:flex;flex-wrap:wrap;gap:5px}
-.ycell{position:relative;width:44px;height:44px;border-radius:8px;overflow:hidden;
-  box-shadow:0 0 0 1px rgba(201,162,39,.28)}
-.ycell img{display:block;width:44px;height:44px}
-.ycell .cnt{position:absolute;right:0;top:0;font-size:10px;line-height:1.45;padding:0 4px;
-  border-radius:0 0 0 6px;color:#13233B;background:linear-gradient(180deg,#F8EDCB,#C9A227)}
+.ycell{position:relative;width:64px;height:64px;border-radius:8px;overflow:hidden;
+  background:var(--slot);box-shadow:0 0 0 1px rgba(201,162,39,.3)}
+.ycell img{display:block;width:64px;height:64px}
+.ycell .cnt{position:absolute;right:2px;top:2px;font-size:11px;line-height:1.5;padding:0 4px;
+  border-radius:4px;color:#13233B;background:linear-gradient(180deg,#F8EDCB,#C9A227)}
 .ycell .gone{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:9px;
   color:#FFD9D9;background:rgba(120,20,20,.72)}
 .ypdraw{text-align:center;font-size:13px;color:var(--num)}

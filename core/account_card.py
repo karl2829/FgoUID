@@ -391,9 +391,9 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         if gid and not name:
             name = f"早期卡池 #{gid}"
         if not gid:
-            name = "来源未知"
+            name = "常驻 / 其他"
         gtype_name = ginfo.get("gacha_type") or ""
-        is_normal = (not ups and ("剧情" in name or "常驻" in name)) or "剧情" in name
+        is_normal = (not gid) or ("剧情" in name or "常驻" in name)
         kind = "福袋" if gtype_name == "chargeStone" else ("常驻" if is_normal else "限定")
         key = frozenset(ups) if ups else frozenset({f"#{gid or 'x'}"})
         ent = groups.get(key)
@@ -1135,11 +1135,8 @@ def card_html(model: dict) -> str:
                 f'{cnt}{gone}</div>')
 
     def _ypool(e: dict) -> str:
-        ico = {"福袋": "f", "常驻": "c"}.get(e["kind"], "")
         return (f'<div class="yp"><div class="ypbox">'
-                f'<div class="yphead"><span class="ytag {ico}">{e["kind"]}</span>'
-                f'<span class="ypname">{esc(e["name"][:20])}</span></div>'
-                f'<div class="ypcards">' + "".join(_ycell(g) for g in e["cards"]) + '</div>'
+                + "".join(_ycell(g) for g in e["cards"]) +
                 f'</div><div class="ypdraw">{e["draws"]:,}<s>抽</s></div></div>')
 
     year_pools = "".join(_ypool(e) for e in (model.get("year_pools") or []))
