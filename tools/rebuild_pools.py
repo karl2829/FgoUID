@@ -282,6 +282,11 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict,
                 _src = "hist" if _hist_lo and ts >= _hist_lo else (
                     "coll" if _first_same else "svt")
                 g["from"] = _src
+            if _src == "hist":
+                # 逐抽记录补进来的：数量 = 今年的逐抽记录条数，别沿用被污染的值
+                g["count"] = max(len(recs.get(sid) or []), 1)
+            elif _src == "svt":
+                g["count"] = 1
             if _src == "coll":
                 cnt = int((_g_row or {}).get("count") or g.get("count") or 1)
                 g["count"] = cnt
