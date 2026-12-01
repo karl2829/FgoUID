@@ -269,9 +269,12 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict,
             ent["draws"] += int(nums.get(gid) or 0)
         slot = next((c for c in ent["cards"] if c["svt_id"] == sid), None)
         if slot is None:
-            cnt = next((int(x.get("count") or 1) for x in (model.get("grid") or [])
-                        if int(x.get("svt_id") or 0) == sid), int(g.get("count") or 1))
-            g["count"] = cnt            # 写回 grid_year，别只改副本
+            if str(g.get("from") or "coll") == "coll":
+                # 只有「首次获得在今年」的条目才用图鉴累计次数；
+                # userSvt / 逐抽记录补进来的，累计次数是历年总数，不能用
+                cnt = next((int(x.get("count") or 1) for x in (model.get("grid") or [])
+                            if int(x.get("svt_id") or 0) == sid), int(g.get("count") or 1))
+                g["count"] = cnt
             ent["cards"].append(g)
         else:
             slot["ts"] = max(int(slot.get("ts") or 0), ts)
@@ -279,6 +282,31 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict,
     rank = {"up": 0, "bag": 1, "off": 2, "unknown": 3, "self": 4}
     for e in out:
         e["cards"].sort(key=lambda c: (rank.get(c.get("src"), 9), -int(c.get("cno") or 0)))
+    # 人工修正
+    try:
+        _fix = Path(__file__).resolve().parent.parent / "overrides" / "year_record.json"
+        if _fix.is_file():
+            _ov = json.loads(_fix.read_text(encoding="utf-8"))
+            for _k, _v in _ov.items():
+                if not str(_k).isdigit() or not isinstance(_v, dict):
+                    continue
+                _sid = int(_k)
+                for _e in out:
+                    _c = next((x for x in _e["cards"] if int(x["svt_id"]) == _sid), None)
+                    if _c is None:
+                        continue
+                    for _f in ("count", "src"):
+                        if _f in _v:
+                            _c[_f] = _v[_f]
+                    if _v.get("ts"):
+                        try:
+                            _c["ts"] = int(time.mktime(time.strptime(_v["ts"], "%Y-%m-%d %H:%M:%S")))
+                            _c["got"] = time.strftime("%m-%d", time.localtime(_c["ts"]))
+                        except ValueError:
+                            pass
+    except Exception:
+        pass
+
     for e in out:
         e["ts"] = max((int(c.get("ts") or 0) for c in e["cards"]), default=0)
     out.sort(key=lambda e: -e["ts"])          # 按获得时间倒序

@@ -499,7 +499,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         yg.append({
             "svt_id": sid, "name": s_meta.get("name", ""), "cno": cno.get(sid, 0),
             "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "ts": ts,
-            "pool_id": gid, "src": src, "count": got_n,
+            "pool_id": gid, "src": src, "count": got_n, "from": "coll",
             "owned": sid in owned_ids,
             "face": f"face_{sid}.png", "face_url": FACE.format(sid),
         })
@@ -534,7 +534,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         yg.append({
             "svt_id": sid, "name": s_meta.get("name", ""), "cno": cno.get(sid, 0),
             "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "ts": ts,
-            "pool_id": gid, "src": src, "count": 1,
+            "pool_id": gid, "src": src, "count": 1, "from": "svt",
             "owned": sid in owned_ids,
             "face": f"face_{sid}.png", "face_url": FACE.format(sid),
         })
@@ -569,7 +569,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         yg.append({
             "svt_id": sid, "name": s_meta.get("name", ""), "cno": cno.get(sid, 0),
             "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "ts": ts,
-            "pool_id": gid, "src": src, "count": len(recs),
+            "pool_id": gid, "src": src, "count": len(recs), "from": "hist",
             "owned": sid in owned_ids,
             "face": f"face_{sid}.png", "face_url": FACE.format(sid),
         })
