@@ -1699,7 +1699,7 @@ async def fgo_refresh(bot: Bot, ev: Event):
 # ---------- 个人数据：扫码登录 ----------
 _LOGIN_LOCK: dict[str, float] = {}
 _LOGIN_TASKS: set[str] = set()
-# 全局同步闸门：同一时刻只允许一个账号在同步（616 个卡池的请求 + 内存）
+# 全局同步闸门：同一时刻只允许一个账号在同步（要占内存 + 几百次请求）
 _SYNC_LOCK: asyncio.Lock | None = None
 _SYNC_QUEUE = 0
 QR_PENDING_LIMIT = 3          # 同时等待扫码的人数上限
@@ -1859,9 +1859,9 @@ async def fgo_login_confirm(bot: Bot, ev: Event):
         if queued:
             pos = _SYNC_QUEUE + 1
             await bot.send(f"登录成功。当前有账号正在同步，你排第 {pos} 位，"
-                           f"预计等待 {pos * 6} 分钟左右，轮到你我会直接发卡片")
+                           f"预计等待 {pos * 2} 分钟左右，轮到你我会直接发卡片")
         else:
-            await bot.send("登录成功，开始同步抽卡数据（首次约 3~8 分钟，之后只补新卡池，几十秒）")
+            await bot.send("登录成功，开始同步抽卡数据（首次约 1~2 分钟，之后只补新卡池，几十秒）")
         _SYNC_QUEUE += 1
         await lock.acquire()
         _SYNC_QUEUE = max(_SYNC_QUEUE - 1, 0)
