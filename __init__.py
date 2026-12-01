@@ -828,8 +828,8 @@ async def fgo_set_hist(bot: Bot, ev: Event):
     if val:
         return await bot.send("抽卡记录保留：已开启 ✅ 下次登录开始累积；"
                               "后台整理任务会在下次重启后启动")
-    return await bot.send("抽卡记录保留：已关闭 ✅ 之后同步不再拉逐抽记录，"
-                          "已完成累积的历史数据保留不动；后台整理任务下次重启后不再启动")
+    return await bot.send("抽卡记录保留：已关闭 ✅ 仍会拉逐抽记录用于「近期卡池」展示，"
+                          "但不写回档案、也不起后台整理任务；已累积的历史数据保留不动")
 
 
 @sv.on_command("fgo设置出图", block=True)
@@ -1769,8 +1769,7 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
     known_hist = sync_old.get("hist") or {}
 
     fresh: dict[str, list[dict]] = {}
-    if not hist_on():
-        known_hist = {}                     # 关掉保留：不同步、不写历史
+    keep_hist = hist_on()                   # 关掉只是不落盘，照样拉来渲染「近期卡池」
     if known_hist:
         todo = fgo_login_core.changed_pools(rep, known_nums, known_hist)
         if todo:
@@ -1785,9 +1784,17 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
     from .core import hist_store
 
     old_full = {pid: fgo_login_core.expand(rows) for pid, rows in known_hist.items()}
-    merged, hist_info = hist_store.merge_hist(old_full, fresh)
-    if hist_info["action"] == "reset":
-        logger.info(f"[FGOUID] 抽卡记录断档 {hist_info['gap_days']} 天，旧记录已作废，重新累积")
+    if keep_hist:
+        merged, hist_info = hist_store.merge_hist(old_full, fresh)
+        if hist_info["action"] == "reset":
+            logger.info(f"[FGOUID] 抽卡记录断档 {hist_info['gap_days']} 天，旧记录已作废，重新累积")
+    else:
+        # 只读模式：本次拉到的记录只用于渲染，不写回档案
+        merged = dict(old_full)
+        merged.update(fresh)
+        hist_info = {"action": "keep", "start": 0, "end": 0,
+                     "pools": len(merged), "rows": sum(len(v) for v in merged.values()),
+                     "gap_days": 0}
 
     model = card_model(rep, merged, "year", snapshots=(old.get("snapshots") or {}))
     nums = {str(int(r["gachaId"])): int(r.get("num") or 0)
@@ -1796,14 +1803,16 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
     meta["sync"] = {
         "at": int(time.time()),
         "nums": nums,
-        "hist": {pid: fgo_login_core.compact(rows) for pid, rows in merged.items()},
+        "hist": ({pid: fgo_login_core.compact(rows) for pid, rows in merged.items()}
+                 if keep_hist else known_hist),
         "hist_range": {"start": hist_info["start"], "end": hist_info["end"],
                        "pools": hist_info["pools"], "rows": hist_info["rows"],
                        "action": hist_info["action"], "gap_days": hist_info["gap_days"],
                        "at": int(time.time())},
     }
     logger.info(f"[FGOUID] 同步完成：卡池 {len(merged)}，本次拉取 {len(fresh)}，"
-                f"记录 {hist_info['rows']} 条（{hist_info['action']}）")
+                f"记录 {hist_info['rows']} 条"
+                + (f"（{hist_info['action']}）" if keep_hist else "（只读，未落盘）"))
     return rep, model, meta, usk
 
 
