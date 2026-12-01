@@ -67,3 +67,20 @@ def test_friend_point_detected():
 
     assert is_friend_point(1)          # 友情点召唤
     assert not is_friend_point(500139) # 剧情召唤不是友情池
+
+
+def test_retention_cutoff_from_history():
+    """边界 = 历史里最早一条记录 - 1 天。"""
+    from core.login import retention_cutoff
+
+    hist = {"1": [[1, 0, 1000000], [1, 0, 500000]], "2": [[1, 0, 900000]]}
+    assert retention_cutoff(hist) == 500000 - 86400
+    assert retention_cutoff({}) == 0
+
+
+def test_stale_long_pool_rules():
+    from core.login import is_stale_long_pool
+
+    now = 1_800_000_000
+    assert is_stale_long_pool(101, now)          # 新手教程用
+    assert not is_stale_long_pool(500139, now)   # 剧情召唤（stone，不算福袋）

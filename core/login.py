@@ -13,11 +13,14 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import logging
 import time
 import urllib.parse
 import urllib.request
 import uuid
 from pathlib import Path
+
+logger = logging.getLogger("FGOUID")
 
 PKG = Path(__file__).resolve().parent.parent
 PROTO_PATH = PKG / "data" / "fgo_protocol.json"
@@ -221,6 +224,33 @@ def is_friend_point(gacha_id: int) -> bool:
         return False
 
 
+def is_stale_long_pool(gacha_id: int, since: int) -> bool:
+    """长期挂着但「早就不可能有新记录」的池：新手池、以及开在保留期很久之前的福袋。
+
+    这类池在游戏里 ended_at 是 2038 年（永不过期），但抽数是当年攒的，
+    拉它们只会拿到空记录，白费请求。
+    """
+    try:
+        from .db import _conn
+
+        con = _conn()
+        try:
+            row = con.execute(
+                "SELECT name, gacha_type, started_at FROM gacha_names WHERE id = ?",
+                (int(gacha_id),)).fetchone()
+        finally:
+            con.close()
+        if not row:
+            return False
+        name, gtype, started = str(row[0] or ""), str(row[1] or ""), int(row[2] or 0)
+        if "新手教程" in name:
+            return True
+        # 福袋是短期活动，开始时间早于保留边界半年以上就不可能是最近抽的
+        return gtype == "chargeStone" and started < since - 180 * 86400
+    except Exception:
+        return False
+
+
 def pools_in_window(gacha_ids: list[int], since: int) -> set[int]:
     """在这些卡池里，挑出「在 since 之后还开过」的那些。
 
@@ -249,6 +279,25 @@ def pools_in_window(gacha_ids: list[int], since: int) -> set[int]:
     return out
 
 
+def retention_cutoff(known_hist: dict | None, fallback_days: int = 70) -> int:
+    """从**已存的逐抽记录**里推算游戏的保留边界（最早一条记录的时间）。
+
+    游戏保留期是滚动窗口，具体多长会随版本变，所以不写死天数：
+    先看历史里最早的那条记录，再往前留 1 天余量。
+    没有任何历史时返回 0，表示「还没法判断」，由调用方先探一个池。
+    """
+    ts = []
+    for rows in (known_hist or {}).values():
+        for r in rows or []:
+            try:
+                ts.append(int(r[2]))
+            except (IndexError, TypeError, ValueError):
+                continue
+    if not ts:
+        return 0
+    return min(ts) - 86400
+
+
 async def fetch_histories(st: dict, rep: dict, usk: str,
                           only: set[int] | None = None,
                           delay: float = 0.45, limit: int = 0,
@@ -263,14 +312,32 @@ async def fetch_histories(st: dict, rep: dict, usk: str,
              for r in (rep.get("userGacha") or []) if int(r.get("num") or 0) > 0]
     pools = [p for p in pools if not is_friend_point(p[0])]
     pools.sort(key=lambda x: -x[1])
+    probe: dict[str, list[dict]] = {}
+    if not since and pools and only is None:
+        # 没有历史记录可用：先探一个池（抽数最多的），用它的最早记录当保留边界
+        pgid = pools[0][0]
+        try:
+            r, usk = await asyncio.to_thread(ac_action, st, "gachadrawhistory", usk,
+                                             {"gachaId": str(pgid)})
+            rows = ((r.get("cache") or {}).get("replaced") or {}).get("userGachadrawHistory") \
+                or ((r.get("cache") or {}).get("replaced") or {}).get("userGachaDrawHistory") or []
+            if rows:
+                probe[str(pgid)] = rows
+                earliest = min(int(x["createdAt"]) for x in rows if x.get("createdAt"))
+                since = earliest - 86400
+                logger.info(f"[FGOUID] 探针池 {pgid} 最早记录 {int(time.time()) - earliest} 秒前，"
+                            f"据此决定遍历范围")
+        except Exception:
+            pass
+        await asyncio.sleep(delay)
     if since:
         keep = pools_in_window([gid for gid, _n in pools], since)
-        pools = [p for p in pools if p[0] in keep]
+        pools = [p for p in pools if p[0] in keep and not is_stale_long_pool(p[0], since)]
     if limit:
         pools = pools[:limit]
     if only is not None:
         pools = [p for p in pools if p[0] in only]
-    histories: dict[str, list[dict]] = {}
+    histories: dict[str, list[dict]] = dict(probe)
     for i, (gid, _n) in enumerate(pools, 1):
         try:
             r, usk = await asyncio.to_thread(ac_action, st, "gachadrawhistory", usk,
