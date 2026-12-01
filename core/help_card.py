@@ -58,7 +58,7 @@ SECTION_TEAMS = {
 SECTION_ACCOUNT = {
     "title": "个人数据",
     "en": "A C C O U N T",
-    "color": "#7BD3A8",
+    "color": "#E3C36B",
     "kind": "grid",
     "cols": 2,
     "items": [
@@ -76,7 +76,7 @@ SECTION_ACCOUNT = {
 SECTION_FUN = {
     "title": "趣味",
     "en": "F U N",
-    "color": "#FF9EC1",
+    "color": "#7FB8E8",
     "kind": "grid",
     "cols": 3,
     "items": [
@@ -88,7 +88,7 @@ SECTION_FUN = {
 SECTION_SETTINGS = {
     "title": "设置",
     "en": "S E T T I N G S",
-    "color": "#A9B6CC",
+    "color": "#E3C36B",
     "kind": "grid",
     "cols": 2,
     "items": [
@@ -253,9 +253,14 @@ HERO_URL = "https://static.atlasacademy.io/CN/CharaGraph/800100/800100b@2.png"
 HERO_NAME = "help_hero.png"
 
 
-def hero_bytes() -> bytes | None:
-    """帮助卡顶部插画（官方立绘）；缓存到数据目录，失败返回 None（卡片退化为纯文字头部）。"""
-    path = cache_dir() / HERO_NAME
+HERO_W, HERO_H = 1080, 400        # 满宽横幅
+HERO_CACHE = "help_banner.png"
+HERO_ART = "help_hero.png"
+
+
+def _art_bytes() -> bytes | None:
+    """原始立绘（512×724），只在第一次下载。"""
+    path = cache_dir() / HERO_ART
     if path.is_file():
         return path.read_bytes()
     try:
@@ -270,6 +275,63 @@ def hero_bytes() -> bytes | None:
     except Exception:
         return None
     return None
+
+
+def hero_bytes() -> bytes | None:
+    """满宽横幅：右侧立绘 + 左侧与底部羽化，直接当背景图铺满卡片顶部。"""
+    cached = cache_dir() / HERO_CACHE
+    if cached.is_file():
+        return cached.read_bytes()
+    art = _art_bytes()
+    if not art:
+        return None
+    try:
+        import io
+
+        from PIL import Image
+
+        W, H = HERO_W, HERO_H
+        # 1) 底色：竖向渐变（和卡片背景同色系，羽化后看不出接缝）
+        base = Image.new("RGBA", (W, H))
+        px = base.load()
+        top, bot = (27, 42, 68), (12, 21, 36)
+        for y in range(H):
+            t = y / max(H - 1, 1)
+            px_row = tuple(int(top[i] + (bot[i] - top[i]) * t) for i in range(3)) + (255,)
+            for x in range(W):
+                px[x, y] = px_row
+
+        # 2) 立绘层：右对齐，等比放大到高度 560，再裁进画布
+        src = Image.open(io.BytesIO(art)).convert("RGBA")
+        h = 560
+        w = int(src.width * h / src.height)
+        art_img = src.resize((w, h), Image.LANCZOS)
+        layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        layer.alpha_composite(art_img, (W - w - 40, -70))
+
+        # 3) 左侧羽化：x < 380 全透明，380~660 渐显
+        mask = Image.new("L", (W, H), 255)
+        mpx = mask.load()
+        for x in range(W):
+            a = 0 if x < 520 else (255 if x > 880 else int(255 * (x - 520) / 360))
+            for y in range(H):
+                mpx[x, y] = a
+        # 底部羽化：最后 70px 渐隐
+        for y in range(H - 70, H):
+            k = (H - y) / 70
+            for x in range(W):
+                mpx[x, y] = int(mpx[x, y] * k)
+        layer.putalpha(Image.composite(layer.getchannel("A"), Image.new("L", (W, H), 0), mask))
+
+        # 4) 合成
+        base.alpha_composite(layer)
+        buf = io.BytesIO()
+        base.save(buf, format="PNG")
+        data = buf.getvalue()
+        cached.write_bytes(data)
+        return data
+    except Exception:
+        return None
 
 
 # ---------------------------------------------------------------- 缓存 + 渲染
@@ -302,7 +364,7 @@ async def get_help_png(quality: str = "hd") -> bytes | None:
     hero = hero_bytes()
     extra = None
     if hero:                     # 两种 key 都塞进去，渲染器按哪个匹配都能取到
-        extra = {HERO_NAME: hero, f"../assets/{HERO_NAME}": hero}
+        extra = {"help_banner.png": hero, "../assets/help_banner.png": hero}
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
                                   extra_images=extra)
     try:

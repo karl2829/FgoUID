@@ -15,11 +15,11 @@ def test_html_fills_everything():
     assert "指令帮助" in html
 
 
-def test_sections_have_distinct_colors():
+def test_sections_alternate_two_colors():
+    """金 / 蓝交替，不是五个颜色各不同。"""
     m = help_card.help_model()
     colors = [s.get("color") for s in m["sections"]]
-    assert all(colors), colors
-    assert len(set(colors)) == len(colors)      # 五区各不相同
+    assert colors == ["#E3C36B", "#7FB8E8", "#E3C36B", "#7FB8E8", "#E3C36B"]
 
 
 def test_section_color_reaches_html():
@@ -27,9 +27,11 @@ def test_section_color_reaches_html():
     assert 'style="--ac:' in html
 
 
-def test_hero_placeholder_present():
+def test_banner_is_full_width_and_has_text_overlay():
     html = help_card.help_html(help_card.help_model())
-    assert "help_hero.png" in html
+    assert "help_banner.png" in html
+    assert 'class="hero-bot"' in html          # 标题与统计压在图里
+    assert 'class="hero-stats"' in html
 
 
 def test_still_lists_key_commands():
