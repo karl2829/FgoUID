@@ -1595,7 +1595,14 @@ async def _hist_tidy_loop() -> None:
                 sync["hist_range"] = {k: info[k] for k in ("start", "end", "pools", "rows")}
                 sync["hist_range"]["at"] = int(time.time())
                 meta["sync"] = sync
-                userprofile.update_meta(uid, {"sync": sync})
+                snap_meta = {"snapshots": meta.get("snapshots") or {},
+                             "snapshots_at": meta.get("snapshots_at") or {}}
+                snaps = sorted(snap_meta["snapshots"])
+                if len(snaps) > 3:
+                    for old_year in snaps[:-3]:
+                        snap_meta["snapshots"].pop(old_year, None)
+                        snap_meta["snapshots_at"].pop(old_year, None)
+                userprofile.update_meta(uid, {"sync": sync, **snap_meta})
                 total += info["rows"]
                 logger.info(f"[FGOUID] 抽卡记录整理 {uid}：{hist_store.describe(info)}"
                             + (f"（清理 {info['dropped']} 条）" if info.get("dropped") else ""))
@@ -1722,23 +1729,10 @@ def _extra_meta(rep: dict, pools: int = 0) -> dict:
     # 五星累计次数快照：每年存一份当年最后一次同步的 totalGetNum，
     # 下一年就能用「当前 - 上一年快照」精确算出新增几只
     try:
-        import time as _t
+        if hist_on():                      # 关掉保留：不做快照
+            from .core import snapshot as _snap
 
-        snap = {}
-        for r in rep.get("userSvtCollection") or []:
-            try:
-                sid = int(r["svtId"])
-                got = max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0))
-            except (TypeError, ValueError, KeyError):
-                continue
-            if got > 0:
-                snap[str(sid)] = got
-        year = _t.strftime("%Y")
-        snaps = dict(meta.get("snapshots") or {})
-        snaps[year] = snap
-        for k in sorted(snaps)[:-3]:          # 只留最近 3 年
-            snaps.pop(k, None)
-        meta["snapshots"] = snaps
+            _snap.update(meta, _snap.build(rep))
     except Exception:
         pass
     try:
