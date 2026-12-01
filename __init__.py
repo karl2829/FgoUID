@@ -2174,6 +2174,22 @@ async def fgo_summon_record(bot: Bot, ev: Event):
     await _send_summon_card(bot, ev, mode="year")
 
 
+@sv.on_fullmatch(("fgo诊断", "fgo自检"), block=True)
+async def fgo_diag(bot: Bot, ev: Event):
+    """出问题先发这个：数据版本 / 素材 / 渲染 / 账号状态。"""
+    if _rate_limited(bot, ev):
+        return
+    from .core import diag, profile_store
+
+    uid = profile_store.uid_of(ev.user_id)
+    try:
+        text = diag.report(uid, _session_left(str(ev.user_id)))
+    except Exception as e:
+        logger.warning(f"[FGOUID] 自检失败：{e}")
+        return await bot.send("自检执行失败，把这条反馈给我：fgo问题 其他 自检失败")
+    await bot.send(text)
+
+
 @sv.on_fullmatch(("fgo抽卡时间轴", "fgo时间轴", "fgo抽卡曲线"), block=True)
 async def fgo_timeline(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
