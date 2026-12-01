@@ -1291,7 +1291,7 @@ def card_html(model: dict) -> str:
 
     def _ycell(g: dict) -> str:
         gone = '<span class="gone">已变还</span>' if not g.get("owned", True) else ""
-        cnt = f'<span class="cnt">×{g["count"]}</span>' if g["count"] > 1 else ""
+        cnt = f'<span class="cnt">×{g["count"]}</span>'          # 每只都标数量，×1 也显示
         return (f'<div class="ycell"><img src="../assets/{g["face"]}">'
                 f'{cnt}{gone}</div>')
 
