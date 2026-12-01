@@ -45,8 +45,8 @@ def _kpi(model: dict) -> str:
         ("总 抽 数", f'{model["total_draws"]:,}', ""),
         ("五 星", f'{model["total_five"]:,}', ""),
         ("出 货 率", f'{model["rate"]:.2f}<s>%</s>', ""),
-        ("月 均 抽 数", f'{model["total_draws"] // max(len([r for r in model["rows"] if r["draws"]]), 1):,}',
-         ""),
+        ("月 均 抽 数",
+         f'{model["total_draws"] // max(model.get("active_months") or 1, 1):,}', ""),
     ]
     return "".join(f'<div class="b"><div class="k">{k}</div><div class="v">{v}</div></div>'
                    for k, v, _ in items)

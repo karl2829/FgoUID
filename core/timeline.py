@@ -81,17 +81,9 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
     if not draws_by and not fives_by:
         return {}
 
+    # 固定看最近 12 个月（再往前柱子会挤成线，意义不大）
     axis = _recent_months(months)
-    # 数据比 12 个月还早时，往前扩
     earliest = min([m for m in draws_by] + [m for m in fives_by] + axis)
-    while axis and axis[0] > earliest:
-        y, m = int(axis[0][:4]), int(axis[0][5:])
-        m -= 1
-        if m == 0:
-            y, m = y - 1, 12
-        axis.insert(0, f"{y:04d}-{m:02d}")
-        if len(axis) > 30:          # 防止异常数据把图撑爆
-            break
 
     rows = []
     for mo in axis:
@@ -111,4 +103,5 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
         "max_draws": max([r["draws"] for r in rows] + [1]),
         "max_five": max([r["five"] for r in rows] + [1]),
         "span": f"{rows[0]['month']} ~ {rows[-1]['month']}",
+        "active_months": len([r for r in rows if r["draws"]]),
     }
