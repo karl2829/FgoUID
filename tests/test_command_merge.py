@@ -36,7 +36,9 @@ def test_old_single_setting_commands_still_registered():
 
 def test_blacklist_actions_merged():
     src = _src()
-    blk = src[src.index('@sv.on_command(("fgo拉黑"'):]
+    start = src.index('@sv.on_command(("fgo拉黑"')
+    blk = src[start:]
+    blk = blk[blk.index("\n", blk.index("async def fgo_block")):]   # 跳过装饰器本身
     blk = blk[:blk.index("@sv.on_command")]
     for act in ("解除", "解黑", "列表"):
         assert act in blk, f"拉黑缺动作 {act}"
