@@ -259,6 +259,13 @@ def recompute_draws(model: dict, meta: dict, gtype: dict) -> None:
     model["avg"] = stone / pure if pure else 0
     model["rate"] = (pure / stone * 100) if stone else 0.0
     model["ratio"] = model["rate"] / 1.0
+    try:                                   # 评级也要跟着重算，否则显示的还是旧结论
+        from core.account_card import _rating
+
+        tier, desc, color = _rating(model["ratio"])
+        model["tier"], model["tier_desc"], model["tier_color"] = tier, desc, color
+    except Exception:
+        pass
 
 
 def main(argv: list[str]) -> int:
