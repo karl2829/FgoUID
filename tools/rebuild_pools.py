@@ -122,7 +122,7 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict,
     _lo = _all_ts[0] if _all_ts else 0
     _hi = _all_ts[-1] if _all_ts else 0
 
-    def is_non_gacha(ts: int, radius: int = 1800) -> bool:
+    def is_non_gacha(ts: int, radius: int = 300) -> bool:
         if not _all_ts or not (_lo <= ts <= _hi):
             return False
         import bisect
@@ -132,7 +132,7 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict,
 
     def match(sid: int, ts: int) -> int:
         """先看逐抽记录（时间对得上），再看「当时开着 + 你抽过 + UP 里有它」。"""
-        best, gap = 0, 120
+        best, gap = 0, 5
         for rts, gid in recs.get(sid, []):
             d = abs(rts - ts)
             if d <= gap:
