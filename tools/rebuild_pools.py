@@ -96,8 +96,8 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict) -> list[
     sync = (meta or {}).get("sync") or {}
     hist = sync.get("hist") or {}
     nums = {int(k): int(v or 0) for k, v in (sync.get("nums") or {}).items()}
-    # 从者 → 卡池：取该从者最后一次出现在哪个池的出货记录里
-    sid_pool: dict[int, int] = {}
+    # 从者 → [(获得时间, 卡池)]；只有时间对得上才算「这个池出的」
+    recs: dict[int, list[tuple[int, int]]] = {}
     for gid, rows in hist.items():
         for r in rows or []:
             try:
@@ -107,8 +107,16 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict) -> list[
                 ts = int(r[2]) if len(r) > 2 else 0
             except (IndexError, TypeError, ValueError):
                 continue
-            if sid not in sid_pool or ts >= sid_pool[sid][0]:
-                sid_pool[sid] = (ts, int(gid))
+            if ts:
+                recs.setdefault(sid, []).append((ts, int(gid)))
+
+    def match(sid: int, ts: int) -> int:
+        best, gap = 0, 120
+        for rts, gid in recs.get(sid, []):
+            d = abs(rts - ts)
+            if d <= gap:
+                best, gap = gid, d
+        return best
 
     windows = _windows(gtype)
     groups: dict[frozenset, dict] = {}
@@ -123,8 +131,7 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict) -> list[
             except Exception:
                 ts = 0
         g["ts"] = ts                    # 写回，后续工具/渲染都用得上
-        gid = sid_pool.get(sid, (0, 0))[1] or infer_pool(
-            sid, ts, windows, {k: set(v) for k, v in _feat(gtype).items()}, nums)
+        gid = match(sid, ts)          # 只认精确匹配，不猜
         ginfo = gtype.get(gid) or {}
         ups = set()
         try:
@@ -132,16 +139,17 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict) -> list[
         except Exception:
             pass
         name = (ginfo.get("name") or "").replace("\n", " ").strip() or (
-            f"早期卡池 #{gid}" if gid else "常驻 / 其他")
+            f"早期卡池 #{gid}" if gid else "来源未确定")
         kind = "福袋" if ginfo.get("gacha_type") == "chargeStone" else (
             "常驻" if (not gid or "剧情" in name or "常驻" in name) else "限定")
         key = frozenset(ups) if ups else frozenset({f"#{gid or 'x'}"})
         ent = groups.get(key)
         if ent is None:
-            ent = groups[key] = {"name": name, "kind": kind, "draws": 0,
+            ent = groups[key] = {"name": name, "kind": kind, "draws": 0, "known": bool(gid),
                                  "up_cno": max([cno.get(x, 0) for x in ups] or [0]),
                                  "up_ids": sorted(ups), "cards": []}
-        ent["draws"] += int(nums.get(gid) or 0)
+        if gid:
+            ent["draws"] += int(nums.get(gid) or 0)
         ent["cards"].append(g)
     out = list(groups.values())
     for e in out:
