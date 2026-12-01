@@ -368,7 +368,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
     _hist_lo = _draw_ts[0] if _draw_ts else 0
     _hist_hi = _draw_ts[-1] if _draw_ts else 0
 
-    def is_non_gacha(ts: int, radius: int = 1800) -> bool:
+    def is_non_gacha(ts: int, radius: int = 300) -> bool:
         """这只五星不是抽出来的（自选/赠送）。
 
         判据：获得时间落在逐抽记录的覆盖区间内，但前后半小时一笔都没抽。
@@ -433,7 +433,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         """只有当逐抽记录里的时间与这只从者的获得时间对得上，才敢说它来自那个池。"""
         if not ts:
             return 0
-        best, best_gap = 0, 120          # 2 分钟内算同一次
+        best, best_gap = 0, 5            # 抽卡记录与获得时间精确到秒，差 5 秒内算同一次
         for rec_ts, gid in draw_records.get(sid, []):
             gap = abs(rec_ts - ts)
             if gap <= best_gap:
