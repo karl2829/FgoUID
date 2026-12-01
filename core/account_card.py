@@ -464,6 +464,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
     # userSvt 只保留当前持有的这一只（重复的都合进宝具等级了），
     # 所以「今年抽到几只」必须用 collection 的累计次数，否则 5 宝只能算成 1 只
     yg = []
+    seen_sid: set[int] = set()
+    # ① 首次获得在今年的五星：数量用 totalGetNum（含重复，5 宝就是 5）
     for r in five:
         try:
             ts = int(r.get("createdAt") or 0)
@@ -472,6 +474,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         if not ts or not (year_start <= ts < year_end):
             continue
         sid = int(r["svtId"])
+        seen_sid.add(sid)
         s_meta = svt.get(sid, {})
         got_n = max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0), 1)
         gid, src = 0, "self"
@@ -489,6 +492,39 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
             "svt_id": sid, "name": s_meta.get("name", ""), "cno": cno.get(sid, 0),
             "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "ts": ts,
             "pool_id": gid, "src": src, "count": got_n,
+            "owned": sid in owned_ids,
+            "face": f"face_{sid}.png", "face_url": FACE.format(sid),
+        })
+
+    # ② 往年已获得、今年又抽到的老从者：coll.createdAt 是往年，只能从 userSvt 的
+    # 时间戳发现「今年多了一只」。数量只能记 1（游戏不提供这类重复的累计次数）。
+    for r in rep.get("userSvt") or []:
+        try:
+            sid = int(r.get("svtId") or 0)
+            ts = int(r.get("createdAt") or 0)
+        except (TypeError, ValueError):
+            continue
+        if not ts or not (year_start <= ts < year_end) or sid in seen_sid:
+            continue
+        s_meta = svt.get(sid, {})
+        if int(s_meta.get("rarity") or 0) != 5:
+            continue
+        seen_sid.add(sid)
+        gid, src = 0, "self"
+        if not is_non_gacha(ts):
+            gid = match_pool(sid, ts) or attribute_pool(sid, ts)
+            ginfo = gtype.get(gid) or {}
+            feats = {int(x) for x in (featured_map.get(gid) or []) if str(x).isdigit()}
+            if str(ginfo.get("gacha_type") or "") == "chargeStone":
+                src = "bag"
+            elif sid in feats:
+                src = "up"
+            else:
+                src = "off" if gid else "unknown"
+        yg.append({
+            "svt_id": sid, "name": s_meta.get("name", ""), "cno": cno.get(sid, 0),
+            "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "ts": ts,
+            "pool_id": gid, "src": src, "count": 1,
             "owned": sid in owned_ids,
             "face": f"face_{sid}.png", "face_url": FACE.format(sid),
         })
