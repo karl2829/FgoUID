@@ -563,7 +563,9 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         up_set = {int(x) for x in (ent.get("up_ids") or [])}
         ent["cards"].sort(key=lambda x: (x["svt_id"] not in up_set, -x["cno"]))
         year_pools.append(ent)
-    year_pools.sort(key=lambda e: (e["kind"] == "常驻", -e["up_cno"], e["name"]))
+    for e in year_pools:
+        e["ts"] = max((int(c.get("ts") or 0) for c in e["cards"]), default=0)
+    year_pools.sort(key=lambda e: -e["ts"])          # 按获得时间倒序
 
     recent = yg or grid
 
@@ -1297,13 +1299,16 @@ def card_html(model: dict) -> str:
                 f'{cnt}{gone}</div>')
 
     def _ypool(e: dict) -> str:
-        if e.get("known"):
-            label = f'{e["draws"]:,}<s>抽</s>'
+        if e.get("non_gacha"):
+            tag, label = "自选", "赠送"
+        elif e.get("known"):
+            tag, label = ("福袋" if e["kind"] == "福袋" else "UP"), f'{e["draws"]:,}<s>抽</s>'
         else:
-            label = "自选 / 赠送" if e.get("non_gacha") else "来源未确定"
-        return (f'<div class="yp"><div class="ypbox">'
+            tag, label = "UP", "未确定"
+        more = " more" if len(e["cards"]) > 1 else ""
+        return (f'<div class="yp{more}"><div class="ypbox">'
                 + "".join(_ycell(g) for g in e["cards"]) +
-                f'</div><div class="ypdraw">{label}</div></div>')
+                f'</div><div class="ypdraw"><i>{tag}</i>{label}</div></div>')
 
     year_pools = "".join(_ypool(e) for e in (model.get("year_pools") or []))
     cells = year_pools or "".join(_cell(g) for g in model["grid_year"])
