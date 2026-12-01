@@ -38,20 +38,33 @@ def _recent_months(n: int = MONTHS) -> list[str]:
 
 
 def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
-    """返回时间轴模型。
+    """按月聚合，**只出确定准确的部分**。
 
-    只有「逐抽记录覆盖了总抽数」时才认为数据可信并出图；
-    否则返回 ``{"insufficient": True, ...}``，调用方只提示重新同步，不画图。
+    能确定的范围（实测）：
+      * 每月五星：``userSvtCollection.createdAt``，覆盖全部历史（含已卖掉的）
+      * 每月抽数：``userGachaDrawHistory.createdAt``，游戏只保留约 60 天，
+        所以只有最近 1~2 个月准；更早的月份不给抽数，也不去猜
+
+    返回 {} 表示完全没数据。
     """
     model = model or {}
     meta = meta or {}
-    draws_by = defaultdict(int)
-    fives_by = defaultdict(int)
-    exact = False
 
-    # ① 逐抽记录（最准）
+    # ---- 五星（全历史）----
+    fives_by: dict[str, int] = {}
+    mf = model.get("monthly_five") or {}
+    if mf:
+        for mo, n in mf.items():
+            fives_by[str(mo)] = int(n or 0)
+    else:
+        for g in model.get("grid") or []:
+            mo = _month_of(g.get("ts") or 0)
+            if mo:
+                fives_by[mo] = fives_by.get(mo, 0) + int(g.get("count") or 1)
+
+    # ---- 抽数（只有逐抽记录覆盖的月份）----
+    draws_by: dict[str, int] = {}
     hist = ((meta.get("sync") or {}).get("hist") or {})
-    hist_rows = 0                      # 真正的逐抽条数（不含卡池兜底）
     for rows in hist.values():
         for r in rows or []:
             try:
@@ -60,62 +73,49 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
                 continue
             mo = _month_of(ts)
             if mo:
-                draws_by[mo] += 1
-                hist_rows += 1
-                exact = True
+                draws_by[mo] = draws_by.get(mo, 0) + 1
 
-    # ② 卡池汇总兜底
-    if not exact:
-        for p in model.get("pools") or []:
-            ts = p.get("last_ts") or 0
-            n = int(p.get("draws") or 0)
-            mo = _month_of(ts)
-            if mo and n:
-                draws_by[mo] += n
-
-    # ③ 五星：优先用同步时算好的按月汇总（含已卖掉的），老档案退回 grid
-    mf = model.get("monthly_five") or {}
-    if mf:
-        for mo, n in mf.items():
-            fives_by[mo] += int(n or 0)
-    else:
-        for g in model.get("grid") or []:
-            mo = _month_of(g.get("ts") or 0)
-            if mo:
-                fives_by[mo] += int(g.get("count") or 1)
-
-    # 数据完整性：逐抽记录的总数要能对上总抽数（差 2% 以内）
-    hist_total = hist_rows
-    expected = int(model.get("draws") or 0)
-    ok = bool(exact) and hist_total > 0 and (
-        expected == 0 or hist_total >= expected * 0.98)
-    if not ok:
-        return {"insufficient": True, "hist_total": hist_total, "expected": expected}
-
-    if not draws_by and not fives_by:
+    if not fives_by and not draws_by:
         return {}
 
-    # 固定看最近 12 个月（再往前柱子会挤成线，意义不大）
-    axis = _recent_months(months)
-    earliest = min([m for m in draws_by] + [m for m in fives_by] + axis)
+    # 时间轴：五星全历史（最多 24 个月），抽数只在覆盖范围内出现
+    all_months = sorted(set(fives_by) | set(draws_by))
+    axis = all_months[-24:] if len(all_months) > 24 else all_months
+    # 补齐中间空月
+    if axis:
+        filled, y, m = [], int(axis[0][:4]), int(axis[0][5:])
+        end = (int(axis[-1][:4]), int(axis[-1][5:]))
+        while (y, m) <= end:
+            filled.append(f"{y:04d}-{m:02d}")
+            m += 1
+            if m == 13:
+                y, m = y + 1, 1
+        axis = filled[-24:]
 
     rows = []
     for mo in axis:
-        d = draws_by.get(mo, 0)
+        d = draws_by.get(mo)
         f = fives_by.get(mo, 0)
-        rows.append({"month": mo, "draws": d, "five": f,
-                     "rate": (f / d * 100) if d else 0.0})
+        rows.append({
+            "month": mo, "five": f,
+            "draws": d,                      # None = 这个月没有逐抽记录，不给数字
+            "rate": (f / d * 100) if d else None,
+        })
 
-    total_draws = sum(r["draws"] for r in rows)
-    total_five = sum(r["five"] for r in rows)
+    draw_months = [r["month"] for r in rows if r["draws"] is not None]
+    five_months = [r["month"] for r in rows if r["five"]]
     return {
         "rows": rows,
-        "total_draws": total_draws,
-        "total_five": total_five,
-        "rate": (total_five / total_draws * 100) if total_draws else 0.0,
-        "exact": exact,
-        "max_draws": max([r["draws"] for r in rows] + [1]),
+        "total_five": sum(r["five"] for r in rows),
+        "draw_total_known": sum(r["draws"] or 0 for r in rows),
+        "five_span": (f"{rows[0]['month']} ~ {rows[-1]['month']}" if rows else ""),
+        "draw_span": (f"{draw_months[0]} ~ {draw_months[-1]}" if draw_months else ""),
         "max_five": max([r["five"] for r in rows] + [1]),
-        "span": f"{rows[0]['month']} ~ {rows[-1]['month']}",
-        "active_months": len([r for r in rows if r["draws"]]),
+        "max_draws": max([r["draws"] or 0 for r in rows] + [1]),
+        "draws_known": bool(draw_months),
+        "five_known": bool(five_months),
+        "cumulative": {
+            "draws": int(model.get("draws") or 0),
+            "five": int(model.get("coll_five") or model.get("five") or 0),
+        },
     }
