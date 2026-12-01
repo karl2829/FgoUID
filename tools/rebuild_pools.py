@@ -91,6 +91,31 @@ def _feat(gtype: dict) -> dict[int, set[int]]:
     return out
 
 
+def year_collection(model: dict, gtype: dict, cno: dict, svt: dict) -> tuple[int, int]:
+    """(玩家集齐的 2026 新增五星数, 全服 2026 新增五星数)。"""
+    year = int(model.get("year") or time.localtime().tm_year)
+    start = None
+    for gid, g in gtype.items():
+        nm = str(g.get("name") or "")
+        if not nm.startswith(f"新年{year}"):
+            continue
+        try:
+            ids = [int(x) for x in json.loads(g.get("featured") or "[]")]
+        except Exception:
+            ids = []
+        cands = [cno[s] for s in ids if s in cno]
+        if cands:
+            start = min(cands)
+            break
+    if start is None:
+        start = 0
+    total = sum(1 for sid, m in svt.items()
+                if int(m.get("rarity") or 0) == 5 and cno.get(sid, 0) >= start)
+    mine = sum(1 for g in model.get("grid") or []
+               if int(cno.get(int(g.get("svt_id") or 0), 0)) >= start)
+    return mine, total
+
+
 def rebuild_year_stat(model: dict, gtype: dict, year_mine: int, year_all: int) -> dict:
     pools = model.get("year_pools") or []
     cards = [c for e in pools for c in e.get("cards") or []]
@@ -384,6 +409,9 @@ def main(argv: list[str]) -> int:
         model["pools"] = pools if "ups" in (pools[0] if pools else {}) else model.get("pools") or []
         model.pop("pools_stale", None)
         model["year_pools"] = rebuild_year_pools(model, meta, gtype, cno, svt)
+        ym, ya = year_collection(model, gtype, cno, svt)
+        if ya:
+            model["year_mine"], model["year_all"] = ym, ya
         model["year_stat"] = rebuild_year_stat(model, gtype,
                                                model.get("year_mine") or 0,
                                                model.get("year_all") or 0)
