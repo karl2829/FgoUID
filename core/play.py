@@ -11,9 +11,7 @@
 """
 from __future__ import annotations
 
-import hashlib
 import sqlite3
-from datetime import date
 
 from .db import DB_PATH
 from .store import file

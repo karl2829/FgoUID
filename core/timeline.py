@@ -13,7 +13,6 @@
 from __future__ import annotations
 
 import time
-from collections import defaultdict
 
 MONTHS = 12          # 只展示最近一年
 NON_GACHA_FIVE = 4   # 非抽卡获得的五星（自选/赠送/兑换），和抽卡记录同口径
@@ -64,7 +63,6 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
     """
     model = model or {}
     axis = _recent_months(months)
-    window = set(axis)
 
     mf = model.get("monthly_five") or {}
     md = model.get("monthly_draws") or {}

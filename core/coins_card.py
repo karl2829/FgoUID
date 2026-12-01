@@ -9,7 +9,7 @@ import time
 
 from . import render, store
 from . import stars as _stars
-from .account_card import CLASS_CN, FACE, PKG, TEMPLATE, _nick_html
+from .account_card import CLASS_CN, FACE, TEMPLATE
 
 TEMPLATE_FILE = TEMPLATE.parent / "coins_card.html"
 

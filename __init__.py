@@ -13,14 +13,13 @@ from gsuid_core.segment import MessageSegment
 from gsuid_core.sv import SV, Plugins
 
 from .core import aliases as alias_store
-from .core import profile_store as profile_store
-from .core import userprofile as userprofile
 from .core import news as news_mod
 from .core import search as searcher
 from .core.card import render_cards
 from .core.ce_card import get_ce_png, load_details_for
 from .core.event_card import get_event_png, prewarm_banners as prewarm_event_banners
-from .core.gacha_card import get_gacha_png, prewarm_banners
+from .core import chaldea
+from .core.gacha_card import prewarm_banners
 from .core.fun import format_waifu, today_waifu
 from .core.help_card import get_help_png
 from .core.mystic_card import get_mystic_png
@@ -36,7 +35,6 @@ from .core.settings import (
     quality_of,
     scope_of,
     skill_of,
-    notice_of,
 )
 
 
@@ -61,7 +59,6 @@ def lang_of(ev: Event) -> str:
 from .core.prewarm import (
     DEFAULT_BATCH,
     MAX_BATCH,
-    format_status,
     is_done as prewarm_done,
     missing as prewarm_missing,
     run as prewarm_run,
@@ -70,10 +67,8 @@ from .core.prewarm import (
 
 from .core.db import (
     CLASS_CN,
-    find_ce,
     find_ces,
     find_mystic_codes,
-    find_servant,
     find_servants,
     format_mystic,
     parse_servant_query,
@@ -598,7 +593,6 @@ def _split_quest_servant(arg: str) -> tuple[str, tuple]:
 
 async def _teams_for(bot: Bot, ev: Event, qpart: str, svt_ids: tuple = ()):
     """把「关卡/活动关键词」解析成关卡再查阵容；解析不了返回 False。"""
-    from .core import chaldea
 
     spec = chaldea.parse_quest_spec(qpart)
     if spec:
@@ -642,7 +636,6 @@ async def fgo_teams(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
     """Chaldea 玩家共享阵容：默认取当前活动最高难度周回本的前 3 队。"""
-    from .core import chaldea
 
     arg = (ev.text or "").strip()
 
@@ -973,11 +966,6 @@ async def _bond_text(bot, ev, ce_no: str, show_all: bool = False, only_cls=""):
 
 
 from .core.parsing import (  # noqa: E402  参数解析抽到 core/parsing.py，便于单测
-    ALIAS_ACTIONS,
-    BOND_CLS,
-    BOND_GROUPS,
-    EX1,
-    EX2,
     NORMAL7,
     alias_parse as _alias_parse,
     bond_ce_lookup as _bond_ce_lookup,
@@ -2258,9 +2246,7 @@ async def _send_summon_card(bot: Bot, ev: Event, mode: str = "year"):
 def userprofile_load(uid, mode: str = "year"):
     from .core import userprofile
     from .core.account_card import card_model, load_payload
-    import glob
     import json as _json
-    import os as _os
 
     raw = Path(".userdata/raw") / str(uid)
     top = raw / "toplogin.json"

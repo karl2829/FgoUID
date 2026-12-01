@@ -12,8 +12,6 @@
 from __future__ import annotations
 
 import hashlib
-import html as _html
-import json
 import sqlite3
 import tempfile
 from pathlib import Path

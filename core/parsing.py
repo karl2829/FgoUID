@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 
-from .db import bond_bonus_list, bond_bonus_one, load_entity
+from .db import bond_bonus_list, bond_bonus_one
 from . import search as searcher
 
 BOND_CLS = {

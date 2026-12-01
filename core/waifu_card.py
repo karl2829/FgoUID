@@ -15,7 +15,7 @@ from pathlib import Path
 
 from . import render, store
 from . import stars as _stars
-from .db import CLASS_CN, DB_PATH, _conn, summon_text
+from .db import CLASS_CN, _conn, summon_text
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "waifu_card.html"
