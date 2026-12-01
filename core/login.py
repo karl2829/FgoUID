@@ -205,14 +205,50 @@ async def top_login(st: dict, usk: str | None = None) -> tuple[dict, str]:
     return rep, usk
 
 
+def pools_in_window(gacha_ids: list[int], since: int) -> set[int]:
+    """在这些卡池里，挑出「在 since 之后还开过」的那些。
+
+    判定用卡池表的 started_at / ended_at：ended_at=0 表示常驻未关，永远算在内。
+    卡池在窗口内没开过，就不可能有窗口内的抽取记录，所以这个过滤是无损的。
+    """
+    if not since or not gacha_ids:
+        return set(gacha_ids)
+    from .db import _conn
+
+    out: set[int] = set()
+    con = _conn()
+    try:
+        for i in range(0, len(gacha_ids), 400):
+            chunk = gacha_ids[i:i + 400]
+            marks = ",".join("?" * len(chunk))
+            rows = con.execute(
+                f"""SELECT id FROM gacha_names
+                     WHERE id IN ({marks}) AND (ended_at = 0 OR ended_at >= ?)""",
+                chunk + [since]).fetchall()
+            out.update(int(r[0]) for r in rows)
+    except Exception:
+        return set(gacha_ids)
+    finally:
+        con.close()
+    return out
+
+
 async def fetch_histories(st: dict, rep: dict, usk: str,
                           only: set[int] | None = None,
                           delay: float = 0.45, limit: int = 0,
+                          since: int = 0,
                           progress=None) -> tuple[dict[str, list[dict]], str]:
-    """按需拉卡池召唤记录。返回 (histories, usk)。"""
+    """按需拉卡池召唤记录。返回 (histories, usk)。
+
+    ``since`` 只有首次全量时才传（时间戳）：只拉在这个时间之后还开着/开过的卡池，
+    请求量能从几百降到一百多，而且不会漏掉窗口内的抽取（没开过的池不可能有记录）。
+    """
     pools = [(int(r["gachaId"]), int(r.get("num") or 0))
              for r in (rep.get("userGacha") or []) if int(r.get("num") or 0) > 0]
     pools.sort(key=lambda x: -x[1])
+    if since:
+        keep = pools_in_window([gid for gid, _n in pools], since)
+        pools = [p for p in pools if p[0] in keep]
     if limit:
         pools = pools[:limit]
     if only is not None:

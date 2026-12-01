@@ -1,0 +1,62 @@
+# -*- coding: utf-8 -*-
+"""首次同步的卡池窗口过滤：只拉窗口内还开过的池。"""
+import time
+
+from core.login import pools_in_window
+
+
+def _ids(rows):
+    from core.db import _conn
+
+    con = _conn()
+    try:
+        return [int(r[0]) for r in con.execute(
+            f"SELECT id FROM gacha_names WHERE id IN ({','.join('?' * len(rows))})",
+            rows).fetchall()]
+    finally:
+        con.close()
+
+
+def test_empty_inputs():
+    assert pools_in_window([], 123) == set()
+    assert pools_in_window([1, 2], 0) == {1, 2}
+
+
+def test_recent_pool_kept_and_ancient_dropped():
+    from core.db import _conn
+
+    con = _conn()
+    try:
+        row = con.execute(
+            "SELECT id, started_at, ended_at FROM gacha_names "
+            "WHERE ended_at > 0 ORDER BY ended_at DESC LIMIT 1").fetchone()
+        old = con.execute(
+            "SELECT id, started_at, ended_at FROM gacha_names "
+            "WHERE ended_at > 0 ORDER BY started_at ASC LIMIT 1").fetchone()
+    finally:
+        con.close()
+
+    gid, _s, ended = int(row[0]), row[1], int(row[2])
+    kept = pools_in_window([gid], ended - 3600)
+    assert gid in kept
+
+    gid_old, _s2, ended_old = int(old[0]), old[1], int(old[2])
+    assert gid_old not in pools_in_window([gid_old], ended_old + 86400)
+
+
+def test_ongoing_pool_always_kept():
+    """ended_at=0 表示常驻未关，任何窗口都要拉。"""
+    from core.db import _conn
+
+    con = _conn()
+    try:
+        row = con.execute("SELECT id FROM gacha_names WHERE ended_at = 0 LIMIT 1").fetchone()
+    finally:
+        con.close()
+    if row is None:
+        return
+    assert int(row[0]) in pools_in_window([int(row[0])], int(time.time()))
+
+
+def test_unknown_ids_ignored():
+    assert pools_in_window([999999999], int(time.time())) == set()
