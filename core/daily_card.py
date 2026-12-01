@@ -6,7 +6,7 @@ import hashlib
 import html as _html
 
 from . import render, store
-from .account_card import PKG, TEMPLATE, _nick_html
+from .account_card import TEMPLATE, _nick_html
 
 ITEM_ICON = "https://static.atlasacademy.io/CN/Items/{}.png"
 TEMPLATE_FILE = TEMPLATE.parent / "daily_card.html"

@@ -477,7 +477,7 @@ def draw(model: dict) -> Image.Image:
         right = p(PAD) + band_w - p(16)
         cy_mid2 = p(y0) + bh / 2
         label_right = right
-        label_w = 0.0
+        _label_w = 0.0
         if mc.get("name"):
             box = p(L["ce_h"] - 24)
             ico, iw = _mc_img(mid, mc.get("icon_url") or "", box)

@@ -18,7 +18,6 @@ import sqlite3
 import time
 import urllib.request
 from datetime import date, datetime, timedelta
-from pathlib import Path
 
 from .store import file
 

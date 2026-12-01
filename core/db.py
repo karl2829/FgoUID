@@ -219,11 +219,6 @@ def _lookup(con, table: str, entity_type: str, query: str, name_col: str = "name
     return None
 
 
-def find_servant(query: str):
-    rows = find_servants(query)
-    return rows[0] if rows else None
-
-
 def find_servant_id(query: str) -> str | None:
     row = find_servant(query)
     return row["id"] if row else None
