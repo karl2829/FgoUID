@@ -60,3 +60,10 @@ def test_ongoing_pool_always_kept():
 
 def test_unknown_ids_ignored():
     assert pools_in_window([999999999], int(time.time())) == set()
+
+
+def test_friend_point_detected():
+    from core.login import is_friend_point
+
+    assert is_friend_point(1)          # 友情点召唤
+    assert not is_friend_point(500139) # 剧情召唤不是友情池

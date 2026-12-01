@@ -205,6 +205,22 @@ async def top_login(st: dict, usk: str | None = None) -> tuple[dict, str]:
     return rep, usk
 
 
+def is_friend_point(gacha_id: int) -> bool:
+    """友情点池：记录里最多三星，对五星统计没用，不同步也不展示。"""
+    try:
+        from .db import _conn
+
+        con = _conn()
+        try:
+            row = con.execute("SELECT gacha_type FROM gacha_names WHERE id = ?",
+                              (int(gacha_id),)).fetchone()
+        finally:
+            con.close()
+        return bool(row) and str(row[0]) == "friendPoint"
+    except Exception:
+        return False
+
+
 def pools_in_window(gacha_ids: list[int], since: int) -> set[int]:
     """在这些卡池里，挑出「在 since 之后还开过」的那些。
 
@@ -245,6 +261,7 @@ async def fetch_histories(st: dict, rep: dict, usk: str,
     """
     pools = [(int(r["gachaId"]), int(r.get("num") or 0))
              for r in (rep.get("userGacha") or []) if int(r.get("num") or 0) > 0]
+    pools = [p for p in pools if not is_friend_point(p[0])]
     pools.sort(key=lambda x: -x[1])
     if since:
         keep = pools_in_window([gid for gid, _n in pools], since)
@@ -318,7 +335,7 @@ def changed_pools(rep: dict, known_nums: dict, known_hist: dict) -> set[int]:
             num = int(r.get("num") or 0)
         except (TypeError, ValueError):
             continue
-        if num <= 0:
+        if num <= 0 or is_friend_point(gid):
             continue
         prev = known_nums.get(str(gid))
         if prev is None or int(prev) != num:
