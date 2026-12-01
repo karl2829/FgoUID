@@ -124,20 +124,26 @@ def load_payload(path: str | Path) -> dict:
     return rep
 
 
-def infer_pool(sid: int, ts: int, windows: list[tuple[int, int, int]],
+# 常驻性质、不能用来解释「歪出来」的池（新手池抽数巨大，会抢走所有判定）
+NORMAL_POOL_KEYS = ("剧情", "常驻", "新手教程", "友情")
+
+
+def infer_pool(sid: int, ts: int, windows: list[tuple[int, int, int, str]],
                featured_map: dict, gacha_num: dict) -> int:
-    """这次获得来自哪个卡池：先看当时开着的池里有没有 UP 它，再退到「你抽得最多的那个」。
+    """这次获得来自哪个卡池：先看当时开着的**限时**池里有没有 UP 它，
+    再退到「这个时间段你抽得最多的那个限时池」。
 
     逐抽记录只覆盖最近 60 天，更早的五星靠这个反推；
     抽着 UP 池歪出来的角色，会被归到当时开着的那个池，而不是丢进「常驻」。
     """
     if not ts or not windows:
         return 0
-    opens = [gid for st, ed, gid in windows if st <= ts <= ed]
+    opens = [(st, ed, gid, nm) for st, ed, gid, nm in windows
+             if st <= ts <= ed and not any(k in nm for k in NORMAL_POOL_KEYS)]
     if not opens:
         return 0
-    on_up = [gid for gid in opens if sid in (featured_map.get(gid) or ())]
-    pool = on_up or opens
+    on_up = [gid for _st, _ed, gid, _nm in opens if sid in (featured_map.get(gid) or ())]
+    pool = on_up or [gid for _st, _ed, gid, _nm in opens]
     return max(pool, key=lambda g: int(gacha_num.get(g, 0) or 0))
 
 
@@ -399,7 +405,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
     yg.sort(key=lambda x: -x["cno"] or -x["svt_id"])
 
     # ===== 2026 记录：按卡池分组 =====
-    windows = [(int(g.get("started_at") or 0), int(g.get("ended_at") or 2 ** 31), gid)
+    windows = [(int(g.get("started_at") or 0), int(g.get("ended_at") or 2 ** 31), gid,
+                (g.get("name") or "").replace("\n", " "))
                for gid, g in gtype.items()
                if g.get("started_at") and g.get("gacha_type") != "friendPoint"]
     # 同一 UP 的池子合并；常驻放最后；其余按该池 UP 角色的实装顺序倒排

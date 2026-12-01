@@ -48,7 +48,8 @@ def _cno() -> dict[int, int]:
 
 
 def _windows(gtype: dict) -> list[tuple[int, int, int]]:
-    return [(int(g.get("started_at") or 0), int(g.get("ended_at") or 2 ** 31), gid)
+    return [(int(g.get("started_at") or 0), int(g.get("ended_at") or 2 ** 31), gid,
+             (g.get("name") or "").replace("\n", " "))
             for gid, g in gtype.items()
             if g.get("started_at") and g.get("gacha_type") != "friendPoint"]
 
