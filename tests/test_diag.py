@@ -33,3 +33,10 @@ def test_report_with_profile_and_session():
 
 def test_report_session_expired():
     assert "已失效" in diag.report("100100", 0)
+
+
+def test_hist_line_without_data():
+    from core.diag import hist_line
+
+    text = hist_line("__nonexistent__")
+    assert "抽卡记录" in text

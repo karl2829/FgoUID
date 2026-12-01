@@ -79,6 +79,31 @@ def render_ok() -> bool:
         return False
 
 
+def hist_line(uid: str) -> str:
+    """详细抽卡记录攒到什么程度（起止时间 / 卡池数 / 条数）。"""
+    try:
+        from . import userprofile
+
+        meta = userprofile.load_meta(uid) or {}
+        sync = meta.get("sync") or {}
+        rng = sync.get("hist_range") or {}
+        if not rng.get("rows"):
+            return "抽卡记录：暂无（下次同步开始累积）"
+        start, end = int(rng.get("start") or 0), int(rng.get("end") or 0)
+        days = max((end - start) // 86400, 0) if start and end else 0
+        action = {"append": "继续累积", "reset": "断档后重新开始",
+                  "keep": "本次无新增"}.get(str(rng.get("action")), "")
+        text = (f"抽卡记录：{time.strftime('%Y-%m-%d', time.localtime(start))} ~ "
+                f"{time.strftime('%Y-%m-%d', time.localtime(end))}"
+                f"　{rng.get('pools', 0)} 个卡池 / {rng.get('rows', 0):,} 条"
+                f"　跨度 {days} 天")
+        if action:
+            text += f"　（{action}）"
+        return text
+    except Exception:
+        return "抽卡记录：读取失败"
+
+
 def report(uid: str | None = None, session_left: int = 0) -> str:
     lines = ["FGOUID 自检"]
     lines.append(f"数据：{db_mtime()}　" + "　".join(
@@ -93,6 +118,7 @@ def report(uid: str | None = None, session_left: int = 0) -> str:
             lines.append(f"登录会话：还剩 {session_left // 60} 分钟（可 fgo刷新）")
         else:
             lines.append("登录会话：已失效（要 fgo刷新 得先 fgo登录）")
+        lines.append(hist_line(uid))
     else:
         lines.append("你的档案：还没有（fgo登录 或 fgo导入）")
     return "\n".join(lines)
