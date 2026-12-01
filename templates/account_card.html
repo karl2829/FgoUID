@@ -100,19 +100,20 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .hint b{color:var(--gold);font-weight:400}
 
 /* 2026 记录：按卡池分组的框 */
-.yps{display:flex;flex-wrap:wrap;gap:12px;margin:14px var(--pad-x) 0}
+.yps{display:flex;flex-wrap:wrap;gap:14px;margin:14px var(--pad-x) 0}
 .yp{display:flex;flex-direction:column;gap:6px}
-.ypbox{border-radius:12px;padding:6px;display:flex;gap:5px;
+.ypbox{border-radius:14px;padding:8px;display:flex;gap:8px;
   background:linear-gradient(180deg,rgba(201,162,39,.10),rgba(201,162,39,.03));
   box-shadow:inset 0 0 0 1px rgba(201,162,39,.42), inset 0 1px 0 rgba(255,255,255,.07)}
-.ycell{position:relative;width:64px;height:64px;border-radius:8px;overflow:hidden;
-  background:var(--slot);box-shadow:0 0 0 1px rgba(201,162,39,.3)}
-.ycell img{display:block;width:64px;height:64px}
-.ycell .cnt{position:absolute;right:2px;top:2px;font-size:11px;line-height:1.5;padding:0 4px;
-  border-radius:4px;color:#13233B;background:linear-gradient(180deg,#F8EDCB,#C9A227)}
+.ycell{position:relative;width:116px;height:116px;border-radius:12px;overflow:hidden;
+  background:var(--slot);box-shadow:0 0 0 1px rgba(201,162,39,.4)}
+.ycell img{display:block;width:116px;height:116px}
+.ycell .cnt{position:absolute;right:3px;top:3px;font-size:14px;line-height:1.55;padding:0 6px;
+  border-radius:5px;color:#13233B;background:linear-gradient(180deg,#F8EDCB,#C9A227)}
+.ycell .gone{font-size:11px}
 .ycell .gone{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:9px;
   color:#FFD9D9;background:rgba(120,20,20,.72)}
-.ypdraw{text-align:center;font-size:13px;color:var(--num)}
+.ypdraw{text-align:center;font-size:15px;color:var(--num)}
 .ypdraw s{font-size:10px;color:#B9C7DA;text-decoration:none;margin-left:1px}
 
 /* ④ 近期卡池 */
