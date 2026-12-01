@@ -17,9 +17,10 @@ def test_grouping_key_is_up_set():
     assert 'key = frozenset(ups) if ups else frozenset({' in src
 
 
-def test_normal_pools_sort_last():
+def test_groups_sorted_by_acquire_time_desc():
+    """2026 记录按获得时间倒序（不再按 UP 实装顺序）。"""
     src = _src()
-    assert 'key=lambda e: (e["kind"] == "常驻", -e["up_cno"], e["name"])' in src
+    assert 'year_pools.sort(key=lambda e: -e["ts"])' in src
 
 
 def test_up_order_by_release_number():
