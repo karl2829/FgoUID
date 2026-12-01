@@ -37,12 +37,13 @@ def _bars(model: dict) -> tuple[str, str]:
 
 
 def _kpi(model: dict) -> str:
-    c = model["cumulative"]
+    w = model["window"]
     items = [
-        ("五 星 总 数", f'{c["five"]:,}', "历史累计获得（含重复）"),
-        ("近 一 年", f'{model["window_total"]:,}', "最近 12 个月获得"),
-        ("累 计 出 货 率", f'{c["rate"]:.2f}<s>%</s>', f'口径同抽卡记录（总抽 {c["draws"]:,}）'),
-        ("最 多 的 月", f'{model["best_five"]}<s>个</s>', f'{model["best_month"]}'),
+        ("五 星 出 货", f'{w["five"]:,}<s>个</s>', "含重复、含已卖掉的"),
+        ("新 增 图 鉴", f'{w["unique"]:,}<s>个</s>', "不重复的五星从者"),
+        ("总 抽 数", f'{w["draws"]:,}<s>抽</s>', "按卡池开卡时间归入近一年"),
+        ("出 货 率", f'{w["rate"]:.2f}<s>%</s>', "五星出货 ÷ 总抽数"),
+        ("福 袋", f'{w["bag"]}<s>次</s>', "近一年开的福袋数"),
     ]
     return "".join(f'<div class="b"><div class="k">{k}</div><div class="v">{v}</div>'
                    f'<div class="d">{d}</div></div>'

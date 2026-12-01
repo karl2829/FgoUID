@@ -233,7 +233,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
             continue
 
     # 按月五星：coll 里所有五星（含已消耗），按 createdAt 归月，给时间轴用
-    monthly_five: dict[str, int] = {}
+    # [不重复个数(图鉴), 获得总数(含重复)]
+    monthly_five: dict[str, list[int]] = {}
     for r in five:
         try:
             ts = int(r.get("createdAt") or 0)
@@ -242,7 +243,11 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         if not ts:
             continue
         mo = time.strftime("%Y-%m", time.localtime(ts))
-        monthly_five[mo] = monthly_five.get(mo, 0) + 1
+        got = max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0), 1)
+        slot = monthly_five.setdefault(mo, [0, 0])
+        slot[0] += 1
+        slot[1] += got
+
 
     grid = []
     for r in five:
@@ -263,6 +268,21 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         })
     grid.sort(key=lambda x: -x["cno"] or -x["svt_id"])   # 按实装顺序倒排（图鉴编号）
     gacha_num = {int(r["gachaId"]): int(r["num"]) for r in (rep.get("userGacha") or [])}
+
+    # 按月抽数 / 福袋数：卡池开卡时间归月（卡池级，跨月卡池会略有偏差）
+    monthly_draws: dict[str, int] = {}
+    monthly_bag: dict[str, int] = {}
+    for gid, draws_n in gacha_num.items():
+        if draws_n <= 0:
+            continue
+        g = gtype.get(gid) or {}
+        started = int(g.get("started_at") or 0)
+        if not started:
+            continue
+        mo = time.strftime("%Y-%m", time.localtime(started))
+        monthly_draws[mo] = monthly_draws.get(mo, 0) + draws_n
+        if g.get("gacha_type") == "chargeStone":
+            monthly_bag[mo] = monthly_bag.get(mo, 0) + 1
     obtain_pool = {}
     for gid, rows in histories.items():
         for r in rows:
@@ -719,6 +739,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         "deck": deck,
         "grid": grid,
         "monthly_five": monthly_five,
+        "monthly_draws": monthly_draws,
+        "monthly_bag": monthly_bag,
         "grid_year": recent,
         "mode": mode,
         "title_year": "全部" if mode == "all" else str(year),
