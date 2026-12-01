@@ -91,6 +91,18 @@ def _feat(gtype: dict) -> dict[int, set[int]]:
     return out
 
 
+def rebuild_year_stat(model: dict, gtype: dict, year_mine: int, year_all: int) -> dict:
+    pools = model.get("year_pools") or []
+    cards = [c for e in pools for c in e.get("cards") or []]
+    cnt = {"up": 0, "off": 0, "bag": 0, "self": 0, "unknown": 0}
+    for c in cards:
+        cnt[c.get("src", "unknown")] = cnt.get(c.get("src", "unknown"), 0) + int(c.get("count") or 1)
+    draws = cnt["up"] + cnt["off"] + cnt["bag"] + cnt["unknown"]
+    return {"total": sum(cnt.values()), "up": cnt["up"], "off": cnt["off"],
+            "bag": cnt["bag"], "self": cnt["self"], "unknown": cnt["unknown"],
+            "draws": draws, "rate": (cnt["up"] / draws * 100) if draws else 0.0}
+
+
 def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict,
                        svt: dict | None = None) -> list[dict]:
     """2026 记录：把当年获得的五星按「来源卡池」分组（同 UP 合并、常驻最后）。"""
@@ -200,7 +212,14 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict,
             _feats = {int(x) for x in json.loads((gtype.get(gid) or {}).get("featured") or "[]")}
         except Exception:
             _feats = set()
-        g["off"] = bool(gid) and sid not in _feats
+        if g.get("non_gacha"):
+            g["src"] = "self"
+        elif str((gtype.get(gid) or {}).get("gacha_type") or "") == "chargeStone":
+            g["src"] = "bag"
+        elif sid in _feats:
+            g["src"] = "up"
+        else:
+            g["src"] = "off" if gid else "unknown"
         ginfo = gtype.get(gid) or {}
         ups = set()
         try:
@@ -223,12 +242,16 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict,
                                  "up_ids": sorted(ups), "cards": []}
         if gid:
             ent["draws"] += int(nums.get(gid) or 0)
-        ent["cards"].append(g)
+        slot = next((c for c in ent["cards"] if c["svt_id"] == sid), None)
+        if slot is None:
+            ent["cards"].append(dict(g))
+        else:
+            slot["count"] = int(slot.get("count") or 1) + 1
+            slot["ts"] = max(int(slot.get("ts") or 0), ts)
     out = list(groups.values())
+    rank = {"up": 0, "bag": 1, "off": 2, "unknown": 3, "self": 4}
     for e in out:
-        up_set = set(e.get("up_ids") or [])
-        e["cards"].sort(key=lambda x: (int(x.get("svt_id") or 0) not in up_set,
-                                       -int(x.get("cno") or 0)))
+        e["cards"].sort(key=lambda c: (rank.get(c.get("src"), 9), -int(c.get("cno") or 0)))
     for e in out:
         e["ts"] = max((int(c.get("ts") or 0) for c in e["cards"]), default=0)
     out.sort(key=lambda e: -e["ts"])          # 按获得时间倒序
@@ -361,6 +384,9 @@ def main(argv: list[str]) -> int:
         model["pools"] = pools if "ups" in (pools[0] if pools else {}) else model.get("pools") or []
         model.pop("pools_stale", None)
         model["year_pools"] = rebuild_year_pools(model, meta, gtype, cno, svt)
+        model["year_stat"] = rebuild_year_stat(model, gtype,
+                                               model.get("year_mine") or 0,
+                                               model.get("year_all") or 0)
         raw["model"] = model
         tmp = fp.with_suffix(".tmp")
         with gzip.open(tmp, "wt", encoding="utf-8") as f:
