@@ -135,6 +135,7 @@ def build_all(model: dict, nums: dict, gtype: dict) -> dict:
         "face": g.get("face", f'face_{g["svt_id"]}.png'),
         "face_url": g.get("face_url", ""), "owned": True,
     } for g in grid]
+    out["year_pools"] = []                      # 全部模式按时间平铺，不按卡池分框
     out["grid_total"] = len(grid)
     out["year_stat"] = {}                       # 全部模式不做来源统计
     out["year_all"] = model.get("year_all", 0)
