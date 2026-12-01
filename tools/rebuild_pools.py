@@ -231,6 +231,28 @@ def rebuild(model: dict, meta: dict, gtype: dict, svt: dict) -> list[dict]:
     return pools[:12]
 
 
+def recompute_draws(model: dict, meta: dict, gtype: dict) -> None:
+    """用 meta 里存的每池抽数重算总抽/石抽/福袋/出货率（不重新登录也能修正历史档案）。"""
+    nums = {int(k): int(v or 0) for k, v in
+            (((meta or {}).get("sync") or {}).get("nums") or {}).items()}
+    totals = {"stone": 0, "chargeStone": 0, "friendPoint": 0, "unknown": 0}
+    for gid, n in nums.items():
+        t = (gtype.get(gid) or {}).get("gacha_type") or "unknown"
+        totals[t] = totals.get(t, 0) + n
+    bag = totals["chargeStone"]
+    stone = totals["stone"] + totals["unknown"]     # 早期池没名字，按石池计
+    model["bag_draws"] = bag
+    model["stone_draws"] = stone
+    model["draws"] = bag + stone
+    import math
+    model["bag_times"] = math.ceil(bag / 11.0) if bag else 0
+    model["bag_five"] = model["bag_times"]
+    pure = max(int(model.get("coll_five") or 0) - model["bag_five"] - 4, 1)
+    model["avg"] = stone / pure if pure else 0
+    model["rate"] = (pure / stone * 100) if stone else 0.0
+    model["ratio"] = model["rate"] / 1.0
+
+
 def main(argv: list[str]) -> int:
     if not USERS.is_dir():
         print(f"✗ 没有档案目录 {USERS}")
@@ -245,6 +267,7 @@ def main(argv: list[str]) -> int:
         raw = json.loads(gzip.open(fp, "rt", encoding="utf-8").read())
         model, meta = raw.get("model") or {}, raw.get("meta") or {}
         pools = rebuild(model, meta, gtype, svt)
+        recompute_draws(model, meta, gtype)
         model["pools"] = pools if "ups" in (pools[0] if pools else {}) else model.get("pools") or []
         model.pop("pools_stale", None)
         model["year_pools"] = rebuild_year_pools(model, meta, gtype, cno)
