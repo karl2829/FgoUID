@@ -129,7 +129,10 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict,
             return best
         cands = []
         for gid, g in gtype.items():
-            if not (int(g.get("started_at") or 0) <= ts <= int(g.get("ended_at") or 2 ** 31)):
+            st = int(g.get("started_at") or 0)
+            if not (st <= ts <= int(g.get("ended_at") or 2 ** 31)):
+                continue
+            if st < ts - 180 * 86400:      # 长期挂着的池不参与（抽数可能是几年前攒的）
                 continue
             if int(nums.get(gid) or 0) <= 0:
                 continue
