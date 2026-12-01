@@ -124,6 +124,18 @@ def load_payload(path: str | Path) -> dict:
     return rep
 
 
+# 七骑士 / 额外职阶：Destiny Order 这种「按职阶自选」的福袋没有固定名单，
+# 但可以按职阶判断这只五星属不属于它
+NORMAL7_CLS = {"saber", "archer", "lancer", "rider", "caster", "assassin", "berserker"}
+
+
+def _destiny_group(text: str) -> str | None:
+    """Destiny Order 召唤（七骑士）/（额外职阶）→ 'normal7' / 'extra'。"""
+    if "Destiny" not in (text or ""):
+        return None
+    return "normal7" if "七" in text else ("extra" if "额外" in text else None)
+
+
 # 常驻性质、不能用来解释「歪出来」的池（新手池抽数巨大，会抢走所有判定）
 NORMAL_POOL_KEYS = ("剧情", "常驻", "新手教程", "友情")
 
@@ -193,6 +205,15 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
                 "SELECT id, featured FROM gacha_names WHERE featured IS NOT NULL AND featured NOT IN ('[]','')")}
         except sqlite3.Error:
             featured_map = {}
+        # 手工补录（官方/Atlas 都没名单的卡池）
+        try:
+            _ov = PKG / "overrides" / "gacha_featured.json"
+            if _ov.is_file():
+                for _k, _v in json.loads(_ov.read_text(encoding="utf-8")).items():
+                    if str(_k).isdigit() and isinstance(_v, list) and _v:
+                        featured_map[int(_k)] = [int(x) for x in _v]
+        except Exception:
+            pass
     finally:
         con.close()
 
@@ -356,9 +377,14 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
             if int(gacha_num.get(gid, 0) or 0) <= 0:
                 continue
             feats = featured_map.get(gid) or ()
-            if sid not in feats:
-                continue
-            cands.append((gid, str(g.get("gacha_type") or ""), len(feats)))
+            grp = _destiny_group(str(g.get("name") or ""))
+            if sid in feats:
+                cands.append((gid, str(g.get("gacha_type") or ""), len(feats)))
+            elif grp:
+                # Destiny Order：按职阶分组判断（没有固定 UP 名单）
+                cls = str((svt.get(sid) or {}).get("servant_class") or "").lower()
+                if (grp == "normal7") == (cls in NORMAL7_CLS):
+                    cands.append((gid, str(g.get("gacha_type") or ""), 999))
         if not cands:
             return 0
         cands.sort(key=lambda x: (x[1] == "chargeStone", x[2],
