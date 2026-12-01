@@ -1540,7 +1540,9 @@ def card_html(model: dict) -> str:
             f'<span class="sep"></span>{_b("self", st.get("self", 0))}'
             f'<span class="sep"></span><span class="rate">UP 命中率 '
             f'{st.get("rate", 0):.1f}%</span></div>')
-    cells = year_pools or "".join(_cell(g) for g in model["grid_year"])
+    cells = year_pools or (
+        '<div class="grid compact">'
+        + "".join(_cell(g) for g in model["grid_year"]) + '</div>')
     pool_title = "历史卡池 TOP 10" if model.get("mode") == "all" else "近期卡池"
     pool_sub = "BY DRAWS" if model.get("mode") == "all" else "RECENT BANNERS"
     pool_rows = "".join(
