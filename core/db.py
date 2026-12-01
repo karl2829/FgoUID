@@ -1,6 +1,8 @@
 """FGOUID 本地索引查询（SQLite，只读，运行时零 wiki 依赖）。"""
 from __future__ import annotations
 
+from .stars import text as _star_text
+
 import re
 import sqlite3
 from datetime import date, timedelta
@@ -264,8 +266,7 @@ def find_ce(query: str):
 
 
 def format_servant(row: sqlite3.Row) -> str:
-    from .stars import text as _star_text
-
+    
     lines = [f"【{row['name']}】{_star_text(row['rarity'])} {row['servant_class']}"]
     if row["name_jp"] and row["name_jp"] != row["name"]:
         lines.append(f"日文名：{row['name_jp']}")

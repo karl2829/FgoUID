@@ -357,6 +357,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         "传承结晶": items.get(6999, 0),
         "无记名灵基": items.get(17, 0),
     }
+    # 圣杯之滴：7 滴 = 1 杯（base.drops 给 reconcile 补脚注用）
+    grail_drops = int(items.get(7998, 0))
     base = {
         # 圣晶片：国服 id 11，日服/历史 id 16
         "frag": int(items.get(11, 0) or items.get(16, 0)),
@@ -448,8 +450,6 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         us_note = f"第6骑起 {us_servants} 骑 · 未兑换过"
     else:
         us_note = f"第6骑起 {us_servants} 骑 · 兑换 {us_exchanges} 次（{us_spent} 个）"
-    # 圣杯之滴：7 滴 = 1 杯，挂在圣杯格子的脚注上
-    grail_drops = int(items.get(7998, 0))
     grail_can = grail_drops // 7
     grail_note = f"圣杯之滴 {grail_drops} 个"
     if grail_can:

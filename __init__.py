@@ -1680,12 +1680,10 @@ async def fgo_refresh(bot: Bot, ev: Event):
         return await bot.send("登录会话已失效（约 1 小时），需要重新 fgo登录 一次。")
     lock = _sync_lock()
     if lock.locked():
-        return await bot.send(
-            "另一个账号正在同步，稍后再试。\n"
-            "（同步是单线程排队的：一次只跑一个账号，不并发，所以会慢一些）")
+        return await bot.send("另一个账号正在同步，稍后再试。")
     await lock.acquire()
     try:
-        await bot.send("开始增量同步…（串行执行，一次只跑一个账号）")
+        await bot.send("开始增量同步…")
         sess = info["sess"]
         rep, model, meta, latest_usk = await _sync_account(sess, None, info.get("usk"))
         userprofile.save(uid, model, meta)
@@ -1871,11 +1869,9 @@ async def fgo_login_confirm(bot: Bot, ev: Event):
         if queued:
             pos = _SYNC_QUEUE + 1
             await bot.send(f"登录成功。当前有账号正在同步，你排第 {pos} 位，"
-                           f"预计等待 {pos * 6} 分钟左右，轮到你我会直接发卡片\n"
-                           "（同步是单线程排队的，不并发——慢但稳）")
+                           f"预计等待 {pos * 6} 分钟左右，轮到你我会直接发卡片")
         else:
-            await bot.send("登录成功，开始同步抽卡数据（首次约 3~8 分钟，之后只补新卡池，几十秒）\n"
-                           "单线程串行跑，期间别的账号要排队")
+            await bot.send("登录成功，开始同步抽卡数据（首次约 3~8 分钟，之后只补新卡池，几十秒）")
         _SYNC_QUEUE += 1
         await lock.acquire()
         _SYNC_QUEUE = max(_SYNC_QUEUE - 1, 0)
