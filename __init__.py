@@ -2218,6 +2218,14 @@ async def fgo_timeline(bot: Bot, ev: Event):
     from .core.timeline import build as _tl
 
     data = _tl(model, meta)
+    if data.get("insufficient"):
+        have, need = data.get("hist_total") or 0, data.get("expected") or 0
+        return await bot.send(
+            "时间轴要按「每一次抽卡的时间」排，你现在这份档案里没有逐抽记录，"
+            "画出来会不准，所以先不画。\n\n"
+            f"现有逐抽 {have:,} 条 / 总抽 {need:,} 抽\n"
+            "发一次 fgo刷新（或 fgo导入）重新同步，约 1 分钟，之后就能出图了。\n"
+            "已知准确的数字：总抽 " + f"{need:,} 抽")
     if not data:
         return await bot.send("还没有可用的抽卡数据，先 fgo刷新 一次")
     lines = [f"抽卡时间轴（{data['span']}）",
