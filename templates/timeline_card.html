@@ -31,10 +31,14 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .kpi .k{font-size:11.5px;color:var(--text-3);letter-spacing:.10em}
 .kpi .v{font-size:26px;color:var(--num);margin-top:6px}
 .kpi .v s{font-size:12px;color:var(--text-3);text-decoration:none;margin-left:6px}
+.kpi .d{font-size:10.5px;color:var(--text-3);margin-top:5px;letter-spacing:.02em}
 
 .chart{margin:22px var(--pad-x) 0;padding:18px 18px 10px;border-radius:14px;
   background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
 .grid-lines{position:relative}
+.cap{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px}
+.cap .u{font-size:13px;color:var(--gold);letter-spacing:.10em}
+.cap .unit{font-size:10.5px;color:var(--text-3);letter-spacing:.06em}
 .bars{display:flex;align-items:flex-end;gap:10px;height:320px}
 .col{flex:1 1 0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px}
 .col .bar{width:100%;border-radius:4px 4px 2px 2px;
@@ -51,6 +55,7 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .legend .sw{width:14px;height:8px;border-radius:2px;background:linear-gradient(180deg,#FFE9AE,#C9A227)}
 .legend .dt{width:8px;height:8px;border-radius:50%;background:#FF8FB4}
 
+.note{margin:8px var(--pad-x) 0;font-size:10.5px;color:#7C8AA0;letter-spacing:.02em}
 .sec{display:flex;align-items:center;gap:12px;margin:22px var(--pad-x) 0}
 .sec .bar{width:5px;height:22px;border-radius:2px;
   background:linear-gradient(180deg,#F8EDCB,#C9A227 52%,#8A6E1A)}
@@ -84,17 +89,19 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 <div class="kpi">{{KPI}}</div>
 
 <div class="chart">
+  <div class="cap"><span class="u">每月获得五星</span><span class="unit">单位：个</span></div>
   <div class="bars">{{BARS}}</div>
   <div class="axis">{{AXIS}}</div>
 </div>
 <div class="legend">
-  <div class="it"><div class="sw"></div>近一年每月获得五星（累计 {{TOTAL_FIVE}} 个，含已卖掉的）</div>
+  <div class="it"><div class="sw"></div>柱高 = 该月<strong>新获得</strong>的五星数量（含重复、含已卖掉的，不是图鉴编号）</div>
 </div>
+<div class="note">{{NOTE2}}</div>
 
 <div class="sec"><div class="bar"></div><div class="t">近 6 个月</div>
   <div class="line"></div><div class="n">D E T A I L</div></div>
 <div class="tbl">
-  <div class="tr h"><div class="c1">月份</div><div class="c2">五星</div></div>
+  <div class="tr h"><div class="c1">月份</div><div class="c2">当月获得五星（个）</div></div>
   {{ROWS}}
 </div>
 

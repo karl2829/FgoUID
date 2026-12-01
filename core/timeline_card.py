@@ -39,13 +39,14 @@ def _bars(model: dict) -> tuple[str, str]:
 def _kpi(model: dict) -> str:
     c = model["cumulative"]
     items = [
-        ("五 星 总 数", f'{c["five"]:,}', ""),
-        ("近 一 年", f'{model["window_total"]:,}', ""),
-        ("累 计 出 货 率", f'{c["rate"]:.2f}<s>%</s>', ""),
-        ("最 多 的 月", f'{model["best_five"]}<s>个</s>', ""),
+        ("五 星 总 数", f'{c["five"]:,}', "历史累计获得（含重复）"),
+        ("近 一 年", f'{model["window_total"]:,}', "最近 12 个月获得"),
+        ("累 计 出 货 率", f'{c["rate"]:.2f}<s>%</s>', f'口径同抽卡记录（总抽 {c["draws"]:,}）'),
+        ("最 多 的 月", f'{model["best_five"]}<s>个</s>', f'{model["best_month"]}'),
     ]
-    return "".join(f'<div class="b"><div class="k">{k}</div><div class="v">{v}</div></div>'
-                   for k, v, _ in items)
+    return "".join(f'<div class="b"><div class="k">{k}</div><div class="v">{v}</div>'
+                   f'<div class="d">{d}</div></div>'
+                   for k, v, d in items)
 
 
 def _rows(model: dict) -> str:
@@ -66,6 +67,8 @@ def timeline_html(model: dict) -> str:
         "SPAN": esc(model["span"]),
         "TOTAL_FIVE": f'{model["cumulative"]["five"]:,}',
         "NOTE": esc(note),
+        "NOTE2": esc("分月抽数无法统计——游戏只保留约 60 天的逐抽记录，"
+                     "所以分月出货率不提供；累计出货率见上方。"),
         "KPI": _kpi(model),
         "BARS": bars,
         "AXIS": axis,
