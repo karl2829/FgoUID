@@ -232,6 +232,18 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         except (TypeError, ValueError):
             continue
 
+    # 按月五星：coll 里所有五星（含已消耗），按 createdAt 归月，给时间轴用
+    monthly_five: dict[str, int] = {}
+    for r in five:
+        try:
+            ts = int(r.get("createdAt") or 0)
+        except (TypeError, ValueError):
+            continue
+        if not ts:
+            continue
+        mo = time.strftime("%Y-%m", time.localtime(ts))
+        monthly_five[mo] = monthly_five.get(mo, 0) + 1
+
     grid = []
     for r in five:
         sid = int(r["svtId"])
@@ -706,6 +718,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         "class_cnt": _class_rows(class_cnt, class_total),
         "deck": deck,
         "grid": grid,
+        "monthly_five": monthly_five,
         "grid_year": recent,
         "mode": mode,
         "title_year": "全部" if mode == "all" else str(year),

@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
-"""趣味互动：每日一抽 + 从者图鉴（本地记账，不需要账号数据）。
+"""从者图鉴统计（本地记账，不需要账号数据）。
+
+每日一抽已下线，这里只剩历史统计；老数据留在 play.db 里不删。
 
 规则刻意做成**确定性**的：同一用户同一天永远是同一张卡，
 重发命令不会「刷新运气」，换天自动换一抽。
@@ -47,6 +49,17 @@ def _conn() -> sqlite3.Connection:
     return con
 
 
+def _class_of(servant_id: str) -> str | None:
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+    try:
+        row = con.execute(
+            "SELECT servant_class FROM servants WHERE id = ? LIMIT 1", (servant_id,)
+        ).fetchone()
+        return row[0] if row else None
+    finally:
+        con.close()
+
+
 def _pool() -> list[dict]:
     """候选池：有卡片数据的国服从者，去掉 NPC/敌方形态（id 99 开头那批）。"""
     con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
@@ -59,96 +72,6 @@ def _pool() -> list[dict]:
              ORDER BY CAST(s.id AS INTEGER)"""
         ).fetchall()
         return [dict(r) for r in rows]
-    finally:
-        con.close()
-
-
-def _hash_int(*parts: str) -> int:
-    return int(hashlib.sha1(":".join(parts).encode("utf-8")).hexdigest(), 16)
-
-
-def _pick(pool: list[dict], user_id: str, day: str) -> dict:
-    by_star: dict[int, list[dict]] = {}
-    for row in pool:
-        by_star.setdefault(int(row["rarity"] or 0), []).append(row)
-
-    roll = _hash_int(user_id, day, SALT, "band") % 100
-    upto = 0
-    band = 0
-    for star, weight in RATES:
-        upto += weight
-        if roll < upto:
-            band = star
-            break
-    # 该档位没人（数据缺）时退到最近的有人的档
-    if not by_star.get(band):
-        band = min(by_star, key=lambda s: abs(s - band))
-    group = by_star[band]
-    return group[_hash_int(user_id, day, SALT, "idx") % len(group)]
-
-
-def draw(user_id: str, day: str | None = None) -> dict | None:
-    """抽今天的卡；同一天重复调用返回同一条记录（已抽过则 is_new=False）。"""
-    day = day or date.today().isoformat()
-    uid = str(user_id or "0")
-    con = _conn()
-    try:
-        row = con.execute(
-            "SELECT * FROM pulls WHERE user_id = ? AND day = ?", (uid, day)
-        ).fetchone()
-        if row is not None:
-            res = dict(row)
-            res["is_new"] = False
-            res["already"] = True
-            res["servant_class"] = _class_of(str(row["servant_id"]))
-        else:
-            pool = _pool()
-            if not pool:
-                return None
-            pick = _pick(pool, uid, day)
-            own = con.execute(
-                "SELECT 1 FROM owned WHERE user_id = ? AND servant_id = ?",
-                (uid, str(pick["id"])),
-            ).fetchone()
-            con.execute(
-                "INSERT OR REPLACE INTO pulls (user_id, day, servant_id, name, rarity, at)"
-                " VALUES (?, ?, ?, ?, ?, datetime('now', 'localtime'))",
-                (uid, day, str(pick["id"]), pick["name"], int(pick["rarity"] or 0)),
-            )
-            con.execute(
-                "INSERT OR IGNORE INTO owned (user_id, servant_id, first_day) VALUES (?, ?, ?)",
-                (uid, str(pick["id"]), day),
-            )
-            con.commit()
-            res = {
-                "user_id": uid,
-                "day": day,
-                "servant_id": str(pick["id"]),
-                "name": pick["name"],
-                "rarity": int(pick["rarity"] or 0),
-                "servant_class": pick.get("servant_class"),
-                "is_new": own is None,
-                "already": False,
-            }
-        res["pool"] = _pool_size()
-        res["owned"] = con.execute(
-            "SELECT COUNT(*) FROM owned WHERE user_id = ?", (uid,)
-        ).fetchone()[0]
-        res["pulls"] = con.execute(
-            "SELECT COUNT(*) FROM pulls WHERE user_id = ?", (uid,)
-        ).fetchone()[0]
-        return res
-    finally:
-        con.close()
-
-
-def _class_of(servant_id: str) -> str | None:
-    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
-    try:
-        row = con.execute(
-            "SELECT servant_class FROM servants WHERE id = ? LIMIT 1", (servant_id,)
-        ).fetchone()
-        return row[0] if row else None
     finally:
         con.close()
 
@@ -200,20 +123,6 @@ def _stars(rarity: int) -> str:
     return "★" * int(rarity or 0)
 
 
-def format_draw(res: dict) -> str:
-    head = f"【每日一抽】{res['day']}"
-    body = f"{_stars(res['rarity'])}　{res['name']}"
-    if res.get("servant_class"):
-        body += f"　·　{res['servant_class']}"
-    lines = [head, body]
-    tag = "图鉴 NEW" if res["is_new"] else "重复"
-    if res.get("already"):
-        tag = "今天抽过了"
-    lines.append(f"{tag}　·　已收集 {res['owned']}/{res['pool']}")
-    lines.append(f"累计 {res['pulls']} 抽　·　明天再来")
-    return "\n".join(lines)
-
-
 def format_stats(st: dict) -> str:
     total = st["pool"]
     pct = (st["owned"] / total * 100) if total else 0
@@ -227,6 +136,6 @@ def format_stats(st: dict) -> str:
             f"{r['day'][5:]} {r['name']}" for r in st["recent"]
         ))
     else:
-        lines.append("还没抽过，发「fgo每日一抽」开张")
+        lines.append("还没有抽卡记录（每日一抽已下线，这里只保留历史统计）")
     lines.append(f"累计 {st['pulls']} 抽")
     return "\n".join(lines)

@@ -1,0 +1,107 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<style>
+:root{
+  --bg-top:#17243D; --bg-base:#131E33; --bg-bottom:#0C1524; --slot:#0F1729;
+  --gold-hi:#F5E3AE; --gold:#E3C36B; --gold-mid:#C9A227; --num:#FFE9AE;
+  --text-2:#A9B8CC; --text-3:#8E9CB0;
+  --metal-ring:linear-gradient(128deg,#6E5620 0%,#C9A227 9%,#F8EDCB 19%,#E8C877 31%,
+               #A8862F 47%,#C9A227 63%,#F5E3AE 79%,#8A6E1A 93%,#C9A227 100%);
+  --pad-x:40px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-serif;
+  -webkit-font-smoothing:antialiased;color:#FFFFFF}
+.card{width:1080px;padding:1.5px;border-radius:24px;background:var(--metal-ring);
+  box-shadow:0 0 0 1px rgba(227,195,107,.16), 0 28px 74px rgba(0,0,0,.66)}
+.inner{position:relative;border-radius:22.5px;overflow:hidden;
+  background:linear-gradient(180deg,var(--bg-top) 0%,var(--bg-base) 46%,var(--bg-bottom) 100%);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.08);
+  padding-bottom:18px}
+.top-gloss{position:absolute;left:0;right:0;top:0;height:1.5px;
+  background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55) 20%,rgba(255,255,255,.14) 48%,rgba(255,255,255,0) 74%)}
+
+.head{display:flex;align-items:flex-end;justify-content:space-between;padding:28px var(--pad-x) 0}
+.eyebrow{font-size:12px;letter-spacing:.22em;color:var(--gold);margin-bottom:9px}
+.eyebrow b{color:var(--gold-hi);font-weight:400;letter-spacing:.14em}
+.title{font-size:32px;color:var(--gold-hi);letter-spacing:.06em}
+.span{font-size:13px;color:var(--text-3);margin-top:7px;letter-spacing:.06em}
+.kpi{display:flex;gap:10px;margin:18px var(--pad-x) 0}
+.kpi .b{flex:1 1 0;padding:12px 16px;border-radius:12px;
+  background:linear-gradient(180deg,#1B2A45,#16223A);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.kpi .k{font-size:11.5px;color:var(--text-3);letter-spacing:.10em}
+.kpi .v{font-size:26px;color:var(--num);margin-top:6px}
+.kpi .v s{font-size:12px;color:var(--text-3);text-decoration:none;margin-left:6px}
+
+.chart{margin:22px var(--pad-x) 0;padding:18px 18px 10px;border-radius:14px;
+  background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.grid-lines{position:relative}
+.bars{display:flex;align-items:flex-end;gap:6px;height:220px}
+.col{flex:1 1 0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px}
+.col .bar{width:100%;border-radius:4px 4px 2px 2px;
+  background:linear-gradient(180deg,#FFE9AE,#C9A227 70%,#8A6E1A)}
+.col .dot{width:7px;height:7px;border-radius:50%;background:#FF8FB4;
+  box-shadow:0 0 0 2px rgba(255,143,180,.22)}
+.col .n{font-size:10px;color:var(--text-3);margin-top:3px}
+.axis{display:flex;gap:6px;margin-top:6px}
+.axis .m{flex:1 1 0;text-align:center;font-size:10px;color:#6C7A90;letter-spacing:.02em}
+.axis .m.hot{color:var(--gold)}
+
+.legend{display:flex;gap:18px;margin:12px var(--pad-x) 0}
+.legend .it{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text-2)}
+.legend .sw{width:14px;height:8px;border-radius:2px;background:linear-gradient(180deg,#FFE9AE,#C9A227)}
+.legend .dt{width:8px;height:8px;border-radius:50%;background:#FF8FB4}
+
+.sec{display:flex;align-items:center;gap:12px;margin:22px var(--pad-x) 0}
+.sec .bar{width:5px;height:22px;border-radius:2px;
+  background:linear-gradient(180deg,#F8EDCB,#C9A227 52%,#8A6E1A)}
+.sec .t{font-size:20px;color:var(--gold-hi);letter-spacing:.14em}
+.sec .line{flex:1;height:1px;background:linear-gradient(90deg,rgba(201,162,39,.42),rgba(201,162,39,0))}
+.sec .n{font-size:13px;color:var(--text-3);letter-spacing:.10em}
+
+.tbl{margin:10px var(--pad-x) 0}
+.tr{display:flex;align-items:center;padding:7px 12px;border-radius:8px;font-size:13px;
+  color:var(--text-2)}
+.tr.h{font-size:11.5px;color:var(--text-3);letter-spacing:.10em;background:none}
+.tr:nth-child(even){background:rgba(255,255,255,.03)}
+.tr .c1{flex:0 0 110px}
+.tr .c2,.tr .c3{flex:1 1 0;text-align:right}
+.tr .c4{flex:0 0 110px;text-align:right;color:var(--num)}
+.tr .c4.low{color:#8E9CB0}
+.tr .c4.high{color:#FF8FB4}
+
+.foot{display:flex;justify-content:center;margin-top:20px}
+.foot div{font-size:10.5px;color:#3C4657}
+</style></head><body>
+<div class="card"><div class="inner">
+<div class="top-gloss"></div>
+
+<div class="head">
+  <div>
+    <div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>抽 卡 时 间 轴</b></div>
+    <div class="title">抽卡时间轴</div>
+    <div class="span">{{SPAN}}</div>
+  </div>
+  <div class="span">{{NOTE}}</div>
+</div>
+
+<div class="kpi">{{KPI}}</div>
+
+<div class="chart">
+  <div class="bars">{{BARS}}</div>
+  <div class="axis">{{AXIS}}</div>
+</div>
+<div class="legend">
+  <div class="it"><div class="sw"></div>每月抽数</div>
+  <div class="it"><div class="dt"></div>每月五星</div>
+</div>
+
+<div class="sec"><div class="bar"></div><div class="t">近 6 个月</div>
+  <div class="line"></div><div class="n">D E T A I L</div></div>
+<div class="tbl">
+  <div class="tr h"><div class="c1">月份</div><div class="c2">抽数</div>
+    <div class="c3">五星</div><div class="c4">出货率</div></div>
+  {{ROWS}}
+</div>
+
+<footer class="foot"><div>数据来源　游戏登录快照　·　抽数按卡池开卡时间归月　·　版权所有　TYPE-MOON / FGO PROJECT</div></footer>
+</div></div></body></html>
