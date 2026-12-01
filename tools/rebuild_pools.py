@@ -269,9 +269,12 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict,
             ent["draws"] += int(nums.get(gid) or 0)
         slot = next((c for c in ent["cards"] if c["svt_id"] == sid), None)
         if slot is None:
-            ent["cards"].append(dict(g))
+            cnt = next((int(x.get("count") or 1) for x in (model.get("grid") or [])
+                        if int(x.get("svt_id") or 0) == sid), int(g.get("count") or 1))
+            g = dict(g)
+            g["count"] = cnt
+            ent["cards"].append(g)
         else:
-            slot["count"] = int(slot.get("count") or 1) + 1
             slot["ts"] = max(int(slot.get("ts") or 0), ts)
     out = list(groups.values())
     rank = {"up": 0, "bag": 1, "off": 2, "unknown": 3, "self": 4}
