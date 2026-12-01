@@ -912,6 +912,13 @@ def reconcile(model: dict) -> dict:
             cup["圣杯"]["note"] = txt
             model["res_pct"] = cup
 
+    # 1.6) 老档案的卡池结构没有 ups/offs（按 UP/歪 分组是新版才有的），
+    #      清空等重新同步，避免渲染时缺字段
+    old_pools = model.get("pools") or []
+    if old_pools and "ups" not in (old_pools[0] or {}):
+        model["pools"] = []
+        model["pools_stale"] = True
+
     # 2) 无记名灵基：10 个换 1 骑，用（累计-现存）折算出兑换次数
     rp = model.get("res_pct") or {}
     us = rp.get("无记名灵基")
@@ -1141,9 +1148,11 @@ def card_html(model: dict) -> str:
         f'<span class="pd">{p["draws"]:,}<s>抽</s></span>'
         f'<span class="pt">{p["time"]}</span></div>'
         + (f'<div class="prow"><span class="plb up">UP</span><div class="pf">'
-           + "".join(_pcard(c) for c in p["ups"]) + '</div></div>' if p["ups"] else '')
+           + "".join(_pcard(c) for c in (p.get("ups") or [])) + '</div></div>'
+           if p.get("ups") else '')
         + (f'<div class="prow"><span class="plb off">歪</span><div class="pf">'
-           + "".join(_pcard(c) for c in p["offs"]) + '</div></div>' if p["offs"] else '')
+           + "".join(_pcard(c) for c in (p.get("offs") or [])) + '</div></div>'
+           if p.get("offs") else '')
         + '</div>'
         for p in model["pools"])
     rows = "".join(
