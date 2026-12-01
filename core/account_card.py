@@ -166,7 +166,8 @@ def infer_pool(sid: int, ts: int, windows: list[tuple[int, int, int, str]],
     return max(pool, key=lambda x: int(gacha_num.get(x[0], 0) or 0))[0]
 
 
-def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") -> dict:
+def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
+               snapshots: dict | None = None) -> dict:
     con = _con()
     try:
         def by_id(sql: str) -> dict:
@@ -485,12 +486,17 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         coll_first[_sid] = int(r.get("createdAt") or 0)
         coll_total[_sid] = max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0))
 
-    def all_from_this_year(sid: int) -> bool:
-        """图鉴里的「首次获得时间」早于该从者登场时间 → 时间戳是脏数据，
-        说明这只从者实际是最近才获得的，今年拿到的数量就是累计次数。"""
-        first = coll_first.get(sid, 0)
-        rel = release_ts.get(sid, 0)
-        return bool(first and rel and first < rel - 86400)
+    # 上年末快照：{从者ID: 累计获得次数}，有它才能算出「今年新增几只」
+    snap_prev = (snapshots or {}).get(str(int(year) - 1)) or {}
+    snap_prev = {int(k): int(v) for k, v in snap_prev.items() if str(k).isdigit()} \
+        if isinstance(snap_prev, dict) else {}
+
+    def gained_this_year(sid: int) -> int:
+        """今年获得几只：有上年末快照就用差值，否则用累计次数兜底。"""
+        prev = snap_prev.get(sid)
+        if prev is not None:
+            return max((coll_total.get(sid) or 0) - prev, 0)
+        return 0
 
     def is_normal_pool(gid: int) -> bool:
         nm = str((gtype.get(gid) or {}).get("name") or "")
@@ -564,7 +570,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
             "svt_id": sid, "name": s_meta.get("name", ""), "cno": cno.get(sid, 0),
             "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "ts": ts,
             "pool_id": gid, "src": src,
-            "count": (coll_total.get(sid) or 1) if all_from_this_year(sid) else 1,
+            "count": gained_this_year(sid) or 1,
             "from": "svt",
             "owned": sid in owned_ids,
             "face": f"face_{sid}.png", "face_url": FACE.format(sid),
@@ -601,7 +607,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
             "svt_id": sid, "name": s_meta.get("name", ""), "cno": cno.get(sid, 0),
             "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "ts": ts,
             "pool_id": gid, "src": src,
-            "count": (coll_total.get(sid) or 1) if all_from_this_year(sid) else len(recs),
+            "count": gained_this_year(sid) or len(recs),
             "from": "hist",
             "owned": sid in owned_ids,
             "face": f"face_{sid}.png", "face_url": FACE.format(sid),
