@@ -169,7 +169,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         except Exception:
             cno = {}
         ce = by_id("SELECT id, name, rarity FROM craft_essences WHERE region='CN'")
-        gtype = by_id("SELECT id, name, gacha_type, started_at, ended_at FROM gacha_names")
+        gtype = by_id("SELECT id, name, gacha_type, started_at, ended_at FROM gacha_names"
+                      " WHERE COALESCE(region, 'CN') = 'CN'")
         try:
             ce_names = {int(r[0]): str(r[1] or "") for r in con.execute("SELECT id, name FROM ce_names")}
         except sqlite3.Error:

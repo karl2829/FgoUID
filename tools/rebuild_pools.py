@@ -34,7 +34,8 @@ def _gacha() -> dict[int, dict]:
     con.row_factory = sqlite3.Row
     try:
         return {int(r["id"]): dict(r) for r in con.execute(
-            "SELECT id,name,gacha_type,started_at,ended_at,featured FROM gacha_names")}
+            "SELECT id,name,gacha_type,started_at,ended_at,featured FROM gacha_names"
+            " WHERE COALESCE(region, 'CN') = 'CN'")}
     finally:
         con.close()
 

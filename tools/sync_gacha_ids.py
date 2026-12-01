@@ -34,6 +34,10 @@ def main() -> int:
     con.execute("""CREATE TABLE IF NOT EXISTS gacha_names(
         id INTEGER PRIMARY KEY, name TEXT NOT NULL, gacha_type TEXT,
         started_at INTEGER, ended_at INTEGER, featured TEXT)""")
+    cols = {r[1] for r in con.execute("PRAGMA table_info(gacha_names)")}
+    if "region" not in cols:                      # 区分国服/日服，避免日服池混进国服判定
+        con.execute("ALTER TABLE gacha_names ADD COLUMN region TEXT DEFAULT 'CN'")
+        con.execute("UPDATE gacha_names SET region='CN' WHERE region IS NULL")
     total_new = total_fix = 0
     for region in REGIONS:
         try:
@@ -54,12 +58,13 @@ def main() -> int:
             feat_json = json.dumps([int(x) for x in feats]) if feats else "[]"
             cur = con.execute("SELECT name FROM gacha_names WHERE id=?", (gid,)).fetchone()
             if cur is None:
-                con.execute("INSERT INTO gacha_names(id,name,gacha_type,started_at,ended_at,featured)"
-                            " VALUES (?,?,?,?,?,?)",
+                con.execute("INSERT INTO gacha_names(id,name,gacha_type,started_at,ended_at,"
+                            "featured,region) VALUES (?,?,?,?,?,?,?)",
                             (gid, name, g.get("type") or "", int(g.get("openedAt") or 0),
-                             int(g.get("closedAt") or 0), feat_json))
+                             int(g.get("closedAt") or 0), feat_json, region))
                 new += 1
             else:
+                con.execute("UPDATE gacha_names SET region=? WHERE id=?", (region, gid))
                 # 已有行：只在名字是占位/为空时覆盖，其余只补空的 up 名单
                 bad = not cur[0] or cur[0].startswith("早期卡池")
                 if bad:
