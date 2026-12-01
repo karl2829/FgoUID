@@ -28,11 +28,20 @@ EYEBROW_RIGHT = "G S - C O R E&nbsp;&nbsp;·&nbsp;&nbsp;P L U G I N"
 TITLE = "指令帮助"
 SUB = "FGO 查询插件　·　指令即查　·　数据来自 fgo-wiki 离线快照"
 PILL = "运行中"
+VERSION = "v0.1.0"
+
+# 上手三步（放在统计卡下面，新手一眼知道从哪开始）
+STEPS = [
+    ("1", "fgo导入", "上传抓包建档"),
+    ("2", "fgo刷新", "增量更新数据"),
+    ("3", "fgo档案", "看资源与图鉴"),
+]
 
 # 四块结构（改命令就改这里，HTML 与将来的 PIL 共用）
 SECTION_WIKI = {
     "title": "WIKI 查询",
     "en": "W I K I",
+    "icon": "◆",
     "kind": "rows",
     "rows": [
         {"k": "fgo&lt;名称&gt;", "d": "支持从者／礼装／御主衣服／自定义别名", "e": ""},
@@ -45,6 +54,7 @@ SECTION_WIKI = {
 SECTION_TEAMS = {
     "title": "Chaldea 阵容",
     "en": "C H A L D E A",
+    "icon": "◇",
     "kind": "rows",
     "rows": [
         {"k": "fgo阵容", "d": "查询当前活动阵容推荐", "e": ""},
@@ -56,6 +66,7 @@ SECTION_TEAMS = {
 SECTION_ACCOUNT = {
     "title": "个人数据",
     "en": "A C C O U N T",
+    "icon": "◈",
     "kind": "grid",
     "cols": 2,
     "items": [
@@ -73,6 +84,7 @@ SECTION_ACCOUNT = {
 SECTION_FUN = {
     "title": "趣味",
     "en": "F U N",
+    "icon": "✦",
     "kind": "grid",
     "cols": 3,
     "items": [
@@ -84,6 +96,7 @@ SECTION_FUN = {
 SECTION_SETTINGS = {
     "title": "设置",
     "en": "S E T T I N G S",
+    "icon": "⚙",
     "kind": "grid",
     "cols": 2,
     "items": [
@@ -159,16 +172,21 @@ def help_model() -> dict:
             SECTION_FUN,
             SECTION_SETTINGS,
         ],
+        "steps": [{"no": n, "k": k, "d": d} for n, k, d in STEPS],
+        "version": VERSION,
         "footer": FOOTER,
     }
 
 
 # ---------------------------------------------------------------- HTML 投影
 
-def _sec_head(title: str, en: str, status: str = "") -> str:
+def _sec_head(title: str, en: str, status: str = "", idx: int = 0,
+              icon: str = "") -> str:
     tag = f'<span class="wip">{status}</span>' if status else ""
+    num = f'<span class="ix">{idx:02d}</span>' if idx else ""
+    ico = f'<span class="ic">{icon}</span>' if icon else ""
     return (
-        '<div class="sec-h"><div class="bar"></div>'
+        f'<div class="sec-h">{num}{ico}'
         f'<div class="t">{title}</div>{tag}<div class="line"></div><div class="n">{en}</div></div>'
     )
 
@@ -187,9 +205,10 @@ def _grid_html(items: list[dict], cols: int = 3) -> str:
     return "".join(out)
 
 
-def _section_html(sec: dict) -> str:
+def _section_html(sec: dict, idx: int = 0) -> str:
     kind = sec["kind"]
-    head = _sec_head(sec["title"], sec["en"], sec.get("status", ""))
+    head = _sec_head(sec["title"], sec["en"], sec.get("status", ""),
+                     idx, sec.get("icon", ""))
     if kind == "grid":
         return head + _grid_html(sec["items"], cols=sec.get("cols", 3))
     if kind == "rows":
@@ -216,9 +235,19 @@ def _section_html(sec: dict) -> str:
     raise ValueError(f"未知区块类型：{kind}")
 
 
+def _steps_html(model: dict) -> str:
+    out = []
+    for i, st in enumerate(model["steps"]):
+        if i:
+            out.append('<div class="arw">›</div>')
+        out.append(f'<div class="step"><i>{st["no"]}</i>'
+                   f'<div><b>{st["k"]}</b><span>{st["d"]}</span></div></div>')
+    return '<div class="steps">' + "".join(out) + "</div>"
+
+
 def help_html(model: dict) -> str:
     stats = _stats_html(model)
-    body = "\n".join(_section_html(sec) for sec in model["sections"])
+    body = "\n".join(_section_html(sec, i) for i, sec in enumerate(model["sections"], 1))
     hd, ft = model["header"], model["footer"]
     out = TEMPLATE.read_text(encoding="utf-8")
     for key, val in {
@@ -228,6 +257,8 @@ def help_html(model: dict) -> str:
 
         "PILL": hd["pill"],
         "STATS": stats,
+        "STEPS": _steps_html(model),
+        "VERSION": model.get("version", ""),
         "BODY": body,
         "FOOT_L1": ft["l1"],
         "FOOT_L2": ft["l2"],
