@@ -9,3 +9,6 @@ dependencies = [
     "pillow>=10,<14",
     "qrcode>=7",
 ]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
