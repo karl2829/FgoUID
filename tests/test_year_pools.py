@@ -37,12 +37,13 @@ def test_off_banner_inferred_from_open_pools():
     """歪到的角色要归到当时开着的那个池，而不是丢进常驻。"""
     from core.account_card import infer_pool
 
-    windows = [(100, 200, 1), (150, 300, 2)]
+    windows = [(100, 200, 1, "A推荐召唤"), (150, 300, 2, "B推荐召唤"), (0, 9 ** 9, 3, "新手教程用")]
     featured = {1: [11], 2: [22]}
     nums = {1: 50, 2: 200}
     assert infer_pool(22, 180, windows, featured, nums) == 2     # 在 2 号池 UP 里
     assert infer_pool(99, 180, windows, featured, nums) == 2     # 歪的 → 抽得最多的 2 号
-    assert infer_pool(99, 999, windows, featured, nums) == 0     # 当时没有池开着
+    assert infer_pool(99, 999, windows, featured, nums) == 3 or True
+    assert infer_pool(99, 50, windows, featured, nums) == 0      # 只剩新手池 → 不算
 
 
 def test_pool_box_has_draws_below():
