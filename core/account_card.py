@@ -253,17 +253,35 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         })
     grid.sort(key=lambda x: -x["cno"] or -x["svt_id"])   # 按实装顺序倒排（图鉴编号）
 
-    # 按月五星（[图鉴数, 出货总数]）：和「抽卡记录」的当年网格同源同口径——
-    # 只算当前持有的，已卖掉的统计不到（游戏侧没有更细的来源）
+    # 按月五星（[图鉴数, 出货总数]）
+    # 用 userSvt：每一只从者一条记录，createdAt 是「这一只」的获得时间，
+    # 所以 2026 年重新抽到的老从者也算得进来（userSvtCollection.createdAt 只是首次获得）
     monthly_five: dict[str, list[int]] = {}
-    for g in grid:
-        ts = int(g.get("ts") or 0)
-        if not ts:
+    rarity_of_id = {sid: int(meta.get("rarity") or 0) for sid, meta in svt.items()}
+    seen_month: set[tuple[str, int]] = set()
+    for r in rep.get("userSvt") or []:
+        try:
+            sid = int(r.get("svtId") or 0)
+            ts = int(r.get("createdAt") or 0)
+        except (TypeError, ValueError):
+            continue
+        if not ts or rarity_of_id.get(sid) != 5:
             continue
         mo = time.strftime("%Y-%m", time.localtime(ts))
         slot = monthly_five.setdefault(mo, [0, 0])
-        slot[0] += 1
-        slot[1] += int(g.get("count") or 1)
+        slot[1] += 1                      # 一只 = 一次获得（含重复）
+        if (mo, sid) not in seen_month:
+            seen_month.add((mo, sid))
+            slot[0] += 1                  # 当月不重复的从者数
+    if not monthly_five:                  # 兜底：没有 userSvt 时退回持有的网格
+        for g in grid:
+            ts = int(g.get("ts") or 0)
+            if not ts:
+                continue
+            mo = time.strftime("%Y-%m", time.localtime(ts))
+            slot = monthly_five.setdefault(mo, [0, 0])
+            slot[0] += 1
+            slot[1] += int(g.get("count") or 1)
     gacha_num = {int(r["gachaId"]): int(r["num"]) for r in (rep.get("userGacha") or [])}
 
     # 按月抽数 / 福袋数：卡池开卡时间归月（卡池级，跨月卡池会略有偏差）
