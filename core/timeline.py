@@ -38,7 +38,11 @@ def _recent_months(n: int = MONTHS) -> list[str]:
 
 
 def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
-    """返回时间轴模型；没有任何数据时返回 {}。"""
+    """返回时间轴模型。
+
+    只有「逐抽记录覆盖了总抽数」时才认为数据可信并出图；
+    否则返回 ``{"insufficient": True, ...}``，调用方只提示重新同步，不画图。
+    """
     model = model or {}
     meta = meta or {}
     draws_by = defaultdict(int)
@@ -77,6 +81,14 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
             mo = _month_of(g.get("ts") or 0)
             if mo:
                 fives_by[mo] += int(g.get("count") or 1)
+
+    # 数据完整性：逐抽记录的总数要能对上总抽数（差 2% 以内）
+    hist_total = sum(draws_by.values())
+    expected = int(model.get("draws") or 0)
+    ok = bool(exact) and hist_total > 0 and (
+        expected == 0 or hist_total >= expected * 0.98)
+    if not ok:
+        return {"insufficient": True, "hist_total": hist_total, "expected": expected}
 
     if not draws_by and not fives_by:
         return {}
