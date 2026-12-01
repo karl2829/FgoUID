@@ -356,32 +356,33 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
     if mode != "all":
         year_start = datetime(year - 1, 12, 31).timestamp()
         year_end = datetime(year, 12, 31).timestamp()
-    # 今年新获得（图鉴口径，含已变还的），按实装顺序倒排
+    # 今年获得的五星：按 userSvt 逐只统计（每抽到一只就有一条记录），
+    # 老从者今年重新抽到同样算，和「抽卡时间轴」同一口径
     yg = []
-    for r in five:
+    for r in rep.get("userSvt") or []:
         try:
+            sid = int(r.get("svtId") or 0)
             ts = int(r.get("createdAt") or 0)
         except (TypeError, ValueError):
-            ts = 0
-        got_n = max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0))
-        if got_n <= 0:
             continue
-        if ts and year_start <= ts < year_end:
-            sid = int(r["svtId"])
-            meta = svt.get(sid, {})
-            gid = obtain_pool.get(sid, (0,))[0] or 0
-            yg.append({
-                "svt_id": sid, "name": meta.get("name", ""),
-                "cno": cno.get(sid, 0),
-                "got": datetime.fromtimestamp(ts).strftime("%m-%d"),
-                "ts": ts,
-                "pool_id": gid,
-                "pool_draws": (gacha_num.get(gid, 0) if gid
-                               else sum(d for _g, d in feat_pools.get(sid, []))),
-                "count": got_n,
-                "owned": sid in owned_ids,
-                "face": f"face_{sid}.png", "face_url": FACE.format(sid),
-            })
+        if not ts or not (year_start <= ts < year_end):
+            continue
+        meta = svt.get(sid, {})
+        if int(meta.get("rarity") or 0) != 5:
+            continue
+        gid = obtain_pool.get(sid, (0,))[0] or 0
+        yg.append({
+            "svt_id": sid, "name": meta.get("name", ""),
+            "cno": cno.get(sid, 0),
+            "got": datetime.fromtimestamp(ts).strftime("%m-%d"),
+            "ts": ts,
+            "pool_id": gid,
+            "pool_draws": (gacha_num.get(gid, 0) if gid
+                           else sum(d for _g, d in feat_pools.get(sid, []))),
+            "count": 1,
+            "owned": sid in owned_ids,
+            "face": f"face_{sid}.png", "face_url": FACE.format(sid),
+        })
     # 当年新增五星总数（全服口径，与玩家无关）：以「新年{year}」卡池的从者为起点，
     # 图鉴编号 >= 该从者的五星都算本年度新增
     year_all = 0
@@ -1151,6 +1152,14 @@ async def get_profile_png(model: dict, quality: str = "std") -> bytes | None:
     return png
 
 
+def _year_note(model: dict) -> str:
+    """2026 记录右上角：这一年抽到多少只五星 / 其中多少位不重复。"""
+    rows = model.get("grid_year") or []
+    total = sum(int(g.get("count") or 1) for g in rows)
+    uniq = len({g.get("svt_id") for g in rows})
+    return f"获得 {total} 只 / {uniq} 位"
+
+
 def card_html(model: dict) -> str:
     esc = _html.escape
     def _cell(g: dict) -> str:
@@ -1226,7 +1235,7 @@ def card_html(model: dict) -> str:
         "GRID_ALL": str(model.get("year_all", 0)),
         "GRID_NOTE": (f'{len(model["grid_year"])} 骑'
                       if model.get("mode") == "all"
-                      else f'获得 {len(model["grid_year"])} / 图鉴 {model.get("year_all", 0)}'),
+                      else _year_note(model)),
         "GRID_TOTAL": str(model["grid_total"]),
         "POOL_DRAWS": f"{model['pool_draws']:,}",
         "YEAR": str(model["year"]),
