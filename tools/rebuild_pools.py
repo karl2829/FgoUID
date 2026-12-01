@@ -141,7 +141,7 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict) -> list[
             ent = groups[key] = {"name": name, "kind": kind, "draws": 0,
                                  "up_cno": max([cno.get(x, 0) for x in ups] or [0]),
                                  "up_ids": sorted(ups), "cards": []}
-        ent["draws"] += int(nums.get(str(gid)) or 0)
+        ent["draws"] += int(nums.get(gid) or 0)
         ent["cards"].append(g)
     out = list(groups.values())
     for e in out:
@@ -202,7 +202,7 @@ def rebuild(model: dict, meta: dict, gtype: dict, svt: dict) -> list[dict]:
                            "records": len(rows), "up_ids": sorted(up), "cards": cards,
                            "last_ts": max(ts) if ts else 0}
         else:
-            ent["draws"] += int(nums.get(str(gid)) or 0)
+            ent["draws"] += int(nums.get(gid) or 0)
             ent["records"] += len(rows)
             ent["last_ts"] = max(ent["last_ts"], max(ts) if ts else 0)
             if name not in ent["names"]:
