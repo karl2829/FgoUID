@@ -2424,6 +2424,27 @@ def userprofile_load(uid, mode: str = "year"):
     from .core.account_card import card_model, load_payload
     import json as _json
 
+    if mode == "all":
+        from .core.account_card import build_all
+        from .core.db import _conn
+
+        stored = userprofile.load(uid)
+        if not stored:
+            return None
+        meta = userprofile.load_meta(uid) or {}
+        nums = (meta.get("sync") or {}).get("nums") or {}
+        gtype = {}
+        try:
+            con = _conn()
+            try:
+                gtype = {int(r["id"]): dict(r) for r in con.execute(
+                    "SELECT id,name,gacha_type,started_at,ended_at FROM gacha_names WHERE region='CN'")}
+            finally:
+                con.close()
+        except Exception:
+            gtype = {}
+        return build_all(stored, nums, gtype)
+
     raw = Path(".userdata/raw") / str(uid)
     top = raw / "toplogin.json"
     if not top.is_file():
