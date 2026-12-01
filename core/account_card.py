@@ -644,45 +644,77 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
                 "kind": kind,
                 "rarity": rarity,
             })
-    pools = []
+    # ---- 卡池：按池子聚合「出了谁」，UP 在前、歪的在后，同 UP 的池子合并 ----
+    merged_pools: dict[frozenset, dict] = {}
     for gid, rows in histories.items():
         g = gtype.get(int(gid), {})
         if g.get("gacha_type") == "friendPoint":      # 友情池不展示
             continue
+        up_ids = {int(x) for x in featured_map.get(int(gid), []) if str(x).isdigit()}
         cards = [r for r in rows if r.get("giftType") == 1]
-        five_n = 0
-        for r in cards:
-            if int(svt.get(int(r["objectId"]), {}).get("rarity") or 0) == 5:
-                five_n += 1
-        ts = [int(r["createdAt"]) for r in rows]
-        faces = []
+        by_sid: dict[int, dict] = {}
         for r in cards:
             sid = int(r["objectId"])
-            meta = svt.get(sid) or {}
+            meta = svt.get(sid) or ce.get(sid) or {}
             if not meta:
                 continue
             rar = int(meta.get("rarity") or 0)
-            if rar < 4:
+            if rar < 4:                                # 只展示四星及以上
                 continue
-            faces.append({"face": f"face_{sid}.png", "face_url": FACE.format(sid),
-                          "name": meta.get("name", ""), "rarity": rar})
-        four_n = 0
-        for r in cards:
-            sid = int(r["objectId"])
-            if int((svt.get(sid) or {}).get("rarity") or 0) == 4:
-                four_n += 1
+            slot = by_sid.setdefault(sid, {
+                "face": f"face_{sid}.png", "face_url": FACE.format(sid),
+                "name": meta.get("name", ""), "rarity": rar, "count": 0,
+                "up": sid in up_ids,
+            })
+            slot["count"] += 1
+        ts = [int(r["createdAt"]) for r in rows if r.get("createdAt")]
         kind = "福袋" if g.get("gacha_type") == "chargeStone" else (
             "常驻" if "剧情" in (g.get("name") or "") or "常驻" in (g.get("name") or "") else "限定")
+        name = (g.get("name") or f"早期卡池 #{gid}").replace("\n", " ")
+        key = frozenset(up_ids) if up_ids else frozenset({f"#{gid}"})
+        ent = merged_pools.get(key)
+        if ent is None:
+            merged_pools[key] = {
+                "kind": kind, "names": [name], "name": name,
+                "draws": gacha_num.get(int(gid), 0),
+                "records": len(cards),
+                "up_ids": sorted(up_ids),
+                "cards": by_sid,
+                "last_ts": max(ts) if ts else 0,
+            }
+        else:                                          # 同 UP 的复刻/续池：合并
+            ent["draws"] += gacha_num.get(int(gid), 0)
+            ent["records"] += len(cards)
+            ent["last_ts"] = max(ent["last_ts"], max(ts) if ts else 0)
+            if name not in ent["names"]:
+                ent["names"].append(name)
+            for sid, slot in by_sid.items():
+                if sid in ent["cards"]:
+                    ent["cards"][sid]["count"] += slot["count"]
+                else:
+                    ent["cards"][sid] = slot
+
+    pools = []
+    for ent in merged_pools.values():
+        cs = sorted(ent["cards"].values(), key=lambda x: (-x["up"], -x["rarity"], -x["count"]))
+        ups = [c for c in cs if c["up"]]
+        offs = [c for c in cs if not c["up"]]
+        five_n = sum(1 for c in cs if c["rarity"] == 5)
+        four_n = sum(1 for c in cs if c["rarity"] == 4)
         pools.append({
-            "kind": kind,
-            "faces": faces[:12],
-            "name": (g.get("name") or f"早期卡池 #{gid}").replace("\n", " "),
-            "draws": gacha_num.get(int(gid), 0),
-            "records": len(cards),
+            "kind": ent["kind"],
+            "name": ent["name"],
+            "extra_names": ent["names"][1:],
+            "draws": ent["draws"],
+            "records": ent["records"],
             "five": five_n,
             "four": four_n,
-            "time": (datetime.fromtimestamp(max(ts)).strftime("%m-%d") if ts else ""),
-            "last_ts": max(ts) if ts else 0,
+            "ups": ups,
+            "offs": offs,
+            "faces": (ups + offs)[:12],      # 预热素材仍按这个字段收
+            "time": (datetime.fromtimestamp(ent["last_ts"]).strftime("%m-%d")
+                     if ent["last_ts"] else "—"),
+            "last_ts": ent["last_ts"],
         })
     if mode == "all":
         # 全部模式：历史抽数 TOP 10（不含友情池）
@@ -706,12 +738,10 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         top.sort(key=lambda x: -x["draws"])
         pools = top[:10]
     else:
-        cutoff = time.time() - 60 * 86400
+        cutoff = time.time() - 180 * 86400
         pools = [p for p in pools if p["last_ts"] >= cutoff]
-        pools.sort(key=lambda p: (p["kind"] == "常驻", -p["last_ts"]))
-        normal = [p for p in pools if p["kind"] == "常驻"]
-        limited = [p for p in pools if p["kind"] != "常驻"]
-        pools = limited[:9] + normal[:1]
+        pools.sort(key=lambda p: -p["last_ts"])       # 按抽卡时间倒序
+        pools = pools[:12]
     events.sort(key=lambda e: -e["ts"])
     for e in events:
         e["time"] = datetime.fromtimestamp(e["ts"]).strftime("%m-%d %H:%M")
@@ -1097,16 +1127,21 @@ def card_html(model: dict) -> str:
     cells = "".join(_cell(g) for g in model["grid_year"])
     pool_title = "历史卡池 TOP 10" if model.get("mode") == "all" else "近期卡池"
     pool_sub = "BY DRAWS" if model.get("mode") == "all" else "RECENT BANNERS"
+    def _pcard(c: dict) -> str:
+        badge = f'<i class="cn">×{c["count"]}</i>' if c["count"] > 1 else ""
+        return (f'<div class="fc r{c["rarity"]}"><img src="../assets/{c["face"]}">'
+                f'{badge}</div>')
+
     pool_rows = "".join(
         f'<div class="pb"><div class="ph">'
         f'<span class="tag {"c" if p["kind"] == "常驻" else ("f" if p["kind"] == "福袋" else "")}">{p["kind"]}</span>'
-        f'<span class="pn">{esc(p["name"][:26])}</span>'
-        f'<span class="pd">{p["draws"]:,} 抽</span>'
-        + (f'<span class="stars">五星 {p["five"]} · 四星 {p["four"]}</span>' if p.get("records") else '')
-        + f'<span class="pt">{p["time"]}</span></div>'
-        + ('<div class="pf">' + "".join(
-            f'<div class="fc"><img src="../assets/{f["face"]}"></div>' for f in p["faces"]) + '</div>'
-           if p["faces"] else '')
+        f'<span class="pn">{esc(p["name"][:24])}</span>'
+        f'<span class="pd">{p["draws"]:,}<s>抽</s></span>'
+        f'<span class="pt">{p["time"]}</span></div>'
+        + (f'<div class="prow"><span class="plb up">UP</span><div class="pf">'
+           + "".join(_pcard(c) for c in p["ups"]) + '</div></div>' if p["ups"] else '')
+        + (f'<div class="prow"><span class="plb off">歪</span><div class="pf">'
+           + "".join(_pcard(c) for c in p["offs"]) + '</div></div>' if p["offs"] else '')
         + '</div>'
         for p in model["pools"])
     rows = "".join(
