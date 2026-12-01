@@ -118,6 +118,18 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict,
 
     NORMAL7 = {"saber", "archer", "lancer", "rider", "caster", "assassin", "berserker"}
 
+    _all_ts = sorted(t for lst in recs.values() for t, _g in lst)
+    _lo = _all_ts[0] if _all_ts else 0
+    _hi = _all_ts[-1] if _all_ts else 0
+
+    def is_non_gacha(ts: int, radius: int = 1800) -> bool:
+        if not _all_ts or not (_lo <= ts <= _hi):
+            return False
+        import bisect
+
+        i = bisect.bisect_left(_all_ts, ts - radius)
+        return not (i < len(_all_ts) and _all_ts[i] <= ts + radius)
+
     def match(sid: int, ts: int) -> int:
         """先看逐抽记录（时间对得上），再看「当时开着 + 你抽过 + UP 里有它」。"""
         best, gap = 0, 120
@@ -179,7 +191,11 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict,
             except Exception:
                 ts = 0
         g["ts"] = ts                    # 写回，后续工具/渲染都用得上
-        gid = match(sid, ts)
+        if is_non_gacha(ts):
+            g["non_gacha"] = True
+            gid = 0
+        else:
+            gid = match(sid, ts)
         try:
             _feats = {int(x) for x in json.loads((gtype.get(gid) or {}).get("featured") or "[]")}
         except Exception:
@@ -191,8 +207,11 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict,
             ups = {int(x) for x in json.loads(ginfo.get("featured") or "[]")}
         except Exception:
             pass
-        name = (ginfo.get("name") or "").replace("\n", " ").strip() or (
-            f"早期卡池 #{gid}" if gid else "来源未确定")
+        if g.get("non_gacha"):
+            name = "自选 / 赠送"
+        else:
+            name = (ginfo.get("name") or "").replace("\n", " ").strip() or (
+                f"早期卡池 #{gid}" if gid else "来源未确定")
         kind = "福袋" if ginfo.get("gacha_type") == "chargeStone" else (
             "常驻" if (not gid or "剧情" in name or "常驻" in name) else "限定")
         key = frozenset(ups) if ups else frozenset({f"#{gid or 'x'}"})
