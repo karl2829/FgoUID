@@ -112,12 +112,13 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .ycell .gone{font-size:11px}
 .ycell .gone{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:9px;
   color:#FFD9D9;background:rgba(120,20,20,.72)}
-.ypdraw{text-align:center;font-size:14px;color:var(--num);margin-top:5px;line-height:1.7}
+.ypdraw{display:flex;align-items:center;justify-content:center;gap:5px;
+  font-size:14px;color:var(--num);margin-top:5px;line-height:1.6}
 .ysum{margin:14px var(--pad-x) 0;padding:9px 14px;border-radius:10px;text-align:center;
   font-size:13px;color:#C3CFDF;letter-spacing:.02em;
   background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
-.ypdraw .tg{display:inline-block;font-size:11px;padding:1px 6px;border-radius:4px;
-  color:#131E33;margin-right:5px;letter-spacing:.02em}
+.ypdraw .tg{flex:0 0 auto;font-size:11px;padding:1px 6px;border-radius:4px;
+  color:#131E33;letter-spacing:.02em;white-space:nowrap}
 .ypdraw .tg.up{background:linear-gradient(180deg,#F8EDCB,#C9A227)}
 .ypdraw .tg.bag{background:linear-gradient(180deg,#F5D3AE,#C98A4B)}
 .ypdraw .tg.off{background:linear-gradient(180deg,#CBD8E8,#8AA2BE)}
