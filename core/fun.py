@@ -80,7 +80,9 @@ def today_waifu(user_id: str, day: str | None = None,
     key = f"{user_id}:{kind}"
     hist = _load_hist()
     mine = hist.get(key) or []
-    recent = {r.get("id") for r in mine[-KEEP:] if r.get("id")}
+    # 排除「最近 KEEP 天」时要把今天自己那条剔掉，否则同一天第二次查询会换人
+    recent = {r.get("id") for r in mine[-KEEP:]
+              if r.get("id") and r.get("day") != day}
 
     seed = f"{user_id}:{day}:{kind}:{SALT}".encode("utf-8")
     base = int(hashlib.sha1(seed).hexdigest(), 16) % len(pool)
