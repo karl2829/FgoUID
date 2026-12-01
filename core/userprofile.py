@@ -92,10 +92,10 @@ def total_size() -> int:
 
 def update_meta(uid: int | str, patch: dict) -> bool:
     """只改 meta（不动 model），用于后台整理抽卡记录。"""
-    data = load(uid)
-    if not data:
+    model = load(uid)                  # load() 返回的就是 model 本体
+    if not model:
         return False
-    meta = data.get("meta") or {}
+    meta = load_meta(uid) or {}
     meta.update(patch or {})
-    save(uid, data.get("model") or {}, meta)
+    save(uid, model, meta)
     return True

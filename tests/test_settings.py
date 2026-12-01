@@ -49,3 +49,17 @@ def test_hist_toggle_defaults_on_and_round_trips():
     assert settings.hist_on() is False
     settings.set_hist(True)
     assert settings.hist_on() is True
+
+
+def test_update_meta_keeps_model(tmp_path, monkeypatch):
+    """update_meta 不能把 model 写空（曾因 load() 返回值理解错导致档案被清空）。"""
+    from pathlib import Path
+
+    from core import userprofile
+
+    monkeypatch.setattr(userprofile, "DIR", tmp_path)
+    userprofile.save("1", {"name": "测试", "lv": 150}, {"pools": 3})
+    assert userprofile.update_meta("1", {"pools": 9}) is True
+    model = userprofile.load("1")
+    assert model and model["name"] == "测试" and model["lv"] == 150
+    assert userprofile.load_meta("1")["pools"] == 9
