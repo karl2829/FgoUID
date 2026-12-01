@@ -27,9 +27,22 @@ def test_up_order_by_release_number():
     assert '"up_cno": max((cno.get(s, 0) for s in ups), default=0)' in src
 
 
-def test_cards_sorted_newest_first():
+def test_cards_up_first_then_newest():
+    """组内先排 UP，再排歪到的；各自按实装号倒序。"""
     src = _src()
-    assert 'ent["cards"].sort(key=lambda x: -x["cno"])' in src
+    assert 'ent["cards"].sort(key=lambda x: (x["svt_id"] not in up_set, -x["cno"]))' in src
+
+
+def test_off_banner_inferred_from_open_pools():
+    """歪到的角色要归到当时开着的那个池，而不是丢进常驻。"""
+    from core.account_card import infer_pool
+
+    windows = [(100, 200, 1), (150, 300, 2)]
+    featured = {1: [11], 2: [22]}
+    nums = {1: 50, 2: 200}
+    assert infer_pool(22, 180, windows, featured, nums) == 2     # 在 2 号池 UP 里
+    assert infer_pool(99, 180, windows, featured, nums) == 2     # 歪的 → 抽得最多的 2 号
+    assert infer_pool(99, 999, windows, featured, nums) == 0     # 当时没有池开着
 
 
 def test_pool_box_has_draws_below():
