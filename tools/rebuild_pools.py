@@ -229,7 +229,9 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict,
         up_set = set(e.get("up_ids") or [])
         e["cards"].sort(key=lambda x: (int(x.get("svt_id") or 0) not in up_set,
                                        -int(x.get("cno") or 0)))
-    out.sort(key=lambda e: (e["kind"] == "常驻", -e["up_cno"], e["name"]))
+    for e in out:
+        e["ts"] = max((int(c.get("ts") or 0) for c in e["cards"]), default=0)
+    out.sort(key=lambda e: -e["ts"])          # 按获得时间倒序
     return out
 
 
