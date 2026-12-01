@@ -95,7 +95,7 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict) -> list[
     """2026 记录：把当年获得的五星按「来源卡池」分组（同 UP 合并、常驻最后）。"""
     sync = (meta or {}).get("sync") or {}
     hist = sync.get("hist") or {}
-    nums = sync.get("nums") or {}
+    nums = {int(k): int(v or 0) for k, v in (sync.get("nums") or {}).items()}
     # 从者 → 卡池：取该从者最后一次出现在哪个池的出货记录里
     sid_pool: dict[int, int] = {}
     for gid, rows in hist.items():
