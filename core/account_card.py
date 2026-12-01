@@ -729,11 +729,13 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
                 continue
             top.append({
                 "name": nm,
+                "extra_names": [],
                 "kind": "福袋" if g.get("gacha_type") == "chargeStone" else (
                     "常驻" if "剧情" in nm else "限定"),
-                "draws": draws_n, "five": 0, "four": 0, "faces": [], "records": 0,
+                "draws": draws_n, "five": 0, "four": 0,
+                "faces": [], "ups": [], "offs": [], "records": 0,
                 "time": datetime.fromtimestamp(started).strftime("%Y-%m"),
-                "last_ts": 0,
+                "last_ts": started,
             })
         top.sort(key=lambda x: -x["draws"])
         pools = top[:10]
