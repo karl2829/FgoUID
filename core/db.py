@@ -264,7 +264,9 @@ def find_ce(query: str):
 
 
 def format_servant(row: sqlite3.Row) -> str:
-    lines = [f"【{row['name']}】{'★' * (row['rarity'] or 0)} {row['servant_class']}"]
+    from .stars import text as _star_text
+
+    lines = [f"【{row['name']}】{_star_text(row['rarity'])} {row['servant_class']}"]
     if row["name_jp"] and row["name_jp"] != row["name"]:
         lines.append(f"日文名：{row['name_jp']}")
     meta = [f"{label} {row[key]}" for label, key in (("属性", "alignment"), ("阵营", "camp"), ("性别", "gender")) if row[key]]
@@ -283,7 +285,7 @@ def format_servant(row: sqlite3.Row) -> str:
 
 
 def format_ce(row: sqlite3.Row) -> str:
-    lines = [f"【{row['name']}】{'★' * (row['rarity'] or 0)} COST {row['cost']}｜{row['ce_type']}"]
+    lines = [f"【{row['name']}】{_star_text(row['rarity'])} COST {row['cost']}｜{row['ce_type']}"]
     if row["effect"]:
         lines.append(f"效果：{row['effect'][:200]}")
     lines.append(f"（{row['region']} 数据｜ID {row['id']}）")

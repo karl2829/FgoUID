@@ -8,6 +8,7 @@ import html as _html
 import time
 
 from . import render, store
+from . import stars as _stars
 from .account_card import CLASS_CN, FACE, PKG, TEMPLATE, _nick_html
 
 TEMPLATE_FILE = TEMPLATE.parent / "coins_card.html"
@@ -41,7 +42,7 @@ def coins_html(rows: list[dict], rarity: int, saved_at: int = 0,
         body = (f'<div class="single"><div class="face"><img src="../assets/face_{sid}.png"></div>'
                 f'<div class="info"><div class="nm">{esc(single["name"])}</div>'
                 f'<div class="cl">{esc(CLASS_CN.get(single.get("cls", ""), single.get("cls", "")))}'
-                f'　·　{single.get("rarity", 0)}★</div>'
+                f'　·　{_stars.span(single.get("rarity", 0))}</div>'
                 f'<div class="v">{int(single["num"]):,}<s>枚 现存</s></div>'
                 + ('<div class="sub2">活动赠送从者，累计无法推算</div>'
                    if single.get("no_total") else
@@ -66,7 +67,7 @@ def coins_html(rows: list[dict], rarity: int, saved_at: int = 0,
                 + ('<i>累计 —</i>' if r.get("no_total") else
                    f'<i>累计 {int(r.get("total") or 0):,}</i>') + '</div></div>')
         body = f'<div class="list">{"".join(items)}</div>'
-        title = f"从者币 · {rarity}★" if rarity else "从者币"
+        title = f"从者币 · {_stars.text(rarity)}" if rarity else "从者币"
 
     html = TEMPLATE_FILE.read_text(encoding="utf-8")
     for key, val in {"TITLE": title, "TODAY": today, "DATA_AT": data_at,

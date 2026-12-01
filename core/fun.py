@@ -106,7 +106,9 @@ def today_waifu(user_id: str, day: str | None = None,
 
 
 def format_waifu(pick: dict) -> str:
-    stars = "★" * int(pick.get("rarity") or 0)
+    from .stars import text as _star_text
+
+    stars = _star_text(pick.get("rarity"))
     title = "今日老公" if pick.get("kind") == "husband" else "今日老婆"
     return (
         f"【{title}】{pick['date']}\n"

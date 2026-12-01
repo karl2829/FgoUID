@@ -107,7 +107,9 @@ def ce_model(ce: dict, detail: dict | None, lang: str = "zh") -> dict:
 
 
 def _stars(n: int) -> str:
-    return "★" * max(0, min(int(n or 0), 8))
+    from . import stars as _stars
+
+    return _stars.span(n)
 
 
 def ce_html(model: dict) -> str:

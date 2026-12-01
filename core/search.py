@@ -86,10 +86,14 @@ def describe_hit(etype: str, row) -> str:
     name = _get(row, "name")
     if etype == "servant":
         klass = str(_get(row, "servant_class") or "").lower()
-        stars = "★" * int(_get(row, "rarity", 0) or 0)
+        from .stars import text as _star_text
+
+        stars = _star_text(_get(row, "rarity", 0))
         return f"{tag}｜{klass.capitalize()} {stars}｜{name}"
     if etype == "ce":
-        stars = "★" * int(_get(row, "rarity", 0) or 0)
+        from .stars import text as _star_text
+
+        stars = _star_text(_get(row, "rarity", 0))
         return f"{tag}｜{stars} COST {_get(row, 'cost')}｜{name}"
     return f"{tag}｜{name}"
 

@@ -14,6 +14,7 @@ import html as _html
 from pathlib import Path
 
 from . import render, store
+from . import stars as _stars
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "alias_card.html"
@@ -55,7 +56,7 @@ def model_for(etype: str, row, aliases: list[dict]) -> dict:
         tier = "gold" if rarity >= 4 else ("silver" if rarity == 3 else "bronze")
         icon = f"../card/assets/{_icon_key(cls)}_{tier}.png"
         sub = (f'<img src="{icon}"><span>{CLASS_CN.get(cls, cls) or "从者"}</span>'
-               f'<span class="star">{"★" * min(rarity, 5)}</span>')
+               f'<span class="star">{_stars.span(rarity)}</span>')
         cno = f"ID {eid}"
         try:
             from .db import _conn
@@ -72,7 +73,7 @@ def model_for(etype: str, row, aliases: list[dict]) -> dict:
     elif etype == "ce":
         name = str(g("name") or "")
         face, furl = f"ce_{eid}.png", CE_FACE_URL.format(eid)
-        sub = f"概念礼装　·　{int(g('rarity', 0) or 0)}★　·　COST {int(g('cost', 0) or 0)}"
+        sub = f"概念礼装　·　{_stars.text(g('rarity'))}　·　COST {int(g('cost', 0) or 0)}"
         cno = f"ID {eid}"
     else:
         name = str(g("name") or "")
