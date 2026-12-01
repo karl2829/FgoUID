@@ -341,6 +341,30 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
             if ts:
                 draw_records.setdefault(sid, []).append((ts, int(gid)))
 
+    def attribute_pool(sid: int, ts: int) -> int:
+        """这个五星来自哪个池：只看「当时开着 + 你抽过 + UP 名单里有它」。
+
+        优先石抽池（比福袋池具体：福袋的 UP 名单动辄 20 骑），
+        多个候选时取 UP 名单最小的那个（最具体）。
+        """
+        if not ts:
+            return 0
+        cands = []
+        for gid, g in gtype.items():
+            if not (int(g.get("started_at") or 0) <= ts <= int(g.get("ended_at") or 2 ** 31)):
+                continue
+            if int(gacha_num.get(gid, 0) or 0) <= 0:
+                continue
+            feats = featured_map.get(gid) or ()
+            if sid not in feats:
+                continue
+            cands.append((gid, str(g.get("gacha_type") or ""), len(feats)))
+        if not cands:
+            return 0
+        cands.sort(key=lambda x: (x[1] == "chargeStone", x[2],
+                                  -int(gacha_num.get(x[0], 0) or 0)))
+        return cands[0][0]
+
     def match_pool(sid: int, ts: int) -> int:
         """只有当逐抽记录里的时间与这只从者的获得时间对得上，才敢说它来自那个池。"""
         if not ts:
@@ -386,7 +410,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         meta = svt.get(sid, {})
         if int(meta.get("rarity") or 0) != 5:
             continue
-        gid = match_pool(sid, ts)
+        gid = match_pool(sid, ts) or attribute_pool(sid, ts)
         yg.append({
             "svt_id": sid, "name": meta.get("name", ""),
             "cno": cno.get(sid, 0),
