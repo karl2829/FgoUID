@@ -232,21 +232,6 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         except (TypeError, ValueError):
             continue
 
-    # 按月五星：coll 里所有五星（含已消耗），按 createdAt 归月，给时间轴用
-    # [不重复个数(图鉴), 获得总数(含重复)]
-    monthly_five: dict[str, list[int]] = {}
-    for r in five:
-        try:
-            ts = int(r.get("createdAt") or 0)
-        except (TypeError, ValueError):
-            continue
-        if not ts:
-            continue
-        mo = time.strftime("%Y-%m", time.localtime(ts))
-        got = max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0), 1)
-        slot = monthly_five.setdefault(mo, [0, 0])
-        slot[0] += 1
-        slot[1] += got
 
 
     grid = []
@@ -267,6 +252,18 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
             "face_url": FACE.format(sid),
         })
     grid.sort(key=lambda x: -x["cno"] or -x["svt_id"])   # 按实装顺序倒排（图鉴编号）
+
+    # 按月五星（[图鉴数, 出货总数]）：和「抽卡记录」的当年网格同源同口径——
+    # 只算当前持有的，已卖掉的统计不到（游戏侧没有更细的来源）
+    monthly_five: dict[str, list[int]] = {}
+    for g in grid:
+        ts = int(g.get("ts") or 0)
+        if not ts:
+            continue
+        mo = time.strftime("%Y-%m", time.localtime(ts))
+        slot = monthly_five.setdefault(mo, [0, 0])
+        slot[0] += 1
+        slot[1] += int(g.get("count") or 1)
     gacha_num = {int(r["gachaId"]): int(r["num"]) for r in (rep.get("userGacha") or [])}
 
     # 按月抽数 / 福袋数：卡池开卡时间归月（卡池级，跨月卡池会略有偏差）
