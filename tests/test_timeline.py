@@ -48,3 +48,14 @@ def test_best_month_and_counts():
 
 def test_empty_returns_nothing():
     assert timeline.build({"grid": []}) == {}
+
+
+def test_html_renders_without_missing_keys():
+    """模板占位符必须都能填上（之前 five_span → span 改名漏了，线上直接降级）。"""
+    from core import timeline_card
+
+    m = timeline.build({"monthly_five": {"2026-10": 2}, "coll_five": 480,
+                        "draws": 39275, "rate": 1.1563})
+    html = timeline_card.timeline_html(m)
+    assert "近一年每月获得五星" in html
+    assert "{{" not in html

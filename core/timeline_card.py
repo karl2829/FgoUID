@@ -64,7 +64,7 @@ def timeline_html(model: dict) -> str:
     note = f'共 {model["active_months"]} 个月有五星记录' if model.get("active_months") else ""
     html = TEMPLATE.read_text(encoding="utf-8")
     for key, val in {
-        "SPAN": esc(model["five_span"]),
+        "SPAN": esc(model["span"]),
         "TOTAL_FIVE": f'{model["cumulative"]["five"]:,}',
         "NOTE": esc(note),
         "KPI": _kpi(model),
