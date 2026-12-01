@@ -74,6 +74,7 @@ def timeline_html(model: dict) -> str:
     html = TEMPLATE.read_text(encoding="utf-8")
     for key, val in {
         "SPAN": esc(model["five_span"]),
+        "TOTAL_FIVE": f'{model["cumulative"]["five"]:,}',
         "NOTE": esc(note),
         "KPI": _kpi(model),
         "BARS": bars,
