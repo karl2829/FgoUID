@@ -120,6 +120,7 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict) -> list[
                                       int(mo), int(dd), 12, 0, 0, 0, 0, -1)))
             except Exception:
                 ts = 0
+        g["ts"] = ts                    # 写回，后续工具/渲染都用得上
         gid = sid_pool.get(sid, (0, 0))[1] or infer_pool(
             sid, ts, windows, {k: set(v) for k, v in _feat(gtype).items()}, nums)
         ginfo = gtype.get(gid) or {}
