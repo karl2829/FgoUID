@@ -300,8 +300,11 @@ async def get_help_png(quality: str = "hd") -> bytes | None:
         return None
 
     hero = hero_bytes()
+    extra = None
+    if hero:                     # 两种 key 都塞进去，渲染器按哪个匹配都能取到
+        extra = {HERO_NAME: hero, f"../assets/{HERO_NAME}": hero}
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
-                                  extra_images=({HERO_NAME: hero} if hero else None))
+                                  extra_images=extra)
     try:
         path.write_bytes(png)
         for stale in path.parent.glob("help_*.img"):
