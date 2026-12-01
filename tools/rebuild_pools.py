@@ -271,8 +271,7 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict,
         if slot is None:
             cnt = next((int(x.get("count") or 1) for x in (model.get("grid") or [])
                         if int(x.get("svt_id") or 0) == sid), int(g.get("count") or 1))
-            g = dict(g)
-            g["count"] = cnt
+            g["count"] = cnt            # 写回 grid_year，别只改副本
             ent["cards"].append(g)
         else:
             slot["ts"] = max(int(slot.get("ts") or 0), ts)
