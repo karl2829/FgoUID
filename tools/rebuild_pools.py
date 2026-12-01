@@ -111,12 +111,30 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict) -> list[
                 recs.setdefault(sid, []).append((ts, int(gid)))
 
     def match(sid: int, ts: int) -> int:
+        """先看逐抽记录（时间对得上），再看「当时开着 + 你抽过 + UP 里有它」。"""
         best, gap = 0, 120
         for rts, gid in recs.get(sid, []):
             d = abs(rts - ts)
             if d <= gap:
                 best, gap = gid, d
-        return best
+        if best or not ts:
+            return best
+        cands = []
+        for gid, g in gtype.items():
+            if not (int(g.get("started_at") or 0) <= ts <= int(g.get("ended_at") or 2 ** 31)):
+                continue
+            if int(nums.get(gid) or 0) <= 0:
+                continue
+            try:
+                feats = [int(x) for x in json.loads(g.get("featured") or "[]")]
+            except Exception:
+                feats = []
+            if sid in feats:
+                cands.append((gid, str(g.get("gacha_type") or ""), len(feats)))
+        if not cands:
+            return 0
+        cands.sort(key=lambda x: (x[1] == "chargeStone", x[2], -int(nums.get(x[0]) or 0)))
+        return cands[0][0]
 
     windows = _windows(gtype)
     groups: dict[frozenset, dict] = {}
