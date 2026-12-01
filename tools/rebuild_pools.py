@@ -55,18 +55,15 @@ def _pools_by_servant(gtype: dict) -> dict[int, list[tuple[int, int, int]]]:
 
 
 def _guess_pool(sid: int, ts: int, by_svt: dict) -> int:
-    """找出这次获得最可能来自哪个卡池：先看覆盖该时间的，再退到最近的先前池。"""
+    """只有卡池窗口正好覆盖获得时间、且该从者在这个池 UP 里，才算这个池出的。
+
+    找不到就返回 0（归到「常驻 / 其他」），不要瞎猜成某个老限定池。
+    """
     cands = by_svt.get(sid) or []
-    if not cands:
+    if not cands or not ts:
         return 0
-    if ts:
-        hit = [c for c in cands if c[0] <= ts <= c[1]]
-        if hit:
-            return max(hit, key=lambda c: c[0])[2]
-        before = [c for c in cands if c[0] <= ts]
-        if before:
-            return max(before, key=lambda c: c[0])[2]
-    return max(cands, key=lambda c: c[0])[2]
+    hit = [c for c in cands if c[0] <= ts <= c[1]]
+    return max(hit, key=lambda c: c[0])[2] if hit else 0
 
 
 def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict) -> list[dict]:
@@ -101,9 +98,9 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict) -> list[
         except Exception:
             pass
         name = (ginfo.get("name") or "").replace("\n", " ").strip() or (
-            f"早期卡池 #{gid}" if gid else "来源未知")
+            f"早期卡池 #{gid}" if gid else "常驻 / 其他")
         kind = "福袋" if ginfo.get("gacha_type") == "chargeStone" else (
-            "常驻" if ("剧情" in name or "常驻" in name) else "限定")
+            "常驻" if (not gid or "剧情" in name or "常驻" in name) else "限定")
         key = frozenset(ups) if ups else frozenset({f"#{gid or 'x'}"})
         ent = groups.get(key)
         if ent is None:
