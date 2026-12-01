@@ -48,8 +48,14 @@ body{padding:40px;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-ser
 .corner.br{right:14px;bottom:14px;border-right:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);border-radius:0 0 4px 0}
 
 /* ---------- 头部 ---------- */
-.hd{position:relative;z-index:1;display:flex;align-items:flex-start;justify-content:space-between;
-  gap:24px;padding:var(--sp-4) var(--pad-x) 0}
+.hero{position:absolute;right:0;top:0;width:560px;height:340px;z-index:0;overflow:hidden}
+.hero-img{position:absolute;right:24px;top:0;width:400px;height:auto;opacity:.92}
+.hero-fade{position:absolute;left:0;top:0;right:0;bottom:0;
+  background:linear-gradient(90deg,var(--bg-top) 0%,rgba(23,36,61,.92) 22%,rgba(23,36,61,.35) 58%,rgba(23,36,61,0) 96%)}
+.hero-fade2{position:absolute;left:0;right:0;bottom:0;height:120px;
+  background:linear-gradient(180deg,rgba(23,36,61,0),rgba(23,36,61,.85) 78%,var(--bg-top) 100%)}
+.hd{position:relative;z-index:2;display:flex;align-items:flex-start;justify-content:space-between;
+  gap:24px;padding:var(--sp-4) var(--pad-x) 0;min-height:250px}
 .hd-l{display:flex;flex-direction:column}
 .hr-top{display:flex;align-items:center;gap:16px}
 .emwrap{width:96px;height:96px;border-radius:50%;flex:0 0 96px;display:flex;
@@ -63,9 +69,6 @@ body{padding:40px;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-ser
 h1{font-size:52px;line-height:1.18;color:var(--text-1);margin-top:var(--sp-2);letter-spacing:.10em;
   text-shadow:0 2px 10px rgba(0,0,0,.55)}
 .sub{font-size:17px;color:var(--text-3);margin-top:var(--sp-1);letter-spacing:.03em}
-.hd-r{display:flex;align-items:center;gap:10px}
-.ver{font-size:12.5px;letter-spacing:.10em;color:var(--gold);padding:5px 12px;border-radius:16px;
-  border:1px solid var(--g32);background:var(--g06)}
 .pill{display:flex;align-items:center;gap:8px;flex:0 0 auto;margin-top:6px;
   padding:9px 15px 10px;border-radius:9px;font-size:15px;letter-spacing:.16em;color:var(--gold-hi);
   background:var(--g10);border:1px solid var(--g48);
@@ -85,54 +88,34 @@ h1{font-size:52px;line-height:1.18;color:var(--text-1);margin-top:var(--sp-2);le
 .st2 span,.st2 b{flex:0 0 140px;display:block;text-align:center}
 .st2 .hd span{font-size:11px;color:#7E8CA2;letter-spacing:.20em;padding:4px 0 2px}
 .st2 b{font-weight:400;font-size:23px;color:var(--gold-hi);line-height:1.35}
-.stats{display:flex;gap:10px;width:100%;border-radius:11px;
+.stats{display:inline-flex;border-radius:11px;
   background:var(--ink-42);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
-.stats .st{flex:1 1 0;min-width:0;text-align:center;padding:14px 10px 15px;border-radius:12px;
-  background:linear-gradient(180deg,rgba(201,162,39,.11),rgba(201,162,39,.02));
-  border:1px solid var(--g24);box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
+.stats .st{flex:0 0 auto;min-width:150px;text-align:center;padding:12px 28px 13px;
   border-right:1px solid var(--g16)}
 .stats .st:last-child{border-right:0}
-.stats .st i{display:block;font-style:normal;font-size:11px;color:#8B98AE;letter-spacing:.16em}
-.stats .st b{display:block;font-weight:400;font-size:31px;color:var(--gold-hi);margin-top:2px;
+.stats .st i{display:block;font-style:normal;font-size:11.5px;color:#7E8CA2;letter-spacing:.20em}
+.stats .st b{display:block;font-weight:400;font-size:27px;color:var(--gold-hi);margin-top:3px;
   font-variant-numeric:tabular-nums}
 
 /* ---------- 区块标题 ---------- */
-.sec-h{display:flex;align-items:center;gap:12px;margin:var(--sp-4) var(--pad-x) 0}
-.sec-h .ix{font-size:12.5px;color:var(--gold-mid);letter-spacing:.12em;
-  padding:3px 8px;border-radius:6px;border:1px solid var(--g32);background:var(--g06)}
-.sec-h .ic{font-size:15px;color:var(--gold);opacity:.9}
-.sec-h .bar{width:5px;height:24px;border-radius:2px;background:linear-gradient(180deg,#F8EDCB,#C9A227 52%,#8A6E1A)}
-.sec-h .t{font-size:22px;color:var(--gold-hi);letter-spacing:.22em}
-.sec-h .line{flex:1;height:1px;background:linear-gradient(90deg,var(--g60),rgba(201,162,39,0))}
+.sec-h{display:flex;align-items:center;gap:14px;margin:var(--sp-4) var(--pad-x) 0}
+.sec-h .bar{width:5px;height:24px;border-radius:2px;
+  background:linear-gradient(180deg,#FFFFFF,--ac 45%,--ac 55%,rgba(0,0,0,.35))}
+.sec-h .t{font-size:22px;color:var(--ac,var(--gold-hi));letter-spacing:.22em}
+.sec-h .line{flex:1;height:1px;background:linear-gradient(90deg,var(--ac,rgba(201,162,39,.6)),rgba(201,162,39,0))}
 .sec-h .n{font-size:13.5px;color:var(--text-3);letter-spacing:.18em}
 
-/* ---------- 上手三步 ---------- */
-.steps{position:relative;z-index:1;display:flex;align-items:stretch;gap:10px;
-  margin:var(--sp-3) var(--pad-x) 0}
-.step{flex:1 1 0;width:0;min-width:0;display:flex;align-items:center;gap:12px;padding:12px 16px;
-  border-radius:12px;border:1px solid var(--g24);
-  background:linear-gradient(180deg,rgba(201,162,39,.10),rgba(201,162,39,.02))}
-.step i{flex:0 0 26px;height:26px;border-radius:50%;display:flex;align-items:center;
-  justify-content:center;font-style:normal;font-size:13.5px;color:#13233B;
-  background:linear-gradient(180deg,#F8EDCB,#C9A227)}
-.step b{display:block;font-weight:400;font-size:15.5px;color:var(--gold-hi);letter-spacing:.02em}
-.step span{display:block;font-size:12.5px;color:var(--text-3);margin-top:2px}
-.arw{flex:0 0 auto;display:flex;align-items:center;font-size:20px;color:var(--g48)}
-
 /* ---------- 指令行 ---------- */
-.cmds{position:relative;z-index:1;margin:16px var(--pad-x) 0;display:flex;flex-wrap:wrap;gap:9px}
-.cmds .row{flex:1 1 calc(50% - 9px);min-width:0}
-.row{display:flex;align-items:center;gap:16px;padding:12px 18px;border-radius:11px;
+.cmds{position:relative;z-index:1;margin:20px var(--pad-x) 0;display:flex;flex-direction:column;gap:12px}
+.row{display:flex;align-items:center;gap:18px;padding:16px 20px;border-radius:12px;
   border:1px solid rgba(255,255,255,.07);
   background:linear-gradient(180deg,#1E2F4D,#182742);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.08), inset 0 -1px 0 rgba(0,0,0,.40), 0 2px 10px rgba(0,0,0,.30)}
-.k{flex:0 0 auto;min-width:0;max-width:62%;display:flex;align-items:center;gap:8px;
-  padding:7px 14px 7px 12px;border-radius:7px;font-size:15.5px;letter-spacing:.02em;color:var(--gold-hi);
-  background:linear-gradient(180deg,rgba(20,32,52,.92),rgba(12,21,36,.92));
-  border:1px solid var(--g48);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.10), 0 1px 2px rgba(0,0,0,.5)}
-.k i{font-style:normal;color:var(--gold-mid);font-size:15px;line-height:1}
-.d{flex:1 1 auto;min-width:0;font-size:14.5px;line-height:1.55;color:var(--text-2);letter-spacing:.01em}
+.k{flex:0 0 auto;min-width:180px;max-width:44%;display:flex;align-items:center;justify-content:center;
+  padding:var(--sp-1) 20px;border-radius:8px;font-size:17px;letter-spacing:.02em;color:var(--gold-hi);
+  background:var(--g12);border:1px solid var(--g48);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10)}
+.d{flex:1 1 auto;min-width:0;font-size:15.5px;line-height:1.58;color:var(--text-2);letter-spacing:.01em}
 .e{flex:0 0 218px;text-align:right;font-size:14px;color:#9AA6BD;letter-spacing:.01em;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .e b{color:var(--text-2);font-weight:400}
@@ -140,7 +123,6 @@ h1{font-size:52px;line-height:1.18;color:var(--text-1);margin-top:var(--sp-2);le
 /* ---------- 辅助指令（两列） ---------- */
 .duo{display:flex;gap:var(--sp-1);margin:var(--sp-2) var(--pad-x) 0}
 .duo .row{flex:1 1 0;flex-direction:column;align-items:flex-start;gap:var(--sp-1);padding:14px 18px 15px}
-.duo .row{border:1px solid var(--g24)}
 .duo .k{flex:0 0 auto;justify-content:flex-start;padding:7px 16px 8px;font-size:17px}
 .duo .d{flex:0 0 auto;font-size:14.5px;line-height:1.5;color:var(--text-3)}
 
@@ -175,10 +157,9 @@ h1{font-size:52px;line-height:1.18;color:var(--text-1);margin-top:var(--sp-2);le
   background:rgba(255,255,255,.05)}
 .grid{display:flex;gap:12px;margin:20px var(--pad-x) 0}
 .gi{flex:1 1 0;min-width:0;padding:13px 16px 13px;border-radius:11px;
-  background:linear-gradient(180deg,#1E2F4D,#182742);
   border:1px dashed rgba(255,255,255,.30);background:rgba(11,18,32,.30);
   display:flex;flex-direction:column;gap:6px}
-.gi.on{border:1px solid var(--g24);
+.gi.on{border:1px solid var(--g48);
   background:linear-gradient(180deg,rgba(30,47,77,.78),rgba(24,39,66,.78));
   box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 2px 10px rgba(0,0,0,.25)}
 .gi .gk{font-size:16.5px;color:#8FA0BC;letter-spacing:.02em}
@@ -194,6 +175,11 @@ h1{font-size:52px;line-height:1.18;color:var(--text-1);margin-top:var(--sp-2);le
 <div class="corner bl"></div><div class="corner br"></div>
 <div class="sheen"></div>
 
+<div class="hero">
+  <img class="hero-img" src="../assets/help_hero.png">
+  <div class="hero-fade"></div>
+  <div class="hero-fade2"></div>
+</div>
 <header class="hd">
   <div class="hd-l">
     <div class="hr-top">
@@ -202,12 +188,11 @@ h1{font-size:52px;line-height:1.18;color:var(--text-1);margin-top:var(--sp-2);le
     </div>
     <h1>{{TITLE}}</h1>
   </div>
-  <div class="hd-r"><div class="pill"><i></i>{{PILL}}</div><div class="ver">{{VERSION}}</div></div>
+  <div class="pill"><i></i>{{PILL}}</div>
 </header>
 
 <div class="rule"></div>
 <div class="statwrap">{{STATS}}</div>
-{{STEPS}}
 
 {{BODY}}
 <div class="orn"><i></i><b></b><i></i></div>

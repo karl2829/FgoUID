@@ -28,20 +28,12 @@ EYEBROW_RIGHT = "G S - C O R E&nbsp;&nbsp;·&nbsp;&nbsp;P L U G I N"
 TITLE = "指令帮助"
 SUB = "FGO 查询插件　·　指令即查　·　数据来自 fgo-wiki 离线快照"
 PILL = "运行中"
-VERSION = "v0.1.0"
-
-# 上手三步（放在统计卡下面，新手一眼知道从哪开始）
-STEPS = [
-    ("1", "fgo导入", "上传抓包建档"),
-    ("2", "fgo刷新", "增量更新数据"),
-    ("3", "fgo档案", "看资源与图鉴"),
-]
 
 # 四块结构（改命令就改这里，HTML 与将来的 PIL 共用）
 SECTION_WIKI = {
     "title": "WIKI 查询",
     "en": "W I K I",
-    "icon": "◆",
+    "color": "#E3C36B",
     "kind": "rows",
     "rows": [
         {"k": "fgo&lt;名称&gt;", "d": "支持从者／礼装／御主衣服／自定义别名", "e": ""},
@@ -54,7 +46,7 @@ SECTION_WIKI = {
 SECTION_TEAMS = {
     "title": "Chaldea 阵容",
     "en": "C H A L D E A",
-    "icon": "◇",
+    "color": "#7FB8E8",
     "kind": "rows",
     "rows": [
         {"k": "fgo阵容", "d": "查询当前活动阵容推荐", "e": ""},
@@ -66,7 +58,7 @@ SECTION_TEAMS = {
 SECTION_ACCOUNT = {
     "title": "个人数据",
     "en": "A C C O U N T",
-    "icon": "◈",
+    "color": "#7BD3A8",
     "kind": "grid",
     "cols": 2,
     "items": [
@@ -84,7 +76,7 @@ SECTION_ACCOUNT = {
 SECTION_FUN = {
     "title": "趣味",
     "en": "F U N",
-    "icon": "✦",
+    "color": "#FF9EC1",
     "kind": "grid",
     "cols": 3,
     "items": [
@@ -96,7 +88,7 @@ SECTION_FUN = {
 SECTION_SETTINGS = {
     "title": "设置",
     "en": "S E T T I N G S",
-    "icon": "⚙",
+    "color": "#A9B6CC",
     "kind": "grid",
     "cols": 2,
     "items": [
@@ -172,21 +164,17 @@ def help_model() -> dict:
             SECTION_FUN,
             SECTION_SETTINGS,
         ],
-        "steps": [{"no": n, "k": k, "d": d} for n, k, d in STEPS],
-        "version": VERSION,
         "footer": FOOTER,
     }
 
 
 # ---------------------------------------------------------------- HTML 投影
 
-def _sec_head(title: str, en: str, status: str = "", idx: int = 0,
-              icon: str = "") -> str:
+def _sec_head(title: str, en: str, status: str = "", color: str = "") -> str:
     tag = f'<span class="wip">{status}</span>' if status else ""
-    num = f'<span class="ix">{idx:02d}</span>' if idx else ""
-    ico = f'<span class="ic">{icon}</span>' if icon else ""
+    style = f' style="--ac:{color}"' if color else ""
     return (
-        f'<div class="sec-h">{num}{ico}'
+        f'<div class="sec-h"{style}><div class="bar"></div>'
         f'<div class="t">{title}</div>{tag}<div class="line"></div><div class="n">{en}</div></div>'
     )
 
@@ -205,15 +193,14 @@ def _grid_html(items: list[dict], cols: int = 3) -> str:
     return "".join(out)
 
 
-def _section_html(sec: dict, idx: int = 0) -> str:
+def _section_html(sec: dict) -> str:
     kind = sec["kind"]
-    head = _sec_head(sec["title"], sec["en"], sec.get("status", ""),
-                     idx, sec.get("icon", ""))
+    head = _sec_head(sec["title"], sec["en"], sec.get("status", ""), sec.get("color", ""))
     if kind == "grid":
         return head + _grid_html(sec["items"], cols=sec.get("cols", 3))
     if kind == "rows":
         rows = "".join(
-            f'<div class="row"><div class="k"><i>›</i>{r["k"]}</div>'
+            f'<div class="row"><div class="k">{r["k"]}</div>'
             f'<div class="d">{r["d"]}</div>'
             + (f'<div class="e">例　<b>{r["e"]}</b></div>' if r.get("e") else "")
             + "</div>"
@@ -235,19 +222,9 @@ def _section_html(sec: dict, idx: int = 0) -> str:
     raise ValueError(f"未知区块类型：{kind}")
 
 
-def _steps_html(model: dict) -> str:
-    out = []
-    for i, st in enumerate(model["steps"]):
-        if i:
-            out.append('<div class="arw">›</div>')
-        out.append(f'<div class="step"><i>{st["no"]}</i>'
-                   f'<div><b>{st["k"]}</b><span>{st["d"]}</span></div></div>')
-    return '<div class="steps">' + "".join(out) + "</div>"
-
-
 def help_html(model: dict) -> str:
     stats = _stats_html(model)
-    body = "\n".join(_section_html(sec, i) for i, sec in enumerate(model["sections"], 1))
+    body = "\n".join(_section_html(sec) for sec in model["sections"])
     hd, ft = model["header"], model["footer"]
     out = TEMPLATE.read_text(encoding="utf-8")
     for key, val in {
@@ -257,8 +234,6 @@ def help_html(model: dict) -> str:
 
         "PILL": hd["pill"],
         "STATS": stats,
-        "STEPS": _steps_html(model),
-        "VERSION": model.get("version", ""),
         "BODY": body,
         "FOOT_L1": ft["l1"],
         "FOOT_L2": ft["l2"],
@@ -270,6 +245,31 @@ def help_html(model: dict) -> str:
     if left:
         raise ValueError(f"模板还有未填充占位符：{left[:3]}")
     return out
+
+
+# ---------------------------------------------------------------- 顶部插画
+
+HERO_URL = "https://static.atlasacademy.io/CN/CharaGraph/800100/800100b@2.png"
+HERO_NAME = "help_hero.png"
+
+
+def hero_bytes() -> bytes | None:
+    """帮助卡顶部插画（官方立绘）；缓存到数据目录，失败返回 None（卡片退化为纯文字头部）。"""
+    path = cache_dir() / HERO_NAME
+    if path.is_file():
+        return path.read_bytes()
+    try:
+        import urllib.request
+
+        req = urllib.request.Request(HERO_URL, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            data = r.read()
+        if data:
+            path.write_bytes(data)
+            return data
+    except Exception:
+        return None
+    return None
 
 
 # ---------------------------------------------------------------- 缓存 + 渲染
@@ -299,7 +299,9 @@ async def get_help_png(quality: str = "hd") -> bytes | None:
     if not render.available():
         return None
 
-    png = await render.render_png(html, TEMPLATE.parent, quality=quality)
+    hero = hero_bytes()
+    png = await render.render_png(html, TEMPLATE.parent, quality=quality,
+                                  extra_images=({HERO_NAME: hero} if hero else None))
     try:
         path.write_bytes(png)
         for stale in path.parent.glob("help_*.img"):
