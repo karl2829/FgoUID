@@ -460,8 +460,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
     if mode != "all":
         year_start = datetime(year - 1, 12, 31).timestamp()
         year_end = datetime(year, 12, 31).timestamp()
-    # 今年获得的五星：按 userSvt 逐只统计（每抽到一只就有一条记录），
-    # 老从者今年重新抽到同样算，和「抽卡时间轴」同一口径
+    # 今年获得的五星：按 userSvt 逐只统计（每抽到一只就一条），老从者今年重新抽到也算
     yg = []
     for r in rep.get("userSvt") or []:
         try:
@@ -471,40 +470,31 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
             continue
         if not ts or not (year_start <= ts < year_end):
             continue
-        meta = svt.get(sid, {})
-        if int(meta.get("rarity") or 0) != 5:
+        s_meta = svt.get(sid, {})
+        if int(s_meta.get("rarity") or 0) != 5:
             continue
-        _ups = {int(x) for x in (featured_map.get(0) or [])}
-        if is_non_gacha(ts):
-            yg.append({
-                "svt_id": sid, "name": meta.get("name", ""), "cno": cno.get(sid, 0),
-                "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "ts": ts,
-                "pool_id": 0, "pool_draws": 0, "count": 1,
-                "off": False, "non_gacha": True, "owned": sid in owned_ids,
-                "face": f"face_{sid}.png", "face_url": FACE.format(sid),
-            })
-            continue
-        gid = match_pool(sid, ts) or attribute_pool(sid, ts)
-        try:
-            _feats = {int(x) for x in (featured_map.get(int(gid)) or [])}
-        except Exception:
-            _feats = set()
-        _off = bool(gid) and sid not in _feats
+        gid, src = 0, "self"
+        if not is_non_gacha(ts):
+            gid = match_pool(sid, ts) or attribute_pool(sid, ts)
+            ginfo = gtype.get(gid) or {}
+            feats = {int(x) for x in (featured_map.get(gid) or []) if str(x).isdigit()}
+            if str(ginfo.get("gacha_type") or "") == "chargeStone":
+                src = "bag"
+            elif sid in feats:
+                src = "up"
+            else:
+                src = "off" if gid else "unknown"
         yg.append({
-            "svt_id": sid, "name": meta.get("name", ""),
-            "cno": cno.get(sid, 0),
-            "got": datetime.fromtimestamp(ts).strftime("%m-%d"),
-            "ts": ts,
-            "pool_id": gid,
-            "pool_draws": gacha_num.get(gid, 0) if gid else 0,
-            "count": 1,
-            "off": _off,
+            "svt_id": sid, "name": s_meta.get("name", ""), "cno": cno.get(sid, 0),
+            "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "ts": ts,
+            "pool_id": gid, "src": src, "count": 1,
             "owned": sid in owned_ids,
             "face": f"face_{sid}.png", "face_url": FACE.format(sid),
         })
-    # 当年新增五星总数（全服口径，与玩家无关）：以「新年{year}」卡池的从者为起点，
-    # 图鉴编号 >= 该从者的五星都算本年度新增
+
+    # 当年新增五星（全服口径）：以「新年{year}」卡池的从者为起点，图鉴号 >= 它的都算
     year_all = 0
+    year_mine = 0
     try:
         start_cno = None
         row = next((r for r in newyear_pools if r[0].startswith(f"新年{year}")), None)
@@ -515,57 +505,62 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
                 start_cno = min(cands)
         if start_cno is None:
             start_cno = max(cno.values()) + 1 if cno else 0
-        year_all = sum(
-            1 for sid, meta in svt.items()
-            if int(meta.get("rarity") or 0) == 5
-            and meta.get("gacha") != "enemyCollectionDetail"
-            and cno.get(sid, 0) >= start_cno)
+        new_ids = {sid for sid, meta in svt.items()
+                   if int(meta.get("rarity") or 0) == 5
+                   and meta.get("gacha") != "enemyCollectionDetail"
+                   and cno.get(sid, 0) >= start_cno}
+        year_all = len(new_ids)
+        have = {int(r["svtId"]) for r in coll if int(svt.get(int(r["svtId"]), {}).get("rarity") or 0) == 5}
+        year_mine = len(new_ids & have)
     except (sqlite3.Error, ValueError, TypeError):
-        year_all = 0
+        year_all = year_mine = 0
 
-    yg.sort(key=lambda x: -x["cno"] or -x["svt_id"])
-
-    # ===== 2026 记录：按卡池分组 =====
-    windows = [(int(g.get("started_at") or 0), int(g.get("ended_at") or 2 ** 31), gid,
-                (g.get("name") or "").replace("\n", " "))
-               for gid, g in gtype.items()
-               if g.get("started_at") and g.get("gacha_type") != "friendPoint"]
-    # 同一 UP 的池子合并；常驻放最后；其余按该池 UP 角色的实装顺序倒排
-    groups: dict[frozenset, dict] = {}
+    # ===== 2026 记录：按卡池分组，同池同角色合并计数 =====
+    groups: dict[int, dict] = {}
     for g in yg:
-        gid = int(g.get("pool_id") or 0)      # 只认逐抽记录精确匹配的，不猜
+        gid = int(g.get("pool_id") or 0)
         ginfo = gtype.get(gid) or {}
-        ups = {int(x) for x in featured_map.get(gid, []) if str(x).isdigit()}
         name = (ginfo.get("name") or "").replace("\n", " ").strip()
-        if gid and not name:
-            name = f"早期卡池 #{gid}"
-        if g.get("non_gacha"):
-            name = "自选 / 赠送"
+        if g["src"] == "self":
+            name, kind = "自选 / 赠送", "自选"
         elif not gid:
-            name = "来源未确定"
-        gtype_name = ginfo.get("gacha_type") or ""
-        is_normal = (not gid) or ("剧情" in name or "常驻" in name)
-        kind = "福袋" if gtype_name == "chargeStone" else ("常驻" if is_normal else "限定")
-        key = frozenset(ups) if ups else frozenset({f"#{gid or 'x'}"})
-        ent = groups.get(key)
-        if ent is None:
-            ent = groups[key] = {
-                "name": name, "kind": kind, "draws": 0, "known": bool(gid),
-                "non_gacha": bool(g.get("non_gacha")),
-                "up_cno": max((cno.get(s, 0) for s in ups), default=0),
-                "up_ids": sorted(ups),
-                "cards": [], "last_ts": 0,
-            }
-        ent["draws"] += int(gacha_num.get(gid, 0) or 0)
-        ent["cards"].append(g)
+            name, kind = "来源未确定", "未知"
+        elif str(ginfo.get("gacha_type") or "") == "chargeStone":
+            kind = "福袋"
+        else:
+            kind = "常驻" if ("剧情" in name or "常驻" in name) else "限定"
+        ent = groups.setdefault(gid if gid else -1, {
+            "gid": gid, "name": name, "kind": kind,
+            "draws": int(gacha_num.get(gid, 0) or 0) if gid else 0,
+            "cards": {}, "ts": 0,
+        })
+        slot = ent["cards"].get(g["svt_id"])
+        if slot is None:
+            ent["cards"][g["svt_id"]] = dict(g)
+        else:
+            slot["count"] += 1
+            slot["ts"] = max(slot["ts"], g["ts"])
+        ent["ts"] = max(ent["ts"], g["ts"])
+
     year_pools = []
+    rank = {"up": 0, "bag": 1, "off": 2, "unknown": 3, "self": 4}
     for ent in groups.values():
-        up_set = {int(x) for x in (ent.get("up_ids") or [])}
-        ent["cards"].sort(key=lambda x: (x["svt_id"] not in up_set, -x["cno"]))
+        cards = list(ent["cards"].values())
+        cards.sort(key=lambda c: (rank.get(c["src"], 9), -c["cno"]))
+        ent["cards"] = cards
         year_pools.append(ent)
-    for e in year_pools:
-        e["ts"] = max((int(c.get("ts") or 0) for c in e["cards"]), default=0)
-    year_pools.sort(key=lambda e: -e["ts"])          # 按获得时间倒序
+    year_pools.sort(key=lambda e: -e["ts"])
+
+    # 2026 汇总：总数 / 各类来源 / UP 命中率
+    ycount = Counter(c["src"] for c in yg)
+    draws_n = ycount["up"] + ycount["off"] + ycount["bag"] + ycount["unknown"]
+    year_stat = {
+        "total": len(yg),
+        "up": ycount["up"], "off": ycount["off"], "bag": ycount["bag"],
+        "self": ycount["self"], "unknown": ycount["unknown"],
+        "rate": (ycount["up"] / draws_n * 100) if draws_n else 0.0,
+        "draws": draws_n,
+    }
 
     recent = yg or grid
 
@@ -946,6 +941,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         "monthly_draws": monthly_draws,
         "monthly_bag": monthly_bag,
         "grid_year": recent,
+        "year_mine": year_mine,
+        "year_stat": year_stat,
         "year_pools": year_pools,
         "mode": mode,
         "title_year": "全部" if mode == "all" else str(year),
@@ -1298,19 +1295,31 @@ def card_html(model: dict) -> str:
         return (f'<div class="ycell"><img src="../assets/{g["face"]}">'
                 f'{cnt}{gone}</div>')
 
+    TAG = {"up": ("UP", "up"), "bag": ("福袋", "bag"), "off": ("歪", "off"),
+           "self": ("自选", "self"), "unknown": ("未定", "unknown")}
+
     def _ypool(e: dict) -> str:
-        if e.get("non_gacha"):
-            tag, label = "自选", "赠送"
-        elif e.get("known"):
-            tag, label = ("福袋" if e["kind"] == "福袋" else "UP"), f'{e["draws"]:,}<s>抽</s>'
+        src = e["cards"][0]["src"] if e["cards"] else "unknown"
+        tag, cls = TAG.get(src, TAG["unknown"])
+        if e["kind"] == "自选" or src == "self":
+            label = "赠送"
+        elif src == "unknown":
+            label = "未确定"
         else:
-            tag, label = "UP", "未确定"
+            label = f'{e["draws"]:,}<s>抽</s>'
         more = " more" if len(e["cards"]) > 1 else ""
         return (f'<div class="yp{more}"><div class="ypbox">'
                 + "".join(_ycell(g) for g in e["cards"]) +
-                f'</div><div class="ypdraw"><i>{tag}</i>&nbsp;{label}</div></div>')
+                f'</div><div class="ypdraw"><i class="{cls}">{tag}</i>&nbsp;{label}</div></div>')
 
     year_pools = "".join(_ypool(e) for e in (model.get("year_pools") or []))
+    st = model.get("year_stat") or {}
+    year_sum = ""
+    if st.get("total"):
+        year_sum = (
+            f'<div class="ysum">共 {st["total"]} 只　·　UP {st.get("up", 0)}　·　'
+            f'歪 {st.get("off", 0)}　·　福袋 {st.get("bag", 0)}　·　自选 {st.get("self", 0)}'
+            f'　·　UP 命中率 {st.get("rate", 0):.1f}%</div>')
     cells = year_pools or "".join(_cell(g) for g in model["grid_year"])
     pool_title = "历史卡池 TOP 10" if model.get("mode") == "all" else "近期卡池"
     pool_sub = "BY DRAWS" if model.get("mode") == "all" else "RECENT BANNERS"
@@ -1360,12 +1369,12 @@ def card_html(model: dict) -> str:
         "TIER": esc(model["tier"]),
         "TIER_DESC": esc(model["tier_desc"]),
         "TIER_COLOR": model["tier_color"],
-        "GRID": cells or '<div class="empty">今年还没有五星记录</div>',
+        "GRID": (cells + year_sum) if cells else '<div class="empty">今年还没有五星记录</div>',
         "GRID_N": str(len(model["grid_year"])),
         "GRID_ALL": str(model.get("year_all", 0)),
         "GRID_NOTE": (f'{len(model["grid_year"])} 骑'
                       if model.get("mode") == "all"
-                      else _year_note(model)),
+                      else f'图鉴 {model.get("year_mine", 0)} / {model.get("year_all", 0)}'),
         "GRID_TOTAL": str(model["grid_total"]),
         "POOL_DRAWS": f"{model['pool_draws']:,}",
         "YEAR": str(model["year"]),

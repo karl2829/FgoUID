@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
-"""2026 记录按卡池分组：同 UP 合并、常驻最后、按 UP 实装倒序。"""
+"""2026 记录：来源分类（UP/歪/福袋/自选）、按获得时间倒序、同池合并计数。"""
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -12,46 +11,40 @@ def _src() -> str:
     return (ROOT / "core" / "account_card.py").read_text(encoding="utf-8")
 
 
-def test_grouping_key_is_up_set():
+def test_four_source_kinds():
     src = _src()
-    assert 'key = frozenset(ups) if ups else frozenset({' in src
+    for kind in ('"up"', '"off"', '"bag"', '"self"'):
+        assert kind in src
+
+
+def test_fubao_pool_marked_bag():
+    src = _src()
+    assert 'src = "bag"' in src and 'gacha_type") == "chargeStone"' in src
+
+
+def test_off_banner_marked_off():
+    src = _src()
+    assert 'src = "off" if gid else "unknown"' in src
 
 
 def test_groups_sorted_by_acquire_time_desc():
-    """2026 记录按获得时间倒序（不再按 UP 实装顺序）。"""
     src = _src()
     assert 'year_pools.sort(key=lambda e: -e["ts"])' in src
 
 
-def test_up_order_by_release_number():
+def test_duplicates_counted_per_pool():
     src = _src()
-    assert '"up_cno": max((cno.get(s, 0) for s in ups), default=0)' in src
+    assert 'slot["count"] += 1' in src
 
 
-def test_cards_up_first_then_newest():
-    """组内先排 UP，再排歪到的；各自按实装号倒序。"""
+def test_year_stat_fields():
     src = _src()
-    assert 'ent["cards"].sort(key=lambda x: (x["svt_id"] not in up_set, -x["cno"]))' in src
+    for key in ('"up": ycount["up"]', '"off": ycount["off"]',
+                '"bag": ycount["bag"]', '"self": ycount["self"]'):
+        assert key in src
 
 
-def test_off_banner_inferred_from_open_pools():
-    """歪到的角色要归到当时开着的那个池，而不是丢进常驻。"""
-    from core.account_card import infer_pool
-
-    windows = [(100, 200, 1, "A推荐召唤"), (150, 300, 2, "B推荐召唤"), (0, 9 ** 9, 3, "新手教程用")]
-    featured = {1: [11], 2: [22]}
-    nums = {1: 50, 2: 200}
-    assert infer_pool(22, 180, windows, featured, nums) == 2     # 在 2 号池 UP 里
-    assert infer_pool(99, 180, windows, featured, nums) == 2     # 歪的 → 抽得最多的 2 号
-    assert infer_pool(99, 50, windows, featured, nums) == 3     # 只剩新手池也要有归属（标常驻）
-
-
-def test_pool_box_has_draws_below():
+def test_collection_summary_uses_full_server_denominator():
     src = _src()
-    assert 'class="ypdraw"' in src          # 抽数在框下面
-
-
-def test_recent_banners_section_untouched():
-    """近期卡池沿用原来的展示，不要改成 UP/歪 分组。"""
-    src = _src()
-    assert '"ups"' not in src and '"offs"' not in src
+    assert 'year_mine = len(new_ids & have)' in src
+    assert '图鉴 {model.get("year_mine", 0)} / {model.get("year_all", 0)}' in src
