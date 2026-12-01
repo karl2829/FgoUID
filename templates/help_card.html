@@ -53,7 +53,7 @@ body{padding:40px;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-ser
 .hero-img{position:absolute;left:0;top:0;width:1080px;height:400px;display:block}
 .hero-top{position:absolute;left:var(--pad-x);right:var(--pad-x);top:30px;display:flex;
   align-items:center;gap:16px}
-.hero-sp{flex:1 1 auto}
+.hero-pill{position:absolute;right:var(--pad-x);bottom:34px}
 .hero-bot{position:absolute;left:var(--pad-x);bottom:30px}
 .hero h1{font-size:56px;color:#FBF3DF;letter-spacing:.06em;line-height:1.1}
 .hero-stats{display:flex;gap:34px;margin-top:14px}
@@ -184,9 +184,8 @@ h1{font-size:52px;line-height:1.18;color:var(--text-1);margin-top:var(--sp-2);le
   <div class="hero-top">
     <div class="emwrap"><img class="em" src="../assets/emblem.png"></div>
     <div class="eyebrow">{{EYEBROW_LEFT}}&nbsp;&nbsp;／&nbsp;&nbsp;<b>{{EYEBROW_RIGHT}}</b></div>
-    <div class="hero-sp"></div>
-    <div class="pill"><i></i>{{PILL}}</div>
   </div>
+  <div class="hero-pill"><div class="pill"><i></i>{{PILL}}</div></div>
   <div class="hero-bot">
     <h1>{{TITLE}}</h1>
     <div class="hero-stats">{{STATS}}</div>
@@ -210,7 +209,6 @@ h1{font-size:52px;line-height:1.18;color:var(--text-1);margin-top:var(--sp-2);le
 </header>
 
 <div class="rule"></div>
-<div class="statwrap">{{STATS}}</div>
 
 {{BODY}}
 <div class="orn"><i></i><b></b><i></i></div>
