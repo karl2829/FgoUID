@@ -148,7 +148,20 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict,
                 if (grp == "normal7") == (cls in NORMAL7):
                     cands.append((gid, str(g.get("gacha_type") or ""), 999))
         if not cands:
-            return 0
+            fb = []
+            for gid, g in gtype.items():
+                st = int(g.get("started_at") or 0)
+                if not (st <= ts <= int(g.get("ended_at") or 2 ** 31)):
+                    continue
+                if st < ts - 180 * 86400:
+                    continue
+                n = int(nums.get(gid) or 0)
+                if n > 0 and str(g.get("gacha_type")) != "friendPoint":
+                    fb.append((gid, n))
+            if not fb:
+                return 0
+            fb.sort(key=lambda x: -x[1])
+            return fb[0][0]
         cands.sort(key=lambda x: (x[1] == "chargeStone", x[2], -int(nums.get(x[0]) or 0)))
         return cands[0][0]
 
@@ -166,7 +179,12 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict,
             except Exception:
                 ts = 0
         g["ts"] = ts                    # 写回，后续工具/渲染都用得上
-        gid = match(sid, ts)          # 只认精确匹配，不猜
+        gid = match(sid, ts)
+        try:
+            _feats = {int(x) for x in json.loads((gtype.get(gid) or {}).get("featured") or "[]")}
+        except Exception:
+            _feats = set()
+        g["off"] = bool(gid) and sid not in _feats
         ginfo = gtype.get(gid) or {}
         ups = set()
         try:
