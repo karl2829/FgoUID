@@ -114,9 +114,21 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   color:#FFD9D9;background:rgba(120,20,20,.72)}
 .ypdraw{display:flex;align-items:center;justify-content:center;gap:5px;
   font-size:14px;color:var(--num);margin-top:5px;line-height:1.6}
-.ysum{margin:14px var(--pad-x) 0;padding:9px 14px;border-radius:10px;text-align:center;
-  font-size:13px;color:#C3CFDF;letter-spacing:.02em;
-  background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.ysum{margin:16px var(--pad-x) 0;padding:12px 16px;border-radius:12px;
+  display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;
+  font-size:14px;color:#C3CFDF;letter-spacing:.02em;
+  background:linear-gradient(180deg,rgba(201,162,39,.12),rgba(201,162,39,.03));
+  box-shadow:inset 0 0 0 1px rgba(201,162,39,.34)}
+.ysum .tot{font-size:12px;padding:1px 8px;border-radius:5px;color:#131E33;letter-spacing:.08em;
+  background:linear-gradient(180deg,#F8EDCB,#C9A227)}
+.ysum b{font-weight:400;font-size:20px;color:var(--gold-hi)}
+.ysum .tg{font-size:11px;padding:1px 6px;border-radius:4px;color:#131E33}
+.ysum .tg.up{background:linear-gradient(180deg,#F8EDCB,#C9A227)}
+.ysum .tg.bag{background:linear-gradient(180deg,#F5D3AE,#C98A4B)}
+.ysum .tg.off{background:linear-gradient(180deg,#CBD8E8,#8AA2BE)}
+.ysum .tg.self{background:linear-gradient(180deg,#DED0F2,#9C86C8)}
+.ysum .sep{width:1px;height:16px;background:rgba(255,255,255,.14)}
+.ysum .rate{color:var(--gold)}
 .ypdraw .tg{flex:0 0 auto;font-size:11px;padding:1px 6px;border-radius:4px;
   color:#131E33;letter-spacing:.02em;white-space:nowrap}
 .ypdraw .tg.up{background:linear-gradient(180deg,#F8EDCB,#C9A227)}
@@ -201,7 +213,7 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 
 <div class="sec-h"><div class="bar"></div><div class="t">{{TITLE_YEAR}} 记录</div>
   <div class="line"></div><div class="n">{{GRID_NOTE}}</div></div>
-<div class="yps">{{GRID}}</div>
+{{GRID}}
 <div class="hint"><!--HINT--></div>
 
 {{POOL_SECTION}}

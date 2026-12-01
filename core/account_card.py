@@ -1312,14 +1312,25 @@ def card_html(model: dict) -> str:
                 + "".join(_ycell(g) for g in e["cards"]) +
                 f'</div><div class="ypdraw"><span class="tg {cls}">{tag}</span>{label}</div></div>')
 
-    year_pools = "".join(_ypool(e) for e in (model.get("year_pools") or []))
+    _TAG_SPAN = {k: f'<span class="tg {c}">{t}</span>' for k, (t, c) in
+                 {"up": ("UP", "up"), "bag": ("福袋", "bag"), "off": ("歪", "off"),
+                  "self": ("自选", "self"), "unknown": ("未定", "unknown")}.items()}
+    year_pools = '<div class="yps">' + "".join(_ypool(e) for e in (model.get("year_pools") or [])) + '</div>' 
     st = model.get("year_stat") or {}
     year_sum = ""
     if st.get("total"):
+        def _b(keys: str, n: int) -> str:
+            return f'{_TAG_SPAN.get(keys, "")} {n}'
+
         year_sum = (
-            f'<div class="ysum">共 {st["total"]} 只　·　UP {st.get("up", 0)}　·　'
-            f'歪 {st.get("off", 0)}　·　福袋 {st.get("bag", 0)}　·　自选 {st.get("self", 0)}'
-            f'　·　UP 命中率 {st.get("rate", 0):.1f}%</div>')
+            '<div class="ysum"><span class="tot">总计</span>'
+            f'<b>{st["total"]}</b> 骑'
+            f'<span class="sep"></span>{_b("up", st.get("up", 0))}'
+            f'<span class="sep"></span>{_b("off", st.get("off", 0))}'
+            f'<span class="sep"></span>{_b("bag", st.get("bag", 0))}'
+            f'<span class="sep"></span>{_b("self", st.get("self", 0))}'
+            f'<span class="sep"></span><span class="rate">UP 命中率 '
+            f'{st.get("rate", 0):.1f}%</span></div>')
     cells = year_pools or "".join(_cell(g) for g in model["grid_year"])
     pool_title = "历史卡池 TOP 10" if model.get("mode") == "all" else "近期卡池"
     pool_sub = "BY DRAWS" if model.get("mode") == "all" else "RECENT BANNERS"
