@@ -704,6 +704,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         pools.append({
             "kind": ent["kind"],
             "name": ent["name"],
+            "no_up": not ent["up_ids"],          # 没有 UP 名单（剧情池等）→ 不标「歪」
             "extra_names": ent["names"][1:],
             "draws": ent["draws"],
             "records": ent["records"],
@@ -1150,7 +1151,8 @@ def card_html(model: dict) -> str:
         + (f'<div class="prow"><span class="plb up">UP</span><div class="pf">'
            + "".join(_pcard(c) for c in (p.get("ups") or [])) + '</div></div>'
            if p.get("ups") else '')
-        + (f'<div class="prow"><span class="plb off">歪</span><div class="pf">'
+        + (f'<div class="prow"><span class="plb {"any" if p.get("no_up") else "off"}">'
+           f'{"歪" if not p.get("no_up") else "出货"}</span><div class="pf">'
            + "".join(_pcard(c) for c in (p.get("offs") or [])) + '</div></div>'
            if p.get("offs") else '')
         + '</div>'
