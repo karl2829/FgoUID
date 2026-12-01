@@ -32,6 +32,61 @@ def _gacha() -> dict[int, dict]:
         con.close()
 
 
+def _cno() -> dict[int, int]:
+    con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
+    try:
+        return {int(r[0]): int(r[1]) for r in con.execute("SELECT id, cno FROM servant_cno")}
+    finally:
+        con.close()
+
+
+def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict) -> list[dict]:
+    """2026 记录：把当年获得的五星按「来源卡池」分组（同 UP 合并、常驻最后）。"""
+    sync = (meta or {}).get("sync") or {}
+    hist = sync.get("hist") or {}
+    nums = sync.get("nums") or {}
+    # 从者 → 卡池：取该从者最后一次出现在哪个池的出货记录里
+    sid_pool: dict[int, int] = {}
+    for gid, rows in hist.items():
+        for r in rows or []:
+            try:
+                if int(r[0]) != 1:
+                    continue
+                sid = int(r[1])
+                ts = int(r[2]) if len(r) > 2 else 0
+            except (IndexError, TypeError, ValueError):
+                continue
+            if sid not in sid_pool or ts >= sid_pool[sid][0]:
+                sid_pool[sid] = (ts, int(gid))
+
+    groups: dict[frozenset, dict] = {}
+    for g in model.get("grid_year") or []:
+        sid = int(g.get("svt_id") or 0)
+        gid = sid_pool.get(sid, (0, 0))[1]
+        ginfo = gtype.get(gid) or {}
+        ups = set()
+        try:
+            ups = {int(x) for x in json.loads(ginfo.get("featured") or "[]")}
+        except Exception:
+            pass
+        name = (ginfo.get("name") or "").replace("\n", " ").strip() or (
+            f"早期卡池 #{gid}" if gid else "来源未知")
+        kind = "福袋" if ginfo.get("gacha_type") == "chargeStone" else (
+            "常驻" if ("剧情" in name or "常驻" in name) else "限定")
+        key = frozenset(ups) if ups else frozenset({f"#{gid or 'x'}"})
+        ent = groups.get(key)
+        if ent is None:
+            ent = groups[key] = {"name": name, "kind": kind, "draws": 0,
+                                 "up_cno": max([cno.get(x, 0) for x in ups] or [0]), "cards": []}
+        ent["draws"] += int(nums.get(str(gid)) or 0)
+        ent["cards"].append(g)
+    out = list(groups.values())
+    for e in out:
+        e["cards"].sort(key=lambda x: -int(x.get("cno") or 0))
+    out.sort(key=lambda e: (e["kind"] == "常驻", -e["up_cno"], e["name"]))
+    return out
+
+
 def _servants() -> dict[int, dict]:
     con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
@@ -115,7 +170,7 @@ def main(argv: list[str]) -> int:
     if not USERS.is_dir():
         print(f"✗ 没有档案目录 {USERS}")
         return 1
-    gtype, svt = _gacha(), _servants()
+    gtype, svt, cno = _gacha(), _servants(), _cno()
     want = set(argv[1:])
     done = 0
     for fp in sorted(USERS.glob("*.json.gz")):
@@ -125,14 +180,15 @@ def main(argv: list[str]) -> int:
         raw = json.loads(gzip.open(fp, "rt", encoding="utf-8").read())
         model, meta = raw.get("model") or {}, raw.get("meta") or {}
         pools = rebuild(model, meta, gtype, svt)
-        model["pools"] = pools
+        model["pools"] = pools if "ups" in (pools[0] if pools else {}) else model.get("pools") or []
         model.pop("pools_stale", None)
+        model["year_pools"] = rebuild_year_pools(model, meta, gtype, cno)
         raw["model"] = model
         tmp = fp.with_suffix(".tmp")
         with gzip.open(tmp, "wt", encoding="utf-8") as f:
             json.dump(raw, f, ensure_ascii=False)
         tmp.replace(fp)
-        print(f"  {uid}: {len(pools)} 个卡池")
+        print(f"  {uid}: {len(pools)} 个卡池，2026 记录 {len(model['year_pools'])} 组")
         done += 1
     print(f"完成 {done} 份档案")
     return 0
