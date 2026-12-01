@@ -273,9 +273,17 @@ async def fgo_block(bot: Bot, ev: Event):
         return
     if not blacklist_mod.is_admin(ev.user_id):
         return await bot.send("只有机器人管理员能用这个指令（GsCore 配置里的 masters）")
+    raw = (ev.text or "").strip()
+    act, _, rest = raw.partition(" ")
+    if act in ("解除", "解黑", "移除", "删"):
+        ev2 = ev
+        ev2.text = rest
+        return await fgo_unblock(bot, ev2)
+    if act in ("列表", "名单", "list"):
+        return await fgo_block_list(bot, ev)
     targets = _qq_targets(ev, ev.text or "")
     if not targets:
-        return await bot.send("用法：fgo拉黑 <QQ号>（也可以直接 @ 他）")
+        return await bot.send("用法：fgo拉黑 <QQ号>　｜　fgo拉黑 解除 <QQ>　｜　fgo拉黑 列表")
     ok, skipped = [], []
     for q in targets:
         r = blacklist_mod.add(q)
@@ -753,10 +761,24 @@ async def _waifu_impl(bot: Bot, ev: Event, kind: str = "wife"):
     await bot.send(format_waifu(pick))
 
 
-@sv.on_fullmatch("fgo设置", block=True)
+# 统一入口：fgo设置 <项> <值>（旧的 fgo设置画质 这类单指令继续可用）
+SETTING_ITEMS = {
+    "出图": "image", "图片": "image", "image": "image",
+    "语言": "lang", "lang": "lang",
+    "画质": "quality", "quality": "quality",
+    "技能": "skill", "skill": "skill",
+    "限频": "rate", "频率": "rate", "rate": "rate",
+    "公告": "notice", "notice": "notice",
+}
+
+
+@sv.on_command("fgo设置", block=True)
 async def fgo_settings(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
+    arg = (ev.text or "").strip()
+    if arg:
+        return await _settings_dispatch(bot, ev, arg)
     if image_on(ev):
         try:
             from .core.settings_card import get_settings_png
@@ -767,6 +789,25 @@ async def fgo_settings(bot: Bot, ev: Event):
         except Exception as e:  # noqa: BLE001
             logger.warning(f"[FGOUID] 设置卡渲染失败，降级文字：{e}")
     await bot.send(format_settings(ev))
+
+
+async def _settings_dispatch(bot: Bot, ev: Event, arg: str):
+    """把「fgo设置 <项> <值>」转给对应的子处理函数（旧单指令共用同一套实现）。"""
+    import copy
+
+    item, _, val = arg.partition(" ")
+    key = SETTING_ITEMS.get(item.strip().lower())
+    if not key:
+        items = "出图 / 语言 / 画质 / 技能 / 限频 / 公告"
+        return await bot.send(f"用法：fgo设置 <项> <值>\n可选：{items}\n"
+                              f"例：[b]fgo设置 画质 高清[/b]　[b]fgo设置 出图 关[/b]")
+    ev2 = copy.copy(ev)
+    ev2.text = val.strip()
+    handler = {
+        "image": fgo_set_image, "lang": fgo_set_lang, "quality": fgo_set_quality,
+        "skill": fgo_set_skill, "rate": fgo_set_rate, "notice": fgo_set_notice,
+    }[key]
+    return await handler(bot, ev2)
 
 
 @sv.on_command("fgo设置出图", block=True)
