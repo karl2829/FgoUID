@@ -116,6 +116,52 @@ def _con():
     return con
 
 
+def build_all(model: dict, nums: dict, gtype: dict) -> dict:
+    """用已存档案构造「全部抽卡记录」：五星时间线 + 历史卡池 TOP10。
+
+    rep 没留档时也能出这张卡——档案里的 grid 已经包含全部五星（名称/图鉴号/
+    获得时间/累计次数）。
+    """
+    out = dict(model)
+    out["mode"] = "all"
+    out["title_year"] = "全部"
+    grid = sorted(model.get("grid") or [], key=lambda g: -int(g.get("ts") or 0))
+    out["grid_year"] = [{
+        "svt_id": g["svt_id"], "name": g.get("name", ""), "cno": g.get("cno", 0),
+        "ts": int(g.get("ts") or 0),
+        "got": datetime.fromtimestamp(int(g.get("ts") or 0)).strftime("%Y-%m-%d")
+        if g.get("ts") else "",
+        "count": int(g.get("count") or 1), "np": int(g.get("np") or 1),
+        "face": g.get("face", f'face_{g["svt_id"]}.png'),
+        "face_url": g.get("face_url", ""), "owned": True,
+    } for g in grid]
+    out["grid_total"] = len(grid)
+    out["year_stat"] = {}                       # 全部模式不做来源统计
+    out["year_all"] = model.get("year_all", 0)
+    out["year_mine"] = model.get("year_mine", 0)
+
+    top = []
+    for gid, draws_n in (nums or {}).items():
+        g = gtype.get(int(gid)) or {}
+        if str(g.get("gacha_type") or "") == "friendPoint" or int(draws_n or 0) <= 0:
+            continue
+        nm = (g.get("name") or "").replace("\n", " ").strip()
+        if not nm:
+            continue
+        top.append({
+            "name": nm,
+            "kind": "福袋" if g.get("gacha_type") == "chargeStone" else (
+                "常驻" if ("剧情" in nm or "常驻" in nm) else "限定"),
+            "draws": int(draws_n), "five": 0, "four": 0, "faces": [], "records": 0,
+            "time": datetime.fromtimestamp(int(g.get("started_at") or 0)).strftime("%Y-%m")
+            if g.get("started_at") else "",
+            "last_ts": 0,
+        })
+    top.sort(key=lambda x: -x["draws"])
+    out["pools"] = top[:10]
+    return out
+
+
 def load_payload(path: str | Path) -> dict:
     d = json.load(open(path, encoding="utf-8"))
     cache = d.get("cache") or {}
@@ -299,7 +345,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             "name": meta.get("name", ""),
             "class": meta.get("servant_class", ""),
             "count": max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0), 1),
-            "ts": int(r.get("createdAt") or 0),
+            "ts": usv_first.get(sid) or int(r.get("createdAt") or 0),
             "np": int(r.get("treasureDeviceLv1") or 1),
             "face": f"face_{sid}.png",
             "face_url": FACE.format(sid),
