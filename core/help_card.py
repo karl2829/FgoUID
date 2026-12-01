@@ -307,13 +307,18 @@ def hero_bytes() -> bytes | None:
         w = int(src.width * h / src.height)
         art_img = src.resize((w, h), Image.LANCZOS)
         layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        layer.alpha_composite(art_img, (W - w - 40, -70))
+        art_left = W - w - 40
+        layer.alpha_composite(art_img, (art_left, -70))
 
-        # 3) 左侧羽化：x < 380 全透明，380~660 渐显
+        # 3) 左侧羽化：从立绘左边缘开始渐显（羽化带落在图内，避免出现硬边）
         mask = Image.new("L", (W, H), 255)
         mpx = mask.load()
+        band = 330
         for x in range(W):
-            a = 0 if x < 520 else (255 if x > 880 else int(255 * (x - 520) / 360))
+            if x <= art_left:
+                a = 0
+            else:
+                a = min(255, int(255 * (x - art_left) / band))
             for y in range(H):
                 mpx[x, y] = a
         # 底部羽化：最后 70px 渐隐
@@ -323,8 +328,20 @@ def hero_bytes() -> bytes | None:
                 mpx[x, y] = int(mpx[x, y] * k)
         layer.putalpha(Image.composite(layer.getchannel("A"), Image.new("L", (W, H), 0), mask))
 
-        # 4) 合成
+        # 4) 合成 + 顶部圆角（引擎对 overflow 裁剪支持不稳，直接在图里做）
         base.alpha_composite(layer)
+        r = 21
+        corner = Image.new("L", (W, H), 255)
+        cpx = corner.load()
+        for y in range(r):
+            for x in range(W):
+                dx = r - x if x < r else (x - (W - 1 - r) if x > W - 1 - r else None)
+                if dx is None:
+                    continue
+                dy = r - y
+                if dx * dx + dy * dy > r * r:
+                    cpx[x, y] = 0
+        base.putalpha(Image.composite(base.getchannel("A"), Image.new("L", (W, H), 0), corner))
         buf = io.BytesIO()
         base.save(buf, format="PNG")
         data = buf.getvalue()
