@@ -1310,7 +1310,7 @@ def card_html(model: dict) -> str:
         more = " more" if len(e["cards"]) > 1 else ""
         return (f'<div class="yp{more}"><div class="ypbox">'
                 + "".join(_ycell(g) for g in e["cards"]) +
-                f'</div><div class="ypdraw"><i class="{cls}">{tag}</i>&nbsp;{label}</div></div>')
+                f'</div><div class="ypdraw"><span class="tg {cls}">{tag}</span>{label}</div></div>')
 
     year_pools = "".join(_ypool(e) for e in (model.get("year_pools") or []))
     st = model.get("year_stat") or {}
