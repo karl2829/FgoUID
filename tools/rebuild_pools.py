@@ -18,6 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DB = ROOT / "data" / "fgo.db"
+FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
 USERS = ROOT / "data" / "FGOUID" / "users"
 
 
@@ -67,7 +68,7 @@ def rebuild(model: dict, meta: dict, gtype: dict, svt: dict) -> list[dict]:
             if rar < 4:
                 continue
             slot = cards.setdefault(sid, {
-                "face": f"face_{sid}.png", "face_url": "",
+                "face": f"face_{sid}.png", "face_url": FACE.format(sid),
                 "name": meta_s.get("name", str(sid)), "rarity": rar,
                 "count": 0, "up": sid in up})
             slot["count"] += 1
