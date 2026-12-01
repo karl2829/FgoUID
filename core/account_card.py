@@ -592,7 +592,9 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
                    and meta.get("gacha") != "enemyCollectionDetail"
                    and cno.get(sid, 0) >= start_cno}
         year_all = len(new_ids)
-        have = {int(r["svtId"]) for r in coll if int(svt.get(int(r["svtId"]), {}).get("rarity") or 0) == 5}
+        have = {int(r["svtId"]) for r in coll
+                if int(svt.get(int(r["svtId"]), {}).get("rarity") or 0) == 5
+                and max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0)) > 0}
         year_mine = len(new_ids & have)
     except (sqlite3.Error, ValueError, TypeError):
         year_all = year_mine = 0
