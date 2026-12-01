@@ -88,3 +88,14 @@ def total_size() -> int:
     if not DIR.is_dir():
         return 0
     return sum(p.stat().st_size for p in DIR.glob("*.json.gz"))
+
+
+def update_meta(uid: int | str, patch: dict) -> bool:
+    """只改 meta（不动 model），用于后台整理抽卡记录。"""
+    data = load(uid)
+    if not data:
+        return False
+    meta = data.get("meta") or {}
+    meta.update(patch or {})
+    save(uid, data.get("model") or {}, meta)
+    return True

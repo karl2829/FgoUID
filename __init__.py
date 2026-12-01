@@ -1249,6 +1249,7 @@ try:
     async def _fgouid_core_start() -> None:
         asyncio.create_task(_startup_prewarm())
         asyncio.create_task(_notice_loop())
+        asyncio.create_task(_hist_tidy_loop())
 except Exception as e:  # 老版本 core 没有这个钩子就跳过
     logger.debug(f"[FGOUID] on_core_start 不可用：{e}")
 
@@ -1488,6 +1489,7 @@ async def fgo_alias(bot: Bot, ev: Event):
 # ---------------------------------------------------------------- 官网公告 / 日历
 NOTICE_TASK = "FGO维护公告"
 NOTICE_HOURS = range(8, 23)          # 白天 8-23 点之间每小时扫一次
+HIST_TIDY_HOUR = 4                   # 每天 4 点整理详细抽卡记录
 
 
 async def _notice_push_once() -> int:
@@ -1541,6 +1543,43 @@ async def _notice_push_once() -> int:
     news_mod.mark_pushed(delivered)
     logger.info(f"[FGOUID] 维护公告已推送 {len(pending)} 条 → {len(subs)} 个订阅")
     return sent
+
+
+async def _hist_tidy_loop() -> None:
+    """每天固定时间整理所有用户的详细抽卡记录（清理过期、更新起止时间）。"""
+    from .core import hist_store, userprofile
+
+    while True:
+        try:
+            now = datetime.now()
+            target = now.replace(hour=HIST_TIDY_HOUR, minute=0, second=0, microsecond=0)
+            if now >= target:
+                target = target + timedelta(days=1)
+            await asyncio.sleep(max(60, (target - now).total_seconds()))
+            total = 0
+            for item in userprofile.list_all():
+                uid = item["uid"]
+                meta = userprofile.load_meta(uid) or {}
+                sync = meta.get("sync") or {}
+                hist = sync.get("hist") or {}
+                if not hist:
+                    continue
+                full = {pid: rows for pid, rows in hist.items()}
+                out, info = hist_store.tidy(full)
+                sync["hist"] = out
+                sync["hist_range"] = {k: info[k] for k in ("start", "end", "pools", "rows")}
+                sync["hist_range"]["at"] = int(time.time())
+                meta["sync"] = sync
+                userprofile.update_meta(uid, {"sync": sync})
+                total += info["rows"]
+                logger.info(f"[FGOUID] 抽卡记录整理 {uid}：{hist_store.describe(info)}"
+                            + (f"（清理 {info['dropped']} 条）" if info.get("dropped") else ""))
+            logger.info(f"[FGOUID] 抽卡记录整理完成，共 {total} 条")
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            logger.warning(f"[FGOUID] 抽卡记录整理失败：{e}")
+            await asyncio.sleep(3600)
 
 
 async def _notice_loop() -> None:
@@ -1716,11 +1755,12 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
         fresh, usk = await fgo_login_core.fetch_histories(
             sess, rep, usk, since=cutoff, progress=progress)
 
-    merged: dict[str, list[dict]] = {}
-    for pid, rows in known_hist.items():
-        merged[pid] = fgo_login_core.expand(rows)
-    for pid, rows in fresh.items():
-        merged[pid] = rows
+    from .core import hist_store
+
+    old_full = {pid: fgo_login_core.expand(rows) for pid, rows in known_hist.items()}
+    merged, hist_info = hist_store.merge_hist(old_full, fresh)
+    if hist_info["action"] == "reset":
+        logger.info(f"[FGOUID] 抽卡记录断档 {hist_info['gap_days']} 天，旧记录已作废，重新累积")
 
     model = card_model(rep, merged, "year", snapshots=(old.get("snapshots") or {}))
     nums = {str(int(r["gachaId"])): int(r.get("num") or 0)
@@ -1730,8 +1770,13 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
         "at": int(time.time()),
         "nums": nums,
         "hist": {pid: fgo_login_core.compact(rows) for pid, rows in merged.items()},
+        "hist_range": {"start": hist_info["start"], "end": hist_info["end"],
+                       "pools": hist_info["pools"], "rows": hist_info["rows"],
+                       "action": hist_info["action"], "gap_days": hist_info["gap_days"],
+                       "at": int(time.time())},
     }
-    logger.info(f"[FGOUID] 同步完成：卡池 {len(merged)}，本次拉取 {len(fresh)}")
+    logger.info(f"[FGOUID] 同步完成：卡池 {len(merged)}，本次拉取 {len(fresh)}，"
+                f"记录 {hist_info['rows']} 条（{hist_info['action']}）")
     return rep, model, meta, usk
 
 
