@@ -40,6 +40,35 @@ def _cno() -> dict[int, int]:
         con.close()
 
 
+def _pools_by_servant(gtype: dict) -> dict[int, list[tuple[int, int, int]]]:
+    """从者 → [(开始, 结束, 卡池id)]，用于反推某次获得来自哪个池。"""
+    out: dict[int, list[tuple[int, int, int]]] = {}
+    for gid, g in gtype.items():
+        try:
+            feats = [int(x) for x in json.loads(g.get("featured") or "[]")]
+        except Exception:
+            continue
+        st, ed = int(g.get("started_at") or 0), int(g.get("ended_at") or 0)
+        for sid in feats:
+            out.setdefault(sid, []).append((st, ed or 2 ** 31, gid))
+    return out
+
+
+def _guess_pool(sid: int, ts: int, by_svt: dict) -> int:
+    """找出这次获得最可能来自哪个卡池：先看覆盖该时间的，再退到最近的先前池。"""
+    cands = by_svt.get(sid) or []
+    if not cands:
+        return 0
+    if ts:
+        hit = [c for c in cands if c[0] <= ts <= c[1]]
+        if hit:
+            return max(hit, key=lambda c: c[0])[2]
+        before = [c for c in cands if c[0] <= ts]
+        if before:
+            return max(before, key=lambda c: c[0])[2]
+    return max(cands, key=lambda c: c[0])[2]
+
+
 def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict) -> list[dict]:
     """2026 记录：把当年获得的五星按「来源卡池」分组（同 UP 合并、常驻最后）。"""
     sync = (meta or {}).get("sync") or {}
@@ -59,10 +88,12 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict) -> list[
             if sid not in sid_pool or ts >= sid_pool[sid][0]:
                 sid_pool[sid] = (ts, int(gid))
 
+    by_svt = _pools_by_servant(gtype)
     groups: dict[frozenset, dict] = {}
     for g in model.get("grid_year") or []:
         sid = int(g.get("svt_id") or 0)
-        gid = sid_pool.get(sid, (0, 0))[1]
+        ts = int(g.get("ts") or 0)
+        gid = sid_pool.get(sid, (0, 0))[1] or _guess_pool(sid, ts, by_svt)
         ginfo = gtype.get(gid) or {}
         ups = set()
         try:
