@@ -393,7 +393,21 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
                 if (grp == "normal7") == (cls in NORMAL7_CLS):
                     cands.append((gid, str(g.get("gacha_type") or ""), 999))
         if not cands:
-            return 0
+            # 歪出来的：归到这段时间你抽得最多的池（用户认可的近似），标记 off
+            fallback = []
+            for gid, g in gtype.items():
+                st = int(g.get("started_at") or 0)
+                if not (st <= ts <= int(g.get("ended_at") or 2 ** 31)):
+                    continue
+                if st < ts - ATTRIBUTE_WINDOW:
+                    continue
+                n = int(gacha_num.get(gid, 0) or 0)
+                if n > 0 and str(g.get("gacha_type")) != "friendPoint":
+                    fallback.append((gid, n))
+            if not fallback:
+                return 0
+            fallback.sort(key=lambda x: -x[1])
+            return fallback[0][0]
         cands.sort(key=lambda x: (x[1] == "chargeStone", x[2],
                                   -int(gacha_num.get(x[0], 0) or 0)))
         return cands[0][0]
@@ -443,7 +457,13 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         meta = svt.get(sid, {})
         if int(meta.get("rarity") or 0) != 5:
             continue
+        _ups = {int(x) for x in (featured_map.get(0) or [])}
         gid = match_pool(sid, ts) or attribute_pool(sid, ts)
+        try:
+            _feats = {int(x) for x in (featured_map.get(int(gid)) or [])}
+        except Exception:
+            _feats = set()
+        _off = bool(gid) and sid not in _feats
         yg.append({
             "svt_id": sid, "name": meta.get("name", ""),
             "cno": cno.get(sid, 0),
@@ -452,6 +472,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
             "pool_id": gid,
             "pool_draws": gacha_num.get(gid, 0) if gid else 0,
             "count": 1,
+            "off": _off,
             "owned": sid in owned_ids,
             "face": f"face_{sid}.png", "face_url": FACE.format(sid),
         })
