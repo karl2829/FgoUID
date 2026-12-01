@@ -218,6 +218,7 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict,
         ent = groups.get(key)
         if ent is None:
             ent = groups[key] = {"name": name, "kind": kind, "draws": 0, "known": bool(gid),
+                                 "non_gacha": bool(g.get("non_gacha")),
                                  "up_cno": max([cno.get(x, 0) for x in ups] or [0]),
                                  "up_ids": sorted(ups), "cards": []}
         if gid:

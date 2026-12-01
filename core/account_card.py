@@ -551,6 +551,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
         if ent is None:
             ent = groups[key] = {
                 "name": name, "kind": kind, "draws": 0, "known": bool(gid),
+                "non_gacha": bool(g.get("non_gacha")),
                 "up_cno": max((cno.get(s, 0) for s in ups), default=0),
                 "up_ids": sorted(ups),
                 "cards": [], "last_ts": 0,
@@ -1296,7 +1297,10 @@ def card_html(model: dict) -> str:
                 f'{cnt}{gone}</div>')
 
     def _ypool(e: dict) -> str:
-        label = f'{e["draws"]:,}<s>抽</s>' if e.get("known") else "来源未确定"
+        if e.get("known"):
+            label = f'{e["draws"]:,}<s>抽</s>'
+        else:
+            label = "自选 / 赠送" if e.get("non_gacha") else "来源未确定"
         return (f'<div class="yp"><div class="ypbox">'
                 + "".join(_ycell(g) for g in e["cards"]) +
                 f'</div><div class="ypdraw">{label}</div></div>')
