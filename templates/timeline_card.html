@@ -35,7 +35,7 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .chart{margin:22px var(--pad-x) 0;padding:18px 18px 10px;border-radius:14px;
   background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
 .grid-lines{position:relative}
-.bars{display:flex;align-items:flex-end;gap:6px;height:220px}
+.bars{display:flex;align-items:flex-end;gap:10px;height:320px}
 .col{flex:1 1 0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px}
 .col .bar{width:100%;border-radius:4px 4px 2px 2px;
   background:linear-gradient(180deg,#FFE9AE,#C9A227 70%,#8A6E1A)}
@@ -91,17 +91,16 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   <div class="axis">{{AXIS}}</div>
 </div>
 <div class="legend">
-  <div class="it"><div class="sw"></div>近 24 个月每月五星（累计 {{TOTAL_FIVE}} 个，含已卖掉的）</div>
-  <div class="it">抽数只在近 2 个月有逐抽记录时才给</div>
+  <div class="it"><div class="sw"></div>近一年每月获得五星（累计 {{TOTAL_FIVE}} 个，含已卖掉的）</div>
 </div>
 
 <div class="sec"><div class="bar"></div><div class="t">近 6 个月</div>
   <div class="line"></div><div class="n">D E T A I L</div></div>
 <div class="tbl">
   <div class="tr h"><div class="c1">月份</div><div class="c2">五星</div>
-    <div class="c3">抽数</div><div class="c4">出货率</div></div>
+    <div class="c3"></div><div class="c4"></div></div>
   {{ROWS}}
 </div>
 
-<footer class="foot"><div>数据来源　游戏登录快照　·　五星按获得时间（全历史）／抽数按逐抽记录（游戏保留约 60 天）　·　版权所有　TYPE-MOON / FGO PROJECT</div></footer>
+<footer class="foot"><div>数据来源　游戏登录快照　·　五星按获得时间统计（含已卖掉的）　·　出货率口径与「抽卡记录」一致　·　版权所有　TYPE-MOON / FGO PROJECT</div></footer>
 </div></div></body></html>
