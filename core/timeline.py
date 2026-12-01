@@ -51,6 +51,7 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
 
     # ① 逐抽记录（最准）
     hist = ((meta.get("sync") or {}).get("hist") or {})
+    hist_rows = 0                      # 真正的逐抽条数（不含卡池兜底）
     for rows in hist.values():
         for r in rows or []:
             try:
@@ -60,6 +61,7 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
             mo = _month_of(ts)
             if mo:
                 draws_by[mo] += 1
+                hist_rows += 1
                 exact = True
 
     # ② 卡池汇总兜底
@@ -83,7 +85,7 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
                 fives_by[mo] += int(g.get("count") or 1)
 
     # 数据完整性：逐抽记录的总数要能对上总抽数（差 2% 以内）
-    hist_total = sum(draws_by.values())
+    hist_total = hist_rows
     expected = int(model.get("draws") or 0)
     ok = bool(exact) and hist_total > 0 and (
         expected == 0 or hist_total >= expected * 0.98)
