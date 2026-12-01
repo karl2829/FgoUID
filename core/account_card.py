@@ -126,6 +126,8 @@ def load_payload(path: str | Path) -> dict:
 
 # 七骑士 / 额外职阶：Destiny Order 这种「按职阶自选」的福袋没有固定名单，
 # 但可以按职阶判断这只五星属不属于它
+ATTRIBUTE_WINDOW = 180 * 86400      # 只用「获得前 180 天内开的池」做归属推断
+
 NORMAL7_CLS = {"saber", "archer", "lancer", "rider", "caster", "assassin", "berserker"}
 
 
@@ -372,7 +374,12 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year") 
             return 0
         cands = []
         for gid, g in gtype.items():
-            if not (int(g.get("started_at") or 0) <= ts <= int(g.get("ended_at") or 2 ** 31)):
+            st = int(g.get("started_at") or 0)
+            if not (st <= ts <= int(g.get("ended_at") or 2 ** 31)):
+                continue
+            # 池子必须是「最近才开的」：长期挂着的池（新人福袋、剧情池）抽数可能是几年前的，
+            # 不能用来解释今年的获得
+            if st < ts - ATTRIBUTE_WINDOW:
                 continue
             if int(gacha_num.get(gid, 0) or 0) <= 0:
                 continue
