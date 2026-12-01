@@ -91,7 +91,8 @@ def _feat(gtype: dict) -> dict[int, set[int]]:
     return out
 
 
-def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict) -> list[dict]:
+def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict,
+                       svt: dict | None = None) -> list[dict]:
     """2026 记录：把当年获得的五星按「来源卡池」分组（同 UP 合并、常驻最后）。"""
     sync = (meta or {}).get("sync") or {}
     hist = sync.get("hist") or {}
@@ -148,6 +149,7 @@ def rebuild_year_pools(model: dict, meta: dict, gtype: dict, cno: dict) -> list[
         cands.sort(key=lambda x: (x[1] == "chargeStone", x[2], -int(nums.get(x[0]) or 0)))
         return cands[0][0]
 
+    svt = svt or {}
     windows = _windows(gtype)
     groups: dict[frozenset, dict] = {}
     for g in model.get("grid_year") or []:
@@ -315,7 +317,7 @@ def main(argv: list[str]) -> int:
         recompute_draws(model, meta, gtype)
         model["pools"] = pools if "ups" in (pools[0] if pools else {}) else model.get("pools") or []
         model.pop("pools_stale", None)
-        model["year_pools"] = rebuild_year_pools(model, meta, gtype, cno)
+        model["year_pools"] = rebuild_year_pools(model, meta, gtype, cno, svt)
         raw["model"] = model
         tmp = fp.with_suffix(".tmp")
         with gzip.open(tmp, "wt", encoding="utf-8") as f:
