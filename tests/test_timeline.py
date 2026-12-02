@@ -7,7 +7,7 @@ from core import timeline
 
 def test_window_is_thirteen_months():
     m = timeline.build({"monthly_five": {"2026-01": [1, 1]}})
-    assert len(m["rows"]) == 12
+    assert len(m["rows"]) == 13
 
 
 def test_five_total_vs_unique():
