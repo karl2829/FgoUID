@@ -35,11 +35,11 @@ def _bars(model: dict) -> tuple[str, str]:
         cls_d = "" if r["draws"] else " dim"
         bars.append(
             f'<div class="col">'
-            f'<div class="nums"><div class="nf{cls_f}">{f_lab}</div>'
-            f'<div class="nd{cls_d}">{d_lab}</div></div>'
             f'<div class="pair">'
-            f'<div class="bar fs" style="height:{hf}px"></div>'
-            f'<div class="bar" style="height:{hd}px"></div>'
+            f'<div class="bcol"><div class="nf{cls_f}">{f_lab}</div>'
+            f'<div class="bar fs" style="height:{hf}px"></div></div>'
+            f'<div class="bcol"><div class="nd{cls_d}">{d_lab}</div>'
+            f'<div class="bar" style="height:{hd}px"></div></div>'
             f'</div></div>')
         mo = r["month"][2:]
         hot = " hot" if r["draws"] else ""
