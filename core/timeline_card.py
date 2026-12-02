@@ -69,7 +69,8 @@ def _analysis(model: dict) -> str:
     if model.get("avg_per_five"):
         items.append(("平均出货", f'{model["avg_per_five"]:.1f} 抽/五星', "近一年内"))
     if model.get("active_months"):
-        items.append(("有五星的月份", f'{model["active_months"]} / 12 个月', "其余月份没出五星"))
+        n = len(model.get("rows") or []) or 12
+        items.append(("有五星的月份", f'{model["active_months"]} / {n} 个月', "其余月份没出五星"))
     return "".join(
         f'<div class="an"><div class="k">{k}</div><div class="v">{v}</div>'
         f'<div class="d">{d}</div></div>' for k, v, d in items)
