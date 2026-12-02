@@ -103,7 +103,7 @@ SECTION_SETTINGS = {
 }
 
 FOOTER = {
-    "l1": "数据来源　fgo-wiki · Atlas Academy API　｜　版权所有　TYPE-MOON / FGO PROJECT",
+    "l1": "数据来源　fgo-wiki · Atlas Academy API",
     "l2": "版权所有　TYPE-MOON / FGO PROJECT",
     "r1": "DESIGN BY MILA",
     "r2": "DARK-CHALDEA FRAME ／ HELP v1",
