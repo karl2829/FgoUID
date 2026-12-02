@@ -303,15 +303,23 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
     stone_draws += unknown_draws
     total_draws = bag_draws + stone_draws
     # 福袋一次 10 连（必出 1 五星）；2020-08 后国服改 11 连，按 11 计
+    # 只能保证下限：2017~2018 的部分福袋池没有 ID→名称映射，会被算成普通池
     bag_times = math.ceil(bag_draws / 11.0) if bag_draws else 0
+    bag_open = sum(1 for gid, n in ((int(r["gachaId"]), int(r.get("num") or 0))
+                                    for r in (rep.get("userGacha") or []))
+                   if n > 0 and gid not in gtype)          # 没有映射的池（早期福袋可能在里面）
+    bag_times_min = bag_times + bag_open if bag_open else bag_times
     bag_five = bag_times                       # 每个福袋 ≈ 1 个五星
     coll_five = sum(max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0))
                     for r in five)             # 累计获得的五星（含重复，不含未获得的）
     # 自选/赠送/无记名兑换等非抽卡获得的五星：全服统一按 4 个扣除
     NON_GACHA_FIVE = 4
+    # Chaldea 的口径：分母也剔掉福袋（每次福袋记 1 抽而不是 11 抽），
+    # 这样两边算出来才是同一个数（我们扣掉自选，他们扣福袋，差 1 只以内）
+    pure_draws = max(total_draws - bag_draws + bag_times_min, 1)
     pure_five = max(coll_five - bag_five - NON_GACHA_FIVE, 1)
-    avg = stone_draws / pure_five              # 平均每五星（石抽口径）
-    rate = (pure_five / stone_draws * 100) if stone_draws else 0.0
+    avg = pure_draws / pure_five               # 平均每五星（纯抽卡口径）
+    rate = (pure_five / pure_draws * 100) if pure_draws else 0.0
     ratio = rate / 1.0                         # 相对官方 1%
     tier, desc, tier_color = _rating(ratio)
 
@@ -1142,6 +1150,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         "coll_five": coll_five,
         "rate": rate,
         "ratio": ratio,
+        "bag_times": bag_times,
+        "bag_times_min": bag_times_min,
         "five": int(total_five or len(five)),   # 图鉴分母：国服可获得五星总数
         "five_collection": len(five),           # 该玩家图鉴里出现过的
         "five_owned": len(grid),
@@ -1618,7 +1628,9 @@ def card_html(model: dict) -> str:
                  else "全部五星按实装顺序倒序 · 抽数为该角色 UP 卡池累计抽数（估算）"),
         "RATIO": f"{model['ratio']:.2f}",
         "STONE_DRAWS": f"{model['stone_draws']:,}",
-        "BAG_TIMES": str(int(model['bag_times'])),
+        "BAG_TIMES": (f"≥{int(model['bag_times_min'])}"
+                      if int(model.get("bag_times_min") or 0) > int(model["bag_times"])
+                      else str(int(model["bag_times"]))),
         "BAG_FIVE": f"{model['bag_five']:.1f}",
         "COLL_FIVE": str(model['coll_five']),
         "FIVE_KIND": str(model["five"]),
