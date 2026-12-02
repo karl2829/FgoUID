@@ -18,7 +18,7 @@ PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "news_card.html"
 
 KIND_CN = {"维护": "维　护", "活动": "活　动", "召唤": "召　唤", "公告": "公　告"}
-SOURCE = "数据来源　官方公告 API　｜　版权所有　TYPE-MOON / FGO PROJECT"
+SOURCE = "数据来源　游戏官网　｜　版权所有　TYPE-MOON / FGO PROJECT"
 
 
 def cache_dir() -> Path:
