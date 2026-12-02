@@ -21,8 +21,14 @@
 1. 找到本机 gsuid_core 的插件目录（通常是 <gsuid_core>/gsuid_core/plugins，
    容器部署时用 `docker ps` 找到 gscore 容器，再 `docker exec <容器> ls /gsuid_core/gsuid_core/plugins` 确认）。
 2. 在插件目录里 clone：
-   git clone https://github.com/karl2829/FgoUID.git FGOUID
+   git clone --depth 1 https://github.com/karl2829/FgoUID.git FGOUID
    如果目录已存在，改成 cd FGOUID && git pull --ff-only。
+   国内服务器直连 GitHub 可能失败（GnuTLS recv error / 443 超时），按顺序试：
+     a. 直接重试一次（多数是偶发）
+     b. 加 --depth 1 只拉最新提交（体积从 ~80MB 降到 ~17MB）
+     c. 换镜像：git clone https://ghproxy.net/https://github.com/karl2829/FgoUID.git FGOUID
+     d. 下载压缩包：curl -L https://codeload.github.com/karl2829/FgoUID/tar.gz/refs/heads/master | tar xz
+        然后 mv FgoUID-master FGOUID
 3. 确认目录里有 __init__.py、pyproject.toml、templates/、data/fgo.db。
 4. 重启 core（容器：docker restart <容器名>；裸机：按你的 supervisor/systemd 方式重启）。
 5. 等 15 秒，然后看日志确认插件加载：
@@ -35,9 +41,17 @@
    如果 fgo测试 没反应，检查插件是否 enabled、命令前缀是否为 fgo。
 7. 告诉用户：第一次用建议发 `fgo下载资源` 预热素材，之后出图会快很多。
 
+自检通过标准（缺一项就算没装好）：
+- 日志出现 `✅ 插件FGOUID导入成功!`，且没有 ImportError / Traceback
+- `fgo测试` 回「FGOUID 插件链路正常 ✅」
+- `fgo帮助` 出帮助卡图片
+- `fgo摩根` 出从者卡图片（首次较慢，要下立绘）
+- `docker exec <容器> ls /gsuid_core/data/FGOUID` 里能看到 users/（账号数据目录）
+
 注意：
 - 不要修改插件源码，不要 pip install 到系统 Python（gsCore 用自己的 venv）
-- 不要提交 data/FGOUID/users/ 下的任何文件（那是用户账号数据）
+- **删除/重装插件前先备份用户数据**：`cp -a <gsuid_core>/data/FGOUID /tmp/FGOUID-data-backup`
+  （2026-12 起用户汇总档存在 GsCore 资源目录，重装插件不会丢；但老版本存在插件目录里）
 - 如果 gsCore 版本过低导致加载失败，告诉我版本号，我再看兼容性
 ```
 
@@ -69,7 +83,8 @@ docker restart <gscore 容器名>
 | 命令前缀 | `fgo`（帮助里所有指令都以它开头） |
 | 入口 | `__init__.py`，注册在 `sv = SV("FGO查询")` |
 | 依赖 | `pytakumi==0.1.5`、`pillow>=10,<14`、`qrcode>=7` |
-| 数据 | `data/fgo.db`（随仓库分发，约 7MB）、`data/FGOUID/`（运行时缓存，gitignore） |
+| 数据 | `data/fgo.db`（随仓库分发，约 7MB，只读）|
+| 用户数据 | `<gsuid_core>/data/FGOUID/`（users 汇总档、sessions 会话、art 素材缓存、cards 出图缓存）|
 | 最小 GsCore | 0.10.x（用到 `SV` / `on_command` / `on_prefix` / `on_fullmatch`） |
 | 渲染失败时 | 插件会自动降级成纯文字，不会崩；想强制纯文字发 `fgo设置出图 关` |
 
