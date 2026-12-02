@@ -781,6 +781,10 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
                 "unknown": True,
             })
         year_pools.sort(key=lambda e: -int(e.get("ts") or 0))
+        # 占位组是在统计之后才加的，这里补算福袋次数和未定位数
+        _bags = [e for e in year_pools if e.get("kind") == "福袋"]
+        year_stat["bag_times"] = len(_bags)
+        year_stat["bag_unknown"] = len([e for e in _bags if e.get("unknown")])
     except Exception:
         pass
 
