@@ -1,0 +1,148 @@
+# -*- coding: utf-8 -*-
+"""从者图鉴卡：按实装顺序（图鉴编号倒序）铺头像，标持有数量与获得状态。
+
+初版只做 5★ / 4★：
+  fgo图鉴              → 五星
+  fgo图鉴 4星          → 四星
+  fgo图鉴 全部         → 五星 + 四星
+"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import html as _html
+from pathlib import Path
+
+from . import render, store
+
+PKG = Path(__file__).resolve().parent.parent
+TEMPLATE = PKG / "templates" / "collection_card.html"
+FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+WIDTH, BLEED, MARGIN = 1080, 28, 8
+PER_ROW = 10
+
+
+def collect(user_id: str | None, mode: str = "5") -> dict:
+    """mode: 5 / 4 / all"""
+    from . import db as _db
+    from . import userprofile
+
+    rarities = {"5": [5], "4": [4], "all": [5, 4]}.get(mode) or [5]
+    con = _db._conn()
+    try:
+        rows = list(con.execute(
+            "SELECT id, name, name_jp, rarity FROM servants"
+            f" WHERE region='CN' AND rarity IN ({','.join('?' * len(rarities))})"
+            "   AND gacha != 'enemyCollectionDetail' ORDER BY CAST(id AS INTEGER) DESC",
+            rarities))
+        cno = {int(r[0]): int(r[1]) for r in con.execute("SELECT id, cno FROM servant_cno")}
+    finally:
+        con.close()
+
+    owned: dict[int, int] = {}
+    uid = None
+    try:
+        from . import profile_store
+
+        uid = profile_store.uid_of(user_id) if user_id else None
+        if uid:
+            meta = userprofile.load_meta(uid) or {}
+            for k, v in (meta.get("coll_raw") or {}).items():
+                try:
+                    n = max(int(v.get("totalGetNum") or 0), int(v.get("getNum") or 0))
+                except (TypeError, ValueError, AttributeError):
+                    continue
+                if n > 0:
+                    owned[int(k)] = n
+    except Exception:
+        pass
+
+    items = []
+    for sid, name, name_jp, rarity in rows:
+        sid = int(sid)
+        n = owned.get(sid, 0)
+        items.append({
+            "sid": sid, "name": name or "", "cno": cno.get(sid, 0),
+            "rarity": int(rarity or 0), "owned": n,
+            "face": f"fig_{sid}.png", "face_url": FACE.format(sid),
+        })
+    items.sort(key=lambda x: -x["cno"])
+    return {
+        "mode": mode, "items": items,
+        "rarities": rarities,
+        "total": len(items),
+        "got": sum(1 for x in items if x["owned"]),
+        "got_all": sum(1 for x in items if x["owned"]),  # 兼容
+        "uid": uid,
+        "title": {5: "五星", 4: "四星"}.get(rarities[0] if len(rarities) == 1 else 0,
+                                          "五星 + 四星"),
+    }
+
+
+def _grid(items: list[dict]) -> str:
+    esc = _html.escape
+    out = []
+    for it in items:
+        got = it["owned"] > 0
+        badge = (f'<span class="cnt">×{it["owned"]}</span>' if got else
+                 '<span class="cnt zero">×0</span>')
+        cls = "cell" if got else "cell off"
+        out.append(
+            f'<div class="{cls}"><img src="../assets/{it["face"]}">{badge}'
+            f'<div class="st {"y" if got else "n"}">{"已获得" if got else "未获得"}</div>'
+            f'</div>')
+    return "".join(out)
+
+
+def html(model: dict) -> str:
+    esc = _html.escape
+    tpl = TEMPLATE.read_text(encoding="utf-8")
+    pct = (model["got"] / model["total"] * 100) if model["total"] else 0
+    for key, val in {
+        "TITLE": esc(model["title"]),
+        "COUNT": f'{model["got"]} / {model["total"]}',
+        "PCT": f"{pct:.1f}%",
+        "GRID": _grid(model["items"]),
+    }.items():
+        tpl = tpl.replace("{{%s}}" % key, val)
+    left = [m for m in tpl.split("{{") if "}}" in m and m.split("}}")[0].isupper()]
+    if left:
+        raise ValueError(f"图鉴模板还有未填充占位符：{left[:3]}")
+    return tpl
+
+
+async def get_png(model: dict, quality: str = "hd") -> bytes | None:
+    h = html(model)
+    key = hashlib.sha1((h + quality).encode("utf-8")).hexdigest()[:12]
+    folder = store.file("cards")
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"coll_{key}.img"
+    if path.is_file():
+        return path.read_bytes()
+    if not render.available():
+        return None
+    from ..card import fetch as card_fetch
+
+    mapping = {it["face"]: it["face_url"] for it in model["items"]}
+    images = await asyncio.to_thread(card_fetch.remote_images, mapping, 8)
+    png = await render.render_png(h, TEMPLATE.parent, quality=quality,
+                                  extra_images=images, width=WIDTH,
+                                  bleed=BLEED, margin=MARGIN)
+    try:
+        path.write_bytes(png)
+        for stale in folder.glob("coll_*.img"):
+            if stale.name != path.name:
+                stale.unlink(missing_ok=True)
+    except Exception:
+        pass
+    return png
+
+
+def text(model: dict) -> str:
+    head = f"【{model['title']}图鉴】{model['got']}/{model['total']}"
+    got = [x["name"] for x in model["items"] if x["owned"]][:20]
+    miss = [x["name"] for x in model["items"] if not x["owned"]][:20]
+    lines = [head,
+             "已获得：" + ("、".join(got) if got else "无"),
+             "未获得：" + ("、".join(miss) if miss else "无")]
+    return "\n".join(lines)
