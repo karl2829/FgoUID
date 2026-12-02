@@ -58,10 +58,12 @@ def test_html_renders_without_missing_keys():
 
 
 def test_december_end_rolls_into_january():
-    """12-30/12-31 的获得算到下一年 1 月（国服福袋/新年池都在 12-30 开）。"""
+    """12-30 及之后（福袋/新年池）算下一年 1 月；12-25 圣诞池仍算 12 月。"""
     from core.timeline import _month_of
 
     dec31 = time.mktime((2025, 12, 31, 15, 5, 0, 0, 0, -1))
-    dec20 = time.mktime((2025, 12, 20, 15, 5, 0, 0, 0, -1))
+    dec25 = time.mktime((2025, 12, 25, 20, 0, 0, 0, 0, -1))
+    dec29 = time.mktime((2025, 12, 29, 20, 0, 0, 0, 0, -1))
     assert _month_of(dec31) == "2026-01"
-    assert _month_of(dec20) == "2025-12"
+    assert _month_of(dec25) == "2025-12"
+    assert _month_of(dec29) == "2025-12"

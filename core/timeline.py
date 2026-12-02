@@ -20,13 +20,14 @@ NON_GACHA_FIVE = 4   # 非抽卡获得的五星（自选/赠送/兑换），和�
 
 
 def _month_of(ts: int) -> str:
-    """归属月份。12 月底（25 号之后）开池抽出/获得的算到下一年 1 月——
-    国服的福袋和新年池都在 12-30 开，归到 12 月会让年度对不上。"""
+    """归属月份。12-30 及之后开池抽出/获得的算到下一年 1 月——
+    国服的福袋和新年池都在 12-30 开；12-25 的圣诞池是当年最后一个池子，
+    仍算在 12 月。"""
     try:
         lt = time.localtime(int(ts))
     except (ValueError, OSError):
         return ""
-    if lt.tm_mon == 12 and lt.tm_mday >= 25:
+    if lt.tm_mon == 12 and lt.tm_mday >= 30:
         return f"{lt.tm_year + 1}-01"
     return time.strftime("%Y-%m", lt)
 
