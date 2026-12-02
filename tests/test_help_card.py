@@ -46,3 +46,28 @@ def test_wiki_and_teams_are_two_per_row():
     for title in ("WIKI 查询", "Chaldea 阵容"):
         assert secs[title]["kind"] == "grid", title
         assert secs[title]["cols"] == 2, title
+
+
+def test_account_layout_rows_of_three():
+    """个人数据：3 个一行，共 10 条（最后一行只有周常）。"""
+    sec = {s["title"]: s for s in help_card.help_model()["sections"]}["个人数据"]
+    assert sec["cols"] == 3
+    keys = [i["k"] for i in sec["items"]]
+    assert keys[:3] == ["fgo导入", "fgo抽卡记录", "fgo抽卡时间轴"]
+    assert keys[3:6] == ["fgo档案", "fgo图鉴", "fgo硬币"]
+    assert keys[6:9] == ["fgo登录", "fgo刷新", "fgo登出"]
+    assert keys[9] == "fgo周常"
+
+
+def test_fun_has_yearend_with_badge():
+    sec = {s["title"]: s for s in help_card.help_model()["sections"]}["趣味"]
+    items = {i["k"]: i for i in sec["items"]}
+    assert "fgo今日老婆" in items
+    assert items["fgo年终总结"]["on"] is False
+    assert items["fgo年终总结"]["badge"] == "新年开放"
+
+
+def test_footer_lists_five_sources():
+    ft = help_card.help_model()["footer"]
+    for src in ("fgo-wiki", "API", "Mooncell", "游戏登录快照", "游戏官网"):
+        assert src in ft["l1"]

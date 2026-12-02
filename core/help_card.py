@@ -52,7 +52,7 @@ SECTION_TEAMS = {
     "cols": 2,
     "items": [
         {"k": "fgo阵容", "d": "当前活动最高难度周回阵容推荐", "on": True},
-        {"k": "fgo阵容 &lt;活动／关卡&gt;", "d": "指定活动／关卡名；加「下个」看备战目标", "on": True},
+        {"k": "fgo阵容 &lt;活动／关卡&gt;", "d": "指定活动名或关卡名", "on": True},
         {"k": "fgo阵容 下一页", "d": "翻页看更多队伍（30 分钟内有效）", "on": True},
     ],
 }
@@ -62,18 +62,18 @@ SECTION_ACCOUNT = {
     "en": "A C C O U N T",
     "color": "#E3C36B",
     "kind": "grid",
-    "cols": 2,
+    "cols": 3,
     "items": [
-        {"k": "fgo导入", "d": "上传抓包建档　<b>推荐</b>，不扫码、不掉线", "on": True},
-        {"k": "fgo登录", "d": "扫码绑定　<b>不建议</b>：可能顶号／掉线", "on": True},
+        {"k": "fgo导入", "d": "上传抓包建档，不扫码", "on": True},
+        {"k": "fgo抽卡记录", "d": "当年五星 / 卡池 / 出货率", "on": True},
+        {"k": "fgo抽卡时间轴", "d": "近 12 月五星与抽数", "on": True},
+        {"k": "fgo档案", "d": "资源 / 图鉴 / 助战 / 通关", "on": True},
+        {"k": "fgo图鉴", "d": "按实装倒序，可筛职阶", "on": True},
+        {"k": "fgo硬币", "d": "从者币排行与单查", "on": True},
+        {"k": "fgo登录", "d": "扫码绑定", "on": True},
         {"k": "fgo刷新", "d": "免扫码增量更新", "on": True},
-        {"k": "fgo档案", "d": "资源／图鉴／冠位助战／通关 TOP5", "on": True},
-        {"k": "fgo抽卡记录", "d": "当年五星、卡池归属、出货率、最近出金", "on": True},
-        {"k": "fgo全部抽卡记录", "d": "全部五星时间线 + 历史卡池 TOP10", "on": True},
-        {"k": "fgo抽卡时间轴", "d": "近 12 月五星／抽数双柱 + 数据分析", "on": True},
-        {"k": "fgo图鉴", "d": "按实装倒序；加「四星」「五星 弓」筛选", "on": True},
-        {"k": "fgo周常 ／ fgo硬币", "d": "御主任务／圣晶片、从者币排行", "on": True},
-        {"k": "fgo登出", "d": "解绑并删除本地数据", "on": True},
+        {"k": "fgo登出", "d": "解绑并删除数据", "on": True},
+        {"k": "fgo周常", "d": "御主任务 / 圣晶片", "on": True},
     ],
 }
 
@@ -84,7 +84,8 @@ SECTION_FUN = {
     "kind": "grid",
     "cols": 2,
     "items": [
-        {"k": "fgo今日老婆 ／ 今日老公", "d": "每天一位，最近 3 天不重复", "on": True},
+        {"k": "fgo今日老婆", "d": "每天一位，最近 3 天不重复", "on": True},
+        {"k": "fgo年终总结", "d": "年度抽卡回顾", "on": False, "badge": "新年开放"},
     ],
 }
 
@@ -105,7 +106,7 @@ SECTION_SETTINGS = {
 }
 
 FOOTER = {
-    "l1": "数据来源　fgo-wiki · Atlas Academy API",
+    "l1": "数据来源　fgo-wiki · API · Mooncell · 游戏登录快照 · 游戏官网",
     "l2": "版权所有　TYPE-MOON / FGO PROJECT",
     "r1": "DESIGN BY MILA",
     "r2": "DARK-CHALDEA FRAME ／ HELP v1",
@@ -189,7 +190,9 @@ def _grid_html(items: list[dict], cols: int = 3) -> str:
         cells = "".join(
             '<div class="gi%s"><div class="gk">%s</div><div class="gd">%s</div>%s</div>'
             % (" on" if it.get("on") else "", it["k"], it["d"],
-               "" if it.get("on") else '<div class="go">施 工 中</div>')
+               ""
+               if it.get("on")
+               else f'<div class="go">{it.get("badge") or "施 工 中"}</div>')
             for it in items[i:i + cols]
         )
         out.append(f'<div class="grid">{cells}</div>')
@@ -252,7 +255,7 @@ def help_html(model: dict) -> str:
 
 # ---------------------------------------------------------------- 顶部插画
 
-HERO_URL = "https://static.atlasacademy.io/CN/CharaGraph/100100/100100a@2.png"   # 阿尔托莉雅·潘德拉贡（Saber）
+HERO_URL = "https://static.atlasacademy.io/CN/CharaGraph/9408990/9408990a.png"   # 概念礼装「迦勒底之人」
 HERO_NAME = "help_hero.png"
 
 
@@ -282,7 +285,7 @@ def _art_bytes() -> bytes | None:
 
 
 def hero_bytes() -> bytes | None:
-    """满宽横幅：立绘放大到铺满整幅（1:1 覆盖裁切），左侧压暗保证文字可读。"""
+    """满宽横幅：同一张图做「模糊铺底 + 右对齐完整立绘」，整幅有内容又不裁掉主体。"""
     cached = cache_dir() / HERO_CACHE
     if cached.is_file():
         return cached.read_bytes()
@@ -292,38 +295,47 @@ def hero_bytes() -> bytes | None:
     try:
         import io
 
-        from PIL import Image, ImageEnhance
+        from PIL import Image, ImageEnhance, ImageFilter
 
         W, H = HERO_W, HERO_H
         src = Image.open(io.BytesIO(art)).convert("RGBA")
 
-        # 1) 等比放大到「宽度铺满」，再按需要向上/下裁，保留头部与上半身
-        scale = W / src.width
-        nh = int(src.height * scale)
-        art_img = src.resize((W, nh), Image.LANCZOS)
-        # 顶部对齐再往下挪一点：脸部落在画面上 1/3 附近
-        top = min(max(int(nh * 0.06), 0), max(nh - H, 0))
-        art_img = art_img.crop((0, top, W, top + H))
+        # 1) 背景层：等比放大铺满整幅，重度虚化 + 压暗，只当氛围底
+        scale = max(W / src.width, H / src.height)
+        bg = src.resize((max(int(src.width * scale), W), max(int(src.height * scale), H)),
+                        Image.LANCZOS)
+        left = (bg.width - W) // 2
+        top = (bg.height - H) // 2
+        bg = bg.crop((left, top, left + W, top + H)).convert("RGB")
+        bg = bg.filter(ImageFilter.GaussianBlur(16))
+        bg = ImageEnhance.Brightness(bg).enhance(0.42)
+        base = bg.convert("RGBA")
 
-        # 2) 底色（立绘是透明背景时兜底）+ 立绘
-        base = Image.new("RGBA", (W, H), (16, 26, 44, 255))
-        base.alpha_composite(art_img)
+        # 2) 主体层：整张图等比缩到高度铺满，右对齐，完整可见
+        fh = H - 8
+        fw = int(src.width * fh / src.height)
+        fg = src.resize((fw, fh), Image.LANCZOS)
+        if fw > W * 0.72:                        # 太宽就再缩一点，给左侧留文字区
+            fw = int(W * 0.72)
+            fh = int(src.height * fw / src.width)
+            fg = src.resize((fw, fh), Image.LANCZOS)
+        base.alpha_composite(fg, (W - fw, H - fh))
 
-        # 3) 压暗：整体略降亮度，左侧与底部渐深，文字区才看得清
-        base = ImageEnhance.Brightness(base).enhance(0.82)
+        # 3) 左侧压暗：让标题和数字有对比（右侧保留画面）
         shade = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         sp = shade.load()
         for y in range(H):
-            # 底部 45% 逐渐加暗
-            t = max(0.0, (y - H * 0.55) / (H * 0.45)) if y > H * 0.55 else 0.0
+            ty = max(0.0, (y - H * 0.62) / (H * 0.38)) if y > H * 0.62 else 0.0
             for x in range(W):
-                # 左侧 62% 宽度加暗，让标题有对比
-                lx = max(0.0, 1.0 - x / (W * 0.62))
-                a = int(150 * lx * 0.55 + 130 * t * 0.75)
-                sp[x, y] = (6, 12, 22, min(a, 210))
+                lx = max(0.0, 1.0 - x / (W * 0.58))
+                a = int(210 * lx * lx + 120 * ty * 0.8)
+                sp[x, y] = (5, 10, 18, min(a, 225))
         base.alpha_composite(shade)
 
-        # 4) 顶部圆角（引擎对 overflow 裁剪支持不稳，直接在图里做）
+        # 4) 整体再降一档亮度，避免亮图刺眼
+        base = ImageEnhance.Brightness(base.convert("RGB")).enhance(0.86).convert("RGBA")
+
+        # 5) 顶部圆角
         r = 21
         corner = Image.new("L", (W, H), 255)
         cpx = corner.load()
