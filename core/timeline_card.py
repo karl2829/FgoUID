@@ -24,13 +24,23 @@ def _bars(model: dict) -> tuple[str, str]:
     esc = _html.escape
     rows = model["rows"]
     max_d = max([r["draws"] for r in rows] + [1])
+    max_f = max([r["five"] for r in rows] + [1])
     bars, axis = [], []
     for r in rows:
-        h = max(3, round(BAR_H * r["draws"] / max_d)) if r["draws"] else 3
-        fs = f'<div class="fs">★{r["five"]}</div>' if r["five"] else '<div class="fs dim">·</div>'
-        num = f'<div class="n">{r["draws"]:,}</div>' if r["draws"] else '<div class="n dim">—</div>'
-        bars.append(f'<div class="col">{fs}{num}'
-                    f'<div class="bar" style="height:{h}px"></div></div>')
+        hd = max(3, round(BAR_H * r["draws"] / max_d)) if r["draws"] else 3
+        hf = max(3, round(BAR_H * r["five"] / max_f)) if r["five"] else 3
+        f_lab = str(r["five"]) if r["five"] else "—"
+        d_lab = f'{r["draws"]:,}' if r["draws"] else "—"
+        cls_f = "" if r["five"] else " dim"
+        cls_d = "" if r["draws"] else " dim"
+        bars.append(
+            f'<div class="col">'
+            f'<div class="nums"><div class="nf{cls_f}">{f_lab}</div>'
+            f'<div class="nd{cls_d}">{d_lab}</div></div>'
+            f'<div class="pair">'
+            f'<div class="bar fs" style="height:{hf}px"></div>'
+            f'<div class="bar" style="height:{hd}px"></div>'
+            f'</div></div>')
         mo = r["month"][2:]
         hot = " hot" if r["draws"] else ""
         axis.append(f'<div class="m{hot}">{esc(mo)}</div>')
