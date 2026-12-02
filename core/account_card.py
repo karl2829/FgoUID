@@ -750,7 +750,10 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         ycount[c["src"]] += int(c.get("count") or 1)
     # 命中率只统计石抽池：福袋是独立出率机制（必定出五星、池内角色多），混进来会失真
     draws_n = ycount["up"] + ycount["off"]
+    bag_groups = [e for e in year_pools if e.get("kind") == "福袋"]
     year_stat = {
+        "bag_times": len(bag_groups),                       # 福袋次数（含未定位）
+        "bag_unknown": len([e for e in bag_groups if e.get("unknown")]),
         "total": sum(int(c.get("count") or 1) for c in yg),
         "up": ycount["up"], "off": ycount["off"], "bag": ycount["bag"],
         "self": ycount["self"], "unknown": ycount["unknown"],
@@ -1553,10 +1556,12 @@ def card_html(model: dict) -> str:
             f'<b>{st["total"]}</b> 骑'
             f'<span class="sep"></span>{_b("up", st.get("up", 0))}'
             f'<span class="sep"></span>{_b("off", st.get("off", 0))}'
-            f'<span class="sep"></span>{_b("bag", st.get("bag", 0))}'
+            f'<span class="sep"></span>{_b("bag", st.get("bag_times", st.get("bag", 0)))}<s>次</s>'
             f'<span class="sep"></span>{_b("self", st.get("self", 0))}'
             f'<span class="sep"></span><span class="rate">UP 命中率 '
             f'{st.get("rate", 0):.1f}%</span>'
+            + (f'<span class="sep"></span><span class="unk">未定位 '
+               f'{st["bag_unknown"]} 只</span>' if st.get("bag_unknown") else "")
             + (f'<span class="sep"></span><span class="lf">最近出金 '
                f'{model["last_five"]["days"]} 天前'
                + (f' · 之后约 {model["last_five"]["after"]} 抽'
