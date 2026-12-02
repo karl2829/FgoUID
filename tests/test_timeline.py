@@ -52,7 +52,7 @@ def test_html_renders_without_missing_keys():
                         "monthly_bag": {"2026-08": 1},
                         "coll_five": 480, "draws": 39275, "rate": 1.1563})
     html = timeline_card.timeline_html(m)
-    for label in ("五 星 出 货", "新 增 图 鉴", "总 抽 数", "福 袋"):
+    for label in ("五 星 出 货", "近一年首次获得", "总 抽 数", "福 袋"):
         assert label in html
     assert "{{" not in html
 
