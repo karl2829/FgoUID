@@ -13,6 +13,9 @@
         <a href="./docs/AI-INSTALL.md">AI 一句话安装</a>
 </div>
 
+> 📁 **想改代码 / 让 AI 接手？** 先看 [`AGENTS.md`](./AGENTS.md) —— 目录职责、文件放置规则、数据来源分工都在那一页，
+> 各目录另有 `README.md` 逐文件说明用途。
+
 ## 丨这是什么
 
 > **本插件为 [早柚核心 (gsuid_core)](https://github.com/Genshin-bots/gsuid_core) 的扩展，只做指令查询，不涉及 AI。**
