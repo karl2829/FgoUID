@@ -173,8 +173,8 @@ FGOUID/
 | `tools/sync_quests.py` | 同步关卡名（Atlas `nice_war`） |
 | `tools/sync_ce_names.py` | 同步礼装名（Atlas `nice_equip`） |
 | `tools/sync_shops.py` | 同步商店表（识别每月兑换项） |
-| `tools/fgo_render_test.py` | 离线渲染卡片 |
-| `tools/ws_test.sh` | 通过 WebSocket 在容器内测指令 |
+| `tools/render_card.py` | 离线渲染从者卡（开发自测，不需要 GsCore） |
+| `../tools/ws_test.sh`（仓库外层） | 通过 WebSocket 在容器内测指令 |
 
 ---
 
