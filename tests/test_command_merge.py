@@ -29,16 +29,16 @@ def test_settings_dispatch_calls_each_handler():
 def test_only_unified_settings_entry_remains():
     """旧的单指令（fgo设置出图 之类）已下线，只保留 fgo设置 <项> <值>。"""
     src = _src()
-    for cmd in ("fgo设置出图", "fgo设置语言", "fgo设置画质", "fgo设置技能",
-                "fgo设置限频", "fgo设置公告"):
+    # 前缀由 Plugins(force_prefix=["fgo"]) 统一处理，注册里不再写 fgo
+    for cmd in ("设置出图", "设置语言", "设置画质", "设置技能", "设置限频", "设置公告"):
         assert f'@sv.on_command("{cmd}"' not in src, f"旧指令 {cmd} 还在注册"
-        assert f'("{cmd}"' not in src or f'on_fullmatch' in src.split(f'"{cmd}"')[0][-40:]
-    assert '@sv.on_command("fgo设置", block=True)' in src
+    assert '@sv.on_command("设置", block=True)' in src
+    assert 'force_prefix=["fgo"]' in src
 
 
 def test_blacklist_actions_merged():
     src = _src()
-    start = src.index('@sv.on_command(("fgo拉黑"')
+    start = src.index('@sv.on_command(("拉黑"')
     blk = src[start:]
     blk = blk[blk.index("\n", blk.index("async def fgo_block")):]   # 跳过装饰器本身
     blk = blk[:blk.index("@sv.on_command")]
