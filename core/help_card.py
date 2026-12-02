@@ -303,7 +303,7 @@ def hero_bytes() -> bytes | None:
     try:
         import io
 
-        from PIL import Image, ImageEnhance
+        from PIL import Image, ImageEnhance, ImageFilter
 
         W, H = HERO_W, HERO_H
         src = Image.open(io.BytesIO(art)).convert("RGB")
@@ -316,15 +316,16 @@ def hero_bytes() -> bytes | None:
         top = (bg.height - H) // 2
         base = bg.crop((left, top, left + W, top + H)).convert("RGBA")
 
-        # 2) 压暗：整体降到 0.62，左半再加一层暗，标题/数字才压得住
-        base = ImageEnhance.Brightness(base.convert("RGB")).enhance(0.62).convert("RGBA")
+        # 2) 轻微虚化 + 压暗：宣传图自带的文字弱化掉，只留人物与氛围
+        base = base.convert("RGB").filter(ImageFilter.GaussianBlur(2.5))
+        base = ImageEnhance.Brightness(base).enhance(0.46).convert("RGBA")
         shade = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         sp = shade.load()
         for y in range(H):
             ty = max(0.0, (y - H * 0.58) / (H * 0.42)) if y > H * 0.58 else 0.0
             for x in range(W):
                 lx = max(0.0, 1.0 - x / (W * 0.62))
-                a = int(165 * lx + 95 * ty * 0.9)
+                a = int(200 * lx + 110 * ty * 0.9)
                 sp[x, y] = (4, 8, 16, min(a, 210))
         base.alpha_composite(shade)
 
