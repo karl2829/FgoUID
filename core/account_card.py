@@ -376,8 +376,9 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
     # 最近一次出五星：逐抽记录里最后一条五星，再数它之后的记录条数（近似抽数）
     last_five = {}
     try:
-        flat = sorted((int(r.get("createdAt") or 0), r) for rows in histories.values()
-                      for r in rows if int(r.get("createdAt") or 0))
+        # 只按时间排序：同一秒可能有多条记录，直接排 (ts, dict) 会报 dict 不可比较
+        flat = sorted(((int(r.get("createdAt") or 0), r) for rows in histories.values()
+                       for r in rows if int(r.get("createdAt") or 0)), key=lambda x: x[0])
         idx = -1
         for i, (_ts, r) in enumerate(flat):
             if (r.get("giftType") == 1

@@ -41,3 +41,16 @@ def test_monthly_five_ignores_non_five_star():
     rep = _rep(userSvt=[{"svtId": 1000100, "createdAt": _ts(2026, 5)}])   # Passionlip 4★
     m = card_model(rep, {}, "year")
     assert m["monthly_five"] == {}
+
+
+def test_last_five_survives_duplicate_timestamps():
+    """同一秒有多条记录时不能崩（曾因 sorted((ts, dict)) 抛 TypeError）。"""
+    from core.account_card import card_model
+
+    rep = _rep()
+    hist = {"1": [
+        {"giftType": 2, "objectId": 900, "createdAt": 1700000000},
+        {"giftType": 2, "objectId": 901, "createdAt": 1700000000},
+    ]}
+    m = card_model(rep, hist, "year")
+    assert m.get("last_five") == {}          # 没有五星，但不应该报错
