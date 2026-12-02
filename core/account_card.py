@@ -1493,7 +1493,8 @@ def card_html(model: dict) -> str:
     esc = _html.escape
     def _cell(g: dict) -> str:
         if model.get("mode") == "all":
-            label = g.get("got") or ""          # 全部模式标获得日期
+            got = g.get("got") or ""            # 全部模式标获得日期
+            label = got[2:] if len(got) == 10 else got   # 2024-08-08 → 24-08-08
         else:
             label = f'{g["pool_draws"]}抽' if g.get("pool_draws") else "未知"
         gone = '' if g.get("owned", True) else '<span class="gone">已变还</span>'
