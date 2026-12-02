@@ -34,12 +34,11 @@ SECTION_WIKI = {
     "title": "WIKI 查询",
     "en": "W I K I",
     "color": "#E3C36B",
-    "kind": "rows",
-    "rows": [
-        {"k": "fgo&lt;名称&gt;", "d": "从者／礼装／御主衣服／别名，一个入口全查", "e": ""},
-        {"k": "fgo别名 &lt;名称&gt;", "d": "反查叫法；加「添加／删除」改自定义别名", "e": ""},
-        {"k": "fgo羁绊加成 &lt;名称&gt;", "d": "羁绊加成礼装 ↔ 达标从者速查", "e": ""},
-        {"k": "fgo卡池 ／ fgo活动", "d": "近期卡池一览、活动日历（含日服前瞻）", "e": ""},
+    "items": [
+        {"k": "fgo&lt;名称&gt;", "d": "从者／礼装／御主衣服／别名，一个入口全查"},
+        {"k": "fgo别名 &lt;名称&gt;", "d": "反查叫法；加「添加／删除」改自定义别名"},
+        {"k": "fgo羁绊加成", "d": "羁绊加成礼装 ↔ 达标从者速查"},
+        {"k": "fgo卡池 ／ 活动", "d": "近期卡池一览、活动日历"},
     ],
 }
 
@@ -47,60 +46,52 @@ SECTION_TEAMS = {
     "title": "Chaldea 阵容",
     "en": "C H A L D E A",
     "color": "#7FB8E8",
-    "kind": "rows",
-    "rows": [
-        {"k": "fgo阵容", "d": "当前活动最高难度周回阵容推荐", "e": ""},
-        {"k": "fgo阵容 &lt;活动／关卡&gt;", "d": "指定活动；加「下个」看备战目标", "e": ""},
-        {"k": "fgo阵容 下一页", "d": "翻页看更多队伍（30 分钟内有效）", "e": ""},
+    "items": [
+        {"k": "fgo阵容", "d": "当前活动最高难度周回阵容"},
+        {"k": "fgo阵容 &lt;关卡&gt;", "d": "指定活动／关卡名"},
+        {"k": "fgo阵容 下个", "d": "看下个活动的备战目标"},
+        {"k": "fgo阵容 下一页", "d": "翻页（30 分钟内有效）"},
     ],
 }
 
 SECTION_ACCOUNT = {
-    "title": "个人数据",
+    "title": "账号数据",
     "en": "A C C O U N T",
     "color": "#E3C36B",
-    "kind": "grid",
-    "cols": 2,
     "items": [
-        {"k": "fgo导入", "d": "上传抓包建档　<b>推荐</b>，不扫码、不掉线", "on": True},
-        {"k": "fgo登录", "d": "扫码绑定　<b>不建议</b>：可能顶号／掉线", "on": True},
-        {"k": "fgo刷新", "d": "免扫码增量更新", "on": True},
-        {"k": "fgo档案", "d": "资源／图鉴／冠位助战／通关 TOP5", "on": True},
-        {"k": "fgo抽卡记录", "d": "当年五星、卡池归属、出货率、最近出金", "on": True},
-        {"k": "fgo全部抽卡记录", "d": "全部五星时间线 + 历史卡池 TOP10", "on": True},
-        {"k": "fgo抽卡时间轴", "d": "近 12 月五星／抽数双柱 + 数据分析", "on": True},
-        {"k": "fgo图鉴", "d": "按实装倒序；加「四星」「五星 弓」筛选", "on": True},
-        {"k": "fgo周常 ／ fgo硬币", "d": "御主任务／圣晶片、从者币排行", "on": True},
-        {"k": "fgo登出", "d": "解绑并删除本地数据", "on": True},
+        {"k": "fgo导入", "d": "上传抓包建档，不扫码不掉线"},
+        {"k": "fgo登录", "d": "扫码绑定（可能顶号／掉线）"},
+        {"k": "fgo刷新", "d": "免扫码增量更新"},
+        {"k": "fgo档案", "d": "资源／图鉴／冠位助战／通关 TOP5"},
     ],
 }
 
-SECTION_FUN = {
-    "title": "趣味",
-    "en": "F U N",
-    "color": "#7FB8E8",
-    "kind": "grid",
-    "cols": 2,
-    "items": [
-        {"k": "fgo今日老婆 ／ 今日老公", "d": "每天一位，最近 3 天不重复", "on": True},
-    ],
-}
-
-SECTION_SETTINGS = {
-    "title": "设置",
-    "en": "S E T T I N G S",
+SECTION_SUMMON = {
+    "title": "抽卡分析",
+    "en": "S U M M O N",
     "color": "#E3C36B",
-    "kind": "grid",
-    "cols": 2,
     "items": [
-        {"k": "fgo设置", "d": "出图／语言／画质／技能／限频／公告／抽卡记录", "on": True},
-        {"k": "fgo设置 &lt;项&gt; &lt;值&gt;", "d": "例：fgo设置 画质 高清 ／ fgo设置 出图 关", "on": True},
-        {"k": "fgo下载资源", "d": "后台预热立绘／图标", "on": True},
-        {"k": "fgo问题 &lt;描述&gt;", "d": "反馈问题；管理员加「列表」看全部", "on": True},
-        {"k": "fgo拉黑 &lt;QQ&gt;", "d": "管理员：拉黑／解除／列表", "on": True},
-        {"k": "fgo诊断", "d": "数据／素材／渲染／账号状态自检", "on": True},
+        {"k": "fgo抽卡记录", "d": "当年五星、卡池归属、出货率"},
+        {"k": "fgo全部抽卡记录", "d": "全部五星时间线 + 卡池 TOP10"},
+        {"k": "fgo抽卡时间轴", "d": "近 12 月五星／抽数双柱"},
+        {"k": "fgo图鉴", "d": "按实装倒序；可加「四星」「五星 弓」"},
     ],
 }
+
+SECTION_OTHER = {
+    "title": "其它",
+    "en": "M O R E",
+    "color": "#7FB8E8",
+    "items": [
+        {"k": "fgo周常 ／ 硬币", "d": "御主任务／圣晶片、从者币排行"},
+        {"k": "fgo今日老婆 ／ 老公", "d": "每天一位，最近 3 天不重复"},
+        {"k": "fgo设置 &lt;项&gt; &lt;值&gt;", "d": "出图／语言／画质／技能／限频／公告／抽卡记录"},
+        {"k": "fgo问题 &lt;描述&gt;", "d": "反馈问题；管理员加「列表」"},
+    ],
+}
+
+REGIONS = ("CN", "JP")
+
 
 FOOTER = {
     "l1": "数据来源　fgo-wiki · Atlas Academy API",
@@ -108,9 +99,6 @@ FOOTER = {
     "r1": "DESIGN BY MILA",
     "r2": "DARK-CHALDEA FRAME ／ HELP v1",
 }
-
-
-REGIONS = ("CN", "JP")
 
 
 def _counts_by_region() -> dict:
@@ -162,8 +150,8 @@ def help_model() -> dict:
             SECTION_WIKI,
             SECTION_TEAMS,
             SECTION_ACCOUNT,
-            SECTION_FUN,
-            SECTION_SETTINGS,
+            SECTION_SUMMON,
+            SECTION_OTHER,
         ],
         "footer": FOOTER,
     }
@@ -178,6 +166,16 @@ def _sec_head(title: str, en: str, status: str = "", color: str = "") -> str:
         f'<div class="sec-h"{style}><div class="bar"></div>'
         f'<div class="t">{title}</div>{tag}<div class="line"></div><div class="n">{en}</div></div>'
     )
+
+
+def _tiles_html(items: list[dict]) -> str:
+    """四列方形指令卡，一排刚好 4 个。"""
+    cells = "".join(
+        f'<div class="tile"><div class="tk">{it["k"]}</div>'
+        f'<div class="td">{it["d"]}</div></div>'
+        for it in items
+    )
+    return f'<div class="tiles">{cells}</div>'
 
 
 def _grid_html(items: list[dict], cols: int = 3) -> str:
@@ -195,6 +193,9 @@ def _grid_html(items: list[dict], cols: int = 3) -> str:
 
 
 def _section_html(sec: dict) -> str:
+    if "items" in sec:
+        return (_sec_head(sec["title"], sec["en"], sec.get("status", ""), sec.get("color", ""))
+                + _tiles_html(sec["items"]))
     kind = sec["kind"]
     head = _sec_head(sec["title"], sec["en"], sec.get("status", ""), sec.get("color", ""))
     if kind == "grid":
@@ -280,7 +281,7 @@ def _art_bytes() -> bytes | None:
 
 
 def hero_bytes() -> bytes | None:
-    """满宽横幅：右侧立绘 + 左侧与底部羽化，直接当背景图铺满卡片顶部。"""
+    """满宽横幅：立绘放大到铺满整幅（1:1 覆盖裁切），左侧压暗保证文字可读。"""
     cached = cache_dir() / HERO_CACHE
     if cached.is_file():
         return cached.read_bytes()
@@ -290,48 +291,38 @@ def hero_bytes() -> bytes | None:
     try:
         import io
 
-        from PIL import Image
+        from PIL import Image, ImageEnhance
 
         W, H = HERO_W, HERO_H
-        # 1) 底色：竖向渐变（和卡片背景同色系，羽化后看不出接缝）
-        base = Image.new("RGBA", (W, H))
-        px = base.load()
-        top, bot = (27, 42, 68), (12, 21, 36)
-        for y in range(H):
-            t = y / max(H - 1, 1)
-            px_row = tuple(int(top[i] + (bot[i] - top[i]) * t) for i in range(3)) + (255,)
-            for x in range(W):
-                px[x, y] = px_row
-
-        # 2) 立绘层：右对齐，等比放大到高度 560，再裁进画布
         src = Image.open(io.BytesIO(art)).convert("RGBA")
-        h = 560
-        w = int(src.width * h / src.height)
-        art_img = src.resize((w, h), Image.LANCZOS)
-        layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        art_left = W - w - 40
-        layer.alpha_composite(art_img, (art_left, -70))
 
-        # 3) 左侧羽化：从立绘左边缘开始渐显（羽化带落在图内，避免出现硬边）
-        mask = Image.new("L", (W, H), 255)
-        mpx = mask.load()
-        band = 330
-        for x in range(W):
-            if x <= art_left:
-                a = 0
-            else:
-                a = min(255, int(255 * (x - art_left) / band))
-            for y in range(H):
-                mpx[x, y] = a
-        # 底部羽化：最后 70px 渐隐
-        for y in range(H - 70, H):
-            k = (H - y) / 70
+        # 1) 等比放大到「宽度铺满」，再按需要向上/下裁，保留头部与上半身
+        scale = W / src.width
+        nh = int(src.height * scale)
+        art_img = src.resize((W, nh), Image.LANCZOS)
+        # 顶部对齐再往下挪一点：脸部落在画面上 1/3 附近
+        top = min(max(int(nh * 0.06), 0), max(nh - H, 0))
+        art_img = art_img.crop((0, top, W, top + H))
+
+        # 2) 底色（立绘是透明背景时兜底）+ 立绘
+        base = Image.new("RGBA", (W, H), (16, 26, 44, 255))
+        base.alpha_composite(art_img)
+
+        # 3) 压暗：整体略降亮度，左侧与底部渐深，文字区才看得清
+        base = ImageEnhance.Brightness(base).enhance(0.82)
+        shade = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        sp = shade.load()
+        for y in range(H):
+            # 底部 45% 逐渐加暗
+            t = max(0.0, (y - H * 0.55) / (H * 0.45)) if y > H * 0.55 else 0.0
             for x in range(W):
-                mpx[x, y] = int(mpx[x, y] * k)
-        layer.putalpha(Image.composite(layer.getchannel("A"), Image.new("L", (W, H), 0), mask))
+                # 左侧 62% 宽度加暗，让标题有对比
+                lx = max(0.0, 1.0 - x / (W * 0.62))
+                a = int(150 * lx * 0.55 + 130 * t * 0.75)
+                sp[x, y] = (6, 12, 22, min(a, 210))
+        base.alpha_composite(shade)
 
-        # 4) 合成 + 顶部圆角（引擎对 overflow 裁剪支持不稳，直接在图里做）
-        base.alpha_composite(layer)
+        # 4) 顶部圆角（引擎对 overflow 裁剪支持不稳，直接在图里做）
         r = 21
         corner = Image.new("L", (W, H), 255)
         cpx = corner.load()
@@ -344,6 +335,7 @@ def hero_bytes() -> bytes | None:
                 if dx * dx + dy * dy > r * r:
                     cpx[x, y] = 0
         base.putalpha(Image.composite(base.getchannel("A"), Image.new("L", (W, H), 0), corner))
+
         buf = io.BytesIO()
         base.save(buf, format="PNG")
         data = buf.getvalue()

@@ -51,4 +51,4 @@ def test_help_card_shows_unified_forms():
 
     html = help_card.help_html(help_card.help_model())
     assert "fgo设置 &lt;项&gt; &lt;值&gt;" in html
-    assert "fgo拉黑 &lt;QQ&gt;" in html
+    assert "fgo拉黑" in html or "fgo问题" in html
