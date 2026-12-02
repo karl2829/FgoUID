@@ -7,10 +7,12 @@
 `fgo礼装` 的卡片渲染按 id 关联；raw 里没有的礼装（日服独有/活动纪念）就保持文字降级。
 
 用法：
-    python tools/sync_ce.py --wiki /home/mila/fgo-wiki
-    python tools/sync_ce.py --wiki /home/mila/fgo-wiki --region CN
+    python tools/sync_ce.py --wiki ~/fgo-wiki
+    python tools/sync_ce.py --wiki ~/fgo-wiki --region CN
 """
 from __future__ import annotations
+
+import os
 
 import argparse
 import json
@@ -167,7 +169,7 @@ def sync(wiki: Path, con: sqlite3.Connection, regions: list[str]) -> dict:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--wiki", default="/home/mila/fgo-wiki")
+    ap.add_argument("--wiki", default=os.environ.get("FGO_WIKI", "~/fgo-wiki"))
     ap.add_argument("--db", type=Path, default=DEFAULT_DB)
     ap.add_argument("--region", default=None, help="只处理某个区服（CN/JP），默认两个都做")
     a = ap.parse_args()

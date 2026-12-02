@@ -7,7 +7,7 @@
 # 注意：wiki 的 generate_ce.py 默认有 30 天缓存保护，这里固定用 --force。
 set -euo pipefail
 
-WIKI="${FGO_WIKI:-/home/mila/fgo-wiki}"
+WIKI="${FGO_WIKI:-$HOME/fgo-wiki}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PY="${PYTHON:-python3}"
 CHECK=0

@@ -12,12 +12,18 @@ from __future__ import annotations
 
 import sqlite3
 import subprocess
+import os
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DB = ROOT / "data" / "fgo.db"
-WIKI = Path("/home/mila/fgo-wiki")
+def _wiki() -> Path:
+    """wiki 仓库位置：环境变量 FGO_WIKI 优先，默认 ~/fgo-wiki。"""
+    return Path(os.environ.get("FGO_WIKI", "~/fgo-wiki")).expanduser()
+
+
+WIKI = _wiki()
 
 # (脚本, 说明, (表名, 条数 SQL))
 STEPS = [
@@ -76,8 +82,9 @@ def main(argv: list[str]) -> int:
     check = "--check" in argv
     only = [a for a in argv[1:] if not a.startswith("-")]
 
-    if not WIKI.is_dir():
-        print(f"✗ 找不到 wiki 仓库：{WIKI}")
+    wiki = _wiki()
+    if not wiki.is_dir():
+        print(f"✗ 找不到 wiki 仓库：{wiki}（用 FGO_WIKI=/路径 指定）")
         return 1
     if not DB.is_file():
         print(f"✗ 找不到数据库：{DB}")

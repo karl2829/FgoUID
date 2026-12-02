@@ -19,9 +19,10 @@ def test_every_step_has_count_query():
         assert table and sql.lower().startswith("select count(*)"), f"{script} 校验语句不对"
 
 
-def test_check_mode_does_not_write(monkeypatch):
+def test_check_mode_does_not_write(monkeypatch, tmp_path):
     called = []
     monkeypatch.setattr(sync_all.subprocess, "run", lambda *a, **k: called.append(a))
+    monkeypatch.setenv("FGO_WIKI", str(tmp_path))     # 用临时目录当 wiki，避免依赖本机路径
     rc = sync_all.main(["sync_all.py", "--check", "voice"])
     assert rc == 0
     assert called == []          # 检查模式不执行任何同步脚本

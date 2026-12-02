@@ -10,6 +10,12 @@
 | `update_*.sh` / `prune_*.sh` | 数据更新、仓库瘦身 | `bash tools/update_ce.sh` |
 | `render_*.py` / `asset_manifest.py` | 离线渲染、素材清单（排查版式用） | `python tools/render_card.py 105300` |
 
+数据源位置：所有脚本默认读 `~/fgo-wiki`，可用环境变量覆盖：
+
+```bash
+FGO_WIKI=/path/to/fgo-wiki python tools/sync_all.py --check
+```
+
 规则：**新增同步脚本要登记到 `sync_all.py` 的 `STEPS` 里**，否则不会被一键同步跑到。
 
 ## 文件一览

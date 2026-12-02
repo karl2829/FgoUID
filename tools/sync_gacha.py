@@ -15,10 +15,12 @@
   events.banner    活动横幅（Atlas）
 
 用法：
-    python tools/sync_gacha.py --wiki /home/mila/fgo-wiki
-    python tools/sync_gacha.py --wiki /home/mila/fgo-wiki --dry-run
+    python tools/sync_gacha.py --wiki ~/fgo-wiki
+    python tools/sync_gacha.py --wiki ~/fgo-wiki --dry-run
 """
 from __future__ import annotations
+
+import os
 
 import argparse
 import json
@@ -141,7 +143,7 @@ def enrich_events(wiki: Path, con: sqlite3.Connection, dry_run: bool) -> dict:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--wiki", default="/home/mila/fgo-wiki")
+    ap.add_argument("--wiki", default=os.environ.get("FGO_WIKI", "~/fgo-wiki"))
     ap.add_argument("--db", type=Path, default=DEFAULT_DB)
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()

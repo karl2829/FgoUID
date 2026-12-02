@@ -11,11 +11,12 @@ import argparse
 import importlib.util
 import json
 import sqlite3
+import os
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_CR = Path("/home/mila/fgo-wiki/card-render")
+DEFAULT_CR = Path(os.environ.get("FGO_WIKI", "~/fgo-wiki")).expanduser() / "card-render".rstrip("/")
 OUT = ROOT / "card" / "bondce.json"
 
 
@@ -23,7 +24,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--card-render", type=Path, default=DEFAULT_CR)
     ap.add_argument("--db", type=Path, default=ROOT / "data" / "fgo.db")
-    ap.add_argument("--wiki", type=Path, default=Path("/home/mila/fgo-wiki"))
+    ap.add_argument("--wiki", type=Path, default=Path(os.environ.get("FGO_WIKI", "~/fgo-wiki")).expanduser())
     ap.add_argument("-o", "--out", type=Path, default=OUT)
     a = ap.parse_args()
 

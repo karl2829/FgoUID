@@ -19,6 +19,7 @@ import argparse
 import importlib.util
 import json
 import sqlite3
+import os
 import sys
 import time
 import zlib
@@ -26,8 +27,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DB = ROOT / "data" / "fgo.db"
-DEFAULT_WIKI = Path("/home/mila/fgo-wiki")
-DEFAULT_CR = Path("/home/mila/fgo-wiki/card-render")
+DEFAULT_WIKI = Path(os.environ.get("FGO_WIKI", "~/fgo-wiki")).expanduser()
+DEFAULT_CR = Path(os.environ.get("FGO_WIKI", "~/fgo-wiki")).expanduser() / "card-render".rstrip("/")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS servant_cards (

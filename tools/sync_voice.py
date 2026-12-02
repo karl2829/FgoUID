@@ -10,12 +10,14 @@ CN 为��，CN 缺（有些从者国服 raw 还没语音数据）就用 JP �
 """
 from __future__ import annotations
 
+import os
+
 import json
 import re
 import sqlite3
 from pathlib import Path
 
-RAW = Path("/home/mila/fgo-wiki/raw/servants")
+RAW = Path(os.environ.get("FGO_WIKI", "~/fgo-wiki")).expanduser() / "raw/servants".rstrip("/")
 DB = Path(__file__).resolve().parent.parent / "data" / "fgo.db"
 
 # Atlas 的文本里有些游戏内标记：[r] 换行、[k] 停顿、[ruby] 注音

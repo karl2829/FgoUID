@@ -11,6 +11,7 @@ import json
 import re
 import sqlite3
 import subprocess
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -236,7 +237,7 @@ def build(wiki: Path, out_db: Path) -> dict:
     meta = {
         "schema": 1,
         "built_at": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
-        "source_wiki": str(wiki),
+        "source_wiki": str(wiki).replace(str(Path.home()), "~"),
         "source_commit": git_commit(wiki),
         "counts": n,
         "db_size": out_db.stat().st_size,
@@ -247,7 +248,7 @@ def build(wiki: Path, out_db: Path) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--wiki", default="/home/mila/fgo-wiki", help="fgo-wiki 路径（只读）")
+    ap.add_argument("--wiki", default=os.environ.get("FGO_WIKI", "~/fgo-wiki"), help="fgo-wiki 路径（只读）")
     ap.add_argument("--out", default=str(Path(__file__).resolve().parent.parent / "data" / "fgo.db"))
     ap.add_argument("--freeze", action="store_true", help="发布模式：仅标记产物为冻结快照")
     args = ap.parse_args()

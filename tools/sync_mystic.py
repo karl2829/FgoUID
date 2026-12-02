@@ -6,9 +6,11 @@
 表结构与其它实体一样是只读快照，由本脚本生成，`sync_from_wiki.py` 重建时会先 DROP。
 
 用法：
-    python tools/sync_mystic.py --wiki /home/mila/fgo-wiki
+    python tools/sync_mystic.py --wiki ~/fgo-wiki
 """
 from __future__ import annotations
+
+import os
 
 import argparse
 import json
@@ -185,7 +187,7 @@ def sync(wiki: Path, con: sqlite3.Connection) -> dict:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--wiki", default="/home/mila/fgo-wiki")
+    ap.add_argument("--wiki", default=os.environ.get("FGO_WIKI", "~/fgo-wiki"))
     ap.add_argument("--db", type=Path, default=DEFAULT_DB)
     a = ap.parse_args()
     wiki = Path(a.wiki)
