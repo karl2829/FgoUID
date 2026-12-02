@@ -155,8 +155,11 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
     best_draw = max(draw_rows, key=lambda r: r["draws"]) if draw_rows else {"month": "", "draws": 0}
     five_month = max(rows, key=lambda r: r["five"]) if rows else {"month": "", "five": 0}
     hour_pref, hour_pct = _hour_pref(meta)
-    bag_times = sum(int(r.get("bag") or 0) for r in rows)
+    # 福袋必出一只五星，所以「这一年抽了几次福袋」= 这一年从福袋获得的五星数。
+    # 不能按「福袋池有几抽」算——像第2部通关应援福袋这种一开开到 2038 年的池，
+    # 抽数可能是好几年前攒的。
     bag_five = int((model.get("year_stat") or {}).get("bag") or 0)
+    bag_times = bag_five
     bag_total = sum(r["bag"] for r in rows)
     top = max(rows, key=lambda r: r["five"]) if rows else {"month": "", "five": 0}
     return {
