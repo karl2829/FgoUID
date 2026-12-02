@@ -26,12 +26,14 @@ def test_settings_dispatch_calls_each_handler():
         assert f'"{fn}"' in src or f"{fn}" in src
 
 
-def test_old_single_setting_commands_still_registered():
-    """老写法保留一个月，不能删。"""
+def test_only_unified_settings_entry_remains():
+    """旧的单指令（fgo设置出图 之类）已下线，只保留 fgo设置 <项> <值>。"""
     src = _src()
     for cmd in ("fgo设置出图", "fgo设置语言", "fgo设置画质", "fgo设置技能",
                 "fgo设置限频", "fgo设置公告"):
-        assert f'"{cmd}"' in src, f"旧指令 {cmd} 被误删"
+        assert f'@sv.on_command("{cmd}"' not in src, f"旧指令 {cmd} 还在注册"
+        assert f'("{cmd}"' not in src or f'on_fullmatch' in src.split(f'"{cmd}"')[0][-40:]
+    assert '@sv.on_command("fgo设置", block=True)' in src
 
 
 def test_blacklist_actions_merged():
