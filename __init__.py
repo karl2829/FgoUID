@@ -895,20 +895,31 @@ async def fgo_collection(bot: Bot, ev: Event):
     """从者图鉴：默认五星，可加 4星 / 全部；按图鉴编号倒序（实装时间从新到旧）。"""
     if _rate_limited(bot, ev):
         return
-    from .core.collection_card import collect, get_png, text as coll_text
+    from .core.collection_card import CLS_WORDS, collect, get_png, text as coll_text
 
-    arg = (ev.text or "").strip()
-    mode = "5"
-    if any(k in arg for k in ("4星", "四星", "4★", "四")):
-        mode = "4"
-    elif any(k in arg for k in ("全部", "所有", "all")):
-        mode = "all"
-    elif arg and not any(k in arg for k in ("5星", "五星", "5★", "五")):
+    arg = (ev.text or "").strip().lower()
+    if any(k in arg for k in ("全部", "所有", "all")):
         return await bot.send(
-            "用法：fgo图鉴（五星）／fgo图鉴 4星／fgo图鉴 全部\n"
-            "按实装顺序排列，头像右上角是持有数量，下方标已获得 / 未获得")
+            "图鉴不支持「全部」——数据量太大，太长没法看。\n"
+            "用法：fgo图鉴（五星）／fgo图鉴 四星／fgo图鉴 五星 弓／fgo图鉴 四星 术")
+    mode = "4" if any(k in arg for k in ("4星", "四星", "4★", "四")) else "5"
+    cls = ""
+    for word, key in CLS_WORDS.items():
+        if word in arg:
+            cls = key
+            break
+    # 去掉星数/职阶词后还剩东西 → 说明指令写错了
+    rest = arg
+    for word in ("5星", "五星", "5★", "4星", "四星", "4★", "五", "四", "星"):
+        rest = rest.replace(word, "")
+    for word in CLS_WORDS:
+        rest = rest.replace(word, "")
+    if rest.strip():
+        return await bot.send(
+            "用法：fgo图鉴（五星）／fgo图鉴 四星／fgo图鉴 五星 弓／fgo图鉴 四星 术\n"
+            "职阶可写：剑 弓 枪 骑 术 杀 狂 裁 仇 月癌 AE 降临 伪装 盾 兽")
 
-    model = await asyncio.to_thread(collect, ev.user_id, mode)
+    model = await asyncio.to_thread(collect, ev.user_id, mode, cls)
     if not model["total"]:
         return await bot.send("图鉴数据为空，请先 fgo登录 同步。")
     if not image_on(ev):

@@ -22,19 +22,48 @@ WIDTH, BLEED, MARGIN = 1080, 28, 8
 PER_ROW = 10
 
 
-def collect(user_id: str | None, mode: str = "5") -> dict:
-    """mode: 5 / 4 / all"""
+# 职阶筛选词 → 内部职阶名（支持多个叫法）
+CLS_WORDS = {
+    "剑": "saber", "剑士": "saber", "saber": "saber",
+    "弓": "archer", "弓兵": "archer", "archer": "archer",
+    "枪": "lancer", "枪兵": "lancer", "lancer": "lancer",
+    "骑": "rider", "骑兵": "rider", "rider": "rider",
+    "术": "caster", "魔术师": "caster", "法师": "caster", "caster": "caster",
+    "杀": "assassin", "暗匿者": "assassin", "assassin": "assassin",
+    "狂": "berserker", "狂战士": "berserker", "berserker": "berserker",
+    "裁": "ruler", "裁定者": "ruler", "ruler": "ruler",
+    "仇": "avenger", "复仇者": "avenger", "avenger": "avenger",
+    "月癌": "moonCancer", "月之癌": "moonCancer", "mooncancer": "moonCancer",
+    "ae": "alterEgo", "他人格": "alterEgo", "alterego": "alterEgo",
+    "降临": "foreigner", "降临者": "foreigner", "foreigner": "foreigner",
+    "伪装": "pretender", "伪装者": "pretender", "pretender": "pretender",
+    "盾": "shielder", "盾兵": "shielder", "shielder": "shielder",
+    "兽": "beast", "beast": "beast",
+}
+CLS_CN = {"saber": "剑士", "archer": "弓兵", "lancer": "枪兵", "rider": "骑兵",
+          "caster": "魔术师", "assassin": "暗匿者", "berserker": "狂战士",
+          "ruler": "裁定者", "avenger": "复仇者", "alterEgo": "他人格",
+          "moonCancer": "月之癌", "foreigner": "降临者", "pretender": "伪装者",
+          "shielder": "盾兵", "beast": "兽"}
+
+
+def collect(user_id: str | None, mode: str = "5", cls: str = "") -> dict:
+    """mode: 5 / 4；cls: 内部职阶名（空 = 不过滤）"""
     from . import db as _db
     from . import userprofile
 
-    rarities = {"5": [5], "4": [4], "all": [5, 4]}.get(mode) or [5]
+    rarities = {"5": [5], "4": [4]}.get(mode) or [5]
     con = _db._conn()
     try:
-        rows = list(con.execute(
-            "SELECT id, name, name_jp, rarity FROM servants"
-            f" WHERE region='CN' AND rarity IN ({','.join('?' * len(rarities))})"
-            "   AND gacha != 'enemyCollectionDetail' ORDER BY CAST(id AS INTEGER) DESC",
-            rarities))
+        sql = ("SELECT id, name, name_jp, rarity, servant_class FROM servants"
+               f" WHERE region='CN' AND rarity IN ({','.join('?' * len(rarities))})"
+               "   AND gacha != 'enemyCollectionDetail'")
+        args: list = list(rarities)
+        if cls:
+            sql += " AND servant_class = ?"
+            args.append(cls)
+        sql += " ORDER BY CAST(id AS INTEGER) DESC"
+        rows = list(con.execute(sql, args))
         cno = {int(r[0]): int(r[1]) for r in con.execute("SELECT id, cno FROM servant_cno")}
     finally:
         con.close()
@@ -58,12 +87,12 @@ def collect(user_id: str | None, mode: str = "5") -> dict:
         pass
 
     items = []
-    for sid, name, name_jp, rarity in rows:
+    for sid, name, name_jp, rarity, scls in rows:
         sid = int(sid)
         n = owned.get(sid, 0)
         items.append({
             "sid": sid, "name": name or "", "cno": cno.get(sid, 0),
-            "rarity": int(rarity or 0), "owned": n,
+            "rarity": int(rarity or 0), "cls": scls or "", "owned": n,
             "face": f"fig_{sid}.png", "face_url": FACE.format(sid),
         })
     items.sort(key=lambda x: -x["cno"])
@@ -74,8 +103,9 @@ def collect(user_id: str | None, mode: str = "5") -> dict:
         "got": sum(1 for x in items if x["owned"]),
         "got_all": sum(1 for x in items if x["owned"]),  # 兼容
         "uid": uid,
-        "title": {5: "五星", 4: "四星"}.get(rarities[0] if len(rarities) == 1 else 0,
-                                          "五星 + 四星"),
+        "title": ("五星" if rarities == [5] else "四星")
+                 + (f" · {CLS_CN.get(cls, cls)}" if cls else ""),
+        "cls": cls,
     }
 
 
