@@ -81,7 +81,7 @@ from .core.db import (
     search_events,
 )
 
-Plugins(name="FGOUID", alias=["fgo"])
+Plugins(name="FGOUID", force_prefix=["fgo"], allow_empty_prefix=False)
 
 sv = SV("FGO查询")
 
@@ -113,17 +113,17 @@ HELP_TEXT = (
 )
 
 
-@sv.on_fullmatch("fgo测试", block=True)
+@sv.on_fullmatch("测试", block=True)
 async def fgo_ping(bot: Bot, ev: Event):
     await bot.send("FGOUID 插件链路正常 ✅")
 
 
-@sv.on_fullmatch("fgo", block=True)
+@sv.on_fullmatch("", block=True)
 async def fgo_bare(bot: Bot, ev: Event):
     return await fgo_help(bot, ev)
 
 
-@sv.on_fullmatch("fgo帮助", block=True)
+@sv.on_fullmatch("帮助", block=True)
 async def fgo_help(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -269,7 +269,7 @@ def _rate_limited(bot: Bot, ev: Event) -> bool:
     return True
 
 
-@sv.on_command(("fgo拉黑", "fgo屏蔽"), block=True)
+@sv.on_command(("拉黑", "屏蔽"), block=True)
 async def fgo_block(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -302,7 +302,7 @@ async def fgo_block(bot: Bot, ev: Event):
     await bot.send("\n".join(lines))
 
 
-@sv.on_command(("fgo解黑", "fgo解除屏蔽"), block=True)
+@sv.on_command(("解黑", "解除屏蔽"), block=True)
 async def fgo_unblock(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -322,7 +322,7 @@ async def fgo_unblock(bot: Bot, ev: Event):
     await bot.send("\n".join(lines))
 
 
-@sv.on_command(("fgo黑名单", "fgo拉黑列表"), block=True)
+@sv.on_command(("黑名单", "拉黑列表"), block=True)
 async def fgo_block_list(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -331,7 +331,7 @@ async def fgo_block_list(bot: Bot, ev: Event):
     await bot.send(blacklist_mod.describe())
 
 
-@sv.on_command("fgo从者", block=True)
+@sv.on_command("从者", block=True)
 async def fgo_servant(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -350,7 +350,7 @@ async def fgo_servant(bot: Bot, ev: Event):
     await send_servant_card(bot, ev, rows[0])
 
 
-@sv.on_command("fgo礼装", block=True)
+@sv.on_command("礼装", block=True)
 async def fgo_ce(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -368,7 +368,7 @@ async def fgo_ce(bot: Bot, ev: Event):
     await send_ce_card(bot, ev, rows[0])
 
 
-@sv.on_command("fgo御主衣服", block=True)
+@sv.on_command("御主衣服", block=True)
 async def fgo_mystic(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -386,7 +386,7 @@ async def fgo_mystic(bot: Bot, ev: Event):
     await send_mystic_card(bot, ev, rows[0])
 
 
-@sv.on_command("fgo活动", block=True)
+@sv.on_command("活动", block=True)
 async def fgo_event(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -409,7 +409,7 @@ async def fgo_event(bot: Bot, ev: Event):
     await bot.send(format_events(rows))
 
 
-@sv.on_command("fgo卡池", block=True)
+@sv.on_command("卡池", block=True)
 async def fgo_gacha(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -641,7 +641,7 @@ async def _teams_for(bot: Bot, ev: Event, qpart: str, svt_ids: tuple = ()):
     return False
 
 
-@sv.on_command(("fgo阵容", "fgo配队", "fgo队伍"), block=True)
+@sv.on_command(("阵容", "配队", "队伍"), block=True)
 async def fgo_teams(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -708,19 +708,19 @@ async def fgo_teams(bot: Bot, ev: Event):
         "fgo阵容 伊什塔尔／fgo阵容 术冠 伊什塔尔")
 
 
-@sv.on_command("fgo冠位下一页", block=True)
+@sv.on_command("冠位下一页", block=True)
 async def fgo_teams_next(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
     return await _teams_turn(bot, ev, 1)
 
 
-@sv.on_fullmatch(("fgo今日老公", "今日老公", "fgo老公"), block=True)
+@sv.on_fullmatch(("今日老公", "今日老公", "老公"), block=True)
 async def fgo_husband(bot: Bot, ev: Event):
     return await _waifu_impl(bot, ev, kind="husband")
 
 
-@sv.on_fullmatch(("fgo今日老婆", "今日老婆", "fgo老婆"), block=True)
+@sv.on_fullmatch(("今日老婆", "今日老婆", "老婆"), block=True)
 async def fgo_waifu(bot: Bot, ev: Event):
     return await _waifu_impl(bot, ev, kind="wife")
 
@@ -771,7 +771,7 @@ SETTING_ITEMS = {
 }
 
 
-@sv.on_command("fgo设置", block=True)
+@sv.on_command("设置", block=True)
 async def fgo_settings(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -810,7 +810,7 @@ async def _settings_dispatch(bot: Bot, ev: Event, arg: str):
     return await handler(bot, ev2)
 
 
-@sv.on_command("fgo设置抽卡记录", block=True)
+@sv.on_command("设置抽卡记录", block=True)
 async def fgo_set_hist(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -886,7 +886,7 @@ async def fgo_set_skill(bot: Bot, ev: Event):
     await bot.send(f"技能数值已切换为{tip} ✅")
 
 
-@sv.on_command(("fgo图鉴", "从者图鉴"), block=True)
+@sv.on_command(("图鉴", "从者图鉴"), block=True)
 async def fgo_collection(bot: Bot, ev: Event):
     """从者图鉴：默认五星，可加 4星 / 全部；按图鉴编号倒序（实装时间从新到旧）。"""
     if _rate_limited(bot, ev):
@@ -1060,7 +1060,7 @@ from .core.parsing import (  # noqa: E402  参数解析抽到 core/parsing.py，
     bond_parse as _bond_parse,
 )
 
-@sv.on_command(("fgo羁绊加成", "fgo羁绊加成礼装"), block=True)
+@sv.on_command(("羁绊加成", "羁绊加成礼装"), block=True)
 async def fgo_bond_bonus(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -1133,7 +1133,7 @@ async def fgo_bond_bonus(bot: Bot, ev: Event):
         "　　　加「全部」看三星以下：fgo羁绊加成 献给幸福的新娘 全部")
 
 
-@sv.on_command(("fgo羁绊礼装从者", "fgo羁绊礼装"), block=True)
+@sv.on_command(("羁绊礼装从者", "羁绊礼装"), block=True)
 async def fgo_bond_ce(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -1183,7 +1183,7 @@ async def fgo_bond_ce(bot: Bot, ev: Event):
     return await bot.send(f"没找到「{arg}」对应的从者或礼装")
 
 
-@sv.on_command(("fgo问题", "fgo反馈", "fgobug"), block=True)
+@sv.on_command(("问题", "反馈", "bug"), block=True)
 async def fgo_feedback(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -1229,7 +1229,7 @@ async def _feedback_list(bot: Bot, ev: Event):
     await bot.send("\n".join(lines))
 
 
-@sv.on_command(("fgo问题列表", "fgo反馈列表"), block=True)
+@sv.on_command(("问题列表", "反馈列表"), block=True)
 async def fgo_feedback_list(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -1252,7 +1252,7 @@ async def fgo_set_rate(bot: Bot, ev: Event):
     await bot.send(f"已限制为每分钟 {n} 次 ✅（超了会回一句「慢点」）")
 
 
-@sv.on_command("fgo下载资源", block=True)
+@sv.on_command("下载资源", block=True)
 async def fgo_prewarm(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -1294,11 +1294,7 @@ try:
     @on_core_start(priority=30)
     async def _fgouid_core_start() -> None:
         asyncio.create_task(_startup_prewarm())
-        asyncio.create_task(_notice_loop())
-        if hist_on():
-            asyncio.create_task(_hist_tidy_loop())
-        else:
-            logger.info("[FGOUID] 抽卡记录保留已关闭，不启动后台整理任务")
+        _register_jobs()
 except Exception as e:  # 老版本 core 没有这个钩子就跳过
     logger.debug(f"[FGOUID] on_core_start 不可用：{e}")
 
@@ -1396,7 +1392,7 @@ async def _alias_query(bot: Bot, ev: Event, name: str):
     await bot.send("\n".join(lines))
 
 
-@sv.on_prefix("fgo", block=False)
+@sv.on_prefix("", block=False)
 async def fgo_any(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -1431,7 +1427,7 @@ async def fgo_any(bot: Bot, ev: Event):
     await _reply_matches(bot, ev, query, matches)
 
 
-@sv.on_command("fgo别名", block=True)
+@sv.on_command("别名", block=True)
 async def fgo_alias(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -1594,65 +1590,80 @@ async def _notice_push_once() -> int:
     return sent
 
 
-async def _hist_tidy_loop() -> None:
-    """每天固定时间整理所有用户的详细抽卡记录（清理过期、更新起止时间）。"""
+def _register_jobs() -> None:
+    """用 Core 的 APScheduler 注册定时任务（比手写 while+sleep 更稳，可在控制台看到）。"""
+    try:
+        from gsuid_core.aps import scheduler
+    except Exception as e:  # 老版本 core 没有 aps 就用退路
+        logger.warning(f"[FGOUID] APScheduler 不可用，定时任务未注册：{e}")
+        return
+
+    hours = ",".join(str(h) for h in NOTICE_HOURS)
+    try:
+        scheduler.add_job(
+            _notice_tick, "cron", hour=hours, minute=0,
+            id="FGOUID_notice", replace_existing=True,
+            max_instances=1, coalesce=True, misfire_grace_time=300,
+        )
+        logger.info(f"[FGOUID] 已注册定时任务：公告检查（{hours} 点整点）")
+    except Exception as e:
+        logger.warning(f"[FGOUID] 公告任务注册失败：{e}")
+
+    if hist_on():
+        try:
+            scheduler.add_job(
+                _tidy_all_hist, "cron", hour=HIST_TIDY_HOUR, minute=0,
+                id="FGOUID_hist_tidy", replace_existing=True,
+                max_instances=1, coalesce=True, misfire_grace_time=1800,
+            )
+            logger.info(f"[FGOUID] 已注册定时任务：抽卡记录整理（每天 {HIST_TIDY_HOUR} 点）")
+        except Exception as e:
+            logger.warning(f"[FGOUID] 整理任务注册失败：{e}")
+    else:
+        logger.info("[FGOUID] 抽卡记录保留已关闭，不注册整理任务")
+
+
+async def _tidy_all_hist() -> None:
+    """整理所有用户的详细抽卡记录（清理过期、更新起止时间、裁掉 3 年以前的快照）。"""
     from .core import hist_store, userprofile
 
-    while True:
-        try:
-            now = datetime.now()
-            target = now.replace(hour=HIST_TIDY_HOUR, minute=0, second=0, microsecond=0)
-            if now >= target:
-                target = target + timedelta(days=1)
-            await asyncio.sleep(max(60, (target - now).total_seconds()))
-            total = 0
-            for item in userprofile.list_all():
-                uid = item["uid"]
-                meta = userprofile.load_meta(uid) or {}
-                sync = meta.get("sync") or {}
-                hist = sync.get("hist") or {}
-                if not hist:
-                    continue
-                full = {pid: rows for pid, rows in hist.items()}
-                out, info = hist_store.tidy(full)
-                sync["hist"] = out
-                sync["hist_range"] = {k: info[k] for k in ("start", "end", "pools", "rows")}
-                sync["hist_range"]["at"] = int(time.time())
-                meta["sync"] = sync
-                snap_meta = {"snapshots": meta.get("snapshots") or {},
-                             "snapshots_at": meta.get("snapshots_at") or {}}
-                snaps = sorted(snap_meta["snapshots"])
-                if len(snaps) > 3:
-                    for old_year in snaps[:-3]:
-                        snap_meta["snapshots"].pop(old_year, None)
-                        snap_meta["snapshots_at"].pop(old_year, None)
-                userprofile.update_meta(uid, {"sync": sync, **snap_meta})
-                total += info["rows"]
-                logger.info(f"[FGOUID] 抽卡记录整理 {uid}：{hist_store.describe(info)}"
-                            + (f"（清理 {info['dropped']} 条）" if info.get("dropped") else ""))
-            logger.info(f"[FGOUID] 抽卡记录整理完成，共 {total} 条")
-        except asyncio.CancelledError:
-            raise
-        except Exception as e:
-            logger.warning(f"[FGOUID] 抽卡记录整理失败：{e}")
-            await asyncio.sleep(3600)
+    try:
+        total = 0
+        for item in userprofile.list_all():
+            uid = item["uid"]
+            meta = userprofile.load_meta(uid) or {}
+            sync = meta.get("sync") or {}
+            hist = sync.get("hist") or {}
+            if not hist:
+                continue
+            full = {pid: rows for pid, rows in hist.items()}
+            out, info = hist_store.tidy(full)
+            sync["hist"] = out
+            sync["hist_range"] = {k: info[k] for k in ("start", "end", "pools", "rows")}
+            sync["hist_range"]["at"] = int(time.time())
+            meta["sync"] = sync
+            snap_meta = {"snapshots": meta.get("snapshots") or {},
+                         "snapshots_at": meta.get("snapshots_at") or {}}
+            snaps = sorted(snap_meta["snapshots"])
+            if len(snaps) > 3:
+                for old_year in snaps[:-3]:
+                    snap_meta["snapshots"].pop(old_year, None)
+                    snap_meta["snapshots_at"].pop(old_year, None)
+            userprofile.update_meta(uid, {"sync": sync, **snap_meta})
+            total += info["rows"]
+            logger.info(f"[FGOUID] 抽卡记录整理 {uid}：{hist_store.describe(info)}"
+                        + (f"（清理 {info['dropped']} 条）" if info.get("dropped") else ""))
+        logger.info(f"[FGOUID] 抽卡记录整理完成，共 {total} 条")
+    except Exception as e:
+        logger.warning(f"[FGOUID] 抽卡记录整理失败：{e}")
 
 
-async def _notice_loop() -> None:
-    """每小时检查；白天窗口内才真正抓取。"""
-    while True:
-        try:
-            now = datetime.now()
-            if now.hour in NOTICE_HOURS:
-                await _notice_push_once()
-            # 睡到下一个整点
-            nxt = (now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1))
-            await asyncio.sleep(max(60, (nxt - datetime.now()).total_seconds()))
-        except asyncio.CancelledError:
-            raise
-        except Exception as e:
-            logger.warning(f"[FGOUID] 公告循环异常：{e}")
-            await asyncio.sleep(600)
+async def _notice_tick() -> None:
+    """整点检查一次公告（是否在推送时段由调度器控制）。"""
+    try:
+        await _notice_push_once()
+    except Exception as e:
+        logger.warning(f"[FGOUID] 公告任务异常：{e}")
 
 
 def _fmt_span(item: dict) -> str:
@@ -1852,7 +1863,7 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
     return rep, model, meta, usk
 
 
-@sv.on_fullmatch(("fgo刷新", "fgo增量"), block=True)
+@sv.on_fullmatch(("刷新", "增量"), block=True)
 async def fgo_refresh(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -1974,7 +1985,7 @@ def _session_left(qq: str) -> int:
     return max(0, int(SESSION_TTL - (time.time() - info["at"])))
 
 
-@sv.on_fullmatch(("fgo登录", "fgo绑定", "fgo授权"), block=True)
+@sv.on_fullmatch(("登录", "绑定", "授权"), block=True)
 async def fgo_login(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -1998,7 +2009,7 @@ async def fgo_login(bot: Bot, ev: Event):
         f"回复 fgo确认 继续（{CONFIRM_TTL // 60} 分钟内有效，每小时限 1 次）")
 
 
-@sv.on_fullmatch(("fgo确认", "fgo继续", "fgo登录确认"), block=True)
+@sv.on_fullmatch(("确认", "继续", "登录确认"), block=True)
 async def fgo_login_confirm(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -2121,7 +2132,7 @@ async def _wait_scan(ticket: str, timeout: int = 150):
     return None
 
 
-@sv.on_fullmatch(("fgo登出", "fgo解绑"), block=True)
+@sv.on_fullmatch(("登出", "解绑"), block=True)
 async def fgo_logout(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -2139,7 +2150,7 @@ async def fgo_logout(bot: Bot, ev: Event):
     await bot.send("已解绑，本地数据也已删除")
 
 
-@sv.on_command(("fgo导入", "fgo导入数据"), block=True)
+@sv.on_command(("导入", "导入数据"), block=True)
 async def fgo_import(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -2191,7 +2202,7 @@ async def fgo_import(bot: Bot, ev: Event):
     await bot.send(_summon_text(model, "year"))
 
 
-@sv.on_fullmatch(("fgo日常", "fgo状态", "fgo待办", "fgo周常", "fgo月常"), block=True)
+@sv.on_fullmatch(("日常", "状态", "待办", "周常", "月常"), block=True)
 async def fgo_daily(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -2331,14 +2342,14 @@ async def _coins_impl(bot: Bot, ev: Event, arg: str | None):
     await bot.send(f"从者币 · 五星（{len(five)} 骑）\n──────\n{body}")
 
 
-@sv.on_command(("fgo硬币", "fgo币", "fgo金币"), block=True)
+@sv.on_command(("硬币", "币", "金币"), block=True)
 async def fgo_coins(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
     return await _coins_impl(bot, ev, None)
 
 
-@sv.on_fullmatch(("fgo档案", "fgo我的", "fgo御主档案"), block=True)
+@sv.on_fullmatch(("档案", "我的", "御主档案"), block=True)
 async def fgo_profile(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -2367,14 +2378,14 @@ async def fgo_profile(bot: Bot, ev: Event):
     await bot.send("档案卡渲染失败，稍后再试")
 
 
-@sv.on_fullmatch(("fgo抽卡记录", "fgo召唤记录", "fgo记录抽卡"), block=True)
+@sv.on_fullmatch(("抽卡记录", "召唤记录", "记录抽卡"), block=True)
 async def fgo_summon_record(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
     await _send_summon_card(bot, ev, mode="year")
 
 
-@sv.on_fullmatch(("fgo诊断", "fgo自检"), block=True)
+@sv.on_fullmatch(("诊断", "自检"), block=True)
 async def fgo_diag(bot: Bot, ev: Event):
     """出问题先发这个：数据版本 / 素材 / 渲染 / 账号状态。"""
     if _rate_limited(bot, ev):
@@ -2390,7 +2401,7 @@ async def fgo_diag(bot: Bot, ev: Event):
     await bot.send(text)
 
 
-@sv.on_fullmatch(("fgo抽卡时间轴", "fgo时间轴", "fgo抽卡曲线"), block=True)
+@sv.on_fullmatch(("抽卡时间轴", "时间轴", "抽卡曲线"), block=True)
 async def fgo_timeline(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -2430,7 +2441,7 @@ async def fgo_timeline(bot: Bot, ev: Event):
     await bot.send("\n".join(lines))
 
 
-@sv.on_fullmatch(("fgo全部抽卡记录", "fgo全部召唤记录",
+@sv.on_fullmatch(("全部抽卡记录", "全部召唤记录",
                   "fgo抽卡全部记录", "fgo召唤全部记录",
                   "fgo抽卡记录全部", "fgo召唤记录全部"), block=True)
 async def fgo_summon_record_all(bot: Bot, ev: Event):
@@ -2508,7 +2519,7 @@ def _summon_text(model: dict, mode: str) -> str:
     return f"{head}\n{stat}\n{tail}\n{title}：{names}"
 
 
-@sv.on_fullmatch(("fgo日历", "fgo活动日历"), block=True)
+@sv.on_fullmatch(("日历", "活动日历"), block=True)
 async def fgo_calendar(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -2531,7 +2542,7 @@ async def fgo_calendar(bot: Bot, ev: Event):
     await bot.send(calendar_text())
 
 
-@sv.on_fullmatch(("fgo公告测试", "fgo推送测试"), block=True)
+@sv.on_fullmatch(("公告测试", "推送测试"), block=True)
 async def fgo_notice_test(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
