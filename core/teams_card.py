@@ -671,11 +671,7 @@ def _meta_text(model: dict) -> str:
 
 
 def _foot_left(model: dict) -> str:
-    if model.get("preview"):
-        tail = "下个活动前瞻（日服进度）　·　"
-    else:
-        tail = "当前活动最高难度　·　" if model.get("auto") else ""
-    return f"{tail}阵容来自 Chaldea 玩家共享　·　版权所有 TYPE-MOON / FGO PROJECT"
+    return "数据来源　Chaldea　｜　版权所有　TYPE-MOON / FGO PROJECT"
 
 
 # ---------------------------------------------------------------- 对外入口
