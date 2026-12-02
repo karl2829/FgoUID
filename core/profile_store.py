@@ -3,17 +3,21 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from . import userprofile
 
-INDEX = userprofile.DIR / "index.json"
+
+def _index() -> Path:
+    return userprofile._dir() / "index.json"
 
 
 def _load_index() -> dict:
-    if not INDEX.is_file():
+    idx = _index()
+    if not idx.is_file():
         return {}
     try:
-        return json.loads(INDEX.read_text(encoding="utf-8"))
+        return json.loads(idx.read_text(encoding="utf-8"))
     except Exception:
         return {}
 
@@ -21,8 +25,9 @@ def _load_index() -> dict:
 def bind(qq: str, uid: int) -> None:
     idx = _load_index()
     idx[str(qq)] = str(uid)
-    userprofile.DIR.mkdir(parents=True, exist_ok=True)
-    INDEX.write_text(json.dumps(idx, ensure_ascii=False, indent=2), encoding="utf-8")
+    p = _index()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(idx, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def unbind(qq: str) -> bool:
@@ -30,7 +35,9 @@ def unbind(qq: str) -> bool:
     if str(qq) not in idx:
         return False
     idx.pop(str(qq))
-    INDEX.write_text(json.dumps(idx, ensure_ascii=False, indent=2), encoding="utf-8")
+    p = _index()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(idx, ensure_ascii=False, indent=2), encoding="utf-8")
     return True
 
 
