@@ -76,6 +76,13 @@ def collect(user_id: str | None, mode: str = "5", cls: str = "") -> dict:
         uid = profile_store.uid_of(user_id) if user_id else None
         if uid:
             meta = userprofile.load_meta(uid) or {}
+            # 玛修这类「主线赠送」不进 userSvtCollection，要从 userSvt 补进来
+            for k, v in (meta.get("usv_raw") or {}).items():
+                try:
+                    n = max(int(v.get("treasureDeviceLv1") or 1), 1)
+                except (TypeError, ValueError, AttributeError):
+                    continue
+                owned[int(k)] = max(owned.get(int(k), 0), n)
             for k, v in (meta.get("coll_raw") or {}).items():
                 try:
                     n = max(int(v.get("totalGetNum") or 0), int(v.get("getNum") or 0))
