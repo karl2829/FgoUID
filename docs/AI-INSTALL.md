@@ -81,3 +81,11 @@ docker restart <gscore 容器名>
 | `takes 2 positional arguments but 3 were given` | GsCore 版本太老，`on_command` 包装行为不同 | 升级 gsCore |
 | 发指令没反应 | 插件没 enabled / 前缀冲突 | Web 控制台里检查 FGOUID 是否启用 |
 | 出图空白 | 素材没下到 | 发 `fgo下载资源`，或检查服务器能否访问 `static.atlasacademy.io` |
+
+---
+
+## 加入群聊
+
+[点击链接加入群聊【FGOUID许愿群】](https://qm.qq.com/q/iof2yzhMBy)
+
+群号：**133819066**
