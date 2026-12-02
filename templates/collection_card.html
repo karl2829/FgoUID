@@ -1,0 +1,65 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<style>
+:root{
+  --bg-top:#17243D; --bg-base:#131E33; --bg-bottom:#0C1524;
+  --gold-hi:#F5E3AE; --gold:#E3C36B; --gold-mid:#C9A227; --num:#FFE9AE;
+  --text-2:#A9B8CC; --text-3:#8E9CB0;
+  --metal-ring:linear-gradient(128deg,#6E5620 0%,#C9A227 9%,#F8EDCB 19%,#E8C877 31%,
+               #A8862F 47%,#C9A227 63%,#F5E3AE 79%,#8A6E1A 93%,#C9A227 100%);
+  --pad-x:40px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-serif;
+  -webkit-font-smoothing:antialiased;color:#FFFFFF}
+.card{width:1080px;padding:1.5px;border-radius:24px;background:var(--metal-ring);
+  box-shadow:0 0 0 1px rgba(227,195,107,.16), 0 28px 74px rgba(0,0,0,.66)}
+.inner{position:relative;border-radius:22.5px;overflow:hidden;
+  background:linear-gradient(180deg,var(--bg-top) 0%,var(--bg-base) 46%,var(--bg-bottom) 100%);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.08);
+  padding-bottom:16px}
+.top-gloss{position:absolute;left:0;right:0;top:0;height:1.5px;
+  background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55) 20%,rgba(255,255,255,.14) 48%,rgba(255,255,255,0) 74%)}
+
+.head{display:flex;align-items:flex-end;justify-content:space-between;padding:26px var(--pad-x) 0}
+.eyebrow{font-size:12px;letter-spacing:.22em;color:var(--gold);margin-bottom:8px}
+.eyebrow b{color:var(--gold-hi);font-weight:400;letter-spacing:.14em}
+.title{font-size:30px;color:var(--gold-hi);letter-spacing:.06em}
+.right{text-align:right}
+.right .cnt{font-size:22px;color:var(--num);letter-spacing:.04em}
+.right .pct{font-size:12px;color:var(--text-3);margin-top:5px}
+
+.grid{display:flex;flex-wrap:wrap;gap:10px;margin:18px var(--pad-x) 0}
+.cell{position:relative;width:88px;height:88px;border-radius:10px;overflow:hidden;
+  background:#0F1729;box-shadow:0 0 0 1px rgba(201,162,39,.42)}
+.cell img{display:block;width:88px;height:88px}
+.cell.off img{filter:none;opacity:.42}
+.cell.off{box-shadow:0 0 0 1px rgba(255,255,255,.10)}
+.cnt{position:absolute;right:2px;top:2px;font-size:11px;line-height:1.45;padding:0 4px;
+  border-radius:4px;color:#131E33;background:linear-gradient(180deg,#F8EDCB,#C9A227)}
+.cnt.zero{background:linear-gradient(180deg,#C9CED8,#8C97A8);color:#1A2233}
+.st{position:absolute;left:0;right:0;bottom:0;font-size:10px;text-align:center;
+  line-height:1.5;letter-spacing:.02em;background:rgba(9,18,33,.78)}
+.st.y{color:#FFE9AE}
+.st.n{color:#8E9CB0}
+
+.foot{display:flex;justify-content:center;margin-top:18px}
+.foot div{font-size:10.5px;color:#3C4657}
+</style></head><body>
+<div class="card"><div class="inner">
+<div class="top-gloss"></div>
+
+<div class="head">
+  <div>
+    <div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>从 者 图 鉴</b></div>
+    <div class="title">{{TITLE}}图鉴</div>
+  </div>
+  <div class="right">
+    <div class="cnt">{{COUNT}}</div>
+    <div class="pct">收集率 {{PCT}}</div>
+  </div>
+</div>
+
+<div class="grid">{{GRID}}</div>
+
+<footer class="foot"><div>数据来源　Atlas Academy　·　按实装顺序排列（图鉴编号倒序）　·　版权所有　TYPE-MOON / FGO PROJECT</div></footer>
+</div></div></body></html>

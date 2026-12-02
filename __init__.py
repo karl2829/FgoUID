@@ -890,11 +890,33 @@ async def fgo_set_skill(bot: Bot, ev: Event):
     await bot.send(f"技能数值已切换为{tip} ✅")
 
 
-@sv.on_fullmatch(("fgo图鉴", "从者图鉴"), block=True)
+@sv.on_command(("fgo图鉴", "从者图鉴"), block=True)
 async def fgo_collection(bot: Bot, ev: Event):
+    """从者图鉴：默认五星，可加 4星 / 全部；按图鉴编号倒序（实装时间从新到旧）。"""
     if _rate_limited(bot, ev):
         return
-    await bot.send(format_stats(stats(ev.user_id)))
+    from .core.collection_card import collect, get_png, text as coll_text
+
+    arg = (ev.text or "").strip()
+    mode = "5"
+    if any(k in arg for k in ("4星", "四星", "4★", "四")):
+        mode = "4"
+    elif any(k in arg for k in ("全部", "所有", "all")):
+        mode = "all"
+    elif arg and not any(k in arg for k in ("5星", "五星", "5★", "五")):
+        return await bot.send(
+            "用法：fgo图鉴（五星）／fgo图鉴 4星／fgo图鉴 全部\n"
+            "按实装顺序排列，头像右上角是持有数量，下方标已获得 / 未获得")
+
+    model = await asyncio.to_thread(collect, ev.user_id, mode)
+    if not model["total"]:
+        return await bot.send("图鉴数据为空，请先 fgo登录 同步。")
+    if not image_on(ev):
+        return await bot.send(coll_text(model))
+    png = await get_png(model, quality_of(ev))
+    if png:
+        return await bot.send(MessageSegment.image(png))
+    await bot.send(coll_text(model))
 
 
 # 后台任务要留引用，否则可能被 GC 掉
