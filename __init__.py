@@ -483,7 +483,7 @@ def _teams_text(model: dict) -> str:
     rng = "/".join(str(t["idx"]) for t in model["teams"])
     lines.append(f"回复 {rng} 看该队操作顺序")
     if int(model.get("page") or 1) < int(model.get("pages") or 1):
-        lines.append("「下一页」继续翻")
+        lines.append("发 fgo阵容 下一页 继续翻")
     return "\n".join(lines)
 
 
@@ -563,7 +563,7 @@ async def _teams_query(bot: Bot, ev: Event, qid: int | None, phase: int | None =
                 bits.append(f"只看 {model.get('svt_name')} · 共 {model['total']} 队")
             bits.append(f"第 {page}/{limit} 页")
             if page < limit:
-                bits.append("「下一页」继续")
+                bits.append("发 fgo阵容 下一页 继续")
             await bot.send("　·　".join(bits))
             await bot.send(MessageSegment.image(png))
             return
@@ -573,7 +573,7 @@ async def _teams_query(bot: Bot, ev: Event, qid: int | None, phase: int | None =
 async def _teams_turn(bot: Bot, ev: Event, delta: int):
     st = _TEAMS_STATE.get(str(ev.user_id))
     if not st or time.time() - st["ts"] > TEAMS_TTL:
-        return await bot.send("先发 fgo阵容 查一次，再用「下一页」翻页（30 分钟内有效）")
+        return await bot.send("先发 fgo阵容 查一次，再用 fgo阵容 下一页 翻页（30 分钟内有效）")
     page = int(st["page"]) + delta
     if page < 1:
         return await bot.send("已经是第一页了")
