@@ -36,9 +36,10 @@ SECTION_WIKI = {
     "color": "#E3C36B",
     "kind": "rows",
     "rows": [
-        {"k": "fgo&lt;名称&gt;", "d": "从者 / 礼装 / 御主衣服 / 自定义别名，一个入口全查", "e": ""},
-        {"k": "fgo别名 &lt;名称&gt;", "d": "反查叫法；加「添加 / 删除」改自定义别名", "e": ""},
+        {"k": "fgo&lt;名称&gt;", "d": "从者／礼装／御主衣服／别名，一个入口全查", "e": ""},
+        {"k": "fgo别名 &lt;名称&gt;", "d": "反查叫法；加「添加／删除」改自定义别名", "e": ""},
         {"k": "fgo羁绊加成 &lt;名称&gt;", "d": "羁绊加成礼装 ↔ 达标从者速查", "e": ""},
+        {"k": "fgo卡池 ／ fgo活动", "d": "近期卡池一览、活动日历（含日服前瞻）", "e": ""},
     ],
 }
 
@@ -49,7 +50,8 @@ SECTION_TEAMS = {
     "kind": "rows",
     "rows": [
         {"k": "fgo阵容", "d": "当前活动最高难度周回阵容推荐", "e": ""},
-        {"k": "fgo阵容 &lt;活动/关卡&gt;", "d": "指定活动；加「下个」看备战目标", "e": ""},
+        {"k": "fgo阵容 &lt;活动／关卡&gt;", "d": "指定活动；加「下个」看备战目标", "e": ""},
+        {"k": "fgo阵容 下一页", "d": "翻页看更多队伍（30 分钟内有效）", "e": ""},
     ],
 }
 
@@ -64,9 +66,11 @@ SECTION_ACCOUNT = {
         {"k": "fgo登录", "d": "扫码绑定　<b>不建议</b>：可能顶号／掉线", "on": True},
         {"k": "fgo刷新", "d": "免扫码增量更新", "on": True},
         {"k": "fgo档案", "d": "资源／图鉴／冠位助战／通关 TOP5", "on": True},
-        {"k": "fgo抽卡记录", "d": "五星、出货率；加「全部」看总账", "on": True},
-        {"k": "fgo抽卡时间轴", "d": "近一年每月五星、出货率、福袋", "on": True},
-        {"k": "fgo周常", "d": "御主任务／圣晶片（fgo硬币 查从者币）", "on": True},
+        {"k": "fgo抽卡记录", "d": "当年五星、卡池归属、出货率、最近出金", "on": True},
+        {"k": "fgo全部抽卡记录", "d": "全部五星时间线 + 历史卡池 TOP10", "on": True},
+        {"k": "fgo抽卡时间轴", "d": "近 12 月五星／抽数双柱 + 数据分析", "on": True},
+        {"k": "fgo图鉴", "d": "按实装倒序；加「四星」「五星 弓」筛选", "on": True},
+        {"k": "fgo周常 ／ fgo硬币", "d": "御主任务／圣晶片、从者币排行", "on": True},
         {"k": "fgo登出", "d": "解绑并删除本地数据", "on": True},
     ],
 }
@@ -78,8 +82,7 @@ SECTION_FUN = {
     "kind": "grid",
     "cols": 2,
     "items": [
-        {"k": "fgo今日老婆 / 今日老公", "d": "每天一位（她=女性+不明，他=男性+不明）", "on": True},
-        {"k": "fgo图鉴", "d": "收集进度与最近几抽", "on": True},
+        {"k": "fgo今日老婆 ／ 今日老公", "d": "每天一位，最近 3 天不重复", "on": True},
     ],
 }
 
@@ -90,7 +93,7 @@ SECTION_SETTINGS = {
     "kind": "grid",
     "cols": 2,
     "items": [
-        {"k": "fgo设置", "d": "出图／语言／画质／技能／限频／公告，看当前值", "on": True},
+        {"k": "fgo设置", "d": "出图／语言／画质／技能／限频／公告／抽卡记录", "on": True},
         {"k": "fgo设置 &lt;项&gt; &lt;值&gt;", "d": "例：fgo设置 画质 高清 ／ fgo设置 出图 关", "on": True},
         {"k": "fgo下载资源", "d": "后台预热立绘／图标", "on": True},
         {"k": "fgo问题 &lt;描述&gt;", "d": "反馈问题；管理员加「列表」看全部", "on": True},
@@ -247,13 +250,14 @@ def help_html(model: dict) -> str:
 
 # ---------------------------------------------------------------- 顶部插画
 
-HERO_URL = "https://static.atlasacademy.io/CN/CharaGraph/800100/800100b@2.png"
+HERO_URL = "https://static.atlasacademy.io/CN/CharaGraph/100100/100100a@2.png"   # 阿尔托莉雅·潘德拉贡（Saber）
 HERO_NAME = "help_hero.png"
 
 
 HERO_W, HERO_H = 1080, 400        # 满宽横幅
-HERO_CACHE = "help_banner.png"
-HERO_ART = "help_hero.png"
+HERO_TAG = hashlib.sha1(HERO_URL.encode()).hexdigest()[:8]
+HERO_CACHE = f"help_banner_{HERO_TAG}.png"
+HERO_ART = f"help_hero_{HERO_TAG}.png"
 
 
 def _art_bytes() -> bytes | None:
