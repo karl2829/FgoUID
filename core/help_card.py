@@ -266,7 +266,8 @@ HERO_NAME = "help_hero.png"
 
 
 HERO_W, HERO_H = 1080, 400        # 满宽横幅
-HERO_TAG = "d1"          # 改横幅设计时改这个版本号，渲染缓存会自动失效
+HERO_TAG = "d6"          # 改横幅设计时改这个版本号，渲染缓存会自动失效
+HERO_ART_URL = "https://static.atlasacademy.io/CN/CharaGraph/9408990/9408990a.png"   # 礼装「迦勒底之人」
 HERO_CACHE = f"help_banner_{HERO_TAG}.png"
 
 
@@ -280,7 +281,7 @@ def _design_banner() -> bytes:
     import math
     import random
 
-    from PIL import Image, ImageDraw, ImageFilter
+    from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 
     W, H = HERO_W, HERO_H
     img = Image.new("RGB", (W, H), (10, 16, 28))
@@ -303,14 +304,32 @@ def _design_banner() -> bytes:
     img = Image.alpha_composite(img.convert("RGBA"), glow).convert("RGB")
     d = ImageDraw.Draw(img, "RGBA")
 
+    # 2b) 右侧迦勒底纹章水印（低透明度，压在魔法阵下面）
+    try:
+        from PIL import Image as _Im
+
+        emblem_path = PKG / "assets" / "emblem.png"
+        if emblem_path.is_file():
+            em = _Im.open(emblem_path).convert("RGBA")
+            side = int(H * 0.64)
+            em = em.resize((side, int(em.height * side / em.width)), _Im.LANCZOS)
+            em.putalpha(em.getchannel("A").point(lambda v: int(v * 0.10)))
+            img = Image.alpha_composite(img.convert("RGBA"),
+                                        Image.new("RGBA", (W, H), (0, 0, 0, 0))).convert("RGBA")
+            img.alpha_composite(em, (W - em.width - 54, int((H - em.height) / 2)))
+            img = img.convert("RGB")
+            d = ImageDraw.Draw(img, "RGBA")
+    except Exception:
+        pass
+
     # 3) 右侧魔法阵：同心圆 + 刻度
-    cx, cy = int(W * 0.80), int(H * 0.46)
-    for rad, a in ((196, 42), (168, 30), (120, 24), (74, 18)):
+    cx, cy = W - 54 - int(H * 0.32), int(H * 0.50)
+    for rad, a in ((172, 40), (146, 28), (104, 22), (64, 16)):
         d.ellipse([cx - rad, cy - rad, cx + rad, cy + rad],
                   outline=(201, 162, 39, a), width=2)
     for i in range(24):
         ang = i * math.pi / 12
-        r1, r2 = 120, 168
+        r1, r2 = 104, 146
         d.line([(cx + r1 * math.cos(ang), cy + r1 * math.sin(ang)),
                 (cx + r2 * math.cos(ang), cy + r2 * math.sin(ang))],
                fill=(201, 162, 39, 26), width=1)
