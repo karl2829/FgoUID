@@ -352,35 +352,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         })
     grid.sort(key=lambda x: -x["cno"] or -x["svt_id"])   # 按实装顺序倒排（图鉴编号）
 
-    # 按月五星（[图鉴数, 出货总数]）
-    # 用 userSvt：每一只从者一条记录，createdAt 是「这一只」的获得时间，
-    # 所以 2026 年重新抽到的老从者也算得进来（userSvtCollection.createdAt 只是首次获得）
-    monthly_five: dict[str, list[int]] = {}
-    rarity_of_id = {sid: int(meta.get("rarity") or 0) for sid, meta in svt.items()}
-    seen_month: set[tuple[str, int]] = set()
-    for r in rep.get("userSvt") or []:
-        try:
-            sid = int(r.get("svtId") or 0)
-            ts = int(r.get("createdAt") or 0)
-        except (TypeError, ValueError):
-            continue
-        if not ts or rarity_of_id.get(sid) != 5:
-            continue
-        mo = time.strftime("%Y-%m", time.localtime(ts))
-        slot = monthly_five.setdefault(mo, [0, 0])
-        slot[1] += 1                      # 一只 = 一次获得（含重复）
-        if (mo, sid) not in seen_month:
-            seen_month.add((mo, sid))
-            slot[0] += 1                  # 当月不重复的从者数
-    if not monthly_five:                  # 兜底：没有 userSvt 时退回持有的网格
-        for g in grid:
-            ts = int(g.get("ts") or 0)
-            if not ts:
-                continue
-            mo = time.strftime("%Y-%m", time.localtime(ts))
-            slot = monthly_five.setdefault(mo, [0, 0])
-            slot[0] += 1
-            slot[1] += int(g.get("count") or 1)
+    # 按月五星已由 grid_year 取代（timeline 仍兼容老档案里的 monthly_five 字段）
+
     gacha_num = {int(r["gachaId"]): int(r["num"]) for r in (rep.get("userGacha") or [])}
 
     # 按月抽数 / 福袋数：卡池开卡时间归月（卡池级，跨月卡池会略有偏差）
@@ -400,6 +373,28 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         monthly_draws[mo] = monthly_draws.get(mo, 0) + draws_n
         if g.get("gacha_type") == "chargeStone":
             monthly_bag[mo] = monthly_bag.get(mo, 0) + 1
+    # 最近一次出五星：逐抽记录里最后一条五星，再数它之后的记录条数（近似抽数）
+    last_five = {}
+    try:
+        flat = sorted((int(r.get("createdAt") or 0), r) for rows in histories.values()
+                      for r in rows if int(r.get("createdAt") or 0))
+        idx = -1
+        for i, (_ts, r) in enumerate(flat):
+            if (r.get("giftType") == 1
+                    and int((svt.get(int(r.get("objectId") or 0)) or {}).get("rarity") or 0) == 5):
+                idx = i
+        if idx >= 0:
+            ts = int(flat[idx][0])
+            last_five = {
+                "ts": ts,
+                "date": datetime.fromtimestamp(ts).strftime("%Y-%m-%d"),
+                "days": max(int((time.time() - ts) // 86400), 0),
+                "after": len(flat) - idx - 1,
+                "name": (svt.get(int(flat[idx][1].get("objectId") or 0)) or {}).get("name", ""),
+            }
+    except Exception:
+        last_five = {}
+
     # 逐抽记录：从者 → [(获得时间, 卡池id)]，用于「精确匹配某一只来自哪个池」
     draw_records: dict[int, list[tuple[int, int]]] = {}
     for gid, rows in histories.items():
@@ -1154,10 +1149,11 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         "class_cnt": _class_rows(class_cnt, class_total),
         "deck": deck,
         "grid": grid,
-        "monthly_five": monthly_five,
+        "monthly_five": {},          # 已废弃，保留字段兼容老档案
         "monthly_draws": monthly_draws,
         "monthly_bag": monthly_bag,
         "grid_year": recent,
+        "last_five": last_five,
         "year_mine": year_mine,
         "year_stat": year_stat,
         "year_pools": year_pools,
@@ -1551,7 +1547,13 @@ def card_html(model: dict) -> str:
             f'<span class="sep"></span>{_b("bag", st.get("bag", 0))}'
             f'<span class="sep"></span>{_b("self", st.get("self", 0))}'
             f'<span class="sep"></span><span class="rate">UP 命中率 '
-            f'{st.get("rate", 0):.1f}%</span></div>')
+            f'{st.get("rate", 0):.1f}%</span>'
+            + (f'<span class="sep"></span><span class="lf">最近出金 '
+               f'{model["last_five"]["days"]} 天前'
+               + (f' · 之后约 {model["last_five"]["after"]} 抽'
+                  if model["last_five"].get("after") else "")
+               + '</span>' if model.get("last_five") else "")
+            + '</div>')
     # year_pools 是拼好的字符串（空列表也会得到一个空 div），所以按列表判断
     if model.get("year_pools"):
         cells = year_pools
@@ -1609,7 +1611,7 @@ def card_html(model: dict) -> str:
         "GRID": (cells + year_sum) if cells else '<div class="empty">今年还没有五星记录</div>',
         "GRID_N": str(len(model["grid_year"])),
         "GRID_ALL": str(model.get("year_all", 0)),
-        "GRID_NOTE": (f'{len(model["grid_year"])} 骑'
+        "GRID_NOTE": (f'{len(model["grid_year"])} 骑（仅当前持有）'
                       if model.get("mode") == "all"
                       else f'图鉴 {model.get("year_mine", 0)} / {model.get("year_all", 0)}'),
         "GRID_TOTAL": str(model["grid_total"]),

@@ -36,19 +36,6 @@ def _ts(y, m, d=15):
     return int(time.mktime((y, m, d, 12, 0, 0, 0, 0, -1)))
 
 
-def test_monthly_five_counts_old_servants_obtained_later():
-    """2026 年抽到的老从者也要算进 2026（之前按首次获得算，全跑到旧年份去了）。"""
-    rep = _rep(userSvt=[
-        {"svtId": 100100, "createdAt": _ts(2026, 10)},   # 老从者，2026 才抽到
-        {"svtId": 2800100, "createdAt": _ts(2026, 8)},   # 新从者
-        {"svtId": 100100, "createdAt": _ts(2026, 10)},   # 同月重复
-    ])
-    m = card_model(rep, {}, "year")
-    mf = m["monthly_five"]
-    assert mf["2026-10"] == [1, 2]      # 1 个不重复 + 2 次获得
-    assert mf["2026-08"] == [1, 1]
-
-
 def test_monthly_five_ignores_non_five_star():
     """四星不参与五星统计。"""
     rep = _rep(userSvt=[{"svtId": 1000100, "createdAt": _ts(2026, 5)}])   # Passionlip 4★
