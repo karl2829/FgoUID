@@ -158,8 +158,12 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
     # 福袋按「开池时间」归年：有些福袋是跟着主线进度慢慢放出来的，
     # ended_at 是 2038 这种占位值，不能用；按官方开池日期算，
     # 等价于按「已经打完主线的玩家」的进度。
+    # 只统计「能确认出五星」的福袋：拿不到五星的福袋（记录已过期、且图鉴没痕迹）
+    # 不参与展示，避免次数和五星数对不上
     bag_five = int((model.get("year_stat") or {}).get("bag") or 0)
-    bag_times = sum(int(r.get("bag") or 0) for r in rows)
+    bag_times = sum(1 for e in (model.get("year_pools") or [])
+                    if e.get("kind") == "福袋" and any(
+                        c.get("src") == "bag" for c in (e.get("cards") or [])))
     bag_total = sum(r["bag"] for r in rows)
     top = max(rows, key=lambda r: r["five"]) if rows else {"month": "", "five": 0}
     return {
