@@ -311,14 +311,28 @@ def hero_bytes() -> bytes | None:
         bg = ImageEnhance.Brightness(bg).enhance(0.42)
         base = bg.convert("RGBA")
 
-        # 2) 主体层：整张图等比缩到高度铺满，右对齐，完整可见
-        fh = H - 8
+        # 2) 主体层：整张图等比缩到高度铺满，右对齐；左边缘羽化融进背景
+        fh = H
         fw = int(src.width * fh / src.height)
-        fg = src.resize((fw, fh), Image.LANCZOS)
-        if fw > W * 0.72:                        # 太宽就再缩一点，给左侧留文字区
-            fw = int(W * 0.72)
+        if fw > W * 0.60:                        # 太宽就缩一点，给左侧留文字区
+            fw = int(W * 0.60)
             fh = int(src.height * fw / src.width)
-            fg = src.resize((fw, fh), Image.LANCZOS)
+        fg = src.resize((fw, fh), Image.LANCZOS)
+        fg = ImageEnhance.Brightness(fg).enhance(0.92)
+
+        # 左边缘 + 底部渐隐，避免出现硬边矩形
+        fmask = Image.new("L", (fw, fh), 255)
+        mp = fmask.load()
+        band = max(int(fw * 0.45), 120)
+        for x in range(min(band, fw)):
+            a = int(255 * (x / band) ** 0.85)
+            for y in range(fh):
+                mp[x, y] = a
+        for y in range(max(fh - 40, 0), fh):
+            k = (fh - y) / 40
+            for x in range(fw):
+                mp[x, y] = int(mp[x, y] * k)
+        fg.putalpha(Image.composite(fg.getchannel("A"), Image.new("L", (fw, fh), 0), fmask))
         base.alpha_composite(fg, (W - fw, H - fh))
 
         # 3) 左侧压暗：让标题和数字有对比（右侧保留画面）
