@@ -1,0 +1,67 @@
+# AGENTS.md —— 给 AI 助手 / 新维护者的项目地图
+
+FGOUID 是 **GsCore（早柚核心）** 的 FGO 国服查询插件：**只做指令，不接 AI 对话**。
+所有输出都是「一条指令 → 一张图」。
+
+先读这一页，再进具体目录看那个目录的 `README.md`，不需要通读代码。
+
+## 一分钟上手
+
+```bash
+bash tools/test.sh                     # 跑全部测试（145 个，含 pyflakes 检查）
+python tools/sync_all.py --check       # 看本地数据与 wiki 的条数差异（只读）
+bash tools/update_ce.sh --check        # 看礼装是否有新数据
+```
+
+部署（推到远端 + 服务器重启容器）见 `docs/HANDBOOK.md`。
+
+## 目录职责
+
+| 目录 | 放什么 | 说明文件 |
+|---|---|---|
+| `__init__.py` | **所有指令注册**（`@sv.on_command`）+ 登录/同步/刷新流程 | — |
+| `core/` | 业务逻辑：每张卡的模型与渲染、数据库读写、数据同步 | `core/README.md` |
+| `card/` | 从者详情卡的渲染工具包与素材 | `card/README.md` |
+| `templates/` | 卡片 HTML/CSS 模板（只放样式，数据由 Python 填）| `templates/README.md` |
+| `assets/` | 随包小图标与字体 | `assets/README.md` |
+| `data/` | `fgo.db` 索引 + 运行时用户目录 | `data/README.md` |
+| `overrides/` | 人工修正表（别名、UP 名单、年度记录）| `overrides/README.md` |
+| `tools/` | 运维/开发脚本，不参与运行时 | `tools/README.md` |
+| `tests/` | pytest 用例 | `tests/README.md` |
+| `docs/` | 手册、待办、视觉规范 | `docs/README.md` |
+
+## 文件放置规则
+
+| 要加什么 | 放哪里 |
+|---|---|
+| 新卡片 | `core/<名>_card.py` + `templates/<名>_card.html` + `tests/test_<名>_card.py` |
+| 新指令 | 只改 `__init__.py`（`core/` 不依赖 GsCore，不能 import `gsuid_core`）|
+| 新数据表 / 同步脚本 | `tools/sync_<名>.py`，并登记到 `tools/sync_all.py` 的 `STEPS` |
+| 人工修正数据 | `overrides/*.json`，**不要**改 `data/fgo.db` 里的行 |
+| 静态小图标 | `assets/`（从者卡专用的放 `card/assets/`）|
+
+## 三条硬规则
+
+1. **数据准确优先**：所有数字必须能追溯到「游戏登录快照 / fgo-wiki / Mooncall / Atlas API / Chaldea」之一；
+   拿不到就显示「未知」，不要猜。页脚必须写明来源（见各模板 `.foot`）。
+2. **不接 AI 对话**：只用 `@sv.on_command` / `on_fullmatch`，不要写自然语言处理。
+3. **渲染缓存按 HTML 哈希**：改模板/样式后必须
+   `rm -f data/FGOUID/cards/*.img`，否则会一直返回旧图。
+
+## 数据来源分工
+
+| 数据 | 来源 |
+|---|---|
+| 你的账号数据（从者、抽卡、体力…）| 游戏登录快照（`fgo登录` 扫码）|
+| 从者/礼装/技能/宝具 | Atlas Academy API + fgo-wiki |
+| 卡池名称、UP 名单 | Mooncell 卡池一览（经 fgo-wiki 落地）|
+| 关卡名、周常任务名 | Mooncell |
+| 活动、公告 | Atlas / 游戏官网 |
+| 阵容 | Chaldea 玩家共享 |
+
+## 已知限制（别再反复查）
+
+- 逐抽记录只有 **60 天**（游戏端滚动删除），更早的只能靠「图鉴累计次数 + 年度快照」
+- `userSvt.createdAt` = 游戏图鉴显示的获得时间；`totalGetNum` = 累计获得次数（含已卖）
+- 福袋必出五星，但记录过期后**无法定位是哪只** → 卡片上用问号占位
+- 详见 `docs/TODO.md`「已知限制」

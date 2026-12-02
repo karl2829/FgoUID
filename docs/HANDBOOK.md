@@ -142,39 +142,21 @@
 
 ## 目录结构
 
-```
-FGOUID/
-├── __init__.py            指令注册与登录流程
-├── core/
-│   ├── login.py           B站 SDK 授权 + 游戏接口（ac.php）
-│   ├── qr.py              二维码生成
-│   ├── import_json.py     导入解析
-│   ├── userprofile.py     汇总档读写
-│   ├── profile_store.py   QQ ↔ UID 绑定
-│   ├── account_card.py    召唤记录卡 + 御主档案卡
-│   ├── daily.py           周常/月常/圣杯铸造数据
-│   ├── daily_card.py      周常卡
-│   ├── help_card.py       帮助卡
-│   ├── card/              从者卡、礼装卡、卡池卡等
-│   └── db.py              SQLite 封装
-├── templates/             HTML 模板
-├── data/fgo.db            wiki 数据（从者/礼装/卡池/关卡名）
-├── assets/                本地图标（ALL 职阶徽章等）
-└── tools/                 同步与调试脚本
-```
+一张图看懂放什么、去哪个目录看细节 —— 见根目录 **`AGENTS.md`**。
 
----
+每个目录都有自己的 `README.md`，列出该目录下每个文件的作用：
 
-## 工具脚本
-
-| 脚本 | 用途 |
+| 目录 | 说明 |
 |---|---|
-| `tools/sync_from_wiki.py` | 从 wiki 同步从者/礼装基础数据 |
-| `tools/sync_quests.py` | 同步关卡名（Atlas `nice_war`） |
-| `tools/sync_ce_names.py` | 同步礼装名（Atlas `nice_equip`） |
-| `tools/sync_shops.py` | 同步商店表（识别每月兑换项） |
-| `tools/render_card.py` | 离线渲染从者卡（开发自测，不需要 GsCore） |
-| `../tools/ws_test.sh`（仓库外层） | 通过 WebSocket 在容器内测指令 |
+| `core/` | `core/README.md` |
+| `card/` | `card/README.md` |
+| `templates/` | `templates/README.md` |
+| `assets/` | `assets/README.md` |
+| `data/` | `data/README.md` |
+| `overrides/` | `overrides/README.md` |
+| `tools/` | `tools/README.md` |
+| `tests/` | `tests/README.md` |
+| `docs/` | `docs/README.md` |
 
 ---
 
@@ -208,3 +190,32 @@ docker restart ng-gscore
 
 数据来源：Atlas Academy、Mooncell wiki、B站游戏接口
 版权所有：TYPE-MOON / FGO PROJECT
+
+## 仓库瘦身（数据库历史只留 3 版）
+
+`data/fgo.db` 约 8MB，每次数据更新都会提交一次，历史很快膨胀（曾到 81MB）。
+
+```bash
+bash tools/prune_db_history.sh          # 先看：当前有几版、会剔除几版
+bash tools/prune_db_history.sh --apply  # 真的执行（保留最近 3 版）
+```
+
+脚本会：备份整仓到 `/tmp/*.bundle` → 导出最近 N 版 → 从历史剔除 `data/fgo.db`
+→ 重建 N 个快照提交 → `gc --prune=now`。
+
+**执行后必须同步两处**，否则远端还是旧历史：
+
+```bash
+git push -f origin master
+git push -f server master
+```
+
+服务器不能用 `git pull`（历史被改写），要：
+
+```bash
+cd /opt/ng-data/gscore/plugins/FGOUID
+git fetch origin && git reset --hard origin/master
+docker restart ng-gscore
+```
+
+建议频率：**每 1~2 个月**，或者 `.git` 超过 50MB 时。

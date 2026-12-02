@@ -1,0 +1,41 @@
+# tools/ —— 运维与开发脚本
+
+**这些脚本不参与运行时**，只在开发/部署时手动执行。
+
+三类用途：
+
+| 前缀 | 用途 | 典型命令 |
+|---|---|---|
+| `sync_*.py` | 把 fgo-wiki / Atlas 的数据灌进 `data/fgo.db` | `python tools/sync_all.py` |
+| `update_*.sh` / `prune_*.sh` | 数据更新、仓库瘦身 | `bash tools/update_ce.sh` |
+| `render_*.py` / `asset_manifest.py` | 离线渲染、素材清单（排查版式用） | `python tools/render_card.py 105300` |
+
+规则：**新增同步脚本要登记到 `sync_all.py` 的 `STEPS` 里**，否则不会被一键同步跑到。
+
+## 文件一览
+
+| 文件 | 作用 |
+|---|---|
+| `asset_manifest.py` | 统计所有从者卡引用了哪些素材（决定什么随包、什么按需拉） |
+| `fix_default_aliases.py` | 把「同名从者」里指错本体的默认别名挪回编号最小的那位 |
+| `rebuild_pools.py` | 一次性迁移：用已存的 meta.sync.hist 重建「按池聚合」的卡池结构 |
+| `render_base.py` | 渲染卡片基础模板（templates/base_card.html）——只出骨架，用来评审版式 |
+| `render_card.py` | 从 FGOUID 数据库渲染一张从者卡（开发期自测用，不需要 GsCore） |
+| `render_help.py` | 渲染 fgo帮助 卡片图（构建期一次性生成 ``assets/help.png``，作为渲染失败时的兜底） |
+| `sync_all.py` | 一键跑完全部 wiki → fgo.db 的同步脚本，并对比条数 |
+| `sync_bond_bonus.py` | 把 fgo-wiki 的「羁绊加成礼装」索引解析进 fgo.db |
+| `sync_bond_ce.py` | 同步「羁绊礼装 ↔ 从者」映射到 fgo.db |
+| `sync_bondce.py` | 把 fgo-wiki 的「从者-羁绊加成礼装」反查表固化成 card/bondce.json |
+| `sync_cards.py` | 把 fgo-wiki 的从者卡数据模型批量同步进 FGOUID 的 SQLite（开发期脚本） |
+| `sync_ce.py` | 礼装（概念礼装）补充数据：卡面图、未破/满破效果、ATK/HP、图鉴编号 |
+| `sync_ce_names.py` | 把 Atlas 的礼装名写进 fgo.db（ce_names），补 wiki 未收录的礼装 |
+| `sync_from_wiki.py` | 从 fgo-wiki（只读）生成 FGOUID 自包含索引 |
+| `sync_gacha.py` | 用 fgo-wiki 的 **raw 抓取结果** 回填 gacha / events 的空字段 |
+| `sync_gacha_ids.py` | 用 Atlas 的 nice_gacha 补齐「游戏里的 gachaId → 卡池名」映射 |
+| `sync_mystic.py` | 御主衣服（魔术礼装）入库：wiki 的 MD（中文技能表）+ raw（图标/立绘/解说） |
+| `sync_quests.py` | 把 Atlas 的关卡名写进 fgo.db（通关一览用） |
+| `sync_servant_cno.py` | 补全 servant_cno（图鉴编号 ↔ 内部 svtId） |
+| `sync_shops.py` | 把 Atlas 的商店表写进 fgo.db（shop_names），用于识别每月兑换项 |
+| `sync_voice.py` | 把从者的「召唤台词」文本抽进 fgo.db（只取文字，不碰音频） |
+| `update_ce.sh` | 礼装一条龙：拉 Atlas 导出 → wiki 重生成 → 刷 fgo.db |
+| `prune_db_history.sh` | 数据库历史只保留最近 N 版，压 .git 体积 |
