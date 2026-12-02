@@ -1,5 +1,6 @@
 __pycache__/
 *.pyc
+.pytest_cache/
 
 # 个人数据：只保留汇总档，原始缓存不进仓库
 data/FGOUID/users/*.db
@@ -8,3 +9,8 @@ data/FGOUID/users/*.db
 data/FGOUID/users/*
 !data/FGOUID/users/.gitkeep
 data/FGOUID/sessions/
+
+# 渲染缓存 / 开发期产物
+*.img
+out/
+.render-venv/

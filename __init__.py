@@ -23,7 +23,6 @@ from .core.gacha_card import prewarm_banners
 from .core.fun import format_waifu, today_waifu
 from .core.help_card import get_help_png
 from .core.mystic_card import get_mystic_png
-from .core.play import format_stats, stats
 from .core.settings import (
     all_of,
     format_settings,
