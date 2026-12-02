@@ -107,7 +107,7 @@ HELP_TEXT = (
     "fgo档案 ／ fgo抽卡记录 ／ fgo周常 ／ fgo硬币\n"
     "— 趣味 / 设置 —\n"
     "fgo今日老婆 ／ fgo今日老公 ／ fgo图鉴\n"
-    "fgo设置 ／ fgo设置公告 开|关 ／ fgo下载资源\n"
+    "fgo设置 ／ fgo下载资源\n"
     "— 其他 —\n"
     "fgo测试 ／ fgo帮助"
 )
@@ -265,7 +265,7 @@ def _rate_limited(bot: Bot, ev: Event) -> bool:
         wait = int(60 - (now - hits[0])) + 1
         asyncio.create_task(bot.send(
             f"慢点，{limit} 次/分钟的额度用完了，约 {wait} 秒后再试\n"
-            "（额度可调：管理员发 fgo设置限频 <次数>，0 为不限）"))
+            "（额度可调：管理员发 fgo设置 限频 <次数>，0 为不限）"))
     return True
 
 
@@ -763,7 +763,7 @@ async def _waifu_impl(bot: Bot, ev: Event, kind: str = "wife"):
     await bot.send(format_waifu(pick))
 
 
-# 统一入口：fgo设置 <项> <值>（旧的 fgo设置画质 这类单指令继续可用）
+# 统一入口：fgo设置 <项> <值>（旧的单指令已下线）
 SETTING_ITEMS = {
     "出图": "image", "图片": "image", "image": "image",
     "语言": "lang", "lang": "lang",
@@ -832,19 +832,17 @@ async def fgo_set_hist(bot: Bot, ev: Event):
                           "但不做断档重置、也不起后台整理任务（数据会一直累积不清理）")
 
 
-@sv.on_command("fgo设置出图", block=True)
 async def fgo_set_image(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
     arg = (ev.text or "").strip()
     val = parse_bool(arg)
     if val is None:
-        return await bot.send("用法：fgo设置出图 开 / 关（关掉后从者、礼装、卡池都只发文字）")
+        return await bot.send("用法：fgo设置 出图 开/关（关掉后从者、礼装、卡池都只发文字）")
     put(scope_of(ev), "image", val)
     await bot.send("出图已" + ("开启 ✅ 之后会发卡片图" if val else "关闭 ✅ 之后只发文字"))
 
 
-@sv.on_command("fgo设置语言", block=True)
 async def fgo_set_lang(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -854,7 +852,7 @@ async def fgo_set_lang(bot: Bot, ev: Event):
     elif arg in ("日", "日文", "jp", "ja"):
         want = "jp"
     else:
-        return await bot.send("用法：fgo设置语言 中 / 日")
+        return await bot.send("用法：fgo设置 语言 中/日")
     cur = all_of(scope_of(ev))
     if want == cur.get("lang"):
         return await bot.send(f"语言已经是{'中文' if want == 'zh' else '日文'}了")
@@ -865,7 +863,6 @@ async def fgo_set_lang(bot: Bot, ev: Event):
         await bot.send("语言已切换为中文 ✅")
 
 
-@sv.on_command("fgo设置画质", block=True)
 async def fgo_set_quality(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -880,14 +877,13 @@ async def fgo_set_quality(bot: Bot, ev: Event):
     await bot.send(f"画质已切换为{tip} ✅")
 
 
-@sv.on_command("fgo设置技能", block=True)
 async def fgo_set_skill(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
     arg = (ev.text or "").strip()
     val = parse_skill(arg)
     if val is None:
-        return await bot.send("用法：fgo设置技能 精简 / 完整\n"
+        return await bot.send("用法：fgo设置 技能 精简/完整\n"
                               "精简＝只显示 Lv.1/6/10 三格（默认，卡矮约 25%）· 完整＝十级全列")
     put(scope_of(ev), "skill", val)
     tip = "精简：只显示技能本断点 Lv.1/6/10" if val == "compact" else "完整：显示 Lv.1–10 全部数值"
@@ -1211,7 +1207,6 @@ async def fgo_feedback_list(bot: Bot, ev: Event):
     await _feedback_list(bot, ev)
 
 
-@sv.on_command("fgo设置限频", block=True)
 async def fgo_set_rate(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -1220,7 +1215,7 @@ async def fgo_set_rate(bot: Bot, ev: Event):
         cur = all_of(scope_of(ev)).get("rate", 12)
         return await bot.send(
             f"当前限频：{cur} 次/分钟（0 = 不限）\n"
-            "用法：fgo设置限频 <次数>，例如 fgo设置限频 20 / fgo设置限频 0")
+            "用法：fgo设置 限频 <次数>，例如 fgo设置 限频 20 / fgo设置 限频 0")
     n = max(0, min(int(arg), 120))
     put(scope_of(ev), "rate", n)
     if n == 0:
@@ -1709,6 +1704,22 @@ def _extra_meta(rep: dict, pools: int = 0) -> dict:
         meta["coins"] = servant_coins(rep)
     except Exception:
         meta["coins"] = []
+    # 持有从者（userSvt）的原始时间字段留档：这个表的 updatedAt 会变
+    # （孔明就是 createdAt 2016-10-15 / updatedAt 2017-06-10），
+    # 用来判断「某只在某个时间点是不是又被抽到过」
+    try:
+        usv = {}
+        for r in rep.get("userSvt") or []:
+            try:
+                sid = int(r["svtId"])
+            except (TypeError, ValueError, KeyError):
+                continue
+            usv[str(sid)] = {k: r.get(k) for k in
+                             ("createdAt", "updatedAt", "lv", "exp", "treasureDeviceLv1",
+                              "skillLv1", "skillLv2", "skillLv3", "limitCount")}
+        meta["usv_raw"] = usv
+    except Exception:
+        pass
     # 五星图鉴原始字段留档（用于和游戏内「获取时间」核对）
     try:
         raw = {}
@@ -2520,7 +2531,6 @@ async def fgo_notice_test(bot: Bot, ev: Event):
     await bot.send(f"【FGO 维护公告】{item['title']}\n维护日：{item.get('start_at', '')}")
 
 
-@sv.on_command(("fgo设置公告", "fgo设置公共"), block=True)
 async def fgo_set_notice(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -2544,4 +2554,4 @@ async def fgo_set_notice(bot: Bot, ev: Event):
         except Exception as e:
             logger.warning(f"[FGOUID] 订阅删除失败：{e}")
         return await bot.send("已关闭维护公告推送 ✅")
-    return await bot.send("用法：fgo设置公告 开 / 关")
+    return await bot.send("用法：fgo设置 公告 开/关")
