@@ -36,9 +36,18 @@ bash tools/update_ce.sh --check        # 看礼装是否有新数据
 |---|---|
 | 新卡片 | `core/<名>_card.py` + `templates/<名>_card.html` + `tests/test_<名>_card.py` |
 | 新指令 | 只改 `__init__.py`（`core/` 不依赖 GsCore，不能 import `gsuid_core`）|
+| 注册命令 | **不要写 `fgo` 前缀**：`Plugins(force_prefix=["fgo"])` 会自动加，写 `@sv.on_command("图鉴")` 即可 |
 | 新数据表 / 同步脚本 | `tools/sync_<名>.py`，并登记到 `tools/sync_all.py` 的 `STEPS` |
 | 人工修正数据 | `overrides/*.json`，**不要**改 `data/fgo.db` 里的行 |
 | 静态小图标 | `assets/`（从者卡专用的放 `card/assets/`）|
+
+## GsCore 规范要点
+
+- 前缀：`Plugins(name="FGOUID", force_prefix=["fgo"], allow_empty_prefix=False)`，注册时**不加前缀**
+- 定时任务：用 `gsuid_core.aps.scheduler.add_job(...)`，别手写 `while True + sleep`
+- 资源目录：一律 `gsuid_core.data_store.get_res_path("FGOUID")`（core/store.py）
+- ⚠️ 改 `Plugins` 默认值对**已安装用户无效**：值在首次启动写进
+  `<gsuid_core>/data/plugins_configs/FGOUID.json`，老用户要手动改或删该文件重新生成
 
 ## 三条硬规则
 

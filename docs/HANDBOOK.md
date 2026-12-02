@@ -219,3 +219,16 @@ docker restart ng-gscore
 ```
 
 建议频率：**每 1~2 个月**，或者 `.git` 超过 50MB 时。
+
+## GsCore 规范对齐（2026-12-03）
+
+| 项 | 做法 |
+|---|---|
+| 插件前缀 | `Plugins(force_prefix=["fgo"])`，命令注册不带前缀；控制台可改前缀、可开空前缀 |
+| 定时任务 | `gsuid_core.aps.scheduler`（公告 8-23 点整点、记录整理每天 4 点），带 `misfire_grace_time` |
+| 资源目录 | `get_res_path("FGOUID")` → `<gsuid_core>/data/FGOUID`（重装插件不丢用户数据）|
+| 帮助注册 | `register_help("FGOUID", "fgo帮助", ICON)` |
+
+**升级注意**：`Plugins` 的默认值只在首次启动写入 `plugins_configs/FGOUID.json`，
+老用户升级后如果出现「一条指令回两遍」，检查该文件里 `allow_empty_prefix` 是否为 `true`，
+改成 `false`（或用空前缀变体注册导致重复触发）后重启。
