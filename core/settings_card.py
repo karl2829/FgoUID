@@ -23,6 +23,7 @@ CMDS = [
     ("fgo设置画质 高清/标准/省流", "1.3MB ／ 360KB ／ 200KB"),
     ("fgo设置技能 完整/精简", "技能数值全列，还是只看 Lv.1/6/10"),
     ("fgo设置公告 开/关", "订阅官网维护公告（8-23 点每小时）"),
+    ("fgo设置 抽卡记录 开/关", "累积保留逐抽记录（全局，默认开）"),
     ("fgo设置限频 <次数>", "每分钟最多几条指令，0 = 不限（默认 12）"),
     ("fgo下载资源", "后台预热立绘／图标，减少首次出图等待"),
 ]
@@ -33,12 +34,17 @@ def model_for(ev) -> dict:
     cur = all_of(scope)
     where = "本群" if scope.startswith("g:") else "私聊"
     items = []
+    from .settings import hist_on
+
     for key in ("image", "lang", "quality", "skill", "notice", "rate"):
         val = cur.get(key)
         shown = CHOICES.get(key, {}).get(val, str(val)) if CHOICES.get(key) else f"{val} 次/分"
         # 画质那串太长，卡上只留括注前的短名
         shown = shown.split("（")[0]
         items.append({"k": LABELS[key], "v": shown})
+    from .settings import CHOICES as _CH
+
+    items.append({"k": "抽卡记录", "v": _CH["hist"][hist_on()].split("（")[0]})
     return {"where": where, "items": items}
 
 
