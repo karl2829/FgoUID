@@ -17,8 +17,7 @@ from .store import file
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "templates" / "mystic_card.html"
 BREAK_LEVELS = (1, 6, 10)
-
-SRC = "fgo-wiki 快照 · Atlas Academy API"
+SRC = "fgo-wiki · Atlas Academy API"
 
 
 def cache_dir() -> Path:

@@ -289,7 +289,7 @@ def calendar_html(items: list[dict]) -> str:
         "LANES": lanes,
         "LEGEND_COLOR": legend,
 
-        "FOOT_L": f'共 {len(rows)} 项　·　数据来源 FGO 官网公告（B 站）',
+        "FOOT_L": '数据来源　fgo-wiki　｜　版权所有　TYPE-MOON / FGO PROJECT',
     }.items():
         html = html.replace("{{%s}}" % key, val)
     left_over = [x for x in html.split("{{") if "}}" in x and x.split("}}")[0].isupper()]

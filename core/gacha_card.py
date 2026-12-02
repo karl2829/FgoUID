@@ -24,7 +24,7 @@ TITLE = "卡池日历"
 EYEBROW_LEFT = "F G O U I D"
 EYEBROW_RIGHT = "G A C H A"
 FOOTER = {
-    "l1": "数据来源　fgo-wiki 快照　·　Mooncell 卡池一览",
+    "l1": "数据来源　fgo-wiki　｜　版权所有　TYPE-MOON / FGO PROJECT",
     "l2": "版权所有　TYPE-MOON / FGO PROJECT",
     "r1": "DESIGN BY MILA",
     "r2": "DARK-CHALDEA FRAME ／ GACHA v1",
@@ -353,7 +353,7 @@ def gacha_timeline_html(sections: dict, keyword: str = "") -> str:
         "STATS": stats,
         "AXIS": axis,
         "LANES": "".join(parts),
-        "FOOT_L": f'共 {len(rows)} 期　·　数据来源 fgo-wiki 卡池一览',
+        "FOOT_L": f'共 {len(rows)} 期　·　数据来源　fgo-wiki　｜　版权所有　TYPE-MOON / FGO PROJECT',
     }.items():
         html = html.replace("{{%s}}" % key, val)
     left = [x for x in html.split("{{") if "}}" in x and x.split("}}")[0].isupper()]
