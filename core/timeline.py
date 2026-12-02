@@ -155,6 +155,8 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
     best_draw = max(draw_rows, key=lambda r: r["draws"]) if draw_rows else {"month": "", "draws": 0}
     five_month = max(rows, key=lambda r: r["five"]) if rows else {"month": "", "five": 0}
     hour_pref, hour_pct = _hour_pref(meta)
+    bag_times = sum(int(r.get("bag") or 0) for r in rows)
+    bag_five = int((model.get("year_stat") or {}).get("bag") or 0)
     bag_total = sum(r["bag"] for r in rows)
     top = max(rows, key=lambda r: r["five"]) if rows else {"month": "", "five": 0}
     return {
@@ -164,7 +166,8 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
             "five": five_total,
             "unique": five_unique,
             "draws": draws_total,
-            "bag": bag_total,
+            "bag": bag_five or bag_total,
+            "bag_times": bag_times,
             "rate": _window_rate(model, rows, five_total, draws_total),
         },
         "max_five": max([r["five"] for r in rows] + [1]),

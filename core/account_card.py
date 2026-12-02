@@ -512,9 +512,22 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
     year = datetime.now().year
     # FGO 新年从者 12-31 开池：本年度 = [上一年 12-31, 本年 12-31)
     # 本年 12-31 开出的是下一年的新年从者，所以不计入本年
+    # 国服的年度分界看「新年卡池」：2026 年度从 2025-12-30 开池那一刻开始
+    # （12-30 同时开新年池和福袋池），拿不到就退回 12-31
+    def _year_start(y: int, fallback_today: bool = False) -> float:
+        try:
+            row = next((r for r in newyear_pools if r[0].startswith(f"新年{y}")), None)
+            if row and row[2]:
+                return float(row[2])
+        except Exception:
+            pass
+        return datetime(y - 1, 12, 31).timestamp()
+
     if mode != "all":
-        year_start = datetime(year - 1, 12, 31).timestamp()
-        year_end = datetime(year, 12, 31).timestamp()
+        year_start = _year_start(year)
+        year_end = _year_start(year + 1)
+        if year_end <= year_start:
+            year_end = datetime(year, 12, 31).timestamp()
     # 今年获得的五星：用「图鉴累计次数」(totalGetNum)
     # userSvt 只保留当前持有的这一只（重复的都合进宝具等级了），
     # 所以「今年抽到几只」必须用 collection 的累计次数，否则 5 宝只能算成 1 只
