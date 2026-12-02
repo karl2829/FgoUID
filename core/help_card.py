@@ -245,6 +245,7 @@ def help_html(model: dict) -> str:
         "TITLE": hd["title"],
 
         "PILL": hd["pill"],
+        "HERO_TAG": HERO_TAG,
         "STATS": stats,
         "BODY": body,
         "FOOT_L1": ft["l1"],
