@@ -172,6 +172,19 @@ h1{font-size:52px;line-height:1.18;color:var(--text-1);margin-top:var(--sp-2);le
 .gi.on .gd{color:var(--text-2)}
 .gi .go{font-size:12px;letter-spacing:.10em;color:#7C8CA8;margin-top:1px}
 .gi.on .go{color:rgba(201,162,39,.88)}
+
+/* ---------- 四列方形指令卡 ---------- */
+.tiles{display:flex;gap:14px;margin:18px var(--pad-x) 0}
+.tile{width:232px;height:232px;flex:0 0 232px;border-radius:14px;
+  display:flex;flex-direction:column;justify-content:space-between;
+  padding:20px 18px 18px;
+  border:1px solid rgba(201,162,39,.42);
+  background:linear-gradient(180deg,rgba(32,50,82,.92),rgba(21,34,58,.92));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08), inset 0 -1px 0 rgba(0,0,0,.45),
+             0 3px 12px rgba(0,0,0,.32)}
+.tile .tk{font-size:19px;line-height:1.42;color:var(--gold-hi);letter-spacing:.02em;
+  word-break:break-all}
+.tile .td{font-size:13px;line-height:1.6;color:#9EACC2;letter-spacing:.01em}
 </style></head><body>
 <div class="card"><div class="inner">
 <div class="top-gloss"></div>
