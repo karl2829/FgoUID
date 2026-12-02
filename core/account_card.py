@@ -1679,6 +1679,10 @@ async def get_card_png(model: dict, quality: str = "std") -> bytes | None:
     if model.get("push"):
         mapping[model["push"]["face"]] = model["push"]["face_url"]
     images = await asyncio.to_thread(card_fetch.remote_images, mapping, 4)
+    # 「未定位」占位用的官方「?」职阶图标是本地素材，要显式喂给渲染器
+    local_q = PKG / "assets" / "cls_beast.png"
+    if local_q.is_file():
+        images["../assets/cls_beast.png"] = local_q.read_bytes()
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
                                   extra_images=images, bleed=28, margin=8)
     try:
