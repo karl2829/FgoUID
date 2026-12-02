@@ -69,5 +69,5 @@ def test_fun_has_yearend_with_badge():
 
 def test_footer_lists_five_sources():
     ft = help_card.help_model()["footer"]
-    for src in ("fgo-wiki", "API", "Mooncell", "游戏登录快照", "游戏官网"):
+    for src in ("fgo-wiki", "API", "Mooncell", "Chaldea", "游戏登录快照", "游戏官网"):
         assert src in ft["l1"]
