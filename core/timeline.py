@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import time
 
-MONTHS = 12          # 只展示最近一年
+# 展示最近 13 个月：国服新年从者 12-31 开池，把上一年 12 月带上才能和
+# 「抽卡记录」的年度口径对上（2025-12 ~ 2026-12）
+MONTHS = 13
 NON_GACHA_FIVE = 4   # 非抽卡获得的五星（自选/赠送/兑换），和抽卡记录同口径
 
 
