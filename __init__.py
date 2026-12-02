@@ -1917,9 +1917,9 @@ SESSION_TTL = 3300             # 会话可用 55 分钟
 
 
 def _sess_file(qq: str):
-    from pathlib import Path
+    from .core import store
 
-    d = Path(__file__).resolve().parent / "data" / "FGOUID" / "sessions"
+    d = store.data_dir() / "sessions"
     d.mkdir(parents=True, exist_ok=True)
     return d / f"{qq}.json"
 
