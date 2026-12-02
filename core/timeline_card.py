@@ -20,18 +20,19 @@ BAR_H = 320
 
 
 def _bars(model: dict) -> tuple[str, str]:
+    """柱高 = 当月抽数，柱顶标抽数，上方粉色小字是当月五星数。"""
     esc = _html.escape
     rows = model["rows"]
-    max_f = model["max_five"]
+    max_d = max([r["draws"] for r in rows] + [1])
     bars, axis = [], []
     for r in rows:
-        h = max(2, round(BAR_H * r["five"] / max_f)) if r["five"] else 2
-        label = str(r["five"]) if r["five"] else ""
-        bars.append(f'<div class="col">'
-                    f'<div class="n">{label}</div>'
+        h = max(3, round(BAR_H * r["draws"] / max_d)) if r["draws"] else 3
+        fs = f'<div class="fs">★{r["five"]}</div>' if r["five"] else '<div class="fs dim">·</div>'
+        num = f'<div class="n">{r["draws"]:,}</div>' if r["draws"] else '<div class="n dim">—</div>'
+        bars.append(f'<div class="col">{fs}{num}'
                     f'<div class="bar" style="height:{h}px"></div></div>')
-        mo = r["month"][2:]                     # 25-06 这种短标签
-        hot = " hot" if r["five"] else ""
+        mo = r["month"][2:]
+        hot = " hot" if r["draws"] else ""
         axis.append(f'<div class="m{hot}">{esc(mo)}</div>')
     return "".join(bars), "".join(axis)
 
@@ -48,6 +49,30 @@ def _kpi(model: dict) -> str:
     return "".join(f'<div class="b"><div class="k">{k}</div><div class="v">{v}</div>'
                    f'<div class="d">{d}</div></div>'
                    for k, v, d in items)
+
+
+def _analysis(model: dict) -> str:
+    """底部数据分析：最活跃月份 / 月均 / 五星最多 / 时段偏好 / 平均出货 / 活跃月数。"""
+    items = []
+    if model.get("best_draw_month"):
+        items.append(("最活跃的月份", f'{model["best_draw_month"]}',
+                      f'{model["best_draws"]:,} 抽'))
+    if model.get("avg_monthly"):
+        items.append(("月均花费", f'{model["avg_monthly"]:,} 抽',
+                      f'按有抽卡的 {model.get("draw_months", 0)} 个月计算'))
+    if model.get("five_month_n"):
+        items.append(("五星最多的月份", f'{model["five_month"]}',
+                      f'{model["five_month_n"]} 个五星'))
+    if model.get("hour_pref"):
+        items.append(("最常抽卡的时段", f'{model["hour_pref"]}',
+                      f'占全部抽卡记录的 {model["hour_pct"]}%'))
+    if model.get("avg_per_five"):
+        items.append(("平均出货", f'{model["avg_per_five"]:.1f} 抽/五星', "近一年内"))
+    if model.get("active_months"):
+        items.append(("有五星的月份", f'{model["active_months"]} / 12 个月', "其余月份没出五星"))
+    return "".join(
+        f'<div class="an"><div class="k">{k}</div><div class="v">{v}</div>'
+        f'<div class="d">{d}</div></div>' for k, v, d in items)
 
 
 def _rows(model: dict) -> str:
@@ -73,7 +98,7 @@ def timeline_html(model: dict) -> str:
         "KPI": _kpi(model),
         "BARS": bars,
         "AXIS": axis,
-        "ROWS": _rows(model),
+        "ANALYSIS": _analysis(model),
     }.items():
         html = html.replace("{{%s}}" % key, val)
     left = [m for m in html.split("{{") if "}}" in m and m.split("}}")[0].isupper()]

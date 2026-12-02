@@ -37,6 +37,34 @@ def _recent_months(n: int = MONTHS) -> list[str]:
     return list(reversed(out))
 
 
+# 时段划分：凌晨 / 上午 / 下午 / 晚上
+SLOTS = ((0, 6, "凌晨"), (6, 12, "上午"), (12, 18, "下午"), (18, 24, "晚上"))
+
+
+def _hour_pref(meta: dict | None) -> tuple[str, int]:
+    """从逐抽记录的时间戳统计最爱抽卡的时段（占比最高的一段）。"""
+    buckets = {name: 0 for _lo, _hi, name in SLOTS}
+    total = 0
+    for rows in ((meta or {}).get("sync") or {}).get("hist", {}).values():
+        for r in rows or []:
+            try:
+                ts = int(r[2]) if not isinstance(r, dict) else int(r.get("createdAt") or 0)
+            except (IndexError, TypeError, ValueError):
+                continue
+            if not ts:
+                continue
+            hour = time.localtime(ts).tm_hour
+            for lo, hi, name in SLOTS:
+                if lo <= hour < hi:
+                    buckets[name] += 1
+                    total += 1
+                    break
+    if not total:
+        return "", 0
+    name = max(buckets, key=lambda k: buckets[k])
+    return name, round(buckets[name] / total * 100)
+
+
 def _rate(model: dict) -> float:
     """累计出货率：和「抽卡记录」卡完全同口径。
 
@@ -89,6 +117,11 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
         return {}
 
     draws_total = sum(r["draws"] for r in rows)
+    # ── 数据分析：最活跃月份 / 月均 / 五星最多月份 / 抽卡时段偏好 ──
+    draw_rows = [r for r in rows if r["draws"]]
+    best_draw = max(draw_rows, key=lambda r: r["draws"]) if draw_rows else {"month": "", "draws": 0}
+    five_month = max(rows, key=lambda r: r["five"]) if rows else {"month": "", "five": 0}
+    hour_pref, hour_pct = _hour_pref(meta)
     bag_total = sum(r["bag"] for r in rows)
     top = max(rows, key=lambda r: r["five"]) if rows else {"month": "", "five": 0}
     return {
@@ -102,6 +135,15 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
             "rate": (five_total / draws_total * 100) if draws_total else 0.0,
         },
         "max_five": max([r["five"] for r in rows] + [1]),
+        "best_draw_month": best_draw["month"],
+        "best_draws": best_draw["draws"],
+        "draw_months": len(draw_rows),
+        "avg_monthly": round(draws_total / len(draw_rows)) if draw_rows else 0,
+        "five_month": five_month["month"],
+        "five_month_n": five_month["five"],
+        "hour_pref": hour_pref,
+        "hour_pct": hour_pct,
+        "avg_per_five": round(draws_total / five_total, 1) if five_total else 0.0,
         "best_month": top["month"],
         "best_five": top["five"],
         "active_months": len([r for r in rows if r["five"]]),
