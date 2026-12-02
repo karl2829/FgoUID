@@ -34,11 +34,13 @@ SECTION_WIKI = {
     "title": "WIKI 查询",
     "en": "W I K I",
     "color": "#E3C36B",
+    "kind": "grid",
+    "cols": 2,
     "items": [
-        {"k": "fgo&lt;名称&gt;", "d": "从者／礼装／御主衣服／别名，一个入口全查"},
-        {"k": "fgo别名 &lt;名称&gt;", "d": "反查叫法；加「添加／删除」改自定义别名"},
-        {"k": "fgo羁绊加成", "d": "羁绊加成礼装 ↔ 达标从者速查"},
-        {"k": "fgo卡池 ／ 活动", "d": "近期卡池一览、活动日历"},
+        {"k": "fgo&lt;名称&gt;", "d": "从者／礼装／御主衣服／别名，一个入口全查", "on": True},
+        {"k": "fgo别名 &lt;名称&gt;", "d": "反查叫法；加「添加／删除」改自定义别名", "on": True},
+        {"k": "fgo羁绊加成 &lt;名称&gt;", "d": "羁绊加成礼装 ↔ 达标从者速查", "on": True},
+        {"k": "fgo卡池 ／ fgo活动", "d": "近期卡池一览、活动日历（含日服前瞻）", "on": True},
     ],
 }
 
@@ -46,52 +48,61 @@ SECTION_TEAMS = {
     "title": "Chaldea 阵容",
     "en": "C H A L D E A",
     "color": "#7FB8E8",
+    "kind": "grid",
+    "cols": 2,
     "items": [
-        {"k": "fgo阵容", "d": "当前活动最高难度周回阵容"},
-        {"k": "fgo阵容 &lt;关卡&gt;", "d": "指定活动／关卡名"},
-        {"k": "fgo阵容 下个", "d": "看下个活动的备战目标"},
-        {"k": "fgo阵容 下一页", "d": "翻页（30 分钟内有效）"},
+        {"k": "fgo阵容", "d": "当前活动最高难度周回阵容推荐", "on": True},
+        {"k": "fgo阵容 &lt;活动／关卡&gt;", "d": "指定活动／关卡名；加「下个」看备战目标", "on": True},
+        {"k": "fgo阵容 下一页", "d": "翻页看更多队伍（30 分钟内有效）", "on": True},
     ],
 }
 
 SECTION_ACCOUNT = {
-    "title": "账号数据",
+    "title": "个人数据",
     "en": "A C C O U N T",
     "color": "#E3C36B",
+    "kind": "grid",
+    "cols": 2,
     "items": [
-        {"k": "fgo导入", "d": "上传抓包建档，不扫码不掉线"},
-        {"k": "fgo登录", "d": "扫码绑定（可能顶号／掉线）"},
-        {"k": "fgo刷新", "d": "免扫码增量更新"},
-        {"k": "fgo档案", "d": "资源／图鉴／冠位助战／通关 TOP5"},
+        {"k": "fgo导入", "d": "上传抓包建档　<b>推荐</b>，不扫码、不掉线", "on": True},
+        {"k": "fgo登录", "d": "扫码绑定　<b>不建议</b>：可能顶号／掉线", "on": True},
+        {"k": "fgo刷新", "d": "免扫码增量更新", "on": True},
+        {"k": "fgo档案", "d": "资源／图鉴／冠位助战／通关 TOP5", "on": True},
+        {"k": "fgo抽卡记录", "d": "当年五星、卡池归属、出货率、最近出金", "on": True},
+        {"k": "fgo全部抽卡记录", "d": "全部五星时间线 + 历史卡池 TOP10", "on": True},
+        {"k": "fgo抽卡时间轴", "d": "近 12 月五星／抽数双柱 + 数据分析", "on": True},
+        {"k": "fgo图鉴", "d": "按实装倒序；加「四星」「五星 弓」筛选", "on": True},
+        {"k": "fgo周常 ／ fgo硬币", "d": "御主任务／圣晶片、从者币排行", "on": True},
+        {"k": "fgo登出", "d": "解绑并删除本地数据", "on": True},
     ],
 }
 
-SECTION_SUMMON = {
-    "title": "抽卡分析",
-    "en": "S U M M O N",
-    "color": "#E3C36B",
-    "items": [
-        {"k": "fgo抽卡记录", "d": "当年五星、卡池归属、出货率"},
-        {"k": "fgo全部抽卡记录", "d": "全部五星时间线 + 卡池 TOP10"},
-        {"k": "fgo抽卡时间轴", "d": "近 12 月五星／抽数双柱"},
-        {"k": "fgo图鉴", "d": "按实装倒序；可加「四星」「五星 弓」"},
-    ],
-}
-
-SECTION_OTHER = {
-    "title": "其它",
-    "en": "M O R E",
+SECTION_FUN = {
+    "title": "趣味",
+    "en": "F U N",
     "color": "#7FB8E8",
+    "kind": "grid",
+    "cols": 2,
     "items": [
-        {"k": "fgo周常 ／ 硬币", "d": "御主任务／圣晶片、从者币排行"},
-        {"k": "fgo今日老婆 ／ 老公", "d": "每天一位，最近 3 天不重复"},
-        {"k": "fgo设置 &lt;项&gt; &lt;值&gt;", "d": "出图／语言／画质／技能／限频／公告／抽卡记录"},
-        {"k": "fgo问题 &lt;描述&gt;", "d": "反馈问题；管理员加「列表」"},
+        {"k": "fgo今日老婆 ／ 今日老公", "d": "每天一位，最近 3 天不重复", "on": True},
     ],
 }
 
-REGIONS = ("CN", "JP")
-
+SECTION_SETTINGS = {
+    "title": "设置",
+    "en": "S E T T I N G S",
+    "color": "#E3C36B",
+    "kind": "grid",
+    "cols": 2,
+    "items": [
+        {"k": "fgo设置", "d": "出图／语言／画质／技能／限频／公告／抽卡记录", "on": True},
+        {"k": "fgo设置 &lt;项&gt; &lt;值&gt;", "d": "例：fgo设置 画质 高清 ／ fgo设置 出图 关", "on": True},
+        {"k": "fgo下载资源", "d": "后台预热立绘／图标", "on": True},
+        {"k": "fgo问题 &lt;描述&gt;", "d": "反馈问题；管理员加「列表」看全部", "on": True},
+        {"k": "fgo拉黑 &lt;QQ&gt;", "d": "管理员：拉黑／解除／列表", "on": True},
+        {"k": "fgo诊断", "d": "数据／素材／渲染／账号状态自检", "on": True},
+    ],
+}
 
 FOOTER = {
     "l1": "数据来源　fgo-wiki · Atlas Academy API",
@@ -99,6 +110,9 @@ FOOTER = {
     "r1": "DESIGN BY MILA",
     "r2": "DARK-CHALDEA FRAME ／ HELP v1",
 }
+
+
+REGIONS = ("CN", "JP")
 
 
 def _counts_by_region() -> dict:
@@ -150,8 +164,8 @@ def help_model() -> dict:
             SECTION_WIKI,
             SECTION_TEAMS,
             SECTION_ACCOUNT,
-            SECTION_SUMMON,
-            SECTION_OTHER,
+            SECTION_FUN,
+            SECTION_SETTINGS,
         ],
         "footer": FOOTER,
     }
@@ -166,16 +180,6 @@ def _sec_head(title: str, en: str, status: str = "", color: str = "") -> str:
         f'<div class="sec-h"{style}><div class="bar"></div>'
         f'<div class="t">{title}</div>{tag}<div class="line"></div><div class="n">{en}</div></div>'
     )
-
-
-def _tiles_html(items: list[dict]) -> str:
-    """四列方形指令卡，一排刚好 4 个。"""
-    cells = "".join(
-        f'<div class="tile"><div class="tk">{it["k"]}</div>'
-        f'<div class="td">{it["d"]}</div></div>'
-        for it in items
-    )
-    return f'<div class="tiles">{cells}</div>'
 
 
 def _grid_html(items: list[dict], cols: int = 3) -> str:
@@ -193,9 +197,6 @@ def _grid_html(items: list[dict], cols: int = 3) -> str:
 
 
 def _section_html(sec: dict) -> str:
-    if "items" in sec:
-        return (_sec_head(sec["title"], sec["en"], sec.get("status", ""), sec.get("color", ""))
-                + _tiles_html(sec["items"]))
     kind = sec["kind"]
     head = _sec_head(sec["title"], sec["en"], sec.get("status", ""), sec.get("color", ""))
     if kind == "grid":
