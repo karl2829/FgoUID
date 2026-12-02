@@ -79,12 +79,18 @@ def _analysis(model: dict) -> str:
                       f'占全部抽卡记录的 {model["hour_pct"]}%'))
     if model.get("avg_per_five"):
         items.append(("平均出货", f'{model["avg_per_five"]:.1f} 抽/五星', "近一年内"))
-    if model.get("active_months"):
-        n = len(model.get("rows") or []) or 12
-        items.append(("有五星的月份", f'{model["active_months"]} / {n} 个月', "其余月份没出五星"))
-    return "".join(
-        f'<div class="an"><div class="k">{k}</div><div class="v">{v}</div>'
-        f'<div class="d">{d}</div></div>' for k, v, d in items)
+    if model.get("tier"):
+        items.append(("出货率评价", model["tier"], model.get("tier_desc", ""),
+                      model.get("tier_color", "")))
+    out = []
+    for it in items:
+        k, v, d = it[0], it[1], it[2]
+        color = it[3] if len(it) > 3 else ""
+        style = f' style="color:{color}"' if color else ""
+        out.append(f'<div class="an"><div class="k">{k}</div>'
+                   f'<div class="v"{style}>{v}</div>'
+                   f'<div class="d">{d}</div></div>')
+    return "".join(out)
 
 
 def _rows(model: dict) -> str:
