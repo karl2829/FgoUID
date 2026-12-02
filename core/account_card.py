@@ -758,6 +758,29 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         "draws": draws_n,
     }
 
+    # 有抽数、但五星定位不到的福袋（福袋必出一只，可数据里没痕迹）→ 挂「未知」占位
+    try:
+        matched = {int(e.get("gid") or 0) for e in year_pools if e.get("kind") == "福袋"}
+        for gid, g in gtype.items():
+            if str(g.get("gacha_type") or "") != "chargeStone":
+                continue
+            n = int(gacha_num.get(gid, 0) or 0)
+            st = int(g.get("started_at") or 0)
+            if n <= 0 or gid in matched or not st or not (year_start <= st < year_end):
+                continue
+            year_pools.append({
+                "gid": gid, "kind": "福袋", "draws": n, "ts": st,
+                "name": (g.get("name") or "").replace("\n", " ").strip(),
+                "cards": [{"svt_id": 0, "name": "未定位", "cno": 0, "ts": st,
+                           "got": datetime.fromtimestamp(st).strftime("%m-%d"),
+                           "pool_id": gid, "src": "bag", "count": 1,
+                           "owned": True, "unknown": True}],
+                "unknown": True,
+            })
+        year_pools.sort(key=lambda e: -int(e.get("ts") or 0))
+    except Exception:
+        pass
+
     recent = yg or grid
 
     # ===== 御主档案卡用的数据 =====
@@ -1491,6 +1514,8 @@ def card_html(model: dict) -> str:
                 f'<span class="got">{label}</span></div>')
 
     def _ycell(g: dict) -> str:
+        if g.get("unknown"):
+            return '<div class="ycell unk"><span>?</span></div>'
         gone = '<span class="gone">已变还</span>' if not g.get("owned", True) else ""
         cnt = f'<span class="cnt">×{g["count"]}</span>'          # 每只都标数量，×1 也显示
         return (f'<div class="ycell"><img src="../assets/{g["face"]}">'
