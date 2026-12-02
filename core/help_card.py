@@ -262,90 +262,120 @@ def help_html(model: dict) -> str:
 
 # ---------------------------------------------------------------- 顶部插画
 
-HERO_URL = ("https://cdn.jsdelivr.net/gh/karl2829/fgo-images@main/fgo/gacha/"
-            "20270722_Fate_GrandOrderFes.2026%E8%BF%A6%E5%8B%92.png")   # 官方 Fes 宽幅横幅
 HERO_NAME = "help_hero.png"
 
 
 HERO_W, HERO_H = 1080, 400        # 满宽横幅
-HERO_TAG = hashlib.sha1(HERO_URL.encode()).hexdigest()[:8]
+HERO_TAG = "d1"          # 改横幅设计时改这个版本号，渲染缓存会自动失效
 HERO_CACHE = f"help_banner_{HERO_TAG}.png"
-HERO_ART = f"help_hero_{HERO_TAG}.png"
 
 
-def _art_bytes() -> bytes | None:
-    """原始立绘（512×724），只在第一次下载。"""
-    path = cache_dir() / HERO_ART
-    if path.is_file():
-        return path.read_bytes()
-    try:
-        import urllib.request
+def _design_banner() -> bytes:
+    """程序化生成横幅：深蓝底 + 金色星轨 + 光晕，无版权素材。
 
-        req = urllib.request.Request(HERO_URL, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=20) as r:
-            data = r.read()
-        if data:
-            path.write_bytes(data)
-            return data
-    except Exception:
-        return None
-    return None
+    想换成真人设图时，把图片放到 ``assets/help_banner.png``（1080×400 左右），
+    hero_bytes() 会优先用它，不再走这里。
+    """
+    import io
+    import math
+    import random
+
+    from PIL import Image, ImageDraw, ImageFilter
+
+    W, H = HERO_W, HERO_H
+    img = Image.new("RGB", (W, H), (10, 16, 28))
+    d = ImageDraw.Draw(img, "RGBA")
+
+    # 1) 竖向渐变底
+    top, bot = (27, 42, 68), (10, 17, 29)
+    for y in range(H):
+        t = y / (H - 1)
+        d.line([(0, y), (W, y)],
+               fill=tuple(int(top[i] + (bot[i] - top[i]) * t) for i in range(3)))
+
+    # 2) 左下金色光晕
+    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    for r, a in ((380, 26), (300, 30), (220, 34), (150, 40)):
+        gd.ellipse([140 - r, H - 40 - r, 140 + r, H - 40 + r],
+                   fill=(227, 195, 107, a))
+    glow = glow.filter(ImageFilter.GaussianBlur(60))
+    img = Image.alpha_composite(img.convert("RGBA"), glow).convert("RGB")
+    d = ImageDraw.Draw(img, "RGBA")
+
+    # 3) 右侧魔法阵：同心圆 + 刻度
+    cx, cy = int(W * 0.80), int(H * 0.46)
+    for rad, a in ((196, 42), (168, 30), (120, 24), (74, 18)):
+        d.ellipse([cx - rad, cy - rad, cx + rad, cy + rad],
+                  outline=(201, 162, 39, a), width=2)
+    for i in range(24):
+        ang = i * math.pi / 12
+        r1, r2 = 120, 168
+        d.line([(cx + r1 * math.cos(ang), cy + r1 * math.sin(ang)),
+                (cx + r2 * math.cos(ang), cy + r2 * math.sin(ang))],
+               fill=(201, 162, 39, 26), width=1)
+
+    # 4) 星点 + 四芒星
+    rnd = random.Random(20261202)
+    for _ in range(110):
+        x, y = rnd.randrange(W), rnd.randrange(int(H * 0.92))
+        a = rnd.randint(30, 120)
+        r = 1 if rnd.random() < 0.8 else 2
+        d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 245, 214, a))
+    for _ in range(7):
+        x, y = rnd.randrange(40, W - 40), rnd.randrange(20, int(H * 0.7))
+        ln = rnd.choice((7, 9, 12))
+        d.line([(x - ln, y), (x + ln, y)], fill=(255, 240, 200, 150), width=1)
+        d.line([(x, y - ln), (x, y + ln)], fill=(255, 240, 200, 150), width=1)
+
+    # 5) 斜向光带
+    beam = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    bd = ImageDraw.Draw(beam)
+    bd.polygon([(W * 0.42, H), (W * 0.62, H), (W * 0.95, 0), (W * 0.78, 0)],
+               fill=(227, 195, 107, 16))
+    img = Image.alpha_composite(img.convert("RGBA"),
+                                beam.filter(ImageFilter.GaussianBlur(26))).convert("RGB")
+    d = ImageDraw.Draw(img, "RGBA")
+
+    # 6) 左侧压暗，保证标题可读；底部压暗，和卡片主体自然衔接
+    shade = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    sp = shade.load()
+    for y in range(H):
+        ty = max(0.0, (y - H * 0.55) / (H * 0.45)) if y > H * 0.55 else 0.0
+        for x in range(W):
+            lx = max(0.0, 1.0 - x / (W * 0.66))
+            sp[x, y] = (4, 8, 16, int(190 * lx * lx + 150 * ty))
+    out = Image.alpha_composite(img.convert("RGBA"), shade)
+
+    # 7) 顶部圆角
+    r = 21
+    corner = Image.new("L", (W, H), 255)
+    cpx = corner.load()
+    for y in range(r):
+        for x in range(W):
+            dx = r - x if x < r else (x - (W - 1 - r) if x > W - 1 - r else None)
+            if dx is None:
+                continue
+            dy = r - y
+            if dx * dx + dy * dy > r * r:
+                cpx[x, y] = 0
+    out.putalpha(Image.composite(out.getchannel("A"), Image.new("L", (W, H), 0), corner))
+    buf = io.BytesIO()
+    out.save(buf, format="PNG")
+    return buf.getvalue()
 
 
 def hero_bytes() -> bytes | None:
-    """满宽横幅：官方 800×300 宣传图铺满 1080×400（比例几乎一致，几乎不裁），整体压暗。"""
+    """横幅：优先用本地 assets/help_banner.png，其次程序化生成，最后才用网络图。"""
     cached = cache_dir() / HERO_CACHE
     if cached.is_file():
         return cached.read_bytes()
-    art = _art_bytes()
-    if not art:
-        return None
     try:
-        import io
-
-        from PIL import Image, ImageEnhance, ImageFilter
-
-        W, H = HERO_W, HERO_H
-        src = Image.open(io.BytesIO(art)).convert("RGB")
-
-        # 1) 1:1 覆盖铺满（800×300 → 1080×405，再裁掉 5px）
-        scale = max(W / src.width, H / src.height)
-        bg = src.resize((max(int(src.width * scale), W), max(int(src.height * scale), H)),
-                        Image.LANCZOS)
-        left = (bg.width - W) // 2
-        top = (bg.height - H) // 2
-        base = bg.crop((left, top, left + W, top + H)).convert("RGBA")
-
-        # 2) 轻微虚化 + 压暗：宣传图自带的文字弱化掉，只留人物与氛围
-        base = base.convert("RGB").filter(ImageFilter.GaussianBlur(2.5))
-        base = ImageEnhance.Brightness(base).enhance(0.46).convert("RGBA")
-        shade = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        sp = shade.load()
-        for y in range(H):
-            ty = max(0.0, (y - H * 0.58) / (H * 0.42)) if y > H * 0.58 else 0.0
-            for x in range(W):
-                lx = max(0.0, 1.0 - x / (W * 0.62))
-                a = int(200 * lx + 110 * ty * 0.9)
-                sp[x, y] = (4, 8, 16, min(a, 210))
-        base.alpha_composite(shade)
-
-        # 3) 顶部圆角
-        r = 21
-        corner = Image.new("L", (W, H), 255)
-        cpx = corner.load()
-        for y in range(r):
-            for x in range(W):
-                dx = r - x if x < r else (x - (W - 1 - r) if x > W - 1 - r else None)
-                if dx is None:
-                    continue
-                dy = r - y
-                if dx * dx + dy * dy > r * r:
-                    cpx[x, y] = 0
-        base.putalpha(Image.composite(base.getchannel("A"), Image.new("L", (W, H), 0), corner))
-
-        buf = io.BytesIO()
-        base.save(buf, format="PNG")
-        data = buf.getvalue()
+        local = PKG / "assets" / "help_banner.png"
+        if local.is_file():
+            cached.write_bytes(local.read_bytes())
+            return local.read_bytes()
+        data = _design_banner()
         cached.write_bytes(data)
         return data
     except Exception:
