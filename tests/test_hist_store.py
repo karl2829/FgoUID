@@ -67,3 +67,12 @@ def test_tidy_returns_range_metadata():
     out, info = tidy({"7": _rows(now - 3 * 86400, now - 86400)}, keep_days=730)
     assert info["pools"] == 1 and info["rows"] == 2
     assert info["start"] < info["end"] <= now
+
+
+def test_merge_accepts_raw_dict_rows():
+    """同步时传入的是接口原始字典，落盘是压缩列表，两种都要能算时间。"""
+    now = int(time.time())
+    fresh = {"9": [{"giftType": 1, "objectId": 100, "createdAt": now - 3600}]}
+    merged, info = merge_hist({}, fresh)
+    assert info["rows"] == 1
+    assert info["start"] == now - 3600

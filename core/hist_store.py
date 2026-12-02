@@ -26,9 +26,8 @@ def _rows_range(hist: dict) -> tuple[int, int, int]:
     rows = 0
     for lst in (hist or {}).values():
         for r in lst or []:
-            try:
-                t = int(r[2])
-            except (IndexError, TypeError, ValueError):
+            t = _row_ts(r)
+            if not t:
                 continue
             ts.append(t)
             rows += 1
@@ -100,6 +99,12 @@ def tidy(hist: dict, keep_days: int = KEEP_DAYS, max_rows: int = MAX_ROWS) -> tu
 
 
 def _row_ts(row) -> int:
+    """兼容两种格式：字典（接口原始返回）和 [giftType, objectId, createdAt]（落盘压缩）。"""
+    if isinstance(row, dict):
+        try:
+            return int(row.get("createdAt") or 0)
+        except (TypeError, ValueError):
+            return 0
     try:
         return int(row[2])
     except (IndexError, TypeError, ValueError):

@@ -2044,7 +2044,7 @@ async def fgo_login_confirm(bot: Bot, ev: Event):
         finally:
             lock.release()
     except Exception as e:
-        logger.warning(f"[FGOUID] 登录流程失败：{e}")
+        logger.exception(f"[FGOUID] 登录流程失败：{e}")
         if "SessionExpired" in type(e).__name__ or "resCode 88" in str(e):
             _drop_session(qq)
             await bot.send("游戏会话没建立成功（可能被其它端顶掉），请重新 fgo登录。")
