@@ -57,7 +57,7 @@ def test_update_meta_keeps_model(tmp_path, monkeypatch):
 
     from core import userprofile
 
-    monkeypatch.setattr(userprofile, "DIR", tmp_path)
+    monkeypatch.setattr(userprofile, "_dir", lambda: tmp_path)
     userprofile.save("1", {"name": "测试", "lv": 150}, {"pools": 3})
     assert userprofile.update_meta("1", {"pools": 9}) is True
     model = userprofile.load("1")
