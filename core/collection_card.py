@@ -55,7 +55,7 @@ def collect(user_id: str | None, mode: str = "5", cls: str = "") -> dict:
     rarities = {"5": [5], "4": [4]}.get(mode) or [5]
     con = _db._conn()
     try:
-        sql = ("SELECT id, name, name_jp, rarity, servant_class FROM servants"
+        sql = ("SELECT id, name, name_jp, rarity, servant_class, gacha FROM servants"
                f" WHERE region='CN' AND rarity IN ({','.join('?' * len(rarities))})"
                "   AND gacha != 'enemyCollectionDetail'")
         args: list = list(rarities)
@@ -87,12 +87,18 @@ def collect(user_id: str | None, mode: str = "5", cls: str = "") -> dict:
         pass
 
     items = []
-    for sid, name, name_jp, rarity, scls in rows:
+    for sid, name, name_jp, rarity, scls, gacha in rows:
         sid = int(sid)
         n = owned.get(sid, 0)
+        unobtainable = str(gacha or "") == "不可获得"
+        # 玛修是主线赠送，人人都有；也不显示持有数量
+        special = "玛修" in str(name or "") or sid == 800100
+        if special:
+            n = max(n, 1)
         items.append({
             "sid": sid, "name": name or "", "cno": cno.get(sid, 0),
             "rarity": int(rarity or 0), "cls": scls or "", "owned": n,
+            "unobtainable": unobtainable, "special": special,
             "face": f"fig_{sid}.png", "face_url": FACE.format(sid),
         })
     items.sort(key=lambda x: -x["cno"])
@@ -110,17 +116,30 @@ def collect(user_id: str | None, mode: str = "5", cls: str = "") -> dict:
 
 
 def _grid(items: list[dict]) -> str:
-    esc = _html.escape
     out = []
     for it in items:
         got = it["owned"] > 0
-        badge = (f'<span class="cnt">×{it["owned"]}</span>' if got else
-                 '<span class="cnt zero">×0</span>')
-        cls = "cell" if got else "cell off"
+        un = it.get("unobtainable")
+        special = it.get("special")
+        if special:
+            badge = ""                                  # 玛修：不显示数量
+        elif un:
+            badge = '<span class="cnt na">—</span>'
+        else:
+            badge = (f'<span class="cnt">×{it["owned"]}</span>' if got else
+                     '<span class="cnt zero">×0</span>')
+        # 不可获得 / 玛修都保持亮；只有「能获得但没拿到」的才压暗
+        dim = (not got) and not un and not special
+        cls = "cell off" if dim else "cell"
+        if un:
+            label, st_cls = "不可获得", "x"
+        elif got or special:
+            label, st_cls = "已获得", "y"
+        else:
+            label, st_cls = "未获得", "n"
         out.append(
             f'<div class="{cls}"><img src="../assets/{it["face"]}">{badge}'
-            f'<div class="st {"y" if got else "n"}">{"已获得" if got else "未获得"}</div>'
-            f'</div>')
+            f'<div class="st {st_cls}">{label}</div></div>')
     return "".join(out)
 
 
