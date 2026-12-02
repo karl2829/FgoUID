@@ -160,6 +160,10 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
     best_draw = max(draw_rows, key=lambda r: r["draws"]) if draw_rows else {"month": "", "draws": 0}
     five_month = max(rows, key=lambda r: r["five"]) if rows else {"month": "", "five": 0}
     hour_pref, hour_pct = _hour_pref(meta)
+    from .rating import rating as _rating_of
+
+    win_rate = _window_rate(model, rows, five_total, draws_total)
+    tier, tier_desc, tier_color = _rating_of(win_rate)
     # 福袋按「开池时间」归年：有些福袋是跟着主线进度慢慢放出来的，
     # ended_at 是 2038 这种占位值，不能用；按官方开池日期算，
     # 等价于按「已经打完主线的玩家」的进度。
@@ -189,6 +193,9 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
         "avg_monthly": round(draws_total / len(draw_rows)) if draw_rows else 0,
         "five_month": five_month["month"],
         "five_month_n": five_month["five"],
+        "tier": tier,
+        "tier_desc": tier_desc,
+        "tier_color": tier_color,
         "hour_pref": hour_pref,
         "hour_pct": hour_pct,
         "avg_per_five": round(draws_total / five_total, 1) if five_total else 0.0,
