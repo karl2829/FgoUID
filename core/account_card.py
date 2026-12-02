@@ -1565,8 +1565,6 @@ def card_html(model: dict) -> str:
             f'<span class="sep"></span>{_b("self", st.get("self", 0))}'
             f'<span class="sep"></span><span class="rate">UP 命中率 '
             f'{st.get("rate", 0):.1f}%</span>'
-            + (f'<span class="sep"></span><span class="unk">未定位 '
-               f'{st["bag_unknown"]} 只</span>' if st.get("bag_unknown") else "")
             + (f'<span class="sep"></span><span class="lf">最近出金 '
                f'{model["last_five"]["days"]} 天前'
                + (f' · 之后约 {model["last_five"]["after"]} 抽'
