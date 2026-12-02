@@ -667,10 +667,6 @@ async def fgo_teams(bot: Bot, ev: Event):
     if arg in ("最高难度", "最高", "顶配", "90++", "90+", "90+++", "90"):
         return await _teams_query(bot, ev, None)
 
-    # ④b 下个活动前瞻（日服进度，国服还没开）
-    if arg in ("下个", "下个活动", "下期", "前瞻", "未来", "下个卡池"):
-        return await _teams_query(bot, ev, None, next_event=True)
-
     # ⑤ 先拆「关卡 + 从者」两段式（术冠 伊什塔尔）
     qpart, paired = _split_quest_servant(arg)
     if paired:

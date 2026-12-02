@@ -69,5 +69,13 @@ def test_fun_has_yearend_with_badge():
 
 def test_footer_lists_five_sources():
     ft = help_card.help_model()["footer"]
-    for src in ("fgo-wiki", "API", "Mooncell", "Chaldea", "游戏登录快照", "游戏官网"):
+    for src in ("fgo-wiki", "Atlas Academy API", "Mooncell", "Chaldea",
+                "游戏登录快照", "游戏官网"):
         assert src in ft["l1"]
+
+
+def test_grid_cells_keep_column_width():
+    """不满一行的最后几项保持 1/N 宽，不撑满整行。"""
+    html = help_card.help_html(help_card.help_model())
+    assert "width:320px" in html          # 三列
+    assert "width:486px" in html or "width:485px" in html   # 两列
