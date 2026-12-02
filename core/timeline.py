@@ -170,9 +170,9 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
     # 只统计「能确认出五星」的福袋：拿不到五星的福袋（记录已过期、且图鉴没痕迹）
     # 不参与展示，避免次数和五星数对不上
     bag_five = int((model.get("year_stat") or {}).get("bag") or 0)
-    bag_times = sum(1 for e in (model.get("year_pools") or [])
-                    if e.get("kind") == "福袋" and any(
-                        c.get("src") == "bag" for c in (e.get("cards") or [])))
+    bag_times = int((model.get("year_stat") or {}).get("bag_times")
+                    or sum(1 for e in (model.get("year_pools") or [])
+                           if e.get("kind") == "福袋"))
     bag_total = sum(r["bag"] for r in rows)
     top = max(rows, key=lambda r: r["five"]) if rows else {"month": "", "five": 0}
     return {

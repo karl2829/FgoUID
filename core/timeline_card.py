@@ -55,7 +55,7 @@ def _kpi(model: dict) -> str:
         ("总 抽 数", f'{w["draws"]:,}<s>抽</s>', "按卡池开卡时间归入近一年"),
         ("出 货 率", f'{w["rate"]:.2f}<s>%</s>', "五星出货 ÷ 总抽数"),
         ("福 袋", f'{w.get("bag_times", w["bag"])}<s>次</s>',
-         f'共 {w["bag"]} 只五星（含双黄）'),
+         f'{w["bag"]} 只已定位 · 含双黄'),
     ]
     return "".join(f'<div class="b"><div class="k">{k}</div><div class="v">{v}</div>'
                    f'<div class="d">{d}</div></div>'
