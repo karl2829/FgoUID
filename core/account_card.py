@@ -401,7 +401,10 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         started = int(g.get("started_at") or 0)
         if not started:
             continue
-        mo = time.strftime("%Y-%m", time.localtime(started))
+        # 12 月底开的福袋/新年池算到下一年 1 月（国服 12-30 就开池）
+        lt = time.localtime(started)
+        mo = (f"{lt.tm_year + 1}-01" if (lt.tm_mon == 12 and lt.tm_mday >= 25)
+              else time.strftime("%Y-%m", lt))
         monthly_draws[mo] = monthly_draws.get(mo, 0) + draws_n
         if g.get("gacha_type") == "chargeStone":
             monthly_bag[mo] = monthly_bag.get(mo, 0) + 1

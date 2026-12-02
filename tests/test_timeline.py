@@ -5,9 +5,9 @@ import time
 from core import timeline
 
 
-def test_window_is_thirteen_months():
+def test_window_is_twelve_months():
     m = timeline.build({"monthly_five": {"2026-01": [1, 1]}})
-    assert len(m["rows"]) == 13
+    assert len(m["rows"]) == 12
 
 
 def test_five_total_vs_unique():
@@ -55,3 +55,13 @@ def test_html_renders_without_missing_keys():
     for label in ("五 星 出 货", "新 增 图 鉴", "总 抽 数", "福 袋"):
         assert label in html
     assert "{{" not in html
+
+
+def test_december_end_rolls_into_january():
+    """12-30/12-31 的获得算到下一年 1 月（国服福袋/新年池都在 12-30 开）。"""
+    from core.timeline import _month_of
+
+    dec31 = time.mktime((2025, 12, 31, 15, 5, 0, 0, 0, -1))
+    dec20 = time.mktime((2025, 12, 20, 15, 5, 0, 0, 0, -1))
+    assert _month_of(dec31) == "2026-01"
+    assert _month_of(dec20) == "2025-12"

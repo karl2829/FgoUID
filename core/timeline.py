@@ -14,17 +14,21 @@ from __future__ import annotations
 
 import time
 
-# 展示最近 13 个月：国服新年从者 12-31 开池，把上一年 12 月带上才能和
-# 「抽卡记录」的年度口径对上（2025-12 ~ 2026-12）
-MONTHS = 13
+# 展示最近 12 个月（含当月）
+MONTHS = 12
 NON_GACHA_FIVE = 4   # 非抽卡获得的五星（自选/赠送/兑换），和抽卡记录同口径
 
 
 def _month_of(ts: int) -> str:
+    """归属月份。12 月底（25 号之后）开池抽出/获得的算到下一年 1 月——
+    国服的福袋和新年池都在 12-30 开，归到 12 月会让年度对不上。"""
     try:
-        return time.strftime("%Y-%m", time.localtime(int(ts)))
+        lt = time.localtime(int(ts))
     except (ValueError, OSError):
         return ""
+    if lt.tm_mon == 12 and lt.tm_mday >= 25:
+        return f"{lt.tm_year + 1}-01"
+    return time.strftime("%Y-%m", lt)
 
 
 def _recent_months(n: int = MONTHS) -> list[str]:
