@@ -41,6 +41,22 @@ def _recent_months(n: int = MONTHS) -> list[str]:
 SLOTS = ((0, 6, "凌晨"), (6, 12, "上午"), (12, 18, "下午"), (18, 24, "晚上"))
 
 
+def _window_rate(model: dict, rows: list[dict], five_total: int,
+                 draws_total: int) -> float:
+    """近一年出货率：只算石抽池，福袋和自选/赠送都剔除。"""
+    st = model.get("year_stat") or {}
+    if st.get("total"):
+        gacha_five = int(st.get("up", 0)) + int(st.get("off", 0)) + int(st.get("unknown", 0))
+        bag_five = int(st.get("bag", 0))
+        bag_draws = bag_five * 11
+    else:
+        bag_five = sum(int(r.get("bag") or 0) for r in rows)
+        bag_draws = 0
+        gacha_five = max(five_total - bag_five, 0)
+    stone = max(draws_total - bag_draws, 1)
+    return gacha_five / stone * 100
+
+
 def _hour_pref(meta: dict | None) -> tuple[str, int]:
     """从逐抽记录的时间戳统计最爱抽卡的时段（占比最高的一段）。"""
     buckets = {name: 0 for _lo, _hi, name in SLOTS}
@@ -96,11 +112,26 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
     md = model.get("monthly_draws") or {}
     mb = model.get("monthly_bag") or {}
 
+    # 五星按 grid_year 逐只统计（和「抽卡记录」同口径：含今年重复获得的），
+    # 没有 grid_year 的老档案才退回 monthly_five
+    gy = model.get("grid_year") or []
+    gy_months: dict[str, list[int]] = {}
+    if gy:
+        for g in gy:
+            ts = int(g.get("ts") or 0)
+            if not ts:
+                continue
+            mo = _month_of(ts)
+            slot = gy_months.setdefault(mo, [0, 0, 0])
+            slot[1] += int(g.get("count") or 1)          # 总数（含重复）
+            slot[0] += 1                                  # 不重复角色数
     rows, five_total, five_unique = [], 0, 0
     for mo in axis:
-        v = mf.get(mo)
-        if isinstance(v, list):          # 新格式 [图鉴, 总数]
+        v = (gy_months.get(mo, [0, 0])[:2] if gy_months else mf.get(mo))
+        if isinstance(v, list) and len(v) >= 2:
             uniq, tot = int(v[0] or 0), int(v[1] or 0)
+        elif isinstance(v, list):
+            uniq, tot = int(v[0] or 0), int(v[0] or 0)
         elif isinstance(v, int):         # 老档案只有个数
             uniq, tot = v, v
         else:
@@ -132,7 +163,7 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
             "unique": five_unique,
             "draws": draws_total,
             "bag": bag_total,
-            "rate": (five_total / draws_total * 100) if draws_total else 0.0,
+            "rate": _window_rate(model, rows, five_total, draws_total),
         },
         "max_five": max([r["five"] for r in rows] + [1]),
         "best_draw_month": best_draw["month"],
