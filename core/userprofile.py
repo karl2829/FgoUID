@@ -13,15 +13,19 @@ import json
 import time
 from pathlib import Path
 
-DIR = Path(__file__).resolve().parent.parent / "data" / "FGOUID" / "users"
+def _dir() -> Path:
+    """用户汇总档目录：放在 GsCore 资源目录下，重装/更新插件都不会丢。"""
+    from . import store
+
+    return store.data_dir() / "users"
 
 
 def path_for(uid: int | str) -> Path:
-    return DIR / f"{uid}.json.gz"
+    return _dir() / f"{uid}.json.gz"
 
 
 def save(uid: int | str, model: dict, raw_meta: dict | None = None) -> Path:
-    DIR.mkdir(parents=True, exist_ok=True)
+    _dir().mkdir(parents=True, exist_ok=True)
     doc = {
         "version": 1,
         "uid": str(uid),
@@ -76,18 +80,20 @@ def info(uid: int | str) -> dict:
 
 def list_all() -> list[dict]:
     out = []
-    if not DIR.is_dir():
+    d = _dir()
+    if not d.is_dir():
         return out
-    for p in sorted(DIR.glob("*.json.gz")):
+    for p in sorted(d.glob("*.json.gz")):
         uid = p.name.split(".")[0]
         out.append({"uid": uid, **info(uid)})
     return out
 
 
 def total_size() -> int:
-    if not DIR.is_dir():
+    d = _dir()
+    if not d.is_dir():
         return 0
-    return sum(p.stat().st_size for p in DIR.glob("*.json.gz"))
+    return sum(p.stat().st_size for p in d.glob("*.json.gz"))
 
 
 def update_meta(uid: int | str, patch: dict) -> bool:
