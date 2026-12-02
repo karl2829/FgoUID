@@ -9,6 +9,7 @@
         <a href="#丨安装方式">安装方式</a> &nbsp; · &nbsp;
         <a href="#丨功能">功能</a> &nbsp; · &nbsp;
         <a href="#丨常见问题">常见问题</a> &nbsp; · &nbsp;
+        <a href="#丨加入群聊">加群</a> &nbsp; · &nbsp;
         <a href="./docs/HANDBOOK.md">完整指令表</a> &nbsp; · &nbsp;
         <a href="./docs/AI-INSTALL.md">AI 一句话安装</a>
 </div>
@@ -234,6 +235,14 @@ pip install pytakumi==0.1.5
 `fgo设置` 看当前配置；`fgo设置限频 20` 调每分钟上限；管理员可以 `fgo拉黑 <QQ>` 直接屏蔽。
 
 </p></details>
+
+## 丨加入群聊
+
+[点击链接加入群聊【FGOUID许愿群】](https://qm.qq.com/q/iof2yzhMBy)
+
+群号：**133819066**
+
+装插件、报问题、许愿新指令都可以在这说。
 
 ## 丨问题反馈
 
