@@ -197,6 +197,20 @@ Mooncell 上也确认 10 周年福袋关联 3 个池（10周年纪念福袋 + De
 - [x] 卡片缓存清理策略（每类卡片渲染后只留最新一张；阵容卡保留最近 8 张）
 - [x] 首次全量同步：**明确不做并发**（用户要求严格串行），只补排队提示「单线程串行，不并发」
 
+
+## 经验：OpenRouter 生图（2026-12-02 实测）
+
+| 现象 | 原因 / 解法 |
+|---|---|
+| `POST /api/v1/images/generations` 一律 **402**（`weight_exceeds_budget`）| 这个接口按「最大预估费用」预扣，`n=1` 也会被拒。**改用 chat 接口** |
+| ✅ 可用写法 | `POST /api/v1/chat/completions`，body 加 `"modalities": ["image","text"]`，图片在 `choices[0].message.images[0].image_url.url`（base64 data URL）|
+| 余额查询 | `GET /api/v1/credits` → `total_credits - total_usage`；`/api/v1/key` 可看单 key 用量 |
+| 地区限制 | 账单地址受限时，OpenAI / Anthropic / Google 全系不可用；此时站内**没有**可替代的图像模型（flux/sd 已下架）|
+| 建议模型 | `google/gemini-3.1-flash-lite-image`（能出 2.7:1 宽幅，单张约 $0.002）|
+| 提示词要点 | 明确写 `aspect ratio 2.7:1`、`No characters, no text, no logo, no watermark`，并说明「左侧留空给标题」 |
+
+现成例子见 `core/help_card.py` 的横幅与 `assets/help_banner.txt`（含完整提示词）。
+
 ## 已知限制
 
 | 项 | 说明 |
