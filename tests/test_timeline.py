@@ -5,7 +5,7 @@ import time
 from core import timeline
 
 
-def test_window_is_twelve_months():
+def test_window_is_thirteen_months():
     m = timeline.build({"monthly_five": {"2026-01": [1, 1]}})
     assert len(m["rows"]) == 12
 
