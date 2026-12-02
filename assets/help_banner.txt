@@ -1,0 +1,15 @@
+帮助卡横幅来源
+================
+生成方式：OpenRouter → google/gemini-3.1-flash-lite-image（2026-12-02）
+后处理：PIL 裁切到 1080×400、亮度 0.88、左侧与底部渐变压暗、顶部圆角
+
+提示词：
+Wide cinematic banner artwork for a Fate/Grand Order fan tool UI, aspect ratio 2.7:1.
+Deep navy night sky, faint constellation stars, a large ornate golden magic circle with
+concentric rings and runic ticks on the right side, soft warm gold light beam crossing
+diagonally, golden particle dust. Dark, elegant, premium Japanese fantasy key-visual style.
+The left third stays dark and uncluttered for text overlay.
+No characters, no people, no text, no letters, no logo, no watermark.
+
+换图方法：把新的 1080×400 图覆盖 assets/help_banner.png，再把 core/help_card.py 里的
+HERO_TAG 改个版本号（渲染缓存会自动失效）。删掉 help_banner.png 则回退到代码绘制的星空横幅。
