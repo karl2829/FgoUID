@@ -106,7 +106,7 @@ SECTION_SETTINGS = {
 }
 
 FOOTER = {
-    "l1": "数据来源　fgo-wiki · API · Mooncell · Chaldea · 游戏登录快照 · 游戏官网",
+    "l1": "数据来源　fgo-wiki · Atlas Academy API · Mooncell · Chaldea · 游戏登录快照 · 游戏官网",
     "l2": "版权所有　TYPE-MOON / FGO PROJECT",
     "r1": "DESIGN BY MILA",
     "r2": "DARK-CHALDEA FRAME ／ HELP v1",
@@ -183,13 +183,19 @@ def _sec_head(title: str, en: str, status: str = "", color: str = "") -> str:
     )
 
 
+GRID_CONTENT_W = 1080 - 2 * 48          # 卡片内容宽（左右各 48 内边距）
+GRID_GAP = 12
+
+
 def _grid_html(items: list[dict], cols: int = 3) -> str:
     """网格卡片：可用的不标状态（都已上线），未开放才挂「施工中」。"""
+    cell_w = (GRID_CONTENT_W - (cols - 1) * GRID_GAP) // cols
     out = []
     for i in range(0, len(items), cols):
         cells = "".join(
-            '<div class="gi%s"><div class="gk">%s</div><div class="gd">%s</div>%s</div>'
-            % (" on" if it.get("on") else "", it["k"], it["d"],
+            '<div class="gi%s" style="width:%dpx;flex:0 0 %dpx">'
+            '<div class="gk">%s</div><div class="gd">%s</div>%s</div>'
+            % (" on" if it.get("on") else "", cell_w, cell_w, it["k"], it["d"],
                ""
                if it.get("on")
                else f'<div class="go">{it.get("badge") or "施 工 中"}</div>')
@@ -255,7 +261,8 @@ def help_html(model: dict) -> str:
 
 # ---------------------------------------------------------------- 顶部插画
 
-HERO_URL = "https://static.atlasacademy.io/CN/CharaGraph/9408990/9408990a.png"   # 概念礼装「迦勒底之人」
+HERO_URL = ("https://cdn.jsdelivr.net/gh/karl2829/fgo-images@main/fgo/gacha/"
+            "20270722_Fate_GrandOrderFes.2026%E8%BF%A6%E5%8B%92.png")   # 官方 Fes 宽幅横幅
 HERO_NAME = "help_hero.png"
 
 
@@ -285,7 +292,7 @@ def _art_bytes() -> bytes | None:
 
 
 def hero_bytes() -> bytes | None:
-    """满宽横幅：同一张图做「模糊铺底 + 右对齐完整立绘」，整幅有内容又不裁掉主体。"""
+    """满宽横幅：官方 800×300 宣传图铺满 1080×400（比例几乎一致，几乎不裁），整体压暗。"""
     cached = cache_dir() / HERO_CACHE
     if cached.is_file():
         return cached.read_bytes()
@@ -295,61 +302,32 @@ def hero_bytes() -> bytes | None:
     try:
         import io
 
-        from PIL import Image, ImageEnhance, ImageFilter
+        from PIL import Image, ImageEnhance
 
         W, H = HERO_W, HERO_H
-        src = Image.open(io.BytesIO(art)).convert("RGBA")
+        src = Image.open(io.BytesIO(art)).convert("RGB")
 
-        # 1) 背景层：等比放大铺满整幅，重度虚化 + 压暗，只当氛围底
+        # 1) 1:1 覆盖铺满（800×300 → 1080×405，再裁掉 5px）
         scale = max(W / src.width, H / src.height)
         bg = src.resize((max(int(src.width * scale), W), max(int(src.height * scale), H)),
                         Image.LANCZOS)
         left = (bg.width - W) // 2
         top = (bg.height - H) // 2
-        bg = bg.crop((left, top, left + W, top + H)).convert("RGB")
-        bg = bg.filter(ImageFilter.GaussianBlur(16))
-        bg = ImageEnhance.Brightness(bg).enhance(0.42)
-        base = bg.convert("RGBA")
+        base = bg.crop((left, top, left + W, top + H)).convert("RGBA")
 
-        # 2) 主体层：整张图等比缩到高度铺满，右对齐；左边缘羽化融进背景
-        fh = H
-        fw = int(src.width * fh / src.height)
-        if fw > W * 0.60:                        # 太宽就缩一点，给左侧留文字区
-            fw = int(W * 0.60)
-            fh = int(src.height * fw / src.width)
-        fg = src.resize((fw, fh), Image.LANCZOS)
-        fg = ImageEnhance.Brightness(fg).enhance(0.92)
-
-        # 左边缘 + 底部渐隐，避免出现硬边矩形
-        fmask = Image.new("L", (fw, fh), 255)
-        mp = fmask.load()
-        band = max(int(fw * 0.45), 120)
-        for x in range(min(band, fw)):
-            a = int(255 * (x / band) ** 0.85)
-            for y in range(fh):
-                mp[x, y] = a
-        for y in range(max(fh - 40, 0), fh):
-            k = (fh - y) / 40
-            for x in range(fw):
-                mp[x, y] = int(mp[x, y] * k)
-        fg.putalpha(Image.composite(fg.getchannel("A"), Image.new("L", (fw, fh), 0), fmask))
-        base.alpha_composite(fg, (W - fw, H - fh))
-
-        # 3) 左侧压暗：让标题和数字有对比（右侧保留画面）
+        # 2) 压暗：整体降到 0.62，左半再加一层暗，标题/数字才压得住
+        base = ImageEnhance.Brightness(base.convert("RGB")).enhance(0.62).convert("RGBA")
         shade = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         sp = shade.load()
         for y in range(H):
-            ty = max(0.0, (y - H * 0.62) / (H * 0.38)) if y > H * 0.62 else 0.0
+            ty = max(0.0, (y - H * 0.58) / (H * 0.42)) if y > H * 0.58 else 0.0
             for x in range(W):
-                lx = max(0.0, 1.0 - x / (W * 0.58))
-                a = int(210 * lx * lx + 120 * ty * 0.8)
-                sp[x, y] = (5, 10, 18, min(a, 225))
+                lx = max(0.0, 1.0 - x / (W * 0.62))
+                a = int(165 * lx + 95 * ty * 0.9)
+                sp[x, y] = (4, 8, 16, min(a, 210))
         base.alpha_composite(shade)
 
-        # 4) 整体再降一档亮度，避免亮图刺眼
-        base = ImageEnhance.Brightness(base.convert("RGB")).enhance(0.86).convert("RGBA")
-
-        # 5) 顶部圆角
+        # 3) 顶部圆角
         r = 21
         corner = Image.new("L", (W, H), 255)
         cpx = corner.load()
