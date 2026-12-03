@@ -1860,10 +1860,22 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
     nums = {str(int(r["gachaId"])): int(r.get("num") or 0)
             for r in (rep.get("userGacha") or [])}
     meta = _extra_meta(rep, len(merged))
+    # 留一份 userGacha 原始行（字段少、体积小）：卡池 id 没映射时，
+    # 只能靠这里的字段（开池时间/类型）判断它是不是福袋
+    gacha_raw = []
+    try:
+        gacha_raw = [
+            {k: v for k, v in r.items() if k in
+             ("gachaId", "num", "openedAt", "closedAt", "gachaType", "type", "isDaily")}
+            for r in (rep.get("userGacha") or [])
+        ]
+    except Exception:
+        pass
     meta["sync"] = {
         "at": int(time.time()),
         "nums": nums,
         "hist": {pid: fgo_login_core.compact(rows) for pid, rows in merged.items()},
+        "gacha_raw": gacha_raw,
         # 只读模式不覆盖已存的区间统计
         "hist_range": ({"start": hist_info["start"], "end": hist_info["end"],
                         "pools": hist_info["pools"], "rows": hist_info["rows"],
