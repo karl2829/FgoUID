@@ -76,39 +76,47 @@ def build(force: bool = False) -> list[dict]:
             "SELECT id, name, servant_class, rarity, traits, alignment, gender, gacha"
             " FROM servants WHERE region='CN'"
             "   AND gacha NOT IN ('enemyCollectionDetail', '不可获得')")]
-        asc = {}
+        asc: dict[int, dict[int, str]] = {}
         try:
-            for a in con.execute("SELECT svt_id, traits FROM svt_ascension"):
-                asc.setdefault(int(a[0]), []).append(str(a[1] or ""))
+            for a in con.execute("SELECT svt_id, asc, traits FROM svt_ascension"):
+                asc.setdefault(int(a[0]), {})[int(a[1])] = str(a[2] or "")
         except Exception:
             asc = {}
     finally:
         con.close()
 
-    from .db import cond_matches
+    from .db import asc_label, cond_matches
 
     parsed = [ce for ce in ces if re.search(r"〔[^〕]+〕", str(ce.get("cond") or ""))]
 
     out = []
     for s in svts:
         ts = _traits_set(s)
-        for blob in asc.get(int(s["id"]), []):
-            for part in blob.split("、"):
-                if part.strip():
-                    ts.add(part.strip())
+        stage_ts: dict[int, set[str]] = {}
+        for a_i, blob in (asc.get(int(s["id"])) or {}).items():
+            st = {p.strip() for p in blob.split("、") if p.strip()}
+            stage_ts[a_i] = st
+            ts |= st
         if not ts:
             continue
         hit = []
+        need_asc: set[int] = set()
         for ce in parsed:
-            if cond_matches(str(ce.get("cond") or ""), ts):
+            cond = str(ce.get("cond") or "")
+            if cond_matches(cond, ts):
+                ok_stages = {asc_label(a) for a, st in stage_ts.items()
+                             if st and cond_matches(cond, ts | st)}
+                if stage_ts and 0 < len(ok_stages) < 3:
+                    need_asc |= ok_stages
                 hit.append({"ce_no": str(ce["ce_no"]),
                             "ce_id": str(ce.get("ce_id") or ""),
-                            "name": ce["name"], "cond": ce.get("cond") or ""})
+                            "name": ce["name"], "cond": cond})
         cls = str(s["servant_class"] or "").lower()
         out.append({
             "svt_id": int(s["id"]), "name": s["name"], "cls": cls,
             "cls_cn": CLASS_CN.get(cls, ""), "rarity": int(s["rarity"] or 0),
             "count": len(hit), "ces": hit,
+            "asc": ("灵基" + "·".join(str(a) for a in sorted(need_asc))) if need_asc else "",
         })
     out.sort(key=lambda x: (-x["count"], -x["rarity"], x["name"]))
     _cache.update({"at": time.time(), "data": out})
