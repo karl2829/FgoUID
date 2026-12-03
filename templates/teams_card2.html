@@ -1,0 +1,55 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<style>
+:root{--gold-hi:#F5E3AE;--gold:#E3C36B;--num:#FFE9AE;--text-2:#A9B8CC;--pad-x:40px}
+*{margin:0;padding:0;box-sizing:border-box}
+body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-serif;color:#fff}
+.card{width:1080px;padding:1.5px;border-radius:24px;
+  background:linear-gradient(128deg,#6E5620,#C9A227 9%,#F8EDCB 19%,#E8C877 31%,#A8862F 47%,#C9A227 63%,#F5E3AE 79%,#8A6E1A 93%,#C9A227)}
+.inner{border-radius:22.5px;overflow:hidden;background:linear-gradient(180deg,#17243D,#131E33 46%,#0C1524)}
+.head{padding:26px var(--pad-x) 0}
+.eyebrow{font-size:12px;letter-spacing:.22em;color:var(--gold)}
+.title{margin-top:8px;font-size:27px;color:var(--gold-hi);letter-spacing:.05em}
+.sub{margin-top:6px;font-size:13px;color:var(--text-2)}
+.stat{margin-top:10px;font-size:12px;color:#8FA2BC}
+.stat b{color:var(--gold);font-weight:400;font-size:15px}
+.board{position:relative;margin:18px var(--pad-x) 0;height:{{HEIGHT}}px}
+.tno{position:absolute;left:0;width:44px;height:44px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(180deg,#1C2C48,#131E33);box-shadow:inset 0 0 0 2px rgba(201,162,39,.55)}
+.tno .n{font-size:19px;color:var(--gold-hi)}
+.tmeta{position:absolute;left:54px}
+.tmeta .up{font-size:13px;color:var(--num)}
+.tmeta .usr{margin-left:10px;font-size:12px;color:#7E8CA2}
+.seat{position:absolute;width:108px}
+.seat .av{position:relative;width:100px;height:100px;border-radius:12px;overflow:hidden;
+  background:#0F1729;box-shadow:0 0 0 1.5px rgba(201,162,39,.45)}
+.seat .av img{display:block;width:100px;height:100px}
+.seat .nm{margin-top:5px;font-size:12px;color:#DCE6F3;text-align:center;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:108px}
+.seat .sub{margin-top:1px;font-size:10.5px;color:#8FA2BC;text-align:center}
+.seat .bk{position:absolute;left:0;right:0;bottom:0;font-size:10px;text-align:center;
+  background:rgba(20,40,70,.8);color:#BFD2EA}
+.ce{position:absolute;width:36px;height:36px;border-radius:6px;overflow:hidden;
+  box-shadow:0 0 0 1px rgba(201,162,39,.35)}
+.ce img{display:block;width:36px;height:36px}
+.mc{position:absolute;width:100px}
+.mc .av{width:64px;height:64px;border-radius:10px;overflow:hidden;background:#0F1729;
+  box-shadow:0 0 0 1px rgba(255,255,255,.12)}
+.mc .av img{display:block;width:64px;height:64px}
+.mc .nm{margin-top:5px;font-size:11px;color:#B9C7DA;width:100px;white-space:nowrap;overflow:hidden}
+.mc .sub{font-size:10px;color:#7E8CA2}
+.ops{position:absolute;left:54px;font-size:11.5px;color:#93A6BE;
+  max-width:900px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.foot{display:flex;justify-content:center;margin:14px 0 18px}
+.foot div{font-size:10.5px;color:#3C4657}
+</style></head><body>
+<div class="card"><div class="inner">
+  <div class="head">
+    <div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;Chaldea 共享阵容</div>
+    <div class="title">{{TITLE}}</div>
+    <div class="sub">{{SUB}}</div>
+    <div class="stat">{{TAG}}　共 <b>{{COUNT}}</b> 队　{{AP}} AP　{{HINT}}</div>
+  </div>
+  <div class="board">{{TEAMS}}</div>
+  <footer class="foot"><div>数据来源　Chaldea 玩家共享　｜　版权所有　TYPE-MOON / FGO PROJECT</div></footer>
+</div></div></body></html>

@@ -449,8 +449,8 @@ async def fgo_gacha(bot: Bot, ev: Event):
 
 _TEAMS_STATE: dict[str, dict] = {}
 TEAMS_TTL = 1800
-TEAMS_PER_PAGE = 3
-TEAMS_MIN, TEAMS_MAX = 3, 5
+TEAMS_PER_PAGE = 4
+TEAMS_MIN, TEAMS_MAX = 1, 8
 TEAMS_MAX_PAGES = 3        # 关卡浏览：最多 3 页
 TEAMS_FILTER_PAGES = 2     # 按从者筛：最多 2 页
 PAGE_NEXT = ("下一页", "下页", "翻页", "next", "+1")
@@ -521,10 +521,10 @@ async def _teams_query(bot: Bot, ev: Event, qid: int | None, phase: int | None =
                        svt_ids: tuple = (), offset: int = 0, max_pages: int | None = None,
                        next_event: bool = False, preview: bool = False,
                        per_page: int | None = None):
-    from .core import chaldea, teams_card
+    from .core import chaldea, teams_ui
 
     per_page = max(TEAMS_MIN, min(int(per_page or TEAMS_PER_PAGE), TEAMS_MAX))
-    limit = max_pages or (TEAMS_FILTER_PAGES if svt_ids else TEAMS_MAX_PAGES)
+    limit = 1
     try:
         model = await asyncio.wait_for(
             asyncio.to_thread(chaldea.build, qid, phase, per_page, "CN", offset,
@@ -553,7 +553,7 @@ async def _teams_query(bot: Bot, ev: Event, qid: int | None, phase: int | None =
     }
 
     if image_on(ev):
-        png = await teams_card.get_png(model, quality_of(ev))
+        png = await teams_ui.get_png(model, quality_of(ev))
         if png:
             bits = []
             if model.get("preview"):
@@ -564,9 +564,7 @@ async def _teams_query(bot: Bot, ev: Event, qid: int | None, phase: int | None =
                 bits.append(str(model["name"]))
             if svt_ids:
                 bits.append(f"只看 {model.get('svt_name')} · 共 {model['total']} 队")
-            bits.append(f"第 {page}/{limit} 页")
-            if per_page < TEAMS_MAX:
-                bits.append(f"发 fgo阵容 {per_page + 1} 看 {per_page + 1} 队")
+
             await bot.send("　·　".join(bits))
             await bot.send(MessageSegment.image(png))
             return
@@ -578,16 +576,10 @@ async def _teams_turn(bot: Bot, ev: Event, delta: int):
     if not st or time.time() - st["ts"] > TEAMS_TTL:
         return await bot.send("先发 fgo阵容 查一次，再用 fgo阵容 下一页 翻页（30 分钟内有效）")
     page = int(st["page"]) + delta
-    if page < 1:
-        return await bot.send("已经是第一页了")
-    if page > int(st["max_pages"]):
-        return await bot.send(
-            f"最多翻到第 {st['max_pages']} 页"
-            f"（共 {st['max_pages'] * int(st.get('per_page') or TEAMS_PER_PAGE)} 队）")
+
     per = int(st.get("per_page") or TEAMS_PER_PAGE)
     return await _teams_query(bot, ev, st["qid"], st["phase"], st["svt"],
-                              (page - 1) * per, st["max_pages"],
-                              st.get("next", False), st.get("preview", False),
+                              0, 1, st.get("next", False), st.get("preview", False),
                               per_page=per)
 
 
@@ -656,13 +648,7 @@ async def fgo_teams(bot: Bot, ev: Event):
 
     arg = (ev.text or "").strip()
 
-    # ① 翻页
-    if arg in PAGE_NEXT:
-        return await _teams_turn(bot, ev, 1)
-    if arg in PAGE_PREV:
-        return await _teams_turn(bot, ev, -1)
-
-    # ② 数量：结尾的数字 3~5 = 这一页显示几队（默认 3）
+    # ② 数量：结尾的数字 1~8 = 显示几队（默认 4）
     per_page = None
     m_num = re.search(r"(?:^|\s)(\d{1,2})\s*$", arg)
     if m_num and TEAMS_MIN <= int(m_num.group(1)) <= TEAMS_MAX:
