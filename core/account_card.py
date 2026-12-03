@@ -1376,6 +1376,68 @@ def refresh_bag_stats(model: dict, nums: dict | None = None) -> dict:
     return model
 
 
+def refresh_sources(model: dict) -> dict:
+    """按卡池 UP 名单重算每张五星的 up/off 标记，并同步修正年度汇总。
+
+    老版本的「逐抽记录」路径把非福袋记录一律当成 UP，导致歪出来的常驻也标成 UP。
+    这里用已存的 pool_id 重新判定，用户不用重新同步。
+    """
+    if not model:
+        return model
+    pools = model.get("year_pools") or []
+    if not pools:
+        return model
+    try:
+        from .db import _conn
+
+        con = _conn()
+        try:
+            gtype = {int(r[0]): dict(zip(("name", "gacha_type"), r[1:]))
+                     for r in con.execute(
+                         "SELECT id, name, gacha_type FROM gacha_names"
+                         " WHERE COALESCE(region,'CN')='CN'")}
+            feats = {int(r[0]): {int(x) for x in json.loads(r[1] or "[]")}
+                     for r in con.execute(
+                         "SELECT id, featured FROM gacha_names"
+                         " WHERE featured IS NOT NULL AND featured NOT IN ('[]','')")}
+        finally:
+            con.close()
+    except Exception:
+        return model
+
+    changed = False
+    for e in pools:
+        for c in e.get("cards") or []:
+            if c.get("src") in ("self", "unknown"):
+                continue
+            gid = int(c.get("pool_id") or 0)
+            if not gid or gid not in gtype:
+                continue
+            if str(gtype[gid].get("gacha_type") or "") == "chargeStone":
+                new = "bag"
+            else:
+                new = "up" if int(c.get("svt_id") or 0) in feats.get(gid, set()) else "off"
+            if new != c.get("src"):
+                c["src"] = new
+                changed = True
+    if changed:
+        from collections import Counter
+
+        cnt = Counter()
+        for e in pools:
+            for c in e["cards"]:
+                cnt[c.get("src", "unknown")] += int(c.get("count") or 1)
+        st = model.get("year_stat") or {}
+        st["up"], st["off"] = cnt["up"], cnt["off"]
+        st["bag"], st["self"] = cnt["bag"], cnt["self"]
+        st["unknown"] = cnt["unknown"]
+        draws_n = st["up"] + st["off"]
+        st["rate"] = (st["up"] / draws_n * 100) if draws_n else 0.0
+        st["draws"] = draws_n
+        model["year_stat"] = st
+    return model
+
+
 def refresh_first_obtain(model: dict, coll: dict | None = None) -> dict:
     """用图鉴表修正 grid 里的「首次获取时间」：老档案多副本会显示成最后一只的时间。
 
