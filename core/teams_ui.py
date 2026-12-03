@@ -89,43 +89,53 @@ def _seat_html(seat: dict, x: int, y: int, ce_top: int, w: int, ce_w: int) -> st
                 f'<span>{badge}</span></div>')
     return out + "</div>"
 
-def _team_html(team: dict, top: int, height: int) -> str:
+GAP = 18
+CE_TOP = 186
+MC_W = 170
+
+
+def _layout(team: dict) -> dict:
+    """按人数算这一队的头像尺寸 / 位置 / 面板高度。"""
     seats = (team.get("seats") or [])[:6]
+    n = max(len(seats), 1)
     mc = team.get("mc") or {}
+    avail = 1000 - 76 - (MC_W if mc.get("name") else 0)
+    w = int(min(150, max(92, (avail - (n - 1) * GAP) / n)))
+    ce_w = int(round(w * 0.56))
+    total = n * w + (n - 1) * GAP
+    left = 76 + max(0, (avail - total) // 2)
+    xs = [left + i * (w + GAP) for i in range(n)]
     max_ce = max([len([c for c in (s.get("ces") or []) if (c or {}).get("id")])
                   for s in seats] or [0])
-    ce_top = 214
-    body_h = 52 + ce_top + max_ce * (ce_w + 8) + 26
+    height = 52 + CE_TOP + max_ce * (ce_w + 8) + 26
+    return {"seats": seats, "n": n, "w": w, "ce_w": ce_w, "xs": xs,
+            "max_ce": max_ce, "height": height, "mc": mc}
+
+
+def _team_html(team: dict, top: int) -> tuple[str, int]:
+    lay = _layout(team)
+    seats, xs, w, ce_w = lay["seats"], lay["xs"], lay["w"], lay["ce_w"]
+    mc = lay["mc"]
+    h = lay["height"]
     parts = [
-        f'<div class="panel" style="top:{top}px;height:{max(height, body_h)}px"></div>',
+        f'<div class="panel" style="top:{top}px;height:{h}px"></div>',
         f'<div class="tno" style="top:{top + 16}px"><span>{team.get("idx")}</span></div>',
         f'<div class="theader" style="top:{top + 18}px">'
         f'<img src="../assets/thumb_up.png"><b>{int(team.get("up") or 0)}</b>'
         f'<span class="usr">作者：{_esc(team.get("user") or "匿名")}</span></div>',
     ]
-    x0 = 76
-    mc_w = 170 if mc.get("name") else 0
-    avail = 1000 - x0 - mc_w
-    n = max(len(seats), 1)
-    gap = 18
-    # 头像随人数放大/缩小：人少就大、人多就小，行内居中，避免中间空隙过大
-    w = int(min(150, max(92, (avail - (n - 1) * gap) / n)))
-    ce_w = int(round(w * 0.56))
-    total = n * w + (n - 1) * gap
-    left = x0 + max(0, (avail - total) // 2)
-    xs = [left + i * (w + gap) for i in range(n)]
-    for i, s in enumerate(seats):
-        parts.append(_seat_html(s, xs[i], top + 52, ce_top, w, ce_w))
+    for i, seat in enumerate(seats):
+        parts.append(_seat_html(seat, xs[i], top + 52, CE_TOP, w, ce_w))
     if mc.get("name"):
-        mx = xs[-1] + AVATAR + 24
+        mx = xs[-1] + w + 28
         mid = int(mc.get("id") or 0)
         icon = f"mc_{mid}.png" if mid else ""
         parts.append(
             f'<div class="mc" style="left:{mx}px;top:{top + 56}px">'
             f'<div class="av"><img src="../assets/{icon}"></div>'
-            f'<div class="nm">{_esc(mc.get("name"))[:10]}</div>'
+            f'<div class="nm">{_esc(mc.get("name"))}</div>'
             f'<div class="sub">Lv{int(team.get("mc_lv") or 0)}</div></div>')
-    return "".join(parts)
+    return "".join(parts), h
 
 
 def build_html(model: dict) -> str:
@@ -134,14 +144,8 @@ def build_html(model: dict) -> str:
     gap = 18
     parts, y = [], 0
     for t in teams:
-        seats = (t.get("seats") or [])[:6]
-        max_ce = max([len([c for c in (s.get("ces") or []) if (c or {}).get("id")])
-                      for s in seats] or [0])
-        seats_n = max(len((t.get("seats") or [])[:6]), 1)
-        cw = int(round(min(150, max(92, ((1000 - 76 - (170 if (t.get("mc") or {}).get("name") else 0))
-                                        - (seats_n - 1) * 18) / seats_n)) * 0.56))
-        h = 52 + 186 + max_ce * (cw + 8) + 26
-        parts.append(_team_html(t, y, h))
+        html, h = _team_html(t, y)
+        parts.append(html)
         y += h + gap
     title = "日服前瞻" if model.get("preview") else ("当前活动" if model.get("auto") else "")
     max_seats = max([len((t.get("seats") or [])[:6]) for t in teams] or [1])
