@@ -1863,6 +1863,16 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
     old_full = {pid: fgo_login_core.expand(rows) for pid, rows in known_hist.items()}
     if keep_hist:
         merged, hist_info = hist_store.merge_hist(old_full, fresh)
+        # 防御：keep/append 分支绝不该让池子变少（曾出现 11 池同步后只剩 4 池，
+        # 导致五星归属全丢、被误判成「自选」）。真变少就取并集并告警。
+        if hist_info["action"] in ("keep", "append") and len(merged) < len(old_full):
+            logger.warning(
+                f"[FGOUID] 抽卡记录异常收缩：{len(old_full)} → {len(merged)} 池，已按并集保留")
+            union = dict(old_full)
+            union.update(merged)
+            merged = union
+            hist_info["pools"] = len(merged)
+            hist_info["rows"] = sum(len(v) for v in merged.values())
         if hist_info["action"] == "reset":
             logger.info(f"[FGOUID] 抽卡记录断档 {hist_info['gap_days']} 天，旧记录已作废，重新累积")
     else:
