@@ -1384,6 +1384,39 @@ def refresh_bag_stats(model: dict, nums: dict | None = None) -> dict:
     return model
 
 
+def refresh_new_cno(model: dict) -> dict:
+    """给老档案补上「今年新实装」的图鉴号门槛（用于 NEW 角标）。"""
+    if not model or model.get("year_new_cno"):
+        return model
+    year = str(model.get("year") or "")
+    if not year.isdigit():
+        return model
+    try:
+        from .db import _conn
+
+        con = _conn()
+        try:
+            row = con.execute(
+                "SELECT featured FROM gacha_names WHERE name LIKE ?"
+                " AND COALESCE(region,'CN')='CN' AND featured IS NOT NULL"
+                " ORDER BY started_at ASC LIMIT 1", (f"新年{year}%",)).fetchone()
+            if not row:
+                return model
+            ids = [int(x) for x in json.loads(row[0] or "[]")]
+            if not ids:
+                return model
+            marks = ",".join("?" * len(ids))
+            cnos = [int(r[0]) for r in con.execute(
+                f"SELECT cno FROM servant_cno WHERE id IN ({marks})", ids) if r[0] is not None]
+        finally:
+            con.close()
+        if cnos:
+            model["year_new_cno"] = min(cnos)
+    except Exception:
+        pass
+    return model
+
+
 def refresh_monthly(model: dict, nums: dict | None = None) -> dict:
     """用已存抽数重算按月分布（老档案里可能把友情点池算进了当月抽数）。"""
     if not model or not isinstance(nums, dict) or not nums:
@@ -1890,8 +1923,9 @@ def card_html(model: dict) -> str:
                          if str(k).startswith(_year))
             _n = int(_st.get("total") or 0)
             _avg = (_draws / _n) if _n and _draws else 0
-            rows.append([{"_summary": True, "_slots": 8 - used_last,
-                          "draws": _draws, "n": _n, "avg": _avg}])
+            # 补进最后一行（而不是另起一行），宽度吃掉剩余格子
+            rows[-1].append({"_summary": True, "_slots": 8 - used_last,
+                             "draws": _draws, "n": _n, "avg": _avg})
 
         items = []
         for row, row_items in enumerate(rows):
