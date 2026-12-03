@@ -98,7 +98,8 @@ def pages_for(ce_no: str, show_all: bool = False,
         pass
     # 按灵基区分的从者：标出「哪几档灵基能达标」（全档都达标就不标）
     try:
-        from .db import _conn, cond_matches as _cm
+        from .db import _conn, asc_label
+        from .db import cond_matches as _cm
 
         con = _conn()
         try:
@@ -116,9 +117,10 @@ def pages_for(ce_no: str, show_all: bool = False,
                 hit = asc_map.get(str(r["svt_id"]))
                 if not hit:
                     continue
-                ok = sorted(a for a, ts in hit.items() if _cm(cond, ts))
-                if ok and len(ok) < len(hit):
-                    r["asc"] = "灵基" + "·".join(str(a + 1) for a in ok)
+                ok = {asc_label(a) for a, ts in hit.items() if _cm(cond, ts)}
+                all_l = {asc_label(a) for a in hit}
+                if ok and ok != all_l:
+                    r["asc"] = "灵基" + "·".join(str(a) for a in sorted(ok))
     except Exception:
         pass
 
