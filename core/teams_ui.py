@@ -101,11 +101,18 @@ def _team_html(team: dict, top: int, height: int) -> str:
         f'<img src="../assets/thumb_up.png"><b>{int(team.get("up") or 0)}</b>'
         f'<span class="usr">作者：{_esc(team.get("user") or "匿名")}</span></div>',
     ]
-    x0 = 70
+    x0 = 76
+    avail = 1000 - x0 - (150 if mc.get("name") else 0)
+    n = max(len(seats), 1)
+    if n == 1:
+        xs = [x0]
+    else:
+        step = min(190.0, max(AVATAR + 12, avail / n))
+        xs = [x0 + int(i * step) for i in range(n)]
     for i, s in enumerate(seats):
-        parts.append(_seat_html(s, x0 + i * SEAT_W, top + 56, ce_top))
+        parts.append(_seat_html(s, xs[i], top + 56, ce_top))
     if mc.get("name"):
-        mx = x0 + len(seats) * SEAT_W + 8
+        mx = xs[-1] + AVATAR + 24
         mid = int(mc.get("id") or 0)
         icon = f"mc_{mid}.png" if mid else ""
         parts.append(
@@ -131,8 +138,7 @@ def build_html(model: dict) -> str:
     title = "日服前瞻" if model.get("preview") else ("当前活动" if model.get("auto") else "")
     max_seats = max([len((t.get("seats") or [])[:6]) for t in teams] or [1])
     has_mc = any((t.get("mc") or {}).get("name") for t in teams)
-    width = 96 + max_seats * SEAT_W + (130 if has_mc else 0) + 40
-    width = max(720, min(1080, width))
+    width = 1080
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
     filter_note = ""
     if model.get("svt_name"):
