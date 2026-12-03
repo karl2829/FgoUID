@@ -82,7 +82,8 @@ def _cls_set(only) -> set:
 def pages_for(ce_no: str, show_all: bool = False,
               only_cls="") -> list[list[tuple[str, list]]]:
     """把达标从者按职阶分组后切成若干页；每页是 [(职阶, [从者行…])]。"""
-    rows = list(bond_bonus_servants(ce_no))
+    # sqlite3.Row 不能赋值，统一转成 dict 方便加「灵基标注」等派生字段
+    rows = [dict(r) for r in bond_bonus_servants(ce_no)]
     # wiki 名单会漏人（如「秩序女」没列山鲁佐德）：按条件文本再算一遍补上
     try:
         from .db import bond_bonus_extra_servants
