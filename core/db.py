@@ -274,6 +274,7 @@ def format_servant(row: sqlite3.Row) -> str:
         lines.append(f"HP {row['hp_base']} → {row['hp_max']}（Lv.{row['max_level'] or 90}）")
     if row["traits"]:
         lines.append(f"特性：{row['traits'][:120]}")
+        lines.append("　（部分从者特性随灵基变化，这里按基础灵基展示）")
     if row["gacha"]:
         lines.append(f"卡池：{row['gacha']}")
     lines.append(f"（{row['region']} 数据｜ID {row['id']}）")
@@ -515,6 +516,126 @@ def bond_bonus_one(word: str) -> sqlite3.Row | None:
             con.close()
     except sqlite3.Error:
         return None
+
+
+_CLASS_CN_MAP = {
+    "saber": "剑士", "archer": "弓兵", "lancer": "枪兵", "rider": "骑兵",
+    "caster": "魔术师", "assassin": "暗杀者", "berserker": "狂战士",
+    "shielder": "盾兵", "ruler": "裁定者", "avenger": "复仇者",
+    "alterego": "他人格", "mooncancer": "月之癌", "foreigner": "降临者",
+    "pretender": "伪装者", "beast": "兽", "beastii": "兽", "beastiiir": "兽",
+    "beastiiil": "兽", "beastiv": "兽", "grandcaster": "魔术师",
+    "pretender": "伪装者", "unknown": "未定", "beasth": "兽",
+}
+
+
+def svt_trait_set(sid) -> set[str]:
+    """从者的「特性集合」：特性字段 + 阵营（秩序/善…）+ 性别 + 职阶中文名。
+
+    羁绊加成礼装的条件（〔秩序〕且〔女性〕）会用到阵营和性别，
+    而这两项不在 traits 字段里，只按 traits 匹配会漏人（如山鲁佐德）。
+    """
+    try:
+        con = _conn()
+        try:
+            r = con.execute(
+                "SELECT traits, alignment, gender, servant_class FROM servants"
+                " WHERE id = ? AND region = 'CN'", (str(sid),)).fetchone()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return set()
+    if not r:
+        return set()
+    out: set[str] = set()
+    for part in str(r["traits"] or "").split("、"):
+        if part.strip():
+            out.add(part.strip())
+    for part in str(r["alignment"] or "").replace("・", "·").split("·"):
+        if part.strip():
+            out.add(part.strip())
+    g = str(r["gender"] or "").strip()
+    if g:
+        out.add(g)
+        if g == "女性":
+            out.add("女性")
+    cls_cn = _CLASS_CN_MAP.get(str(r["servant_class"] or "").lower())
+    if cls_cn:
+        out.add(cls_cn)
+    return out
+
+
+def bond_bonus_ids_for_svt(sid) -> set[str]:
+    """按条件文本反查：这个从者能吃哪些羁绊加成礼装（编号集合）。"""
+    traits = svt_trait_set(sid)
+    if not traits:
+        return set()
+    out: set[str] = set()
+    try:
+        con = _conn()
+        try:
+            rows = con.execute(
+                "SELECT ce_no, cond FROM bond_bonus").fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return set()
+    for r in rows:
+        cond = str(r["cond"] or "")
+        terms = re.findall(r"〔([^〕]+)〕", cond)
+        if not terms:
+            continue
+        # 条件里有「或」时任一命中即可，否则要求全部命中
+        ok = any(t in traits for t in terms) if "或" in cond \
+            else all(t in traits for t in terms)
+        if ok:
+            out.add(str(r["ce_no"]))
+    return out
+
+
+def bond_bonus_extra_servants(ce_no: str) -> list[dict]:
+    """wiki 名单漏掉的达标从者：按条件文本 + 特性/阵营/性别 重新算一遍。
+
+    返回 [{svt_id, name, cls, rarity}]，与 bond_bonus_svt 行结构对齐（取用到的字段）。
+    """
+    try:
+        con = _conn()
+        try:
+            ce = con.execute("SELECT cond FROM bond_bonus WHERE ce_no = ?",
+                             (str(ce_no),)).fetchone()
+            if not ce or not ce["cond"]:
+                return []
+            terms = re.findall(r"〔([^〕]+)〕", str(ce["cond"]))
+            if not terms:
+                return []
+            any_mode = "或" in str(ce["cond"])
+            rows = con.execute(
+                "SELECT id, name, servant_class, rarity, traits, alignment, gender"
+                " FROM servants WHERE region='CN' AND rarity >= 4").fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return []
+    out = []
+    for r in rows:
+        ts = set()
+        for part in str(r["traits"] or "").split("、"):
+            if part.strip():
+                ts.add(part.strip())
+        for part in str(r["alignment"] or "").replace("・", "·").split("·"):
+            if part.strip():
+                ts.add(part.strip())
+        g = str(r["gender"] or "").strip()
+        if g:
+            ts.add(g)
+        cls_cn = _CLASS_CN_MAP.get(str(r["servant_class"] or "").lower())
+        if cls_cn:
+            ts.add(cls_cn)
+        ok = any(t in ts for t in terms) if any_mode else all(t in ts for t in terms)
+        if ok:
+            out.append({"svt_id": str(r["id"]), "name": r["name"],
+                        "cls": cls_cn or "", "rarity": int(r["rarity"] or 0)})
+    return out
 
 
 def bond_bonus_servants(ce_no: str) -> list[sqlite3.Row]:
