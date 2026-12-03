@@ -43,9 +43,11 @@ def _group_html(g: dict, top: int) -> tuple[str, int]:
         f'<div class="cn">{_esc(c["name"])}<span>{_esc(c["cond"])}</span></div></div>'
         for i, c in enumerate(ces[:5]))
     avs = "".join(
-        f'<img class="av" src="../assets/face_{s_["svt_id"]}.png"'
-        f' style="left:{(i % per_row) * (AV + AV_GAP)}px;'
-        f'top:{(i // per_row) * ROW_AV_H}px">'
+        f'<div class="avw" style="left:{(i % per_row) * (AV + AV_GAP)}px;'
+        f'top:{64 + (i // per_row) * ROW_AV_H}px">'
+        f'<img class="av" src="../assets/face_{s_["svt_id"]}.png">'
+        + (f'<span class="asc">{_esc(s_["asc"])}</span>' if s_.get("asc") else "")
+        + '</div>'
         for i, s_ in enumerate(svts))
     return (f'<div class="panel" style="top:{top}px;height:{h}px"></div>'
             f'<div class="num" style="top:{top + 8}px"><b>{g["count"]}</b>'
