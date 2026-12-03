@@ -1418,13 +1418,19 @@ async def fgo_any(bot: Bot, ev: Event):
     if query.endswith("别名") and len(query) > 2:
         return await _alias_query(bot, ev, query[:-2])
     matches = searcher.resolve(query, scope_of(ev))
-    if not matches:
-        return await bot.send(
-            f"没找到「{query}」\n"
-            "· 查从者：fgo从者 <名称>　· 查礼装：fgo礼装 <名称>　· 查御主衣服：fgo御主衣服 <名称>\n"
-            "· 想给它起个短名：fgo别名 添加 <名称> <你的叫法>"
-        )
-    await _reply_matches(bot, ev, query, matches)
+    # 只认「名称完全一致」或「名称以它开头」：包含匹配（%q%）会让
+    # 「fgo你抽到摩根了吗」这种闲聊也命中，不符合「不匹配不响应」
+    filtered = []
+    for etype, rows in matches:
+        keep = [r for r in rows
+                if (searcher.entity_name(etype, r) or "") in (query,)
+                or (searcher.entity_name(etype, r) or "").startswith(query)]
+        if keep:
+            filtered.append((etype, keep))
+    if not filtered:
+        logger.debug(f"[FGOUID] 自由检索未命中，静默跳过：{query!r}")
+        return
+    await _reply_matches(bot, ev, query, filtered)
 
 
 @sv.on_command("别名", block=True)
