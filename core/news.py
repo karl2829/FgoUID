@@ -149,8 +149,13 @@ def parse_span(text: str, ctime: str) -> tuple[str, str]:
     flat = _strip_html(text)
     m = _SPAN.search(flat)
     seg = m.group(1) if m else flat[:200]
-    years = {x.group(1) for x in _DATE.finditer(flat)}
-    base_year = int(min(years)) if years else int((ctime or "2026")[:4])
+    def _year(v: str) -> int:
+        """「2027年」「2027」都可能出现，只取数字；取不到就用当前年。"""
+        digits = "".join(ch for ch in str(v or "") if ch.isdigit())
+        return int(digits[:4]) if len(digits) >= 4 else 0
+
+    years = {y for y in (_year(x.group(1)) for x in _DATE.finditer(flat)) if y}
+    base_year = min(years) if years else (_year((ctime or "")[:4]) or datetime.now().year)
     full = [x for x in _DATE.finditer(seg)]
     if len(full) >= 2:
         a, b = full[0], full[1]
