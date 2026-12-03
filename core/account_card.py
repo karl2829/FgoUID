@@ -689,7 +689,12 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         if gid and is_normal_pool(gid):
             continue
         ginfo = gtype.get(gid) or {}
-        src = "bag" if str(ginfo.get("gacha_type") or "") == "chargeStone" else "up"
+        feats = {int(x) for x in (featured_map.get(gid) or []) if str(x).isdigit()}
+        if str(ginfo.get("gacha_type") or "") == "chargeStone":
+            src = "bag"
+        else:
+            # 逐抽记录只能证明「这个池抽到了他」，是不是 UP 还要看 UP 名单
+            src = "up" if sid in feats else "off"
         s_meta = svt.get(sid, {})
         yg.append({
             "svt_id": sid, "name": s_meta.get("name", ""), "cno": cno.get(sid, 0),
