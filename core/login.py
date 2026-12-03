@@ -25,11 +25,38 @@ logger = logging.getLogger("FGOUID")
 PKG = Path(__file__).resolve().parent.parent
 PROTO_PATH = PKG / "data" / "fgo_protocol.json"
 SDK_BASE = "https://line3-sdk-center-login-sh.biligame.net"
-GAME_BASE = "https://line3-s2-bili-fate.bilibiligame.net"
-OS_STR = "Android OS 9 / API-28 (SP1A.210812.016/G998BXXU4BULF)"
-PTYPE = "samsung SM-G998B"
+
+# 国服按「账号区服」分多个入口：安卓 / 苹果 / 渠道服。
+# 用错入口通常也能登录（账号互通），但拿到的数据可能不全（例如 userGacha 为空），
+# 所以登录时按 android → ios → uo 依次探测，谁的数据完整用谁。
+REGIONS = {
+    "android": {
+        "name": "安卓",
+        "base": "https://line3-s2-bili-fate.bilibiligame.net",
+        "os": "Android OS 9 / API-28 (SP1A.210812.016/G998BXXU4BULF)",
+        "ptype": "samsung SM-G998B",
+        "ua": "Dalvik/2.1.0 (Linux; U; Android 9)",
+    },
+    "ios": {
+        "name": "苹果",
+        "base": "https://line3-s2-ios-fate.bilibiligame.net",
+        "os": "iOS 17.2.1",
+        "ptype": "iPhone15,2",
+        "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_2_1 like Mac OS X) AppleWebKit/605.1.15",
+    },
+    "uo": {
+        "name": "渠道",
+        "base": "https://line3-s1-uo-fate.bilibiligame.net",
+        "os": "Android OS 9 / API-28 (SP1A.210812.016/G998BXXU4BULF)",
+        "ptype": "samsung SM-G998B",
+        "ua": "Dalvik/2.1.0 (Linux; U; Android 9)",
+    },
+}
+GAME_BASE = REGIONS["android"]["base"]
+OS_STR = REGIONS["android"]["os"]
+PTYPE = REGIONS["android"]["ptype"]
 UA_SDK = "Mozilla/5.0 BSGameSDK"
-UA_GAME = "Dalvik/2.1.0 (Linux; U; Android 9)"
+UA_GAME = REGIONS["android"]["ua"]
 
 # 直连，绕过系统代理
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -114,19 +141,21 @@ def poll_ticket(ticket: str) -> dict:
     return _sdk("status", {"ticket": ticket})
 
 
-def login_game(access_key: str, uid: str, nickname: str = "") -> dict:
-    """用 access_key 换游戏会话并 topLogin，返回 (session, payload)。"""
+def login_game(access_key: str, uid: str, nickname: str = "", region: str = "android") -> dict:
+    """用 access_key 换游戏会话，返回 session（含区服）。"""
     p = profile()
-    base = GAME_BASE
+    conf = REGIONS.get(region) or REGIONS["android"]
+    base = conf["base"]
+    os_str, ptype, ua_game = conf["os"], conf["ptype"], conf["ua"]
     device = uuid.uuid4().hex
-    common = {"deviceid": device, "os": OS_STR, "ptype": PTYPE, "appVer": p["version"],
+    common = {"deviceid": device, "os": os_str, "ptype": ptype, "appVer": p["version"],
               "dateVer": "0", "lastAccessTime": str(int(time.time())), "try": "", "dataVer": "0",
               "developmentAuthCode": p["development_code"]}
 
     def game(path: str, fields: dict) -> dict:
         url = base + path
         req = urllib.request.Request(url, urllib.parse.urlencode(fields).encode(),
-                                     headers={"User-Agent": UA_GAME,
+                                     headers={"User-Agent": ua_game,
                                               "X-Unity-Version": "2019.4.40f1",
                                               "Content-Type": "application/x-www-form-urlencoded"})
         with _OPENER.open(req, timeout=30) as r:
@@ -157,13 +186,48 @@ def login_game(access_key: str, uid: str, nickname: str = "") -> dict:
         raise ValueError(f"游戏登录失败：{str(login)[:120]}")
     st = {"sguid": str(sess["sguid"]), "sgusk": str(sess["sgusk"]),
           "sgtype": str(sess.get("sgtype", "")), "sgtag": str(sess.get("sgtag", "")),
-          "dateVer": common["dateVer"], "dataVer": common["dataVer"], "deviceid": device}
+          "dateVer": common["dateVer"], "dataVer": common["dataVer"], "deviceid": device,
+          "region": region}
     return st
+
+
+def probe_region(access_key: str, uid: str, nickname: str = "",
+                 order: tuple[str, ...] = ("android", "ios", "uo")) -> tuple[dict, str, int]:
+    """依次试各区服入口，返回 (session, region, userGacha 池数)。
+
+    用错入口通常也能登录，但拿到的 userGacha 可能是空的（iOS 账号尤其常见），
+    所以以「能拿到抽卡卡池」为准挑入口；全都拿不到就用第一个能登录的。
+    """
+    first: dict | None = None
+    first_region = ""
+    for region in order:
+        try:
+            st = login_game(access_key, uid, nickname, region=region)
+        except Exception as e:
+            logger.debug(f"[FGOUID] 区服 {region} 登录失败：{e}")
+            continue
+        if first is None:
+            first, first_region = st, region
+        try:
+            root, _ = ac_action(st, "toplogin", initial_usk(st))
+            row = (root.get("response") or [{}])[0]
+            rep = (root.get("cache") or {}).get("replaced") or {}
+            pools = len(rep.get("userGacha") or [])
+            logger.info(f"[FGOUID] 区服探测 {region}：userGacha {pools} 个池")
+            if pools > 0:
+                return st, region, pools
+        except Exception as e:
+            logger.debug(f"[FGOUID] 区服 {region} 探测失败：{e}")
+    if first is None:
+        raise ValueError("安卓／苹果／渠道三个入口都登录失败")
+    return first, first_region, 0
 
 
 def ac_action(st: dict, key: str, usk: str, extra: dict | None = None) -> tuple[dict, str]:
     p = profile()
-    params = {"ac": "action", "key": key, "deviceid": st["deviceid"], "os": OS_STR, "ptype": PTYPE,
+    conf = REGIONS.get(str(st.get("region") or "android")) or REGIONS["android"]
+    params = {"ac": "action", "key": key, "deviceid": st["deviceid"],
+              "os": conf["os"], "ptype": conf["ptype"],
               "usk": usk, "umk": "", "rgsid": 1001, "rkchannel": 24, "cPlat": 3, "uPlat": 3,
               "userId": st["sguid"], "appVer": p["version"], "dateVer": st["dateVer"],
               "lastAccessTime": str(int(time.time())), "idempotencyKey": str(uuid.uuid4()),
@@ -171,9 +235,9 @@ def ac_action(st: dict, key: str, usk: str, extra: dict | None = None) -> tuple[
               "dataVer": st["dataVer"], **(extra or {})}
     q = urllib.parse.urlencode({"_userId": st["sguid"], "_key": key,
                                 "_clientLocalTime": f"{time.time() % 1000:.4f}"})
-    url = f"{GAME_BASE}/rongame_beta/rgfate/60_1001/ac.php?{q}"
+    url = f"{conf['base']}/rongame_beta/rgfate/60_1001/ac.php?{q}"
     req = urllib.request.Request(url, urllib.parse.urlencode(params).encode(), headers={
-        "User-Agent": UA_GAME, "X-Unity-Version": "2019.4.40f1",
+        "User-Agent": conf["ua"], "X-Unity-Version": "2019.4.40f1",
         "Content-Type": "application/x-www-form-urlencoded"})
     with _OPENER.open(req, timeout=40) as r:
         root = _decode(r.read())

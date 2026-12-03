@@ -2073,7 +2073,9 @@ async def fgo_login_confirm(bot: Bot, ev: Event):
             return await bot.send("二维码已失效，请重新发送 fgo登录")
         uid, nickname, access_key = access_key
         await bot.send("授权成功，正在登录游戏…")
-        sess = await asyncio.to_thread(fgo_login_core.login_game, access_key, uid, nickname)
+        sess, region, pools = await asyncio.to_thread(
+            fgo_login_core.probe_region, access_key, uid, nickname)
+        logger.info(f"[FGOUID] 登录区服：{region}（userGacha {pools} 个池）")
         _save_session(qq, sess)
         global _SYNC_QUEUE
         lock = _sync_lock()
