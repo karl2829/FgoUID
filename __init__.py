@@ -2701,8 +2701,10 @@ def _self_heal_bag(uid, model):
             from .core.account_card import refresh_first_obtain
 
             refresh_first_obtain(model, coll)
-        from .core.account_card import refresh_monthly, refresh_new_cno, refresh_sources
+        from .core.account_card import (refresh_monthly, refresh_new_cno,
+                                        refresh_sources, refresh_usv_year)
 
+        refresh_usv_year(model, meta)
         refresh_sources(model)
         refresh_new_cno(model)
         if nums:
