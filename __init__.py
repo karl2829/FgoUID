@@ -1419,8 +1419,11 @@ async def fgo_any(bot: Bot, ev: Event):
         return await _alias_query(bot, ev, query[:-2])
     scope = scope_of(ev)
     matches = searcher.resolve(query, scope)
-    # 别名命中（「C呆」→ 阿尔托莉雅·卡斯特）直接放行，不做名称过滤
-    if alias_store.find(scope, query):
+    # 别名命中（「C呆」→ 阿尔托莉雅·卡斯特、「黑杯」→ 黑之圣杯）直接放行，
+    # 自定义别名和内置别名表都算
+    from .core.db import alias_targets
+
+    if alias_store.find(scope, query) or alias_targets(query):
         return await _reply_matches(bot, ev, query, matches)
     # 只认「名称完全一致」或「名称以它开头」：包含匹配（%q%）会让
     # 「fgo你抽到摩根了吗」这种闲聊也命中，不符合「不匹配不响应」
