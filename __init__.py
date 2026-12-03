@@ -1063,6 +1063,37 @@ from .core.parsing import (  # noqa: E402  参数解析抽到 core/parsing.py，
     bond_parse as _bond_parse,
 )
 
+@sv.on_command(("从者羁绊户口", "羁绊户口"), block=True)
+async def fgo_bond_rank(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
+    """按「能吃几张羁绊加成礼装」给从者排序；带职阶就是该职阶全量。"""
+    from .core import bond_rank, bond_rank_card
+
+    arg = (ev.text or "").strip()
+    cls_key = bond_rank.parse_class(arg) if arg else ""
+    if arg and not cls_key:
+        return await bot.send(
+            "职阶认不出来，可以写：fgo从者羁绊户口 术阶\n"
+            "支持的写法：剑/弓/枪/骑/术/杀/狂/额外，或 saber/caster 这种英文")
+
+    model = bond_rank.rank(cls_key, top=0 if cls_key else 7)
+    if not model["entries"]:
+        return await bot.send("没有符合条件的从者")
+
+    if image_on(ev):
+        png = await bond_rank_card.get_png(model, quality_of(ev))
+        if png:
+            return await bot.send(MessageSegment.image(png))
+
+    lines = [f"【从者羁绊户口】{model['cls_cn'] or '户口最多'}"
+             f"　共 {model['total']} 位"]
+    for e in model["entries"]:
+        ces = "、".join(c["name"] for c in e["ces"][:6])
+        lines.append(f"{e['count']} 户口　{e['name']}（{e['cls_cn']}）　{ces}")
+    await bot.send("\n".join(lines))
+
+
 @sv.on_command(("羁绊加成", "羁绊加成礼装"), block=True)
 async def fgo_bond_bonus(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
