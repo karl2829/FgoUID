@@ -286,24 +286,21 @@ def format_servant(row: sqlite3.Row) -> str:
         except sqlite3.Error:
             asc = []
         if asc:
-            seen = []
+            # 归并成官方 3 档灵基：连续相同的合并成「灵基1-2」
+            seq = []
             for a in asc:
-                label = f"灵基{int(a['asc']) + 1}"
-                text = f"{a['alignment']}（{a['attribute']}）" if a["alignment"] else str(a["attribute"] or "")
-                item = (text, label)
-                if seen and seen[-1][0] == text:
-                    first = seen[-1][1].split("~")[0]
-                    seen[-1] = (text, f"{first}~{int(a['asc']) + 1}")
+                stage = asc_label(int(a["asc"]))
+                text = (f"{a['alignment']}（{a['attribute']}）" if a["alignment"]
+                        else str(a["attribute"] or ""))
+                if seq and seq[-1][0] == text and seq[-1][2] == stage:
+                    seq[-1] = (text, seq[-1][1], stage)          # 同一档重复索引
+                elif seq and seq[-1][0] == text and seq[-1][2] + 1 == stage:
+                    seq[-1] = (text, seq[-1][1], stage)          # 连续两档相同 → 合并
                 else:
-                    seen.append(item)
-            merged = []
-            for text, label in seen:
-                first, last = label.split("~")[0], label.split("~")[-1]
-                a0 = asc_label(int(first) - 1)
-                a1 = asc_label(int(last) - 1)
-                merged.append((text, str(a0) if a0 == a1 else f"{a0}-{a1}"))
-            if len(merged) > 1:
-                lines.append("灵基属性：" + "　".join(f"{t} 灵基{l}" for t, l in merged))
+                    seq.append((text, stage, stage))
+            if len(seq) > 1:
+                lines.append("灵基属性：" + "　".join(
+                    f"{t} 灵基{a if a == b else f'{a}-{b}'}" for t, a, b in seq))
         else:
             lines.append("　（部分从者特性随灵基变化，这里按基础灵基展示）")
     if row["gacha"]:
@@ -621,11 +618,19 @@ def cond_matches(cond: str, traits: set[str]) -> bool:
 
 
 def asc_label(asc: int) -> int:
-    """Atlas 的 ascension 索引 → 游戏内灵基序号。
+    """Atlas 的 ascension 索引 → 官方资料卡上的「灵基」编号（1~3，按战斗形象）。
 
-    索引 0/1/2 = 灵基1/2/3，3 和 4 都是「最终再临」的同一套数据 → 都算灵基4。
+    官方只列 3 个灵基（战斗形象第 1/2/3 阶段），Atlas 的 5 个索引对应关系：
+        0 → 灵基1
+        1, 2 → 灵基2
+        3, 4 → 灵基3（最终再临，索引 4 是同一套数据的副本）
     """
-    return min(int(asc), 3) + 1
+    asc = int(asc)
+    if asc <= 0:
+        return 1
+    if asc <= 2:
+        return 2
+    return 3
 
 
 def svt_asc_traits(sid) -> dict[int, set[str]]:
