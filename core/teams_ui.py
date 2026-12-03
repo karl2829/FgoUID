@@ -93,7 +93,7 @@ def _team_html(team: dict, top: int, height: int) -> str:
     max_ce = max([len([c for c in (s.get("ces") or []) if (c or {}).get("id")])
                   for s in seats] or [0])
     ce_top = 214
-    body_h = ce_top + max_ce * (CE_H + 10) + 12
+    body_h = 56 + ce_top + max_ce * (CE_H + 10) + 14
     parts = [
         f'<div class="panel" style="top:{top}px;height:{max(height, body_h)}px"></div>',
         f'<div class="tno" style="top:{top + 16}px"><span>{team.get("idx")}</span></div>',
@@ -107,7 +107,8 @@ def _team_html(team: dict, top: int, height: int) -> str:
     if n == 1:
         xs = [x0]
     else:
-        step = min(190.0, max(AVATAR + 12, avail / n))
+        # 均分到整行宽度，别在右侧留白
+        step = max(AVATAR + 20, (avail - AVATAR) / (n - 1))
         xs = [x0 + int(i * step) for i in range(n)]
     for i, s in enumerate(seats):
         parts.append(_seat_html(s, xs[i], top + 56, ce_top))
@@ -132,7 +133,7 @@ def build_html(model: dict) -> str:
         seats = (t.get("seats") or [])[:6]
         max_ce = max([len([c for c in (s.get("ces") or []) if (c or {}).get("id")])
                       for s in seats] or [0])
-        h = 196 + max_ce * (CE_H + 10) + 14
+        h = 56 + 196 + max_ce * (CE_H + 10) + 14
         parts.append(_team_html(t, y, h))
         y += h + gap
     title = "日服前瞻" if model.get("preview") else ("当前活动" if model.get("auto") else "")
