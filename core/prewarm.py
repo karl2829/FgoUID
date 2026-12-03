@@ -21,7 +21,7 @@ from .db import DB_PATH, load_card_model
 from .store import file
 
 STATE = "prewarm.json"
-DEFAULT_BATCH = 60
+DEFAULT_BATCH = 30
 MAX_BATCH = 200
 
 

@@ -117,7 +117,8 @@ def build_all(model: dict, nums: dict, gtype: dict) -> dict:
     out = dict(model)
     out["mode"] = "all"
     out["title_year"] = "全部"
-    grid = sorted(model.get("grid") or [], key=lambda g: -int(g.get("ts") or 0))
+    # 全部模式按「第一次获取时间」从早到晚排（时间线读起来更顺）
+    grid = sorted(model.get("grid") or [], key=lambda g: int(g.get("ts") or 0))
     out["grid_year"] = [{
         "svt_id": g["svt_id"], "name": g.get("name", ""), "cno": g.get("cno", 0),
         "ts": int(g.get("ts") or 0),
