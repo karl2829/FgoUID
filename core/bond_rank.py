@@ -165,7 +165,8 @@ def rank_grouped(cls_key: str = "", top: int = 0) -> dict:
         if g is None:
             g = groups[key] = {"count": r["count"], "ces": r["ces"], "svts": []}
         g["svts"].append({"svt_id": r["svt_id"], "name": r["name"],
-                          "rarity": r["rarity"], "cls_cn": r["cls_cn"]})
+                          "rarity": r["rarity"], "cls_cn": r["cls_cn"],
+                          "asc": r.get("asc", "")})
     out = sorted(groups.values(), key=lambda g: (-g["count"], -len(g["svts"])))
     for g in out:
         g["svts"].sort(key=lambda x: (-x["rarity"], x["name"]))
