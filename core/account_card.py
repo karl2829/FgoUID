@@ -1582,15 +1582,47 @@ def card_html(model: dict) -> str:
 
         自己算坐标后每行高度固定，行数、格子大小都不受引擎影响。
         """
-        items, x, row = [], 0, 0
-        for e in pools:
-            n = max(len(e.get("cards") or []), 1)
-            w = n * cell + (n - 1) * 4 + 8
-            if x and x + w > content_w:
-                row += 1
-                x = 0
-            items.append((e, x, row, w))
-            x += w + gap
+        # 先按 8 格一行做「带回填」的装箱：某个多黄组放不下时，
+        # 从后面找一个能填进剩余格子的池补上，避免行尾出现大片空白
+        rows: list[list[dict]] = []
+        cur: list[dict] = []
+        used = 0
+        queue = list(pools)
+        guard = 0
+        while queue and guard < 10000:
+            guard += 1
+            e = queue.pop(0)
+            span = max(len(e.get("cards") or []), 1)
+            if used + span <= 8:
+                cur.append(e)
+                used += span
+            else:
+                filler = next(
+                    (j for j, f in enumerate(queue)
+                     if used + max(len(f.get("cards") or []), 1) <= 8), None)
+                if filler is not None:
+                    f = queue.pop(filler)
+                    cur.append(f)
+                    used += max(len(f.get("cards") or []), 1)
+                    queue.insert(0, e)
+                else:
+                    rows.append(cur)
+                    cur, used = [e], span
+            if used >= 8:
+                rows.append(cur)
+                cur, used = [], 0
+        if cur:
+            rows.append(cur)
+
+        items = []
+        for row, row_items in enumerate(rows):
+            x = 0
+            for e in row_items:
+                n = max(len(e.get("cards") or []), 1)
+                w = n * cell + (n - 1) * 4 + 8
+                items.append((e, x, row, w))
+                x += w + gap
+        row = len(rows) - 1
         total_h = (row + 1) * row_h
         parts = []
         for e, px, pr, w in items:
