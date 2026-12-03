@@ -90,7 +90,7 @@ def _num(values, limit: int = 5) -> str:
 
 
 def _seat_html(seat: dict, x: int, y: int, ce_top: int, w: int,
-               ce_w: int, ce_h: int) -> str:
+               ce_w: int, ce_h: int, ce_src: dict | None = None) -> str:
     """一个从者一列；宽高由本队人数算出来的 w 决定（缝隙不再忽大忽小）。"""
     name = _esc(seat.get("name") or "")
     np_ = int(seat.get("np") or 0)
@@ -121,12 +121,14 @@ def _seat_html(seat: dict, x: int, y: int, ce_top: int, w: int,
         cid = int(ce.get("id") or 0)
         # 羁绊礼装固定 80 级（游戏里就是满级，快照里可能记成 1 级）
         if _is_bond_ce(cid, int(seat.get("svt") or 0)):
-            badge = "Lv80"
+            badge = "Lv80"                      # 羁绊礼装恒 80 级
         else:
-            badge = "满破" if ce.get("mb") else f'Lv{int(ce.get("lv") or 0)}'
+            lv_ce = int(ce.get("lv") or 0)
+            badge = f"Lv{lv_ce}" + ("满" if ce.get("mb") else "")
         cy = ce_top + i * (ce_h + 8)
+        src_name = (ce_src or {}).get(cid) or f"ceart_{cid}.png"
         out += (f'<div class="ce" style="left:0;top:{cy}px;width:{ce_w}px;height:{ce_h}px">'
-                f'<img src="../assets/ceart_{cid}.png" style="width:{ce_w}px;height:{ce_h}px">'
+                f'<img src="../assets/{src_name}" style="width:{ce_w}px;height:{ce_h}px">'
                 f'<span>{badge}</span></div>')
     return out + "</div>"
 
@@ -153,7 +155,7 @@ def _layout(team: dict) -> dict:
             "max_ce": max_ce, "ce_top": ce_top, "height": height, "mc": mc}
 
 
-def _team_html(team: dict, top: int) -> tuple[str, int]:
+def _team_html(team: dict, top: int, ce_src: dict | None = None) -> tuple[str, int]:
     lay = _layout(team)
     seats, xs, w, ce_w = lay["seats"], lay["xs"], lay["w"], lay["ce_w"]
     mc = lay["mc"]
@@ -167,7 +169,7 @@ def _team_html(team: dict, top: int) -> tuple[str, int]:
     ]
     for i, seat in enumerate(seats):
         parts.append(_seat_html(seat, xs[i], top + 52, lay["ce_top"], w,
-                                lay["ce_w"], lay["ce_h"]))
+                                lay["ce_w"], lay["ce_h"], ce_src))
     if mc.get("name"):
         mx = 1000 - 130
         mid = int(mc.get("id") or 0)
@@ -180,13 +182,13 @@ def _team_html(team: dict, top: int) -> tuple[str, int]:
     return "".join(parts), h
 
 
-def build_html(model: dict) -> str:
+def build_html(model: dict, ce_src: dict | None = None) -> str:
     tpl = TEMPLATE.read_text(encoding="utf-8")
     teams = model.get("teams") or []
     gap = 18
     parts, y = [], 0
     for t in teams:
-        html, h = _team_html(t, y)
+        html, h = _team_html(t, y, ce_src)
         parts.append(html)
         y += h + gap
     title = "日服前瞻" if model.get("preview") else ("当前活动" if model.get("auto") else "")
@@ -270,6 +272,7 @@ def face_map(model: dict) -> dict[str, str]:
                 cid = int((c or {}).get("id") or 0)
                 if cid:
                     out[f"ceart_{cid}.png"] = CE_ART.format(cid)
+                    out[f"ceface_{cid}.png"] = CE_FACE.format(cid)
         mc = t.get("mc") or {}
         mid = int(mc.get("id") or 0)
         if mid:
@@ -280,19 +283,31 @@ def face_map(model: dict) -> dict[str, str]:
 async def get_png(model: dict, quality: str = "std") -> bytes | None:
     if not render.available() or not model.get("teams"):
         return None
-    html = build_html(model)
+    from ..card import fetch as card_fetch
+
+    images = await asyncio.to_thread(card_fetch.remote_images, face_map(model), 6)
+    # 礼装原画是竖版：按显示比例居中裁切后再喂给渲染器，避免拉伸变形
+    images = await asyncio.to_thread(_crop_ce_images, images)
+
+    # 原画没下下来（个别老礼装 404/超时）就退回方图，避免渲染成文件名文字
+    ce_src = {}
+    for t0 in model.get("teams") or []:
+        for s0 in t0.get("seats") or []:
+            for c0 in s0.get("ces") or []:
+                cid0 = int((c0 or {}).get("id") or 0)
+                if not cid0:
+                    continue
+                if f"../assets/ceart_{cid0}.png" in images:
+                    ce_src[cid0] = f"ceart_{cid0}.png"
+                elif f"../assets/ceface_{cid0}.png" in images:
+                    ce_src[cid0] = f"ceface_{cid0}.png"
+    html = build_html(model, ce_src)
     key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]
     d = store.file("cards")
     d.mkdir(parents=True, exist_ok=True)
     path = d / f"team_{key}.img"
     if path.is_file():
         return path.read_bytes()
-
-    from ..card import fetch as card_fetch
-
-    images = await asyncio.to_thread(card_fetch.remote_images, face_map(model), 6)
-    # 礼装原画是竖版：按显示比例居中裁切后再喂给渲染器，避免拉伸变形
-    images = await asyncio.to_thread(_crop_ce_images, images)
     # 职阶图标是随包本地素材，要显式喂给渲染器（否则画成空圆）
     cls_names = {"thumb_up.png", "star_single.png"}
     for t in model.get("teams") or []:
