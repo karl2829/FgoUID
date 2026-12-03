@@ -1436,7 +1436,7 @@ def refresh_usv_year(model: dict, meta: dict | None = None) -> dict:
         card = {"svt_id": sid, "name": names.get(sid, ""), "cno": 0, "ts": ts,
                 "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "pool_id": 0,
                 "src": "self", "count": 1, "owned": True,
-                "face": f"face_{sid}.png"}
+                "face": f"face_{sid}.png", "face_url": FACE.format(sid)}
         if self_group is None:
             self_group = {"gid": 0, "name": "自选 / 赠送", "kind": "自选",
                           "draws": 0, "cards": [], "ts": ts}
@@ -2169,6 +2169,11 @@ async def get_card_png(model: dict, quality: str = "std") -> bytes | None:
 
     need = list(model["grid_year"]) + list(model["grid"]) + list(model["pools"])
     mapping = {g["face"]: g["face_url"] for g in model["grid_year"]}
+    # 年记录里的卡（含读档自愈补进来的）可能不在 grid_year 里，漏了就会渲染成黑块
+    for _e in model.get("year_pools") or []:
+        for _c in _e.get("cards") or []:
+            if _c.get("face") and _c.get("face_url"):
+                mapping[_c["face"]] = _c["face_url"]
     for p in model["pools"]:
         for f in p["faces"]:
             mapping[f["face"]] = f["face_url"]
