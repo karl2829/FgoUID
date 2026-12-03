@@ -56,3 +56,11 @@ def test_collection_summary_uses_full_server_denominator():
     src = _src()
     assert 'year_mine = len(new_ids & have)' in src
     assert '图鉴 {model.get("year_mine", 0)} / {model.get("year_all", 0)}' in src
+
+
+def test_hist_source_checks_featured_list():
+    """逐抽记录命中的五星，要按 UP 名单区分 up / off，不能一律算 up。"""
+    src = _src()
+    i = src.index('逐抽记录里今年出的五星')
+    body = src[i:i + 1600]
+    assert 'src = "up" if sid in feats else "off"' in body
