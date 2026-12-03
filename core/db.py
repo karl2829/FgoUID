@@ -296,8 +296,14 @@ def format_servant(row: sqlite3.Row) -> str:
                     seen[-1] = (text, f"{first}~{int(a['asc']) + 1}")
                 else:
                     seen.append(item)
-            if len(seen) > 1:
-                lines.append("灵基属性：" + "　".join(f"{t} {l}" for t, l in seen))
+            merged = []
+            for text, label in seen:
+                first, last = label.split("~")[0], label.split("~")[-1]
+                a0 = asc_label(int(first) - 1)
+                a1 = asc_label(int(last) - 1)
+                merged.append((text, str(a0) if a0 == a1 else f"{a0}-{a1}"))
+            if len(merged) > 1:
+                lines.append("灵基属性：" + "　".join(f"{t} 灵基{l}" for t, l in merged))
         else:
             lines.append("　（部分从者特性随灵基变化，这里按基础灵基展示）")
     if row["gacha"]:
@@ -612,6 +618,14 @@ def cond_matches(cond: str, traits: set[str]) -> bool:
         if terms and all(t in traits for t in terms):
             return True
     return False
+
+
+def asc_label(asc: int) -> int:
+    """Atlas 的 ascension 索引 → 游戏内灵基序号。
+
+    索引 0/1/2 = 灵基1/2/3，3 和 4 都是「最终再临」的同一套数据 → 都算灵基4。
+    """
+    return min(int(asc), 3) + 1
 
 
 def svt_asc_traits(sid) -> dict[int, set[str]]:
