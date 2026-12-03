@@ -95,6 +95,32 @@ def pages_for(ce_no: str, show_all: bool = False,
                          "cls": x["cls"], "rarity": x["rarity"], "count": 0})
     except Exception:
         pass
+    # 按灵基区分的从者：标出「哪几档灵基能达标」（全档都达标就不标）
+    try:
+        from .db import _conn, cond_matches as _cm
+
+        con = _conn()
+        try:
+            ce_row = con.execute("SELECT cond FROM bond_bonus WHERE ce_no = ?",
+                                 (str(ce_no),)).fetchone()
+            cond = str(ce_row["cond"] or "") if ce_row else ""
+            asc_map: dict[str, dict[int, set[str]]] = {}
+            for r in con.execute("SELECT svt_id, asc, traits FROM svt_ascension"):
+                hit = asc_map.setdefault(str(r[0]), {})
+                hit[int(r[1])] = {p.strip() for p in str(r[2] or "").split("、") if p.strip()}
+        finally:
+            con.close()
+        if cond:
+            for r in rows:
+                hit = asc_map.get(str(r["svt_id"]))
+                if not hit:
+                    continue
+                ok = sorted(a for a, ts in hit.items() if _cm(cond, ts))
+                if ok and len(ok) < len(hit):
+                    r["asc"] = "灵基" + "·".join(str(a + 1) for a in ok)
+    except Exception:
+        pass
+
     want = _cls_set(only_cls)
     if want:
         rows = [r for r in rows if r["cls"] in want]
@@ -141,6 +167,15 @@ def model_for(ce_no: str, page: int = 0, show_all: bool = False,
             "show_all": show_all, "only_cls": only_cls, "total": len(pages)}
 
 
+def _asc_tag(row) -> str:
+    """灵基标注（只有「部分灵基达标」时才显示）。"""
+    try:
+        label = row["asc"]
+    except (KeyError, IndexError, TypeError):
+        return ""
+    return f'<div class="asc">{_html.escape(str(label))}</div>' if label else ""
+
+
 def _jp(row) -> bool:
     """sqlite.Row 有 jp 字段；运行时按条件补进来的 dict 没有 → 当国服处理。"""
     try:
@@ -154,6 +189,7 @@ def _sec_html(title: str, rows: list, icon: str = "", sub: str = "") -> str:
     cells = "".join(
         f'<div class="cell"><img src="../assets/face_{r["svt_id"]}.png">'
         + ('<div class="jp">日服</div>' if _jp(r) else "")
+        + _asc_tag(r)
         + f'<div class="nm">{esc(r["name"])}</div></div>'
         for r in rows)
     icon_html = f'<img src="../assets/{icon}">' if icon else ""
@@ -228,6 +264,7 @@ def _ce_row(ce: dict, rows: list) -> str:
         cells = "".join(
             f'<div class="cell"><img src="../assets/face_{r["svt_id"]}.png">'
             + ('<div class="jp">日服</div>' if _jp(r) else "")
+            + _asc_tag(r)
             + f'<div class="nm">{esc(r["name"])}</div></div>'
             for r in rows)
     cnt_label = "ALL" if cls_only else f"{len(rows)} 名"

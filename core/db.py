@@ -614,6 +614,24 @@ def cond_matches(cond: str, traits: set[str]) -> bool:
     return False
 
 
+def svt_asc_traits(sid) -> dict[int, set[str]]:
+    """{灵基序号(0起): 特性集合}；没有灵基差异的从者返回空 dict。"""
+    out: dict[int, set[str]] = {}
+    try:
+        con = _conn()
+        try:
+            for r in con.execute(
+                    "SELECT asc, traits FROM svt_ascension WHERE svt_id = ?", (str(sid),)):
+                ts = {p.strip() for p in str(r[1] or "").split("、") if p.strip()}
+                if ts:
+                    out[int(r[0])] = ts
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return {}
+    return out
+
+
 def bond_bonus_ids_for_svt(sid) -> set[str]:
     """按条件文本反查：这个从者能吃哪些羁绊加成礼装（编号集合）。"""
     traits = svt_trait_set(sid)
