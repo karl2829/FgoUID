@@ -339,6 +339,9 @@ async def fgo_servant(bot: Bot, ev: Event):
     # fgo从者币 / fgo从者币 <名字> 转给硬币查询
     if name.startswith("币"):
         return await _coins_impl(bot, ev, name[1:].strip())
+    # fgo从者羁绊户口 [职阶] 转给羁绊户口
+    if name.startswith("羁绊户口"):
+        return await _bond_rank_impl(bot, ev, name[len("羁绊户口"):].strip())
     if not name:
         return await bot.send("用法：fgo从者 <名称>，例如 fgo从者 摩根")
     rows = find_servants(name)
@@ -1063,15 +1066,13 @@ from .core.parsing import (  # noqa: E402  参数解析抽到 core/parsing.py，
     bond_parse as _bond_parse,
 )
 
-@sv.on_command(("从者羁绊户口", "羁绊户口"), block=True)
-async def fgo_bond_rank(bot: Bot, ev: Event):
-    if _rate_limited(bot, ev):
-        return
+async def _bond_rank_impl(bot: Bot, ev: Event, arg: str = ""):
     """按「能吃几张羁绊加成礼装」给从者排序；带职阶就是该职阶全量。"""
     from .core import bond_rank, bond_rank_card
 
-    arg = (ev.text or "").strip()
     cls_key = bond_rank.parse_class(arg) if arg else ""
+    if not cls_key and arg:
+        cls_key = ""
     if arg and not cls_key:
         return await bot.send(
             "职阶认不出来，可以写：fgo从者羁绊户口 术阶\n"
