@@ -80,3 +80,13 @@ def test_confirm_accepts_region_argument():
     src = _src()
     assert '@sv.on_command(("确认", "继续", "登录确认"), block=True)' in src
     assert '@sv.on_fullmatch(("确认"' not in src
+
+
+def test_refresh_can_finish_interrupted_first_sync():
+    """没有档案但有授权时，fgo刷新 要走全量同步并顺手绑定，而不是让用户再发一次 fgo刷新。"""
+    src = _src()
+    i = src.index('async def fgo_refresh')
+    body = src[i:i + 2400]
+    assert "first = not uid" in body
+    assert "profile_store.bind(" in body
+    assert "直接发 fgo刷新 继续" not in body

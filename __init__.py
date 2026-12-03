@@ -1929,19 +1929,6 @@ async def fgo_refresh(bot: Bot, ev: Event):
     from .core import profile_store, userprofile
 
     uid = profile_store.uid_of(ev.user_id)
-    if not uid:
-        info = _load_session(ev.user_id)
-        if info and time.time() - info["at"] <= SESSION_TTL:
-            # 授权还在但档案没落盘：多半是首次同步被中断（容器重启/断线）
-            return await bot.send(
-                "登录授权还在，但数据还没同步完（可能刚才连接中断了）。\n"
-                "直接发 fgo刷新 继续，不用重新扫码。")
-        return await bot.send(
-            "这个指令要用到你自己的账号数据，现在还没有。\n"
-            "· 扫码绑定：私聊发 fgo登录 → fgo确认（安卓/苹果都有号就发 fgo确认 苹果）\n"
-            "· 或者导入抓包：fgo导入 <链接>\n"
-            "绑定后这些指令都能用：fgo档案 / fgo抽卡记录 / fgo全部抽卡记录 / "
-            "fgo抽卡时间轴 / fgo图鉴 / fgo周常 / fgo硬币")
     info = _load_session(ev.user_id)
     if not info or time.time() - info["at"] > SESSION_TTL:
         _SESSIONS.pop(ev.user_id, None)
@@ -1951,9 +1938,13 @@ async def fgo_refresh(bot: Bot, ev: Event):
         return await bot.send("另一个账号正在同步，稍后再试。")
     await lock.acquire()
     try:
-        await bot.send("开始增量同步…")
+        first = not uid          # 首次同步被中断过：没有档案，但授权还在
+        await bot.send("开始首次同步…（首次约 1~3 分钟）" if first else "开始增量同步…")
         sess = info["sess"]
         rep, model, meta, latest_usk = await _sync_account(sess, None, info.get("usk"))
+        if not uid:
+            uid = int((rep.get("userGame") or [{}])[0].get("userId") or sess["sguid"])
+            profile_store.bind(ev.user_id, uid)
         userprofile.save(uid, model, meta)
         _save_session(ev.user_id, sess, latest_usk)
         await bot.send(f"刷新完成：{model['five_owned']} 骑五星 · {get_year_span(model)}")
