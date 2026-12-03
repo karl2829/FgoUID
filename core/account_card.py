@@ -1916,7 +1916,7 @@ def card_html(model: dict) -> str:
 
         # 末行如果没排满，用一块「本年小结」补上，别留大片空白
         used_last = sum(max(len(e.get("cards") or []), 1) for e in (rows[-1] if rows else []))
-        if rows and used_last < 8:
+        if rows and 1 < (8 - used_last):
             _st = model.get("year_stat") or {}
             _year = str(model.get("year") or "")
             _draws = sum(v for k, v in (model.get("monthly_draws") or {}).items()
