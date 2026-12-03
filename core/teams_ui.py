@@ -19,7 +19,7 @@ PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "teams_card2.html"
 
 FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
-CE_FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+CE_ART = "https://static.atlasacademy.io/CN/CharaGraph/{0}/{0}a.png"
 MC_ICON = "https://static.atlasacademy.io/CN/MysticCode/{}.png"
 
 
@@ -29,25 +29,35 @@ def _esc(s) -> str:
 
 
 def _seat_html(seat: dict, x: int, y: int) -> str:
+    """一个从者 = 一列：职阶图标 + 宝具数 + 星级 + 名字 + 等级/技能 + 礼装。"""
     name = _esc(seat.get("name") or "")
     np_ = int(seat.get("np") or 0)
     lv = int(seat.get("lv") or 0)
     sid = int(seat.get("svt") or seat.get("svt_id") or 0)
     face = _esc(seat.get("face") or f"face_{sid}.png")
+    cls = _esc(seat.get("cls_key") or "saber")
+    rarity = int(seat.get("rarity") or 0)
+    stars = "".join("★" for _ in range(max(0, min(rarity, 5))))
+    skills = "/".join(str(int(x)) for x in (seat.get("skills") or [])[:3])
+    append = [int(x or 0) for x in (seat.get("append") or [])][:5]
+    app = ("　追" + "".join(str(a) for a in append)) if any(append) else ""
     tag = '<span class="bk">后备</span>' if seat.get("backup") else ""
-    ces = ""
-    for i, ce in enumerate((seat.get("ces") or [])[:2]):
+    grand = '<span class="grand">冠位</span>' if seat.get("grand") else ""
+    out = (f'<div class="seat" style="left:{x}px;top:{y}px">'
+           f'<div class="av"><img src="../assets/{face}">'
+           f'<div class="cl"><img src="../assets/cls_{cls}.png"></div>'
+           f'<div class="np">宝{np_}</div>{tag}</div>'
+           f'<div class="stars">{stars}</div>'
+           f'<div class="nm">{name}</div>'
+           f'<div class="lvl">{grand}Lv{lv}　{skills}{app}</div>')
+    for i, ce in enumerate((seat.get("ces") or [])[:3]):
         cid = int((ce or {}).get("id") or 0)
         if not cid:
             continue
-        ces += (f'<div class="ce" style="left:{x + 6 + i * 42}px;top:{y + 138}px">'
-                f'<img src="../assets/ce_{cid}.png"></div>')
-    sub = f'{np_}宝 · Lv{lv}' if np_ or lv else ""
-    return (f'<div class="seat" style="left:{x}px;top:{y}px">'
-            f'<div class="av"><img src="../assets/{face}">{tag}</div>'
-            f'<div class="nm">{name}</div>'
-            f'<div class="sub">{sub}</div></div>' + ces)
-
+        badge = "满破" if ce.get("mb") else f'Lv{int(ce.get("lv") or 0)}'
+        out += (f'<div class="ce" style="top:{96 + i * 96}px">'
+                f'<img src="../assets/ceart_{cid}.png"><span>{badge}</span></div>')
+    return out + "</div>"
 
 def _team_html(team: dict, row_top: int) -> str:
     seats = team.get("seats") or []
@@ -60,12 +70,13 @@ def _team_html(team: dict, row_top: int) -> str:
         + (f'<span class="usr">{_esc(team.get("user"))}</span>' if team.get("user") else "")
         + f'</div>',
     ]
-    x = 66
+    seat_w = 152
+    x = 60
     for i, s in enumerate(seats[:6]):
-        parts.append(_seat_html(s, x + i * 116, row_top + 34))
+        parts.append(_seat_html(s, x + i * seat_w, row_top + 30))
     # 御主礼装放最后
     if mc.get("name"):
-        mx = x + len(seats[:6]) * 116 + 6
+        mx = x + len(seats[:6]) * seat_w + 10
         icon = mc.get("icon") or (f"mc_{int(mc.get('id') or 0)}.png" if mc.get("id") else "")
         mc_name = _esc(mc.get("name"))[:9]
         parts.append(
@@ -79,7 +90,7 @@ def _team_html(team: dict, row_top: int) -> str:
 def build_html(model: dict) -> str:
     tpl = TEMPLATE.read_text(encoding="utf-8")
     teams = model.get("teams") or []
-    row_h = 200
+    row_h = 420
     body = "".join(_team_html(t, i * row_h) for i, t in enumerate(teams))
     height = len(teams) * row_h + 8
     title = "日服前瞻" if model.get("preview") else ("当前活动" if model.get("auto") else "")
@@ -91,7 +102,7 @@ def build_html(model: dict) -> str:
         "TAG": _esc(title),
         "TEAMS": body,
         "HEIGHT": str(height),
-        "HINT": _esc(f'回复 1~{len(teams)} 看该队操作顺序'),
+        "HINT": _esc(f'查操作：fgo阵容 1操作 ~ {len(teams)}操作'),
     }
     for k, v in repl.items():
         tpl = tpl.replace("{{%s}}" % k, v)
@@ -109,7 +120,7 @@ def face_map(model: dict) -> dict[str, str]:
             for c in s.get("ces") or []:
                 cid = int((c or {}).get("id") or 0)
                 if cid:
-                    out[f"ce_{cid}.png"] = CE_FACE.format(cid)
+                    out[f"ceart_{cid}.png"] = CE_ART.format(cid)
         mc = t.get("mc") or {}
         mid = int(mc.get("id") or 0)
         if mid:
