@@ -1,26 +1,35 @@
 # -*- coding: utf-8 -*-
-"""阵容卡（HTML 版）：每支队伍按实际人数排，不再固定 5 格。
+"""阵容卡（HTML 版 v3）。
 
-旧版是 PIL 手绘，固定槽位导致「5 人阵容和 3 人阵容排版一样僵」，
-而且缺头像时会画成整块蓝色。这里改成 HTML + pytakumi：
-- 每队一行，从者按实际数量横向排（3~6 人）
-- 头像走和从者卡同一套素材，缺图就是空槽，不会整块蓝
-- 最多 8 队，一页到底，没有分页
+设计要点（来自实测反馈）：
+- 每支队伍一个**带边框的面板**，4 队之间有明显分格
+- 每个从者一**竖列**：职阶图标（按星级金/银/铜）+ 宝具数 + 星级 + 名字 + 等级/技能/追加 + 礼装小图
+- 面板高度按该队礼装数量**自适应**，不留大片空白
+- 点赞用 card/assets/teams/thumb_up.png，作者名带「作者：」前缀
+- 冠位从者用官方冠位职阶图标 + 金框
+- 追加技能用 / 分隔（1/0/0/1/1/0），不再粘成一串
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
-import json
 from pathlib import Path
 
 from . import render, store
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "teams_card2.html"
+CARD_ASSETS = PKG / "card" / "assets"
+TEAM_ASSETS = CARD_ASSETS / "teams"
 
 FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
-CE_ART = "https://static.atlasacademy.io/CN/CharaGraph/{0}/{0}a.png"
+CE_FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+GRAND_ICON = "https://static.atlasacademy.io/CN/ClassIcons/class1_{}.png"
 MC_ICON = "https://static.atlasacademy.io/CN/MysticCode/{}.png"
+
+SEAT_W = 148
+AVATAR = 132
+CE_W, CE_H = 132, 74
 
 
 def _esc(s) -> str:
@@ -28,63 +37,78 @@ def _esc(s) -> str:
             .replace(">", "&gt;").replace('"', "&quot;"))
 
 
-def _seat_html(seat: dict, x: int, y: int) -> str:
-    """一个从者 = 一列：职阶图标 + 宝具数 + 星级 + 名字 + 等级/技能 + 礼装。"""
+def _tier(rarity: int) -> str:
+    """职阶图标/星星配色：5-4★ 金，3★ 银，2★ 以下铜。"""
+    if rarity >= 4:
+        return "gold"
+    return "silver" if rarity == 3 else "bronze"
+
+
+def _num(values, limit: int = 5) -> str:
+    out = [str(int(v or 0)) for v in (values or [])][:limit]
+    return "/".join(out)
+
+
+def _seat_html(seat: dict, x: int, y: int, ce_top: int) -> str:
     name = _esc(seat.get("name") or "")
     np_ = int(seat.get("np") or 0)
     lv = int(seat.get("lv") or 0)
     sid = int(seat.get("svt") or seat.get("svt_id") or 0)
-    face = _esc(seat.get("face") or f"face_{sid}.png")
     cls = _esc(seat.get("cls_key") or "saber")
     rarity = int(seat.get("rarity") or 0)
+    tier = _tier(rarity)
     stars = "".join("★" for _ in range(max(0, min(rarity, 5))))
-    skills = "/".join(str(int(x)) for x in (seat.get("skills") or [])[:3])
-    append = [int(x or 0) for x in (seat.get("append") or [])][:5]
-    app = ("　追" + "".join(str(a) for a in append)) if any(append) else ""
+    skills = _num(seat.get("skills"), 3) or "-"
+    append = _num(seat.get("append"), 5)
+    grand = bool(seat.get("grand"))
+    icon = (f"grandcls_{int(seat.get('grand_cls') or 0)}.png" if grand
+            and seat.get("grand_cls") else f"cls_{cls}_{tier}.png")
     tag = '<span class="bk">后备</span>' if seat.get("backup") else ""
-    grand = '<span class="grand">冠位</span>' if seat.get("grand") else ""
     out = (f'<div class="seat" style="left:{x}px;top:{y}px">'
-           f'<div class="av"><img src="../assets/{face}">'
-           f'<div class="cl"><img src="../assets/cls_{cls}.png"></div>'
-           f'<div class="np">宝{np_}</div>{tag}</div>'
-           f'<div class="stars">{stars}</div>'
+           f'<div class="av{"" if not grand else " gd"}"><img src="../assets/face_{sid}.png">'
+           f'<div class="cl"><img src="../assets/{icon}"></div>'
+           f'<div class="np {tier}">宝{np_}</div>{tag}</div>'
+           f'<div class="stars {tier}">{stars}</div>'
            f'<div class="nm">{name}</div>'
-           f'<div class="lvl">{grand}Lv{lv}</div>'
-           f'<div class="sk">{skills}{app}</div>')
-    ce_top = 216
+           f'<div class="lvl">{"冠位 " if grand else ""}Lv{lv}</div>'
+           f'<div class="sk">{skills}' + (f'　追{append}' if any(seat.get('append') or []) else "")
+           + '</div>')
     for i, ce in enumerate((seat.get("ces") or [])[:3]):
         cid = int((ce or {}).get("id") or 0)
         if not cid:
             continue
         badge = "满破" if ce.get("mb") else f'Lv{int(ce.get("lv") or 0)}'
-        out += (f'<div class="ce" style="top:{ce_top + i * 92}px">'
-                f'<img src="../assets/ceart_{cid}.png"><span>{badge}</span></div>')
+        out += (f'<div class="ce" style="top:{ce_top + i * (CE_H + 8)}px">'
+                f'<img src="../assets/ceface_{cid}.png"><span>{badge}</span></div>')
     return out + "</div>"
 
-def _team_html(team: dict, row_top: int) -> str:
-    seats = team.get("seats") or []
+
+def _team_html(team: dict, top: int, height: int) -> str:
+    seats = (team.get("seats") or [])[:6]
     mc = team.get("mc") or {}
+    max_ce = max([len([c for c in (s.get("ces") or []) if (c or {}).get("id")])
+                  for s in seats] or [0])
+    ce_top = 214
+    body_h = ce_top + max_ce * (CE_H + 8) + 10
     parts = [
-        f'<div class="tno" style="top:{row_top + 8}px">'
-        f'<span class="n">{team.get("idx")}</span></div>',
-        f'<div class="tmeta" style="top:{row_top + 8}px">'
-        f'<span class="up">👍 {int(team.get("up") or 0)}</span>'
-        + (f'<span class="usr">{_esc(team.get("user"))}</span>' if team.get("user") else "")
-        + f'</div>',
+        f'<div class="panel" style="top:{top}px;height:{max(height, body_h)}px"></div>',
+        f'<div class="tno" style="top:{top + 16}px"><span>{team.get("idx")}</span></div>',
+        f'<div class="theader" style="top:{top + 18}px">'
+        f'<img src="../assets/thumb_up.png"><b>{int(team.get("up") or 0)}</b>'
+        f'<span class="usr">作者：{_esc(team.get("user") or "匿名")}</span>'
+        f'<span class="cnt">{len(seats)} 人</span></div>',
     ]
-    seat_w = 152
-    x = 60
-    for i, s in enumerate(seats[:6]):
-        parts.append(_seat_html(s, x + i * seat_w, row_top + 30))
-    # 御主礼装放最后
+    x0 = 70
+    for i, s in enumerate(seats):
+        parts.append(_seat_html(s, x0 + i * SEAT_W, top + 56, ce_top))
     if mc.get("name"):
-        mx = x + len(seats[:6]) * seat_w + 10
-        icon = mc.get("icon") or (f"mc_{int(mc.get('id') or 0)}.png" if mc.get("id") else "")
-        mc_name = _esc(mc.get("name"))[:9]
+        mx = x0 + len(seats) * SEAT_W + 8
+        mid = int(mc.get("id") or 0)
+        icon = f"mc_{mid}.png" if mid else ""
         parts.append(
-            f'<div class="mc" style="left:{mx}px;top:{row_top + 34}px">'
-            f'<div class="av"><img src="../assets/{_esc(icon)}"></div>'
-            f'<div class="nm">{mc_name}</div>'
+            f'<div class="mc" style="left:{mx}px;top:{top + 56}px">'
+            f'<div class="av"><img src="../assets/{icon}"></div>'
+            f'<div class="nm">{_esc(mc.get("name"))[:10]}</div>'
             f'<div class="sub">Lv{int(team.get("mc_lv") or 0)}</div></div>')
     return "".join(parts)
 
@@ -92,9 +116,15 @@ def _team_html(team: dict, row_top: int) -> str:
 def build_html(model: dict) -> str:
     tpl = TEMPLATE.read_text(encoding="utf-8")
     teams = model.get("teams") or []
-    row_h = 524
-    body = "".join(_team_html(t, i * row_h) for i, t in enumerate(teams))
-    height = len(teams) * row_h + 8
+    gap = 18
+    parts, y = [], 0
+    for t in teams:
+        seats = (t.get("seats") or [])[:6]
+        max_ce = max([len([c for c in (s.get("ces") or []) if (c or {}).get("id")])
+                      for s in seats] or [0])
+        h = 214 + max_ce * (CE_H + 8) + 14
+        parts.append(_team_html(t, y, h))
+        y += h + gap
     title = "日服前瞻" if model.get("preview") else ("当前活动" if model.get("auto") else "")
     repl = {
         "TITLE": _esc(model.get("name") or ""),
@@ -102,8 +132,8 @@ def build_html(model: dict) -> str:
         "AP": str(int(model.get("ap") or 0)),
         "COUNT": str(len(teams)),
         "TAG": _esc(title),
-        "TEAMS": body,
-        "HEIGHT": str(height),
+        "TEAMS": "".join(parts),
+        "HEIGHT": str(max(y, 10)),
         "HINT": _esc(f'查操作：fgo阵容 1操作 ~ {len(teams)}操作'),
     }
     for k, v in repl.items():
@@ -111,18 +141,29 @@ def build_html(model: dict) -> str:
     return tpl
 
 
+def _local(name: str) -> bytes | None:
+    for fp in (CARD_ASSETS / name, TEAM_ASSETS / name):
+        if fp.is_file():
+            try:
+                return fp.read_bytes()
+            except OSError:
+                return None
+    return None
+
+
 def face_map(model: dict) -> dict[str, str]:
-    """头像/礼装/礼装图标的 URL 映射（交给渲染器下载）。"""
     out: dict[str, str] = {}
     for t in model.get("teams") or []:
         for s in t.get("seats") or []:
             sid = int(s.get("svt") or s.get("svt_id") or 0)
             if sid:
                 out[f"face_{sid}.png"] = FACE.format(sid)
+            if s.get("grand") and s.get("grand_cls"):
+                out[f"grandcls_{int(s['grand_cls'])}.png"] = GRAND_ICON.format(int(s["grand_cls"]))
             for c in s.get("ces") or []:
                 cid = int((c or {}).get("id") or 0)
                 if cid:
-                    out[f"ceart_{cid}.png"] = CE_ART.format(cid)
+                    out[f"ceface_{cid}.png"] = CE_FACE.format(cid)
         mc = t.get("mc") or {}
         mid = int(mc.get("id") or 0)
         if mid:
@@ -143,9 +184,11 @@ async def get_png(model: dict, quality: str = "std") -> bytes | None:
 
     from ..card import fetch as card_fetch
 
-    import asyncio
-
     images = await asyncio.to_thread(card_fetch.remote_images, face_map(model), 6)
+    for nm in ("thumb_up.png", "star_single.png"):
+        blob = _local(nm)
+        if blob:
+            images[f"../assets/{nm}"] = blob
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
                                   extra_images=images, bleed=26, margin=8)
     try:
