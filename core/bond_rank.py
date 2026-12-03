@@ -91,12 +91,14 @@ def build(force: bool = False) -> list[dict]:
 
     out = []
     for s in svts:
-        ts = _traits_set(s)
+        base_ts = _traits_set(s)          # 基础灵基特性（不含各档灵基）
+        ts = set(base_ts)
+        # 每档灵基 = 基础 + 该档追加（按官方 3 档归并：0→1，1/2→2，3/4→3）
         stage_ts: dict[int, set[str]] = {}
         for a_i, blob in (asc.get(int(s["id"])) or {}).items():
             st = {p.strip() for p in blob.split("、") if p.strip()}
-            stage_ts[a_i] = st
             ts |= st
+            stage_ts.setdefault(asc_label(a_i), set()).update(base_ts | st)
         if not ts:
             continue
         hit = []
@@ -104,10 +106,12 @@ def build(force: bool = False) -> list[dict]:
         for ce in parsed:
             cond = str(ce.get("cond") or "")
             if cond_matches(cond, ts):
-                ok_stages = {asc_label(a) for a, st in stage_ts.items()
-                             if st and cond_matches(cond, ts | st)}
-                if stage_ts and 0 < len(ok_stages) < 3:
-                    need_asc |= ok_stages
+                # 只有当「基础灵基吃不到、必须靠某几档灵基」时才标注
+                if not cond_matches(cond, base_ts):
+                    ok_stages = {lab for lab, st in stage_ts.items()
+                                 if st and cond_matches(cond, st)}
+                    if stage_ts and 0 < len(ok_stages) < 3:
+                        need_asc |= ok_stages
                 hit.append({"ce_no": str(ce["ce_no"]),
                             "ce_id": str(ce.get("ce_id") or ""),
                             "name": ce["name"], "cond": cond})
