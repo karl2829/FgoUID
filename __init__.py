@@ -1930,6 +1930,12 @@ async def fgo_refresh(bot: Bot, ev: Event):
 
     uid = profile_store.uid_of(ev.user_id)
     if not uid:
+        info = _load_session(ev.user_id)
+        if info and time.time() - info["at"] <= SESSION_TTL:
+            # 授权还在但档案没落盘：多半是首次同步被中断（容器重启/断线）
+            return await bot.send(
+                "登录授权还在，但数据还没同步完（可能刚才连接中断了）。\n"
+                "直接发 fgo刷新 继续，不用重新扫码。")
         return await bot.send(
             "这个指令要用到你自己的账号数据，现在还没有。\n"
             "· 扫码绑定：私聊发 fgo登录 → fgo确认（安卓/苹果都有号就发 fgo确认 苹果）\n"
@@ -2337,6 +2343,12 @@ async def fgo_daily(bot: Bot, ev: Event):
     from .core import profile_store, userprofile
     uid = profile_store.uid_of(ev.user_id)
     if not uid:
+        info = _load_session(ev.user_id)
+        if info and time.time() - info["at"] <= SESSION_TTL:
+            # 授权还在但档案没落盘：多半是首次同步被中断（容器重启/断线）
+            return await bot.send(
+                "登录授权还在，但数据还没同步完（可能刚才连接中断了）。\n"
+                "直接发 fgo刷新 继续，不用重新扫码。")
         return await bot.send(
             "这个指令要用到你自己的账号数据，现在还没有。\n"
             "· 扫码绑定：私聊发 fgo登录 → fgo确认（安卓/苹果都有号就发 fgo确认 苹果）\n"
@@ -2400,6 +2412,12 @@ async def _coins_impl(bot: Bot, ev: Event, arg: str | None):
 
     uid = profile_store.uid_of(ev.user_id)
     if not uid:
+        info = _load_session(ev.user_id)
+        if info and time.time() - info["at"] <= SESSION_TTL:
+            # 授权还在但档案没落盘：多半是首次同步被中断（容器重启/断线）
+            return await bot.send(
+                "登录授权还在，但数据还没同步完（可能刚才连接中断了）。\n"
+                "直接发 fgo刷新 继续，不用重新扫码。")
         return await bot.send(
             "这个指令要用到你自己的账号数据，现在还没有。\n"
             "· 扫码绑定：私聊发 fgo登录 → fgo确认（安卓/苹果都有号就发 fgo确认 苹果）\n"
@@ -2496,6 +2514,12 @@ async def fgo_profile(bot: Bot, ev: Event):
 
     uid = profile_store.uid_of(ev.user_id)
     if not uid:
+        info = _load_session(ev.user_id)
+        if info and time.time() - info["at"] <= SESSION_TTL:
+            # 授权还在但档案没落盘：多半是首次同步被中断（容器重启/断线）
+            return await bot.send(
+                "登录授权还在，但数据还没同步完（可能刚才连接中断了）。\n"
+                "直接发 fgo刷新 继续，不用重新扫码。")
         return await bot.send(
             "这个指令要用到你自己的账号数据，现在还没有。\n"
             "· 扫码绑定：私聊发 fgo登录 → fgo确认（安卓/苹果都有号就发 fgo确认 苹果）\n"
