@@ -1958,10 +1958,13 @@ def card_html(model: dict) -> str:
                 when = datetime.fromtimestamp(int(e["ts"])).strftime("%m-%d")
         except (TypeError, ValueError, OSError):
             when = ""
+        multi = len(e.get("cards") or []) > 1
         return (f'<div class="ypname">{name}</div>'
-                f'<div class="ypbox">' + "".join(_ycell(g) for g in e["cards"]) + '</div>'
+                f'<div class="ypbox">'
+                + "".join(_ycell(g, show_date=multi) for g in e["cards"]) + '</div>'
                 f'<div class="ypdraw">{tail}'
-                + (f'<span class="ypwhen">{when}</span>' if when else "") + '</div>')
+                + (f'<span class="ypwhen">{when}</span>' if when and not multi else "")
+                + '</div>')
 
     _TAG_SPAN = {k: f'<span class="tg {c}">{t}</span>' for k, (t, c) in
                  {"up": ("UP", "up"), "bag": ("福袋", "bag"), "off": ("歪", "off"),
