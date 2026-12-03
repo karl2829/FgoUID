@@ -90,3 +90,10 @@ def test_refresh_can_finish_interrupted_first_sync():
     assert "first = not uid" in body
     assert "profile_store.bind(" in body
     assert "直接发 fgo刷新 继续" not in body
+
+
+def test_friend_point_pools_not_stored():
+    """友情点池不写入 nums / gacha_raw（垃圾数据，和五星统计无关）。"""
+    src = _src()
+    assert "if fgo_login_core.is_friend_point(gid):" in src
+    assert "if not fgo_login_core.is_friend_point(int(r.get(\"gachaId\") or 0))" in src
