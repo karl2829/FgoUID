@@ -840,6 +840,22 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             slot["ts"] = max(slot["ts"], g["ts"])
         ent["ts"] = max(ent["ts"], g["ts"])
 
+    # 自选券一年只有一次：多于 1 个「自选」的，其余应该是歪出来的（或未定）
+    _selfs = sorted([g for g in yg if g.get("src") == "self"],
+                    key=lambda g: -int(g.get("ts") or 0))
+    for _g in _selfs[1:]:
+        _gid = match_pool(int(_g["svt_id"]), int(_g["ts"])) or \
+            attribute_pool(int(_g["svt_id"]), int(_g["ts"]))
+        if _gid:
+            _gi = gtype.get(_gid) or {}
+            _ft = {int(x) for x in (featured_map.get(_gid) or []) if str(x).isdigit()}
+            _g["pool_id"] = _gid
+            _g["src"] = ("bag" if str(_gi.get("gacha_type") or "") == "chargeStone"
+                         else ("up" if int(_g["svt_id"]) in _ft else "off"))
+        else:
+            _g["src"] = "unknown"
+        _g.pop("from", None)
+
     year_pools = []
     rank = {"up": 0, "bag": 1, "off": 2, "unknown": 3, "self": 4}
     for ent in groups.values():
@@ -1433,9 +1449,11 @@ def refresh_usv_year(model: dict, meta: dict | None = None) -> dict:
             continue
         if rarity.get(sid) != 5:
             continue
+        already_self = any(c.get("src") == "self" for e in pools
+                           for c in (e.get("cards") or []))
         card = {"svt_id": sid, "name": names.get(sid, ""), "cno": 0, "ts": ts,
                 "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "pool_id": 0,
-                "src": "self", "count": 1, "owned": True,
+                "src": "self" if not already_self else "unknown", "count": 1, "owned": True,
                 "face": f"face_{sid}.png", "face_url": FACE.format(sid)}
         if self_group is None:
             self_group = {"gid": 0, "name": "自选 / 赠送", "kind": "自选",
@@ -2027,7 +2045,9 @@ def card_html(model: dict) -> str:
         return (f'<div class="yps" style="position:relative;height:{total_h}px">'
                 + "".join(parts) + '</div>')
 
-    year_pools = _rows_html(model.get("year_pools") or [])
+    _pools_sorted = sorted(model.get("year_pools") or [],
+                           key=lambda e: -int(e.get("ts") or 0))
+    year_pools = _rows_html(_pools_sorted)
     # 本年小结：单独一行放在汇总下面（不占网格格子），与近期卡池之间留白
     _yd = sum(v for k, v in (model.get("monthly_draws") or {}).items()
               if str(k).startswith(str(model.get("year") or "")))
