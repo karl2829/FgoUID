@@ -1429,6 +1429,9 @@ def attribute_open_pool(nums: dict, sid: int, ts: int) -> tuple[int, str]:
             continue
         if str(r["gacha_type"] or "") == "friendPoint":
             continue
+        # 剧情/常驻池一直开着，不能拿它解释「这次是哪抽来的」
+        if any(k in str(r["name"] or "") for k in ("剧情", "常驻", "新手教程")):
+            continue
         cands.append((n, gid, str(r["gacha_type"] or ""), r["featured"]))
     if not cands:
         return 0, ""
