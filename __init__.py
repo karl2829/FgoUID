@@ -2023,7 +2023,8 @@ async def fgo_login(bot: Bot, ev: Event):
         "只做游戏侧一次性授权：不登录 B站账号、不改动游戏数据，\n"
         "数据仅用于生成个人卡片，fgo登出 可随时删除。\n"
         "\n"
-        f"回复 fgo确认 继续（{CONFIRM_TTL // 60} 分钟内有效，每小时限 1 次）")
+        f"回复 fgo确认 继续（{CONFIRM_TTL // 60} 分钟内有效，每小时限 1 次）\n"
+        "安卓/苹果都有号的话，可以指定：fgo确认 安卓 ／ fgo确认 苹果 ／ fgo确认 渠道")
 
 
 @sv.on_fullmatch(("确认", "继续", "登录确认"), block=True)
@@ -2077,9 +2078,19 @@ async def fgo_login_confirm(bot: Bot, ev: Event):
             return await bot.send("二维码已失效，请重新发送 fgo登录")
         uid, nickname, access_key = access_key
         await bot.send("授权成功，正在登录游戏…")
+        from .core.parsing import parse_region as _parse_region
+
+        want = _parse_region(ev.text or "")
+        order = tuple([want] + [r for r in ("android", "ios", "uo") if r != want]) \
+            if want else ("android", "ios", "uo")
         sess, region, pools = await asyncio.to_thread(
-            fgo_login_core.probe_region, access_key, uid, nickname)
-        logger.info(f"[FGOUID] 登录区服：{region}（userGacha {pools} 个池）")
+            fgo_login_core.probe_region, access_key, uid, nickname, order)
+        region_cn = {"android": "安卓", "ios": "苹果", "uo": "渠道"}.get(region, region)
+        logger.info(f"[FGOUID] 登录区服：{region}（userGacha {pools} 个池，指定={want or '自动'}）")
+        if pools == 0:
+            await bot.send(
+                "⚠ 这个账号在这几个入口都没拿到抽卡记录。\n"
+                "如果你安卓/苹果都有号，试试重新 fgo登录 后发「fgo确认 苹果」或「fgo确认 安卓」指定区服。")
         _save_session(qq, sess)
         global _SYNC_QUEUE
         lock = _sync_lock()
@@ -2107,7 +2118,8 @@ async def fgo_login_confirm(bot: Bot, ev: Event):
             profile_store.bind(qq, fgo_uid)
             _save_session(qq, sess, latest_usk)
             _LOGIN_LOCK[qq] = time.time()      # 全部成功后才计冷却
-            await bot.send(f"同步完成：{model['five_owned']} 骑五星 · 导出 {get_year_span(model)}")
+            await bot.send(f"同步完成（{region_cn}区）：{model['five_owned']} 骑五星 · "
+                           f"导出 {get_year_span(model)}")
             card = await get_card_png(model, quality_of(ev))
             if card:
                 await bot.send(MessageSegment.image(card))

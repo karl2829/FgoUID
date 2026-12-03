@@ -61,3 +61,15 @@ def test_logout_clears_session():
     body = src[start:start + 900]
     assert "_drop_session(qq)" in body
     assert "_PENDING_CONFIRM.pop(qq" in body
+
+
+def test_region_parse_from_confirm_text():
+    """fgo确认 后面能指定区服；不写就自动探测。"""
+    from core.parsing import parse_region
+
+    assert parse_region("") == ""
+    assert parse_region("苹果") == "ios"
+    assert parse_region("ios") == "ios"
+    assert parse_region("安卓") == "android"
+    assert parse_region("渠道") == "uo"
+    assert parse_region("随便") == ""
