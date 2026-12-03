@@ -1354,6 +1354,27 @@ def refresh_bag_stats(model: dict, nums: dict | None = None) -> dict:
     return model
 
 
+def refresh_first_obtain(model: dict, coll: dict | None = None) -> dict:
+    """用图鉴表修正 grid 里的「首次获取时间」：老档案多副本会显示成最后一只的时间。
+
+    图鉴的 createdAt 是首次获得（多副本时比 userSvt 更早），比它早才替换。
+    """
+    if not model or not isinstance(coll, dict):
+        return model
+    grid = model.get("grid") or []
+    for g in grid:
+        try:
+            sid = int(g.get("svt_id") or 0)
+            row = coll.get(str(sid)) or {}
+            ts = int(row.get("createdAt") or 0)
+            cur = int(g.get("ts") or 0)
+        except (TypeError, ValueError):
+            continue
+        if ts and (not cur or ts < cur):
+            g["ts"] = ts
+    return model
+
+
 def reconcile(model: dict) -> dict:
     """给旧汇总档重算「固定口径」字段，避免必须重新同步。
 
