@@ -74,8 +74,8 @@ def build(force: bool = False) -> list[dict]:
             " ORDER BY CAST(ce_no AS INTEGER)")]
         svts = [dict(r) for r in con.execute(
             "SELECT id, name, servant_class, rarity, traits, alignment, gender, gacha"
-            " FROM servants WHERE region='CN' AND rarity >= 4"
-            "   AND gacha != 'enemyCollectionDetail'")]
+            " FROM servants WHERE region='CN'"
+            "   AND gacha NOT IN ('enemyCollectionDetail', '不可获得')")]
     finally:
         con.close()
 
