@@ -64,3 +64,10 @@ def test_hist_source_checks_featured_list():
     i = src.index('逐抽记录里今年出的五星')
     body = src[i:i + 1600]
     assert 'src = "up" if sid in feats else "off"' in body
+
+
+def test_year_includes_copy_obtained_this_year():
+    """图鉴首次获得很早、但今年又拿到一只（自选券）也要进年度记录。"""
+    src = _src()
+    assert "④ 图鉴首次获得是很久以前" in src
+    assert '"_src = "self"' in src or 'src = "self"' in src
