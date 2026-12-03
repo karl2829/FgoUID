@@ -1398,6 +1398,51 @@ def year_five_total(year: int) -> int:
         con.close()
 
 
+def attribute_open_pool(nums: dict, sid: int, ts: int) -> tuple[int, str]:
+    """没有逐抽记录时，按「获得时开着的池里你抽得最多的那个」归属。
+
+    返回 (pool_id, src)：src = up / off / bag；找不到返回 (0, "")。
+    """
+    if not ts or not nums:
+        return 0, ""
+    try:
+        from .db import _conn
+
+        con = _conn()
+        try:
+            rows = con.execute(
+                "SELECT id, name, gacha_type, started_at, ended_at, featured"
+                " FROM gacha_names WHERE COALESCE(region,'CN')='CN'").fetchall()
+        finally:
+            con.close()
+    except Exception:
+        return 0, ""
+    cands = []
+    for r in rows:
+        try:
+            gid = int(r["id"])
+            st, ed = int(r["started_at"] or 0), int(r["ended_at"] or 0) or 2 ** 31
+            n = int(nums.get(str(gid), 0) or 0)
+        except (TypeError, ValueError):
+            continue
+        if not n or not st or not (st <= ts <= ed):
+            continue
+        if str(r["gacha_type"] or "") == "friendPoint":
+            continue
+        cands.append((n, gid, str(r["gacha_type"] or ""), r["featured"]))
+    if not cands:
+        return 0, ""
+    cands.sort(reverse=True)
+    n, gid, typ, feat = cands[0]
+    if typ == "chargeStone":
+        return gid, "bag"
+    try:
+        ids = {int(x) for x in json.loads(feat or "[]")}
+    except Exception:
+        ids = set()
+    return gid, ("up" if int(sid) in ids else "off")
+
+
 def refresh_usv_year(model: dict, meta: dict | None = None) -> dict:
     """补上「老号今年又拿到一只」的五星（自选券 / 重复获得），老档案免重新同步。
 
@@ -1451,9 +1496,12 @@ def refresh_usv_year(model: dict, meta: dict | None = None) -> dict:
             continue
         already_self = any(c.get("src") == "self" for e in pools
                            for c in (e.get("cards") or []))
+        gid, src = attribute_open_pool((meta.get("sync") or {}).get("nums") or {}, sid, ts)
+        if not gid:
+            src = "self" if not already_self else "unknown"
         card = {"svt_id": sid, "name": names.get(sid, ""), "cno": 0, "ts": ts,
-                "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "pool_id": 0,
-                "src": "self" if not already_self else "unknown", "count": 1, "owned": True,
+                "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "pool_id": gid,
+                "src": src, "count": 1, "owned": True,
                 "face": f"face_{sid}.png", "face_url": FACE.format(sid)}
         if card["src"] == "self":
             target = self_group
