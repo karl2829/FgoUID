@@ -318,7 +318,10 @@ def is_stale_long_pool(gacha_id: int, since: int) -> bool:
 def pools_in_window(gacha_ids: list[int], since: int) -> set[int]:
     """在这些卡池里，挑出「在 since 之后还开过」的那些。
 
-    判定用卡池表的 started_at / ended_at：ended_at=0 表示常驻未关，永远算在内。
+    判定用卡池表的 started_at / ended_at：
+    - ended_at >= since：窗口内还开着（含 2038 那种永不过期）
+    - ended_at 缺失(0) 时退回看 started_at：窗口内才开的也算
+    - 两个时间都没有的老池直接跳过（不可能有窗口内抽取）
     卡池在窗口内没开过，就不可能有窗口内的抽取记录，所以这个过滤是无损的。
     """
     if not since or not gacha_ids:
@@ -333,8 +336,10 @@ def pools_in_window(gacha_ids: list[int], since: int) -> set[int]:
             marks = ",".join("?" * len(chunk))
             rows = con.execute(
                 f"""SELECT id FROM gacha_names
-                     WHERE id IN ({marks}) AND (ended_at = 0 OR ended_at >= ?)""",
-                chunk + [since]).fetchall()
+                     WHERE id IN ({marks})
+                       AND (ended_at >= ?
+                            OR (ended_at = 0 AND started_at >= ?))""",
+                chunk + [since, since]).fetchall()
             out.update(int(r[0]) for r in rows)
     except Exception:
         return set(gacha_ids)
