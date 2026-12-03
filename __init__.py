@@ -1776,9 +1776,19 @@ def _extra_meta(rep: dict, pools: int = 0) -> dict:
                 sid = int(r["svtId"])
             except (TypeError, ValueError, KeyError):
                 continue
-            usv[str(sid)] = {k: r.get(k) for k in
-                             ("createdAt", "updatedAt", "lv", "exp", "treasureDeviceLv1",
-                              "skillLv1", "skillLv2", "skillLv3", "limitCount")}
+            row = {k: r.get(k) for k in
+                   ("createdAt", "updatedAt", "lv", "exp", "treasureDeviceLv1",
+                    "skillLv1", "skillLv2", "skillLv3", "limitCount")}
+            old = usv.get(str(sid))
+            if old:      # 满宝后多出的副本是独立一行：留最早时间、np 累加
+                try:
+                    if int(row.get("createdAt") or 0) > int(old.get("createdAt") or 0):
+                        row["createdAt"] = old.get("createdAt")
+                    row["treasureDeviceLv1"] = int(old.get("treasureDeviceLv1") or 1) + \
+                        int(row.get("treasureDeviceLv1") or 1)
+                except (TypeError, ValueError):
+                    pass
+            usv[str(sid)] = row
         meta["usv_raw"] = usv
     except Exception:
         pass
