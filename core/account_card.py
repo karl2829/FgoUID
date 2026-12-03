@@ -598,18 +598,24 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         s_meta = svt.get(sid, {})
         got_n = max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0), 1)
         gid, src = 0, "self"
-        if not is_non_gacha(ts):
-            gid = match_pool(sid, ts) or attribute_pool(sid, ts)
-            if gid and is_normal_pool(gid):
-                continue                  # 常驻 / 剧情池不算
-            ginfo = gtype.get(gid) or {}
-            feats = {int(x) for x in (featured_map.get(gid) or []) if str(x).isdigit()}
-            if str(ginfo.get("gacha_type") or "") == "chargeStone":
-                src = "bag"
-            elif sid in feats:
-                src = "up"
-            else:
-                src = "off" if gid else "unknown"
+        # 先按卡池归属找：逐抽记录精确匹配 → 当时的开放卡池推断。
+        # 只有「两个都找不到、且那段时间确实没有抽卡记录」才算自选/赠送。
+        # （之前先判 is_non_gacha，逐抽记录不全时会把抽出来的判成自选）
+        gid = match_pool(sid, ts) or attribute_pool(sid, ts)
+        if gid and is_normal_pool(gid):
+            continue                      # 常驻 / 剧情池不算
+        ginfo = gtype.get(gid) or {}
+        feats = {int(x) for x in (featured_map.get(gid) or []) if str(x).isdigit()}
+        if str(ginfo.get("gacha_type") or "") == "chargeStone":
+            src = "bag"
+        elif gid and sid in feats:
+            src = "up"
+        elif gid:
+            src = "off"
+        elif is_non_gacha(ts):
+            src = "self"                  # 那两个都找不到 + 期间没抽卡 → 自选/赠送
+        else:
+            src = "unknown"
         yg.append({
             "svt_id": sid, "name": s_meta.get("name", ""), "cno": cno.get(sid, 0),
             "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "ts": ts,
@@ -633,18 +639,21 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             continue
         seen_sid.add(sid)
         gid, src = 0, "self"
-        if not is_non_gacha(ts):
-            gid = match_pool(sid, ts) or attribute_pool(sid, ts)
-            if gid and is_normal_pool(gid):
-                continue                  # 常驻 / 剧情池不算
-            ginfo = gtype.get(gid) or {}
-            feats = {int(x) for x in (featured_map.get(gid) or []) if str(x).isdigit()}
-            if str(ginfo.get("gacha_type") or "") == "chargeStone":
-                src = "bag"
-            elif sid in feats:
-                src = "up"
-            else:
-                src = "off" if gid else "unknown"
+        gid = match_pool(sid, ts) or attribute_pool(sid, ts)
+        if gid and is_normal_pool(gid):
+            continue                      # 常驻 / 剧情池不算
+        ginfo = gtype.get(gid) or {}
+        feats = {int(x) for x in (featured_map.get(gid) or []) if str(x).isdigit()}
+        if str(ginfo.get("gacha_type") or "") == "chargeStone":
+            src = "bag"
+        elif gid and sid in feats:
+            src = "up"
+        elif gid:
+            src = "off"
+        elif is_non_gacha(ts):
+            src = "self"
+        else:
+            src = "unknown"
         yg.append({
             "svt_id": sid, "name": s_meta.get("name", ""), "cno": cno.get(sid, 0),
             "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "ts": ts,

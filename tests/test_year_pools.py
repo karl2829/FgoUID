@@ -24,7 +24,15 @@ def test_fubao_pool_marked_bag():
 
 def test_off_banner_marked_off():
     src = _src()
-    assert 'src = "off" if gid else "unknown"' in src
+    assert 'elif gid:' in src and 'src = "off"' in src
+
+
+def test_pool_attribution_before_non_gacha():
+    """先找卡池归属，找不到再看是不是自选：逐抽记录不全时不能直接判成自选。"""
+    src = _src()
+    i_pool = src.index('gid = match_pool(sid, ts) or attribute_pool(sid, ts)')
+    i_self = src.index('elif is_non_gacha(ts):')
+    assert i_pool < i_self
 
 
 def test_groups_sorted_by_acquire_time_desc():
