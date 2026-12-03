@@ -141,11 +141,19 @@ def model_for(ce_no: str, page: int = 0, show_all: bool = False,
             "show_all": show_all, "only_cls": only_cls, "total": len(pages)}
 
 
+def _jp(row) -> bool:
+    """sqlite.Row 有 jp 字段；运行时按条件补进来的 dict 没有 → 当国服处理。"""
+    try:
+        return bool(row["jp"])
+    except (KeyError, IndexError, TypeError):
+        return False
+
+
 def _sec_html(title: str, rows: list, icon: str = "", sub: str = "") -> str:
     esc = _html.escape
     cells = "".join(
         f'<div class="cell"><img src="../assets/face_{r["svt_id"]}.png">'
-        + ('<div class="jp">日服</div>' if r["jp"] else "")
+        + ('<div class="jp">日服</div>' if _jp(r) else "")
         + f'<div class="nm">{esc(r["name"])}</div></div>'
         for r in rows)
     icon_html = f'<img src="../assets/{icon}">' if icon else ""
@@ -219,7 +227,7 @@ def _ce_row(ce: dict, rows: list) -> str:
     else:
         cells = "".join(
             f'<div class="cell"><img src="../assets/face_{r["svt_id"]}.png">'
-            + ('<div class="jp">日服</div>' if r["jp"] else "")
+            + ('<div class="jp">日服</div>' if _jp(r) else "")
             + f'<div class="nm">{esc(r["name"])}</div></div>'
             for r in rows)
     cnt_label = "ALL" if cls_only else f"{len(rows)} 名"
@@ -331,7 +339,7 @@ async def get_class_png(classes, page: int = 0, quality: str = "std"):
         for r in item[1]:
             sid = str(r["svt_id"])
             if sid:
-                mapping[f"face_{sid}.png"] = (FACE_URL_JP if r["jp"] else FACE_URL).format(sid)
+                mapping[f"face_{sid}.png"] = (FACE_URL_JP if _jp(r) else FACE_URL).format(sid)
         if len(item) > 2:                       # 按职阶模式：这一节的礼装卡面
             ce_row = item[2]
             cid = ce_row["ce_id"] if "ce_id" in ce_row.keys() else ""
@@ -391,7 +399,7 @@ async def get_bond_png(ce_no: str, page: int = 0, show_all: bool = False,
         for r in rows:
             sid = str(r["svt_id"])
             if sid:
-                url = FACE_URL_JP if r["jp"] else FACE_URL
+                url = FACE_URL_JP if _jp(r) else FACE_URL
                 mapping[f"face_{sid}.png"] = url.format(sid)
     ce_row = model["ce"]
     cid = ce_row["ce_id"] if "ce_id" in ce_row.keys() else ""

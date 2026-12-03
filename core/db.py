@@ -634,7 +634,8 @@ def bond_bonus_extra_servants(ce_no: str) -> list[dict]:
         ok = any(t in ts for t in terms) if any_mode else all(t in ts for t in terms)
         if ok:
             out.append({"svt_id": str(r["id"]), "name": r["name"],
-                        "cls": cls_cn or "", "rarity": int(r["rarity"] or 0)})
+                        "cls": cls_cn or "", "rarity": int(r["rarity"] or 0),
+                        "jp": 0, "count": 0})
     return out
 
 
