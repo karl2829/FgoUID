@@ -347,6 +347,20 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         except (TypeError, ValueError):
             pass
 
+    # 图鉴表的 createdAt 对「首次获得」也有效（多副本时比 userSvt 更早），
+    # 两边取较早的那个，避免满宝后多出的副本把时间带偏
+    try:
+        for _r in coll:
+            _sid = int(_r.get("svtId"))
+            _ts = int(_r.get("createdAt") or 0)
+            if not _ts:
+                continue
+            _prev = usv_first.get(_sid)
+            if _prev is None or _ts < _prev:
+                usv_first[_sid] = _ts
+    except (TypeError, ValueError, KeyError):
+        pass
+
     coll_by_id = {}
     for r in coll:
         try:
