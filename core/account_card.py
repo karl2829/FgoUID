@@ -1761,9 +1761,8 @@ def card_html(model: dict) -> str:
         """一个卡池 = 一个带标题的框：池名 + 每张卡（带 UP/歪 标记）+ 底部抽数。"""
         if e["kind"] == "自选" or any(c.get("src") == "self" for c in e["cards"]):
             tail = "赠送 / 自选"
-        elif e.get("kind") == "福袋":
-            tail = f'{e["draws"]:,}<s>抽</s> · 福袋'
         else:
+            # 「福袋」已经标在每张卡左上角，框下只留抽数
             tail = f'{e["draws"]:,}<s>抽</s>'
         name = _short_name(e.get("name") or "")
         when = ""
