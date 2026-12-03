@@ -76,24 +76,31 @@ def build(force: bool = False) -> list[dict]:
             "SELECT id, name, servant_class, rarity, traits, alignment, gender, gacha"
             " FROM servants WHERE region='CN'"
             "   AND gacha NOT IN ('enemyCollectionDetail', '不可获得')")]
+        asc = {}
+        try:
+            for a in con.execute("SELECT svt_id, traits FROM svt_ascension"):
+                asc.setdefault(int(a[0]), []).append(str(a[1] or ""))
+        except Exception:
+            asc = {}
     finally:
         con.close()
 
-    parsed = []
-    for ce in ces:
-        terms = re.findall(r"〔([^〕]+)〕", str(ce.get("cond") or ""))
-        if terms:
-            parsed.append((ce, terms, "或" in str(ce.get("cond") or "")))
+    from .db import cond_matches
+
+    parsed = [ce for ce in ces if re.search(r"〔[^〕]+〕", str(ce.get("cond") or ""))]
 
     out = []
     for s in svts:
         ts = _traits_set(s)
+        for blob in asc.get(int(s["id"]), []):
+            for part in blob.split("、"):
+                if part.strip():
+                    ts.add(part.strip())
         if not ts:
             continue
         hit = []
-        for ce, terms, any_mode in parsed:
-            ok = any(t in ts for t in terms) if any_mode else all(t in ts for t in terms)
-            if ok:
+        for ce in parsed:
+            if cond_matches(str(ce.get("cond") or ""), ts):
                 hit.append({"ce_no": str(ce["ce_no"]),
                             "ce_id": str(ce.get("ce_id") or ""),
                             "name": ce["name"], "cond": ce.get("cond") or ""})

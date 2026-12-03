@@ -274,7 +274,32 @@ def format_servant(row: sqlite3.Row) -> str:
         lines.append(f"HP {row['hp_base']} → {row['hp_max']}（Lv.{row['max_level'] or 90}）")
     if row["traits"]:
         lines.append(f"特性：{row['traits'][:120]}")
-        lines.append("　（部分从者特性随灵基变化，这里按基础灵基展示）")
+        # 按灵基变化的属性（fgo-wiki 只记基础灵基，这里补上每档）
+        try:
+            con = _conn()
+            try:
+                asc = list(con.execute(
+                    "SELECT asc, alignment, attribute, traits FROM svt_ascension"
+                    " WHERE svt_id = ? ORDER BY asc", (str(row["id"]),)))
+            finally:
+                con.close()
+        except sqlite3.Error:
+            asc = []
+        if asc:
+            seen = []
+            for a in asc:
+                label = f"灵基{int(a['asc']) + 1}"
+                text = f"{a['alignment']}（{a['attribute']}）" if a["alignment"] else str(a["attribute"] or "")
+                item = (text, label)
+                if seen and seen[-1][0] == text:
+                    first = seen[-1][1].split("~")[0]
+                    seen[-1] = (text, f"{first}~{int(a['asc']) + 1}")
+                else:
+                    seen.append(item)
+            if len(seen) > 1:
+                lines.append("灵基属性：" + "　".join(f"{t} {l}" for t, l in seen))
+        else:
+            lines.append("　（部分从者特性随灵基变化，这里按基础灵基展示）")
     if row["gacha"]:
         lines.append(f"卡池：{row['gacha']}")
     lines.append(f"（{row['region']} 数据｜ID {row['id']}）")
@@ -535,12 +560,18 @@ def svt_trait_set(sid) -> set[str]:
     羁绊加成礼装的条件（〔秩序〕且〔女性〕）会用到阵营和性别，
     而这两项不在 traits 字段里，只按 traits 匹配会漏人（如山鲁佐德）。
     """
+    asc_traits: list[str] = []
     try:
         con = _conn()
         try:
             r = con.execute(
                 "SELECT traits, alignment, gender, servant_class FROM servants"
                 " WHERE id = ? AND region = 'CN'", (str(sid),)).fetchone()
+            try:
+                asc_traits = [str(x[0] or "") for x in con.execute(
+                    "SELECT traits FROM svt_ascension WHERE svt_id = ?", (str(sid),))]
+            except sqlite3.Error:
+                asc_traits = []
         finally:
             con.close()
     except sqlite3.Error:
@@ -562,7 +593,25 @@ def svt_trait_set(sid) -> set[str]:
     cls_cn = _CLASS_CN_MAP.get(str(r["servant_class"] or "").lower())
     if cls_cn:
         out.add(cls_cn)
+    # 按灵基变化的属性/特性：任一灵基命中就算达标（fgo-wiki 只记基础灵基，会漏）
+    for blob in asc_traits:
+        for part in blob.split("、"):
+            if part.strip():
+                out.add(part.strip())
     return out
+
+
+def cond_matches(cond: str, traits: set[str]) -> bool:
+    """礼装条件是否命中：按「或」拆成子句，每个子句内的〔…〕要全部命中。
+
+    例：``（〔混沌〕且〔七骑士职阶〕）或特指从者「所罗门」``
+    → 先看「混沌且七骑士」，不满足再看第二条（指名的所罗门，靠名单兜底）。
+    """
+    for clause in re.split(r"或", str(cond or "")):
+        terms = re.findall(r"〔([^〕]+)〕", clause)
+        if terms and all(t in traits for t in terms):
+            return True
+    return False
 
 
 def bond_bonus_ids_for_svt(sid) -> set[str]:
@@ -581,14 +630,7 @@ def bond_bonus_ids_for_svt(sid) -> set[str]:
     except sqlite3.Error:
         return set()
     for r in rows:
-        cond = str(r["cond"] or "")
-        terms = re.findall(r"〔([^〕]+)〕", cond)
-        if not terms:
-            continue
-        # 条件里有「或」时任一命中即可，否则要求全部命中
-        ok = any(t in traits for t in terms) if "或" in cond \
-            else all(t in traits for t in terms)
-        if ok:
+        if cond_matches(str(r["cond"] or ""), traits):
             out.add(str(r["ce_no"]))
     return out
 
@@ -605,13 +647,17 @@ def bond_bonus_extra_servants(ce_no: str) -> list[dict]:
                              (str(ce_no),)).fetchone()
             if not ce or not ce["cond"]:
                 return []
-            terms = re.findall(r"〔([^〕]+)〕", str(ce["cond"]))
-            if not terms:
+            if not re.search(r"〔[^〕]+〕", str(ce["cond"] or "")):
                 return []
-            any_mode = "或" in str(ce["cond"])
             rows = con.execute(
                 "SELECT id, name, servant_class, rarity, traits, alignment, gender"
                 " FROM servants WHERE region='CN' AND rarity >= 4").fetchall()
+            asc = {}
+            try:
+                for a in con.execute("SELECT svt_id, traits FROM svt_ascension"):
+                    asc.setdefault(str(a[0]), []).append(str(a[1] or ""))
+            except sqlite3.Error:
+                asc = {}
         finally:
             con.close()
     except sqlite3.Error:
@@ -631,8 +677,11 @@ def bond_bonus_extra_servants(ce_no: str) -> list[dict]:
         cls_cn = _CLASS_CN_MAP.get(str(r["servant_class"] or "").lower())
         if cls_cn:
             ts.add(cls_cn)
-        ok = any(t in ts for t in terms) if any_mode else all(t in ts for t in terms)
-        if ok:
+        for blob in asc.get(str(r["id"]), []):
+            for part in blob.split("、"):
+                if part.strip():
+                    ts.add(part.strip())
+        if cond_matches(str(ce["cond"] or ""), ts):
             out.append({"svt_id": str(r["id"]), "name": r["name"],
                         "cls": cls_cn or "", "rarity": int(r["rarity"] or 0),
                         "jp": 0, "count": 0})
