@@ -42,8 +42,9 @@ def main() -> int:
     try:
         rows = list(con.execute(
             "SELECT id, name, featured FROM gacha_names WHERE COALESCE(region,'CN')='CN'"))
-        names = {int(r[0]): str(r[1] or "") for r in con.execute(
-            "SELECT id, name FROM servants WHERE region='CN'")}
+        # 只把 5★ 当「UP 从者」：featured 里 4★ 常排在前面，用它会得到完全无关的短名
+        names = {int(r[0]): (str(r[1] or ""), int(r[2] or 0)) for r in con.execute(
+            "SELECT id, name, rarity FROM servants WHERE region='CN'")}
     finally:
         con.close()
 
@@ -55,9 +56,11 @@ def main() -> int:
             continue
         up = ""
         try:
-            ids = json.loads(featured or "[]")
-            if ids:
-                up = names.get(int(ids[0]), "")
+            ids = [int(x) for x in json.loads(featured or "[]")]
+            five = [i for i in ids if names.get(i, ("", 0))[1] == 5]
+            pick = (five or ids or [None])[0]
+            if pick is not None:
+                up = names.get(pick, ("", 0))[0]
         except Exception:
             pass
         out[key] = short(gname or "", up)
