@@ -125,7 +125,7 @@ def _seat_html(seat: dict, x: int, y: int, ce_top: int, w: int,
         else:
             badge = f'Lv{int(ce.get("lv") or 0)}' + ("·满" if ce.get("mb") else "")
         cy = ce_top + i * (ce_h + 8)
-        src_name = (ce_src or {}).get(cid) or f"ceart_{cid}.png"
+        src_name = (ce_src or {}).get(cid) or f"ceface_{cid}.png"
         out += (f'<div class="ce" style="left:0;top:{cy}px;width:{ce_w}px;height:{ce_h}px">'
                 f'<img src="../assets/{src_name}" style="width:{ce_w}px;height:{ce_h}px">'
                 f'<span>{badge}</span></div>')
@@ -143,8 +143,8 @@ def _layout(team: dict) -> dict:
     mc = team.get("mc") or {}
     avail = 1000 - 76 - (MC_W if mc.get("name") else 0)
     w = int(min(150, max(92, (avail - (n - 1) * GAP) / n)))
-    ce_w = w                               # 礼装宽度与头像一致
-    ce_h = int(round(w * 0.62))            # 高度再压一档
+    ce_w = int(round(w * 0.62))            # 用礼装小图（方图），边长约为头像 62%
+    ce_h = ce_w
     xs = [76 + i * (w + GAP) for i in range(n)]     # 靠左排，不居中
     max_ce = max([len([c for c in (s.get("ces") or []) if (c or {}).get("id")])
                   for s in seats] or [0])
@@ -278,7 +278,6 @@ def face_map(model: dict) -> dict[str, str]:
             for c in s.get("ces") or []:
                 cid = int((c or {}).get("id") or 0)
                 if cid:
-                    out[f"ceart_{cid}.png"] = CE_ART.format(cid)
                     out[f"ceface_{cid}.png"] = CE_FACE.format(cid)
         mc = t.get("mc") or {}
         mid = int(mc.get("id") or 0)
@@ -293,20 +292,12 @@ async def get_png(model: dict, quality: str = "std") -> bytes | None:
     from ..card import fetch as card_fetch
 
     images = await asyncio.to_thread(card_fetch.remote_images, face_map(model), 6)
-    # 礼装原画是竖版：按显示比例居中裁切后再喂给渲染器，避免拉伸变形
-    images = await asyncio.to_thread(_crop_ce_images, images)
-
-    # 原画没下下来（个别老礼装 404/超时）就退回方图，避免渲染成文件名文字
     ce_src = {}
     for t0 in model.get("teams") or []:
         for s0 in t0.get("seats") or []:
             for c0 in s0.get("ces") or []:
                 cid0 = int((c0 or {}).get("id") or 0)
-                if not cid0:
-                    continue
-                if f"../assets/ceart_{cid0}.png" in images:
-                    ce_src[cid0] = f"ceart_{cid0}.png"
-                elif f"../assets/ceface_{cid0}.png" in images:
+                if cid0:
                     ce_src[cid0] = f"ceface_{cid0}.png"
     html = build_html(model, ce_src)
     key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]
