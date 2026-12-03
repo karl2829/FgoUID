@@ -33,9 +33,9 @@ def _esc(s) -> str:
 def _group_html(g: dict, top: int) -> tuple[str, int]:
     ces = g["ces"]
     svts = g["svts"]
-    per_row = max(1, (1000 - AV_LEFT) // (AV + AV_GAP))
+    per_row = max(1, (1000 - AV_LEFT - 8) // (AV + AV_GAP))
     rows = max(1, (len(svts) + per_row - 1) // per_row)
-    h = max(ROW_CE_H, rows * ROW_AV_H) + 14
+    h = max(ROW_CE_H + 10, rows * ROW_AV_H + 12)
 
     chips = "".join(
         f'<div class="chip" style="left:{i * CE_W}px">'
@@ -44,7 +44,7 @@ def _group_html(g: dict, top: int) -> tuple[str, int]:
         for i, c in enumerate(ces[:5]))
     avs = "".join(
         f'<div class="avw" style="left:{(i % per_row) * (AV + AV_GAP)}px;'
-        f'top:{64 + (i // per_row) * ROW_AV_H}px">'
+        f'top:{(i // per_row) * ROW_AV_H}px">'
         f'<img class="av" src="../assets/face_{s_["svt_id"]}.png">'
         + (f'<span class="asc">{_esc(s_["asc"])}</span>' if s_.get("asc") else "")
         + '</div>'
@@ -53,7 +53,7 @@ def _group_html(g: dict, top: int) -> tuple[str, int]:
             f'<div class="num" style="top:{top + 8}px"><b>{g["count"]}</b>'
             f'<span>户口 · {len(svts)}位</span></div>'
             f'<div class="chips" style="left:72px;top:{top + 6}px">{chips}</div>'
-            f'<div class="avs" style="left:{AV_LEFT}px;top:{top + 6}px">{avs}</div>'), h
+            f'<div class="avs" style="left:{AV_LEFT}px;top:{top + 8}px">{avs}</div>'), h
 
 
 def build_html(model: dict) -> str:
