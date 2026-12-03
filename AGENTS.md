@@ -49,6 +49,17 @@ bash tools/update_ce.sh --check        # 看礼装是否有新数据
 - ⚠️ 改 `Plugins` 默认值对**已安装用户无效**：值在首次启动写进
   `<gsuid_core>/data/plugins_configs/FGOUID.json`，老用户要手动改或删该文件重新生成
 
+## 数据规则（重要）
+
+**动数据逻辑前先读 [`docs/DATA-RULES.md`](docs/DATA-RULES.md)**，里面是实测过的结论：
+
+- `userSvt.createdAt` 是「这一只副本」的时间；满宝后多出的副本是独立一行 → 首次获取取 `min`
+- `userSvtCollection.createdAt` 是首次获得，但不会随新抽到更新
+- `userGacha` 只有 `gachaId + num`，没有时间/类型 → 未映射池无法判断年份
+- 总抽数要排除 `gacha_type='friendPoint'`（不能按池名判断）
+- 出货率 = (五星 − 福袋次数) / (总抽 − 福袋抽数 + 福袋次数)
+- 年度窗口以「新年卡池开池时间」为界，不是 1 月 1 日
+
 ## 三条硬规则
 
 1. **数据准确优先**：所有数字必须能追溯到「游戏登录快照 / fgo-wiki / Mooncall / Atlas API / Chaldea」之一；
