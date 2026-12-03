@@ -54,3 +54,14 @@ def test_last_five_survives_duplicate_timestamps():
     ]}
     m = card_model(rep, hist, "year")
     assert m.get("last_five") == {}          # 没有五星，但不应该报错
+
+
+def test_no_empty_img_src_when_no_push_servant():
+    """没有助战/中意从者时不能出现 <img src="">（pytakumi 会直接报错）。"""
+    from core.account_card import card_html, card_model
+
+    m = card_model(_rep(), {}, "year")
+    m.pop("push", None)                      # 新号没有 push
+    html = card_html(m)
+    assert 'src=""' not in html
+    assert '<div class="noimg"></div>' in html

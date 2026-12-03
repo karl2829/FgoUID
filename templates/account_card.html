@@ -52,7 +52,8 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   display:flex;flex-direction:column;justify-content:center;gap:8px}
 .who .mid .lb{font-size:12px;color:#93A2B6;letter-spacing:.16em}
 .who .mid .nm{font-size:21px;color:var(--gold-hi);line-height:1.3}
-.who .pic{width:96px;height:96px;border-radius:14px;overflow:hidden;flex:0 0 96px;background:var(--slot);
+.who .pic .noimg{display:block;width:100%;height:100%;background:#16233A}
+.pic{width:96px;height:96px;border-radius:14px;overflow:hidden;flex:0 0 96px;background:var(--slot);
   box-shadow:0 0 0 2px rgba(11,18,32,.72), 0 0 0 3.5px rgba(201,162,39,.62)}
 .who .pic img{display:block;width:96px;height:96px}
 .who .line1{display:flex;align-items:baseline;gap:14px}
@@ -184,7 +185,7 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   <div class="line"></div><div class="n">MASTER</div></div>
 <div class="who">
   <div class="left">
-    <div class="pic"><img src="{{PUSH_FACE}}"></div>
+    <div class="pic">{{PUSH_IMG}}</div>
     <div class="idwrap">
       <div class="line1"><span class="big-name">{{NAME}}</span><span class="lv">Lv.{{LV}}</span></div>
       <div class="line2">UID {{FRIEND}}</div>
