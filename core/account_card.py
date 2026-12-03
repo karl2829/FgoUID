@@ -1455,12 +1455,21 @@ def refresh_usv_year(model: dict, meta: dict | None = None) -> dict:
                 "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "pool_id": 0,
                 "src": "self" if not already_self else "unknown", "count": 1, "owned": True,
                 "face": f"face_{sid}.png", "face_url": FACE.format(sid)}
-        if self_group is None:
-            self_group = {"gid": 0, "name": "自选 / 赠送", "kind": "自选",
+        if card["src"] == "self":
+            target = self_group
+            if target is None:
+                target = {"gid": 0, "name": "自选 / 赠送", "kind": "自选",
                           "draws": 0, "cards": [], "ts": ts}
-            pools.append(self_group)
-        self_group["cards"].append(card)
-        self_group["ts"] = max(int(self_group.get("ts") or 0), ts)
+                pools.append(target)
+                self_group = target
+        else:
+            target = next((e for e in pools if e.get("kind") == "未知"), None)
+            if target is None:
+                target = {"gid": 0, "name": "来源未确定", "kind": "未知",
+                          "draws": 0, "cards": [], "ts": ts}
+                pools.append(target)
+        target["cards"].append(card)
+        target["ts"] = max(int(target.get("ts") or 0), ts)
         shown.add(sid)
         added += 1
     if added:
