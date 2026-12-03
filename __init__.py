@@ -555,17 +555,6 @@ async def _teams_query(bot: Bot, ev: Event, qid: int | None, phase: int | None =
     if image_on(ev):
         png = await teams_ui.get_png(model, quality_of(ev))
         if png:
-            bits = []
-            if model.get("preview"):
-                bits.append(f"日服前瞻 · {model['name']}")
-            elif model.get("auto"):
-                bits.append(f"当前活动最高难度 · {model['name']}")
-            else:
-                bits.append(str(model["name"]))
-            if svt_ids:
-                bits.append(f"只看 {model.get('svt_name')} · 共 {model['total']} 队")
-
-            await bot.send("　·　".join(bits))
             await bot.send(MessageSegment.image(png))
             return
     await bot.send(_teams_text(model))
