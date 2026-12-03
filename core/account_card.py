@@ -1667,6 +1667,29 @@ def card_html(model: dict) -> str:
         return (f'<div class="ycell"><img src="../assets/{g["face"]}">'
                 f'{badge}{cnt}{gone}</div>')
 
+    def _short_name(name: str) -> str:
+        """把卡池名压成能一眼区分的短标题。
+
+        「冠位戴冠战：Extra」堤丰… → 「Extra｜堤丰·厄斐墨洛斯」
+        【每周替换】Kazuradrop推荐召唤 → 「每周替换｜Kazuradrop」
+        否则去掉「推荐召唤」「纪念」等套话。
+        """
+        import re as _re
+
+        t = (name or "").strip()
+        if not t:
+            return "未确定来源"
+        m = _re.match(r"^「冠位戴冠战[:：]\s*([^」]+)」\s*(.+)$", t)
+        if m:
+            return f"{m.group(1).strip()}｜{m.group(2).replace('推荐召唤', '').strip()}"[:20]
+        m = _re.match(r"^【(.+?)】\s*(.+)$", t)
+        if m:
+            return f"{m.group(1).strip()}｜{m.group(2).replace('推荐召唤', '').strip()}"[:20]
+        t = t.replace("推荐召唤", "").replace("纪念", "")
+        t = _re.sub(r"[「」【】]", "", t)
+        t = _re.sub(r"\s+", " ", t).strip()
+        return t[:18] or "未确定来源"
+
     def _ypool_inner(e: dict) -> str:
         """一个卡池 = 一个带标题的框：池名 + 每张卡（带 UP/歪 标记）+ 底部抽数。"""
         if e["kind"] == "自选" or any(c.get("src") == "self" for c in e["cards"]):
@@ -1675,9 +1698,7 @@ def card_html(model: dict) -> str:
             tail = f'{e["draws"]:,}<s>抽</s> · 福袋'
         else:
             tail = f'{e["draws"]:,}<s>抽</s>'
-        name = (e.get("name") or "").replace("推荐召唤", "").strip() or "未确定来源"
-        if len(name) > 14:
-            name = name[:13] + "…"
+        name = _short_name(e.get("name") or "")
         five = len(e.get("cards") or [])
         more = f' · 五星 {five}' if five > 1 else ""
         return (f'<div class="ypname">{name}</div>'
