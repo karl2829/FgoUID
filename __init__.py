@@ -1308,6 +1308,7 @@ TYPE_WORDS = {
 
 # 「fgo<词>」这种裸查询要避开的内置指令，否则会跟专门的命令抢
 KNOWN_SUBCOMMANDS = (
+    "确认", "继续", "登录确认", "登出", "解绑", "刷新", "增量",
     "从者", "礼装", "活动", "卡池", "御主衣服", "测试", "帮助", "今日老婆", "老婆",
     "每日一抽", "一抽", "抽卡", "图鉴", "下载资源", "设置", "别名",
 )
@@ -1870,6 +1871,10 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
                         "at": int(time.time())}
                        if keep_hist else (sync_old.get("hist_range") or {})),
     }
+    if not merged and not known_hist:
+        logger.info("[FGOUID] 首次同步没取到逐抽记录：该账号近期没有抽卡，"
+                    "或记录已超出游戏端 60 天保留期")
+        model["_no_hist"] = True
     logger.info(f"[FGOUID] 同步完成：卡池 {len(merged)}，本次拉取 {len(fresh)}，"
                 f"记录 {hist_info['rows']} 条"
                 + (f"（{hist_info['action']}，断档自动重置）" if keep_hist else "（未启用断档重置）"))
@@ -2027,7 +2032,7 @@ async def fgo_login(bot: Bot, ev: Event):
         "安卓/苹果都有号的话，可以指定：fgo确认 安卓 ／ fgo确认 苹果 ／ fgo确认 渠道")
 
 
-@sv.on_fullmatch(("确认", "继续", "登录确认"), block=True)
+@sv.on_command(("确认", "继续", "登录确认"), block=True)
 async def fgo_login_confirm(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -2120,6 +2125,11 @@ async def fgo_login_confirm(bot: Bot, ev: Event):
             _LOGIN_LOCK[qq] = time.time()      # 全部成功后才计冷却
             await bot.send(f"同步完成（{region_cn}区）：{model['five_owned']} 骑五星 · "
                            f"导出 {get_year_span(model)}")
+            if model.get("_no_hist"):
+                await bot.send(
+                    "ℹ️ 这次没取到逐抽记录：游戏端只保留最近约 60 天的抽卡明细。\n"
+                    "五星总数、图鉴、出货率仍然准确（来自图鉴累计），"
+                    "但「抽卡记录」「时间轴」会是空的——从今天起每次 fgo刷新 都会累积，攒起来就有了。")
             card = await get_card_png(model, quality_of(ev))
             if card:
                 await bot.send(MessageSegment.image(card))
