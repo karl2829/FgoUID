@@ -2579,30 +2579,36 @@ def userprofile_load(uid, mode: str = "year"):
             gtype = {}
         return build_all(stored, nums, gtype)
 
-    # 老档案自愈：用 meta 里已存的抽数重算福袋次数/下限（口径改过，避免显示 ≥111）
-    try:
-        from .core.account_card import refresh_bag_stats
-
-        _meta = userprofile.load_meta(uid) or {}
-        _nums = (_meta.get("sync") or {}).get("nums") or {}
-        if _nums:
-            _m = userprofile.load(uid)
-            if _m:
-                refresh_bag_stats(_m, _nums)
-    except Exception:
-        pass
-
     raw = Path(".userdata/raw") / str(uid)
     top = raw / "toplogin.json"
-    if not top.is_file():
-        return userprofile.load(uid)
-    rep = _json.loads(top.read_text(encoding="utf-8"))
-    hist = {}
-    for f in sorted((raw / "hist").glob("*.json")):
-        rows = _json.loads(f.read_text(encoding="utf-8"))
-        if rows:
-            hist[f.stem] = rows
-    return card_model(rep, hist, mode)
+    if top.is_file():
+        rep = _json.loads(top.read_text(encoding="utf-8"))
+        hist = {}
+        for f in sorted((raw / "hist").glob("*.json")):
+            rows = _json.loads(f.read_text(encoding="utf-8"))
+            if rows:
+                hist[f.stem] = rows
+        model = card_model(rep, hist, mode)
+    else:
+        model = userprofile.load(uid)
+    return _self_heal_bag(uid, model)
+
+
+def _self_heal_bag(uid, model):
+    """老档案自愈：用 meta 里已存的抽数重算福袋次数/下限（口径改过，避免显示 ≥111）。"""
+    if not model:
+        return model
+    try:
+        from .core import userprofile
+        from .core.account_card import refresh_bag_stats
+
+        meta = userprofile.load_meta(uid) or {}
+        nums = (meta.get("sync") or {}).get("nums") or {}
+        if nums:
+            refresh_bag_stats(model, nums)
+    except Exception:
+        pass
+    return model
 
 
 def _summon_text(model: dict, mode: str) -> str:
