@@ -15,6 +15,8 @@ import asyncio
 import hashlib
 from pathlib import Path
 
+from datetime import datetime
+
 from . import render, store
 
 PKG = Path(__file__).resolve().parent.parent
@@ -27,9 +29,9 @@ CE_FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
 GRAND_ICON = "https://static.atlasacademy.io/CN/ClassIcons/class1_{}.png"
 MC_ICON = "https://static.atlasacademy.io/CN/MysticCode/{}.png"
 
-SEAT_W = 148
-AVATAR = 132
-CE_W, CE_H = 64, 64
+SEAT_W = 126
+AVATAR = 112
+CE_W, CE_H = 112, 112
 
 
 def _esc(s) -> str:
@@ -78,8 +80,8 @@ def _seat_html(seat: dict, x: int, y: int, ce_top: int) -> str:
         if not cid:
             continue
         badge = "满破" if ce.get("mb") else f'Lv{int(ce.get("lv") or 0)}'
-        cx = 6 + (i % 2) * (CE_W + 8)
-        cy = ce_top + (i // 2) * (CE_H + 10)
+        cx = 7
+        cy = ce_top + i * (CE_H + 10)
         out += (f'<div class="ce" style="left:{cx}px;top:{cy}px">'
                 f'<img src="../assets/ceface_{cid}.png"><span>{badge}</span></div>')
     return out + "</div>"
@@ -91,15 +93,13 @@ def _team_html(team: dict, top: int, height: int) -> str:
     max_ce = max([len([c for c in (s.get("ces") or []) if (c or {}).get("id")])
                   for s in seats] or [0])
     ce_top = 214
-    rows_ce = (max_ce + 1) // 2
-    body_h = ce_top + rows_ce * (CE_H + 10) + 12
+    body_h = ce_top + max_ce * (CE_H + 10) + 12
     parts = [
         f'<div class="panel" style="top:{top}px;height:{max(height, body_h)}px"></div>',
         f'<div class="tno" style="top:{top + 16}px"><span>{team.get("idx")}</span></div>',
         f'<div class="theader" style="top:{top + 18}px">'
         f'<img src="../assets/thumb_up.png"><b>{int(team.get("up") or 0)}</b>'
-        f'<span class="usr">作者：{_esc(team.get("user") or "匿名")}</span>'
-        f'<span class="cnt">{len(seats)} 人</span></div>',
+        f'<span class="usr">作者：{_esc(team.get("user") or "匿名")}</span></div>',
     ]
     x0 = 70
     for i, s in enumerate(seats):
@@ -125,10 +125,18 @@ def build_html(model: dict) -> str:
         seats = (t.get("seats") or [])[:6]
         max_ce = max([len([c for c in (s.get("ces") or []) if (c or {}).get("id")])
                       for s in seats] or [0])
-        h = 214 + ((max_ce + 1) // 2) * (CE_H + 10) + 14
+        h = 196 + max_ce * (CE_H + 10) + 14
         parts.append(_team_html(t, y, h))
         y += h + gap
     title = "日服前瞻" if model.get("preview") else ("当前活动" if model.get("auto") else "")
+    max_seats = max([len((t.get("seats") or [])[:6]) for t in teams] or [1])
+    has_mc = any((t.get("mc") or {}).get("name") for t in teams)
+    width = 96 + max_seats * SEAT_W + (130 if has_mc else 0) + 40
+    width = max(720, min(1080, width))
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    filter_note = ""
+    if model.get("svt_name"):
+        filter_note = f'只看 {model.get("svt_name")} · 共 {model.get("total") or len(teams)} 队'
     repl = {
         "TITLE": _esc(model.get("name") or ""),
         "SUB": _esc(model.get("war") or ""),
@@ -138,6 +146,9 @@ def build_html(model: dict) -> str:
         "TEAMS": "".join(parts),
         "HEIGHT": str(max(y, 10)),
         "HINT": _esc(f'查操作：fgo阵容 1操作 ~ {len(teams)}操作'),
+        "WIDTH": str(width),
+        "NOW": _esc(now),
+        "FILTER": _esc(filter_note),
     }
     for k, v in repl.items():
         tpl = tpl.replace("{{%s}}" % k, v)
