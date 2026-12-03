@@ -758,9 +758,22 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         ycount[c["src"]] += int(c.get("count") or 1)
     # 命中率只统计石抽池：福袋是独立出率机制（必定出五星、池内角色多），混进来会失真
     draws_n = ycount["up"] + ycount["off"]
+    # 福袋次数以「卡池表 + 抽数」为准：只要窗口内抽过的福袋池都算，
+    # 不管它的五星有没有被识别出来（之前按已归属卡片数，会漏掉定位不到的那些）
+    bag_pools_win = []
+    try:
+        for _gid, _g in gtype.items():
+            if str(_g.get("gacha_type") or "") != "chargeStone":
+                continue
+            _n = int(gacha_num.get(_gid, 0) or 0)
+            _st = int(_g.get("started_at") or 0)
+            if _n > 0 and _st and year_start <= _st < year_end:
+                bag_pools_win.append(int(_gid))
+    except Exception:
+        bag_pools_win = []
     bag_groups = [e for e in year_pools if e.get("kind") == "福袋"]
     year_stat = {
-        "bag_times": len(bag_groups),                       # 福袋次数（含未定位）
+        "bag_times": len(bag_pools_win) or len(bag_groups),  # 福袋次数（含未定位）
         "bag_unknown": len([e for e in bag_groups if e.get("unknown")]),
         "total": sum(int(c.get("count") or 1) for c in yg),
         "up": ycount["up"], "off": ycount["off"], "bag": ycount["bag"],
@@ -769,15 +782,14 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         "draws": draws_n,
     }
 
-    # 有抽数、但五星定位不到的福袋（福袋必出一只，可数据里没痕迹）→ 挂「未知」占位
+    # 窗口内每个福袋池都要在网格里出现：五星定位不到（或判给了别的池）就挂「?」
     try:
         matched = {int(e.get("gid") or 0) for e in year_pools if e.get("kind") == "福袋"}
-        for gid, g in gtype.items():
-            if str(g.get("gacha_type") or "") != "chargeStone":
-                continue
+        for gid in bag_pools_win:
+            g = gtype.get(gid) or {}
             n = int(gacha_num.get(gid, 0) or 0)
             st = int(g.get("started_at") or 0)
-            if n <= 0 or gid in matched or not st or not (year_start <= st < year_end):
+            if n <= 0 or gid in matched or not st:
                 continue
             year_pools.append({
                 "gid": gid, "kind": "福袋", "draws": n, "ts": st,
