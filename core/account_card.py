@@ -1558,7 +1558,7 @@ def card_html(model: dict) -> str:
     TAG = {"up": ("UP", "up"), "bag": ("福袋", "bag"), "off": ("歪", "off"),
            "self": ("自选", "self"), "unknown": ("未定", "unknown")}
 
-    def _ypool(e: dict) -> str:
+    def _ypool_inner(e: dict) -> str:
         src = e["cards"][0]["src"] if e["cards"] else "unknown"
         tag, cls = TAG.get(src, TAG["unknown"])
         if e["kind"] == "自选" or src == "self":
@@ -1567,36 +1567,38 @@ def card_html(model: dict) -> str:
             label = "未确定"
         else:
             label = f'{e["draws"]:,}<s>抽</s>'
-        more = " more" if len(e["cards"]) > 1 else ""
-        # 显式给宽度：pytakumi 的 flex 会把同一条目「拉伸铺满」，必须写死
-        n = max(len(e["cards"]), 1)
-        w = n * 108 + (n - 1) * 4 + 8
-        return (f'<div class="yp{more}" style="width:{w}px;flex:0 0 {w}px">'
-                f'<div class="ypbox">'
+        return (f'<div class="ypbox">'
                 + "".join(_ycell(g) for g in e["cards"]) +
-                f'</div><div class="ypdraw"><span class="tg {cls}">{tag}</span>{label}</div></div>')
+                f'</div><div class="ypdraw"><span class="tg {cls}">{tag}</span>{label}</div>')
 
     _TAG_SPAN = {k: f'<span class="tg {c}">{t}</span>' for k, (t, c) in
                  {"up": ("UP", "up"), "bag": ("福袋", "bag"), "off": ("歪", "off"),
                   "self": ("自选", "self"), "unknown": ("未定", "unknown")}.items()}
     # 一行最多 8 个「格子」（多黄组按人数占位），显式分行而不是依赖 flex-wrap：
     # pytakumi 对 flex-wrap 的处理是「把条目平均分配」，11 项会被排成 6+5、每格被拉宽
-    def _rows_html(pools: list[dict], per_row: int = 8) -> str:
-        rows, cur, used = [], [], 0
+    def _rows_html(pools: list[dict], content_w: int = 984, gap: int = 8,
+                   cell: int = 108, row_h: int = 152) -> str:
+        """绝对定位排版：pytakumi 的 flex 会把同排条目均分铺满，宽度不受控。
+
+        自己算坐标后每行高度固定，行数、格子大小都不受引擎影响。
+        """
+        items, x, row = [], 0, 0
         for e in pools:
-            span = max(len(e.get("cards") or []), 1)
-            if used and used + span > per_row:
-                rows.append(cur)
-                cur, used = [], 0
-            cur.append(e)
-            used += span
-        if cur:
-            rows.append(cur)
-        inner = "".join(
-            '<div class="yrow">' + "".join(_ypool(e) for e in row) + '</div>'
-            for row in rows
-        )
-        return f'<div class="yps">{inner}</div>'
+            n = max(len(e.get("cards") or []), 1)
+            w = n * cell + (n - 1) * 4 + 8
+            if x and x + w > content_w:
+                row += 1
+                x = 0
+            items.append((e, x, row, w))
+            x += w + gap
+        total_h = (row + 1) * row_h
+        parts = []
+        for e, px, pr, w in items:
+            parts.append(
+                f'<div class="yp" style="position:absolute;left:{px}px;'
+                f'top:{pr * row_h}px;width:{w}px">' + _ypool_inner(e) + '</div>')
+        return (f'<div class="yps" style="position:relative;height:{total_h}px">'
+                + "".join(parts) + '</div>')
 
     year_pools = _rows_html(model.get("year_pools") or [])
     st = model.get("year_stat") or {}
