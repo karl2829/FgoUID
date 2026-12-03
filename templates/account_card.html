@@ -105,9 +105,11 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .yps{margin:14px var(--pad-x) 0}
 .yrow{display:flex;gap:8px;align-items:flex-start}
 .yp{display:flex;flex-direction:column;gap:6px;flex:0 0 auto}
-.ypbox{border-radius:14px;padding:4px;display:flex;gap:4px;
-  background:rgba(12,21,36,.55);
-  box-shadow:inset 0 0 0 1px rgba(201,162,39,.28), 0 2px 10px rgba(0,0,0,.28)}
+.ypname{font-size:11.5px;color:#8FA2BC;letter-spacing:.02em;
+  margin:0 0 4px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ypbox{border-radius:14px;padding:6px;display:flex;gap:4px;
+  background:linear-gradient(180deg,rgba(28,44,72,.85),rgba(16,26,42,.85));
+  box-shadow:inset 0 0 0 2px rgba(201,162,39,.55), 0 3px 14px rgba(0,0,0,.35)}
 .ycell{position:relative;width:108px;height:108px;border-radius:10px;overflow:hidden;
   background:var(--slot);box-shadow:0 0 0 1px rgba(201,162,39,.4)}
 .ycell img{display:block;width:108px;height:108px}
@@ -115,6 +117,13 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   background:linear-gradient(180deg,#1B2740,#121B2C);
   box-shadow:inset 0 0 0 2px rgba(201,162,39,.35)}
 .ycell.unk img{width:76px;height:76px;opacity:.9}
+.ycell .tg{position:absolute;left:2px;top:2px;font-size:10px;line-height:1.5;padding:0 4px;
+  border-radius:4px;color:#131E33;letter-spacing:.02em}
+.ycell .tg.up{background:linear-gradient(180deg,#F8EDCB,#C9A227)}
+.ycell .tg.bag{background:linear-gradient(180deg,#F5D3AE,#C98A4B)}
+.ycell .tg.off{background:linear-gradient(180deg,#CBD8E8,#8AA2BE)}
+.ycell .tg.self{background:linear-gradient(180deg,#DED0F2,#9C86C8)}
+.ycell .tg.unknown{background:linear-gradient(180deg,#CBD0D9,#9AA3B2)}
 .ycell .cnt{position:absolute;right:3px;top:3px;font-size:14px;line-height:1.55;padding:0 6px;
   border-radius:5px;color:#13233B;background:linear-gradient(180deg,#F8EDCB,#C9A227)}
 .ycell .gone{font-size:11px}
@@ -146,7 +155,7 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .ypdraw .tg.self{background:linear-gradient(180deg,#DED0F2,#9C86C8)}
 .ypdraw .tg.unknown{background:linear-gradient(180deg,#CBD0D9,#9AA3B2)}
 .ypdraw s{font-size:10px;color:#B9C7DA;text-decoration:none;margin-left:1px}
-.yp.more .ypbox{box-shadow:inset 0 0 0 2px rgba(201,162,39,.5)}
+.yp.more .ypbox{box-shadow:inset 0 0 0 2px rgba(201,162,39,.75), 0 3px 16px rgba(0,0,0,.4)}
 
 /* ④ 近期卡池 */
 .pb{margin:10px var(--pad-x) 0;padding:13px 16px;border-radius:14px;
