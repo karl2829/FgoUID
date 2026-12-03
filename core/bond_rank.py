@@ -1,0 +1,127 @@
+# -*- coding: utf-8 -*-
+"""从者羁绊户口：一个从者能吃多少张羁绊加成礼装。
+
+「户口」= 命中的羁绊加成礼装数量。判定用礼装条件文本 + 从者特性集合：
+特性字段 + 阵营（秩序/善…）+ 性别 + 职阶中文名。
+例：梣（术阶·秩序·善·女性）→ 秩序女 + 秩序善 + 术阶 = 3 户口。
+"""
+from __future__ import annotations
+
+import json
+import re
+import time
+from pathlib import Path
+
+PKG = Path(__file__).resolve().parent.parent
+
+CLASS_CN = {
+    "saber": "剑士", "archer": "弓兵", "lancer": "枪兵", "rider": "骑兵",
+    "caster": "魔术师", "assassin": "暗杀者", "berserker": "狂战士",
+    "shielder": "盾兵", "ruler": "裁定者", "avenger": "复仇者",
+    "alterego": "他人格", "mooncancer": "月之癌", "foreigner": "降临者",
+    "pretender": "伪装者", "beast": "兽", "beastii": "兽", "beastiiir": "兽",
+    "beastiiil": "兽", "beastiv": "兽", "beasth": "兽", "grandcaster": "魔术师",
+    "unknown": "未定",
+}
+# 用户习惯的叫法 → 内部职阶键
+CLASS_ALIAS = {
+    "剑": "saber", "弓": "archer", "枪": "lancer", "骑": "rider",
+    "术": "caster", "杀": "assassin", "狂": "berserker",
+    "剑阶": "saber", "弓阶": "archer", "枪阶": "lancer", "骑阶": "rider",
+    "术阶": "caster", "杀阶": "assassin", "狂阶": "berserker",
+    "剑士": "saber", "弓兵": "archer", "枪兵": "lancer", "骑兵": "rider",
+    "魔术师": "caster", "暗杀者": "assassin", "狂战士": "berserker",
+    "盾兵": "shielder", "裁定者": "ruler", "复仇者": "avenger",
+    "他人格": "alterego", "月之癌": "mooncancer", "降临者": "foreigner",
+    "伪装者": "pretender", "额外": "extra", "extra": "extra",
+    "saber": "saber", "archer": "archer", "lancer": "lancer", "rider": "rider",
+    "caster": "caster", "assassin": "assassin", "berserker": "berserker",
+}
+EXTRA_CLS = {"ruler", "avenger", "alterego", "mooncancer", "foreigner",
+             "pretender", "beast", "shielder"}
+
+_cache: dict = {"at": 0.0, "data": None}
+TTL = 600
+
+
+def _traits_set(row) -> set[str]:
+    out: set[str] = set()
+    for part in str(row["traits"] or "").split("、"):
+        if part.strip():
+            out.add(part.strip())
+    for part in str(row["alignment"] or "").replace("・", "·").split("·"):
+        if part.strip():
+            out.add(part.strip())
+    g = str(row["gender"] or "").strip()
+    if g:
+        out.add(g)
+    cn = CLASS_CN.get(str(row["servant_class"] or "").lower())
+    if cn:
+        out.add(cn)
+    return out
+
+
+def build(force: bool = False) -> list[dict]:
+    """全量算一遍并缓存：每个从者命中的羁绊加成礼装。"""
+    if not force and _cache["data"] is not None and time.time() - _cache["at"] < TTL:
+        return _cache["data"]
+    from .db import _conn
+
+    con = _conn()
+    try:
+        ces = [dict(r) for r in con.execute(
+            "SELECT ce_no, name, cond FROM bond_bonus ORDER BY CAST(ce_no AS INTEGER)")]
+        svts = [dict(r) for r in con.execute(
+            "SELECT id, name, servant_class, rarity, traits, alignment, gender, gacha"
+            " FROM servants WHERE region='CN' AND rarity >= 4"
+            "   AND gacha != 'enemyCollectionDetail'")]
+    finally:
+        con.close()
+
+    parsed = []
+    for ce in ces:
+        terms = re.findall(r"〔([^〕]+)〕", str(ce.get("cond") or ""))
+        if terms:
+            parsed.append((ce, terms, "或" in str(ce.get("cond") or "")))
+
+    out = []
+    for s in svts:
+        ts = _traits_set(s)
+        if not ts:
+            continue
+        hit = []
+        for ce, terms, any_mode in parsed:
+            ok = any(t in ts for t in terms) if any_mode else all(t in ts for t in terms)
+            if ok:
+                hit.append({"ce_no": str(ce["ce_no"]), "name": ce["name"],
+                            "cond": ce.get("cond") or ""})
+        cls = str(s["servant_class"] or "").lower()
+        out.append({
+            "svt_id": int(s["id"]), "name": s["name"], "cls": cls,
+            "cls_cn": CLASS_CN.get(cls, ""), "rarity": int(s["rarity"] or 0),
+            "count": len(hit), "ces": hit,
+        })
+    out.sort(key=lambda x: (-x["count"], -x["rarity"], x["name"]))
+    _cache.update({"at": time.time(), "data": out})
+    return out
+
+
+def parse_class(arg: str) -> str:
+    """把「术阶 / 魔术师 / caster」统一成内部职阶键；认不出返回空。"""
+    t = (arg or "").strip()
+    if not t:
+        return ""
+    return CLASS_ALIAS.get(t, CLASS_ALIAS.get(t.replace("阶", ""), ""))
+
+
+def rank(cls_key: str = "", top: int = 0) -> dict:
+    rows = build()
+    if cls_key == "extra":
+        rows = [r for r in rows if r["cls"] in EXTRA_CLS]
+    elif cls_key:
+        rows = [r for r in rows if r["cls"] == cls_key]
+    total = len(rows)
+    if top:
+        rows = rows[:top]
+    return {"entries": rows, "total": total, "top": top,
+            "cls": cls_key, "cls_cn": CLASS_CN.get(cls_key, "") if cls_key else ""}
