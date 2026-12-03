@@ -288,6 +288,38 @@ def _canon(text: str) -> str:
     return re.sub(r"[\s：:·・/／\n\-—－！!？?【】\[\]]", "", text or "").lower()
 
 
+PKG = Path(__file__).resolve().parent.parent
+SCHEDULE = PKG / "overrides" / "event_schedule.json"
+
+
+def scheduled_event(now: float | None = None) -> Optional[dict]:
+    """我们自己的活动时间表里，此刻正在进行的那个活动（后开的优先）。"""
+    import datetime as _dt
+
+    try:
+        rows = json.loads(SCHEDULE.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    now = now or time.time()
+    live = []
+    for r in rows:
+        if not isinstance(r, dict) or not r.get("start"):
+            continue
+        try:
+            st = _dt.datetime.strptime(str(r["start"])[:16], "%Y-%m-%d %H:%M").timestamp()
+            en_s = str(r.get("end") or "")
+            en = (_dt.datetime.strptime(en_s[:16], "%Y-%m-%d %H:%M").timestamp()
+                  if en_s else now + 86400)
+        except ValueError:
+            continue
+        if st <= now < en:
+            live.append((st, r))
+    if not live:
+        return None
+    live.sort(key=lambda x: -x[0])
+    return live[0][1]
+
+
 def current_quest(region: str = "CN") -> Optional[dict]:
     """当前活动 → 最高难度周回本。
 
@@ -296,6 +328,26 @@ def current_quest(region: str = "CN") -> Optional[dict]:
     且 AP≥20 的关卡 → AP 最大、并列取 quest id 最新（= 最后一站）。
     结果缓存 30 分钟。
     """
+    # ① 先看我们自己的活动时间表：活动一开就立刻生效，不等 Atlas 事件同步
+    try:
+        ev = scheduled_event()
+    except Exception:
+        ev = None
+    if ev:
+        qid = ev.get("qid")
+        if not qid and ev.get("query"):
+            rows = search_quests(str(ev["query"]), 30)
+            if rows:
+                qid = max(int(r["id"]) for r in rows)
+        if qid:
+            try:
+                meta = resolve_quest(int(qid), None, region)
+                return {"qid": int(qid), "ap": meta.get("ap") or 0,
+                        "event": str(ev.get("name") or ""), "preview": False,
+                        "scheduled": True}
+            except Exception:
+                pass
+
     cf = cache_dir() / f"__current_v2_{region}.json"
     try:
         blob = json.loads(cf.read_text(encoding="utf-8"))
