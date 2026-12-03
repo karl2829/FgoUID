@@ -1382,6 +1382,78 @@ def year_five_total(year: int) -> int:
         con.close()
 
 
+def refresh_usv_year(model: dict, meta: dict | None = None) -> dict:
+    """补上「老号今年又拿到一只」的五星（自选券 / 重复获得），老档案免重新同步。
+
+    这类从者图鉴 createdAt 是很多年前，年度记录按图鉴判定就会漏掉；
+    只有 userSvt.createdAt 能证明今年拿到过。
+    """
+    if not model or not isinstance(meta, dict):
+        return model
+    usv = meta.get("usv_raw") or {}
+    if not usv:
+        return model
+    year = str(model.get("year") or "")
+    if not year.isdigit():
+        return model
+    try:
+        from .db import _conn
+
+        con = _conn()
+        try:
+            row = con.execute(
+                "SELECT started_at FROM gacha_names WHERE name LIKE ?"
+                " AND COALESCE(region,'CN')='CN' AND started_at > 0"
+                " ORDER BY started_at ASC LIMIT 1", (f"新年{year}%",)).fetchone()
+            row2 = con.execute(
+                "SELECT started_at FROM gacha_names WHERE name LIKE ?"
+                " AND COALESCE(region,'CN')='CN' AND started_at > 0"
+                " ORDER BY started_at ASC LIMIT 1", (f"新年{int(year) + 1}%",)).fetchone()
+            lo = float(row[0]) if row else datetime(int(year) - 1, 12, 31).timestamp()
+            hi = float(row2[0]) if row2 else datetime(int(year), 12, 31).timestamp()
+            rarity = {int(r[0]): int(r[1] or 0) for r in con.execute(
+                "SELECT id, rarity FROM servants WHERE region='CN'")}
+            names = {int(r[0]): str(r[1] or "") for r in con.execute(
+                "SELECT id, name FROM servants WHERE region='CN'")}
+        finally:
+            con.close()
+    except Exception:
+        return model
+
+    pools = model.get("year_pools") or []
+    shown = {int(c.get("svt_id") or 0) for e in pools for c in (e.get("cards") or [])}
+    added = 0
+    self_group = next((e for e in pools if e.get("kind") == "自选"), None)
+    for k, v in usv.items():
+        try:
+            sid, ts = int(k), int((v or {}).get("createdAt") or 0)
+        except (TypeError, ValueError):
+            continue
+        if not ts or not (lo <= ts < hi) or sid in shown:
+            continue
+        if rarity.get(sid) != 5:
+            continue
+        card = {"svt_id": sid, "name": names.get(sid, ""), "cno": 0, "ts": ts,
+                "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "pool_id": 0,
+                "src": "self", "count": 1, "owned": True,
+                "face": f"face_{sid}.png"}
+        if self_group is None:
+            self_group = {"gid": 0, "name": "自选 / 赠送", "kind": "自选",
+                          "draws": 0, "cards": [], "ts": ts}
+            pools.append(self_group)
+        self_group["cards"].append(card)
+        self_group["ts"] = max(int(self_group.get("ts") or 0), ts)
+        shown.add(sid)
+        added += 1
+    if added:
+        st = model.get("year_stat") or {}
+        st["total"] = int(st.get("total") or 0) + added
+        st["self"] = int(st.get("self") or 0) + added
+        model["year_stat"] = st
+        model["year_pools"] = pools
+    return model
+
+
 def refresh_bag_stats(model: dict, nums: dict | None = None) -> dict:
     """用已存的 userGacha 抽数重算「福袋次数 / 下限」，让老档案读出来时自愈。
 
