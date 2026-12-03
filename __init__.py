@@ -449,8 +449,9 @@ async def fgo_gacha(bot: Bot, ev: Event):
 
 _TEAMS_STATE: dict[str, dict] = {}
 TEAMS_TTL = 1800
-TEAMS_PER_PAGE = 8
-TEAMS_MAX_PAGES = 2        # 关卡浏览：最多 2 页（不再提示翻页）
+TEAMS_PER_PAGE = 3
+TEAMS_MIN, TEAMS_MAX = 3, 5
+TEAMS_MAX_PAGES = 3        # 关卡浏览：最多 3 页
 TEAMS_FILTER_PAGES = 2     # 按从者筛：最多 2 页
 PAGE_NEXT = ("下一页", "下页", "翻页", "next", "+1")
 PAGE_PREV = ("上一页", "上页", "prev", "-1")
@@ -518,13 +519,15 @@ async def _teams_ops(bot: Bot, ev: Event, idx: int):
 
 async def _teams_query(bot: Bot, ev: Event, qid: int | None, phase: int | None = None,
                        svt_ids: tuple = (), offset: int = 0, max_pages: int | None = None,
-                       next_event: bool = False, preview: bool = False):
+                       next_event: bool = False, preview: bool = False,
+                       per_page: int | None = None):
     from .core import chaldea, teams_card
 
+    per_page = max(TEAMS_MIN, min(int(per_page or TEAMS_PER_PAGE), TEAMS_MAX))
     limit = max_pages or (TEAMS_FILTER_PAGES if svt_ids else TEAMS_MAX_PAGES)
     try:
         model = await asyncio.wait_for(
-            asyncio.to_thread(chaldea.build, qid, phase, TEAMS_PER_PAGE, "CN", offset,
+            asyncio.to_thread(chaldea.build, qid, phase, per_page, "CN", offset,
                               svt_ids, next_event, preview),
             timeout=90)
     except asyncio.TimeoutError:
@@ -545,6 +548,7 @@ async def _teams_query(bot: Bot, ev: Event, qid: int | None, phase: int | None =
     _TEAMS_STATE[str(ev.user_id)] = {
         "ts": time.time(), "qid": model["qid"], "phase": model["phase"],
         "svt": tuple(svt_ids), "page": page, "max_pages": limit, "model": model,
+        "per_page": per_page,
         "next": next_event, "preview": preview or bool(model.get("preview")),
     }
 
@@ -561,8 +565,8 @@ async def _teams_query(bot: Bot, ev: Event, qid: int | None, phase: int | None =
             if svt_ids:
                 bits.append(f"只看 {model.get('svt_name')} · 共 {model['total']} 队")
             bits.append(f"第 {page}/{limit} 页")
-            if page < limit:
-                bits.append("发 fgo阵容 下一页 继续")
+            if per_page < TEAMS_MAX:
+                bits.append(f"发 fgo阵容 {per_page + 1} 看 {per_page + 1} 队")
             await bot.send("　·　".join(bits))
             await bot.send(MessageSegment.image(png))
             return
@@ -578,10 +582,13 @@ async def _teams_turn(bot: Bot, ev: Event, delta: int):
         return await bot.send("已经是第一页了")
     if page > int(st["max_pages"]):
         return await bot.send(
-            f"最多翻到第 {st['max_pages']} 页（共 {st['max_pages'] * TEAMS_PER_PAGE} 队）")
+            f"最多翻到第 {st['max_pages']} 页"
+            f"（共 {st['max_pages'] * int(st.get('per_page') or TEAMS_PER_PAGE)} 队）")
+    per = int(st.get("per_page") or TEAMS_PER_PAGE)
     return await _teams_query(bot, ev, st["qid"], st["phase"], st["svt"],
-                              (page - 1) * TEAMS_PER_PAGE, st["max_pages"],
-                              st.get("next", False), st.get("preview", False))
+                              (page - 1) * per, st["max_pages"],
+                              st.get("next", False), st.get("preview", False),
+                              per_page=per)
 
 
 def _split_quest_servant(arg: str) -> tuple[str, tuple]:
@@ -600,12 +607,13 @@ def _split_quest_servant(arg: str) -> tuple[str, tuple]:
     return arg, ()
 
 
-async def _teams_for(bot: Bot, ev: Event, qpart: str, svt_ids: tuple = ()):
+async def _teams_for(bot: Bot, ev: Event, qpart: str, svt_ids: tuple = (),
+                     per_page: int | None = None):
     """把「关卡/活动关键词」解析成关卡再查阵容；解析不了返回 False。"""
 
     spec = chaldea.parse_quest_spec(qpart)
     if spec:
-        await _teams_query(bot, ev, spec[0], spec[1], svt_ids)
+        await _teams_query(bot, ev, spec[0], spec[1], svt_ids, per_page=per_page)
         return True
 
     rows = chaldea.search_quests(qpart)
@@ -613,7 +621,7 @@ async def _teams_for(bot: Bot, ev: Event, qpart: str, svt_ids: tuple = ()):
         wars = {int(r["war_id"] or 0) for r in rows}
         if len(wars) == 1 and len(rows) > 1:
             best = max(rows, key=lambda r: int(r["id"]))
-            await _teams_query(bot, ev, int(best["id"]), None, svt_ids)
+            await _teams_query(bot, ev, int(best["id"]), None, svt_ids, per_page=per_page)
             return True
         if len(rows) > 1:
             lines = [f"「{qpart}」命中 {len(rows)} 个关卡，挑一个发 fgo阵容 <关卡ID>："]
@@ -654,29 +662,36 @@ async def fgo_teams(bot: Bot, ev: Event):
     if arg in PAGE_PREV:
         return await _teams_turn(bot, ev, -1)
 
-    # ② 追问：单个数字 = 看第 N 队的操作（不重新请求接口）
+    # ② 数量：结尾的数字 3~5 = 这一页显示几队（默认 3）
+    per_page = None
+    m_num = re.search(r"(?:^|\s)(\d{1,2})\s*$", arg)
+    if m_num and TEAMS_MIN <= int(m_num.group(1)) <= TEAMS_MAX:
+        per_page = int(m_num.group(1))
+        arg = arg[:m_num.start()].strip()
+
+    # ③ 追问：单个数字（1~2、6~15）= 看第 N 队的操作
     if arg.isdigit() and 1 <= int(arg) <= 15 and len(arg) <= 2:
         return await _teams_ops(bot, ev, int(arg))
 
-    # ③ 没给关卡 → 当前活动最高难度
+    # ④ 没给关卡 → 当前活动最高难度
     if not arg:
-        return await _teams_query(bot, ev, None)
+        return await _teams_query(bot, ev, None, per_page=per_page)
 
     # ④ 口语化的「最高难度」也认（90++/90+/最高）
     if arg in ("最高难度", "最高", "顶配", "90++", "90+", "90+++", "90"):
-        return await _teams_query(bot, ev, None)
+        return await _teams_query(bot, ev, None, per_page=per_page)
 
     # ⑤ 先拆「关卡 + 从者」两段式（术冠 伊什塔尔）
     qpart, paired = _split_quest_servant(arg)
     if paired:
-        if await _teams_for(bot, ev, qpart, paired):
+        if await _teams_for(bot, ev, qpart, paired, per_page=per_page):
             return
         # 拆错了（比如「弓 5星 伊什塔尔」）：整串再当从者查询试一次
         from .core.db import find_servants as _fs
 
         svts = _fs(arg)
         if svts and len({r["name"] for r in svts}) == 1:
-            return await _teams_query(bot, ev, None,
+            return await _teams_query(bot, ev, None, per_page=per_page,
                                       svt_ids=tuple(int(r["id"]) for r in svts))
         return await bot.send(f"没找到关卡「{qpart}」，试试 fgo阵容 弓冠 或 fgo阵容 94150847")
 
@@ -690,7 +705,7 @@ async def fgo_teams(bot: Bot, ev: Event):
     if svts:
         names = {r["name"] for r in svts}
         if len(names) == 1:
-            return await _teams_query(bot, ev, None,
+            return await _teams_query(bot, ev, None, per_page=per_page,
                                       svt_ids=tuple(int(r["id"]) for r in svts))
         lines = [f"「{arg}」命中 {len(svts)} 位从者，加职阶或星级再试："]
         for r in svts[:8]:
@@ -699,12 +714,13 @@ async def fgo_teams(bot: Bot, ev: Event):
         return await bot.send("\n".join(lines))
 
     # ⑦ 关卡名 / 活动名（含国服还没有的，走日服前瞻）
-    if await _teams_for(bot, ev, arg):
+    if await _teams_for(bot, ev, arg, per_page=per_page):
         return
     await bot.send(
         f"没找到「{arg}」对应的关卡或从者。\n"
         "用法：fgo阵容（当前活动）／fgo阵容 弓冠／fgo阵容 94150847／"
-        "fgo阵容 伊什塔尔／fgo阵容 术冠 伊什塔尔")
+        "fgo阵容 伊什塔尔／fgo阵容 术冠 伊什塔尔\n"
+        "数量：fgo阵容 4 ／ fgo阵容 术冠 伊什塔尔 5（3~5 队，默认 3）")
 
 
 @sv.on_command("冠位下一页", block=True)

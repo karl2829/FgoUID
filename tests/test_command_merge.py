@@ -90,3 +90,11 @@ def test_refresh_can_finish_interrupted_first_sync():
     assert "first = not uid" in body
     assert "profile_store.bind(" in body
     assert "直接发 fgo刷新 继续" not in body
+
+
+def test_teams_count_argument_range():
+    """fgo阵容 数字：3~5 控制每页数量，默认 3。"""
+    src = _src()
+    assert "TEAMS_PER_PAGE = 3" in src
+    assert "TEAMS_MIN, TEAMS_MAX = 3, 5" in src
+    assert "per_page = max(TEAMS_MIN, min(" in src
