@@ -1070,15 +1070,18 @@ async def _bond_rank_impl(bot: Bot, ev: Event, arg: str = ""):
     """按「能吃几张羁绊加成礼装」给从者排序；带职阶就是该职阶全量。"""
     from .core import bond_rank, bond_rank_card
 
-    cls_key = bond_rank.parse_class(arg) if arg else ""
-    if not cls_key and arg:
-        cls_key = ""
-    if arg and not cls_key:
+    # 数字 = 显示多少组（默认 10 组）；否则当职阶
+    top_n, cls_arg = 10, arg
+    if arg.isdigit():
+        top_n, cls_arg = max(1, min(int(arg), 20)), ""
+    cls_key = bond_rank.parse_class(cls_arg) if cls_arg else ""
+    if cls_arg and not cls_key:
         return await bot.send(
             "职阶认不出来，可以写：fgo从者羁绊户口 术阶\n"
-            "支持的写法：剑/弓/枪/骑/术/杀/狂/额外，或 saber/caster 这种英文")
+            "支持的写法：剑/弓/枪/骑/术/杀/狂/额外，或 saber/caster 这种英文\n"
+            "也可以给数字：fgo从者羁绊户口 15（显示前 15 组）")
 
-    model = bond_rank.rank_grouped(cls_key, top=0 if cls_key else 7)
+    model = bond_rank.rank_grouped(cls_key, top=0 if cls_key else top_n)
     if not model["groups"]:
         return await bot.send("没有符合条件的从者")
 
