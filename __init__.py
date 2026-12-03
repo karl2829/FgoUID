@@ -2579,6 +2579,19 @@ def userprofile_load(uid, mode: str = "year"):
             gtype = {}
         return build_all(stored, nums, gtype)
 
+    # 老档案自愈：用 meta 里已存的抽数重算福袋次数/下限（口径改过，避免显示 ≥111）
+    try:
+        from .core.account_card import refresh_bag_stats
+
+        _meta = userprofile.load_meta(uid) or {}
+        _nums = (_meta.get("sync") or {}).get("nums") or {}
+        if _nums:
+            _m = userprofile.load(uid)
+            if _m:
+                refresh_bag_stats(_m, _nums)
+    except Exception:
+        pass
+
     raw = Path(".userdata/raw") / str(uid)
     top = raw / "toplogin.json"
     if not top.is_file():

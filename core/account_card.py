@@ -1285,6 +1285,48 @@ def year_five_total(year: int) -> int:
         con.close()
 
 
+def refresh_bag_stats(model: dict, nums: dict | None = None) -> dict:
+    """用已存的 userGacha 抽数重算「福袋次数 / 下限」，让老档案读出来时自愈。
+
+    旧版本把「所有未映射池」都算成可能的福袋，十年老号会算出「≥111 次」；
+    新口径只把「10/11 连的未映射池」当候选。
+    """
+    if not model or not isinstance(nums, dict):
+        return model
+    try:
+        import math
+
+        from .db import _conn
+
+        con = _conn()
+        try:
+            rows = con.execute(
+                "SELECT id, gacha_type FROM gacha_names WHERE region='CN'").fetchall()
+        finally:
+            con.close()
+        gtype = {int(r[0]): str(r[1] or "") for r in rows}
+
+        bag_draws = 0
+        open_pools = 0
+        for k, n in nums.items():
+            try:
+                gid, cnt = int(k), int(n or 0)
+            except (TypeError, ValueError):
+                continue
+            if cnt <= 0:
+                continue
+            if gtype.get(gid) == "chargeStone":
+                bag_draws += cnt
+            elif gid not in gtype and cnt in (10, 11):
+                open_pools += 1
+        bag_times = math.ceil(bag_draws / 11.0) if bag_draws else 0
+        model["bag_times"] = bag_times
+        model["bag_times_min"] = bag_times + open_pools if open_pools else bag_times
+    except Exception:
+        pass
+    return model
+
+
 def reconcile(model: dict) -> dict:
     """给旧汇总档重算「固定口径」字段，避免必须重新同步。
 
