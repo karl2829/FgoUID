@@ -1788,28 +1788,36 @@ def card_html(model: dict) -> str:
         return (f'<div class="ycell"><img src="../assets/{g["face"]}">'
                 f'{badge}{cnt}{new}{gone}</div>')
 
-    def _short_name(name: str) -> str:
-        """把卡池名压成能一眼区分的短标题。
+    def _short_name(name: str, cards: list | None = None) -> str:
+        """把卡池名压成「一眼能认出是哪个池」的短标题（必须单行放得下）。
 
-        「冠位戴冠战：Extra」堤丰… → 「Extra｜堤丰·厄斐墨洛斯」
-        【每周替换】Kazuradrop推荐召唤 → 「每周替换｜Kazuradrop」
-        否则去掉「推荐召唤」「纪念」等套话。
+        优先级：冠位/活动类型前缀 + UP 从者名。
+        「「冠位戴冠战：Extra」堤丰·厄斐墨洛斯推荐召唤」→「Extra｜堤丰·厄斐墨洛斯」
+        「唠唠叨叨新选组 THE END 河上彦斋推荐召唤」→「河上彦斋」
+        「10周年纪念 Ｕ－奥尔加玛丽推荐召唤」→「10周年｜Ｕ－奥尔加玛丽」
         """
         import re as _re
 
         t = (name or "").strip()
         if not t:
             return "未确定来源"
-        m = _re.match(r"^「冠位戴冠战[:：]\s*([^」]+)」\s*(.+)$", t)
+        # 本池 UP 的从者名（没有就取第一张卡的）
+        up = next((c.get("name") for c in (cards or []) if c.get("src") == "up"), "")
+        up = up or next((c.get("name") for c in (cards or [])), "")
+
+        m = _re.match(r"^「冠位戴冠战[:：]\s*([^」]+)」", t)
         if m:
-            return f"{m.group(1).strip()}｜{m.group(2).replace('推荐召唤', '').strip()}"[:22]
-        m = _re.match(r"^【(.+?)】\s*(.+)$", t)
+            cls = m.group(1).strip()
+            return f"{cls}｜{up or cls}"[:16]
+        m = _re.match(r"^(\d+周年)[^ ]*\s*(.*)$", t)
         if m:
-            return f"{m.group(1).strip()}｜{m.group(2).replace('推荐召唤', '').strip()}"[:22]
+            return f"{m.group(1)}｜{up or m.group(2).replace('推荐召唤', '').strip()}"[:16]
+        if up:
+            return up[:16]
         t = t.replace("推荐召唤", "").replace("纪念", "")
         t = _re.sub(r"[「」【】]", "", t)
         t = _re.sub(r"\s+", " ", t).strip()
-        return t[:22] or "未确定来源"
+        return t[:16] or "未确定来源"
 
     def _ypool_inner(e: dict) -> str:
         """一个卡池 = 一个带标题的框：池名 + 每张卡（带 UP/歪 标记）+ 底部抽数。"""
@@ -1818,7 +1826,7 @@ def card_html(model: dict) -> str:
         else:
             # 「福袋」已经标在每张卡左上角，框下只留抽数
             tail = f'{e["draws"]:,}<s>抽</s>'
-        name = _short_name(e.get("name") or "")
+        name = _short_name(e.get("name") or "", e.get("cards"))
         when = ""
         try:
             if e.get("ts"):
