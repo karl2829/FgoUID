@@ -1575,7 +1575,26 @@ def card_html(model: dict) -> str:
     _TAG_SPAN = {k: f'<span class="tg {c}">{t}</span>' for k, (t, c) in
                  {"up": ("UP", "up"), "bag": ("福袋", "bag"), "off": ("歪", "off"),
                   "self": ("自选", "self"), "unknown": ("未定", "unknown")}.items()}
-    year_pools = '<div class="yps">' + "".join(_ypool(e) for e in (model.get("year_pools") or [])) + '</div>' 
+    # 一行最多 8 个「格子」（多黄组按人数占位），显式分行而不是依赖 flex-wrap：
+    # pytakumi 对 flex-wrap 的处理是「把条目平均分配」，11 项会被排成 6+5、每格被拉宽
+    def _rows_html(pools: list[dict], per_row: int = 8) -> str:
+        rows, cur, used = [], [], 0
+        for e in pools:
+            span = max(len(e.get("cards") or []), 1)
+            if used and used + span > per_row:
+                rows.append(cur)
+                cur, used = [], 0
+            cur.append(e)
+            used += span
+        if cur:
+            rows.append(cur)
+        inner = "".join(
+            '<div class="yrow">' + "".join(_ypool(e) for e in row) + '</div>'
+            for row in rows
+        )
+        return f'<div class="yps">{inner}</div>'
+
+    year_pools = _rows_html(model.get("year_pools") or [])
     st = model.get("year_stat") or {}
     year_sum = ""
     if st.get("total"):
