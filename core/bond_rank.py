@@ -70,7 +70,8 @@ def build(force: bool = False) -> list[dict]:
     con = _conn()
     try:
         ces = [dict(r) for r in con.execute(
-            "SELECT ce_no, name, cond FROM bond_bonus ORDER BY CAST(ce_no AS INTEGER)")]
+            "SELECT ce_no, ce_id, name, cond FROM bond_bonus"
+            " ORDER BY CAST(ce_no AS INTEGER)")]
         svts = [dict(r) for r in con.execute(
             "SELECT id, name, servant_class, rarity, traits, alignment, gender, gacha"
             " FROM servants WHERE region='CN' AND rarity >= 4"
@@ -93,8 +94,9 @@ def build(force: bool = False) -> list[dict]:
         for ce, terms, any_mode in parsed:
             ok = any(t in ts for t in terms) if any_mode else all(t in ts for t in terms)
             if ok:
-                hit.append({"ce_no": str(ce["ce_no"]), "name": ce["name"],
-                            "cond": ce.get("cond") or ""})
+                hit.append({"ce_no": str(ce["ce_no"]),
+                            "ce_id": str(ce.get("ce_id") or ""),
+                            "name": ce["name"], "cond": ce.get("cond") or ""})
         cls = str(s["servant_class"] or "").lower()
         out.append({
             "svt_id": int(s["id"]), "name": s["name"], "cls": cls,
