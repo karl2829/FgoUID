@@ -305,9 +305,11 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
     # 福袋一次 10 连（必出 1 五星）；2020-08 后国服改 11 连，按 11 计
     # 只能保证下限：2017~2018 的部分福袋池没有 ID→名称映射，会被算成普通池
     bag_times = math.ceil(bag_draws / 11.0) if bag_draws else 0
+    # 没有 ID→名称映射的池里，只有「一次 10/11 连」的才可能是福袋；
+    # 之前把所有未映射池都算进去（十年老号能有上百个），才出现「福袋 ≥111 次」这种离谱数
     bag_open = sum(1 for gid, n in ((int(r["gachaId"]), int(r.get("num") or 0))
                                     for r in (rep.get("userGacha") or []))
-                   if n > 0 and gid not in gtype)          # 没有映射的池（早期福袋可能在里面）
+                   if n in (10, 11) and gid not in gtype)
     bag_times_min = bag_times + bag_open if bag_open else bag_times
     bag_five = bag_times                       # 每个福袋 ≈ 1 个五星
     coll_five = sum(max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0))
