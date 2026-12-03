@@ -741,6 +741,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
     # 当年新增五星（全服口径）：以「新年{year}」卡池的从者为起点，图鉴号 >= 它的都算
     year_all = 0
     year_mine = 0
+    year_new_cno = 0
     try:
         start_cno = None
         row = next((r for r in newyear_pools if r[0].startswith(f"新年{year}")), None)
@@ -751,6 +752,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
                 start_cno = min(cands)
         if start_cno is None:
             start_cno = max(cno.values()) + 1 if cno else 0
+        year_new_cno = int(start_cno or 0)
         new_ids = {sid for sid, meta in svt.items()
                    if int(meta.get("rarity") or 0) == 5
                    and meta.get("gacha") != "enemyCollectionDetail"
@@ -762,6 +764,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         year_mine = len(new_ids & have)
     except (sqlite3.Error, ValueError, TypeError):
         year_all = year_mine = 0
+        year_new_cno = 0
 
     # ===== 2026 记录：按卡池分组，同池同角色合并计数 =====
     groups: dict[int, dict] = {}
@@ -1253,6 +1256,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         "year": year,
         "grid_total": len(grid),
         "year_all": year_all,
+        "year_new_cno": year_new_cno,
         "pool_draws": sum(p["draws"] for p in pools),
 
         "push": push,
@@ -1769,6 +1773,7 @@ def card_html(model: dict) -> str:
 
     TAG = {"up": ("UP", "up"), "bag": ("福袋", "bag"), "off": ("歪", "off"),
            "self": ("自选", "self"), "unknown": ("未定", "unknown")}
+    _new_from = int(model.get("year_new_cno") or 0)     # 图鉴号 >= 它 = 今年新实装
 
     def _ycell(g: dict) -> str:
         _tag, _cls = TAG.get(g.get("src", ""), TAG["unknown"])
@@ -1777,9 +1782,11 @@ def card_html(model: dict) -> str:
             return (f'<div class="ycell unk">{badge}'
                     '<img src="../assets/cls_beast.png"></div>')
         gone = '<span class="gone">已变还</span>' if not g.get("owned", True) else ""
+        new = ('<span class="newtag">NEW</span>'
+               if _new_from and int(g.get("cno") or 0) >= _new_from else "")
         cnt = f'<span class="cnt">×{g["count"]}</span>'          # 每只都标数量，×1 也显示
         return (f'<div class="ycell"><img src="../assets/{g["face"]}">'
-                f'{badge}{cnt}{gone}</div>')
+                f'{badge}{cnt}{new}{gone}</div>')
 
     def _short_name(name: str) -> str:
         """把卡池名压成能一眼区分的短标题。
@@ -1829,7 +1836,7 @@ def card_html(model: dict) -> str:
     # 一行最多 8 个「格子」（多黄组按人数占位），显式分行而不是依赖 flex-wrap：
     # pytakumi 对 flex-wrap 的处理是「把条目平均分配」，11 项会被排成 6+5、每格被拉宽
     def _rows_html(pools: list[dict], content_w: int = 984, gap: int = 8,
-                   cell: int = 108, row_h: int = 196) -> str:
+                   cell: int = 108, row_h: int = 188) -> str:
         """绝对定位排版：pytakumi 的 flex 会把同排条目均分铺满，宽度不受控。
 
         自己算坐标后每行高度固定，行数、格子大小都不受引擎影响。
@@ -1866,6 +1873,18 @@ def card_html(model: dict) -> str:
         if cur:
             rows.append(cur)
 
+        # 末行如果没排满，用一块「本年小结」补上，别留大片空白
+        used_last = sum(max(len(e.get("cards") or []), 1) for e in (rows[-1] if rows else []))
+        if rows and used_last < 8:
+            _st = model.get("year_stat") or {}
+            _year = str(model.get("year") or "")
+            _draws = sum(v for k, v in (model.get("monthly_draws") or {}).items()
+                         if str(k).startswith(_year))
+            _n = int(_st.get("total") or 0)
+            _avg = (_draws / _n) if _n and _draws else 0
+            rows.append([{"_summary": True, "_slots": 8 - used_last,
+                          "draws": _draws, "n": _n, "avg": _avg}])
+
         items = []
         for row, row_items in enumerate(rows):
             x = 0
@@ -1878,6 +1897,15 @@ def card_html(model: dict) -> str:
         total_h = (row + 1) * row_h
         parts = []
         for e, px, pr, w in items:
+            if e.get("_summary"):
+                parts.append(
+                    f'<div class="yp ysumtile" style="position:absolute;left:{px}px;'
+                    f'top:{pr * row_h}px;width:{w}px">'
+                    f'<div class="ysumtile-t">本年小结</div>'
+                    f'<div class="ysumtile-b"><b>{e["draws"]:,}</b> 抽 · '
+                    f'<b>{e["n"]}</b> 骑</div>'
+                    f'<div class="ysumtile-s">平均 {e["avg"]:.1f} 抽 / 骑</div></div>')
+                continue
             parts.append(
                 f'<div class="yp" style="position:absolute;left:{px}px;'
                 f'top:{pr * row_h}px;width:{w}px">' + _ypool_inner(e) + '</div>')
