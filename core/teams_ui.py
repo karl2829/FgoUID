@@ -25,7 +25,45 @@ CARD_ASSETS = PKG / "card" / "assets"
 TEAM_ASSETS = CARD_ASSETS / "teams"
 
 FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+CE_ART = "https://static.atlasacademy.io/CN/CharaGraph/{0}/{0}a.png"
+_bond_ids: set[int] | None = None
+
+
+def _is_bond_ce(ce_id: int, svt_id: int = 0) -> bool:
+    """是不是羁绊礼装（羁绊礼装在游戏里恒定 80 级）。"""
+    global _bond_ids
+    if _bond_ids is None:
+        try:
+            from .db import _conn
+
+            con = _conn()
+            try:
+                _bond_ids = {int(r[0]) for r in con.execute("SELECT ce_id FROM bond_ce")}
+            finally:
+                con.close()
+        except Exception:
+            _bond_ids = set()
+    return int(ce_id) in _bond_ids
 CE_FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+CE_ART = "https://static.atlasacademy.io/CN/CharaGraph/{0}/{0}a.png"
+_bond_ids: set[int] | None = None
+
+
+def _is_bond_ce(ce_id: int, svt_id: int = 0) -> bool:
+    """是不是羁绊礼装（羁绊礼装在游戏里恒定 80 级）。"""
+    global _bond_ids
+    if _bond_ids is None:
+        try:
+            from .db import _conn
+
+            con = _conn()
+            try:
+                _bond_ids = {int(r[0]) for r in con.execute("SELECT ce_id FROM bond_ce")}
+            finally:
+                con.close()
+        except Exception:
+            _bond_ids = set()
+    return int(ce_id) in _bond_ids
 GRAND_ICON = "https://static.atlasacademy.io/CN/ClassIcons/class1_{}.png"
 MC_ICON = "https://static.atlasacademy.io/CN/MysticCode/{}.png"
 
@@ -51,7 +89,8 @@ def _num(values, limit: int = 5) -> str:
     return "/".join(out)
 
 
-def _seat_html(seat: dict, x: int, y: int, ce_top: int, w: int, ce_w: int) -> str:
+def _seat_html(seat: dict, x: int, y: int, ce_top: int, w: int,
+               ce_w: int, ce_h: int) -> str:
     """一个从者一列；宽高由本队人数算出来的 w 决定（缝隙不再忽大忽小）。"""
     name = _esc(seat.get("name") or "")
     np_ = int(seat.get("np") or 0)
@@ -77,15 +116,17 @@ def _seat_html(seat: dict, x: int, y: int, ce_top: int, w: int, ce_w: int) -> st
            f'<div class="lvl">{"冠位 " if grand else ""}Lv{lv}</div>'
            f'<div class="sk">{skills}'
            + (f'　追{append}' if any(seat.get("append") or []) else "") + '</div>')
-    for i, ce in enumerate((seat.get("ces") or [])[:3]):
-        cid = int((ce or {}).get("id") or 0)
-        if not cid:
-            continue
-        badge = "满破" if ce.get("mb") else f'Lv{int(ce.get("lv") or 0)}'
-        cx = max(0, (w - ce_w) // 2)
-        cy = ce_top + i * (ce_w + 8)
-        out += (f'<div class="ce" style="left:{cx}px;top:{cy}px;width:{ce_w}px;height:{ce_w}px">'
-                f'<img src="../assets/ceface_{cid}.png" style="width:{ce_w}px;height:{ce_w}px">'
+    ces = [c for c in (seat.get("ces") or [])[:3] if int((c or {}).get("id") or 0)]
+    for i, ce in enumerate(ces):
+        cid = int(ce.get("id") or 0)
+        # 羁绊礼装固定 80 级（游戏里就是满级，快照里可能记成 1 级）
+        if _is_bond_ce(cid, int(seat.get("svt") or 0)):
+            badge = "Lv80"
+        else:
+            badge = "满破" if ce.get("mb") else f'Lv{int(ce.get("lv") or 0)}'
+        cy = ce_top + i * (ce_h + 8)
+        out += (f'<div class="ce" style="left:0;top:{cy}px;width:{ce_w}px;height:{ce_h}px">'
+                f'<img src="../assets/ceart_{cid}.png" style="width:{ce_w}px;height:{ce_h}px">'
                 f'<span>{badge}</span></div>')
     return out + "</div>"
 
@@ -101,15 +142,14 @@ def _layout(team: dict) -> dict:
     mc = team.get("mc") or {}
     avail = 1000 - 76 - (MC_W if mc.get("name") else 0)
     w = int(min(150, max(92, (avail - (n - 1) * GAP) / n)))
-    ce_w = int(round(w * 0.56))
-    total = n * w + (n - 1) * GAP
-    left = 76 + max(0, (avail - total) // 2)
-    xs = [left + i * (w + GAP) for i in range(n)]
+    ce_w = w                               # 礼装宽度与头像一致
+    ce_h = int(round(w * 0.62))            # 高度再压一档
+    xs = [76 + i * (w + GAP) for i in range(n)]     # 靠左排，不居中
     max_ce = max([len([c for c in (s.get("ces") or []) if (c or {}).get("id")])
                   for s in seats] or [0])
-    ce_top = w + 78                     # 头像 + 星级/名字/等级/技能 四行
-    height = 52 + ce_top + max_ce * (ce_w + 8) + 22
-    return {"seats": seats, "n": n, "w": w, "ce_w": ce_w, "xs": xs,
+    ce_top = w + 80                     # 头像 + 星级/名字/等级/技能 四行
+    height = 52 + ce_top + max_ce * (ce_h + 8) + 22
+    return {"seats": seats, "n": n, "w": w, "ce_w": ce_w, "ce_h": ce_h, "xs": xs,
             "max_ce": max_ce, "ce_top": ce_top, "height": height, "mc": mc}
 
 
@@ -126,9 +166,10 @@ def _team_html(team: dict, top: int) -> tuple[str, int]:
         f'<span class="usr">作者：{_esc(team.get("user") or "匿名")}</span></div>',
     ]
     for i, seat in enumerate(seats):
-        parts.append(_seat_html(seat, xs[i], top + 52, lay["ce_top"], w, ce_w))
+        parts.append(_seat_html(seat, xs[i], top + 52, lay["ce_top"], w,
+                                lay["ce_w"], lay["ce_h"]))
     if mc.get("name"):
-        mx = xs[-1] + w + 28
+        mx = 1000 - 130
         mid = int(mc.get("id") or 0)
         icon = f"mc_{mid}.png" if mid else ""
         parts.append(
@@ -174,6 +215,38 @@ def build_html(model: dict) -> str:
     return tpl
 
 
+def _crop_ce_images(images: dict) -> dict:
+    """把 ceart_* 裁成 150:93（=显示比例 w : 0.62w），避免竖版原画被拉伸。"""
+    try:
+        from io import BytesIO
+
+        from PIL import Image
+    except Exception:
+        return images
+    out = dict(images)
+    for key, blob in list(images.items()):
+        if "/ceart_" not in key:
+            continue
+        try:
+            im = Image.open(BytesIO(blob)).convert("RGB")
+        except Exception:
+            continue
+        target = 150 / 93
+        w, h = im.size
+        if w / h > target:                 # 太宽 → 左右裁
+            nw = int(h * target)
+            im = im.crop(((w - nw) // 2, 0, (w + nw) // 2, h))
+        else:                              # 太高 → 上下裁（居中偏上，保留人物头肩）
+            nh = int(w / target)
+            top = max(0, int((h - nh) * 0.32))
+            im = im.crop((0, top, w, top + nh))
+        im = im.resize((150, 93), Image.LANCZOS)
+        buf = BytesIO()
+        im.save(buf, format="PNG")
+        out[key] = buf.getvalue()
+    return out
+
+
 def _local(name: str) -> bytes | None:
     for fp in (CARD_ASSETS / name, TEAM_ASSETS / name):
         if fp.is_file():
@@ -196,7 +269,7 @@ def face_map(model: dict) -> dict[str, str]:
             for c in s.get("ces") or []:
                 cid = int((c or {}).get("id") or 0)
                 if cid:
-                    out[f"ceface_{cid}.png"] = CE_FACE.format(cid)
+                    out[f"ceart_{cid}.png"] = CE_ART.format(cid)
         mc = t.get("mc") or {}
         mid = int(mc.get("id") or 0)
         if mid:
@@ -218,6 +291,8 @@ async def get_png(model: dict, quality: str = "std") -> bytes | None:
     from ..card import fetch as card_fetch
 
     images = await asyncio.to_thread(card_fetch.remote_images, face_map(model), 6)
+    # 礼装原画是竖版：按显示比例居中裁切后再喂给渲染器，避免拉伸变形
+    images = await asyncio.to_thread(_crop_ce_images, images)
     # 职阶图标是随包本地素材，要显式喂给渲染器（否则画成空圆）
     cls_names = {"thumb_up.png", "star_single.png"}
     for t in model.get("teams") or []:
