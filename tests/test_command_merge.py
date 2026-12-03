@@ -93,8 +93,9 @@ def test_refresh_can_finish_interrupted_first_sync():
 
 
 def test_teams_count_argument_range():
-    """fgo阵容 数字：3~5 控制每页数量，默认 3。"""
+    """fgo阵容 数字：1~8 控制数量，默认 4；不再有翻页。"""
     src = _src()
-    assert "TEAMS_PER_PAGE = 3" in src
-    assert "TEAMS_MIN, TEAMS_MAX = 3, 5" in src
+    assert "TEAMS_PER_PAGE = 4" in src
+    assert "TEAMS_MIN, TEAMS_MAX = 1, 8" in src
     assert "per_page = max(TEAMS_MIN, min(" in src
+    assert "下一页" not in src.split("async def fgo_teams")[1][:1200]
