@@ -116,6 +116,34 @@ def parse_class(arg: str) -> str:
     return CLASS_ALIAS.get(t, CLASS_ALIAS.get(t.replace("阶", ""), ""))
 
 
+def rank_grouped(cls_key: str = "", top: int = 0) -> dict:
+    """按「命中的礼装组合」分组：同一组从者共用一组羁绊礼装。"""
+    rows = build()
+    if cls_key == "extra":
+        rows = [r for r in rows if r["cls"] in EXTRA_CLS]
+    elif cls_key:
+        rows = [r for r in rows if r["cls"] == cls_key]
+
+    groups: dict[tuple, dict] = {}
+    for r in rows:
+        key = tuple(sorted(str(c.get("ce_id") or c["ce_no"]) for c in r["ces"]))
+        g = groups.get(key)
+        if g is None:
+            g = groups[key] = {"count": r["count"], "ces": r["ces"], "svts": []}
+        g["svts"].append({"svt_id": r["svt_id"], "name": r["name"],
+                          "rarity": r["rarity"], "cls_cn": r["cls_cn"]})
+    out = sorted(groups.values(), key=lambda g: (-g["count"], -len(g["svts"])))
+    for g in out:
+        g["svts"].sort(key=lambda x: (-x["rarity"], x["name"]))
+    total_groups = len(out)
+    total_svts = len(rows)
+    if top:
+        out = out[:top]
+    return {"groups": out, "total_groups": total_groups, "total_svts": total_svts,
+            "top": top, "cls": cls_key,
+            "cls_cn": CLASS_CN.get(cls_key, "") if cls_key else ""}
+
+
 def rank(cls_key: str = "", top: int = 0) -> dict:
     rows = build()
     if cls_key == "extra":

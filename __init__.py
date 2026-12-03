@@ -1078,8 +1078,8 @@ async def _bond_rank_impl(bot: Bot, ev: Event, arg: str = ""):
             "职阶认不出来，可以写：fgo从者羁绊户口 术阶\n"
             "支持的写法：剑/弓/枪/骑/术/杀/狂/额外，或 saber/caster 这种英文")
 
-    model = bond_rank.rank(cls_key, top=0 if cls_key else 7)
-    if not model["entries"]:
+    model = bond_rank.rank_grouped(cls_key, top=0 if cls_key else 7)
+    if not model["groups"]:
         return await bot.send("没有符合条件的从者")
 
     if image_on(ev):
@@ -1088,10 +1088,11 @@ async def _bond_rank_impl(bot: Bot, ev: Event, arg: str = ""):
             return await bot.send(MessageSegment.image(png))
 
     lines = [f"【从者羁绊户口】{model['cls_cn'] or '户口最多'}"
-             f"　共 {model['total']} 位"]
-    for e in model["entries"]:
-        ces = "、".join(c["name"] for c in e["ces"][:6])
-        lines.append(f"{e['count']} 户口　{e['name']}（{e['cls_cn']}）　{ces}")
+             f"　{model['total_groups']} 种组合 / {model['total_svts']} 位"]
+    for g in model["groups"]:
+        ces = "、".join(c["name"] for c in g["ces"][:5])
+        who = "、".join(s["name"] for s in g["svts"][:8])
+        lines.append(f"{g['count']} 户口　{ces}\n　　{len(g['svts'])} 位：{who}")
     await bot.send("\n".join(lines))
 
 
