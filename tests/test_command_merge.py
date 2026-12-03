@@ -52,3 +52,12 @@ def test_help_card_shows_unified_forms():
     html = help_card.help_html(help_card.help_model())
     assert "fgo设置 &lt;项&gt; &lt;值&gt;" in html
     assert "fgo拉黑" in html or "fgo问题" in html
+
+
+def test_logout_clears_session():
+    """fgo登出 必须把会话一起作废，否则再 fgo登录 会被「仍然有效」挡住。"""
+    src = _src()
+    start = src.index('async def fgo_logout')
+    body = src[start:start + 900]
+    assert "_drop_session(qq)" in body
+    assert "_PENDING_CONFIRM.pop(qq" in body
