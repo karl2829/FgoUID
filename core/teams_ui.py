@@ -62,7 +62,7 @@ def _seat_html(seat: dict, x: int, y: int, ce_top: int) -> str:
     append = _num(seat.get("append"), 5)
     grand = bool(seat.get("grand"))
     icon = (f"grandcls_{int(seat.get('grand_cls') or 0)}.png" if grand
-            and seat.get("grand_cls") else f"cls_{cls}_{tier}.png")
+            and seat.get("grand_cls") else f"{cls}_{tier}.png")
     tag = '<span class="bk">后备</span>' if seat.get("backup") else ""
     out = (f'<div class="seat" style="left:{x}px;top:{y}px">'
            f'<div class="av{"" if not grand else " gd"}"><img src="../assets/face_{sid}.png">'
@@ -194,7 +194,8 @@ async def get_png(model: dict, quality: str = "std") -> bytes | None:
         for s0 in t.get("seats") or []:
             if s0.get("grand") and s0.get("grand_cls"):
                 continue                     # 冠位图标走远程
-            cls_names.add(f"cls_{s0.get('cls_key') or 'saber'}_{_tier(int(s0.get('rarity') or 0))}.png")
+            cls_names.add(f"{s0.get('cls_key') or 'saber'}_"
+                          f"{_tier(int(s0.get('rarity') or 0))}.png")
     for nm in cls_names:
         blob = _local(nm)
         if blob:
