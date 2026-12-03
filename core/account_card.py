@@ -1488,6 +1488,11 @@ def refresh_usv_year(model: dict, meta: dict | None = None) -> dict:
     shown = {int(c.get("svt_id") or 0) for e in pools for c in (e.get("cards") or [])}
     added = 0
     self_group = next((e for e in pools if e.get("kind") == "自选"), None)
+    self_used = any(c.get("src") == "self" for e in pools for c in (e.get("cards") or []))
+
+    # 候选按获得时间从新到旧：图鉴首次获得很久以前的，只有 userSvt 能证明今年拿到过。
+    # 其中「最新的一只」按自选券处理（一年只有一次），其余按当时开着的卡池判歪。
+    cands = []
     for k, v in usv.items():
         try:
             sid, ts = int(k), int((v or {}).get("createdAt") or 0)
@@ -1497,32 +1502,57 @@ def refresh_usv_year(model: dict, meta: dict | None = None) -> dict:
             continue
         if rarity.get(sid) != 5:
             continue
-        already_self = any(c.get("src") == "self" for e in pools
-                           for c in (e.get("cards") or []))
+        cands.append((ts, sid))
+    cands.sort(reverse=True)
+
+    for ts, sid in cands:
         gid, src = attribute_open_pool((meta.get("sync") or {}).get("nums") or {}, sid, ts)
-        if not gid:
-            src = "self" if not already_self else "unknown"
+        if not self_used:
+            gid, src = 0, "self"          # 最新的一只当自选券
+            self_used = True
+        elif not gid:
+            src = "unknown"
         card = {"svt_id": sid, "name": names.get(sid, ""), "cno": 0, "ts": ts,
                 "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "pool_id": gid,
                 "src": src, "count": 1, "owned": True,
                 "face": f"face_{sid}.png", "face_url": FACE.format(sid)}
-        if card["src"] == "self":
+        if src == "self":
             target = self_group
             if target is None:
                 target = {"gid": 0, "name": "自选 / 赠送", "kind": "自选",
                           "draws": 0, "cards": [], "ts": ts}
                 pools.append(target)
                 self_group = target
-        else:
+        elif src == "unknown":
             target = next((e for e in pools if e.get("kind") == "未知"), None)
             if target is None:
                 target = {"gid": 0, "name": "来源未确定", "kind": "未知",
                           "draws": 0, "cards": [], "ts": ts}
                 pools.append(target)
+        else:
+            target = next((e for e in pools if int(e.get("gid") or 0) == gid), None)
+            if target is None:
+                ginfo = {}
+                try:
+                    from .db import _conn
+                    con = _conn()
+                    try:
+                        r = con.execute("SELECT name, gacha_type FROM gacha_names WHERE id=?",
+                                        (gid,)).fetchone()
+                        ginfo = dict(r) if r else {}
+                    finally:
+                        con.close()
+                except Exception:
+                    ginfo = {}
+                target = {"gid": gid, "name": str(ginfo.get("name") or "来源未确定"),
+                          "kind": "福袋" if str(ginfo.get("gacha_type") or "") == "chargeStone"
+                          else "限定", "draws": 0, "cards": [], "ts": ts}
+                pools.append(target)
         target["cards"].append(card)
         target["ts"] = max(int(target.get("ts") or 0), ts)
         shown.add(sid)
         added += 1
+
     if added:
         st = model.get("year_stat") or {}
         st["total"] = int(st.get("total") or 0) + added
