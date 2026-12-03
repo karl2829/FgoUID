@@ -82,6 +82,8 @@ bash tools/update_ce.sh --check        # 看礼装是否有新数据
 ## 已知限制（别再反复查）
 
 - 逐抽记录只有 **60 天**（游戏端滚动删除），更早的只能靠「图鉴累计次数 + 年度快照」
-- `userSvt.createdAt` = 游戏图鉴显示的获得时间；`totalGetNum` = 累计获得次数（含已卖）
+- `userSvt.createdAt` 是**单只副本**的时间（满宝后多出的副本独立成行）→ 首次获取要取 `min`
+- `userSvtCollection.createdAt` = 首次获得，但**不随新抽到更新**
+- `userGacha` 只有 `gachaId + num`，没有时间/类型
 - 福袋必出五星，但记录过期后**无法定位是哪只** → 卡片上用问号占位
-- 详见 `docs/TODO.md`「已知限制」
+- 详细口径见 `docs/DATA-RULES.md`，待办见 `docs/TODO.md`「已知限制」
