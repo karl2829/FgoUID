@@ -16,9 +16,13 @@ TEMPLATE = PKG / "templates" / "bond_rank.html"
 FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
 CE_FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
 
-AV_W = 76
-AV_PER_ROW = 12
-CHIP_W = 164
+AV = 46            # 从者头像（比礼装小）
+AV_GAP = 6
+AV_LEFT = 430      # 头像区起点（礼装区右侧）
+CE_ICON = 58
+CE_W = 78
+ROW_CE_H = 86      # 礼装图标 + 名字两行
+ROW_AV_H = AV + 10
 
 
 def _esc(s) -> str:
@@ -26,28 +30,28 @@ def _esc(s) -> str:
             .replace(">", "&gt;").replace('"', "&quot;"))
 
 
-def _group_html(g: dict, top: int) -> int:
+def _group_html(g: dict, top: int) -> tuple[str, int]:
     ces = g["ces"]
     svts = g["svts"]
-    rows = max(1, (len(svts) + AV_PER_ROW - 1) // AV_PER_ROW)
-    h = 64 + rows * 96 + 16
+    per_row = max(1, (1000 - AV_LEFT) // (AV + AV_GAP))
+    rows = max(1, (len(svts) + per_row - 1) // per_row)
+    h = max(ROW_CE_H, rows * ROW_AV_H) + 14
+
     chips = "".join(
-        f'<div class="chip" style="left:{186 + i * CHIP_W}px">'
+        f'<div class="chip" style="left:{i * CE_W}px">'
         f'<img src="../assets/ceface_{c.get("ce_id") or c["ce_no"]}.png">'
         f'<div class="cn">{_esc(c["name"])}<span>{_esc(c["cond"])}</span></div></div>'
         for i, c in enumerate(ces[:5]))
     avs = "".join(
-        f'<div class="av" style="left:{(i % AV_PER_ROW) * AV_W}px;'
-        f'top:{64 + (i // AV_PER_ROW) * 96}px">'
-        f'<img src="../assets/face_{s["svt_id"]}.png">'
-        f'<div class="nm">{_esc(s["name"])}</div></div>'
-        for i, s in enumerate(svts))
+        f'<img class="av" src="../assets/face_{s_["svt_id"]}.png"'
+        f' style="left:{(i % per_row) * (AV + AV_GAP)}px;'
+        f'top:{(i // per_row) * ROW_AV_H}px">'
+        for i, s_ in enumerate(svts))
     return (f'<div class="panel" style="top:{top}px;height:{h}px"></div>'
-            f'<div class="num" style="top:{top + 16}px"><b>{g["count"]}</b>'
-            f'<span>户口</span></div>'
-            f'<div class="chips" style="top:{top + 14}px">{chips}</div>'
-            f'<div class="cnt2" style="top:{top + 46}px">{len(svts)} 位</div>'
-            f'<div class="avs" style="top:{top + 8}px">{avs}</div>'), h
+            f'<div class="num" style="top:{top + 8}px"><b>{g["count"]}</b>'
+            f'<span>户口 · {len(svts)}位</span></div>'
+            f'<div class="chips" style="left:72px;top:{top + 6}px">{chips}</div>'
+            f'<div class="avs" style="left:{AV_LEFT}px;top:{top + 6}px">{avs}</div>'), h
 
 
 def build_html(model: dict) -> str:
@@ -56,7 +60,7 @@ def build_html(model: dict) -> str:
     for g in model.get("groups") or []:
         html, h = _group_html(g, y)
         parts.append(html)
-        y += h + 12
+        y += h + 8
     sub = (f"{model['cls_cn']} · {model['total_svts']} 位从者 / {model['total_groups']} 种组合"
            if model.get("cls_cn") else
            f"户口最多的前 {len(model.get('groups') or [])} 组"
