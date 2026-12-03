@@ -1920,19 +1920,21 @@ def card_html(model: dict) -> str:
            "self": ("自选", "self"), "unknown": ("未定", "unknown")}
     _new_from = int(model.get("year_new_cno") or 0)     # 图鉴号 >= 它 = 今年新实装
 
-    def _ycell(g: dict) -> str:
+    def _ycell(g: dict, show_date: bool = False) -> str:
         _tag, _cls = TAG.get(g.get("src", ""), TAG["unknown"])
         badge = f'<span class="tg {_cls}">{_tag}</span>'
         if g.get("unknown"):
             return (f'<div class="ycell unk">{badge}'
                     '<img src="../assets/cls_beast.png"></div>')
         gone = '<span class="gone">已变还</span>' if not g.get("owned", True) else ""
-        _yr = str(model.get("year") or "")[-2:]
+        _yr = str(model.get("year") or "")
         new = (f'<span class="newtag">{_yr}</span>'
                if _new_from and int(g.get("cno") or 0) >= _new_from and _yr else "")
         cnt = f'<span class="cnt">×{g["count"]}</span>'          # 每只都标数量，×1 也显示
+        date = (f'<span class="cd">{g.get("got", "")}</span>'
+                if show_date and g.get("got") else "")
         return (f'<div class="ycell"><img src="../assets/{g["face"]}">'
-                f'{badge}{cnt}{new}{gone}</div>')
+                f'{badge}{cnt}{date}{new}{gone}</div>')
 
     def _short_name(name: str, cards: list | None = None, gid: int = 0) -> str:
         """优先用维护表（overrides/gacha_short.json）里的短名，其次按规则推导。"""
@@ -2031,12 +2033,12 @@ def card_html(model: dict) -> str:
     if _yd or _yn:
         _avg = (_yd / _yn) if (_yn and _yd) else 0
         year_tile = (
-            '<div class="ysumrow">'
-            '<div class="ysumrow-t">本年小结</div>'
-            f'<div class="ysumrow-v"><b>{_yd:,}</b> 抽<span class="sep"></span>'
-            f'<b>{_yn}</b> 骑'
-            + (f'<span class="sep"></span>平均 <b>{_avg:.1f}</b> 抽 / 骑' if _avg else "")
-            + '</div></div>')
+            '<div class="ysum ysum2"><span class="tot">本年小结</span>'
+            f'<b>{_yd:,}</b> 抽'
+            f'<span class="sep"></span><b>{_yn}</b> 骑'
+            + (f'<span class="sep"></span><span class="lf">平均 {_avg:.1f} 抽 / 骑</span>'
+               if _avg else "")
+            + '</div>')
     st = model.get("year_stat") or {}
     year_sum = ""
     if st.get("total"):
