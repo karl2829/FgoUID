@@ -2002,14 +2002,18 @@ def _session_left(qq: str) -> int:
 async def fgo_login(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
+    from .core import profile_store
+
     qq = str(ev.user_id)
     if getattr(ev, "group_id", None):
         return await bot.send("扫码登录涉及账号授权，请私聊我再发送 fgo登录")
     left = _session_left(qq)
-    if left > 60:
+    if left > 60 and profile_store.uid_of(qq):
         return await bot.send(
             f"当前登录状态仍然有效（还能用 {left // 60} 分钟）。\n"
             "直接用 fgo刷新 就能更新数据，不需要重新扫码，也不会消耗授权次数。")
+    if left > 60:                      # 有会话但没绑定（比如刚登出过）→ 允许重扫
+        _drop_session(qq)
     _PENDING_CONFIRM[qq] = time.time() + CONFIRM_TTL
     await bot.send(
         "扫码前先看两条：\n"
@@ -2162,7 +2166,12 @@ async def fgo_logout(bot: Bot, ev: Event):
         userprofile.path_for(uid).unlink(missing_ok=True)
     except Exception:
         pass
-    await bot.send("已解绑，本地数据也已删除")
+    # 会话、待确认、登录锁一并清掉，否则再 fgo登录 会被「当前登录状态仍然有效」挡住
+    _drop_session(qq)
+    _PENDING_CONFIRM.pop(qq, None)
+    _LOGIN_TASKS.discard(qq)
+    _LOGIN_LOCK.pop(qq, None)
+    await bot.send("已解绑，本地数据已删除，登录会话也已作废。\n需要重新使用时再发 fgo登录。")
 
 
 @sv.on_command(("导入", "导入数据"), block=True)
