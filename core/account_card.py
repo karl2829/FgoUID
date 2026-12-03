@@ -768,11 +768,18 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             kind = "福袋"
         else:
             kind = "常驻" if ("剧情" in name or "常驻" in name) else "限定"
-        ent = groups.setdefault(gid if gid else -1, {
-            "gid": gid, "name": name, "kind": kind,
-            "draws": int(gacha_num.get(gid, 0) or 0) if gid else 0,
-            "cards": {}, "ts": 0,
-        })
+        # 同一个卡池「复刻 / 隔几天再开」会有多个 gachaId，按池名合并成一个框：
+        # 否则同一个 UP 池的歪卡会被拆到不同框里，看不出「这是同一个池抽的」
+        gkey = f"n:{name}" if gid else -1
+        ent = groups.get(gkey)
+        if ent is None:
+            ent = groups[gkey] = {
+                "gid": gid, "name": name, "kind": kind, "draws": 0,
+                "cards": {}, "ts": 0, "_gids": set(),
+            }
+        if gid and gid not in ent["_gids"]:
+            ent["_gids"].add(gid)
+            ent["draws"] += int(gacha_num.get(gid, 0) or 0)
         slot = ent["cards"].get(g["svt_id"])
         if slot is None:
             ent["cards"][g["svt_id"]] = dict(g)
@@ -784,6 +791,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
     year_pools = []
     rank = {"up": 0, "bag": 1, "off": 2, "unknown": 3, "self": 4}
     for ent in groups.values():
+        ent.pop("_gids", None)
         cards = list(ent["cards"].values())
         cards.sort(key=lambda c: (rank.get(c["src"], 9), -c["cno"]))
         ent["cards"] = cards
@@ -1645,30 +1653,36 @@ def card_html(model: dict) -> str:
                 f'<span class="cnt">×{g["count"]}</span>{gone}'
                 f'<span class="got">{label}</span></div>')
 
+    TAG = {"up": ("UP", "up"), "bag": ("福袋", "bag"), "off": ("歪", "off"),
+           "self": ("自选", "self"), "unknown": ("未定", "unknown")}
+
     def _ycell(g: dict) -> str:
+        _tag, _cls = TAG.get(g.get("src", ""), TAG["unknown"])
+        badge = f'<span class="tg {_cls}">{_tag}</span>'
         if g.get("unknown"):
-            return ('<div class="ycell unk">'
+            return (f'<div class="ycell unk">{badge}'
                     '<img src="../assets/cls_beast.png"></div>')
         gone = '<span class="gone">已变还</span>' if not g.get("owned", True) else ""
         cnt = f'<span class="cnt">×{g["count"]}</span>'          # 每只都标数量，×1 也显示
         return (f'<div class="ycell"><img src="../assets/{g["face"]}">'
-                f'{cnt}{gone}</div>')
-
-    TAG = {"up": ("UP", "up"), "bag": ("福袋", "bag"), "off": ("歪", "off"),
-           "self": ("自选", "self"), "unknown": ("未定", "unknown")}
+                f'{badge}{cnt}{gone}</div>')
 
     def _ypool_inner(e: dict) -> str:
-        src = e["cards"][0]["src"] if e["cards"] else "unknown"
-        tag, cls = TAG.get(src, TAG["unknown"])
-        if e["kind"] == "自选" or src == "self":
-            label = "赠送"
-        elif src == "unknown":
-            label = "未确定"
+        """一个卡池 = 一个带标题的框：池名 + 每张卡（带 UP/歪 标记）+ 底部抽数。"""
+        if e["kind"] == "自选" or any(c.get("src") == "self" for c in e["cards"]):
+            tail = "赠送 / 自选"
+        elif e.get("kind") == "福袋":
+            tail = f'{e["draws"]:,}<s>抽</s> · 福袋'
         else:
-            label = f'{e["draws"]:,}<s>抽</s>'
-        return (f'<div class="ypbox">'
-                + "".join(_ycell(g) for g in e["cards"]) +
-                f'</div><div class="ypdraw"><span class="tg {cls}">{tag}</span>{label}</div>')
+            tail = f'{e["draws"]:,}<s>抽</s>'
+        name = (e.get("name") or "").replace("推荐召唤", "").strip() or "未确定来源"
+        if len(name) > 14:
+            name = name[:13] + "…"
+        five = len(e.get("cards") or [])
+        more = f' · 五星 {five}' if five > 1 else ""
+        return (f'<div class="ypname">{name}</div>'
+                f'<div class="ypbox">' + "".join(_ycell(g) for g in e["cards"]) + '</div>'
+                f'<div class="ypdraw">{tail}{more}</div>')
 
     _TAG_SPAN = {k: f'<span class="tg {c}">{t}</span>' for k, (t, c) in
                  {"up": ("UP", "up"), "bag": ("福袋", "bag"), "off": ("歪", "off"),
@@ -1676,7 +1690,7 @@ def card_html(model: dict) -> str:
     # 一行最多 8 个「格子」（多黄组按人数占位），显式分行而不是依赖 flex-wrap：
     # pytakumi 对 flex-wrap 的处理是「把条目平均分配」，11 项会被排成 6+5、每格被拉宽
     def _rows_html(pools: list[dict], content_w: int = 984, gap: int = 8,
-                   cell: int = 108, row_h: int = 152) -> str:
+                   cell: int = 108, row_h: int = 184) -> str:
         """绝对定位排版：pytakumi 的 flex 会把同排条目均分铺满，宽度不受控。
 
         自己算坐标后每行高度固定，行数、格子大小都不受引擎影响。
