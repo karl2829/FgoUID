@@ -27,7 +27,7 @@ def _row_html(e: dict, y: int) -> str:
     stars = "".join("★" for _ in range(max(0, min(int(e["rarity"]), 5))))
     chips = "".join(
         f'<div class="chip" style="left:{24 + i * CHIP_W}px">'
-        f'<img src="../assets/ceface_{c["ce_no"]}.png">'
+        f'<img src="../assets/ceface_{c.get("ce_id") or c["ce_no"]}.png">'
         f'<div class="cn">{_esc(c["name"])}<span>{_esc(c["cond"])}</span></div></div>'
         for i, c in enumerate(e["ces"][:6]))
     return (f'<div class="panel" style="top:{y}px"></div>'
@@ -61,7 +61,8 @@ def face_map(model: dict) -> dict[str, str]:
     for e in model.get("entries") or []:
         out[f"face_{int(e['svt_id'])}.png"] = FACE.format(int(e["svt_id"]))
         for c in e.get("ces") or []:
-            out[f"ceface_{c['ce_no']}.png"] = CE_FACE.format(c["ce_no"])
+            cid = c.get("ce_id") or c["ce_no"]
+            out[f"ceface_{cid}.png"] = CE_FACE.format(cid)
     return out
 
 
