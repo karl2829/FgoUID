@@ -766,6 +766,46 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         year_all = year_mine = 0
         year_new_cno = 0
 
+    # ④ 图鉴首次获得是很久以前、但今年又拿到一只：
+    #    自选券 / 重复抽到但逐抽记录已过期时，只有 userSvt.createdAt 能证明「今年拿到过」。
+    #    （山鲁佐德：图鉴 2018 年首次获得，2026-11-07 用自选券又开了一只）
+    try:
+        usv_year: dict[int, int] = {}
+        for _r in rep.get("userSvt") or []:
+            _sid = int(_r["svtId"])
+            _ts = int(_r.get("createdAt") or 0)
+            if _sid in seen_sid or not _ts or not (year_start <= _ts < year_end):
+                continue
+            if int((svt.get(_sid) or {}).get("rarity") or 0) != 5:
+                continue
+            prev = usv_year.get(_sid)
+            if prev is None or _ts < prev:
+                usv_year[_sid] = _ts
+        for _sid, _ts in usv_year.items():
+            seen_sid.add(_sid)
+            _gid = match_pool(_sid, _ts) or attribute_pool(_sid, _ts)
+            if _gid and is_normal_pool(_gid):
+                continue
+            _gi = gtype.get(_gid) or {}
+            _feats = {int(x) for x in (featured_map.get(_gid) or []) if str(x).isdigit()}
+            if str(_gi.get("gacha_type") or "") == "chargeStone":
+                _src = "bag"
+            elif _gid and _sid in _feats:
+                _src = "up"
+            elif _gid:
+                _src = "off"
+            else:
+                _src = "self"          # 没有卡池线索 = 自选券 / 赠送
+            _meta_s = svt.get(_sid, {})
+            yg.append({
+                "svt_id": _sid, "name": _meta_s.get("name", ""), "cno": cno.get(_sid, 0),
+                "got": datetime.fromtimestamp(_ts).strftime("%m-%d"), "ts": _ts,
+                "pool_id": _gid, "src": _src, "count": 1, "from": "usv",
+                "owned": True, "face": f"face_{_sid}.png", "face_url": FACE.format(_sid),
+            })
+    except (TypeError, ValueError, KeyError):
+        pass
+
     # ===== 2026 记录：按卡池分组，同池同角色合并计数 =====
     groups: dict[int, dict] = {}
     for g in yg:
