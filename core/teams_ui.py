@@ -32,12 +32,16 @@ def _seat_html(seat: dict, x: int, y: int) -> str:
     name = _esc(seat.get("name") or "")
     np_ = int(seat.get("np") or 0)
     lv = int(seat.get("lv") or 0)
-    face = _esc(seat.get("face") or f"face_{seat.get('svt_id')}.png")
+    sid = int(seat.get("svt") or seat.get("svt_id") or 0)
+    face = _esc(seat.get("face") or f"face_{sid}.png")
     tag = '<span class="bk">后备</span>' if seat.get("backup") else ""
     ces = ""
     for i, ce in enumerate((seat.get("ces") or [])[:2]):
+        cid = int((ce or {}).get("id") or 0)
+        if not cid:
+            continue
         ces += (f'<div class="ce" style="left:{x + 6 + i * 42}px;top:{y + 122}px">'
-                f'<img src="../assets/{_esc(ce.get("face") or "")}"></div>')
+                f'<img src="../assets/ce_{cid}.png"></div>')
     sub = f'{np_}宝 · Lv{lv}' if np_ or lv else ""
     return (f'<div class="seat" style="left:{x}px;top:{y}px">'
             f'<div class="av"><img src="../assets/{face}">{tag}</div>'
@@ -62,7 +66,7 @@ def _team_html(team: dict, row_top: int) -> str:
     # 御主礼装放最后
     if mc.get("name"):
         mx = x + len(seats[:6]) * 116 + 6
-        icon = mc.get("icon") or ""
+        icon = mc.get("icon") or (f"mc_{int(mc.get('id') or 0)}.png" if mc.get("id") else "")
         parts.append(
             f'<div class="mc" style="left:{mx}px;top:{row_top + 34}px">'
             f'<div class="av"><img src="../assets/{_esc(icon)}"></div>'
@@ -102,14 +106,17 @@ def face_map(model: dict) -> dict[str, str]:
     out: dict[str, str] = {}
     for t in model.get("teams") or []:
         for s in t.get("seats") or []:
-            if s.get("face"):
-                out[s["face"]] = s.get("face_url") or FACE.format(s.get("svt_id") or "")
+            sid = int(s.get("svt") or s.get("svt_id") or 0)
+            if sid:
+                out[f"face_{sid}.png"] = FACE.format(sid)
             for c in s.get("ces") or []:
-                if c.get("face"):
-                    out[c["face"]] = c.get("face_url") or CE_FACE.format(c.get("ce_id") or "")
+                cid = int((c or {}).get("id") or 0)
+                if cid:
+                    out[f"ce_{cid}.png"] = CE_FACE.format(cid)
         mc = t.get("mc") or {}
-        if mc.get("icon"):
-            out[mc["icon"]] = mc.get("icon_url") or MC_ICON.format(mc.get("id") or "")
+        mid = int(mc.get("id") or 0)
+        if mid:
+            out[f"mc_{mid}.png"] = mc.get("icon_url") or MC_ICON.format(mid)
     return out
 
 
