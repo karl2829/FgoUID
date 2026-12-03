@@ -1434,7 +1434,9 @@ def profile_html(model: dict) -> str:
         "START": esc(model.get("start", "")),
         "LOGIN": f"{model.get('login_days', 0):,}",
         "SEQ_LOGIN": f"{model.get('seq_days', 0):,}",
-        "PUSH_FACE": f'../assets/{model["push"]["face"]}' if model.get("push") else "",
+        "PUSH_IMG": (f'<img src="../assets/{model["push"]["face"]}">'
+                     if (model.get("push") or {}).get("face")
+                     else '<div class="noimg"></div>'),
         "PUSH_NAME": esc(model["push"].get("name", "")) if model.get("push") else "",
         "STONE": f"{base.get('stone', 0):,}",
         "FRAG": (f"{base['frag']:,}" if 'frag' in base else "—"),
@@ -1653,7 +1655,9 @@ def card_html(model: dict) -> str:
         "POOL_TITLE": pool_title,
         "POOL_SUB": pool_sub,
         "EVENTS": rows or '<div class="empty">还没有出金记录</div>',
-        "PUSH_FACE": f'../assets/{model["push"]["face"]}' if model.get("push") else "",
+        "PUSH_IMG": (f'<img src="../assets/{model["push"]["face"]}">'
+                     if (model.get("push") or {}).get("face")
+                     else '<div class="noimg"></div>'),
         "PUSH_NAME": esc(model["push"].get("name", "")) if model.get("push") else "",
         "PUSH_LV": str(model["push"].get("lv", "")) if model.get("push") else "",
         "POOLS": pool_rows,

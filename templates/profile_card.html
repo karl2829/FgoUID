@@ -40,7 +40,8 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 /* 御主：与召唤记录卡同款 */
 .who{margin:8px var(--pad-x) 0;display:flex;align-items:center;gap:20px;padding:16px 20px;border-radius:16px;
   background:linear-gradient(180deg,#1E2F4D,#182742);box-shadow:inset 0 0 0 1px rgba(201,162,39,.28)}
-.who .pic{width:96px;height:96px;border-radius:14px;overflow:hidden;flex:0 0 96px;background:var(--slot);
+.who .pic .noimg{display:block;width:100%;height:100%;background:#16233A}
+.pic{width:96px;height:96px;border-radius:14px;overflow:hidden;flex:0 0 96px;background:var(--slot);
   box-shadow:0 0 0 2px rgba(11,18,32,.72), 0 0 0 3.5px rgba(201,162,39,.62)}
 .who .pic img{display:block;width:96px;height:96px}
 .who .info{flex:1 1 auto;min-width:0}
@@ -171,7 +172,7 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 </div>
 
 <div class="who">
-  <div class="pic"><img src="{{PUSH_FACE}}"></div>
+  <div class="pic">{{PUSH_IMG}}</div>
   <div class="info">
     <div class="line1"><span class="nick">{{NAME}}</span><span class="lv">Lv.{{LV}}</span></div>
     <div class="line2">UID {{FRIEND}}</div>
