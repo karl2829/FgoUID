@@ -142,3 +142,17 @@ def alias_parse(arg: str) -> tuple[str, str]:
             return act, rest
     return "query", t
 
+
+
+def parse_region(text: str) -> str:
+    """从「fgo确认 苹果」里解析区服：ios / android / uo；没写返回空串（自动探测）。"""
+    t = (text or "").strip().lower()
+    if not t:
+        return ""
+    if any(k in t for k in ("苹果", "ios", "iphone")):
+        return "ios"
+    if any(k in t for k in ("渠道", "uo", "应用宝")):
+        return "uo"
+    if any(k in t for k in ("安卓", "android")):
+        return "android"
+    return ""
