@@ -78,7 +78,7 @@ def test_region_parse_from_confirm_text():
 def test_confirm_accepts_region_argument():
     """fgo确认 苹果 也要能触发（用 on_command，不是 on_fullmatch）。"""
     src = _src()
-    assert '@sv.on_command(("确认", "继续", "登录确认"), block=True)' in src
+    assert '@sv.on_command(("确认", "继续", "登录确认", "登陆确认"), block=True)' in src
     assert '@sv.on_fullmatch(("确认"' not in src
 
 
