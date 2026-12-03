@@ -107,9 +107,10 @@ def _layout(team: dict) -> dict:
     xs = [left + i * (w + GAP) for i in range(n)]
     max_ce = max([len([c for c in (s.get("ces") or []) if (c or {}).get("id")])
                   for s in seats] or [0])
-    height = 52 + CE_TOP + max_ce * (ce_w + 8) + 26
+    ce_top = w + 78                     # 头像 + 星级/名字/等级/技能 四行
+    height = 52 + ce_top + max_ce * (ce_w + 8) + 22
     return {"seats": seats, "n": n, "w": w, "ce_w": ce_w, "xs": xs,
-            "max_ce": max_ce, "height": height, "mc": mc}
+            "max_ce": max_ce, "ce_top": ce_top, "height": height, "mc": mc}
 
 
 def _team_html(team: dict, top: int) -> tuple[str, int]:
@@ -125,7 +126,7 @@ def _team_html(team: dict, top: int) -> tuple[str, int]:
         f'<span class="usr">作者：{_esc(team.get("user") or "匿名")}</span></div>',
     ]
     for i, seat in enumerate(seats):
-        parts.append(_seat_html(seat, xs[i], top + 52, CE_TOP, w, ce_w))
+        parts.append(_seat_html(seat, xs[i], top + 52, lay["ce_top"], w, ce_w))
     if mc.get("name"):
         mx = xs[-1] + w + 28
         mid = int(mc.get("id") or 0)
