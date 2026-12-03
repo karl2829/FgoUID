@@ -51,7 +51,7 @@ def _seat_html(seat: dict, x: int, y: int) -> str:
            f'<div class="nm">{name}</div>'
            f'<div class="lvl">{grand}Lv{lv}</div>'
            f'<div class="sk">{skills}{app}</div>')
-    ce_top = 196
+    ce_top = 216
     for i, ce in enumerate((seat.get("ces") or [])[:3]):
         cid = int((ce or {}).get("id") or 0)
         if not cid:
@@ -92,7 +92,7 @@ def _team_html(team: dict, row_top: int) -> str:
 def build_html(model: dict) -> str:
     tpl = TEMPLATE.read_text(encoding="utf-8")
     teams = model.get("teams") or []
-    row_h = 500
+    row_h = 524
     body = "".join(_team_html(t, i * row_h) for i, t in enumerate(teams))
     height = len(teams) * row_h + 8
     title = "日服前瞻" if model.get("preview") else ("当前活动" if model.get("auto") else "")
