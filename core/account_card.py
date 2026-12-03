@@ -400,6 +400,10 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         if draws_n <= 0:
             continue
         g = gtype.get(gid) or {}
+        # 友情点池不算石抽：名字里没有「友情」二字（如「限时 岸波白野推荐召唤」），
+        # 只能靠类型判断，否则会把几千次友情点召唤算进当月抽数
+        if str(g.get("gacha_type") or "") == "friendPoint":
+            continue
         started = int(g.get("started_at") or 0)
         if not started:
             continue
@@ -1373,6 +1377,49 @@ def refresh_bag_stats(model: dict, nums: dict | None = None) -> dict:
         model["bag_times_min"] = bag_times + open_pools if open_pools else bag_times
     except Exception:
         pass
+    return model
+
+
+def refresh_monthly(model: dict, nums: dict | None = None) -> dict:
+    """用已存抽数重算按月分布（老档案里可能把友情点池算进了当月抽数）。"""
+    if not model or not isinstance(nums, dict) or not nums:
+        return model
+    try:
+        from .db import _conn
+
+        con = _conn()
+        try:
+            gtype = {int(r[0]): dict(zip(("started_at", "gacha_type"), r[1:]))
+                     for r in con.execute(
+                         "SELECT id, started_at, gacha_type FROM gacha_names"
+                         " WHERE COALESCE(region,'CN')='CN'")}
+        finally:
+            con.close()
+    except Exception:
+        return model
+    monthly: dict[str, int] = {}
+    bags: dict[str, int] = {}
+    for k, v in nums.items():
+        try:
+            gid, n = int(k), int(v or 0)
+        except (TypeError, ValueError):
+            continue
+        if n <= 0:
+            continue
+        g = gtype.get(gid) or {}
+        if str(g.get("gacha_type") or "") == "friendPoint":
+            continue
+        started = int(g.get("started_at") or 0)
+        if not started:
+            continue
+        lt = time.localtime(started)
+        mo = (f"{lt.tm_year + 1}-01" if (lt.tm_mon == 12 and lt.tm_mday >= 30)
+              else time.strftime("%Y-%m", lt))
+        monthly[mo] = monthly.get(mo, 0) + n
+        if g.get("gacha_type") == "chargeStone":
+            bags[mo] = bags.get(mo, 0) + 1
+    model["monthly_draws"] = monthly
+    model["monthly_bag"] = bags
     return model
 
 
