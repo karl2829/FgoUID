@@ -36,7 +36,7 @@ def _group_html(g: dict, top: int) -> tuple[str, int]:
     per_row = max(1, (1000 - AV_LEFT - 8) // (AV + AV_GAP))
     rows = max(1, (len(svts) + per_row - 1) // per_row)
     asc_notes = [f'{x["name"]} {x["asc"]}' for x in svts if x.get("asc")]
-    h = max(ROW_CE_H + 10, rows * ROW_AV_H + 12) + (20 if asc_notes else 0)
+    h = max(ROW_CE_H + 10, rows * ROW_AV_H + 12) + (18 if asc_notes else 0)
 
     chips = "".join(
         f'<div class="chip" style="left:{i * CE_W}px">'
@@ -50,7 +50,7 @@ def _group_html(g: dict, top: int) -> tuple[str, int]:
         for i, s_ in enumerate(svts))
     asc_line = ""
     if asc_notes:
-        asc_line = (f'<div class="ascnote" style="top:{rows * ROW_AV_H + 4}px">'
+        asc_line = (f'<div class="ascnote" style="top:{top + h - 16}px">'
                     '灵基限定：' + _esc("　".join(asc_notes[:8]))
                     + ("…" if len(asc_notes) > 8 else "") + '</div>')
     return (f'<div class="panel" style="top:{top}px;height:{h}px"></div>'
