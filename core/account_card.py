@@ -1748,14 +1748,14 @@ def card_html(model: dict) -> str:
             return "未确定来源"
         m = _re.match(r"^「冠位戴冠战[:：]\s*([^」]+)」\s*(.+)$", t)
         if m:
-            return f"{m.group(1).strip()}｜{m.group(2).replace('推荐召唤', '').strip()}"[:20]
+            return f"{m.group(1).strip()}｜{m.group(2).replace('推荐召唤', '').strip()}"[:22]
         m = _re.match(r"^【(.+?)】\s*(.+)$", t)
         if m:
-            return f"{m.group(1).strip()}｜{m.group(2).replace('推荐召唤', '').strip()}"[:20]
+            return f"{m.group(1).strip()}｜{m.group(2).replace('推荐召唤', '').strip()}"[:22]
         t = t.replace("推荐召唤", "").replace("纪念", "")
         t = _re.sub(r"[「」【】]", "", t)
         t = _re.sub(r"\s+", " ", t).strip()
-        return t[:18] or "未确定来源"
+        return t[:22] or "未确定来源"
 
     def _ypool_inner(e: dict) -> str:
         """一个卡池 = 一个带标题的框：池名 + 每张卡（带 UP/歪 标记）+ 底部抽数。"""
@@ -1766,11 +1766,16 @@ def card_html(model: dict) -> str:
         else:
             tail = f'{e["draws"]:,}<s>抽</s>'
         name = _short_name(e.get("name") or "")
-        five = len(e.get("cards") or [])
-        more = f' · 五星 {five}' if five > 1 else ""
+        when = ""
+        try:
+            if e.get("ts"):
+                when = datetime.fromtimestamp(int(e["ts"])).strftime("%m-%d")
+        except (TypeError, ValueError, OSError):
+            when = ""
         return (f'<div class="ypname">{name}</div>'
                 f'<div class="ypbox">' + "".join(_ycell(g) for g in e["cards"]) + '</div>'
-                f'<div class="ypdraw">{tail}{more}</div>')
+                f'<div class="ypdraw">{tail}'
+                + (f'<span class="ypwhen">{when}</span>' if when else "") + '</div>')
 
     _TAG_SPAN = {k: f'<span class="tg {c}">{t}</span>' for k, (t, c) in
                  {"up": ("UP", "up"), "bag": ("福袋", "bag"), "off": ("歪", "off"),
@@ -1778,7 +1783,7 @@ def card_html(model: dict) -> str:
     # 一行最多 8 个「格子」（多黄组按人数占位），显式分行而不是依赖 flex-wrap：
     # pytakumi 对 flex-wrap 的处理是「把条目平均分配」，11 项会被排成 6+5、每格被拉宽
     def _rows_html(pools: list[dict], content_w: int = 984, gap: int = 8,
-                   cell: int = 108, row_h: int = 184) -> str:
+                   cell: int = 108, row_h: int = 196) -> str:
         """绝对定位排版：pytakumi 的 flex 会把同排条目均分铺满，宽度不受控。
 
         自己算坐标后每行高度固定，行数、格子大小都不受引擎影响。
