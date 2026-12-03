@@ -188,7 +188,14 @@ async def get_png(model: dict, quality: str = "std") -> bytes | None:
     from ..card import fetch as card_fetch
 
     images = await asyncio.to_thread(card_fetch.remote_images, face_map(model), 6)
-    for nm in ("thumb_up.png", "star_single.png"):
+    # 职阶图标是随包本地素材，要显式喂给渲染器（否则画成空圆）
+    cls_names = {"thumb_up.png", "star_single.png"}
+    for t in model.get("teams") or []:
+        for s0 in t.get("seats") or []:
+            if s0.get("grand") and s0.get("grand_cls"):
+                continue                     # 冠位图标走远程
+            cls_names.add(f"cls_{s0.get('cls_key') or 'saber'}_{_tier(int(s0.get('rarity') or 0))}.png")
+    for nm in cls_names:
         blob = _local(nm)
         if blob:
             images[f"../assets/{nm}"] = blob
