@@ -504,25 +504,52 @@ def calendar(limit: int = 15) -> list[dict]:
 
 
 def timeline(limit: int = 60) -> list[dict]:
-    """日历卡用：当前 + 未来的活动/召唤/维护（都要求有开始日期）。"""
+    """日历卡用：当前 + 未来的活动/召唤/维护/开幕公告。
+
+    开幕公告（如「冠位戴冠战：Caster」开幕！）正文里没有日期，
+    但游戏规律是「维护结束即开」——按紧邻的维护日补上开始日期，
+    否则日历里永远看不到维护后新开的内容。
+    """
     today = date.today().isoformat()
     con = _conn()
     try:
         rows = con.execute(
-            "SELECT * FROM news WHERE kind IN ('活动','召唤','维护') AND start_at != ''"
+            "SELECT * FROM news WHERE kind IN ('活动','召唤','维护','公告')"
             " AND (end_at = '' OR end_at >= ?) ORDER BY start_at, ctime LIMIT ?",
-            (today, limit * 2),
+            (today, limit * 3),
+        ).fetchall()
+        mrows = con.execute(
+            "SELECT start_at, maint_start, maint_end, ctime FROM news"
+            " WHERE kind = '维护' AND start_at != '' ORDER BY start_at"
         ).fetchall()
     finally:
         con.close()
+
+    def _open_date(ctime: str) -> str:
+        """公告对应的开服日：找它之后最近的一次维护。"""
+        base = (ctime or "")[:10]
+        for m in mrows:
+            when = (m[1] or m[0] or "")[:10]
+            if not when:
+                continue
+            if not base or when >= base:
+                return when
+        return ""
+
     out = []
     for r in rows:
         d = dict(r)
+        if not d.get("start_at"):
+            if d["kind"] == "公告":
+                d["start_at"] = _open_date(d.get("ctime") or "")
+            if not d.get("start_at"):
+                continue
         if d["kind"] == "维护":
             when = (d.get("maint_start") or d.get("start_at") or "")[:10]
             if when < today:            # 已经过去的维护没意义
                 continue
         out.append(d)
+    out.sort(key=lambda x: (str(x.get("start_at") or ""), str(x.get("ctime") or "")))
     return out[:limit]
 
 

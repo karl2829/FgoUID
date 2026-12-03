@@ -109,8 +109,18 @@ def collect(user_id: str | None, mode: str = "5", cls: str = "") -> dict:
             "face": f"fig_{sid}.png", "face_url": FACE.format(sid),
         })
     items.sort(key=lambda x: -x["cno"])
+    # 图鉴只有一张图，必须标清是谁的：带御主名 + UID
+    master = ""
+    try:
+        if uid:
+            prof = userprofile.load(uid) or {}
+            nm = str(prof.get("name") or "").strip()
+            code = str(prof.get("friend_code") or uid)
+            master = f"{nm}　UID {code}" if nm else f"UID {code}"
+    except Exception:
+        master = ""
     return {
-        "mode": mode, "items": items,
+        "mode": mode, "items": items, "master": master,
         "rarities": rarities,
         "total": len(items),
         "got": sum(1 for x in items if x["owned"]),
@@ -156,6 +166,7 @@ def html(model: dict) -> str:
     pct = (model["got"] / model["total"] * 100) if model["total"] else 0
     for key, val in {
         "TITLE": esc(model["title"]),
+        "MASTER": esc(model.get("master") or ""),
         "COUNT": f'{model["got"]} / {model["total"]}',
         "PCT": f"{pct:.1f}%",
         "GRID": _grid(model["items"]),

@@ -449,9 +449,9 @@ async def fgo_gacha(bot: Bot, ev: Event):
 
 _TEAMS_STATE: dict[str, dict] = {}
 TEAMS_TTL = 1800
-TEAMS_PER_PAGE = 3
-TEAMS_MAX_PAGES = 5        # 关卡浏览：最多 5 页 / 15 队
-TEAMS_FILTER_PAGES = 3     # 按从者筛：最多 3 页 / 9 队
+TEAMS_PER_PAGE = 8
+TEAMS_MAX_PAGES = 2        # 关卡浏览：最多 2 页（不再提示翻页）
+TEAMS_FILTER_PAGES = 2     # 按从者筛：最多 2 页
 PAGE_NEXT = ("下一页", "下页", "翻页", "next", "+1")
 PAGE_PREV = ("上一页", "上页", "prev", "-1")
 NUM_CN = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮"
@@ -482,8 +482,7 @@ def _teams_text(model: dict) -> str:
         lines.append(f"{NUM_CN[t['idx'] - 1]} 👍{t['up']}　{seats}　｜ {mc}")
     rng = "/".join(str(t["idx"]) for t in model["teams"])
     lines.append(f"回复 {rng} 看该队操作顺序")
-    if int(model.get("page") or 1) < int(model.get("pages") or 1):
-        lines.append("发 fgo阵容 下一页 继续翻")
+
     return "\n".join(lines)
 
 
