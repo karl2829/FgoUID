@@ -123,8 +123,7 @@ def _seat_html(seat: dict, x: int, y: int, ce_top: int, w: int,
         if _is_bond_ce(cid, int(seat.get("svt") or 0)):
             badge = "Lv80"                      # 羁绊礼装恒 80 级
         else:
-            lv_ce = int(ce.get("lv") or 0)
-            badge = f"Lv{lv_ce}" + ("满" if ce.get("mb") else "")
+            badge = f'Lv{int(ce.get("lv") or 0)}'
         cy = ce_top + i * (ce_h + 8)
         src_name = (ce_src or {}).get(cid) or f"ceart_{cid}.png"
         out += (f'<div class="ce" style="left:0;top:{cy}px;width:{ce_w}px;height:{ce_h}px">'
