@@ -2656,6 +2656,11 @@ def _self_heal_bag(uid, model):
         nums = (meta.get("sync") or {}).get("nums") or {}
         if nums:
             refresh_bag_stats(model, nums)
+        coll = meta.get("coll_raw") or {}
+        if coll:
+            from .core.account_card import refresh_first_obtain
+
+            refresh_first_obtain(model, coll)
     except Exception:
         pass
     return model
