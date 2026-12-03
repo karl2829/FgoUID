@@ -1815,42 +1815,20 @@ def card_html(model: dict) -> str:
             return (f'<div class="ycell unk">{badge}'
                     '<img src="../assets/cls_beast.png"></div>')
         gone = '<span class="gone">已变还</span>' if not g.get("owned", True) else ""
-        new = ('<span class="newtag">NEW</span>'
-               if _new_from and int(g.get("cno") or 0) >= _new_from else "")
+        _yr = str(model.get("year") or "")[-2:]
+        new = (f'<span class="newtag">{_yr}</span>'
+               if _new_from and int(g.get("cno") or 0) >= _new_from and _yr else "")
         cnt = f'<span class="cnt">×{g["count"]}</span>'          # 每只都标数量，×1 也显示
         return (f'<div class="ycell"><img src="../assets/{g["face"]}">'
                 f'{badge}{cnt}{new}{gone}</div>')
 
-    def _short_name(name: str, cards: list | None = None) -> str:
-        """把卡池名压成「一眼能认出是哪个池」的短标题（必须单行放得下）。
+    def _short_name(name: str, cards: list | None = None, gid: int = 0) -> str:
+        """优先用维护表（overrides/gacha_short.json）里的短名，其次按规则推导。"""
+        from .poolname import short as _short
 
-        优先级：冠位/活动类型前缀 + UP 从者名。
-        「「冠位戴冠战：Extra」堤丰·厄斐墨洛斯推荐召唤」→「Extra｜堤丰·厄斐墨洛斯」
-        「唠唠叨叨新选组 THE END 河上彦斋推荐召唤」→「河上彦斋」
-        「10周年纪念 Ｕ－奥尔加玛丽推荐召唤」→「10周年｜Ｕ－奥尔加玛丽」
-        """
-        import re as _re
-
-        t = (name or "").strip()
-        if not t:
-            return "未确定来源"
-        # 本池 UP 的从者名（没有就取第一张卡的）
         up = next((c.get("name") for c in (cards or []) if c.get("src") == "up"), "")
-        up = up or next((c.get("name") for c in (cards or [])), "")
-
-        m = _re.match(r"^「冠位戴冠战[:：]\s*([^」]+)」", t)
-        if m:
-            cls = m.group(1).strip()
-            return f"{cls}｜{up or cls}"[:16]
-        m = _re.match(r"^(\d+周年)[^ ]*\s*(.*)$", t)
-        if m:
-            return f"{m.group(1)}｜{up or m.group(2).replace('推荐召唤', '').strip()}"[:16]
-        if up:
-            return up[:16]
-        t = t.replace("推荐召唤", "").replace("纪念", "")
-        t = _re.sub(r"[「」【】]", "", t)
-        t = _re.sub(r"\s+", " ", t).strip()
-        return t[:16] or "未确定来源"
+        up = up or next((c.get("name") for c in (cards or []) if not c.get("unknown")), "")
+        return _short(name, up, gid or None)
 
     def _ypool_inner(e: dict) -> str:
         """一个卡池 = 一个带标题的框：池名 + 每张卡（带 UP/歪 标记）+ 底部抽数。"""
@@ -1859,7 +1837,7 @@ def card_html(model: dict) -> str:
         else:
             # 「福袋」已经标在每张卡左上角，框下只留抽数
             tail = f'{e["draws"]:,}<s>抽</s>'
-        name = _short_name(e.get("name") or "", e.get("cards"))
+        name = _short_name(e.get("name") or "", e.get("cards"), e.get("gid") or 0)
         when = ""
         try:
             if e.get("ts"):
@@ -1914,19 +1892,6 @@ def card_html(model: dict) -> str:
         if cur:
             rows.append(cur)
 
-        # 末行如果没排满，用一块「本年小结」补上，别留大片空白
-        used_last = sum(max(len(e.get("cards") or []), 1) for e in (rows[-1] if rows else []))
-        if rows and 1 < (8 - used_last):
-            _st = model.get("year_stat") or {}
-            _year = str(model.get("year") or "")
-            _draws = sum(v for k, v in (model.get("monthly_draws") or {}).items()
-                         if str(k).startswith(_year))
-            _n = int(_st.get("total") or 0)
-            _avg = (_draws / _n) if _n and _draws else 0
-            # 补进最后一行（而不是另起一行），宽度吃掉剩余格子
-            rows[-1].append({"_summary": True, "_slots": 8 - used_last,
-                             "draws": _draws, "n": _n, "avg": _avg})
-
         items = []
         for row, row_items in enumerate(rows):
             x = 0
@@ -1939,15 +1904,6 @@ def card_html(model: dict) -> str:
         total_h = (row + 1) * row_h
         parts = []
         for e, px, pr, w in items:
-            if e.get("_summary"):
-                parts.append(
-                    f'<div class="yp ysumtile" style="position:absolute;left:{px}px;'
-                    f'top:{pr * row_h}px;width:{w}px">'
-                    f'<div class="ysumtile-t">本年小结</div>'
-                    f'<div class="ysumtile-b"><b>{e["draws"]:,}</b> 抽 · '
-                    f'<b>{e["n"]}</b> 骑</div>'
-                    f'<div class="ysumtile-s">平均 {e["avg"]:.1f} 抽 / 骑</div></div>')
-                continue
             parts.append(
                 f'<div class="yp" style="position:absolute;left:{px}px;'
                 f'top:{pr * row_h}px;width:{w}px">' + _ypool_inner(e) + '</div>')
@@ -1955,6 +1911,20 @@ def card_html(model: dict) -> str:
                 + "".join(parts) + '</div>')
 
     year_pools = _rows_html(model.get("year_pools") or [])
+    # 本年小结：单独一行放在汇总下面（不占网格格子），与近期卡池之间留白
+    _yd = sum(v for k, v in (model.get("monthly_draws") or {}).items()
+              if str(k).startswith(str(model.get("year") or "")))
+    _yn = int((model.get("year_stat") or {}).get("total") or 0)
+    year_tile = ""
+    if _yd or _yn:
+        _avg = (_yd / _yn) if (_yn and _yd) else 0
+        year_tile = (
+            '<div class="ysumrow">'
+            '<div class="ysumrow-t">本年小结</div>'
+            f'<div class="ysumrow-v"><b>{_yd:,}</b> 抽<span class="sep"></span>'
+            f'<b>{_yn}</b> 骑'
+            + (f'<span class="sep"></span>平均 <b>{_avg:.1f}</b> 抽 / 骑' if _avg else "")
+            + '</div></div>')
     st = model.get("year_stat") or {}
     year_sum = ""
     if st.get("total"):
@@ -2032,7 +2002,8 @@ def card_html(model: dict) -> str:
         "TIER": esc(model["tier"]),
         "TIER_DESC": esc(model["tier_desc"]),
         "TIER_COLOR": model["tier_color"],
-        "GRID": (cells + year_sum) if cells else '<div class="empty">今年还没有五星记录</div>',
+        "GRID": ((cells + year_sum + year_tile) if cells
+                 else '<div class="empty">今年还没有五星记录</div>'),
         "GRID_N": str(len(model["grid_year"])),
         "GRID_ALL": str(model.get("year_all", 0)),
         "GRID_NOTE": (f'{len(model["grid_year"])} 骑（仅当前持有）'
