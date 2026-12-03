@@ -1568,7 +1568,11 @@ def card_html(model: dict) -> str:
         else:
             label = f'{e["draws"]:,}<s>抽</s>'
         more = " more" if len(e["cards"]) > 1 else ""
-        return (f'<div class="yp{more}"><div class="ypbox">'
+        # 显式给宽度：pytakumi 的 flex 会把同一条目「拉伸铺满」，必须写死
+        n = max(len(e["cards"]), 1)
+        w = n * 108 + (n - 1) * 4 + 8
+        return (f'<div class="yp{more}" style="width:{w}px;flex:0 0 {w}px">'
+                f'<div class="ypbox">'
                 + "".join(_ycell(g) for g in e["cards"]) +
                 f'</div><div class="ypdraw"><span class="tg {cls}">{tag}</span>{label}</div></div>')
 
