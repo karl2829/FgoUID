@@ -393,11 +393,17 @@ async def fetch_histories(st: dict, rep: dict, usk: str,
             if rows:
                 probe[str(pgid)] = rows
                 earliest = min(int(x["createdAt"]) for x in rows if x.get("createdAt"))
-                since = earliest - 86400
+                # 常驻/剧情池的历史可能横跨好几年，直接拿来当边界会导致「几百个池全拉一遍」
+                floor = int(time.time()) - 100 * 86400
+                since = max(earliest - 86400, floor)
                 logger.info(f"[FGOUID] 探针池 {pgid} 最早记录 {int(time.time()) - earliest} 秒前，"
-                            f"据此决定遍历范围")
-        except Exception:
-            pass
+                            f"遍历边界收紧到 {int((time.time() - since) / 86400)} 天前")
+        except Exception as e:
+            logger.debug(f"[FGOUID] 探针失败：{e}")
+        if not since:
+            # 探针失败：按固定窗口遍历，绝不退回「全部卡池」
+            since = int(time.time()) - 75 * 86400
+            logger.info("[FGOUID] 探针失败，按 75 天窗口遍历卡池")
         await asyncio.sleep(delay)
     if since:
         keep = pools_in_window([gid for gid, _n in pools], since)
