@@ -126,7 +126,9 @@ async def get_png(model: dict, quality: str = "std") -> bytes | None:
 
     from ..card import fetch as card_fetch
 
-    images = await card_fetch.remote_images(face_map(model), 6)
+    import asyncio
+
+    images = await asyncio.to_thread(card_fetch.remote_images, face_map(model), 6)
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
                                   extra_images=images, bleed=26, margin=8)
     try:
