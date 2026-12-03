@@ -648,6 +648,11 @@ async def fgo_teams(bot: Bot, ev: Event):
 
     arg = (ev.text or "").strip()
 
+    # ① 查某队操作：fgo阵容 2操作 / fgo阵容 2详细操作
+    m_ops = re.search(r"(\d{1,2})\s*(?:详细)?操作", arg)
+    if m_ops:
+        return await _teams_ops(bot, ev, int(m_ops.group(1)))
+
     # ② 数量：结尾的数字 1~8 = 显示几队（默认 4）
     per_page = None
     m_num = re.search(r"(?:^|\s)(\d{1,2})\s*$", arg)
