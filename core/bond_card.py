@@ -82,7 +82,19 @@ def _cls_set(only) -> set:
 def pages_for(ce_no: str, show_all: bool = False,
               only_cls="") -> list[list[tuple[str, list]]]:
     """把达标从者按职阶分组后切成若干页；每页是 [(职阶, [从者行…])]。"""
-    rows = bond_bonus_servants(ce_no)
+    rows = list(bond_bonus_servants(ce_no))
+    # wiki 名单会漏人（如「秩序女」没列山鲁佐德）：按条件文本再算一遍补上
+    try:
+        from .db import bond_bonus_extra_servants
+
+        have = {str(r["svt_id"]) for r in rows}
+        for x in bond_bonus_extra_servants(ce_no):
+            if x["svt_id"] in have:
+                continue
+            rows.append({"svt_id": x["svt_id"], "name": x["name"],
+                         "cls": x["cls"], "rarity": x["rarity"], "count": 0})
+    except Exception:
+        pass
     want = _cls_set(only_cls)
     if want:
         rows = [r for r in rows if r["cls"] in want]
