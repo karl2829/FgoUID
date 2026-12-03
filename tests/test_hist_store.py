@@ -76,3 +76,13 @@ def test_merge_accepts_raw_dict_rows():
     merged, info = merge_hist({}, fresh)
     assert info["rows"] == 1
     assert info["start"] == now - 3600
+
+
+def test_merge_never_shrinks_on_keep():
+    """keep 分支（本次没拉到新记录）必须原样保留，不能变少。"""
+    from core.hist_store import merge_hist
+
+    old = {"1": [[1, 100, 1700000000]], "2": [[1, 200, 1700000100]]}
+    merged, info = merge_hist(old, {})
+    assert info["action"] == "keep"
+    assert len(merged) == 2
