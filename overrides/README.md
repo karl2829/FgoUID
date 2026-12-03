@@ -10,3 +10,13 @@
 | `year_record.json` | 年度抽卡记录的人工修正 `{从者ID: {count, src, ts}}` |
 
 优先级：`overrides/` > 数据库 > 接口推断。
+
+## 卡池 / 活动相关（新增）
+
+| 文件 | 作用 | 维护方式 |
+|---|---|---|
+| `gacha_short.json` | 卡池短名表（卡片上一行显示）| `python tools/make_pool_short.py` 生成，**别手改** |
+| `gacha_short_manual.json` | 卡池短名人工覆盖（优先于上表）| 手写 `{"池ID": "短名"}` |
+| `event_schedule.json` | 周回活动时间表，决定 `fgo阵容` 的「当前活动」| 手写；`start/end/query`，知道 qid 就填 `qid` |
+
+改这两张表**不需要重启**，下次查询自动生效（`fgo阵容` 有 30 分钟缓存）。
