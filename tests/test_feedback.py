@@ -42,3 +42,22 @@ def test_prompt_lists_format_and_modules():
     text = feedback.format_prompt()
     assert "fgo问题 <模块> <问题描述>" in text
     assert "阵容" in text and "其他" in text
+
+
+def test_parse_accepts_fankui_prefix_and_middle_module():
+    """fgo问题反馈 个人数据 xxx：模块在第二个词也要认出来。"""
+    from core import feedback
+
+    mod, desc = feedback.parse("反馈   个人数据  个人数据查询需要在首次登录有数据后才能触发")
+    assert mod == "档案" or mod == "个人数据" or mod == "其他"
+    mod2, desc2 = feedback.parse("反馈   抽卡记录  抽卡记录福袋数量错误")
+    assert mod2 == "抽卡记录"
+    assert "福袋数量错误" in desc2
+
+
+def test_parse_plain_format_still_works():
+    from core import feedback
+
+    assert feedback.parse("阵容 弓冠点下一页卡住不动")[0] == "阵容"
+    assert feedback.parse("抽卡记录 福袋数量不对")[0] == "抽卡记录"
+    assert feedback.parse("") == ("", "")

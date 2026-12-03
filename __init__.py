@@ -931,6 +931,14 @@ _bg_tasks: set[asyncio.Task] = set()
 
 
 async def _prewarm_then_report(bot: Bot, limit: int) -> None:
+    async def _say(text: str) -> None:
+        for _ in range(2):
+            try:
+                await bot.send(text)
+                return
+            except Exception as e:
+                logger.debug(f"[FGOUID] 预热消息发送失败，重试：{e}")
+
     try:
         r = await prewarm_run(limit)
     except Exception as e:
@@ -941,14 +949,14 @@ async def _prewarm_then_report(bot: Bot, limit: int) -> None:
             pass
         return
     st = r["status"]
+    if st.get("pending", 0) > 0:
+        await _say(f"本批完成 {r['ok']}/{r['asked']} 张 · 总进度 {st['done']}/{st['total']}"
+                   f"（还剩 {st['pending']} 张，再发 fgo下载资源 继续）")
     msg = f"素材预热完成：本批 {r['ok']}/{r['asked']} 张"
     if r["failed"]:
         msg += f"（{r['failed']} 张没下来，下次会重试）"
     msg += f"\n总进度 {st['done']}/{st['total']}"
-    try:
-        await bot.send(msg)
-    except Exception as e:
-        logger.debug(f"[FGOUID] 预热完成消息发送失败：{e}")
+    await _say(msg)
 
 
 _TIP_SENT: set[str] = set()
@@ -1902,7 +1910,12 @@ async def fgo_refresh(bot: Bot, ev: Event):
 
     uid = profile_store.uid_of(ev.user_id)
     if not uid:
-        return await bot.send("还没有你的账号数据。\n使用 fgo登录 扫码授权，或用 fgo导入 上传抓包数据。")
+        return await bot.send(
+            "这个指令要用到你自己的账号数据，现在还没有。\n"
+            "· 扫码绑定：私聊发 fgo登录 → fgo确认（安卓/苹果都有号就发 fgo确认 苹果）\n"
+            "· 或者导入抓包：fgo导入 <链接>\n"
+            "绑定后这些指令都能用：fgo档案 / fgo抽卡记录 / fgo全部抽卡记录 / "
+            "fgo抽卡时间轴 / fgo图鉴 / fgo周常 / fgo硬币")
     info = _load_session(ev.user_id)
     if not info or time.time() - info["at"] > SESSION_TTL:
         _SESSIONS.pop(ev.user_id, None)
@@ -2304,7 +2317,12 @@ async def fgo_daily(bot: Bot, ev: Event):
     from .core import profile_store, userprofile
     uid = profile_store.uid_of(ev.user_id)
     if not uid:
-        return await bot.send("还没有你的账号数据。\n使用 fgo登录 扫码授权，或用 fgo导入 上传抓包数据。")
+        return await bot.send(
+            "这个指令要用到你自己的账号数据，现在还没有。\n"
+            "· 扫码绑定：私聊发 fgo登录 → fgo确认（安卓/苹果都有号就发 fgo确认 苹果）\n"
+            "· 或者导入抓包：fgo导入 <链接>\n"
+            "绑定后这些指令都能用：fgo档案 / fgo抽卡记录 / fgo全部抽卡记录 / "
+            "fgo抽卡时间轴 / fgo图鉴 / fgo周常 / fgo硬币")
     meta = userprofile.load_meta(uid)
     d = meta.get("daily") or {}
     if not d:
@@ -2362,7 +2380,12 @@ async def _coins_impl(bot: Bot, ev: Event, arg: str | None):
 
     uid = profile_store.uid_of(ev.user_id)
     if not uid:
-        return await bot.send("还没有你的账号数据。\n使用 fgo登录 扫码授权，或用 fgo导入 上传抓包数据。")
+        return await bot.send(
+            "这个指令要用到你自己的账号数据，现在还没有。\n"
+            "· 扫码绑定：私聊发 fgo登录 → fgo确认（安卓/苹果都有号就发 fgo确认 苹果）\n"
+            "· 或者导入抓包：fgo导入 <链接>\n"
+            "绑定后这些指令都能用：fgo档案 / fgo抽卡记录 / fgo全部抽卡记录 / "
+            "fgo抽卡时间轴 / fgo图鉴 / fgo周常 / fgo硬币")
     meta = userprofile.load_meta(uid) or {}
     rows = meta.get("coins") or []
     if not rows:
@@ -2453,7 +2476,12 @@ async def fgo_profile(bot: Bot, ev: Event):
 
     uid = profile_store.uid_of(ev.user_id)
     if not uid:
-        return await bot.send("还没有你的账号数据。\n使用 fgo登录 扫码授权，或用 fgo导入 上传抓包数据。")
+        return await bot.send(
+            "这个指令要用到你自己的账号数据，现在还没有。\n"
+            "· 扫码绑定：私聊发 fgo登录 → fgo确认（安卓/苹果都有号就发 fgo确认 苹果）\n"
+            "· 或者导入抓包：fgo导入 <链接>\n"
+            "绑定后这些指令都能用：fgo档案 / fgo抽卡记录 / fgo全部抽卡记录 / "
+            "fgo抽卡时间轴 / fgo图鉴 / fgo周常 / fgo硬币")
     model = reconcile(profile_store.model_of(ev.user_id))
     if not model:
         return await bot.send("账号数据读取失败，请重新 fgo登录。")

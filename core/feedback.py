@@ -30,6 +30,9 @@ ALIASES = {
     "硬币": "从者币", "币": "从者币", "组队": "阵容", "配队": "阵容", "队伍": "阵容",
     "羁绊": "羁绊加成", "加成": "羁绊加成", "公告": "日历", "新手": "其他",
     "收集": "图鉴", "今日老婆": "其他", "老婆": "其他", "抽": "抽卡记录",
+    "个人数据": "档案", "我的": "档案", "御主档案": "档案",
+    "全部抽卡记录": "抽卡记录", "全部记录": "抽卡记录", "时间轴": "抽卡记录",
+    "下载资源": "其他", "资源": "其他",
 }
 
 
@@ -40,18 +43,33 @@ def is_admin(qq) -> bool:
 
 
 def parse(arg: str) -> tuple[str, str]:
-    """拆成 (模块, 描述)；模块认不出来就整个当描述，模块记「其他」。"""
+    """拆成 (模块, 描述)。
+
+    模块不必写在第一个词：``fgo问题反馈 个人数据 xxx`` 这种写法（把「反馈」也打进来）
+    也能认出「个人数据」，否则会被整段当成描述、模块记成「其他」。
+    """
     t = (arg or "").strip()
     if not t:
         return "", ""
+    # 去掉用户顺手带上的「反馈 / 问题 / bug」前缀
+    changed = True
+    while changed:
+        changed = False
+        for lead in ("反馈", "问题", "BUG", "bug", "Bug"):
+            if t.startswith(lead):
+                t = t[len(lead):].strip(" 　，,：:、")
+                changed = True
     for sep in ("：", ":", "，", ","):
-        t = t.replace(sep, " ", 1) if t.startswith(sep) else t
-    tokens = t.split(None, 1)
-    head = tokens[0].strip("　，,：:")
-    rest = tokens[1].strip() if len(tokens) > 1 else ""
-    mod = ALIASES.get(head, head if head in MODULES else "")
-    if mod:
-        return mod, rest
+        if t.startswith(sep):
+            t = t[len(sep):].strip()
+    tokens = t.split()
+    # 在前几个词里找模块（描述里出现模块名不算，所以只看前 3 个）
+    for i, tok in enumerate(tokens[:3]):
+        key = tok.strip("　，,：:、[]【】()（）")
+        mod = ALIASES.get(key, key if key in MODULES else "")
+        if mod:
+            rest = " ".join(tokens[:i] + tokens[i + 1:]).strip()
+            return mod, rest
     return "其他", t
 
 
