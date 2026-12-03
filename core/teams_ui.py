@@ -123,7 +123,7 @@ def _seat_html(seat: dict, x: int, y: int, ce_top: int, w: int,
         if _is_bond_ce(cid, int(seat.get("svt") or 0)):
             badge = "Lv80"                      # 羁绊礼装恒 80 级
         else:
-            badge = f'Lv{int(ce.get("lv") or 0)}'
+            badge = f'Lv{int(ce.get("lv") or 0)}' + ("·满" if ce.get("mb") else "")
         cy = ce_top + i * (ce_h + 8)
         src_name = (ce_src or {}).get(cid) or f"ceart_{cid}.png"
         out += (f'<div class="ce" style="left:0;top:{cy}px;width:{ce_w}px;height:{ce_h}px">'
@@ -217,13 +217,18 @@ def build_html(model: dict, ce_src: dict | None = None) -> str:
 
 
 def _crop_ce_images(images: dict) -> dict:
-    """把 ceart_* 裁成 150:93（=显示比例 w : 0.62w），避免竖版原画被拉伸。"""
+    """礼装图：完整显示整张画，不再裁中间。
+
+    做法：用原画铺满做模糊背景，再把完整原画等比缩进中间 →
+    既能看清整张礼装，又不会因为裁切只看到「中间一块」。
+    """
     try:
         from io import BytesIO
 
-        from PIL import Image
+        from PIL import Image, ImageFilter
     except Exception:
         return images
+    W, H = 300, 186
     out = dict(images)
     for key, blob in list(images.items()):
         if "/ceart_" not in key:
@@ -232,18 +237,21 @@ def _crop_ce_images(images: dict) -> dict:
             im = Image.open(BytesIO(blob)).convert("RGB")
         except Exception:
             continue
-        target = 150 / 93
-        w, h = im.size
-        if w / h > target:                 # 太宽 → 左右裁
-            nw = int(h * target)
-            im = im.crop(((w - nw) // 2, 0, (w + nw) // 2, h))
-        else:                              # 太高 → 上下裁（居中偏上，保留人物头肩）
-            nh = int(w / target)
-            top = max(0, int((h - nh) * 0.32))
-            im = im.crop((0, top, w, top + nh))
-        im = im.resize((150, 93), Image.LANCZOS)
+        # 背景：等比铺满 + 模糊压暗
+        bg = im.copy()
+        scale = max(W / bg.width, H / bg.height)
+        bg = bg.resize((int(bg.width * scale) + 1, int(bg.height * scale) + 1), Image.LANCZOS)
+        left = (bg.width - W) // 2
+        top = (bg.height - H) // 2
+        bg = bg.crop((left, top, left + W, top + H)).filter(ImageFilter.GaussianBlur(9))
+        bg = Image.eval(bg, lambda v: int(v * 0.55))
+        # 前景：完整画等比缩进
+        fg = im.copy()
+        k = min(W / fg.width, H / fg.height)
+        fg = fg.resize((max(1, int(fg.width * k)), max(1, int(fg.height * k))), Image.LANCZOS)
+        bg.paste(fg, ((W - fg.width) // 2, (H - fg.height) // 2))
         buf = BytesIO()
-        im.save(buf, format="PNG")
+        bg.save(buf, format="PNG")
         out[key] = buf.getvalue()
     return out
 
