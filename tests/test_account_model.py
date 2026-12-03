@@ -65,3 +65,20 @@ def test_no_empty_img_src_when_no_push_servant():
     html = card_html(m)
     assert 'src=""' not in html
     assert '<div class="noimg"></div>' in html
+
+
+def test_first_obtain_uses_earliest_copy():
+    """同一从者多行 userSvt（满宝后多出的副本）时，首次获取取最早那条。"""
+    from core.account_card import card_model
+
+    rep = _rep()
+    sid = int(rep["userSvt"][0]["svtId"]) if rep.get("userSvt") else 0
+    if not sid:
+        return
+    rep["userSvt"] = [
+        {"svtId": sid, "createdAt": 1700000000, "treasureDeviceLv1": 5},
+        {"svtId": sid, "createdAt": 1600000000, "treasureDeviceLv1": 1},   # 更早的一只
+    ]
+    m = card_model(rep, {}, "year")
+    g = next(x for x in m["grid"] if int(x["svt_id"]) == sid)
+    assert int(g["ts"]) == 1600000000

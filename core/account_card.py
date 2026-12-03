@@ -117,8 +117,8 @@ def build_all(model: dict, nums: dict, gtype: dict) -> dict:
     out = dict(model)
     out["mode"] = "all"
     out["title_year"] = "全部"
-    # 全部模式按「第一次获取时间」从早到晚排（时间线读起来更顺）
-    grid = sorted(model.get("grid") or [], key=lambda g: int(g.get("ts") or 0))
+    # 全部模式：按「首次获取时间」倒序，第一个是最近获得的
+    grid = sorted(model.get("grid") or [], key=lambda g: -int(g.get("ts") or 0))
     out["grid_year"] = [{
         "svt_id": g["svt_id"], "name": g.get("name", ""), "cno": g.get("cno", 0),
         "ts": int(g.get("ts") or 0),
@@ -328,12 +328,24 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
 
     # 五星网格：限定/常驻简单用是否在常驻卡池近似不了，先按职阶+宝具等级排
     owned_ids = {int(r["svtId"]) for r in (rep.get("userSvt") or [])}
+    # 同一个 svtId 可能有多条 userSvt 行：满宝之后多出来的副本会单独占一行。
+    # 所以「首次获取」要取 min(createdAt)，不能后写覆盖（否则会显示最后一只的时间）。
     usv_first: dict[int, int] = {}
+    usv_np: dict[int, int] = {}
     for r in rep.get("userSvt") or []:
         try:
-            usv_first[int(r["svtId"])] = int(r.get("createdAt") or 0)
+            sid = int(r["svtId"])
+            ts = int(r.get("createdAt") or 0)
         except (TypeError, ValueError, KeyError):
             continue
+        if not ts:
+            continue
+        prev = usv_first.get(sid)
+        usv_first[sid] = ts if prev is None else min(prev, ts)
+        try:
+            usv_np[sid] = usv_np.get(sid, 0) + int(r.get("treasureDeviceLv1") or 1)
+        except (TypeError, ValueError):
+            pass
 
     coll_by_id = {}
     for r in coll:
