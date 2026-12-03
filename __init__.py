@@ -1311,7 +1311,7 @@ TYPE_WORDS = {
 
 # 「fgo<词>」这种裸查询要避开的内置指令，否则会跟专门的命令抢
 KNOWN_SUBCOMMANDS = (
-    "确认", "继续", "登录确认", "登出", "解绑", "刷新", "增量",
+    "确认", "继续", "登录确认", "登出", "解绑", "刷新", "增量", "登陆", "登陆确认",
     "从者", "礼装", "活动", "卡池", "御主衣服", "测试", "帮助", "今日老婆", "老婆",
     "每日一抽", "一抽", "抽卡", "图鉴", "下载资源", "设置", "别名",
 )
@@ -2040,7 +2040,7 @@ def _session_left(qq: str) -> int:
     return max(0, int(SESSION_TTL - (time.time() - info["at"])))
 
 
-@sv.on_fullmatch(("登录", "绑定", "授权"), block=True)
+@sv.on_fullmatch(("登录", "登陆", "绑定", "授权"), block=True)
 async def fgo_login(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -2069,7 +2069,7 @@ async def fgo_login(bot: Bot, ev: Event):
         "安卓/苹果都有号的话，可以指定：fgo确认 安卓 ／ fgo确认 苹果 ／ fgo确认 渠道")
 
 
-@sv.on_command(("确认", "继续", "登录确认"), block=True)
+@sv.on_command(("确认", "继续", "登录确认", "登陆确认"), block=True)
 async def fgo_login_confirm(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
