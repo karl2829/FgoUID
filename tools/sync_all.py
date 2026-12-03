@@ -51,6 +51,8 @@ STEPS = [
      ("svt_voice", "SELECT COUNT(*) FROM svt_voice")),
     ("fix_default_aliases.py", "内置别名表（wiki + 例外表）",
      ("aliases", "SELECT COUNT(*) FROM aliases")),
+    ("sync_ascension.py", "按灵基的阵营/副属性/特性（Atlas，仅变的从者有行）",
+     ("svt_ascension", "SELECT COUNT(*) FROM svt_ascension")),
 ]
 
 

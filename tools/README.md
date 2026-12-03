@@ -40,6 +40,8 @@ FGO_WIKI=/path/to/fgo-wiki python tools/sync_all.py --check
 | `sync_gacha_ids.py` | 用 Atlas 的 nice_gacha 补齐「游戏里的 gachaId → 卡池名」映射 |
 | `sync_mystic.py` | 御主衣服（魔术礼装）入库：wiki 的 MD（中文技能表）+ raw（图标/立绘/解说） |
 | `sync_quests.py` | 把 Atlas 的关卡名写进 fgo.db（通关一览用） |
+| `sync_ascension.py` | **按灵基同步从者阵营/副属性/特性**（fgo-wiki 只有基础灵基，梣/有珠/所长这类靠它）|
+| `make_pool_short.py` | 生成卡池短名表 `overrides/gacha_short.json`（卡片上的一行池名）|
 | `sync_servant_cno.py` | 补全 servant_cno（图鉴编号 ↔ 内部 svtId） |
 | `sync_shops.py` | 把 Atlas 的商店表写进 fgo.db（shop_names），用于识别每月兑换项 |
 | `sync_voice.py` | 把从者的「召唤台词」文本抽进 fgo.db（只取文字，不碰音频） |

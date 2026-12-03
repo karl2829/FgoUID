@@ -1,0 +1,148 @@
+# 维护手册（给「没有会话记忆」的下一个自己看）
+
+> 这份文档只写**操作步骤**。字段语义/统计口径看 `DATA-RULES.md`，
+> 卡片视觉看 `CARD-STYLE.md`，历史结论看 `TODO.md`。
+
+## 0. 三条铁律
+
+1. **数据准确优先**：拿不到就写「未知」，不猜。
+2. **重启前先看有没有同步在跑**（见 §1.3）。
+3. **用户数据在数据目录，不在插件目录**：`<gsuid_core>/data/FGOUID/`，
+   重装插件不会丢；但也别手贱删。
+
+## 1. 部署
+
+### 1.1 推代码（两个远端）
+
+```bash
+cd ~/fgo/FGOUID
+git add -A && git commit -m "..."
+git push origin master        # GitHub
+git push server master        # 服务器上的裸仓库
+```
+
+> 服务器从 GitHub 拉经常超时，所以专门配了 `server` 远端（`/opt/ng-data/repos/FGOUID.git`）。
+
+### 1.2 服务器更新
+
+```bash
+ssh karl@39.96.195.157
+cd /opt/ng-data/gscore/plugins/FGOUID
+git fetch /opt/ng-data/repos/FGOUID.git master
+git reset --hard FETCH_HEAD
+```
+
+改了模板/卡片样式后，**必须清渲染缓存**，否则一直返回旧图：
+
+```bash
+docker exec ng-gscore sh -c "rm -f /gsuid_core/data/FGOUID/cards/*.img /gsuid_core/data/FGOUID/help_*.img"
+```
+
+### 1.3 重启（有纪律）
+
+```bash
+# ① 先看有没有人在同步
+docker logs ng-gscore --since 5m 2>&1 | grep -E "同步进度|同步完成|开始首次"
+#   有「同步进度 x/y」且 x < y → 等它跑完（每个池约 0.45s）
+#   没有 → 直接重启
+docker restart ng-gscore
+# ② 确认插件起来了
+docker logs ng-gscore --since 2m 2>&1 | grep "插件FGOUID导入成功"
+```
+
+**没有同步在跑就可以直接重启**（维护者已授权）；有同步在跑必须等。
+
+## 2. 数据更新（周期性）
+
+### 2.1 全量同步（fgo-wiki + Atlas）
+
+```bash
+cd ~/fgo/FGOUID
+python tools/sync_all.py --check     # 先看差异条数
+python tools/sync_all.py             # 真跑
+```
+
+包含：从者/礼装/卡池/关卡/羁绊礼装/别名/台词/**按灵基属性**（`sync_ascension.py`）。
+
+### 2.2 新从者上线后
+
+```bash
+python tools/sync_ascension.py       # 只补新从者的灵基数据（有本地缓存）
+python tools/make_pool_short.py      # 新卡池补短名（只补缺失，不动手工条目）
+```
+
+`sync_ascension.py` 命中率不高是正常的：**只有属性随灵基变化的从者**才有行
+（目前 458 位里 58 位有）。看到「覆盖 58 位」不要以为失败。
+
+### 2.3 新卡池 / 活动
+
+| 要做什么 | 改哪里 |
+|---|---|
+| 新卡池上卡片后名字太长/看不懂 | 手工加 `overrides/gacha_short_manual.json`（`{池ID: 短名}`，优先于自动生成）|
+| 当前周回活动换了（`fgo阵容` 指错活动）| 改 `overrides/event_schedule.json`（`start/end/query`，知道 qid 就填 `qid`）|
+| UP 名单不全（歪/UP 判错）| 改 `overrides/gacha_featured.json` |
+
+改完这两张 JSON 不需要重启（下次查询自动读），但要确认缓存没把旧结果顶上：
+`fgo阵容` 的当前活动有 30 分钟缓存，急着看就重启或等半小时。
+
+### 2.4 概念礼装
+
+```bash
+bash tools/update_ce.sh --check
+bash tools/update_ce.sh
+```
+
+## 3. 人工维护文件一览（`overrides/`）
+
+| 文件 | 作用 | 谁生成 |
+|---|---|---|
+| `gacha_short.json` | 卡池短名（**脚本生成，别手改**）| `tools/make_pool_short.py` |
+| `gacha_short_manual.json` | 卡池短名（**手写，优先**）| 人 |
+| `event_schedule.json` | 周回活动时间表（当前活动判定）| 人 |
+| `gacha_featured.json` | 卡池 UP 名单补录 | 人 |
+| `svt_alias_*.json` | 别名人工修正 | 人 |
+
+## 4. 用户数据（`<gsuid_core>/data/FGOUID/`）
+
+```
+users/<fgo_uid>.json.gz     # 每个玩家的档案（model + meta）
+users/index.json            # QQ → FGO UID
+sessions/<qq>.json          # 登录会话（约 1 小时有效）
+sessions/hist_tmp/          # 同步中间文件
+feedback.jsonl              # 问题反馈（只追加）
+cards/*.img                 # 渲染缓存（可随时删）
+```
+
+备份：
+
+```bash
+docker exec ng-gscore sh -c "tar czf /tmp/fgouid_users.tar.gz -C /gsuid_core/data/FGOUID users sessions"
+docker cp ng-gscore:/tmp/fgouid_users.tar.gz ./
+```
+
+## 5. 排查（常见症状 → 看什么）
+
+| 症状 | 先查 |
+|---|---|
+| 某指令不出图 | `docker logs ng-gscore --since 5m \| grep "渲染失败"` |
+| 登录没反应 | `grep "登录同步失败\|取消\|resCode"`；确认用户发的是 `fgo登录` 不是繁体 |
+| 同步很久 | `grep "同步进度"`；一个池 0.45s，首同步几十秒正常 |
+| 数字不对 | 先看 `DATA-RULES.md` 对应口径，再查 `meta.sync` 里的原始字段 |
+| 卡片还是旧样式 | 清 `cards/*.img` 后重启 |
+| 前缀不生效/重复回复 | 看 `<gsuid_core>/data/plugins_configs/FGOUID.json` 的 `force_prefix`/`allow_empty_prefix` |
+
+单点复现（不经过 QQ）：
+
+```bash
+cd ~/fgo && bash tools/ws_test.sh "fgo图鉴" 30
+```
+
+## 6. 仓库卫生
+
+`.git` 被 `data/fgo.db` 的历史版本撑到 80MB+ 时：
+
+```bash
+bash tools/prune_db_history.sh      # 只保留最近 3 个 db 版本
+```
+
+会改写历史，需要 force push + 服务器 `git reset --hard`。

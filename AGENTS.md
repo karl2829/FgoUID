@@ -8,12 +8,15 @@ FGOUID 是 **GsCore（早柚核心）** 的 FGO 国服查询插件：**只做指
 ## 一分钟上手
 
 ```bash
-bash tools/test.sh                     # 跑全部测试（145 个，含 pyflakes 检查）
+bash tools/test.sh                     # 跑全部测试，含 pyflakes 检查
 python tools/sync_all.py --check       # 看本地数据与 wiki 的条数差异（只读）
+python tools/sync_ascension.py         # 按灵基补从者阵营/副属性（新从者上线后跑）
+python tools/make_pool_short.py        # 新卡池补短名
 bash tools/update_ce.sh --check        # 看礼装是否有新数据
 ```
 
-部署（推到远端 + 服务器重启容器）见 `docs/HANDBOOK.md`。
+**部署 / 重启 / 排查请按 [`docs/MAINTENANCE.md`](docs/MAINTENANCE.md) 操作**——
+里面有重启纪律（有同步在跑要等）、缓存清理、人工维护文件清单。
 
 ## 目录职责
 
