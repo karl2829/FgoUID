@@ -2686,9 +2686,11 @@ def _self_heal_bag(uid, model):
             from .core.account_card import refresh_first_obtain
 
             refresh_first_obtain(model, coll)
-        from .core.account_card import refresh_sources
+        from .core.account_card import refresh_monthly, refresh_sources
 
         refresh_sources(model)
+        if nums:
+            refresh_monthly(model, nums)
     except Exception:
         pass
     return model
