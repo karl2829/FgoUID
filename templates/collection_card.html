@@ -25,8 +25,10 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .eyebrow b{color:var(--gold-hi);font-weight:400;letter-spacing:.14em}
 .title{font-size:30px;color:var(--gold-hi);letter-spacing:.06em}
 .right{text-align:right}
-.right .cnt{font-size:22px;color:var(--num);letter-spacing:.04em}
-.right .pct{font-size:12px;color:var(--text-3);margin-top:5px}
+.right .cnt{font-size:30px;color:#FFF3D0;letter-spacing:.03em;font-weight:400;
+  text-shadow:0 1px 0 rgba(0,0,0,.5)}
+.right .pct{font-size:14px;color:#D8C08A;margin-top:6px;letter-spacing:.04em}
+.master{margin-top:10px;font-size:13px;color:#9FB0C6;letter-spacing:.03em}
 
 .grid{display:flex;flex-wrap:wrap;gap:10px;margin:18px var(--pad-x) 0}
 .cell{position:relative;width:88px;height:88px;border-radius:10px;overflow:hidden;
@@ -54,6 +56,7 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   <div>
     <div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>从 者 图 鉴</b></div>
     <div class="title">{{TITLE}}图鉴</div>
+    <div class="master">{{MASTER}}</div>
   </div>
   <div class="right">
     <div class="cnt">{{COUNT}}</div>

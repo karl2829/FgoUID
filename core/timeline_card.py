@@ -54,8 +54,7 @@ def _kpi(model: dict) -> str:
         ("近一年首次获得", f'{w["unique"]:,}<s>位</s>', "不重复的五星从者"),
         ("总 抽 数", f'{w["draws"]:,}<s>抽</s>', "按卡池开卡时间归入近一年"),
         ("出 货 率", f'{w["rate"]:.2f}<s>%</s>', "五星出货 ÷ 总抽数"),
-        ("福 袋", f'{w.get("bag_times", w["bag"])}<s>次</s>',
-         f'{w["bag"]} 只已定位 · 含双黄'),
+        ("福 袋", f'{w.get("bag_times", w["bag"])}<s>次</s>', "本期开出次数"),
     ]
     return "".join(f'<div class="b"><div class="k">{k}</div><div class="v">{v}</div>'
                    f'<div class="d">{d}</div></div>'
