@@ -49,7 +49,8 @@ def _seat_html(seat: dict, x: int, y: int) -> str:
            f'<div class="np">宝{np_}</div>{tag}</div>'
            f'<div class="stars">{stars}</div>'
            f'<div class="nm">{name}</div>'
-           f'<div class="lvl">{grand}Lv{lv}　{skills}{app}</div>')
+           f'<div class="lvl">{grand}Lv{lv}</div>'
+           f'<div class="sk">{skills}{app}</div>')
     ce_top = 196
     for i, ce in enumerate((seat.get("ces") or [])[:3]):
         cid = int((ce or {}).get("id") or 0)
