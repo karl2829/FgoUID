@@ -40,7 +40,7 @@ def _seat_html(seat: dict, x: int, y: int) -> str:
         cid = int((ce or {}).get("id") or 0)
         if not cid:
             continue
-        ces += (f'<div class="ce" style="left:{x + 6 + i * 42}px;top:{y + 122}px">'
+        ces += (f'<div class="ce" style="left:{x + 6 + i * 42}px;top:{y + 138}px">'
                 f'<img src="../assets/ce_{cid}.png"></div>')
     sub = f'{np_}宝 · Lv{lv}' if np_ or lv else ""
     return (f'<div class="seat" style="left:{x}px;top:{y}px">'
@@ -67,22 +67,19 @@ def _team_html(team: dict, row_top: int) -> str:
     if mc.get("name"):
         mx = x + len(seats[:6]) * 116 + 6
         icon = mc.get("icon") or (f"mc_{int(mc.get('id') or 0)}.png" if mc.get("id") else "")
+        mc_name = _esc(mc.get("name"))[:9]
         parts.append(
             f'<div class="mc" style="left:{mx}px;top:{row_top + 34}px">'
             f'<div class="av"><img src="../assets/{_esc(icon)}"></div>'
-            f'<div class="nm">{_esc(mc.get("name"))}</div>'
+            f'<div class="nm">{mc_name}</div>'
             f'<div class="sub">Lv{int(team.get("mc_lv") or 0)}</div></div>')
-    ops = team.get("ops") or []
-    if ops:
-        parts.append(f'<div class="ops" style="top:{row_top + 186}px">'
-                     f'{_esc(ops[0])}</div>')
     return "".join(parts)
 
 
 def build_html(model: dict) -> str:
     tpl = TEMPLATE.read_text(encoding="utf-8")
     teams = model.get("teams") or []
-    row_h = 214
+    row_h = 200
     body = "".join(_team_html(t, i * row_h) for i, t in enumerate(teams))
     height = len(teams) * row_h + 8
     title = "日服前瞻" if model.get("preview") else ("当前活动" if model.get("auto") else "")
