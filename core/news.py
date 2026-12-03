@@ -525,11 +525,19 @@ def timeline(limit: int = 60) -> list[dict]:
     finally:
         con.close()
 
-    def _open_date(ctime: str) -> str:
-        """公告对应的开服日：找它之后最近的一次维护。"""
+    def _open_date(ctime: str, intro: str = "") -> str:
+        """公告对应的开办日。
+
+        优先从正文抠日期（「预定于2026年12月3日（周四）开幕」比维护时间更准），
+        抠不到再退回「公告之后最近的一次维护」。
+        """
+        flat = _strip_html(intro or "")
+        m = _DATE.search(flat)
+        if m:
+            return _mk_date(m.group(1), m.group(2), m.group(3))
         base = (ctime or "")[:10]
-        for m in mrows:
-            when = (m[1] or m[0] or "")[:10]
+        for m2 in mrows:
+            when = (m2[1] or m2[0] or "")[:10]
             if not when:
                 continue
             if not base or when >= base:
@@ -541,7 +549,7 @@ def timeline(limit: int = 60) -> list[dict]:
         d = dict(r)
         if not d.get("start_at"):
             if d["kind"] == "公告":
-                d["start_at"] = _open_date(d.get("ctime") or "")
+                d["start_at"] = _open_date(d.get("ctime") or "", d.get("intro") or "")
             if not d.get("start_at"):
                 continue
         if d["kind"] == "维护":
