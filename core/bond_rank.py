@@ -40,6 +40,7 @@ CLASS_ALIAS = {
 EXTRA_CLS = {"ruler", "avenger", "alterego", "mooncancer", "foreigner",
              "pretender", "beast", "shielder"}
 
+ALIGN_WORDS = {"秩序", "混沌", "中立", "善", "恶", "中庸", "夏", "狂"}
 _cache: dict = {"at": 0.0, "data": None}
 TTL = 600
 
@@ -98,27 +99,41 @@ def build(force: bool = False) -> list[dict]:
         for a_i, blob in (asc.get(int(s["id"])) or {}).items():
             st = {p.strip() for p in blob.split("、") if p.strip()}
             ts |= st
-            stage_ts.setdefault(asc_label(a_i), set()).update(base_ts | st)
+            # 基础灵基的阵营词（善/恶/中庸…）不能带进其它灵基，否则每档都会命中
+            core_no_align = base_ts - ALIGN_WORDS
+            stage_ts.setdefault(asc_label(a_i), set()).update(core_no_align | st)
         if not ts:
             continue
         hit = []
         need_asc: set[int] = set()
-        for ce in parsed:
-            cond = str(ce.get("cond") or "")
-            if cond_matches(cond, ts):
-                # 只有当「基础灵基吃不到、必须靠某几档灵基」时才标注
-                if not cond_matches(cond, base_ts):
-                    ok_stages = {lab for lab, st in stage_ts.items()
-                                 if st and cond_matches(cond, st)}
-                    if stage_ts and 0 < len(ok_stages) < 3:
-                        need_asc |= ok_stages
+        if stage_ts:
+            # 统计每档灵基「满足了这一组里的几张礼装」，取满足最多的那一档（并列取并集）
+            score: dict[int, int] = {}
+            for ce in parsed:
+                cond = str(ce.get("cond") or "")
+                if not cond_matches(cond, ts):
+                    continue
+                for lab, st in stage_ts.items():
+                    if cond_matches(cond, st):
+                        score[lab] = score.get(lab, 0) + 1
                 hit.append({"ce_no": str(ce["ce_no"]),
                             "ce_id": str(ce.get("ce_id") or ""),
                             "name": ce["name"], "cond": cond})
-        cls = str(s["servant_class"] or "").lower()
+            if score:
+                best = max(score.values())
+                need_asc = {lab for lab, v in score.items() if v == best}
+                if len(need_asc) >= 3:
+                    need_asc = set()          # 三档都一样，标了没意义
+        else:
+            for ce in parsed:
+                if cond_matches(str(ce.get("cond") or ""), ts):
+                    hit.append({"ce_no": str(ce["ce_no"]),
+                                "ce_id": str(ce.get("ce_id") or ""),
+                                "name": ce["name"], "cond": str(ce.get("cond") or "")})
         out.append({
-            "svt_id": int(s["id"]), "name": s["name"], "cls": cls,
-            "cls_cn": CLASS_CN.get(cls, ""), "rarity": int(s["rarity"] or 0),
+            "svt_id": int(s["id"]), "name": s["name"], "cls": str(s["servant_class"] or "").lower(),
+            "cls_cn": CLASS_CN.get(str(s["servant_class"] or "").lower(), ""),
+            "rarity": int(s["rarity"] or 0),
             "count": len(hit), "ces": hit,
             "asc": ("灵基" + "·".join(str(a) for a in sorted(need_asc))) if need_asc else "",
         })
