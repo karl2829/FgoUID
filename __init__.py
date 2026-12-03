@@ -1645,6 +1645,15 @@ def _register_jobs() -> None:
         logger.info("[FGOUID] 抽卡记录保留已关闭，不注册整理任务")
 
 
+def _is_fp(gid: int) -> bool:
+    from .core import login as fgo_login_core
+
+    try:
+        return fgo_login_core.is_friend_point(int(gid))
+    except Exception:
+        return False
+
+
 async def _tidy_all_hist() -> None:
     """整理所有用户的详细抽卡记录（清理过期、更新起止时间、裁掉 3 年以前的快照）。"""
     from .core import hist_store, userprofile
@@ -1656,6 +1665,11 @@ async def _tidy_all_hist() -> None:
             meta = userprofile.load_meta(uid) or {}
             sync = meta.get("sync") or {}
             hist = sync.get("hist") or {}
+            nums = sync.get("nums") or {}
+            if nums:
+                nums = {k: v for k, v in nums.items()
+                        if not _is_fp(int(k))}
+                sync["nums"] = nums
             if not hist:
                 continue
             full = {pid: rows for pid, rows in hist.items()}
@@ -1664,6 +1678,9 @@ async def _tidy_all_hist() -> None:
             sync["hist_range"] = {k: info[k] for k in ("start", "end", "pools", "rows")}
             sync["hist_range"]["at"] = int(time.time())
             meta["sync"] = sync
+            raw = sync.get("gacha_raw") or []
+            if raw:
+                sync["gacha_raw"] = [r for r in raw if not _is_fp(int(r.get("gachaId") or 0))]
             snap_meta = {"snapshots": meta.get("snapshots") or {},
                          "snapshots_at": meta.get("snapshots_at") or {}}
             snaps = sorted(snap_meta["snapshots"])
@@ -1885,8 +1902,16 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
                      "gap_days": 0}
 
     model = card_model(rep, merged, "year", snapshots=(old.get("snapshots") or {}))
-    nums = {str(int(r["gachaId"])): int(r.get("num") or 0)
-            for r in (rep.get("userGacha") or [])}
+    # 友情点池是垃圾数据（动辄几千次、和五星/出货率无关），直接不存
+    nums: dict[str, int] = {}
+    for r in rep.get("userGacha") or []:
+        try:
+            gid, cnt = int(r["gachaId"]), int(r.get("num") or 0)
+        except (TypeError, ValueError, KeyError):
+            continue
+        if fgo_login_core.is_friend_point(gid):
+            continue
+        nums[str(gid)] = cnt
     meta = _extra_meta(rep, len(merged))
     # 留一份 userGacha 原始行（字段少、体积小）：卡池 id 没映射时，
     # 只能靠这里的字段（开池时间/类型）判断它是不是福袋
@@ -1896,6 +1921,7 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
             {k: v for k, v in r.items() if k in
              ("gachaId", "num", "openedAt", "closedAt", "gachaType", "type", "isDaily")}
             for r in (rep.get("userGacha") or [])
+            if not fgo_login_core.is_friend_point(int(r.get("gachaId") or 0))
         ]
     except Exception:
         pass
