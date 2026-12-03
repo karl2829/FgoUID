@@ -29,7 +29,7 @@ MC_ICON = "https://static.atlasacademy.io/CN/MysticCode/{}.png"
 
 SEAT_W = 148
 AVATAR = 132
-CE_W, CE_H = 132, 74
+CE_W, CE_H = 64, 64
 
 
 def _esc(s) -> str:
@@ -71,14 +71,16 @@ def _seat_html(seat: dict, x: int, y: int, ce_top: int) -> str:
            f'<div class="stars {tier}">{stars}</div>'
            f'<div class="nm">{name}</div>'
            f'<div class="lvl">{"冠位 " if grand else ""}Lv{lv}</div>'
-           f'<div class="sk">{skills}' + (f'　追{append}' if any(seat.get('append') or []) else "")
-           + '</div>')
+           f'<div class="sk">{skills}'
+           + (f'　追{append}' if any(seat.get('append') or []) else "") + '</div>')
     for i, ce in enumerate((seat.get("ces") or [])[:3]):
         cid = int((ce or {}).get("id") or 0)
         if not cid:
             continue
         badge = "满破" if ce.get("mb") else f'Lv{int(ce.get("lv") or 0)}'
-        out += (f'<div class="ce" style="top:{ce_top + i * (CE_H + 8)}px">'
+        cx = 6 + (i % 2) * (CE_W + 8)
+        cy = ce_top + (i // 2) * (CE_H + 10)
+        out += (f'<div class="ce" style="left:{cx}px;top:{cy}px">'
                 f'<img src="../assets/ceface_{cid}.png"><span>{badge}</span></div>')
     return out + "</div>"
 
@@ -89,7 +91,8 @@ def _team_html(team: dict, top: int, height: int) -> str:
     max_ce = max([len([c for c in (s.get("ces") or []) if (c or {}).get("id")])
                   for s in seats] or [0])
     ce_top = 214
-    body_h = ce_top + max_ce * (CE_H + 8) + 10
+    rows_ce = (max_ce + 1) // 2
+    body_h = ce_top + rows_ce * (CE_H + 10) + 12
     parts = [
         f'<div class="panel" style="top:{top}px;height:{max(height, body_h)}px"></div>',
         f'<div class="tno" style="top:{top + 16}px"><span>{team.get("idx")}</span></div>',
@@ -122,7 +125,7 @@ def build_html(model: dict) -> str:
         seats = (t.get("seats") or [])[:6]
         max_ce = max([len([c for c in (s.get("ces") or []) if (c or {}).get("id")])
                       for s in seats] or [0])
-        h = 214 + max_ce * (CE_H + 8) + 14
+        h = 214 + ((max_ce + 1) // 2) * (CE_H + 10) + 14
         parts.append(_team_html(t, y, h))
         y += h + gap
     title = "日服前瞻" if model.get("preview") else ("当前活动" if model.get("auto") else "")
