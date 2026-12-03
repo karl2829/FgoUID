@@ -18,7 +18,7 @@ CE_FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
 
 AV_W = 76
 AV_PER_ROW = 12
-CHIP_W = 190
+CHIP_W = 164
 
 
 def _esc(s) -> str:
@@ -32,7 +32,7 @@ def _group_html(g: dict, top: int) -> int:
     rows = max(1, (len(svts) + AV_PER_ROW - 1) // AV_PER_ROW)
     h = 64 + rows * 96 + 16
     chips = "".join(
-        f'<div class="chip" style="left:{200 + i * CHIP_W}px">'
+        f'<div class="chip" style="left:{186 + i * CHIP_W}px">'
         f'<img src="../assets/ceface_{c.get("ce_id") or c["ce_no"]}.png">'
         f'<div class="cn">{_esc(c["name"])}<span>{_esc(c["cond"])}</span></div></div>'
         for i, c in enumerate(ces[:5]))
@@ -46,7 +46,7 @@ def _group_html(g: dict, top: int) -> int:
             f'<div class="num" style="top:{top + 16}px"><b>{g["count"]}</b>'
             f'<span>户口</span></div>'
             f'<div class="chips" style="top:{top + 14}px">{chips}</div>'
-            f'<div class="cnt2" style="top:{top + 22}px">{len(svts)} 位</div>'
+            f'<div class="cnt2" style="top:{top + 46}px">{len(svts)} 位</div>'
             f'<div class="avs" style="top:{top + 8}px">{avs}</div>'), h
 
 
