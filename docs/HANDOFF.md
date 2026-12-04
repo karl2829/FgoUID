@@ -64,6 +64,7 @@ ssh ... 'docker logs ng-gscore --since 2m 2>&1 | grep "插件FGOUID导入成功"
 | `fgo活动` `fgo卡池` | ✅ | 活动 / 卡池卡（含 UP、福袋标记）|
 | `fgo日历` | ✅ | 活动日历 |
 | `fgo图鉴` | ✅ | 收集率卡（5★/4★/3★ 分段）|
+| `fgo羁绊 [职阶] [全部]` | ✅ | 从者羁绊一览（默认 10+，按等级分行；全部前 150）|
 | `fgo抽卡记录` / `fgo全部抽卡记录` | ✅ | 年度记录 / 全部记录；昵称颜色码已解析；本年小结只在年度记录 |
 | `fgo抽卡时间轴` | ✅ | 逐月双柱图 |
 | `fgo年终总结 [年份]` | ✅ | 年度回顾卡（12 月中 ~ 次年 1 月中开放；带年份可查往年）|
@@ -96,6 +97,9 @@ ssh ... 'docker logs ng-gscore --since 2m 2>&1 | grep "插件FGOUID导入成功"
   埃列什基伽勒重复的「宝具模组 2」在 wiki 生成器里按内容判重（wiki 提交 `8d0032da`）
 - 线上报错结算：12-03 的 `羁绊加成卡渲染失败：'jp'` 已由 `e62e6f2` 修复（运行时补的达标
   从者没有 jp 字段），12-03 23:37 之后未再出现
+- **`fgo羁绊` 上线**：`core/bond_list.py` + `core/bond_list_card.py` + `templates/bond_list_card.html`；
+  同步时把 `userSvtCollection.friendshipRank` 存进 `meta["bonds"]`（老用户要 `fgo刷新` 一次）；
+  默认羁绊 10+，`全部` 看前 150，支持职阶筛选（剑/弓/枪/骑/术/杀/狂/盾/额外）
 - **`fgo年终总结` 上线**（`core/summary.py` + `core/summary_card.py` + `templates/summary_card.html`）：
   12-15 ~ 次年 1-15 开放，带年份可查往年；含月度双柱、最欧/最非池、福袋/自选、五星墙。
   配套：`card_model(year=...)` 支持回顾上一年、`refresh_year_pool_draws()` 给老汇总档补池数据、

@@ -1355,7 +1355,7 @@ TYPE_WORDS = {
 KNOWN_SUBCOMMANDS = (
     "确认", "继续", "登录确认", "登出", "解绑", "刷新", "增量", "登陆", "登陆确认",
     "从者", "礼装", "活动", "卡池", "御主衣服", "测试", "帮助", "今日老婆", "老婆",
-    "每日一抽", "一抽", "抽卡", "图鉴", "下载资源", "设置", "别名",
+    "每日一抽", "一抽", "抽卡", "图鉴", "下载资源", "设置", "别名", "羁绊",
 )
 
 
@@ -1846,6 +1846,21 @@ def _extra_meta(rep: dict, pools: int = 0) -> dict:
                     pass
             usv[str(sid)] = row
         meta["usv_raw"] = usv
+    except Exception:
+        pass
+    # 从者羁绊等级（用户SvtCollection.friendshipRank）：「fgo羁绊」用。
+    # 只存 >0 的，0 就是没养过；一次同步一份，几十 KB。
+    try:
+        bonds = {}
+        for r in rep.get("userSvtCollection") or []:
+            try:
+                sid = int(r["svtId"])
+                rank = int(r.get("friendshipRank") or 0)
+            except (TypeError, ValueError, KeyError):
+                continue
+            if rank > 0:
+                bonds[str(sid)] = rank
+        meta["bonds"] = bonds
     except Exception:
         pass
     # 五星图鉴原始字段留档（用于和游戏内「获取时间」核对）
@@ -2900,3 +2915,47 @@ async def fgo_set_notice(bot: Bot, ev: Event):
             logger.warning(f"[FGOUID] 订阅删除失败：{e}")
         return await bot.send("已关闭维护公告推送 ✅")
     return await bot.send("用法：fgo设置 公告 开/关")
+
+@sv.on_command(("羁绊", "羁绊一览", "羁绊查询"), block=True)
+async def fgo_bond_level_list(bot: Bot, ev: Event):
+    """从者羁绊一览：默认羁绊 10 及以上，按职级筛选，全部只看前 150。
+
+    注意：必须注册在所有「羁绊*」指令之后——GsCore 的 on_command 是前缀匹配，
+    「fgo羁绊加成 术」也会命中「羁绊」，靠注册顺序让更具体的指令先消费。
+    """
+    if _rate_limited(bot, ev):
+        return
+    from .core import bond_list, profile_store, userprofile
+
+    uid = profile_store.uid_of(ev.user_id)
+    if not uid:
+        return await bot.send(
+            "还没有你的账号数据。\n"
+            "使用 fgo登录 扫码授权后即可查看从者羁绊。")
+    meta = userprofile.load_meta(uid) or {}
+    if meta.get("bonds") is None:
+        return await bot.send(
+            "羁绊数据还没同步（这是新加的字段）。\n"
+            "发一次 fgo刷新 就有了（增量同步，几秒到几十秒）。")
+    cls_key, show_all = bond_list.parse_args(ev.text or "")
+    model = bond_list.build(meta, cls_key, show_all)
+    if not model.get("groups"):
+        scope = f"{model.get('cls_cn')}职阶" if cls_key else ""
+        if cls_key:
+            return await bot.send(
+                f"{scope}还没有羁绊 10 及以上的从者。\n"
+                f"发 fgo羁绊 {model['cls_cn']} 全部 看该职阶全部。")
+        return await bot.send(
+            "还没有羁绊 10 及以上的从者。\n"
+            "发 fgo羁绊 全部 看所有有羁绊记录的从者。")
+    if image_on(ev):
+        try:
+            from .core.bond_list_card import get_bond_list_png
+
+            png = await asyncio.wait_for(get_bond_list_png(model, quality_of(ev)),
+                                         timeout=60)
+            if png:
+                return await bot.send(MessageSegment.image(png))
+        except Exception as e:
+            logger.warning(f"[FGOUID] 从者羁绊卡渲染失败，降级文字：{e}")
+    await bot.send(bond_list.text(model))
