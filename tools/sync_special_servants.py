@@ -50,7 +50,9 @@ def parse_skill_modules(mod, text: str) -> list[list[dict]]:
     blocks = _split_blocks(body, r"^###\s*技能模组\s*(\d+)\s*$")
     if not blocks:
         return []
-    return [mod.parse_skills(block) for _no, block in sorted(blocks, key=lambda b: int(b[0]))]
+    # parse_skills 需要「## 持有技能」这一行作为锚点
+    return [mod.parse_skills("## 持有技能\n" + block)
+            for _no, block in sorted(blocks, key=lambda b: int(b[0]))]
 
 
 def parse_np_variants(mod, text: str, sid: str) -> tuple[list[dict], bool]:
@@ -74,7 +76,7 @@ def parse_np_variants(mod, text: str, sid: str) -> tuple[list[dict], bool]:
         except Exception:
             continue
         if np and np.get("name") and not np.get("name") == "？？？":
-            np["module"] = int(no) if str(no).isdigit() else len(out) + 1
+            np["module"] = len(out) + 1        # 重新编号，避免出现「宝具 4」
             out.append(np)
     return out, from_modules
 
