@@ -14,6 +14,7 @@ import html as _html
 from pathlib import Path
 
 from . import render, store
+from .account_card import _nick_html
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "collection_card.html"
@@ -166,7 +167,7 @@ def html(model: dict) -> str:
     pct = (model["got"] / model["total"] * 100) if model["total"] else 0
     for key, val in {
         "TITLE": esc(model["title"]),
-        "MASTER": esc(model.get("master") or ""),
+        "MASTER": _nick_html(model.get("master") or ""),
         "COUNT": f'{model["got"]} / {model["total"]}',
         "PCT": f"{pct:.1f}%",
         "GRID": _grid(model["items"]),
