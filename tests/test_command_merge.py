@@ -116,3 +116,11 @@ def test_servant_class_split_uses_real_parser():
     src = _src()
     assert "from .core.card import parse_servant_query" not in src
     assert "parse_servant_query" in src
+
+
+def test_parse_servant_query_returns_three_values():
+    """fgo_any 里「名字+职阶」拆分要按 3 元组接（名字/职阶/星级），别按 2 元组解包。"""
+    from core.db import parse_servant_query
+
+    nm, cls, star = parse_servant_query("术 玉藻前")
+    assert nm and cls == "caster" and star is None
