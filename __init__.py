@@ -1487,9 +1487,7 @@ async def fgo_any(bot: Bot, ev: Event):
     cls_filter = ""
     m_cls = re.search(r"\s+([^\s]{1,4})$", query)
     if m_cls:
-        from .core.card import parse_servant_query as _psq
-
-        _cls, _rest = _psq(f"{m_cls.group(1)} {query[:m_cls.start()]}")
+        _cls, _rest = parse_servant_query(f"{m_cls.group(1)} {query[:m_cls.start()]}")
         if _cls and _rest:
             cls_filter, query = _cls, _rest
     scope = scope_of(ev)
