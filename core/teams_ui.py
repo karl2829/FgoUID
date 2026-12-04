@@ -289,6 +289,9 @@ def face_map(model: dict) -> dict[str, str]:
 async def get_png(model: dict, quality: str = "std") -> bytes | None:
     if not render.available() or not model.get("teams"):
         return None
+    # 6 队以上 hd PNG 会到 4~5MB（base64 有截断风险），改同分辨率 WebP
+    if quality == "hd" and len(model.get("teams") or []) >= 6:
+        quality = "std"
     from ..card import fetch as card_fetch
 
     images = await asyncio.to_thread(card_fetch.remote_images, face_map(model), 6)
