@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""从者羁绊户口卡（按礼装组合分组版）。
+"""羁绊户口卡（按礼装组合分组版）。
 
 每组 = 「户口数 + 能触发的羁绊礼装」一行，下面把所有共享这组礼装的从者头像铺开。
 """
@@ -74,7 +74,7 @@ def build_html(model: dict) -> str:
            f"（共 {model['total_groups']} 种组合 / {model['total_svts']} 位从者）")
     repl = {"BODY": "".join(parts), "HEIGHT": str(max(y, 40)),
             "SUB": _esc(sub),
-            "TITLE": "从者羁绊户口",
+            "TITLE": "羁绊户口",
             "COUNT": str(len(model.get("groups") or []))}
     for k, v in repl.items():
         tpl = tpl.replace("{{%s}}" % k, v)
