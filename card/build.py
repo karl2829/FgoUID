@@ -195,7 +195,8 @@ def build_traits(data: dict, budget: float = 88.0) -> str:
         gold = extra + gold
     else:
         gold, consumed = bondce.fit(no, pool, data.get("class", "")) if no else ([], set())
-    gold = [w for w in gold if w in traits]      # 只高亮会显示成特性的词（「女性」这类不出现在特性行）
+    # 只保留会显示成特性的词；但「兽科从者」这类只在灵衣状态存在的条件词要保留
+    gold = [w for w in gold if w in traits or w in EXTRA_BOND_WORDS]
 
     limit = budget - 2.5          # 给末尾的 … 留点位置，别让它单独折到第 3 行
     parts, used, truncated = [], 0.0, False
