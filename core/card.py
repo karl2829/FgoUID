@@ -153,12 +153,14 @@ def np_variants(model: dict) -> list[dict]:
     return uniq or ([np0] if np0 else [])
 
 
-PHASE_RE = re.compile(r"^>\s*【([^】]+)再临形象时】")
-_CN_NUM = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5}
+# 「> 【第1、第2阶段形象时】」「> 【第三再临形象时】」都是形态分段
+PHASE_RE = re.compile(r"^\s*>?\s*【([^】]*?(?:再临|阶段)形象时)】")
+_CN_NUM = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5,
+           "1": 1, "2": 2, "3": 3, "4": 4, "5": 5}
 
 
 def _phase_stages(label: str) -> list[int]:
-    return sorted({_CN_NUM[c] for c in re.findall(r"[一二三四五]", label)})
+    return sorted({_CN_NUM[c] for c in re.findall(r"[一二三四五1-5]", label)})
 
 
 def skill_phase_blocks(model: dict) -> list[tuple[str, list[int]]]:
@@ -222,7 +224,8 @@ def apply_set(model: dict, set_no: int = 1) -> tuple[dict, int, int]:
         v["_form_label"] = f.get("form", f"形态 {idx}")
     if blocks:
         stages = blocks[min(idx - 1, len(blocks) - 1)][1]
-        v["_form_label"] = "灵基 " + "·".join(str(x) for x in stages)
+        if len(npv) <= 1:            # 宝具也要切时，标签让给「宝具 N」，免得两套东西抢标题
+            v["_form_label"] = "灵基 " + "·".join(str(x) for x in stages)
     if len(sets_sk) > 1:
         # 多套技能（所长 6 条 = 3 条 × 2 套）：先选套
         v["skills"] = sets_sk[min(idx, len(sets_sk)) - 1]
@@ -239,8 +242,21 @@ def apply_set(model: dict, set_no: int = 1) -> tuple[dict, int, int]:
     if total > 1:
         v["_form_label"] = v.get("_form_label") or f"第 {idx} 套"
         nxt = idx + 1 if idx < total else 1
-        v["_set_hint"] = (f"共 {total} 套技能／宝具　当前第 {idx} 套　"
-                          f"查第 {nxt} 套：{fgo_name_hint(v)} {nxt}")
+        hint_name = fgo_name_hint(v)
+        if len(forms) >= 2:
+            head = (f"共 {len(forms)} 种形态　当前：{v.get('_form_label') or f'第 {idx} 种'}"
+                    f"　查下一种：{hint_name} {nxt}")
+        else:
+            n_sk = max(len(sets_sk), len(blocks))
+            n_np = len(npv)
+            bits = []
+            if n_sk > 1:
+                bits.append(f"技能 {n_sk} 套")
+            if n_np > 1:
+                bits.append(f"宝具 {n_np} 套")
+            counts = " · ".join(bits) if bits else f"共 {total} 套"
+            head = (f"{counts}　当前第 {idx} 套　查第 {nxt} 套：{hint_name} {nxt}")
+        v["_set_hint"] = head
     return v, idx, total
 
 
