@@ -10,6 +10,30 @@
 3. **用户数据在数据目录，不在插件目录**：`<gsuid_core>/data/FGOUID/`，
    重装插件不会丢；但也别手贱删。
 
+## 0.5 两个仓库的分工（谁负责什么）
+
+| 仓库 | 路径 | 作用 |
+|---|---|---|
+| **fgo-wiki** | `/home/mila/fgo-wiki`（属主 mila）| 数据仓库：抓 Atlas/官网 → `raw/` → 解析成 `entities/*.md`，再被插件同步 |
+| **FGOUID** | `/home/dsh/fgo/FGOUID` | 插件本体，只读 `fgo-wiki`，不写它 |
+
+维护者（AI 助手）**同时负责两边**。wiki 侧常用命令（需要写权限，用 sudo 借 mila 身份）：
+
+```bash
+# 单个从者重生成 MD（generate.py 缺 from pathlib import Path，用 shim 绕过）
+sudo -u mila env HOME=/home/mila /home/mila/fgo-wiki/.venv/bin/python /tmp/gen_one.py <从者id>
+
+# 提交 wiki 改动（只加自己改的文件，别把 mila 的脏文件一起提交）
+sudo -u mila env HOME=/home/mila git -C /home/mila/fgo-wiki add entities/servants/CN/<id>.md
+sudo -u mila env HOME=/home/mila git -C /home/mila/fgo-wiki commit -m "data(servant): ..."
+
+# wiki 侧解析器/登记表改动后，插件重新同步
+cd ~/fgo/FGOUID && FGO_WIKI=/home/mila/fgo-wiki python tools/sync_special_servants.py
+```
+
+**特殊从者登记表**：`fgo-wiki/data/special_servants.json`（哪些从者多技能/多宝具、
+`np_nums` 等）。改它之后要重生成对应 MD，再跑 `tools/sync_special_servants.py`。
+
 ## 1. 部署
 
 ### 1.1 推代码（两个远端）
