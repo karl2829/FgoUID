@@ -1487,9 +1487,11 @@ async def fgo_any(bot: Bot, ev: Event):
     cls_filter = ""
     m_cls = re.search(r"\s+([^\s]{1,4})$", query)
     if m_cls:
-        _cls, _rest = parse_servant_query(f"{m_cls.group(1)} {query[:m_cls.start()]}")
-        if _cls and _rest:
-            cls_filter, query = _cls, _rest
+        # parse_servant_query 返回 (名字, 职阶, 星级)；把末尾的职阶词提到前面再解析
+        _nm, _cls, _star = parse_servant_query(
+            f"{m_cls.group(1)} {query[:m_cls.start()]}")
+        if _cls and _nm:
+            cls_filter, query = _cls, _nm
     scope = scope_of(ev)
     matches = searcher.resolve(query, scope)
     # 别名命中（「C呆」→ 阿尔托莉雅·卡斯特、「黑杯」→ 黑之圣杯）直接放行，
