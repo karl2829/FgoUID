@@ -1370,14 +1370,15 @@ def _entity_rows(etype: str, rows) -> str:
     return "\n".join(lines)
 
 
-async def _reply_matches(bot: Bot, ev: Event, query: str, matches) -> None:
+async def _reply_matches(bot: Bot, ev: Event, query: str, matches,
+                         set_no: int = 1) -> None:
     if len(matches) == 1:
         etype, rows = matches[0]
         if etype == "servant":
             if len(rows) > 1:
                 shown = parse_servant_query(query)[0] or query
                 return await bot.send(candidate_text(rows, shown))
-            return await send_servant_card(bot, ev, rows[0])
+            return await send_servant_card(bot, ev, rows[0], set_no=set_no)
         if etype == "ce":
             if len(rows) > 1:
                 lines = [f"「{query}」有 {len(rows)} 张礼装："]
@@ -1456,6 +1457,12 @@ async def fgo_any(bot: Bot, ev: Event):
                                        mode="all" if "全部" in text else "year")
     if text.startswith(KNOWN_SUBCOMMANDS):
         return
+    # 末尾数字 = 第几套技能/宝具（fgo所长 2）；只有从者卡用得到
+    set_no = 1
+    m_set = re.search(r"\s(\d{1,2})$", text)
+    if m_set:
+        set_no = max(1, min(int(m_set.group(1)), 9))
+        text = text[:m_set.start()].strip()
     # 去掉可能残留的空格/标点
     query = text.strip(" 　·・,，。")
     if not query:
@@ -1483,7 +1490,7 @@ async def fgo_any(bot: Bot, ev: Event):
     if not filtered:
         logger.debug(f"[FGOUID] 自由检索未命中，静默跳过：{query!r}")
         return
-    await _reply_matches(bot, ev, query, filtered)
+    await _reply_matches(bot, ev, query, filtered, set_no=set_no)
 
 
 @sv.on_command("别名", block=True)
