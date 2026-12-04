@@ -109,3 +109,10 @@ def test_alias_shortcut_keeps_set_no():
     call = chunk[chunk.index("_reply_matches("):]
     call = call[:call.index(")") + 1]
     assert "set_no=set_no" in call, call
+
+
+def test_servant_class_split_uses_real_parser():
+    """fgo玉藻前 术 这种「名字+职阶」两段式，解析器在 core/db.py；别再 import core.card。"""
+    src = _src()
+    assert "from .core.card import parse_servant_query" not in src
+    assert "parse_servant_query" in src
