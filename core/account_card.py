@@ -206,6 +206,70 @@ def infer_pool(sid: int, ts: int, windows: list[tuple[int, int, int, str]],
     return max(pool, key=lambda x: int(gacha_num.get(x[0], 0) or 0))[0]
 
 
+def fix_bag_attribution(yg: list[dict], gtype: dict, gacha_num: dict,
+                        featured_map: dict, svt: dict) -> list[dict]:
+    """福袋归属纠错：11 抽 = 一次购买，只可能在同一时刻出五星。
+
+    没逐抽记录时按「当时开着的池」推断归属，长期挂着的福袋（第2部通关应援、
+    冲刺福袋）会被错误地套到后面几个月抽到的五星上，于是一个福袋显示好几只、
+    日期还不同。这里按「每个福袋池的购买次数」限容：超出部分挪到当时开着、
+    还有空位的福袋池；挪不动就标「来源未知」，宁缺毋滥。
+    """
+    def _bag(gid: int) -> bool:
+        return str((gtype.get(gid) or {}).get("gacha_type") or "") == "chargeStone"
+
+    used: dict[int, set[int]] = {}
+    for g in yg:
+        gid = int(g.get("pool_id") or 0)
+        if gid and _bag(gid):
+            used.setdefault(gid, set()).add(int(g.get("ts") or 0) // 600)
+
+    for gid in list(used):
+        cap = max(1, int(gacha_num.get(gid, 0) or 0) // 11)      # 11 抽 = 1 次
+        times = used[gid]
+        if len(times) <= cap:
+            continue
+        st = int((gtype.get(gid) or {}).get("started_at") or 0)
+        keep = set(sorted(times, key=lambda t: abs(t * 600 - st))[:cap])
+        for g in [x for x in yg if int(x.get("pool_id") or 0) == gid]:
+            key = int(g.get("ts") or 0) // 600
+            if key in keep:
+                continue
+            sid, ts = int(g["svt_id"]), int(g.get("ts") or 0)
+            best, best_score = 0, 0
+            for gid2, g2 in gtype.items():
+                if gid2 == gid or not _bag(gid2):
+                    continue
+                st2 = int(g2.get("started_at") or 0)
+                if not (st2 <= ts <= int(g2.get("ended_at") or 2 ** 31)):
+                    continue
+                if st2 < ts - ATTRIBUTE_WINDOW:
+                    continue
+                n2 = int(gacha_num.get(gid2, 0) or 0)
+                if n2 <= 0:
+                    continue
+                if len(used.get(gid2, set())) >= max(1, n2 // 11):
+                    continue                                     # 那个池也满了
+                feats = featured_map.get(gid2) or ()
+                grp = _destiny_group(str(g2.get("name") or ""))
+                cls = str((svt.get(sid) or {}).get("servant_class") or "").lower()
+                score = 0
+                if sid in feats:
+                    score += 2
+                if grp and ((grp == "normal7") == (cls in NORMAL7_CLS)):
+                    score += 1                                   # Destiny Order 按职阶分组
+                if score > best_score:
+                    best, best_score = gid2, score
+            if best:
+                used.setdefault(best, set()).add(key)
+                g["pool_id"] = best
+                g["src"] = "bag"
+            else:
+                g["pool_id"] = 0
+                g["src"] = "unknown"
+    return yg
+
+
 def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
                snapshots: dict | None = None, year: int | None = None) -> dict:
     """年度模型。``year`` 缺省取当前年；年终总结要回顾「上一年」时传入。"""
@@ -806,6 +870,13 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             })
     except (TypeError, ValueError, KeyError):
         pass
+
+    # 福袋归属纠错：一个福袋只可能在一次购买里出五星，别把不同时间的五星硬塞进去
+    if mode != "all":
+        try:
+            fix_bag_attribution(yg, gtype, gacha_num, featured_map, svt)
+        except Exception:
+            pass
 
     # ===== 2026 记录：按卡池分组，同池同角色合并计数 =====
     groups: dict[int, dict] = {}
