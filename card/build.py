@@ -166,6 +166,9 @@ def build_np(np: dict, label: str = "", lang: str = "zh") -> str:
 
 
 
+EXTRA_BOND_WORDS = ("兽科从者", "活在当下的人类", "持有灵衣之人", "七骑士职阶")
+
+
 def _cw(t: str) -> float:
     """字宽估算：中日文字符 1，其余 0.55。"""
     return sum(1.0 if ord(c) > 0x2E80 else 0.55 for c in t)
@@ -187,6 +190,9 @@ def build_traits(data: dict, budget: float = 88.0) -> str:
     if terms:
         gold = [t for t in pool if t in terms]
         consumed = set(gold)
+        # 条件词不在特性表里（如「兽科从者」只有灵衣状态才有）也要显示出来
+        extra = [t for t in (terms or []) if t in EXTRA_BOND_WORDS and t not in gold]
+        gold = extra + gold
     else:
         gold, consumed = bondce.fit(no, pool, data.get("class", "")) if no else ([], set())
     gold = [w for w in gold if w in traits]      # 只高亮会显示成特性的词（「女性」这类不出现在特性行）
@@ -220,12 +226,8 @@ def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str
     """把从者数据模型填进模板，返回完整 HTML（不落盘、不渲染）。"""
     html = TPL.read_text(encoding="utf-8")
     hint = str(data.get("_set_hint") or "")
-    if hint:
-        html = html.replace("{{SET_HINT}}", hint)
-    else:
-        html = re.sub(r'\s*<footer class="foot" style="padding-top:0;margin-top:-6px">.*?</footer>',
-                      "", html, flags=re.S)
-    html = html.replace("{{SET_HINT}}", "")
+    html = html.replace("<!--SETHINT-->",
+                        f'<div class="sethint">{hint}</div>' if hint else "")
     if hero_only:                       # 只出从者区模版：技能/宝具留空
         html = html.replace("<!--SKILLS-->", "").replace("<!--NP-->", "")
     else:

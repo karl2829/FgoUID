@@ -75,9 +75,16 @@ def bond_terms(svt_id: str) -> set[str]:
     terms: set[str] = set()
     for r in rows:
         cond = str(r["cond"] or "")
-        if str(r["ce_no"]) in listed or cond_matches(cond, ts):
-            for t in re.findall(r"〔([^〕]+)〕", cond):
-                t = t.replace("仅第", "").strip()
+        if not (str(r["ce_no"]) in listed or cond_matches(cond, ts)):
+            continue
+        for clause in re.split(r"或", cond):
+            found = re.findall(r"〔([^〕]+)〕", clause)
+            if not found:
+                continue
+            # 「且」子句要全部命中才算，避免把「星属性」这类没命中的词也标亮
+            if not all(BOND_TERM_ALIAS.get(t, t) in ts or t in ts for t in found):
+                continue
+            for t in found:
                 terms.add(BOND_TERM_ALIAS.get(t, t))
     return terms
 
@@ -145,6 +152,48 @@ def np_variants(model: dict) -> list[dict]:
     return uniq or ([np0] if np0 else [])
 
 
+PHASE_RE = re.compile(r"^>\s*【([^】]+)再临形象时】")
+_CN_NUM = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5}
+
+
+def _phase_stages(label: str) -> list[int]:
+    return sorted({_CN_NUM[c] for c in re.findall(r"[一二三四五]", label)})
+
+
+def skill_phase_blocks(model: dict) -> list[tuple[str, list[int]]]:
+    """技能里的「【第X再临形象时】」分段，按出现顺序返回 [(标签, 阶段列表)]。"""
+    blocks: list[tuple[str, list[int]]] = []
+
+    def add(label: str) -> None:
+        if not any(b[0] == label for b in blocks):
+            blocks.append((label, _phase_stages(label)))
+
+    for sk in model.get("skills") or []:
+        for e in sk.get("effects") or []:
+            m = PHASE_RE.match(str(e.get("desc") or ""))
+            if m:
+                add(m.group(1))
+    for k in list((model.get("np") or {}).keys()):
+        pass
+    return blocks
+
+
+def filter_skill_phase(skill: dict, block_idx: int, blocks: list[tuple[str, list[int]]]) -> dict:
+    """只保留指定灵基阶段那一块效果（去掉分段标题行）。"""
+    if not blocks:
+        return skill
+    label = blocks[min(block_idx, len(blocks) - 1)][0]
+    out, cur = [], None
+    for e in skill.get("effects") or []:
+        m = PHASE_RE.match(str(e.get("desc") or ""))
+        if m:
+            cur = m.group(1)
+            continue
+        if cur is None or cur == label:
+            out.append(e)
+    return dict(skill, effects=out)
+
+
 def skill_sets(model: dict) -> list[list[dict]]:
     """技能按每套 3 个切分；不足 3 的按 1 套处理。"""
     sk = list(model.get("skills") or [])
@@ -155,19 +204,25 @@ def skill_sets(model: dict) -> list[list[dict]]:
 
 def apply_set(model: dict, set_no: int = 1) -> tuple[dict, int, int]:
     """按第几套抽出要展示的技能/宝具，返回 (variant, 当前套号, 总套数)。"""
+    blocks = skill_phase_blocks(model)
     sets_sk = skill_sets(model)
     npv = np_variants(model)
-    total = max(len(sets_sk), len(npv), 1)
+    # 阶段数优先（所长这种：一个技能内含灵基1-2 与灵基3 两段）
+    total = max(len(blocks), len(sets_sk) if not blocks else 1, len(npv), 1)
     idx = max(1, min(int(set_no or 1), total))
     v = dict(model)
-    if len(sets_sk) > 1:
+    if blocks:
+        v["skills"] = [filter_skill_phase(sk, idx - 1, blocks)
+                       for sk in (model.get("skills") or [])]
+        v["_form_label"] = f"灵基 {idx if idx > 1 else '1·2'}"
+    elif len(sets_sk) > 1:
         v["skills"] = sets_sk[min(idx, len(sets_sk)) - 1]
     if len(npv) > 1:
         v["np"] = npv[min(idx, len(npv)) - 1]
     v["_module_no"] = idx
     v["_module_total"] = total
     if total > 1:
-        v["_form_label"] = f"第 {idx} 套"
+        v["_form_label"] = v.get("_form_label") or f"第 {idx} 套"
         nxt = idx + 1 if idx < total else 1
         v["_set_hint"] = (f"共 {total} 套技能／宝具　当前第 {idx} 套　"
                           f"查第 {nxt} 套：{fgo_name_hint(v)} {nxt}")
