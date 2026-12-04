@@ -207,8 +207,10 @@ def apply_set(model: dict, set_no: int = 1) -> tuple[dict, int, int]:
     """按第几套抽出要展示的技能/宝具，返回 (variant, 当前套号, 总套数)。"""
     forms = model.get("forms") or []
     blocks = skill_phase_blocks(model)
-    sets_sk = skill_sets(model)
-    npv = np_variants(model)
+    # 优先用 wiki 登记表同步出来的模组（tools/sync_special_servants.py），
+    # 没有才回落到本地启发式
+    sets_sk = model.get("skill_modules") or skill_sets(model)
+    npv = model.get("np_variants") or np_variants(model)
     # 形态（玛修）> 灵基阶段（所长）> 多套技能 > 多宝具
     total = max(len(forms), len(blocks), len(sets_sk) if not forms else 1, len(npv), 1)
     idx = max(1, min(int(set_no or 1), total))
