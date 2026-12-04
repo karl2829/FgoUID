@@ -207,7 +207,8 @@ def infer_pool(sid: int, ts: int, windows: list[tuple[int, int, int, str]],
 
 
 def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
-               snapshots: dict | None = None) -> dict:
+               snapshots: dict | None = None, year: int | None = None) -> dict:
+    """年度模型。``year`` 缺省取当前年；年终总结要回顾「上一年」时传入。"""
     con = _con()
     try:
         def by_id(sql: str) -> dict:
@@ -541,7 +542,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
 
     if mode == "all":
         year_start, year_end = 0, 10 ** 12
-    year = datetime.now().year
+    year = int(year or datetime.now().year)
     # 年度分界看「新年卡池」：国服 2026 年度从 2025-12-30 开池那一刻开始
     # （12-30 同时开新年池和福袋池），拿不到就退回 12-31
     def _year_start(y: int) -> float:
@@ -921,6 +922,28 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         year_stat["bag_unknown"] = len([e for e in _bags if e.get("unknown")])
     except Exception:
         pass
+
+    # 年内开过的所有卡池的抽数（含一个五星都没出的池）：年终总结算「最欧 / 最非」
+    year_pool_draws: list[dict] = []
+    if mode != "all":
+        try:
+            for _gid, _g in gtype.items():
+                _n = int(gacha_num.get(_gid, 0) or 0)
+                _st = int(_g.get("started_at") or 0)
+                if _n <= 0 or not _st or not (year_start <= _st < year_end):
+                    continue
+                _t = str(_g.get("gacha_type") or "")
+                if _t == "friendPoint":
+                    continue
+                _nm = (_g.get("name") or "").replace("\n", " ").strip()
+                year_pool_draws.append({
+                    "gid": int(_gid), "name": _nm or f"#{_gid}",
+                    "kind": ("福袋" if _t == "chargeStone"
+                             else ("常驻" if ("常驻" in _nm or "剧情" in _nm) else "限定")),
+                    "draws": _n, "ts": _st,
+                })
+        except Exception:
+            year_pool_draws = []
 
     recent = yg or grid
 
@@ -1307,6 +1330,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         "year_mine": year_mine,
         "year_stat": year_stat,
         "year_pools": year_pools,
+        "year_pool_draws": year_pool_draws,
         "mode": mode,
         "title_year": "全部" if mode == "all" else str(year),
         "year": year,

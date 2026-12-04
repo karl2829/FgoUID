@@ -2664,6 +2664,51 @@ async def fgo_summon_record_all(bot: Bot, ev: Event):
     await _send_summon_card(bot, ev, mode="all")
 
 
+@sv.on_command(("年终总结", "年度总结"), block=True)
+async def fgo_year_summary(bot: Bot, ev: Event):
+    """年度抽卡回顾：只在新年窗口开放；可带年份查往年。"""
+    if _rate_limited(bot, ev):
+        return
+    from .core import profile_store, summary as summary_mod
+    from .core.account_card import reconcile
+
+    uid = profile_store.uid_of(ev.user_id)
+    if not uid:
+        return await bot.send(
+            "还没有你的账号数据。\n"
+            "使用 fgo登录 扫码授权后即可生成年度总结。")
+    arg = (ev.text or "").strip()
+    year = int(arg) if (arg.isdigit() and len(arg) == 4) else 0
+    if not year:
+        year = summary_mod.window_year()
+        if not year:
+            return await bot.send(
+                "年终总结在 12 月 15 日 ~ 次年 1 月 15 日开放。\n"
+                "今年还没走完，等圣诞池开完再来～\n"
+                "（想看往年可以直接发：fgo年终总结 2025）")
+    model = reconcile(userprofile_load(uid, "year", year=year))
+    if not model:
+        return await bot.send("账号数据读取失败，请重新 fgo登录。")
+    if int(model.get("year") or 0) != year:
+        # 只有汇总档、没有该年原始登录数据时，别拿别的年份糊弄
+        return await bot.send(
+            f"没有 {year} 年的抽卡数据：游戏只在当年度同步时保留明细。\n"
+            f"可以看今年的：fgo年终总结 {datetime.now().year}")
+    data = summary_mod.build(model)
+    if not data:
+        return await bot.send(f"{year} 年没有可回顾的抽卡记录（或者这一年还没开始记录）。")
+    if image_on(ev):
+        try:
+            from .core.summary_card import get_summary_png
+
+            png = await asyncio.wait_for(get_summary_png(data, quality_of(ev)), timeout=60)
+            if png:
+                return await bot.send(MessageSegment.image(png))
+        except Exception as e:
+            logger.warning(f"[FGOUID] 年终总结渲染失败，降级文字：{e}")
+    await bot.send(summary_mod.text(data))
+
+
 async def _send_summon_card(bot: Bot, ev: Event, mode: str = "year"):
     from .core import profile_store
     from .core.account_card import get_card_png, model_for, reconcile
@@ -2684,7 +2729,7 @@ async def _send_summon_card(bot: Bot, ev: Event, mode: str = "year"):
     await bot.send(_summon_text(model, mode))
 
 
-def userprofile_load(uid, mode: str = "year"):
+def userprofile_load(uid, mode: str = "year", year: int | None = None):
     from .core import userprofile
     from .core.account_card import card_model, load_payload
     import json as _json
@@ -2719,15 +2764,21 @@ def userprofile_load(uid, mode: str = "year"):
             rows = _json.loads(f.read_text(encoding="utf-8"))
             if rows:
                 hist[f.stem] = rows
-        model = card_model(rep, hist, mode)
+        model = card_model(rep, hist, mode, year=year)
     else:
         model = userprofile.load(uid)
     return _self_heal_bag(uid, model)
 
 
 def _self_heal_bag(uid, model):
-    """老档案自愈：用 meta 里已存的抽数重算福袋次数/下限（口径改过，避免显示 ≥111）。"""
+    """老档案自愈：用 meta 里已存的抽数重算福袋次数/下限（口径改过，避免显示 ≥111）。
+
+    只处理「本年度」的档案：往年总结是点开时按年份即时重建的，
+    拿今年的累计抽数去自愈会串年份。
+    """
     if not model:
+        return model
+    if int(model.get("year") or 0) != datetime.now().year:
         return model
     try:
         from .core import userprofile
