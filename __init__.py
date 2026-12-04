@@ -1470,6 +1470,15 @@ async def fgo_any(bot: Bot, ev: Event):
     # fgoC呆别名 / fgo奥伯龙别名：查这个条目在机器人里的全部叫法
     if query.endswith("别名") and len(query) > 2:
         return await _alias_query(bot, ev, query[:-2])
+    # 「名字 + 职阶」也认（fgo玉藻前 术）：拆出职阶后按职阶过滤
+    cls_filter = ""
+    m_cls = re.search(r"\s+([^\s]{1,4})$", query)
+    if m_cls:
+        from .core.card import parse_servant_query as _psq
+
+        _cls, _rest = _psq(f"{m_cls.group(1)} {query[:m_cls.start()]}")
+        if _cls and _rest:
+            cls_filter, query = _cls, _rest
     scope = scope_of(ev)
     matches = searcher.resolve(query, scope)
     # 别名命中（「C呆」→ 阿尔托莉雅·卡斯特、「黑杯」→ 黑之圣杯）直接放行，
@@ -1482,6 +1491,9 @@ async def fgo_any(bot: Bot, ev: Event):
     # 「fgo你抽到摩根了吗」这种闲聊也命中，不符合「不匹配不响应」
     filtered = []
     for etype, rows in matches:
+        if cls_filter and etype == "servant":
+            rows = [r for r in rows
+                    if str(r["servant_class"]).lower() == cls_filter]
         keep = [r for r in rows
                 if (searcher.entity_name(etype, r) or "") in (query,)
                 or (searcher.entity_name(etype, r) or "").startswith(query)]
