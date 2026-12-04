@@ -16,13 +16,13 @@ TEMPLATE = PKG / "templates" / "bond_rank.html"
 FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
 CE_FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
 
-AV = 46            # 从者头像（比礼装小）
+AV = 58            # 从者头像（比礼装小，能放下灵基角标）
 AV_GAP = 6
 AV_LEFT = 430      # 头像区起点（礼装区右侧）
 CE_ICON = 58
 CE_W = 78
 ROW_CE_H = 86      # 礼装图标 + 名字两行
-ROW_AV_H = AV + 10
+ROW_AV_H = AV + 12
 
 
 def _esc(s) -> str:
@@ -35,8 +35,7 @@ def _group_html(g: dict, top: int) -> tuple[str, int]:
     svts = g["svts"]
     per_row = max(1, (1000 - AV_LEFT - 8) // (AV + AV_GAP))
     rows = max(1, (len(svts) + per_row - 1) // per_row)
-    asc_notes = [f'{x["name"]} {x["asc"]}' for x in svts if x.get("asc")]
-    h = max(ROW_CE_H + 10, rows * ROW_AV_H + 12) + (18 if asc_notes else 0)
+    h = max(ROW_CE_H + 10, rows * ROW_AV_H + 12)
 
     chips = "".join(
         f'<div class="chip" style="left:{i * CE_W}px">'
@@ -44,15 +43,13 @@ def _group_html(g: dict, top: int) -> tuple[str, int]:
         f'<div class="cn">{_esc(c["name"])}<span>{_esc(c["cond"])}</span></div></div>'
         for i, c in enumerate(ces[:5]))
     avs = "".join(
-        f'<img class="av" src="../assets/face_{s_["svt_id"]}.png"'
-        f' style="left:{(i % per_row) * (AV + AV_GAP)}px;'
+        f'<div class="avw" style="left:{(i % per_row) * (AV + AV_GAP)}px;'
         f'top:{(i // per_row) * ROW_AV_H}px">'
+        f'<img class="av" src="../assets/face_{s_["svt_id"]}.png">'
+        + (f'<span class="asc">{_esc(s_["asc"])}</span>' if s_.get("asc") else "")
+        + '</div>'
         for i, s_ in enumerate(svts))
     asc_line = ""
-    if asc_notes:
-        asc_line = (f'<div class="ascnote" style="top:{top + h - 16}px">'
-                    '灵基限定：' + _esc("　".join(asc_notes[:8]))
-                    + ("…" if len(asc_notes) > 8 else "") + '</div>')
     return (f'<div class="panel" style="top:{top}px;height:{h}px"></div>'
             f'<div class="num" style="top:{top + 8}px"><b>{g["count"]}</b>'
             f'<span>户口 · {len(svts)}位</span></div>'

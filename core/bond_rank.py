@@ -104,32 +104,33 @@ def build(force: bool = False) -> list[dict]:
             stage_ts.setdefault(asc_label(a_i), set()).update(core_no_align | st)
         if not ts:
             continue
-        hit = []
-        need_asc: set[int] = set()
+        # 逐档灵基分别算「这一档能吃到哪几张礼装」，取吃得最多的一档作为该从者的户口
+        # （一个从者同一时间只能处于一种灵基，善与恶不能叠加）
         if stage_ts:
-            # 统计每档灵基「满足了这一组里的几张礼装」，取满足最多的那一档（并列取并集）
-            score: dict[int, int] = {}
-            for ce in parsed:
-                cond = str(ce.get("cond") or "")
-                if not cond_matches(cond, ts):
-                    continue
-                for lab, st in stage_ts.items():
+            per_stage: dict[int, list[dict]] = {}
+            for lab, st in sorted(stage_ts.items()):
+                got = []
+                for ce in parsed:
+                    cond = str(ce.get("cond") or "")
                     if cond_matches(cond, st):
-                        score[lab] = score.get(lab, 0) + 1
-                hit.append({"ce_no": str(ce["ce_no"]),
-                            "ce_id": str(ce.get("ce_id") or ""),
-                            "name": ce["name"], "cond": cond})
-            if score:
-                best = max(score.values())
-                need_asc = {lab for lab, v in score.items() if v == best}
-                if len(need_asc) >= 3:
-                    need_asc = set()          # 三档都一样，标了没意义
+                        got.append({"ce_no": str(ce["ce_no"]),
+                                    "ce_id": str(ce.get("ce_id") or ""),
+                                    "name": ce["name"], "cond": cond})
+                per_stage[lab] = got
+            best_lab = max(per_stage, key=lambda k: (len(per_stage[k]), -k))
+            hit = per_stage[best_lab]
+            best_set = {c["ce_no"] for c in hit}
+            same = [lab for lab, got in per_stage.items()
+                    if {c["ce_no"] for c in got} == best_set]
+            need_asc = set() if len(same) == len(per_stage) else {best_lab}
         else:
+            hit = []
             for ce in parsed:
                 if cond_matches(str(ce.get("cond") or ""), ts):
                     hit.append({"ce_no": str(ce["ce_no"]),
                                 "ce_id": str(ce.get("ce_id") or ""),
                                 "name": ce["name"], "cond": str(ce.get("cond") or "")})
+            need_asc = set()
         out.append({
             "svt_id": int(s["id"]), "name": s["name"], "cls": str(s["servant_class"] or "").lower(),
             "cls_cn": CLASS_CN.get(str(s["servant_class"] or "").lower(), ""),

@@ -604,12 +604,27 @@ def svt_trait_set(sid) -> set[str]:
     return out
 
 
+# 同一特性在不同数据源里的叫法（从者 MD 用「魔兽型从者」，礼装条件写「兽科从者」）
+TRAIT_ALIAS = {
+    "魔兽型从者": "兽科从者",
+}
+
+
+def normalize_traits(ts: set[str]) -> set[str]:
+    out = set(ts)
+    for a, b in TRAIT_ALIAS.items():
+        if a in out:
+            out.add(b)
+    return out
+
+
 def cond_matches(cond: str, traits: set[str]) -> bool:
     """礼装条件是否命中：按「或」拆成子句，每个子句内的〔…〕要全部命中。
 
     例：``（〔混沌〕且〔七骑士职阶〕）或特指从者「所罗门」``
     → 先看「混沌且七骑士」，不满足再看第二条（指名的所罗门，靠名单兜底）。
     """
+    traits = normalize_traits(traits)
     for clause in re.split(r"或", str(cond or "")):
         terms = re.findall(r"〔([^〕]+)〕", clause)
         if terms and all(t in traits for t in terms):
