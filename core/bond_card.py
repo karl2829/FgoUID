@@ -130,12 +130,14 @@ def pages_for(ce_no: str, show_all: bool = False,
 
         con = _conn()
         try:
-            ce2 = con.execute("SELECT cond FROM bond_bonus WHERE ce_no = ?",
-                              (str(ce_no),)).fetchone()
+            ce2 = con.execute(
+                "SELECT cond, COALESCE(verified, 0) AS verified FROM bond_bonus"
+                " WHERE ce_no = ?", (str(ce_no),)).fetchone()
         finally:
             con.close()
         cond2 = str(ce2["cond"] or "") if ce2 else ""
-        if cond2 and "〔" in cond2:
+        verified = int(ce2["verified"]) if ce2 else 0
+        if cond2 and "〔" in cond2 and not verified:
             keep = []
             for r in rows:
                 ts2 = svt_trait_set(r["svt_id"])
