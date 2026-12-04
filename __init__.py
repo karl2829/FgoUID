@@ -2937,7 +2937,15 @@ async def fgo_bond_level_list(bot: Bot, ev: Event):
         return await bot.send(
             "羁绊数据还没同步（这是新加的字段）。\n"
             "发一次 fgo刷新 就有了（增量同步，几秒到几十秒）。")
-    cls_key, show_all = bond_list.parse_args(ev.text or "")
+    arg = (ev.text or "").strip()
+    cls_key, show_all = bond_list.parse_args(arg)
+    if arg and not cls_key and not show_all:
+        return await bot.send(
+            f"没认出「{arg}」。\n"
+            "用法：fgo羁绊 [职阶] [全部]\n"
+            "· 职阶：剑 / 弓 / 枪 / 骑 / 术 / 杀 / 狂 / 盾 / 额外\n"
+            "· 全部：看所有有羁绊记录的从者（最多前 150 位）\n"
+            "例：fgo羁绊 术　／　fgo羁绊 狂 全部")
     model = bond_list.build(meta, cls_key, show_all)
     if not model.get("groups"):
         scope = f"{model.get('cls_cn')}职阶" if cls_key else ""
