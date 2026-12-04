@@ -92,3 +92,30 @@ def test_bond_rank_counts_costume_ce_from_list():
     morgan = rows.get(704000)
     assert morgan is not None
     assert "至诚的一针" in [c["name"] for c in morgan["ces"]]
+
+
+def test_multi_ascension_matches_all_stages_and_shows_combos():
+    """梣：灵基1 秩序·善、灵基2 中庸、灵基3 夏 —— 三档都要匹配，组合都列出来。"""
+    rows = {r["svt_id"]: r for r in bond_rank.build()}
+    ash = rows.get(505300)
+    assert ash is not None
+    names = {c["name"] for c in ash["ces"]}
+    assert {"检查报告", "献给幸福的新娘", "手稿之翼"} <= names
+    assert ash["count"] == 3                      # 并集
+    labels = {cb["stage_label"]: [c["name"] for c in cb["ces"]] for cb in ash["combos"]}
+    assert "灵基1" in labels and "灵基2·3" in labels
+    assert "检查报告" in labels["灵基1"]           # 只有灵基1（秩序·善）吃得到
+
+
+def test_multi_ascension_servant_appears_in_each_combo_group():
+    model = bond_rank.rank_grouped("caster")
+    hits = [s for g in model["groups"] for s in g["svts"] if s["svt_id"] == 505300]
+    assert len(hits) >= 2                          # 灵基1 与 灵基2·3 两组都出现
+    assert {h["asc"] for h in hits} == {"灵基1", "灵基2·3"}
+
+
+def test_jp_only_servants_included():
+    rows = {r["svt_id"]: r for r in bond_rank.build()}
+    hana = rows.get(505900)                        # 花咲翁：日服已实装、国服未上
+    assert hana is not None and hana["jp"] is True
+    assert bond_rank.rank_grouped()["jp_total"] >= 1

@@ -14,7 +14,9 @@ from . import render, store
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "bond_rank.html"
 FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+FACE_JP = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 CE_FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+FACE_JP = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 
 AV = 58            # 从者头像（比礼装小，能放下灵基角标）
 AV_GAP = 6
@@ -49,6 +51,7 @@ def _group_html(g: dict, top: int) -> tuple[str, int]:
         f'<div class="avw" style="left:{(i % per_row) * (AV + AV_GAP)}px;'
         f'top:{(i // per_row) * ROW_AV_H}px">'
         f'<img class="av" src="../assets/face_{s_["svt_id"]}.png">'
+        + ('<span class="jpb">日</span>' if s_.get("jp") else "")
         + (f'<span class="asc">{_esc(s_["asc"])}</span>' if s_.get("asc") else "")
         + '</div>'
         for i, s_ in enumerate(svts))
@@ -68,10 +71,12 @@ def build_html(model: dict) -> str:
         html, h = _group_html(g, y)
         parts.append(html)
         y += h + 8
-    sub = (f"{model['cls_cn']} · {model['total_svts']} 位从者 / {model['total_groups']} 种组合"
+    jp_n = int(model.get("jp_total") or 0)
+    jp_txt = f"，含日服 {jp_n} 位" if jp_n else ""
+    sub = (f"{model['cls_cn']} · {model['total_svts']} 位从者 / {model['total_groups']} 种组合{jp_txt}"
            if model.get("cls_cn") else
            f"户口最多的前 {len(model.get('groups') or [])} 组"
-           f"（共 {model['total_groups']} 种组合 / {model['total_svts']} 位从者）")
+           f"（共 {model['total_groups']} 种组合 / {model['total_svts']} 位从者{jp_txt}）")
     repl = {"BODY": "".join(parts), "HEIGHT": str(max(y, 40)),
             "SUB": _esc(sub),
             "TITLE": "羁绊户口",
@@ -88,7 +93,8 @@ def face_map(model: dict) -> dict[str, str]:
             cid = c.get("ce_id") or c["ce_no"]
             out[f"ceface_{cid}.png"] = CE_FACE.format(cid)
         for s in g.get("svts") or []:
-            out[f"face_{s['svt_id']}.png"] = FACE.format(s["svt_id"])
+            url = FACE_JP if s.get("jp") else FACE
+            out[f"face_{s['svt_id']}.png"] = url.format(s["svt_id"])
     return out
 
 
