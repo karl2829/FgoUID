@@ -191,6 +191,17 @@ def model_for(ce_no: str, page: int = 0, show_all: bool = False,
             "show_all": show_all, "only_cls": only_cls, "total": len(pages)}
 
 
+def _srv_tag(ce) -> str:
+    """日服前瞻礼装加角标（国服已实装的不加）。"""
+    try:
+        server = ce["server"]
+    except (KeyError, IndexError, TypeError):
+        return ""
+    if str(server or "").startswith("日"):
+        return '<span class="sv">日服前瞻</span>'
+    return ""
+
+
 def _asc_tag(row) -> str:
     """灵基标注（只有「部分灵基达标」时才显示）。"""
     try:
@@ -295,7 +306,8 @@ def _ce_row(ce: dict, rows: list) -> str:
     return (f'<div class="cerow">{art}'
             f'<div class="right"><div class="hd">'
             f'<span class="cn">{esc(ce["ce_name"])}</span>'
-            f'<span class="cd">{esc(ce["cond"] or "")}</span>'
+            + _srv_tag(ce)
+            + f'<span class="cd">{esc(ce["cond"] or "")}</span>'
             f'<span class="mx">{esc(ce["base"] or "")} → {esc(ce["mx"] or "")}</span>'
             f'<span class="n">{cnt_label}</span></div>'
             f'<div class="grid">{cells}</div></div></div>')
