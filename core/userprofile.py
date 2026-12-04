@@ -25,13 +25,29 @@ def path_for(uid: int | str) -> Path:
 
 
 def save(uid: int | str, model: dict, raw_meta: dict | None = None) -> Path:
+    raw_meta = raw_meta if raw_meta is not None else {}
+    # 跨年后把上一年的年度模型留一份：次年 1 月 15 日前「fgo年终总结」要回顾上一年，
+    # 而汇总档只会保留当前年度的模型。只留最近一年，体积 ≈ 翻倍（还是几十 KB）。
+    try:
+        ny = int((model or {}).get("year") or 0)
+        old_model = load(uid) or {}
+        oy = int(old_model.get("year") or 0)
+        if ny and oy and oy < ny:
+            old_model.pop("_saved_at", None)
+            raw_meta["prev_model"] = old_model
+        elif "prev_model" not in raw_meta:
+            prev = (load_meta(uid) or {}).get("prev_model")
+            if isinstance(prev, dict) and int(prev.get("year") or 0) >= ny - 1:
+                raw_meta["prev_model"] = prev
+    except Exception:
+        pass
     _dir().mkdir(parents=True, exist_ok=True)
     doc = {
         "version": 1,
         "uid": str(uid),
         "saved_at": int(time.time()),
         "model": model,
-        "meta": raw_meta or {},
+        "meta": raw_meta,
     }
     blob = json.dumps(doc, ensure_ascii=False).encode("utf-8")
     path = path_for(uid)
