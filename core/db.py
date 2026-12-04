@@ -568,7 +568,7 @@ def svt_trait_set(sid) -> set[str]:
         con = _conn()
         try:
             r = con.execute(
-                "SELECT traits, alignment, gender, servant_class FROM servants"
+                "SELECT traits, alignment, gender, servant_class, camp FROM servants"
                 " WHERE id = ? AND region = 'CN'", (str(sid),)).fetchone()
             try:
                 asc_traits = [str(x[0] or "") for x in con.execute(
@@ -593,6 +593,10 @@ def svt_trait_set(sid) -> set[str]:
         out.add(g)
         if g == "女性":
             out.add("女性")
+    camp = str(r["camp"] or "").strip()
+    if camp:
+        out.add(camp)
+        out.add(f"{camp}属性")          # 条件里写的是「星属性」这种
     cls_cn = _CLASS_CN_MAP.get(str(r["servant_class"] or "").lower())
     if cls_cn:
         out.add(cls_cn)
@@ -618,16 +622,41 @@ def normalize_traits(ts: set[str]) -> set[str]:
     return out
 
 
-def cond_matches(cond: str, traits: set[str]) -> bool:
+SEVEN_CLASS_CN = {"剑士", "弓兵", "枪兵", "骑兵", "魔术师", "暗杀者", "狂战士"}
+
+# 「〔七骑士职阶〕」这种集合词：命中任意一个常规七骑就算
+CLASS_GROUP_TERMS = {
+    "七骑士职阶": SEVEN_CLASS_CN,
+    "七骑士": SEVEN_CLASS_CN,
+    "常规七骑士": SEVEN_CLASS_CN,
+}
+
+
+def cond_matches(cond: str, traits: set[str], name: str = "") -> bool:
     """礼装条件是否命中：按「或」拆成子句，每个子句内的〔…〕要全部命中。
 
     例：``（〔混沌〕且〔七骑士职阶〕）或特指从者「所罗门」``
-    → 先看「混沌且七骑士」，不满足再看第二条（指名的所罗门，靠名单兜底）。
+    → 先看「混沌且七骑士」，不满足再看第二条（指名的从者，用 ``name`` 比）。
     """
     traits = normalize_traits(traits)
-    for clause in re.split(r"或", str(cond or "")):
+    text = str(cond or "")
+    for clause in re.split(r"或", text):
         terms = re.findall(r"〔([^〕]+)〕", clause)
-        if terms and all(t in traits for t in terms):
+        if terms:
+            ok = True
+            for t in terms:
+                group = CLASS_GROUP_TERMS.get(t.strip())
+                if group is not None:
+                    if not (traits & group):
+                        ok = False
+                        break
+                elif t not in traits:
+                    ok = False
+                    break
+            if ok:
+                return True
+        m = re.search(r"特指从者[「『]([^」』]+)[」』]", clause)
+        if m and name and str(m.group(1)) in str(name):
             return True
     return False
 
@@ -667,7 +696,11 @@ def svt_asc_traits(sid) -> dict[int, set[str]]:
 
 
 def bond_bonus_ids_for_svt(sid) -> set[str]:
-    """按条件文本反查：这个从者能吃哪些羁绊加成礼装（编号集合）。"""
+    """这个从者能吃哪些羁绊加成礼装（编号集合）。
+
+    以 wiki 名单（bond_bonus_svt）为准，条件文本作兜底：
+    兽科/灵衣这类条件光靠 traits 判不出来，名单里是人工核对过的。
+    """
     traits = svt_trait_set(sid)
     if not traits:
         return set()
@@ -675,14 +708,19 @@ def bond_bonus_ids_for_svt(sid) -> set[str]:
     try:
         con = _conn()
         try:
-            rows = con.execute(
-                "SELECT ce_no, cond FROM bond_bonus").fetchall()
+            rows = con.execute("SELECT ce_no, cond FROM bond_bonus").fetchall()
+            listed = {str(r[0]) for r in con.execute(
+                "SELECT ce_no FROM bond_bonus_svt WHERE svt_id = ?", (str(sid),))}
+            row = con.execute(
+                "SELECT name FROM servants WHERE id = ? AND region='CN'",
+                (str(sid),)).fetchone()
         finally:
             con.close()
     except sqlite3.Error:
         return set()
+    name = str(row[0] or "") if row else ""
     for r in rows:
-        if cond_matches(str(r["cond"] or ""), traits):
+        if str(r["ce_no"]) in listed or cond_matches(str(r["cond"] or ""), traits, name):
             out.add(str(r["ce_no"]))
     return out
 
@@ -702,7 +740,7 @@ def bond_bonus_extra_servants(ce_no: str) -> list[dict]:
             if not re.search(r"〔[^〕]+〕", str(ce["cond"] or "")):
                 return []
             rows = con.execute(
-                "SELECT id, name, servant_class, rarity, traits, alignment, gender"
+                "SELECT id, name, servant_class, rarity, traits, alignment, gender, camp"
                 " FROM servants WHERE region='CN'"
                 "   AND gacha NOT IN ('enemyCollectionDetail', '不可获得')").fetchall()
             asc = {}
@@ -727,6 +765,10 @@ def bond_bonus_extra_servants(ce_no: str) -> list[dict]:
         g = str(r["gender"] or "").strip()
         if g:
             ts.add(g)
+        camp = str(r["camp"] or "").strip()
+        if camp:
+            ts.add(camp)
+            ts.add(f"{camp}属性")
         cls_cn = _CLASS_CN_MAP.get(str(r["servant_class"] or "").lower())
         if cls_cn:
             ts.add(cls_cn)
@@ -734,7 +776,7 @@ def bond_bonus_extra_servants(ce_no: str) -> list[dict]:
             for part in blob.split("、"):
                 if part.strip():
                     ts.add(part.strip())
-        if cond_matches(str(ce["cond"] or ""), ts):
+        if cond_matches(str(ce["cond"] or ""), ts, str(r["name"] or "")):
             out.append({"svt_id": str(r["id"]), "name": r["name"],
                         "cls": cls_cn or "", "rarity": int(r["rarity"] or 0),
                         "jp": 0, "count": 0})

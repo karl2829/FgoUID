@@ -141,7 +141,7 @@ def pages_for(ce_no: str, show_all: bool = False,
             keep = []
             for r in rows:
                 ts2 = svt_trait_set(r["svt_id"])
-                if not ts2 or _cm2(cond2, ts2):
+                if not ts2 or _cm2(cond2, ts2, str(r.get("name") or "")):
                     keep.append(r)
             rows = keep
     except Exception:
