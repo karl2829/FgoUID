@@ -74,9 +74,9 @@ def _note(model: dict) -> str:
     parts = ["羁绊 10 = 解锁羁绊礼装，11~15 为羁绊上限突破"]
     if model.get("capped"):
         parts.append(f"只展示前 {model['limit']} 位，可按职阶缩小范围")
-    parts.append("按职阶：fgo羁绊 术 / 狂 / 额外")
+    parts.append("按职阶：fgo我的羁绊 术 / 狂 / 额外")
     if not model.get("show_all"):
-        parts.append("看全部羁绊：fgo羁绊 全部")
+        parts.append("看全部羁绊：fgo我的羁绊 全部")
     return "　·　".join(parts)
 
 
