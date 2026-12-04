@@ -22,6 +22,15 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+CLS_CN = {
+    "saber": "剑士", "archer": "弓兵", "lancer": "枪兵", "rider": "骑兵",
+    "caster": "魔术师", "assassin": "暗杀者", "berserker": "狂战士",
+    "shielder": "盾兵", "ruler": "裁定者", "avenger": "复仇者",
+    "alterego": "他人格", "mooncancer": "月之癌", "foreigner": "降临者",
+    "pretender": "伪装者", "beast": "兽", "beastii": "兽", "beastiiir": "兽",
+    "beastiiil": "兽", "beastiv": "兽", "beasth": "兽", "unknown": "未定",
+}
+
 PKG = Path(__file__).resolve().parent.parent
 DB = PKG / "data" / "fgo.db"
 UA = "Mozilla/5.0 (compatible; FGOUID/1.0)"
@@ -124,7 +133,8 @@ def main() -> int:
             con.execute(
                 "INSERT INTO bond_bonus_svt (ce_no, svt_id, name, cls, rarity, jp)"
                 " VALUES (?,?,?,?,?,?)",
-                (ce_no, str(sid), s["name"], s["servant_class"], s["rarity"],
+                (ce_no, str(sid), s["name"],
+                 CLS_CN.get(str(s["servant_class"]).lower(), s["servant_class"]), s["rarity"],
                  0 if s["region"] == "CN" else 1))
         con.execute("UPDATE bond_bonus SET verified = 1 WHERE ce_no = ?", (ce_no,))
     if not args.dry:
