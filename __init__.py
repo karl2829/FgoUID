@@ -3007,3 +3007,72 @@ async def fgo_bond_redirect(bot: Bot, ev: Event):
         "· fgo我的羁绊 [职阶] [全部] —— 你的从者羁绊等级（默认 10+）\n"
         "· fgo羁绊户口 [职阶] —— 能吃几张羁绊加成礼装（户口）\n"
         "· fgo羁绊加成 <礼装> —— 羁绊加成礼装 ↔ 达标从者")
+
+# 「fgo 阵容 1001 6」这种前缀和指令之间多打一个空格的写法，GsCore 的指令匹配不认
+# （它要求 fgo阵容 连着写），会落到通用检索然后静默。这里兜一层：按第一个词分发回
+# 各自的处理函数，空格式写法也能用。
+_SPACE_CMD = {
+    "测试": "fgo_ping", "帮助": "fgo_help",
+    "从者": "fgo_servant", "礼装": "fgo_ce", "御主衣服": "fgo_mystic",
+    "活动": "fgo_event", "卡池": "fgo_gacha",
+    "阵容": "fgo_teams", "配队": "fgo_teams", "队伍": "fgo_teams",
+    "冠位下一页": "fgo_teams_next",
+    "今日老公": "fgo_husband", "老公": "fgo_husband",
+    "今日老婆": "fgo_waifu", "老婆": "fgo_waifu",
+    "设置": "fgo_settings", "设置抽卡记录": "fgo_set_hist",
+    "图鉴": "fgo_collection", "从者图鉴": "fgo_collection",
+    "羁绊户口": "fgo_bond_rank_cmd", "户口": "fgo_bond_rank_cmd",
+    "羁绊加成": "fgo_bond_bonus", "羁绊加成礼装": "fgo_bond_bonus",
+    "羁绊礼装": "fgo_bond_ce", "羁绊礼装从者": "fgo_bond_ce",
+    "问题": "fgo_feedback", "反馈": "fgo_feedback", "bug": "fgo_feedback",
+    "问题列表": "fgo_feedback_list", "反馈列表": "fgo_feedback_list",
+    "下载资源": "fgo_prewarm",
+    "别名": "fgo_alias",
+    "刷新": "fgo_refresh", "增量": "fgo_refresh",
+    "登录": "fgo_login", "登陆": "fgo_login", "绑定": "fgo_login", "授权": "fgo_login",
+    "确认": "fgo_login_confirm", "继续": "fgo_login_confirm",
+    "登出": "fgo_logout", "解绑": "fgo_logout",
+    "导入": "fgo_import", "导入数据": "fgo_import",
+    "日常": "fgo_daily", "状态": "fgo_daily", "待办": "fgo_daily",
+    "周常": "fgo_daily", "月常": "fgo_daily",
+    "硬币": "fgo_coins", "币": "fgo_coins", "金币": "fgo_coins",
+    "档案": "fgo_profile", "我的": "fgo_profile", "御主档案": "fgo_profile",
+    "抽卡记录": "fgo_summon_record", "召唤记录": "fgo_summon_record",
+    "记录抽卡": "fgo_summon_record",
+    "诊断": "fgo_diag", "自检": "fgo_diag",
+    "抽卡时间轴": "fgo_timeline", "时间轴": "fgo_timeline", "抽卡曲线": "fgo_timeline",
+    "全部抽卡记录": "fgo_summon_record_all", "全部召唤记录": "fgo_summon_record_all",
+    "年终总结": "fgo_year_summary", "年度总结": "fgo_year_summary",
+    "日历": "fgo_calendar", "活动日历": "fgo_calendar",
+    "公告测试": "fgo_notice_test", "推送测试": "fgo_notice_test",
+    "我的羁绊": "fgo_bond_level_list", "羁绊一览": "fgo_bond_level_list",
+    "羁绊查询": "fgo_bond_level_list",
+    "羁绊": "fgo_bond_redirect",
+    "拉黑": "fgo_block", "屏蔽": "fgo_block",
+    "解黑": "fgo_unblock", "解除屏蔽": "fgo_unblock",
+    "黑名单": "fgo_block_list", "拉黑列表": "fgo_block_list",
+}
+_SPACE_TOKENS = sorted(_SPACE_CMD, key=len, reverse=True)
+
+
+@sv.on_command(" ", block=False)
+async def fgo_space_dispatch(bot: Bot, ev: Event):
+    """兼容「fgo 指令 ...」（前缀后多一个空格）。
+
+    只匹配「fgo 」开头的消息；长词优先，避免「我的羁绊」被「我的」抢走。
+    """
+    text = (ev.text or "").strip()
+    if not text:
+        return
+    for token in _SPACE_TOKENS:
+        if text != token and not text.startswith(token + " "):
+            continue
+        fn = globals().get(_SPACE_CMD[token])
+        if fn is None:
+            return
+        ev.text = text[len(token):]
+        try:
+            ev.command = token
+        except Exception:
+            pass
+        return await fn(bot, ev)
