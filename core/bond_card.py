@@ -124,6 +124,27 @@ def pages_for(ce_no: str, show_all: bool = False,
     except Exception:
         pass
 
+    # 用条件文本校验一遍 wiki 名单（wiki 名单会混入不满足条件的从者）
+    try:
+        from .db import cond_matches as _cm2, svt_trait_set
+
+        con = _conn()
+        try:
+            ce2 = con.execute("SELECT cond FROM bond_bonus WHERE ce_no = ?",
+                              (str(ce_no),)).fetchone()
+        finally:
+            con.close()
+        cond2 = str(ce2["cond"] or "") if ce2 else ""
+        if cond2 and "〔" in cond2:
+            keep = []
+            for r in rows:
+                ts2 = svt_trait_set(r["svt_id"])
+                if not ts2 or _cm2(cond2, ts2):
+                    keep.append(r)
+            rows = keep
+    except Exception:
+        pass
+
     want = _cls_set(only_cls)
     if want:
         rows = [r for r in rows if r["cls"] in want]
