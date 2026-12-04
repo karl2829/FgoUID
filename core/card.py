@@ -261,8 +261,32 @@ def apply_set(model: dict, set_no: int = 1) -> tuple[dict, int, int]:
 
 
 def fgo_name_hint(model: dict) -> str:
+    """「查第 N 套」提示里用的指令名。
+
+    同名从者（伊丽莎白 5 位、卫宫 3 位）直接写名字会被要求再选职阶，
+    所以先查一下库里同名数量，多于一个就带上「职阶 + 星级」。
+    """
     nm = str(model.get("name") or model.get("name_jp") or "")
-    return f"fgo{nm}" if nm else "fgo从者 名称"
+    if not nm:
+        return "fgo从者 名称"
+    try:
+        from .db import CLASS_CN, _conn
+
+        con = _conn()
+        try:
+            # 检索是「完全一致或前缀匹配」，所以这里也按前缀数，别只数完全同名
+            n = con.execute(
+                "SELECT COUNT(*) FROM servants WHERE region='CN'"
+                " AND (name = ? OR name LIKE ?)", (nm, nm + "%")).fetchone()[0]
+        finally:
+            con.close()
+        cls = CLASS_CN.get(str(model.get("class") or "").lower(), "")
+        rar = int(model.get("rarity") or 0)
+        if n > 1 and cls and rar:
+            return f"fgo从者 {cls} {rar}星 {nm}"
+    except Exception:
+        pass
+    return f"fgo{nm}"
 
 
 async def render_cards(servant_id: str, lang: str = "zh", quality: str = "hd",

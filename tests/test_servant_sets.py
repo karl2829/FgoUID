@@ -97,3 +97,11 @@ def test_set_no_clamped_and_wraps_hint():
     m = _model("306200")
     v, idx, total = apply_set(m, 9)
     assert idx == total == 2 and v["_set_hint"].endswith("1")
+
+
+def test_ambiguous_name_hint_includes_class_and_rarity():
+    """同名从者（伊丽莎白 5 位 / 卫宫 3 位）的「查第 N 套」提示要能直接用。"""
+    v, _i, _t = apply_set(_model("306200"), 1)
+    assert "fgo从者 枪 5星 伊丽莎白·巴托里 2" in v["_set_hint"]
+    v2, _j, _k = apply_set(_model("200100"), 1)
+    assert "fgo从者 弓 4星 卫宫 2" in v2["_set_hint"]
