@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""从者羁绊一览：从汇总档 ``meta["bonds"]``（每次同步时从登录快照存下的羁绊等级）
+"""我的羁绊：从汇总档 ``meta["bonds"]``（每次同步时从登录快照存下的羁绊等级）
 出一张排行卡。
 
 规则：
@@ -137,7 +137,7 @@ def text(model: dict) -> str:
         return "还没有羁绊数据，先发一次 fgo刷新。"
     if not model["groups"]:
         return ("还没有羁绊 10 及以上的从者。\n"
-                "发 fgo羁绊 全部 看所有有羁绊记录的从者。")
+                "发 fgo我的羁绊 全部 看所有有羁绊记录的从者。")
     lines = [f"从者羁绊（{'全部' if model['show_all'] else '羁绊 10+'}）"
              f"{model['cls_cn'] + '　' if model['cls_cn'] else ''}"
              f"{model['shown']}/{model['total']} 位"]

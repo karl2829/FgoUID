@@ -49,14 +49,14 @@ def test_wiki_and_teams_are_two_per_row():
 
 
 def test_account_layout_rows_of_three():
-    """个人数据：3 个一行，共 11 条（最后一行是登出 + 周常）。"""
+    """个人数据：3 个一行，共 12 条。"""
     sec = {s["title"]: s for s in help_card.help_model()["sections"]}["个人数据"]
     assert sec["cols"] == 3
     keys = [i["k"] for i in sec["items"]]
     assert keys[:3] == ["fgo导入", "fgo抽卡记录", "fgo抽卡时间轴"]
-    assert keys[3:6] == ["fgo档案", "fgo图鉴", "fgo羁绊 [职阶] [全部]"]
-    assert keys[6:9] == ["fgo硬币", "fgo登录", "fgo刷新"]
-    assert keys[9:] == ["fgo登出", "fgo周常"]
+    assert keys[3:6] == ["fgo档案", "fgo图鉴", "fgo我的羁绊 [职阶] [全部]"]
+    assert keys[6:9] == ["fgo羁绊户口 [职阶]", "fgo硬币", "fgo登录"]
+    assert keys[9:] == ["fgo刷新", "fgo登出", "fgo周常"]
 
 
 def test_fun_has_yearend():

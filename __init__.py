@@ -1083,9 +1083,9 @@ async def _bond_rank_impl(bot: Bot, ev: Event, arg: str = ""):
     cls_key = bond_rank.parse_class(cls_arg) if cls_arg else ""
     if cls_arg and not cls_key:
         return await bot.send(
-            "职阶认不出来，可以写：fgo从者羁绊户口 术阶\n"
+            "职阶认不出来，可以写：fgo羁绊户口 术阶\n"
             "支持的写法：剑/弓/枪/骑/术/杀/狂/额外，或 saber/caster 这种英文\n"
-            "也可以给数字：fgo从者羁绊户口 15（显示前 15 组）")
+            "也可以给数字：fgo羁绊户口 15（显示前 15 组）")
 
     model = bond_rank.rank_grouped(cls_key, top=0 if cls_key else top_n)
     if not model["groups"]:
@@ -1096,13 +1096,21 @@ async def _bond_rank_impl(bot: Bot, ev: Event, arg: str = ""):
         if png:
             return await bot.send(MessageSegment.image(png))
 
-    lines = [f"【从者羁绊户口】{model['cls_cn'] or '户口最多'}"
+    lines = [f"【羁绊户口】{model['cls_cn'] or '户口最多'}"
              f"　{model['total_groups']} 种组合 / {model['total_svts']} 位"]
     for g in model["groups"]:
         ces = "、".join(c["name"] for c in g["ces"][:5])
         who = "、".join(s["name"] for s in g["svts"][:8])
         lines.append(f"{g['count']} 户口　{ces}\n　　{len(g['svts'])} 位：{who}")
     await bot.send("\n".join(lines))
+
+
+@sv.on_command(("羁绊户口", "户口"), block=True)
+async def fgo_bond_rank_cmd(bot: Bot, ev: Event):
+    """羁绊户口：按「能吃几张羁绊加成礼装」分组（新名字；旧的 fgo从者羁绊户口 仍走 从者 路由）。"""
+    if _rate_limited(bot, ev):
+        return
+    await _bond_rank_impl(bot, ev, (ev.text or "").strip())
 
 
 @sv.on_command(("羁绊加成", "羁绊加成礼装"), block=True)
@@ -1356,6 +1364,7 @@ KNOWN_SUBCOMMANDS = (
     "确认", "继续", "登录确认", "登出", "解绑", "刷新", "增量", "登陆", "登陆确认",
     "从者", "礼装", "活动", "卡池", "御主衣服", "测试", "帮助", "今日老婆", "老婆",
     "每日一抽", "一抽", "抽卡", "图鉴", "下载资源", "设置", "别名", "羁绊",
+    "我的羁绊", "羁绊户口",
 )
 
 
@@ -1848,7 +1857,7 @@ def _extra_meta(rep: dict, pools: int = 0) -> dict:
         meta["usv_raw"] = usv
     except Exception:
         pass
-    # 从者羁绊等级（用户SvtCollection.friendshipRank）：「fgo羁绊」用。
+    # 从者羁绊等级（用户SvtCollection.friendshipRank）：「fgo我的羁绊」用。
     # 只存 >0 的，0 就是没养过；一次同步一份，几十 KB。
     try:
         bonds = {}
@@ -2916,12 +2925,11 @@ async def fgo_set_notice(bot: Bot, ev: Event):
         return await bot.send("已关闭维护公告推送 ✅")
     return await bot.send("用法：fgo设置 公告 开/关")
 
-@sv.on_command(("羁绊", "羁绊一览", "羁绊查询"), block=True)
+@sv.on_command(("我的羁绊", "羁绊一览", "羁绊查询"), block=True)
 async def fgo_bond_level_list(bot: Bot, ev: Event):
-    """从者羁绊一览：默认羁绊 10 及以上，按职级筛选，全部只看前 150。
+    """我的羁绊：默认羁绊 10 及以上，按职阶筛选，全部只看前 150。
 
-    注意：必须注册在所有「羁绊*」指令之后——GsCore 的 on_command 是前缀匹配，
-    「fgo羁绊加成 术」也会命中「羁绊」，靠注册顺序让更具体的指令先消费。
+    名字用「我的羁绊」是为了不和「羁绊加成 / 羁绊礼装 / 羁绊户口」前缀撞车。
     """
     if _rate_limited(bot, ev):
         return
@@ -2942,20 +2950,20 @@ async def fgo_bond_level_list(bot: Bot, ev: Event):
     if arg and not cls_key and not show_all:
         return await bot.send(
             f"没认出「{arg}」。\n"
-            "用法：fgo羁绊 [职阶] [全部]\n"
+            "用法：fgo我的羁绊 [职阶] [全部]\n"
             "· 职阶：剑 / 弓 / 枪 / 骑 / 术 / 杀 / 狂 / 盾 / 额外\n"
             "· 全部：看所有有羁绊记录的从者（最多前 150 位）\n"
-            "例：fgo羁绊 术　／　fgo羁绊 狂 全部")
+            "例：fgo我的羁绊 术　／　fgo我的羁绊 狂 全部")
     model = bond_list.build(meta, cls_key, show_all)
     if not model.get("groups"):
         scope = f"{model.get('cls_cn')}职阶" if cls_key else ""
         if cls_key:
             return await bot.send(
                 f"{scope}还没有羁绊 10 及以上的从者。\n"
-                f"发 fgo羁绊 {model['cls_cn']} 全部 看该职阶全部。")
+                f"发 fgo我的羁绊 {model['cls_cn']} 全部 看该职阶全部。")
         return await bot.send(
             "还没有羁绊 10 及以上的从者。\n"
-            "发 fgo羁绊 全部 看所有有羁绊记录的从者。")
+            "发 fgo我的羁绊 全部 看所有有羁绊记录的从者。")
     if image_on(ev):
         try:
             from .core.bond_list_card import get_bond_list_png
@@ -2970,3 +2978,19 @@ async def fgo_bond_level_list(bot: Bot, ev: Event):
         except Exception as e:
             logger.warning(f"[FGOUID] 从者羁绊卡渲染失败，降级文字：{e}")
     await bot.send(bond_list.text(model))
+
+
+@sv.on_command("羁绊", block=True)
+async def fgo_bond_redirect(bot: Bot, ev: Event):
+    """旧名字兜底：fgo羁绊 已拆成「我的羁绊 / 羁绊户口」，给个指路。
+
+    必须放在所有「羁绊*」指令之后——on_command 是前缀匹配，
+    fgo羁绊加成 / fgo羁绊礼装 / fgo羁绊户口 要先被各自的指令消费。
+    """
+    if _rate_limited(bot, ev):
+        return
+    await bot.send(
+        "「fgo羁绊」已经拆开了：\n"
+        "· fgo我的羁绊 [职阶] [全部] —— 你的从者羁绊等级（默认 10+）\n"
+        "· fgo羁绊户口 [职阶] —— 能吃几张羁绊加成礼装（户口）\n"
+        "· fgo羁绊加成 <礼装> —— 羁绊加成礼装 ↔ 达标从者")
