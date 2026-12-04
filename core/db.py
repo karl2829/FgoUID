@@ -703,7 +703,8 @@ def bond_bonus_extra_servants(ce_no: str) -> list[dict]:
                 return []
             rows = con.execute(
                 "SELECT id, name, servant_class, rarity, traits, alignment, gender"
-                " FROM servants WHERE region='CN' AND rarity >= 4").fetchall()
+                " FROM servants WHERE region='CN'"
+                "   AND gacha NOT IN ('enemyCollectionDetail', '不可获得')").fetchall()
             asc = {}
             try:
                 for a in con.execute("SELECT svt_id, traits FROM svt_ascension"):
