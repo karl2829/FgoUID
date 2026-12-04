@@ -158,13 +158,13 @@ except Exception as e:  # 老版本 core 没有 register_help 时静默跳过
     logger.debug(f"[FGOUID] register_help 跳过：{e}")
 
 
-async def send_servant_card(bot: Bot, ev: Event, row) -> None:
-    """发从者卡（多模组多张）；出图关闭或渲染失败时回落文字。"""
+async def send_servant_card(bot: Bot, ev: Event, row, set_no: int = 1) -> None:
+    """发从者卡；多套技能/宝具时只出指定套，出图关闭或失败回落文字。"""
     if not image_on(ev):
         return await bot.send(format_servant(row))
     try:
         pngs = await render_cards(row["id"], lang=lang_of(ev), quality=quality_of(ev),
-                                  skill=skill_of(ev))
+                                  skill=skill_of(ev), set_no=set_no)
     except Exception as e:
         logger.warning(f"[FGOUID] 从者卡渲染失败，降级文字：{e}")
         pngs = []
@@ -336,6 +336,12 @@ async def fgo_servant(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
     name = (ev.text or "").strip()
+    # 末尾数字 = 第几套技能/宝具：fgo从者 所长 2
+    set_no = 1
+    m_set = re.search(r"\s(\d{1,2})$", name)
+    if m_set:
+        set_no = max(1, min(int(m_set.group(1)), 9))
+        name = name[:m_set.start()].strip()
     # fgo从者币 / fgo从者币 <名字> 转给硬币查询
     if name.startswith("币"):
         return await _coins_impl(bot, ev, name[1:].strip())
@@ -350,7 +356,7 @@ async def fgo_servant(bot: Bot, ev: Event):
     if len(rows) > 1:
         shown = parse_servant_query(name)[0] or name
         return await bot.send(candidate_text(rows, shown))
-    await send_servant_card(bot, ev, rows[0])
+    await send_servant_card(bot, ev, rows[0], set_no=set_no)
 
 
 @sv.on_command("礼装", block=True)
