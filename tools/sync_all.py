@@ -53,6 +53,8 @@ STEPS = [
      ("aliases", "SELECT COUNT(*) FROM aliases")),
     ("sync_ascension.py", "按灵基的阵营/副属性/特性（Atlas，仅变的从者有行）",
      ("svt_ascension", "SELECT COUNT(*) FROM svt_ascension")),
+    ("verify_bond_bonus.py", "羁绊加成礼装的国服/日服状态与译名（Atlas CN）",
+     ("bond_bonus", "SELECT COUNT(*) FROM bond_bonus WHERE server = '国服'")),
 ]
 
 

@@ -85,7 +85,16 @@ python tools/make_pool_short.py      # 新卡池补短名（只补缺失，不�
 改完这两张 JSON 不需要重启（下次查询自动读），但要确认缓存没把旧结果顶上：
 `fgo阵容` 的当前活动有 30 分钟缓存，急着看就重启或等半小时。
 
-### 2.4 概念礼装
+### 2.4 羁绊加成礼装的国服进度
+
+```bash
+python tools/verify_bond_bonus.py        # 查 Atlas CN 是否实装，顺手修正译名
+```
+
+fgo-wiki 的国服进度会滞后（2026-12 时「迦勒底之人」「异星之神」已实装但 wiki 仍标日服），
+以 Atlas 为准：`nice/CN/equip/{id}` 有数据 = 国服已实装；404 = 日服前瞻，卡片上标「日服」。
+
+### 2.5 概念礼装
 
 ```bash
 bash tools/update_ce.sh --check

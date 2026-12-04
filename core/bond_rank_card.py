@@ -40,8 +40,9 @@ def _group_html(g: dict, top: int) -> tuple[str, int]:
     chips = "".join(
         f'<div class="chip" style="left:{i * CE_W}px">'
         f'<img src="../assets/ceface_{c.get("ce_id") or c["ce_no"]}.png">'
-        f'<div class="cn">{_esc(c["name"])}'
-        + (' <i class="jp">日服</i>' if str(c.get("server") or "").startswith("日") else "")
+        + ('<span class="jpb">日</span>'
+           if str(c.get("server") or "").startswith("日") else "")
+        + f'<div class="cn">{_esc(c["name"])}'
         + f'<span>{_esc(c["cond"])}</span></div></div>'
         for i, c in enumerate(ces[:5]))
     avs = "".join(
