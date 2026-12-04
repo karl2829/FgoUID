@@ -107,6 +107,15 @@ def build(model: dict) -> dict:
         return {}
 
     pool_rows = _pool_rows(model)
+    if not pool_rows:
+        # 老的汇总档没有 year_pool_draws：退化成记录卡里的 year_pools（只有出过五星的池）
+        pool_rows = [{"name": p.get("name") or "", "kind": p.get("kind") or "限定",
+                      "draws": int(p.get("draws") or 0),
+                      "five": sum(int(c.get("count") or 1) for c in (p.get("cards") or [])),
+                      "rate": 0.0} for p in (model.get("year_pools") or [])
+                     if int(p.get("draws") or 0) > 0]
+        for p in pool_rows:
+            p["rate"] = p["five"] / p["draws"] * 100
     draws = sum(r["draws"] for r in rows)
     bag_draws = sum(p["draws"] for p in pool_rows if p["kind"] == "福袋")
     st = model.get("year_stat") or {}
@@ -122,8 +131,10 @@ def build(model: dict) -> dict:
     tier, tier_desc, tier_color = _rating(rate)
 
     # 最欧 / 最非：不比较福袋（出率机制不同），≥ MIN_POOL_DRAWS 抽才参与
+    # 常驻 / 剧情池的五星不计入年度记录（口径同记录卡），抽数也是全历史累计，
+    # 放进来会把「最非」算歪；福袋出率机制不同，也不比
     pool_cmp = [p for p in pool_rows
-                if p["kind"] != "福袋" and p["draws"] >= MIN_POOL_DRAWS]
+                if p["kind"] not in ("福袋", "常驻") and p["draws"] >= MIN_POOL_DRAWS]
     best = max(pool_cmp, key=lambda p: (p["rate"], p["five"])) if pool_cmp else None
     worst = min(pool_cmp, key=lambda p: (p["rate"], -p["draws"])) if pool_cmp else None
     if best is not None and worst is not None and best is worst:
@@ -182,7 +193,8 @@ def build(model: dict) -> dict:
         "wall": wall,
         "year_mine": int(model.get("year_mine") or 0),
         "year_all": int(model.get("year_all") or 0),
-        "wall_total": len(gy),
+        "wall_total": five_total,
+        "wall_shown": len(wall),
     }
 
 

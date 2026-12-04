@@ -84,6 +84,15 @@ def test_small_pool_excluded_from_best_worst():
     assert "单抽池" not in names
 
 
+def test_normal_pool_excluded_from_best_worst():
+    model = _model()
+    model["year_pool_draws"].append(
+        {"gid": 9, "name": "剧情召唤", "kind": "常驻", "draws": 900, "ts": 0})
+    m = summary.build(model)
+    names = {p["name"] for p in (m["best_pool"], m["worst_pool"]) if p}
+    assert "剧情召唤" not in names
+
+
 def test_wall_sorted_by_count():
     m = summary.build(_model())
     assert [g["svt_id"] for g in m["wall"]] == [100, 200]
