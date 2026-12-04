@@ -205,13 +205,19 @@ def skill_sets(model: dict) -> list[list[dict]]:
 
 def apply_set(model: dict, set_no: int = 1) -> tuple[dict, int, int]:
     """按第几套抽出要展示的技能/宝具，返回 (variant, 当前套号, 总套数)。"""
+    forms = model.get("forms") or []
     blocks = skill_phase_blocks(model)
     sets_sk = skill_sets(model)
     npv = np_variants(model)
-    # 阶段数优先（所长这种：一个技能内含灵基1-2 与灵基3 两段）
-    total = max(len(blocks), len(sets_sk) if not blocks else 1, len(npv), 1)
+    # 形态（玛修）> 灵基阶段（所长）> 多套技能 > 多宝具
+    total = max(len(forms), len(blocks), len(sets_sk) if not forms else 1, len(npv), 1)
     idx = max(1, min(int(set_no or 1), total))
     v = dict(model)
+    if len(forms) >= 2:
+        f = forms[min(idx, len(forms)) - 1]
+        v["skills"] = f.get("skills") or []
+        v["np"] = f.get("np") or {}
+        v["_form_label"] = f.get("form", f"形态 {idx}")
     if blocks:
         stages = blocks[min(idx - 1, len(blocks) - 1)][1]
         v["_form_label"] = "灵基 " + "·".join(str(x) for x in stages)
