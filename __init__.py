@@ -2952,8 +2952,11 @@ async def fgo_bond_level_list(bot: Bot, ev: Event):
         try:
             from .core.bond_list_card import get_bond_list_png
 
-            png = await asyncio.wait_for(get_bond_list_png(model, quality_of(ev)),
-                                         timeout=60)
+            q = quality_of(ev)
+            # 头像是墙式排版，hd 的 PNG 能到 5MB+（base64 有截断风险），改同分辨率 WebP
+            if q == "hd" and model["shown"] > 40:
+                q = "std"
+            png = await asyncio.wait_for(get_bond_list_png(model, q), timeout=60)
             if png:
                 return await bot.send(MessageSegment.image(png))
         except Exception as e:
