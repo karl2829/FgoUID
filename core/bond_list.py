@@ -1,0 +1,150 @@
+# -*- coding: utf-8 -*-
+"""从者羁绊一览：从汇总档 ``meta["bonds"]``（每次同步时从登录快照存下的羁绊等级）
+出一张排行卡。
+
+规则：
+  * 默认只看羁绊 10 及以上（从者羁绊礼装的门槛）
+  * ``全部`` 看所有有羁绊记录的从者，按羁绊降序只展示前 ``MAX_ROWS`` 位
+  * 按职阶筛选：剑 / 弓 / 枪 / 骑 / 术 / 杀 / 狂 / 盾 / 额外 都认
+  * 行内按羁绊等级分段：羁绊 15 → 1，同档内稀有度高、名字靠前的在前
+"""
+from __future__ import annotations
+
+from .db import _conn
+
+MIN_RANK = 10          # 默认展示门槛（羁绊礼装）
+MAX_ROWS = 150         # 全部模式最多展示多少位
+FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+
+EXTRA_CLS = {"ruler", "avenger", "alterego", "mooncancer", "foreigner",
+             "pretender", "beast", "shielder"}
+CLS_CN = {
+    "saber": "剑士", "archer": "弓兵", "lancer": "枪兵", "rider": "骑兵",
+    "caster": "魔术师", "assassin": "暗杀者", "berserker": "狂战士",
+    "shielder": "盾兵", "ruler": "裁定者", "avenger": "复仇者",
+    "alterego": "他人格", "mooncancer": "月之癌", "foreigner": "降临者",
+    "pretender": "伪装者", "beast": "兽",
+}
+CLS_ORDER = {k: i for i, k in enumerate(
+    ("saber", "archer", "lancer", "rider", "caster", "assassin", "berserker",
+     "shielder", "ruler", "avenger", "mooncancer", "alterego", "foreigner",
+     "pretender", "beast"))}
+
+
+def parse_args(text: str) -> tuple[str, bool]:
+    """「术 全部」→ ("caster", True)；「全部」→ ("", True)。"""
+    from .bond_rank import parse_class
+
+    t = (text or "").strip()
+    show_all = "全部" in t or t.strip() in ("全", "所有")
+    t = t.replace("全部", " ").strip()
+    if not t:
+        return "", show_all
+    return parse_class(t), show_all
+
+
+def _servant_rows(ids: list[int]) -> dict[int, dict]:
+    if not ids:
+        return {}
+    out: dict[int, dict] = {}
+    try:
+        con = _conn()
+        try:
+            q = ",".join("?" * len(ids))
+            for r in con.execute(
+                    f"SELECT id, name, servant_class, rarity FROM servants"
+                    f" WHERE region='CN' AND id IN ({q})", [str(i) for i in ids]):
+                out[int(r[0])] = {
+                    "svt_id": int(r[0]), "name": r[1] or "",
+                    "cls": str(r[2] or "").lower(), "rarity": int(r[3] or 0),
+                }
+        finally:
+            con.close()
+    except Exception:
+        return {}
+    return out
+
+
+def build(meta: dict | None, cls_key: str = "", show_all: bool = False,
+          limit: int = MAX_ROWS) -> dict:
+    """汇总档 → 羁绊一览模型；``meta`` 里没有 bonds 时返回 {"missing": True}。"""
+    meta = meta or {}
+    bonds = meta.get("bonds")
+    if bonds is None:
+        return {"missing": True}
+    ids = []
+    ranks: dict[int, int] = {}
+    for k, v in bonds.items():
+        try:
+            sid, rank = int(k), int(v or 0)
+        except (TypeError, ValueError):
+            continue
+        if rank > 0:
+            ids.append(sid)
+            ranks[sid] = rank
+    info = _servant_rows(ids)
+    rows = []
+    for sid, rank in ranks.items():
+        meta_row = info.get(sid)
+        if not meta_row or not meta_row.get("name"):
+            continue                      # 库里没有的从者（新从者未同步）跳过
+        rows.append({**meta_row, "rank": rank})
+    if cls_key == "extra":
+        rows = [r for r in rows if r["cls"] in EXTRA_CLS]
+    elif cls_key:
+        rows = [r for r in rows if r["cls"] == cls_key]
+    all_rows = rows
+    if not show_all:
+        rows = [r for r in rows if r["rank"] >= MIN_RANK]
+    rows.sort(key=lambda r: (-r["rank"], -r["rarity"], r["name"]))
+    total = len(rows)
+    capped = total > limit
+    rows = rows[:limit]
+
+    groups: list[dict] = []
+    for r in rows:
+        if not groups or groups[-1]["rank"] != r["rank"]:
+            groups.append({"rank": r["rank"], "items": []})
+        groups[-1]["items"].append({
+            "svt_id": r["svt_id"], "name": r["name"], "rarity": r["rarity"],
+            "cls_cn": CLS_CN.get(r["cls"], r["cls"] or "—"),
+            "face": f"face_{r['svt_id']}.png", "face_url": FACE.format(r["svt_id"]),
+            # 羁绊 10 解锁羁绊礼装；10 以上是「羁绊上限突破」
+            "bond_ce": r["rank"] >= 10,
+        })
+
+    max_rank = max((r["rank"] for r in rows), default=0)
+    return {
+        "missing": False,
+        "groups": groups,
+        "total": total,
+        "shown": len(rows),
+        "capped": capped,
+        "limit": limit,
+        "owned": len(all_rows),
+        "ten_plus": len([r for r in all_rows if r["rank"] >= MIN_RANK]),
+        "max_rank": max_rank,
+        "cls_key": cls_key,
+        "cls_cn": ("额外职阶" if cls_key == "extra"
+                   else CLS_CN.get(cls_key, cls_key or "")),
+        "show_all": show_all,
+    }
+
+
+def text(model: dict) -> str:
+    """不出图时的文字版。"""
+    if not model or model.get("missing"):
+        return "还没有羁绊数据，先发一次 fgo刷新。"
+    if not model["groups"]:
+        return ("还没有羁绊 10 及以上的从者。\n"
+                "发 fgo羁绊 全部 看所有有羁绊记录的从者。")
+    lines = [f"从者羁绊（{'全部' if model['show_all'] else '羁绊 10+'}）"
+             f"{model['cls_cn'] + '　' if model['cls_cn'] else ''}"
+             f"{model['shown']}/{model['total']} 位"]
+    for g in model["groups"]:
+        names = "、".join(x["name"] for x in g["items"][:10])
+        more = f" 等 {len(g['items'])} 位" if len(g["items"]) > 10 else ""
+        lines.append(f"羁绊 {g['rank']}｜{names}{more}")
+    if model["capped"]:
+        lines.append(f"（只展示前 {model['limit']} 位，可按职阶缩小范围）")
+    return "\n".join(lines)

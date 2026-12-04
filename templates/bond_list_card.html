@@ -1,0 +1,71 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<style>
+:root{
+  --bg-top:#17243D; --bg-base:#131E33; --bg-bottom:#0C1524; --slot:#0F1729;
+  --gold-hi:#F5E3AE; --gold:#E3C36B; --gold-mid:#C9A227; --num:#FFE9AE;
+  --text-2:#A9B8CC; --text-3:#8E9CB0;
+  --metal-ring:linear-gradient(128deg,#6E5620 0%,#C9A227 9%,#F8EDCB 19%,#E8C877 31%,
+               #A8862F 47%,#C9A227 63%,#F5E3AE 79%,#8A6E1A 93%,#C9A227 100%);
+  --pad-x:40px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-serif;
+  -webkit-font-smoothing:antialiased;color:#FFFFFF}
+.card{width:1080px;padding:1.5px;border-radius:24px;background:var(--metal-ring);
+  box-shadow:0 0 0 1px rgba(227,195,107,.16), 0 28px 74px rgba(0,0,0,.66)}
+.inner{position:relative;border-radius:22.5px;overflow:hidden;
+  background:linear-gradient(180deg,var(--bg-top) 0%,var(--bg-base) 46%,var(--bg-bottom) 100%);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.08);
+  padding-bottom:18px}
+.top-gloss{position:absolute;left:0;right:0;top:0;height:1.5px;
+  background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55) 20%,rgba(255,255,255,.14) 48%,rgba(255,255,255,0) 74%)}
+
+.head{display:flex;align-items:flex-end;justify-content:space-between;padding:28px var(--pad-x) 0}
+.eyebrow{font-size:12px;letter-spacing:.22em;color:var(--gold);margin-bottom:9px}
+.eyebrow b{color:var(--gold-hi);font-weight:400;letter-spacing:.14em}
+.title{font-size:32px;color:var(--gold-hi);letter-spacing:.06em}
+.span{font-size:12.5px;color:var(--text-3);margin-top:7px;letter-spacing:.05em}
+.chips{display:flex;gap:8px;margin:18px var(--pad-x) 0}
+.chip{font-size:12px;color:var(--text-2);letter-spacing:.04em;padding:7px 13px;border-radius:999px;
+  background:linear-gradient(180deg,#1B2A45,#16223A);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.chip b{color:var(--num);font-weight:400}
+.chip.hot{box-shadow:inset 0 0 0 1px rgba(227,195,107,.45);color:var(--gold-hi)}
+
+.sec{display:flex;align-items:center;gap:12px;margin:20px var(--pad-x) 0}
+.sec .bar{width:5px;height:20px;border-radius:2px;
+  background:linear-gradient(180deg,#F8EDCB,#C9A227 52%,#8A6E1A)}
+.sec .t{font-size:18px;color:var(--gold-hi);letter-spacing:.12em}
+.sec .line{flex:1;height:1px;background:linear-gradient(90deg,rgba(201,162,39,.42),rgba(201,162,39,0))}
+.sec .n{font-size:12.5px;color:var(--text-3);letter-spacing:.08em}
+
+.grid{margin:10px var(--pad-x) 0}
+.wrow{display:flex;gap:9px;margin-bottom:9px}
+.cell{position:relative;width:100px;height:100px;border-radius:11px;overflow:hidden;
+  background:var(--slot);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.cell img{display:block;width:100px;height:100px}
+.cell .nm{position:absolute;left:0;right:0;bottom:0;font-size:10.5px;text-align:center;
+  padding:2px 3px;color:#EAEFF7;background:linear-gradient(180deg,rgba(8,13,21,0),rgba(8,13,21,.86))}
+.cell .star{position:absolute;right:4px;top:3px;font-size:10px;line-height:1.5;
+  padding:0 4px;border-radius:4px;background:rgba(8,13,21,.72);color:#F0D98A}
+.empty{font-size:12.5px;color:var(--text-3);padding:14px 0}
+.note{margin:10px var(--pad-x) 0;font-size:10.5px;color:#7C8AA0;letter-spacing:.02em;line-height:1.5}
+.foot{display:flex;justify-content:center;margin-top:20px}
+.foot div{font-size:10.5px;color:#3C4657}
+</style></head><body>
+<div class="card"><div class="inner">
+<div class="top-gloss"></div>
+
+<div class="head">
+  <div>
+    <div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>从 者 羁 绊</b></div>
+    <div class="title">从者羁绊{{SCOPE}}</div>
+    <div class="span">{{SPAN}}</div>
+  </div>
+  <div class="span">{{NOTE_TOP}}</div>
+</div>
+
+<div class="chips">{{CHIPS}}</div>
+{{BODY}}
+<div class="note">{{NOTE}}</div>
+<footer class="foot"><div>数据来源　游戏登录快照（userSvtCollection.friendshipRank）· fgo-wiki　｜　版权所有　TYPE-MOON / FGO PROJECT</div></footer>
+</div></div></body></html>
