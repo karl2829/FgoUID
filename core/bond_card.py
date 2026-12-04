@@ -392,11 +392,24 @@ def bond_html(model: dict) -> str:
     return html
 
 
+def _avatar_count(model: dict) -> int:
+    try:
+        return sum(len(item[1]) for item in model["pages"][model["page"]])
+    except Exception:
+        return 0
+
+
+def _fit_quality(quality: str, n_avatars: int) -> str:
+    """头像墙式排版：hd 的 PNG 能到 5MB+（base64 有截断风险），超过 50 张改同分辨率 WebP。"""
+    return "std" if (quality == "hd" and n_avatars > 50) else quality
+
+
 async def get_class_png(classes, page: int = 0, quality: str = "std"):
     """按职阶反查卡：每张礼装一节。"""
     from ..card import fetch
 
     model = class_model(classes, page)
+    quality = _fit_quality(quality, _avatar_count(model))
     html = bond_html(model)
     oc = model["only_cls"]
     key_sig = oc if isinstance(oc, str) else ",".join(oc)
@@ -455,6 +468,7 @@ async def get_bond_png(ce_no: str, page: int = 0, show_all: bool = False,
     model = model_for(ce_no, page, show_all, only_cls)
     if not model:
         return None
+    quality = _fit_quality(quality, _avatar_count(model))
     html = bond_html(model)
     oc = model.get("only_cls") or ""
     sig = (f"|v{RENDER_VERSION}|{WIDTH}x{BLEED}x{MARGIN}|{model['page']}|{int(show_all)}|"
