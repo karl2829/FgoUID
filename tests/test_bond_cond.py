@@ -1,0 +1,94 @@
+# -*- coding: utf-8 -*-
+"""羁绊加成条件判定：集合词（七骑士职阶）、点名（所罗门）、阵营属性，以及名单兜底。"""
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+
+from core import bond_rank
+from core.db import (bond_bonus_ids_for_svt, cond_matches, svt_trait_set)
+
+DB = Path(__file__).resolve().parent.parent / "data" / "fgo.db"
+
+
+def _cond(ce_no: str) -> str:
+    con = sqlite3.connect(DB)
+    try:
+        return con.execute("SELECT cond FROM bond_bonus WHERE ce_no = ?",
+                           (ce_no,)).fetchone()[0]
+    finally:
+        con.close()
+
+
+def _traits_of(sid: str) -> set[str]:
+    con = sqlite3.connect(DB)
+    try:
+        r = con.execute("SELECT traits, alignment, gender, servant_class, camp"
+                        " FROM servants WHERE id = ? AND region='CN'", (sid,)).fetchone()
+    finally:
+        con.close()
+    out = set()
+    for part in str(r[0] or "").split("、"):
+        if part.strip():
+            out.add(part.strip())
+    for part in str(r[1] or "").split("·"):
+        if part.strip():
+            out.add(part.strip())
+    if r[2]:
+        out.add(r[2])
+    if r[4]:
+        out.add(str(r[4]))
+        out.add(f"{r[4]}属性")
+    return out
+
+
+def test_class_group_term():
+    cond = _cond("2509")          # （〔混沌〕且〔七骑士职阶〕）或特指从者「所罗门」
+    assert cond_matches(cond, {"混沌", "弓兵"}) is True
+    assert cond_matches(cond, {"混沌", "他人格"}) is False   # 额外职阶不算七骑士
+    assert cond_matches(cond, {"秩序", "剑士"}) is False
+
+
+def test_named_servant_term():
+    cond = _cond("2509")
+    assert cond_matches(cond, {"秩序"}, name="所罗门") is True
+    assert cond_matches(cond, {"秩序"}, name="所罗门〔冠位〕") is True
+    assert cond_matches(cond, {"秩序"}, name="盖提亚") is False
+    assert cond_matches(cond, {"秩序"}) is False             # 不传名字不命中
+
+
+def test_camp_attribute_term():
+    cond = _cond("2437")          # 〔恶〕或〔星属性〕
+    assert cond_matches(cond, {"星", "星属性"}) is True
+    assert cond_matches(cond, {"地", "地属性"}) is False
+
+
+def test_bond_ids_union_list_for_special_conditions():
+    # 兽科从者（条件文本判不出来，靠 wiki 名单）
+    assert "1949" in bond_bonus_ids_for_svt("200500")
+    # 拥有灵衣之人
+    assert "2209" in bond_bonus_ids_for_svt("704000")
+
+
+def test_bond_ids_include_chaldea_man_for_chaos_seven():
+    ids = bond_bonus_ids_for_svt("205400")     # 弓阶 混沌
+    assert "2509" in ids
+    # 额外职阶的混沌从者不吃这张
+    assert "2509" not in bond_bonus_ids_for_svt("1001600")
+
+
+def test_bond_rank_counts_chaldea_man():
+    rows = {r["svt_id"]: r for r in bond_rank.build(force=True)}
+    archer = rows.get(205400)
+    assert archer is not None
+    assert "迦勒底之人" in [c["name"] for c in archer["ces"]]
+    ae = rows.get(1001600)
+    assert ae is not None
+    assert "迦勒底之人" not in [c["name"] for c in ae["ces"]]
+
+
+def test_bond_rank_counts_costume_ce_from_list():
+    rows = {r["svt_id"]: r for r in bond_rank.build()}
+    morgan = rows.get(704000)
+    assert morgan is not None
+    assert "至诚的一针" in [c["name"] for c in morgan["ces"]]

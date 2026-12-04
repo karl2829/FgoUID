@@ -56,6 +56,10 @@ def _traits_set(row) -> set[str]:
     g = str(row["gender"] or "").strip()
     if g:
         out.add(g)
+    camp = str(row["camp"] or "").strip()
+    if camp:
+        out.add(camp)
+        out.add(f"{camp}属性")
     cn = CLASS_CN.get(str(row["servant_class"] or "").lower())
     if cn:
         out.add(cn)
@@ -74,7 +78,7 @@ def build(force: bool = False) -> list[dict]:
             "SELECT ce_no, ce_id, name, cond, server FROM bond_bonus"
             " ORDER BY CAST(ce_no AS INTEGER)")]
         svts = [dict(r) for r in con.execute(
-            "SELECT id, name, servant_class, rarity, traits, alignment, gender, gacha"
+            "SELECT id, name, servant_class, rarity, traits, alignment, gender, gacha, camp"
             " FROM servants WHERE region='CN'"
             "   AND gacha NOT IN ('enemyCollectionDetail', '不可获得')")]
         asc: dict[int, dict[int, str]] = {}
@@ -83,6 +87,13 @@ def build(force: bool = False) -> list[dict]:
                 asc.setdefault(int(a[0]), {})[int(a[1])] = str(a[2] or "")
         except Exception:
             asc = {}
+        # wiki 人工名单：兽科/灵衣这类条件光看 traits 判不出来，名单是权威来源
+        listed_by_svt: dict[int, set[str]] = {}
+        try:
+            for r in con.execute("SELECT svt_id, ce_no FROM bond_bonus_svt"):
+                listed_by_svt.setdefault(int(r[0]), set()).add(str(r[1]))
+        except Exception:
+            listed_by_svt = {}
     finally:
         con.close()
 
@@ -92,6 +103,7 @@ def build(force: bool = False) -> list[dict]:
 
     out = []
     for s in svts:
+        listed = listed_by_svt.get(int(s["id"]), set())
         base_ts = _traits_set(s)          # 基础灵基特性（不含各档灵基）
         ts = set(base_ts)
         # 每档灵基 = 基础 + 该档追加（按官方 3 档归并：0→1，1/2→2，3/4→3）
@@ -112,7 +124,8 @@ def build(force: bool = False) -> list[dict]:
                 got = []
                 for ce in parsed:
                     cond = str(ce.get("cond") or "")
-                    if cond_matches(cond, st):
+                    if (str(ce["ce_no"]) in listed
+                            or cond_matches(cond, st, str(s["name"] or ""))):
                         got.append({"ce_no": str(ce["ce_no"]),
                                     "ce_id": str(ce.get("ce_id") or ""),
                                     "name": ce["name"], "cond": cond,
@@ -127,7 +140,9 @@ def build(force: bool = False) -> list[dict]:
         else:
             hit = []
             for ce in parsed:
-                if cond_matches(str(ce.get("cond") or ""), ts):
+                if (str(ce["ce_no"]) in listed
+                        or cond_matches(str(ce.get("cond") or ""), ts,
+                                        str(s["name"] or ""))):
                     hit.append({"ce_no": str(ce["ce_no"]),
                                 "ce_id": str(ce.get("ce_id") or ""),
                                 "name": ce["name"], "cond": str(ce.get("cond") or ""),
