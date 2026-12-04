@@ -2794,13 +2794,15 @@ def _self_heal_bag(uid, model):
 
             refresh_first_obtain(model, coll)
         from .core.account_card import (refresh_monthly, refresh_new_cno,
-                                        refresh_sources, refresh_usv_year)
+                                        refresh_sources, refresh_usv_year,
+                                        refresh_year_pool_draws)
 
         refresh_usv_year(model, meta)
         refresh_sources(model)
         refresh_new_cno(model)
         if nums:
             refresh_monthly(model, nums)
+            refresh_year_pool_draws(model, nums)
     except Exception:
         pass
     return model
