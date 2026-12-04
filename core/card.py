@@ -143,8 +143,8 @@ def np_variants(model: dict) -> list[dict]:
     mods = np0.get("modules") or []
     seen, uniq = set(), []
     for mod in mods:
-        # 只比名称/等级/副标题：module 编号和充能数值差异不算「另一套宝具」
-        sig = json.dumps({k: mod.get(k) for k in ("name", "rank", "sub")},
+        # 按完整内容判重：同名但数值/效果不同 = 不同模组（玉兔 1/2 就是这种）
+        sig = json.dumps({k: mod.get(k) for k in ("name", "rank", "sub", "chips", "effects")},
                          ensure_ascii=False, sort_keys=True)
         if sig in seen:
             continue
@@ -228,7 +228,10 @@ def apply_set(model: dict, set_no: int = 1) -> tuple[dict, int, int]:
         # 再按灵基阶段过滤每条的形态分段
         v["skills"] = [filter_skill_phase(sk, idx - 1, blocks) for sk in v["skills"]]
     if len(npv) > 1:
-        v["np"] = npv[min(idx, len(npv)) - 1]
+        chosen = dict(npv[min(idx, len(npv)) - 1])
+        if not v.get("_form_label"):
+            v["_form_label"] = f"宝具 {chosen.get('module', idx)}"
+        v["np"] = chosen
     v["_module_no"] = idx
     v["_module_total"] = total
     if total > 1:
