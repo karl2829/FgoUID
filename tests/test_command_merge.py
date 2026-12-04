@@ -124,3 +124,14 @@ def test_parse_servant_query_returns_three_values():
 
     nm, cls, star = parse_servant_query("术 玉藻前")
     assert nm and cls == "caster" and star is None
+
+
+def test_space_dispatch_covers_lineup():
+    """fgo 阵容 1001 6（前缀后多空格）要能分发回 阵容 指令。"""
+    src = _src()
+    start = src.index("_SPACE_CMD = {")
+    block = src[start:src.index("_SPACE_TOKENS", start)]
+    assert '"阵容": "fgo_teams"' in block
+    assert '"从者": "fgo_servant"' in block
+    assert '"我的羁绊": "fgo_bond_level_list"' in block
+    assert '@sv.on_command(" ", block=False)' in src
