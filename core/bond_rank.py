@@ -71,7 +71,7 @@ def build(force: bool = False) -> list[dict]:
     con = _conn()
     try:
         ces = [dict(r) for r in con.execute(
-            "SELECT ce_no, ce_id, name, cond FROM bond_bonus"
+            "SELECT ce_no, ce_id, name, cond, server FROM bond_bonus"
             " ORDER BY CAST(ce_no AS INTEGER)")]
         svts = [dict(r) for r in con.execute(
             "SELECT id, name, servant_class, rarity, traits, alignment, gender, gacha"
@@ -115,7 +115,8 @@ def build(force: bool = False) -> list[dict]:
                     if cond_matches(cond, st):
                         got.append({"ce_no": str(ce["ce_no"]),
                                     "ce_id": str(ce.get("ce_id") or ""),
-                                    "name": ce["name"], "cond": cond})
+                                    "name": ce["name"], "cond": cond,
+                                    "server": ce.get("server") or ""})
                 per_stage[lab] = got
             best_lab = max(per_stage, key=lambda k: (len(per_stage[k]), -k))
             hit = per_stage[best_lab]
@@ -129,7 +130,8 @@ def build(force: bool = False) -> list[dict]:
                 if cond_matches(str(ce.get("cond") or ""), ts):
                     hit.append({"ce_no": str(ce["ce_no"]),
                                 "ce_id": str(ce.get("ce_id") or ""),
-                                "name": ce["name"], "cond": str(ce.get("cond") or "")})
+                                "name": ce["name"], "cond": str(ce.get("cond") or ""),
+                                "server": ce.get("server") or ""})
             need_asc = set()
         out.append({
             "svt_id": int(s["id"]), "name": s["name"], "cls": str(s["servant_class"] or "").lower(),
