@@ -1096,11 +1096,15 @@ async def _bond_rank_impl(bot: Bot, ev: Event, arg: str = ""):
         if png:
             return await bot.send(MessageSegment.image(png))
 
+    jp_txt = f"（含日服 {model['jp_total']} 位）" if model.get("jp_total") else ""
     lines = [f"【羁绊户口】{model['cls_cn'] or '户口最多'}"
-             f"　{model['total_groups']} 种组合 / {model['total_svts']} 位"]
+             f"　{model['total_groups']} 种组合 / {model['total_svts']} 位{jp_txt}"]
     for g in model["groups"]:
         ces = "、".join(c["name"] for c in g["ces"][:5])
-        who = "、".join(s["name"] for s in g["svts"][:8])
+        who = "、".join(
+            s["name"] + (f"（{s['asc']}）" if s.get("asc") else "")
+            + ("（日服）" if s.get("jp") else "")
+            for s in g["svts"][:8])
         lines.append(f"{g['count']} 户口　{ces}\n　　{len(g['svts'])} 位：{who}")
     await bot.send("\n".join(lines))
 
