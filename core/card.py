@@ -82,10 +82,23 @@ def bond_terms(svt_id: str) -> set[str]:
             if not found:
                 continue
             # 「且」子句要全部命中才算，避免把「星属性」这类没命中的词也标亮
-            if not all(BOND_TERM_ALIAS.get(t, t) in ts or t in ts for t in found):
-                continue
+            from .db import CLASS_GROUP_TERMS
+
+            hit, ok = [], True
             for t in found:
-                terms.add(BOND_TERM_ALIAS.get(t, t))
+                group = CLASS_GROUP_TERMS.get(str(t).strip())
+                if group is not None:          # 〔七骑士职阶〕这类集合词不上标签
+                    if not (ts & group):
+                        ok = False
+                        break
+                    continue
+                if BOND_TERM_ALIAS.get(t, t) in ts or t in ts:
+                    hit.append(BOND_TERM_ALIAS.get(t, t))
+                else:
+                    ok = False
+                    break
+            if ok:
+                terms.update(hit)
     return terms
 
 
