@@ -1724,6 +1724,63 @@ def refresh_monthly(model: dict, nums: dict | None = None) -> dict:
     return model
 
 
+def refresh_year_pool_draws(model: dict, nums: dict | None = None) -> dict:
+    """用已存抽数重算「年内开过的卡池抽数」——老汇总档没有这个字段，
+    年终总结的最欧 / 最非要靠它（要包括一个五星都没出的池）。
+    """
+    if not model or not isinstance(nums, dict) or not nums:
+        return model
+    year = int(model.get("year") or 0)
+    if not year:
+        return model
+    try:
+        from .db import _conn
+
+        con = _conn()
+        try:
+            rows = con.execute(
+                "SELECT id, name, gacha_type, started_at FROM gacha_names"
+                " WHERE COALESCE(region,'CN')='CN'").fetchall()
+            ny = con.execute(
+                "SELECT name, started_at FROM gacha_names WHERE name LIKE '新年%'"
+                " ORDER BY started_at ASC").fetchall()
+        finally:
+            con.close()
+    except Exception:
+        return model
+
+    def _start(y: int) -> float:
+        for r in ny:
+            if str(r[0] or "").startswith(f"新年{y}") and r[1]:
+                return float(r[1])
+        return datetime(y - 1, 12, 31).timestamp()
+
+    ys = _start(year)
+    ye = _start(year + 1)
+    if ye <= ys:
+        ye = datetime(year, 12, 31).timestamp()
+    out = []
+    for r in rows:
+        try:
+            gid = int(r[0])
+            nm = (r[1] or "").replace("\n", " ").strip()
+            t = str(r[2] or "")
+            st = int(r[3] or 0)
+            n = int(nums.get(str(gid)) or nums.get(gid) or 0)
+        except (TypeError, ValueError):
+            continue
+        if n <= 0 or not st or not (ys <= st < ye) or t == "friendPoint":
+            continue
+        out.append({
+            "gid": gid, "name": nm or f"#{gid}",
+            "kind": ("福袋" if t == "chargeStone"
+                     else ("常驻" if ("常驻" in nm or "剧情" in nm) else "限定")),
+            "draws": n, "ts": st,
+        })
+    model["year_pool_draws"] = out
+    return model
+
+
 def refresh_sources(model: dict) -> dict:
     """按卡池 UP 名单重算每张五星的 up/off 标记，并同步修正年度汇总。
 

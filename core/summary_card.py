@@ -83,8 +83,9 @@ def _wall(model: dict) -> tuple[str, str]:
     html = "".join(f'<div class="wrow">{r}</div>' for r in rows)
     shown = len(wall)
     total = int(model.get("wall_total") or shown)
-    note = (f'{total} 个五星 · {model["unique"]} 位'
-            + (f' · 显示前 {shown}' if total > shown else ""))
+    uniq = int(model.get("unique") or shown)
+    note = (f'{total} 个五星 · {uniq} 位'
+            + (f' · 显示前 {shown}' if uniq > shown else ""))
     return html, note
 
 
