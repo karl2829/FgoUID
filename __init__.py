@@ -2690,10 +2690,16 @@ async def fgo_year_summary(bot: Bot, ev: Event):
     if not model:
         return await bot.send("账号数据读取失败，请重新 fgo登录。")
     if int(model.get("year") or 0) != year:
-        # 只有汇总档、没有该年原始登录数据时，别拿别的年份糊弄
-        return await bot.send(
-            f"没有 {year} 年的抽卡数据：游戏只在当年度同步时保留明细。\n"
-            f"可以看今年的：fgo年终总结 {datetime.now().year}")
+        # 汇总档只留当前年度的模型；跨年时 save() 会把上一年存进 meta.prev_model
+        from .core import userprofile as _up
+
+        prev = (_up.load_meta(uid) or {}).get("prev_model") or {}
+        if isinstance(prev, dict) and int(prev.get("year") or 0) == year:
+            model = reconcile(prev)
+        if int(model.get("year") or 0) != year:
+            return await bot.send(
+                f"没有 {year} 年的抽卡数据：游戏只在当年度同步时保留明细。\n"
+                f"可以看今年的：fgo年终总结 {datetime.now().year}")
     data = summary_mod.build(model)
     if not data:
         return await bot.send(f"{year} 年没有可回顾的抽卡记录（或者这一年还没开始记录）。")
