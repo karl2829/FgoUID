@@ -167,7 +167,10 @@ def apply_set(model: dict, set_no: int = 1) -> tuple[dict, int, int]:
     v["_module_no"] = idx
     v["_module_total"] = total
     if total > 1:
-        v["_set_hint"] = f"共 {total} 套技能／宝具　·　{fgo_name_hint(v)} {idx if idx > 1 else ''}（输入数字查看对应套数）".replace("  （", "（")
+        v["_form_label"] = f"第 {idx} 套"
+        nxt = idx + 1 if idx < total else 1
+        v["_set_hint"] = (f"共 {total} 套技能／宝具　当前第 {idx} 套　"
+                          f"查第 {nxt} 套：{fgo_name_hint(v)} {nxt}")
     return v, idx, total
 
 
