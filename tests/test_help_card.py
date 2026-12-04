@@ -59,12 +59,11 @@ def test_account_layout_rows_of_three():
     assert keys[9] == "fgo周常"
 
 
-def test_fun_has_yearend_with_badge():
+def test_fun_has_yearend():
     sec = {s["title"]: s for s in help_card.help_model()["sections"]}["趣味"]
     items = {i["k"]: i for i in sec["items"]}
     assert "fgo今日老婆" in items
-    assert items["fgo年终总结"]["on"] is False
-    assert items["fgo年终总结"]["badge"] == "新年开放"
+    assert items["fgo年终总结"]["on"] is True
 
 
 def test_footer_lists_five_sources():
