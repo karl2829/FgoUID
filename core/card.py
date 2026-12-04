@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import re
 import json
 import tempfile
 from pathlib import Path
@@ -47,6 +48,38 @@ def _template_sig() -> str:
                 h.update(f.read_bytes())
         _TPL_SIG = h.hexdigest()[:8]
     return _TPL_SIG
+
+
+BOND_TERM_ALIAS = {
+    "拥有灵衣之人": "持有灵衣之人",
+    "星属性": "星", "天属性": "天", "地属性": "地", "人属性": "人", "兽属性": "兽",
+}
+
+
+def bond_terms(svt_id: str) -> set[str]:
+    """该从者能吃的羁绊加成礼装条件词（来自 bond_bonus 权威名单）。"""
+    try:
+        from .db import _conn, cond_matches, normalize_traits, svt_trait_set
+
+        ts = normalize_traits(svt_trait_set(svt_id))
+        con = _conn()
+        try:
+            rows = list(con.execute(
+                "SELECT ce_no, cond FROM bond_bonus"))
+            listed = {str(r[0]) for r in con.execute(
+                "SELECT ce_no FROM bond_bonus_svt WHERE svt_id = ?", (str(svt_id),))}
+        finally:
+            con.close()
+    except Exception:
+        return set()
+    terms: set[str] = set()
+    for r in rows:
+        cond = str(r["cond"] or "")
+        if str(r["ce_no"]) in listed or cond_matches(cond, ts):
+            for t in re.findall(r"〔([^〕]+)〕", cond):
+                t = t.replace("仅第", "").strip()
+                terms.add(BOND_TERM_ALIAS.get(t, t))
+    return terms
 
 
 def _card_cache_key(model: dict, lang: str = "zh", quality: str = "hd", skill: str = "compact") -> str:
@@ -97,8 +130,54 @@ def split_modules(model: dict) -> list[dict]:
     return out
 
 
+def np_variants(model: dict) -> list[dict]:
+    """宝具套数（去重后）；单宝具返回 [np]。"""
+    np0 = model.get("np") or {}
+    mods = np0.get("modules") or []
+    seen, uniq = set(), []
+    for mod in mods:
+        sig = json.dumps({k: mod.get(k) for k in ("name", "rank", "sub", "chips", "effects")},
+                         ensure_ascii=False, sort_keys=True)
+        if sig in seen:
+            continue
+        seen.add(sig)
+        uniq.append(mod)
+    return uniq or ([np0] if np0 else [])
+
+
+def skill_sets(model: dict) -> list[list[dict]]:
+    """技能按每套 3 个切分；不足 3 的按 1 套处理。"""
+    sk = list(model.get("skills") or [])
+    if len(sk) <= 3:
+        return [sk]
+    return [sk[i:i + 3] for i in range(0, len(sk), 3)]
+
+
+def apply_set(model: dict, set_no: int = 1) -> tuple[dict, int, int]:
+    """按第几套抽出要展示的技能/宝具，返回 (variant, 当前套号, 总套数)。"""
+    sets_sk = skill_sets(model)
+    npv = np_variants(model)
+    total = max(len(sets_sk), len(npv), 1)
+    idx = max(1, min(int(set_no or 1), total))
+    v = dict(model)
+    if len(sets_sk) > 1:
+        v["skills"] = sets_sk[min(idx, len(sets_sk)) - 1]
+    if len(npv) > 1:
+        v["np"] = npv[min(idx, len(npv)) - 1]
+    v["_module_no"] = idx
+    v["_module_total"] = total
+    if total > 1:
+        v["_set_hint"] = f"共 {total} 套技能／宝具　·　{fgo_name_hint(v)} {idx if idx > 1 else ''}（输入数字查看对应套数）".replace("  （", "（")
+    return v, idx, total
+
+
+def fgo_name_hint(model: dict) -> str:
+    nm = str(model.get("name") or model.get("name_jp") or "")
+    return f"fgo{nm}" if nm else "fgo从者 名称"
+
+
 async def render_cards(servant_id: str, lang: str = "zh", quality: str = "hd",
-                       skill: str = "compact") -> list[bytes]:
+                       skill: str = "compact", set_no: int = 1) -> list[bytes]:
     """渲染某从者的卡图（多模组时返回多张）。lang=jp 时名称用日文名主显。"""
     if not render.available():
         return []
@@ -106,13 +185,12 @@ async def render_cards(servant_id: str, lang: str = "zh", quality: str = "hd",
     if model is None:
         return []
 
-    variants = split_modules(model)
-    if len(variants) == 1:
-        one = await render_card_from_model(servant_id, model, lang=lang, quality=quality, skill=skill)
-        return [one] if one else []
-    return [p for p in [await render_card_from_model(servant_id, v, suffix=f"_m{v['_module_no']}",
-                                                     lang=lang, quality=quality, skill=skill)
-                        for v in variants] if p]
+    model = dict(model)
+    model["_bond_terms"] = sorted(bond_terms(servant_id))
+    variant, _idx, _total = apply_set(model, set_no)
+    one = await render_card_from_model(servant_id, variant, suffix=f"_s{_idx}" if _total > 1 else "",
+                                       lang=lang, quality=quality, skill=skill)
+    return [one] if one else []
 
 
 async def render_card_from_model(servant_id: str, model: dict, suffix: str = "",

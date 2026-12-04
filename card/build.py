@@ -182,7 +182,13 @@ def build_traits(data: dict, budget: float = 88.0) -> str:
         return ""
     no = int(data.get("collection_no", 0))
     pool = traits + [data["gender"]] if data.get("gender") else traits   # 性别也是礼装条件
-    gold, consumed = bondce.fit(no, pool, data.get("class", "")) if no else ([], set())
+    # 优先用插件侧传入的「能吃的羁绊礼装条件词」（来自 bond_bonus 权威名单，含灵衣追加特性）
+    terms = data.get("_bond_terms")
+    if terms:
+        gold = [t for t in pool if t in terms]
+        consumed = set(gold)
+    else:
+        gold, consumed = bondce.fit(no, pool, data.get("class", "")) if no else ([], set())
     gold = [w for w in gold if w in traits]      # 只高亮会显示成特性的词（「女性」这类不出现在特性行）
 
     limit = budget - 2.5          # 给末尾的 … 留点位置，别让它单独折到第 3 行
@@ -213,6 +219,13 @@ def assets_used(html: str) -> list[str]:
 def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str = "compact") -> str:
     """把从者数据模型填进模板，返回完整 HTML（不落盘、不渲染）。"""
     html = TPL.read_text(encoding="utf-8")
+    hint = str(data.get("_set_hint") or "")
+    if hint:
+        html = html.replace("{{SET_HINT}}", hint)
+    else:
+        html = re.sub(r'\s*<footer class="foot" style="padding-top:0;margin-top:-6px">.*?</footer>',
+                      "", html, flags=re.S)
+    html = html.replace("{{SET_HINT}}", "")
     if hero_only:                       # 只出从者区模版：技能/宝具留空
         html = html.replace("<!--SKILLS-->", "").replace("<!--NP-->", "")
     else:
