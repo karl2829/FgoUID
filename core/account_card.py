@@ -1346,11 +1346,31 @@ def _name_size(name: str) -> int:
 
 
 def _nick_html(name: str) -> str:
-    """游戏昵称里 [xxx] 是颜色标记（如 [g] 金色），不显示，只影响颜色。"""
-    esc = _html.escape
-    m = re.match(r"^\[[a-zA-Z]\](.*)$", name or "")
-    return esc(m.group(1) if m else (name or ""))
+    """游戏昵称里的颜色标记 → HTML。
 
+    支持两种写法（官方客户端都用）：
+    * ``[FFC0CB]露娜``  —— 六位十六进制 RGB，之后文字用这个颜色
+    * ``[g]名字``       —— 单字母旧式标记，直接去掉
+    颜色可以出现多次，按顺序切换。
+    """
+    esc = _html.escape
+    raw = str(name or "")
+    out, pos, color = [], 0, ""
+    for m in re.finditer(r"\[([0-9A-Fa-f]{6})\]|\[([A-Za-z])\]", raw):
+        seg = raw[pos:m.start()]
+        if seg:
+            out.append(f'<span style="color:#{color}">{esc(seg)}</span>'
+                       if color else esc(seg))
+        color = ("#" + m.group(1)) if m.group(1) else ""
+        if m.group(1):
+            color = m.group(1)
+        pos = m.end()
+    tail = raw[pos:]
+    if tail:
+        out.append(f'<span style="color:#{color}">{esc(tail)}</span>'
+                   if color else esc(tail))
+    html = "".join(out)
+    return html or ""
 
 def year_five_total(year: int) -> int:
     """国服「year」年度新增的可获得五星总数（全服口径，与玩家无关）。
@@ -2229,7 +2249,8 @@ def card_html(model: dict) -> str:
         "TIER": esc(model["tier"]),
         "TIER_DESC": esc(model["tier_desc"]),
         "TIER_COLOR": model["tier_color"],
-        "GRID": ((cells + year_sum + year_tile) if cells
+        "GRID": ((cells + year_sum + ("" if model.get("mode") == "all" else year_tile))
+                 if cells
                  else '<div class="empty">今年还没有五星记录</div>'),
         "GRID_N": str(len(model["grid_year"])),
         "GRID_ALL": str(model.get("year_all", 0)),
