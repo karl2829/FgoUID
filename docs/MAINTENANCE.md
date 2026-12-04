@@ -94,7 +94,18 @@ python tools/verify_bond_bonus.py        # 查 Atlas CN 是否实装，顺手修
 fgo-wiki 的国服进度会滞后（2026-12 时「迦勒底之人」「异星之神」已实装但 wiki 仍标日服），
 以 Atlas 为准：`nice/CN/equip/{id}` 有数据 = 国服已实装；404 = 日服前瞻，卡片上标「日服」。
 
-### 2.5 概念礼装
+### 2.5 羁绊加成礼装的达标从者
+
+```bash
+python tools/sync_bond_bonus_svt.py     # 抓 Mooncell「特性：XXX」页，重写 bond_bonus_svt
+python tools/sync_bond_bonus_svt.py --dry
+```
+
+fgo-wiki 的列表会漏人：有的从者只有穿特定灵衣才追加该特性（Mooncell 表格里会写
+「该从者在满足以下任一条件时追加该特性：简易灵衣…」），本地 `servants.traits`
+里没有这类条件特性，所以校验过的礼装（`bond_bonus.verified=1`）不再用本地特性回验。
+
+### 2.6 概念礼装
 
 ```bash
 bash tools/update_ce.sh --check
