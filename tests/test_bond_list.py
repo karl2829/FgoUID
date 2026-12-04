@@ -1,0 +1,95 @@
+# -*- coding: utf-8 -*-
+"""从者羁绊一览：默认 10+、职阶筛选、全部模式与模板填充。"""
+from __future__ import annotations
+
+from core import bond_list
+from core.bond_list_card import bond_list_html
+
+
+def _meta(**bonds) -> dict:
+    return {"bonds": {str(k).lstrip("s"): v for k, v in bonds.items()}}
+
+
+def test_parse_args():
+    assert bond_list.parse_args("") == ("", False)
+    assert bond_list.parse_args("术") == ("caster", False)
+    assert bond_list.parse_args("术阶 全部") == ("caster", True)
+    assert bond_list.parse_args("全部") == ("", True)
+    assert bond_list.parse_args("额外") == ("extra", False)
+    assert bond_list.parse_args("额外 全部") == ("extra", True)
+    assert bond_list.parse_args("剑士") == ("saber", False)
+
+
+def test_default_only_shows_bond_10_plus():
+    m = bond_list.build(_meta(s100100=14, s100200=10, s500100=9))
+    assert m["missing"] is False
+    assert [g["rank"] for g in m["groups"]] == [14, 10]
+    assert m["shown"] == 2
+    assert m["total"] == 2
+    assert m["owned"] == 3
+
+
+def test_all_shows_every_bonded_servant():
+    m = bond_list.build(_meta(s100100=14, s100200=10, s500100=9, s800100=1),
+                        show_all=True)
+    assert m["shown"] == 4
+    assert m["ten_plus"] == 2
+    assert [g["rank"] for g in m["groups"]] == [14, 10, 9, 1]
+
+
+def test_sorted_by_bond_desc_then_rarity():
+    m = bond_list.build(_meta(s100100=14, s100200=14), show_all=True)
+    assert m["groups"][0]["rank"] == 14
+    names = [x["svt_id"] for x in m["groups"][0]["items"]]
+    assert names[0] == 100100          # 都是 5★，按名字排：阿尔托莉雅 < Alter
+    assert m["max_rank"] == 14
+
+
+def test_class_filter():
+    m = bond_list.build(_meta(s100100=14, s500100=12, s900100=11), cls_key="caster")
+    assert m["cls_cn"] == "魔术师"
+    assert [x["svt_id"] for g in m["groups"] for x in g["items"]] == [500100]
+
+
+def test_class_filter_extra():
+    m = bond_list.build(_meta(s900100=11, s100100=14), cls_key="extra")
+    assert [x["svt_id"] for g in m["groups"] for x in g["items"]] == [900100]
+
+
+def test_cap_150():
+    from core.db import _conn
+
+    con = _conn()
+    try:
+        ids = [int(r[0]) for r in con.execute(
+            "SELECT id FROM servants WHERE region='CN' LIMIT 200")]
+    finally:
+        con.close()
+    assert len(ids) > bond_list.MAX_ROWS
+    bonds = {str(sid): 15 - (i % 6) for i, sid in enumerate(ids)}
+    m = bond_list.build({"bonds": bonds}, show_all=True)
+    assert m["shown"] == bond_list.MAX_ROWS
+    assert m["capped"] is True
+
+
+def test_missing_when_no_bonds_key():
+    assert bond_list.build({})["missing"] is True
+    assert bond_list.build({"bonds": {}})["groups"] == []
+
+
+def test_text_fallback():
+    txt = bond_list.text(bond_list.build(_meta(s100100=14, s100200=10)))
+    assert "羁绊 14" in txt and "羁绊 10" in txt
+    assert "fgo刷新" in bond_list.text({"missing": True})
+
+
+def test_template_placeholders_all_filled():
+    html = bond_list_html(bond_list.build(_meta(s100100=14, s500100=12)))
+    assert "{{" not in html
+    assert "羁绊 14" in html and "羁绊 12" in html
+    assert "阿尔托莉雅" in html
+
+
+def test_template_class_scope_shown():
+    html = bond_list_html(bond_list.build(_meta(s100100=14), cls_key="saber"))
+    assert "剑士" in html
