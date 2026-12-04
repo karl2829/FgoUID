@@ -99,3 +99,13 @@ def test_teams_count_argument_range():
     assert "TEAMS_MIN, TEAMS_MAX = 1, 8" in src
     assert "per_page = max(TEAMS_MIN, min(" in src
     assert "下一页" not in src.split("async def fgo_teams")[1][:1200]
+
+
+def test_alias_shortcut_keeps_set_no():
+    """fgo玛修 2 走别名捷径时必须把套号带过去（否则多形态/多宝具永远出第 1 套）。"""
+    src = _src()
+    start = src.index("if alias_store.find(scope, query) or alias_targets(query):")
+    chunk = src[start:start + 400]
+    call = chunk[chunk.index("_reply_matches("):]
+    call = call[:call.index(")") + 1]
+    assert "set_no=set_no" in call, call
