@@ -212,11 +212,14 @@ def apply_set(model: dict, set_no: int = 1) -> tuple[dict, int, int]:
     idx = max(1, min(int(set_no or 1), total))
     v = dict(model)
     if blocks:
-        v["skills"] = [filter_skill_phase(sk, idx - 1, blocks)
-                       for sk in (model.get("skills") or [])]
-        v["_form_label"] = f"灵基 {idx if idx > 1 else '1·2'}"
-    elif len(sets_sk) > 1:
+        stages = blocks[min(idx - 1, len(blocks) - 1)][1]
+        v["_form_label"] = "灵基 " + "·".join(str(x) for x in stages)
+    if len(sets_sk) > 1:
+        # 多套技能（所长 6 条 = 3 条 × 2 套）：先选套
         v["skills"] = sets_sk[min(idx, len(sets_sk)) - 1]
+    if blocks:
+        # 再按灵基阶段过滤每条的形态分段
+        v["skills"] = [filter_skill_phase(sk, idx - 1, blocks) for sk in v["skills"]]
     if len(npv) > 1:
         v["np"] = npv[min(idx, len(npv)) - 1]
     v["_module_no"] = idx
