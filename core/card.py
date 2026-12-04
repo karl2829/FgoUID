@@ -232,7 +232,7 @@ def apply_set(model: dict, set_no: int = 1) -> tuple[dict, int, int]:
     if len(npv) > 1:
         chosen = dict(npv[min(idx, len(npv)) - 1])
         if not v.get("_form_label"):
-            v["_form_label"] = f"宝具 {chosen.get('module', idx)}"
+            v["_form_label"] = f"宝具 {idx}"
         v["np"] = chosen
     v["_module_no"] = idx
     v["_module_total"] = total
