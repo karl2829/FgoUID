@@ -67,7 +67,13 @@ def _traits_set(row) -> set[str]:
 
 
 def build(force: bool = False) -> list[dict]:
-    """全量算一遍并缓存：每个从者命中的羁绊加成礼装。"""
+    """全量算一遍并缓存：每个从者能吃到的羁绊加成礼装。
+
+    多灵基从者按「每档灵基各算一遍，再取并集」：
+      * count = 所有灵基命中过的礼装并集（灵基1 是秩序·善、灵基3 是秩序·夏时，两边都算）
+      * combos = 不同的礼装组合；灵基之间组合不一样时都列出来（灵基1 一套、灵基2·3 另一套）
+    日服已实装、国服还没上的从者一起算（jp 标记，卡片上挂「日」）。
+    """
     if not force and _cache["data"] is not None and time.time() - _cache["at"] < TTL:
         return _cache["data"]
     from .db import _conn
@@ -78,8 +84,15 @@ def build(force: bool = False) -> list[dict]:
             "SELECT ce_no, ce_id, name, cond, server FROM bond_bonus"
             " ORDER BY CAST(ce_no AS INTEGER)")]
         svts = [dict(r) for r in con.execute(
-            "SELECT id, name, servant_class, rarity, traits, alignment, gender, gacha, camp"
+            "SELECT id, name, servant_class, rarity, traits, alignment, gender, gacha,"
+            "       camp, region"
             " FROM servants WHERE region='CN'"
+            "   AND gacha NOT IN ('enemyCollectionDetail', '不可获得')"
+            " UNION ALL "
+            " SELECT id, name, servant_class, rarity, traits, alignment, gender, gacha,"
+            "        camp, region"
+            " FROM servants WHERE region='JP'"
+            "   AND id NOT IN (SELECT id FROM servants WHERE region='CN')"
             "   AND gacha NOT IN ('enemyCollectionDetail', '不可获得')")]
         asc: dict[int, dict[int, str]] = {}
         try:
@@ -101,9 +114,15 @@ def build(force: bool = False) -> list[dict]:
 
     parsed = [ce for ce in ces if re.search(r"〔[^〕]+〕", str(ce.get("cond") or ""))]
 
+    def _ent(ce: dict) -> dict:
+        return {"ce_no": str(ce["ce_no"]), "ce_id": str(ce.get("ce_id") or ""),
+                "name": ce["name"], "cond": str(ce.get("cond") or ""),
+                "server": ce.get("server") or ""}
+
     out = []
     for s in svts:
         listed = listed_by_svt.get(int(s["id"]), set())
+        name = str(s["name"] or "")
         base_ts = _traits_set(s)          # 基础灵基特性（不含各档灵基）
         ts = set(base_ts)
         # 每档灵基 = 基础 + 该档追加（按官方 3 档归并：0→1，1/2→2，3/4→3）
@@ -116,44 +135,49 @@ def build(force: bool = False) -> list[dict]:
             stage_ts.setdefault(asc_label(a_i), set()).update(core_no_align | st)
         if not ts:
             continue
-        # 逐档灵基分别算「这一档能吃到哪几张礼装」，取吃得最多的一档作为该从者的户口
-        # （一个从者同一时间只能处于一种灵基，善与恶不能叠加）
+        # 逐档灵基各算一遍
         if stage_ts:
-            per_stage: dict[int, list[dict]] = {}
-            for lab, st in sorted(stage_ts.items()):
-                got = []
-                for ce in parsed:
-                    cond = str(ce.get("cond") or "")
-                    if (str(ce["ce_no"]) in listed
-                            or cond_matches(cond, st, str(s["name"] or ""))):
-                        got.append({"ce_no": str(ce["ce_no"]),
-                                    "ce_id": str(ce.get("ce_id") or ""),
-                                    "name": ce["name"], "cond": cond,
-                                    "server": ce.get("server") or ""})
-                per_stage[lab] = got
-            best_lab = max(per_stage, key=lambda k: (len(per_stage[k]), -k))
-            hit = per_stage[best_lab]
-            best_set = {c["ce_no"] for c in hit}
-            same = [lab for lab, got in per_stage.items()
-                    if {c["ce_no"] for c in got} == best_set]
-            need_asc = set() if len(same) == len(per_stage) else {best_lab}
+            stage_hits = {lab: [_ent(ce) for ce in parsed
+                                if cond_matches(str(ce.get("cond") or ""), st, name)]
+                          for lab, st in sorted(stage_ts.items())}
         else:
-            hit = []
-            for ce in parsed:
-                if (str(ce["ce_no"]) in listed
-                        or cond_matches(str(ce.get("cond") or ""), ts,
-                                        str(s["name"] or ""))):
-                    hit.append({"ce_no": str(ce["ce_no"]),
-                                "ce_id": str(ce.get("ce_id") or ""),
-                                "name": ce["name"], "cond": str(ce.get("cond") or ""),
-                                "server": ce.get("server") or ""})
-            need_asc = set()
+            stage_hits = {0: [_ent(ce) for ce in parsed
+                              if cond_matches(str(ce.get("cond") or ""), ts, name)]}
+        matched_any = {c["ce_no"] for got in stage_hits.values() for c in got}
+        # 名单兜底：所有灵基都判不出来的礼装（兽科从者 / 拥有灵衣 / 点名）
+        fallback = [_ent(ce) for ce in parsed
+                    if str(ce["ce_no"]) in listed and str(ce["ce_no"]) not in matched_any]
+        if fallback:
+            for lab in stage_hits:
+                stage_hits[lab].extend(fallback)
+
+        # 并集（户口数）与不同的组合（每个灵基一套）
+        union: dict[str, dict] = {}
+        for got in stage_hits.values():
+            for c in got:
+                union[c["ce_no"]] = c
+        all_labs = sorted(stage_hits)
+        combos: dict[frozenset, dict] = {}
+        for lab, got in stage_hits.items():
+            key = frozenset(c["ce_no"] for c in got)
+            cb = combos.setdefault(key, {"ces": got, "stages": []})
+            cb["stages"].append(lab)
+        combo_list = []
+        for cb in combos.values():
+            stages = sorted(cb["stages"])
+            label = "" if stages == all_labs else "灵基" + "·".join(str(x) for x in stages)
+            combo_list.append({"ces": cb["ces"], "stages": stages,
+                               "stage_label": label, "count": len(cb["ces"])})
+        combo_list.sort(key=lambda c: (-c["count"], c["stages"]))
+
         out.append({
-            "svt_id": int(s["id"]), "name": s["name"], "cls": str(s["servant_class"] or "").lower(),
+            "svt_id": int(s["id"]), "name": s["name"],
+            "cls": str(s["servant_class"] or "").lower(),
             "cls_cn": CLASS_CN.get(str(s["servant_class"] or "").lower(), ""),
             "rarity": int(s["rarity"] or 0),
-            "count": len(hit), "ces": hit,
-            "asc": ("灵基" + "·".join(str(a) for a in sorted(need_asc))) if need_asc else "",
+            "jp": str(s.get("region") or "CN") == "JP",
+            "count": len(union), "ces": list(union.values()),
+            "combos": combo_list,
         })
     out.sort(key=lambda x: (-x["count"], -x["rarity"], x["name"]))
     _cache.update({"at": time.time(), "data": out})
@@ -178,22 +202,28 @@ def rank_grouped(cls_key: str = "", top: int = 0) -> dict:
 
     groups: dict[tuple, dict] = {}
     for r in rows:
-        key = tuple(sorted(str(c.get("ce_id") or c["ce_no"]) for c in r["ces"]))
-        g = groups.get(key)
-        if g is None:
-            g = groups[key] = {"count": r["count"], "ces": r["ces"], "svts": []}
-        g["svts"].append({"svt_id": r["svt_id"], "name": r["name"],
-                          "rarity": r["rarity"], "cls_cn": r["cls_cn"],
-                          "asc": r.get("asc", "")})
+        # 一个从者可能有几套「灵基组合」，每套都单独成组展示
+        combos = r.get("combos") or [{"ces": r["ces"], "stage_label": ""}]
+        for cb in combos:
+            key = tuple(sorted(str(c.get("ce_id") or c["ce_no"]) for c in cb["ces"]))
+            g = groups.get(key)
+            if g is None:
+                g = groups[key] = {"count": cb.get("count", r["count"]),
+                                   "ces": cb["ces"], "svts": []}
+            g["svts"].append({"svt_id": r["svt_id"], "name": r["name"],
+                              "rarity": r["rarity"], "cls_cn": r["cls_cn"],
+                              "jp": r.get("jp", False),
+                              "asc": cb.get("stage_label", "")})
     out = sorted(groups.values(), key=lambda g: (-g["count"], -len(g["svts"])))
     for g in out:
         g["svts"].sort(key=lambda x: (-x["rarity"], x["name"]))
     total_groups = len(out)
     total_svts = len(rows)
+    jp_total = len([r for r in rows if r.get("jp")])
     if top:
         out = out[:top]
     return {"groups": out, "total_groups": total_groups, "total_svts": total_svts,
-            "top": top, "cls": cls_key,
+            "jp_total": jp_total, "top": top, "cls": cls_key,
             "cls_cn": CLASS_CN.get(cls_key, "") if cls_key else ""}
 
 
