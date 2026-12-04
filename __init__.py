@@ -1494,6 +1494,14 @@ async def fgo_any(bot: Bot, ev: Event):
             cls_filter, query = _cls, _nm
     scope = scope_of(ev)
     matches = searcher.resolve(query, scope)
+    # 「名字 + 职阶」的职阶过滤要在别名捷径之前做，否则 fgo玉藻前 术
+    # 会被别名捷径直接放行成两条候选
+    if cls_filter:
+        matches = [(et, [r for r in rows
+                         if str(r["servant_class"]).lower() == cls_filter]
+                    if et == "servant" else rows)
+                   for et, rows in matches]
+        matches = [(et, rows) for et, rows in matches if rows]
     # 别名命中（「C呆」→ 阿尔托莉雅·卡斯特、「黑杯」→ 黑之圣杯）直接放行，
     # 自定义别名和内置别名表都算
     from .core.db import alias_targets
