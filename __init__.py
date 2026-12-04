@@ -1495,7 +1495,8 @@ async def fgo_any(bot: Bot, ev: Event):
     from .core.db import alias_targets
 
     if alias_store.find(scope, query) or alias_targets(query):
-        return await _reply_matches(bot, ev, query, matches)
+        # 套号要一起带过去，否则 fgo玛修 2 / fgo托勒密 2 永远出第 1 套
+        return await _reply_matches(bot, ev, query, matches, set_no=set_no)
     # 只认「名称完全一致」或「名称以它开头」：包含匹配（%q%）会让
     # 「fgo你抽到摩根了吗」这种闲聊也命中，不符合「不匹配不响应」
     filtered = []
