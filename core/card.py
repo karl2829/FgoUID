@@ -143,7 +143,8 @@ def np_variants(model: dict) -> list[dict]:
     mods = np0.get("modules") or []
     seen, uniq = set(), []
     for mod in mods:
-        sig = json.dumps({k: mod.get(k) for k in ("name", "rank", "sub", "chips", "effects")},
+        # 只比名称/等级/副标题：module 编号和充能数值差异不算「另一套宝具」
+        sig = json.dumps({k: mod.get(k) for k in ("name", "rank", "sub")},
                          ensure_ascii=False, sort_keys=True)
         if sig in seen:
             continue
