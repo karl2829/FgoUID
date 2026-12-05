@@ -584,6 +584,17 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
     def _category(sid: int) -> str:
         return str((svt.get(sid) or {}).get("gacha") or "")
 
+    # 手工指定某些卡池的歪池范围：overrides/pool_spook.json {gid: "常驻+剧情限定"}
+    _SPOOK_OVERRIDE: dict[int, str] = {}
+    try:
+        _ovp = PKG / "overrides" / "pool_spook.json"
+        if _ovp.is_file():
+            for _k, _v in json.loads(_ovp.read_text(encoding="utf-8")).items():
+                if str(_k).isdigit():
+                    _SPOOK_OVERRIDE[int(_k)] = str(_v)
+    except Exception:
+        _SPOOK_OVERRIDE = {}
+
     def _spook_ok(gid: int, sid: int) -> bool:
         """这个池子的「歪」范围能不能出这只从者。
 
@@ -598,6 +609,9 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         cat = _category(sid)
         if typ == "chargeStone":
             return False
+        ov = _SPOOK_OVERRIDE.get(gid)
+        if ov:
+            return cat in ov
         if "剧情" in nm or "常驻" in nm:
             return True
         return cat == "常驻"
