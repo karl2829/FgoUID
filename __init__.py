@@ -2290,13 +2290,18 @@ async def _login_sync_job(bot: Bot, ev: Event, qq: str, sess: dict,
         _save_session(qq, sess, latest_usk)
         _LOGIN_LOCK[qq] = time.time()          # 全部成功后才计冷却
         await bot.send(f"同步完成（{region_cn}区）：{model['five_owned']} 骑五星 · "
-                       f"导出 {get_year_span(model)}")
+                       f"已导出全部抽卡记录")
         if model.get("_no_hist"):
             await bot.send(
                 "ℹ️ 这次没取到逐抽记录：游戏端只保留最近约 60 天的抽卡明细。\n"
                 "五星总数、图鉴、出货率仍然准确（来自图鉴累计），"
                 "但「抽卡记录」「时间轴」会是空的——从今天起每次 fgo刷新 都会累积，攒起来就有了。")
-        card = await get_card_png(model, quality)
+        # 登录后默认展示「全部抽卡记录」（按五星获得时间平铺）
+        try:
+            all_model = userprofile_load(fgo_uid, "all") or model
+        except Exception:
+            all_model = model
+        card = await get_card_png(all_model, quality)
         if card:
             await bot.send(MessageSegment.image(card))
     except asyncio.CancelledError:
