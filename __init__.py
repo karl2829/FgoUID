@@ -2801,7 +2801,10 @@ def userprofile_load(uid, mode: str = "year", year: int | None = None):
                 con.close()
         except Exception:
             gtype = {}
-        return build_all(stored, nums, gtype)
+        from .core.account_card import apply_owned_counts
+
+        return apply_owned_counts(build_all(stored, nums, gtype),
+                                  meta.get("coll_raw") or {})
 
     raw = Path(".userdata/raw") / str(uid)
     top = raw / "toplogin.json"
@@ -2815,7 +2818,15 @@ def userprofile_load(uid, mode: str = "year", year: int | None = None):
         model = card_model(rep, hist, mode, year=year)
     else:
         model = userprofile.load(uid)
-    return _self_heal_bag(uid, model)
+    model = _self_heal_bag(uid, model)
+    try:
+        from .core.account_card import apply_owned_counts
+
+        meta = userprofile.load_meta(uid) or {}
+        model = apply_owned_counts(model, meta.get("coll_raw") or {})
+    except Exception:
+        pass
+    return model
 
 
 def _self_heal_bag(uid, model):
