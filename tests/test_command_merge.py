@@ -158,3 +158,12 @@ def test_year_pick_config_exists():
     assert isinstance(y, dict) and int(y.get("count") or 0) == 1
     assert y.get("start") and y.get("end")
     assert "1亿下载" in str(y.get("campaign") or "")
+
+
+def test_login_shows_all_records_by_default():
+    """扫码登录成功后默认发「全部抽卡记录」卡，而不是当年记录。"""
+    src = _src()
+    i = src.index("async def _login_sync_job")
+    body = src[i:i + 6000]
+    assert 'userprofile_load(fgo_uid, "all")' in body
+    assert "已导出全部抽卡记录" in body

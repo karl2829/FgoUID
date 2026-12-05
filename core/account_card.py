@@ -2549,6 +2549,9 @@ def card_html(model: dict) -> str:
 async def get_card_png(model: dict, quality: str = "std") -> bytes | None:
     if not render.available() or not model.get("grid"):
         return None
+    # 全部记录卡（上百骑五星平铺）hd PNG 到 4~5MB，base64 有截断风险 → 同分辨率 WebP
+    if quality == "hd" and model.get("mode") == "all" and len(model.get("grid_year") or []) >= 80:
+        quality = "std"
     html = card_html(model)
     key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]
     d = store.file("cards")
