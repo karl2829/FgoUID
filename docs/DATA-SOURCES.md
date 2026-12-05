@@ -1,0 +1,199 @@
+# FGOUID 数据来源地图（按功能维度）
+
+> 目的：把「这张卡上的每个数字/每张图从哪来」讲清楚，避免出现「同一数据两个来源、改一个忘一个」。
+> 与 `DATA-RULES.md`（字段口径）、`FEATURES.md`（功能规格）配合看。
+
+## 一、来源总览（9 类）
+
+| 代号 | 来源 | 提供什么 | 什么时候连 |
+|---|---|---|---|
+| **快照** | 游戏登录快照（B站 SDK + 国服游戏服）| 账号数据：从者/图鉴/礼装/御主礼装/抽卡记录/羁绊/道具/任务/硬币 | 用户 `fgo登录` / `fgo刷新` 时 |
+| **wiki** | fgo-wiki 本地仓库（数据落地层，由 Atlas + Mooncell 生成 MD/raw）| 从者/礼装/活动/卡池/羁绊礼装/别名/道具名 | 每日 20:00 `wiki/scripts/sync_all.py` |
+| **Atlas-构建** | `api.atlasacademy.io`（构建期直连）| basic_servant/basic_equip 增量、nice 详情、按灵基数据、图鉴编号 | 每日同步 / 补数据时 |
+| **Atlas-CDN** | `static.atlasacademy.io`（运行时）| 头像、立绘、技能图标、宝具卡面、礼装图、御主礼装图、职阶图标、道具图标 | 渲染卡片时按需 |
+| **jsdelivr** | `cdn.jsdelivr.net/gh/karl2829/fgo-images`（运行时）| 金色职阶图标、卡池横幅 | 渲染卡片时按需 |
+| **Mooncell** | Mooncell 图鉴（经 fgo-wiki 落地）| 卡池名/UP 名单/礼装获取途径/活动/关卡/任务名 | 每日同步时（wiki 侧）|
+| **Chaldea** | `api.chaldea.center` / `api.atlas.chaldea.center`（运行时）| 玩家共享阵容、关卡/活动结构 | `fgo阵容` 时 |
+| **官网** | `api.biligame.com/news`（运行时）| 公告、维护、日历 | `fgo日历` / 公告推送 |
+| **本地/人工** | `assets/`、`card/assets/`、`overrides/*.json`、`user_aliases.json` | 小图标、人工修正、别名 | 常驻 |
+
+## 二、运行时数据流
+
+```
+fgo登录 / fgo刷新
+   └─ 游戏快照 → data/FGOUID/users/<uid>.json.gz   （model + meta，唯一账号数据源）
+fgo<功能>
+   ├─ 读 users/<uid>.json.gz（账号相关）
+   ├─ 读 data/fgo.db（只读索引：从者/礼装/活动/卡池/羁绊…）
+   └─ 按需拉 static.atlasacademy.io / jsdelivr / Chaldea / 官网
+```
+
+**运行时不会去 Atlas 的 API 接口**（除了阵容的 Chaldea）；所有结构化数据都来自 DB 和用户档。
+
+## 三、按功能维度：数据来源
+
+### 3.1 从者卡 `fgo从者`
+| 数据 | 来源 | 落点 |
+|---|---|---|
+| 名称/职阶/星级/COST/属性/阵营/性别/特性/ATK/HP | wiki 从者 MD（Atlas CN/JP）| `servants` |
+| 技能/宝具/充能/升级数值/灵基形态/多套 | wiki 从者 MD（card-render 解析，Atlas CN）| `servant_cards`（zlib JSON）|
+| 立绘 / 宝具卡面 / 技能图标 | Atlas CDN：`CharaGraph/{id}/…`、`Servants/Commands/{id}/…`、`SkillIcons/…` | `data/FGOUID/art/`（LRU 300MB）|
+| 指令卡/星级/职阶小图标 | 本地 `card/assets/`（随包）| 无 |
+| 别名命中 | `aliases`（wiki alias_map + 内置例外）| DB |
+
+### 3.2 礼装卡 `fgo礼装`
+| 数据 | 来源 | 落点 |
+|---|---|---|
+| 名称/星级/COST/类型/一行效果 | wiki 礼装 MD | `craft_essences` |
+| 立绘/图标/等级/效果明细/解说/获取途径 | wiki raw（Atlas nice_equip）+ Mooncell 获取途径快照 `raw/acquisition/ces.json` | `ce_details` |
+| 方脸头像 | Atlas CDN `Faces/f_{id}0.png` | `art/` 缓存 |
+
+### 3.3 御主礼装 `fgo御主衣服`
+| 数据 | 来源 | 落点 |
+|---|---|---|
+| 名称/技能/冷却/解说 | wiki 御主礼装 MD（Atlas `nice/CN/MC/{id}`）| `mystic_codes` |
+| 衣服图/模型图 | `extraAssets` 里的 URL（Atlas CDN）| `art/` 缓存 |
+
+### 3.4 图鉴 `fgo图鉴`
+| 数据 | 来源 |
+|---|---|
+| 五星/四星全量 + 图鉴编号 + 获取类别 | `servants` + `servant_cno`（wiki/Atlas basic_servant）|
+| 持有数量 | 用户档 `meta.coll_raw` / `meta.usv_raw`（游戏快照）|
+| 头像 | Atlas CDN `Faces/f_{id}0.png` |
+
+### 3.5 档案 `fgo档案`
+| 数据 | 来源 |
+|---|---|
+| 御主名/等级/ID/连续登录/御主礼装 | 游戏快照（`model` 基础字段）|
+| 总抽数/福袋次数/五星数/出货率/评级 | 快照 + `gacha_names`（类型/开池时间）+ 年度快照 |
+| 五星图鉴分母 | `servants`（口径见 FEATURES 第 8 节）|
+
+### 3.6 抽卡记录（当年 / 全部 / 时间轴 / 年终总结）
+| 数据 | 来源 |
+|---|---|
+| 每只五星的获得时间/数量/宝具等级 | 用户档 `meta.coll_raw`（首次）+ `meta.usv_raw`（副本）+ `hist`（60 天逐抽）|
+| 卡池名/类型/开池时间/UP 名单 | `gacha_names`（wiki Mooncell 卡池一览 + Atlas 回填 featured）|
+| 福袋判定 | `gacha_names.gacha_type = chargeStone` |
+| 自选/赠送判定 | 规则在 `FEATURES.md` 9.4；人工配置 `overrides/year_pick.json` |
+| 人工修正 | `overrides/year_record.json` |
+| 头像 | Atlas CDN Faces |
+
+### 3.7 羁绊户口 / 我的羁绊 / 羁绊加成 / 羁绊礼装
+| 数据 | 来源 |
+|---|---|
+| 从者特性/阵营/属性/性别/职阶 | `servants`（wiki）+ `svt_ascension`（Atlas 按灵基）|
+| 礼装条件文本/服务器/达标名单 | `bond_bonus`（wiki 羁绊礼装 MD）+ `bond_bonus_svt`（Mooncell 特性页 + Atlas CN 校验）|
+| 从者↔羁绊礼装 | `bond_ce`（wiki）|
+| 我的羁绊等级 | 用户档 `meta.bonds`（游戏快照）|
+| 头像（日服从者）| Atlas JP Faces `Faces/f_{id}0.png` |
+
+### 3.8 阵容 `fgo阵容`
+| 数据 | 来源 |
+|---|---|
+| 关卡/活动结构 | Atlas Chaldea：`api.atlas.chaldea.center` |
+| 玩家共享阵容 | Chaldea：`api.chaldea.center/api/v1/teams/` |
+| 从者头像/礼装头像/御主礼装图标/职阶图标 | Atlas CDN（Faces/CharaGraph/MysticCode/ClassIcons）+ 本地 `card/assets` |
+| 礼装名 | `ce_names` |
+
+### 3.9 活动 / 卡池 / 日历 / 公告
+| 数据 | 来源 |
+|---|---|
+| 活动名称/时间/类型 | wiki 活动 MD（Atlas `basic_event`）→ `events` |
+| 活动横幅 | `events.banner`（Atlas `Banner/event_war_*.png`，`sync_gacha` 回填）|
+| 卡池名称/时间/类型/UP 名单 | wiki 卡池 MD（Mooncell）→ `gacha`/`gacha_names`；UP 名单 Atlas 回填 |
+| 卡池横幅 | jsdelivr fgo-images（国内访问快）|
+| 公告/维护 | B站官网 `api.biligame.com/news` → `news` 表 |
+| 日历 | `news` + `events` + `gacha` 的时间轴 |
+
+### 3.10 硬币 / 日常
+| 数据 | 来源 |
+|---|---|
+| 从者币数量/未换 | 游戏快照 `meta.coins`（`userSvt` 硬币字段）|
+| 圣杯/礼物箱/星图/任务 | 游戏快照（`model` 内字段）|
+| 周常/月常任务名 | `weekly_sets`（历史表，当前流水线不更新，见风险 7.4）|
+| 道具图标 | Atlas CDN `Items/{id}.png` |
+
+### 3.11 别名 / 今日老婆
+| 数据 | 来源 |
+|---|---|
+| 内置别名 | wiki `data/alias_map.json` + `overrides/default_aliases_exceptions.json` → `aliases` |
+| 用户自定义别名 | `data/FGOUID/user_aliases.json`（机器人共用）|
+| 今日老婆候选 + 立绘 | `servants` / `servant_cards.art_url`（Atlas CDN 立绘）|
+
+### 3.12 帮助 / 测试 / 诊断
+| 数据 | 来源 |
+|---|---|
+| 帮助文案 | `core/help_card.py` 写死 + 本地素材 |
+| 诊断 | `data/fgo.db` 版本、`data/FGOUID/art` 缓存、渲染可用性、当前绑定（不联网）|
+
+## 四、图片素材清单
+
+| 素材 | URL 模板 | 使用方 | 缓存 |
+|---|---|---|---|
+| 从者方头像 | `static.atlasacademy.io/{CN\|JP}/Faces/f_{id}0.png` | 图鉴/记录/档案/羁绊/硬币/别名/阵容 | `art/` |
+| 从者立绘 | `CharaGraph/{id}/{file}`（built by card-render，存 `art_url`）| 从者卡/今日老婆/阵容 | `art/` |
+| 宝具卡面 | `Servants/Commands/{id}/card_servant_np*.png` | 从者卡 | `art/` |
+| 技能图标 | `SkillIcons/{icon}.png`（CN 缺→JP）| 从者卡/御主礼装 | `art/` |
+| 指令卡图标 | 本地 `card/assets/` | 从者卡/礼装卡 | 随包 |
+| 职阶图标（金）| `cdn.jsdelivr.net/gh/karl2829/fgo-images@main/fgo/classes/{cls}_gold.png` | 从者卡/记录/档案 | `art/` |
+| 职阶图标（三阶）| 本地 `card/assets/{cls}_{gold\|silver\|bronze}.png` | 从者卡/阵容 | 随包 |
+| 礼装方脸 | `Faces/f_{id}0.png` | 礼装卡/羁绊/阵容 | `art/` |
+| 礼装立绘 | `ce_details.art_url`（from `extraAssets.charaGraph`）| 礼装卡 | `art/` |
+| 御主礼装图 | `MysticCode/{id}.png` | 御主衣服/阵容 | `art/` |
+| 活动横幅 | Atlas `Banner/event_war_*.png` | 活动/日历 | 直接 URL |
+| 卡池横幅 | jsdelivr fgo-images | 卡池/日历 | 直接 URL |
+| 道具图标 | `Items/{id}.png` | 日常/档案 | `art/` |
+| 星星/徽标/指令卡 | 本地 `card/assets/` | 多张卡 | 随包 |
+| 公告图 | 官网返回图片 | 公告卡 | 直接 URL |
+
+**缓存**：大图在 `data/FGOUID/art/`（LRU，默认 300MB，`FGOUID_ART_CACHE_MB` 可调）；
+卡片图在 `data/FGOUID/cards/*.img`（HTML 哈希）。
+
+## 五、数据库表来源清单（`data/fgo.db`，20 张）
+
+| 表 | 来源 | 生成方 |
+|---|---|---|
+| `servants` | wiki 从者 MD（Atlas CN/JP）| `tools/sync_from_wiki.py` |
+| `servant_cards` | wiki 从者 MD（card-render，Atlas CN 技能/宝具/立绘 URL）| `tools/sync_cards.py`（跳过 800100）|
+| `servant_cno` | Atlas `basic_servant.json` CN+JP | `tools/sync_servant_cno.py` |
+| `craft_essences` | wiki 礼装 MD | `sync_from_wiki` |
+| `ce_details` | wiki raw（Atlas nice_equip）+ Mooncell 获取途径 + MD 解说 | `tools/sync_ce.py` |
+| `ce_names` | wiki 礼装名（CN/JP）| `tools/sync_ce_names.py` |
+| `mystic_codes` | wiki 御主礼装 MD + raw（Atlas MC）| `tools/sync_mystic.py` |
+| `events` | wiki 活动 MD（Atlas）| `sync_from_wiki` + 横幅 `sync_gacha` |
+| `gacha` / `gacha_names` | wiki 卡池 MD（Mooncell）+ Atlas UP 名单/横幅 | `sync_from_wiki` / `sync_gacha` / `sync_gacha_ids` |
+| `quest_names` | wiki 关卡（Mooncell）| `tools/sync_quests.py` |
+| `shop_names` | wiki 商店（Mooncell）| `tools/sync_shops.py` |
+| `bond_bonus` / `bond_bonus_svt` | wiki 羁绊礼装 MD + Mooncell 特性页 + Atlas CN 校验 | `sync_bond_bonus` / `sync_bond_bonus_svt` / `verify_bond_bonus` |
+| `bond_ce` | wiki 羁绊礼装 | `tools/sync_bond_ce.py` |
+| `svt_voice` | wiki 从者召唤台词 | `tools/sync_voice.py` |
+| `svt_ascension` | Atlas `nice` 从者按灵基数据 | `tools/sync_ascension.py` |
+| `aliases` | wiki alias_map + 例外表 + 自定义 | `fix_default_aliases` / `aliases.py` |
+| `item_names` | 历史脚本（当前流水线未更新）| — |
+| `weekly_sets` | 历史脚本（当前流水线未更新）| — |
+
+## 六、请求与缓存策略
+
+| 时机 | 会连什么 | 频率 |
+|---|---|---|
+| 用户 `fgo登录`/`fgo刷新` | 游戏服（topLogin + 卡池历史）| 用户触发 |
+| 渲染任意卡 | Atlas CDN / jsdelivr（按缺哪张图拉哪张）| 首次拉、之后缓存 |
+| `fgo阵容` | Chaldea（关卡 + 共享阵容）| 用户触发（结果缓存）|
+| `fgo日历`/公告 | B站官网 | 用户触发 |
+| 每日 20:00 | wiki 同步（Atlas/Mooncell）+ FGOUID 落库 | 每天一次 |
+
+运行时**不访问** `api.atlasacademy.io` 的结构化接口；它只在构建期（每日同步/补数据）使用。
+
+## 七、风险与建议
+
+1. **同一数据多来源**：
+   - 卡池名/UP 名单：Mooncell（wiki 卡池 MD）与 Atlas `featuredSvtIds` 两条链，最终以 `gacha_names.featured` 为准；
+     官方/Atlas 都没名单的池用 `overrides/gacha_featured.json` 手工补。
+   - 从者中文名：Atlas CN 名称（wiki MD）；日服独有从者的中文名需人工补。
+2. **截图类快照可能滞后**：礼装获取途径来自 Mooncell 快照 `raw/acquisition/ces.json`，礼装新出时可能缺。
+3. **CDN 依赖**：头像/立绘全在 `static.atlasacademy.io`，抽风时卡片会黑块（已做 LRU + 预热 + 失败退本地图标）。
+4. **历史表**：`item_names` / `weekly_sets` 当前没有同步工具（`daily` 会用 `weekly_sets`），需要时补 `tools/sync_items.py`。
+5. **日服数据**：从者/头像走 Atlas JP；日服专属从者在羁绊户口里单独标「日」。
+6. **Chaldea 是社区接口**：偶尔超时，阵容卡已有超时提示。
+7. **新增数据源时**：先在本表登记来源和落库位置，再写 `tools/sync_<名>.py` 并登记到 `tools/sync_all.py` 的 STEPS；
+   纯人工数据放 `overrides/`，不要手改 `data/fgo.db`。
