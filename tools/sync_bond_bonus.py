@@ -104,7 +104,8 @@ def main() -> int:
         else:
             ces = [c[:8] + (cls, c[9]) if c[0] == no else c for c in ces]
 
-    con.executemany("INSERT OR REPLACE INTO bond_bonus VALUES (?,?,?,?,?,?,?,?,?,?)", ces)
+    con.executemany("INSERT OR REPLACE INTO bond_bonus (ce_no, name, cond, base, mx, server,"
+                            " total, ce_id, cls_only, art_url) VALUES (?,?,?,?,?,?,?,?,?,?)", ces)
     con.executemany("INSERT INTO bond_bonus_svt VALUES (?,?,?,?,?,?)", svts)
     con.commit()
     con.close()

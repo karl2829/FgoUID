@@ -30,6 +30,10 @@ DEFAULT_DB = ROOT / "data" / "fgo.db"
 DEFAULT_WIKI = Path(os.environ.get("FGO_WIKI", "~/fgo-wiki")).expanduser()
 DEFAULT_CR = Path(os.environ.get("FGO_WIKI", "~/fgo-wiki")).expanduser() / "card-render".rstrip("/")
 
+# 手工维护的从者卡：不参与自动重建（玛修是 3 形态手工卡，MD 不是通用格式，
+# 解析器会把它拆成 8 段宝具）。要强制重建加 --include-manual。
+MANUAL_SERVANTS = {"800100"}
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS servant_cards (
     id      TEXT NOT NULL,
@@ -101,6 +105,8 @@ def main() -> int:
     ap.add_argument("--region", default="CN", choices=["CN", "JP"])
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--verbose", action="store_true")
+    ap.add_argument("--include-manual", action="store_true",
+                    help="连手工维护的从者卡（玛修）一起重建")
     a = ap.parse_args()
 
     if not a.wiki.is_dir():
@@ -110,6 +116,11 @@ def main() -> int:
     con = sqlite3.connect(a.db)
     con.executescript(SCHEMA)
     ids = servant_ids(con, a.region)
+    if not a.include_manual:
+        skipped = [i for i in ids if str(i) in MANUAL_SERVANTS]
+        ids = [i for i in ids if str(i) not in MANUAL_SERVANTS]
+        if skipped:
+            print(f"跳过硬编码手工卡：{skipped}")
     if a.limit:
         ids = ids[: a.limit]
     print(f"待处理 {len(ids)} 个{con.execute('SELECT COUNT(*) FROM servants WHERE region=?', (a.region,)).fetchone()[0]}个中")
