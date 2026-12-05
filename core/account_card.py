@@ -1990,7 +1990,7 @@ def refresh_sources(model: dict) -> dict:
     changed = False
     for e in pools:
         for c in e.get("cards") or []:
-            if c.get("src") in ("self", "unknown"):
+            if c.get("src") in ("self", "gift", "pick", "unknown"):
                 continue
             gid = int(c.get("pool_id") or 0)
             if not gid or gid not in gtype:
@@ -2011,7 +2011,7 @@ def refresh_sources(model: dict) -> dict:
                 cnt[c.get("src", "unknown")] += int(c.get("count") or 1)
         st = model.get("year_stat") or {}
         st["up"], st["off"] = cnt["up"], cnt["off"]
-        st["bag"], st["self"] = cnt["bag"], cnt["self"]
+        st["bag"], st["self"] = cnt["bag"], cnt["self"] + cnt["gift"] + cnt["pick"]
         st["unknown"] = cnt["unknown"]
         draws_n = st["up"] + st["off"]
         st["rate"] = (st["up"] / draws_n * 100) if draws_n else 0.0
