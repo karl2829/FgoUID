@@ -571,7 +571,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
                 if st < ts - ATTRIBUTE_WINDOW:
                     continue
                 n = int(gacha_num.get(gid, 0) or 0)
-                if n > 0 and str(g.get("gacha_type")) != "friendPoint":
+                if n > 0 and str(g.get("gacha_type")) != "friendPoint" and _spook_ok(gid, sid):
                     fallback.append((gid, n))
             if not fallback:
                 return 0
@@ -580,6 +580,27 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         cands.sort(key=lambda x: (x[1] == "chargeStone", x[2],
                                   -int(gacha_num.get(x[0], 0) or 0)))
         return cands[0][0]
+
+    def _category(sid: int) -> str:
+        return str((svt.get(sid) or {}).get("gacha") or "")
+
+    def _spook_ok(gid: int, sid: int) -> bool:
+        """这个池子的「歪」范围能不能出这只从者。
+
+        * 常驻：任何圣晶石池都能歪到
+        * 剧情限定：只有剧情池 / 常驻池能歪到（限定 UP 池的歪池只有常驻）
+        * 限定：歪不出来（只在 UP 池里）
+        * 福袋：没有歪池，只有固定名单
+        """
+        g = gtype.get(gid) or {}
+        nm = str(g.get("name") or "")
+        typ = str(g.get("gacha_type") or "")
+        cat = _category(sid)
+        if typ == "chargeStone":
+            return False
+        if "剧情" in nm or "常驻" in nm:
+            return True
+        return cat == "常驻"
 
     def match_pool(sid: int, ts: int) -> int:
         """只有当逐抽记录里的时间与这只从者的获得时间对得上，才敢说它来自那个池。"""
@@ -665,17 +686,23 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             continue                      # 图鉴里有这个从者但从没获得过
         seen_sid.add(sid)
         s_meta = svt.get(sid, {})
-        got_n = max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0), 1)
+        # 赠送的 5 宝（所罗门这种）游戏只记 1 次获得、但宝具等级是 5；
+        # 数量标识取 max(累计获得, 宝具等级)
+        got_n = max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0),
+                    int(r.get("treasureDeviceLv1") or 1), 1)
         gid, src = 0, "self"
         # 先按卡池归属找：逐抽记录精确匹配 → 当时的开放卡池推断。
         # 只有「两个都找不到、且那段时间确实没有抽卡记录」才算自选/赠送。
         # （之前先判 is_non_gacha，逐抽记录不全时会把抽出来的判成自选）
         gid = match_pool(sid, ts) or attribute_pool(sid, ts)
         if gid and is_normal_pool(gid):
-            continue                      # 常驻 / 剧情池不算
-        ginfo = gtype.get(gid) or {}
+            # 常驻 / 剧情池不单独成框：先记「来源未确定」，年度自选判定会认领其中一只
+            gid, src = 0, "unknown"
+            ginfo = {}
+        else:
+            ginfo = gtype.get(gid) or {}
         feats = {int(x) for x in (featured_map.get(gid) or []) if str(x).isdigit()}
-        if str(ginfo.get("gacha_type") or "") == "chargeStone":
+        if gid and str(ginfo.get("gacha_type") or "") == "chargeStone":
             src = "bag"
         elif gid and sid in feats:
             src = "up"
@@ -683,8 +710,6 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             src = "off"
         elif is_non_gacha(ts):
             src = "self"                  # 那两个都找不到 + 期间没抽卡 → 自选/赠送
-        else:
-            src = "unknown"
         yg.append({
             "svt_id": sid, "name": s_meta.get("name", ""), "cno": cno.get(sid, 0),
             "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "ts": ts,
@@ -710,10 +735,12 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         gid, src = 0, "self"
         gid = match_pool(sid, ts) or attribute_pool(sid, ts)
         if gid and is_normal_pool(gid):
-            continue                      # 常驻 / 剧情池不算
-        ginfo = gtype.get(gid) or {}
+            gid, src = 0, "unknown"        # 同上：交给年度自选判定
+            ginfo = {}
+        else:
+            ginfo = gtype.get(gid) or {}
         feats = {int(x) for x in (featured_map.get(gid) or []) if str(x).isdigit()}
-        if str(ginfo.get("gacha_type") or "") == "chargeStone":
+        if gid and str(ginfo.get("gacha_type") or "") == "chargeStone":
             src = "bag"
         elif gid and sid in feats:
             src = "up"
@@ -912,21 +939,42 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             slot["ts"] = max(slot["ts"], g["ts"])
         ent["ts"] = max(ent["ts"], g["ts"])
 
-    # 自选券一年只有一次：多于 1 个「自选」的，其余应该是歪出来的（或未定）
-    _selfs = sorted([g for g in yg if g.get("src") == "self"],
-                    key=lambda g: -int(g.get("ts") or 0))
-    for _g in _selfs[1:]:
-        _gid = match_pool(int(_g["svt_id"]), int(_g["ts"])) or \
-            attribute_pool(int(_g["svt_id"]), int(_g["ts"]))
-        if _gid:
-            _gi = gtype.get(_gid) or {}
-            _ft = {int(x) for x in (featured_map.get(_gid) or []) if str(x).isdigit()}
-            _g["pool_id"] = _gid
-            _g["src"] = ("bag" if str(_gi.get("gacha_type") or "") == "chargeStone"
-                         else ("up" if int(_g["svt_id"]) in _ft else "off"))
-        else:
-            _g["src"] = "unknown"
-        _g.pop("from", None)
+    # 年度「自选★5」：每年固定次数（overrides/year_pick.json 维护，自选范围=常驻/剧情限定）。
+    # 没被 UP 池解释掉的常驻/剧情限定五星：前 N 只算自选，多出来的才是歪
+    # （歪只能进「能歪出这只」的池：常驻任何石池都能歪，剧情限定只有剧情/常驻池能歪）。
+    def _pick_quota(y: int) -> int:
+        p = PKG / "overrides" / "year_pick.json"
+        try:
+            d = json.loads(p.read_text(encoding="utf-8"))
+            v = d.get(str(y), d.get("default", 0))
+            return max(int(v or 0), 0)
+        except Exception:
+            return 0
+
+    def _apply_year_pick(rows: list[dict], y: int) -> None:
+        quota = _pick_quota(y)
+        cand = [g for g in rows
+                if g.get("src") in ("off", "unknown")
+                and _category(int(g["svt_id"])) in ("常驻", "剧情限定")]
+        if not cand:
+            return
+        # 先挑最解释不清的：unknown（池子都没定）优先，其次按获得时间从新到旧
+        cand.sort(key=lambda g: (0 if g.get("src") == "unknown" else 1,
+                                 -int(g.get("ts") or 0)))
+        for g in cand[:quota]:
+            g["src"], g["pool_id"] = "self", 0
+        for g in cand[quota:]:
+            sid, ts = int(g["svt_id"]), int(g.get("ts") or 0)
+            gid = attribute_pool(sid, ts)
+            if gid and not _spook_ok(gid, sid):
+                gid = 0
+            if gid:
+                g["pool_id"], g["src"] = gid, "off"
+            else:
+                g["pool_id"], g["src"] = 0, "unknown"
+
+    if mode != "all":
+        _apply_year_pick(yg, year)
 
     year_pools = []
     rank = {"up": 0, "bag": 1, "off": 2, "unknown": 3, "self": 4}

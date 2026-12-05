@@ -145,3 +145,13 @@ def test_full_chinese_class_names_parse():
                       ("他人格", "alterego"), ("暗杀者", "assassin"), ("盾兵", "shielder")):
         nm, c, _ = parse_servant_query(f"{word} 所罗门")
         assert c == cls, word
+
+
+def test_year_pick_config_exists():
+    """年度自选次数配置（overrides/year_pick.json）2026 = 1。"""
+    import json
+    from pathlib import Path
+
+    p = Path(__file__).resolve().parent.parent / "overrides" / "year_pick.json"
+    d = json.loads(p.read_text(encoding="utf-8"))
+    assert int(d.get("2026") or 0) == 1
