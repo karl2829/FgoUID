@@ -261,6 +261,7 @@
 
 ## 21. 设置 / 黑名单
 - `fgo设置`：出图开关、画质（hd/std/lite）、推送等，按群/按人（`core/settings.py`）。
+- `fgo设置抽卡记录`：控制逐抽记录的历史累积策略（`fgo_set_hist`）。
 - `fgo拉黑/解黑/黑名单`：直接写 GsCore 的 SV 配置 `black_list`（`core/blacklist.py`），GsCore 在分发阶段拦截。
 
 ## 22. 反馈 `fgo问题`
@@ -272,6 +273,7 @@
 ## 24. 日历/公告
 - `fgo日历`：`news` 表 + 活动/卡池时间轴。
 - 维护推送：官网公告抓取（`core/news.py`）+ `news_card.py`。
+- `fgo公告测试` / `推送测试`：手动发一条公告推送用于检查渲染/推送链路（`fgo_notice_test`）。
 
 ## 25. 帮助/测试/诊断
 - `fgo帮助`：指令说明卡（`core/help_card.py`，模型与渲染分离）。
