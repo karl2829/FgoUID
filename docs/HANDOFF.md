@@ -106,6 +106,12 @@ ssh ... 'docker logs ng-gscore --since 2m 2>&1 | grep "插件FGOUID导入成功"
   「技能 X 套 · 宝具 Y 套」，多形态从者写「N 种形态」
 - 线上报错结算：12-03 的 `羁绊加成卡渲染失败：'jp'` 已由 `e62e6f2` 修复（运行时补的达标
   从者没有 jp 字段），12-03 23:37 之后未再出现
+- **每日数据同步（20:00）**：`tools/daily_sync.py` 编排 `wiki/scripts/sync_all.py` → `tools/sync_all.py`
+  → 提交部署，cron 每天 20:00 跑一次（国服/日服晚上更新）。
+  - 无新增数据时直接跳过落库（只看 `entities/` 是否变化，state 时间戳不算）
+  - 落库失败/校验不过（五星分母、卡片数、玛修 forms）自动回滚 `fgo.db`、不部署
+  - cron 环境没有代理变量 → 脚本内置 `127.0.0.1:7890` 默认代理，否则外网请求会挂死
+  - 新增从者/礼装不需要手工补：wiki 增量拉取 → MD → 定向重建
 - **国服 No.459 所罗门（2801200, pretender）补进图鉴**：Atlas CN 12-03 实装，但 wiki 的 CN 从者快照
   只有 458 个 → 图鉴分母一直 184。拉 raw+MD 后定向写入 DB（**不要全量 sync_from_wiki+sync_cards**：
   会把玛修手工 forms 卡冲成 8 段宝具、并清空 mystic_codes/ce_details），分母 184 → 185。

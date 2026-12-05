@@ -264,6 +264,12 @@ Chaldea: (481 − 29) / (39,290 − 29) = 452 / 39,261 = 1.1506% → 1.15%
         靠特性算不出来的条件由名单兜底（至诚的一针覆盖 9 → 115 人，兽科 33 → 51）
       - 〔星属性〕补进特性集合（阵营 + 「X属性」）
       - 测试：tests/test_bond_cond.py
+- [x] **每日增量数据同步（20:00）**（2026-12-05）
+      - `tools/daily_sync.py`：wiki `sync_all.py` → FGOUID `sync_all.py` → 提交部署
+      - 增量方式：从者/礼装用 basic 列表 diff（每区 1 请求），御主礼装用 +10 步长探测
+      - cron：`0 20 * * * /home/dsh/fgo/.venv/bin/python /home/dsh/fgo/FGOUID/tools/daily_sync.py`
+      - 修掉的坑：cron 缺代理会挂死、wiki 脚本不认 FGO_WIKI、sync_cards 会重建玛修手工卡、
+        sync_bond_bonus 列数不匹配、generate_ce 导出新鲜时漏掉新礼装
 - [x] **国服 No.459 所罗门补进数据**（2026-12-05）
       - 现象：图鉴分母停在 184
       - 原因：wiki 的 CN 从者快照没跟上（Atlas CN 已有 2801200 pretender 所罗门），不是玩家图鉴数的问题

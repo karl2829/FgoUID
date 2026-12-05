@@ -46,6 +46,11 @@ def log(msg: str = "") -> None:
 
 def _env() -> dict:
     env = dict(os.environ)
+    # cron 环境没有代理变量，外网请求会挂死；本地代理是这台机器的既定配置
+    for k in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"):
+        env.setdefault(k, "http://127.0.0.1:7890")
+    env.setdefault("NO_PROXY", "localhost,127.0.0.1,::1")
+    env.setdefault("no_proxy", "localhost,127.0.0.1,::1")
     env["FGO_WIKI"] = str(WIKI)
     env["PYTHONPATH"] = f"{DEPS}:{env.get('PYTHONPATH', '')}".rstrip(":")
     return env
@@ -142,6 +147,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true", help="只跑 wiki 增量并报告，不落库不部署")
     ap.add_argument("--no-deploy", action="store_true", help="落库但不提交/推送")
+    ap.add_argument("--force-db", action="store_true", help="wiki 无变更也强制重建数据库")
     a = ap.parse_args()
 
     lockf = open(LOCK, "w")
@@ -163,8 +169,16 @@ def main() -> int:
         log(f"❌ wiki 同步失败（exit {rc}），本轮不落库")
         return 1
 
+    # 只看实体（MD）：每日同步脚本会刷新 data/*_sync_state.json 的时间戳，
+    # 那不是新数据，不能因此触发整库重建
+    wiki_changed = bool(subprocess.run(
+        ["git", "status", "--porcelain", "entities"],
+        cwd=str(WIKI), capture_output=True, text=True).stdout.strip())
     if a.dry_run:
-        log("(dry-run，未落库)")
+        log(f"(dry-run) wiki 是否有变更：{wiki_changed}")
+        return 0
+    if not wiki_changed and not a.force_db:
+        log("没有新增数据，跳过落库（--force-db 可强制重建）")
         return 0
 
     log("② 备份数据库")
