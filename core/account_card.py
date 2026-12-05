@@ -2303,7 +2303,8 @@ def card_html(model: dict) -> str:
                 f'<span class="got">{label}</span></div>')
 
     TAG = {"up": ("UP", "up"), "bag": ("福袋", "bag"), "off": ("歪", "off"),
-           "self": ("自选", "self"), "unknown": ("未定", "unknown")}
+           "self": ("自选", "self"), "pick": ("自选", "self"), "gift": ("赠送", "self"),
+           "unknown": ("未定", "unknown")}
     _new_from = int(model.get("year_new_cno") or 0)     # 图鉴号 >= 它 = 今年新实装
 
     def _ycell(g: dict, show_date: bool = False) -> str:
@@ -2332,8 +2333,9 @@ def card_html(model: dict) -> str:
 
     def _ypool_inner(e: dict) -> str:
         """一个卡池 = 一个带标题的框：池名 + 每张卡（带 UP/歪 标记）+ 底部抽数。"""
-        if e["kind"] == "自选" or any(c.get("src") == "self" for c in e["cards"]):
-            tail = "赠送 / 自选"
+        if e["kind"] in ("自选", "赠送") or any(
+                c.get("src") in ("self", "gift", "pick") for c in e["cards"]):
+            tail = e["kind"] if e["kind"] in ("自选", "赠送") else "赠送 / 自选"
         else:
             # 「福袋」已经标在每张卡左上角，框下只留抽数
             tail = f'{e["draws"]:,}<s>抽</s>'
@@ -2354,7 +2356,8 @@ def card_html(model: dict) -> str:
 
     _TAG_SPAN = {k: f'<span class="tg {c}">{t}</span>' for k, (t, c) in
                  {"up": ("UP", "up"), "bag": ("福袋", "bag"), "off": ("歪", "off"),
-                  "self": ("自选", "self"), "unknown": ("未定", "unknown")}.items()}
+                  "self": ("自选", "self"), "pick": ("自选", "self"), "gift": ("赠送", "self"),
+                  "unknown": ("未定", "unknown")}.items()}
     # 一行最多 8 个「格子」（多黄组按人数占位），显式分行而不是依赖 flex-wrap：
     # pytakumi 对 flex-wrap 的处理是「把条目平均分配」，11 项会被排成 6+5、每格被拉宽
     def _rows_html(pools: list[dict], content_w: int = 984, gap: int = 8,
