@@ -108,6 +108,29 @@ def _con():
     return con
 
 
+def apply_owned_counts(model: dict, coll: dict | None) -> dict:
+    """用图鉴累计 / 宝具等级刷新「当前拥有总数」（老档案免重新同步）。
+
+    游戏对赠送的 5 宝（所罗门）只记 1 次获得（totalGetNum=1），但
+    treasureDeviceLv1=5；右上角数量要显示 5，所以取三者最大。
+    """
+    if not coll:
+        return model
+    for key in ("grid", "grid_year"):
+        for g in model.get(key) or []:
+            v = coll.get(str(g.get("svt_id")))
+            if not isinstance(v, dict):
+                continue
+            try:
+                n = max(int(v.get("totalGetNum") or 0), int(v.get("getNum") or 0),
+                        int(v.get("treasureDeviceLv1") or 1), 1)
+            except (TypeError, ValueError):
+                continue
+            if n > int(g.get("count") or 1):
+                g["count"] = n
+    return model
+
+
 def build_all(model: dict, nums: dict, gtype: dict) -> dict:
     """用已存档案构造「全部抽卡记录」：五星时间线 + 历史卡池 TOP10。
 
