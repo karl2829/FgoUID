@@ -6,6 +6,7 @@ FGOUID 是 **GsCore（早柚核心）** 的 FGO 国服查询插件：**只做指
 先读这一页，再进具体目录看那个目录的 `README.md`，不需要通读代码。
 
 **改功能前先读 [`docs/FEATURES.md`](docs/FEATURES.md)**——每条指令的需求、判定规则和实现位置都在里面。
+**接新数据源 / 改来源前先读 [`docs/DATA-SOURCES.md`](docs/DATA-SOURCES.md)**——按功能列了每个数字和每张图的来源。
 
 **新会话 / 刚接手：先读 [`docs/HANDOFF.md`](docs/HANDOFF.md)**——里面有环境确认命令、
 上线五步、最近改动、立刻会踩的坑和当前待办。
