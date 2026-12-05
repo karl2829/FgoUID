@@ -180,6 +180,9 @@ def html(model: dict) -> str:
 
 
 async def get_png(model: dict, quality: str = "hd") -> bytes | None:
+    # 图鉴是上百个头像的大图（hd PNG 能到 8MB+，base64 有截断风险），大图改同分辨率 WebP
+    if quality == "hd" and len(model.get("items") or []) >= 100:
+        quality = "std"
     h = html(model)
     key = hashlib.sha1((h + quality).encode("utf-8")).hexdigest()[:12]
     folder = store.file("cards")
