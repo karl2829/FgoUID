@@ -108,10 +108,10 @@ def _sanity() -> tuple[bool, str]:
 def deploy() -> None:
     """提交数据变更并推到服务器。只提交数据文件，不碰代码。"""
     wiki_changed = bool(subprocess.run(
-        ["git", "status", "--porcelain", "raw", "entities", "data"],
+        ["git", "status", "--porcelain", "entities", "data"],
         cwd=str(WIKI), capture_output=True, text=True).stdout.strip())
     if wiki_changed:
-        subprocess.run(["git", "add", "raw", "entities", "data"], cwd=str(WIKI))
+        subprocess.run(["git", "add", "entities", "data"], cwd=str(WIKI))
         if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=str(WIKI)).returncode != 0:
             msg = f"data: 每日同步 {time.strftime('%Y-%m-%d')}"
             subprocess.run(["git", "commit", "-q", "-m", msg], cwd=str(WIKI))
