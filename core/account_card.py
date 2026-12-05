@@ -446,7 +446,10 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             "cno": cno.get(sid, 0),
             "name": meta.get("name", ""),
             "class": meta.get("servant_class", ""),
-            "count": max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0), 1),
+            # 右上角数量 = 当前拥有的总数量：赠送的 5 宝（所罗门）游戏只记 1 次获得，
+            # 但宝具等级是 5，所以要拿 treasureDeviceLv1 兜底
+            "count": max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0),
+                         int(r.get("treasureDeviceLv1") or 1), 1),
             "ts": usv_first.get(sid) or int(r.get("createdAt") or 0),
             "np": int(r.get("treasureDeviceLv1") or 1),
             "face": f"face_{sid}.png",
