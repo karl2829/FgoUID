@@ -723,7 +723,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         elif gid:
             src = "off"
         elif is_non_gacha(ts):
-            src = "self"                  # 那两个都找不到 + 期间没抽卡 → 自选/赠送
+            src = "gift"                  # 那两个都找不到 + 期间没抽卡 → 赠送
         yg.append({
             "svt_id": sid, "name": s_meta.get("name", ""), "cno": cno.get(sid, 0),
             "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "ts": ts,
@@ -761,7 +761,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         elif gid:
             src = "off"
         elif is_non_gacha(ts):
-            src = "self"
+            src = "gift"
         else:
             src = "unknown"
         yg.append({
@@ -901,7 +901,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             elif _gid:
                 _src = "off"
             else:
-                _src = "self"          # 没有卡池线索 = 自选券 / 赠送
+                _src = "gift"          # 没有卡池线索 = 赠送
             _meta_s = svt.get(_sid, {})
             yg.append({
                 "svt_id": _sid, "name": _meta_s.get("name", ""), "cno": cno.get(_sid, 0),
@@ -925,17 +925,23 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         gid = int(g.get("pool_id") or 0)
         ginfo = gtype.get(gid) or {}
         name = (ginfo.get("name") or "").replace("\n", " ").strip()
-        if g["src"] == "self":
-            name, kind = "自选 / 赠送", "自选"
+        if g["src"] in ("self", "gift", "pick"):
+            kind = "自选" if g["src"] == "pick" else "赠送"
+            name = kind
+            # 赠送/自选不是卡池，按「日期」各自成框（时间轴上各占一格），
+            # 不能把不同时间拿到的赠送和自选塞进同一个框
+            gkey = f"s:{kind}:{g.get('got')}"
         elif not gid:
             name, kind = "来源未确定", "未知"
+            gkey = -1
         elif str(ginfo.get("gacha_type") or "") == "chargeStone":
             kind = "福袋"
+            gkey = f"n:{name}"
         else:
             kind = "常驻" if ("剧情" in name or "常驻" in name) else "限定"
-        # 同一个卡池「复刻 / 隔几天再开」会有多个 gachaId，按池名合并成一个框：
-        # 否则同一个 UP 池的歪卡会被拆到不同框里，看不出「这是同一个池抽的」
-        gkey = f"n:{name}" if gid else -1
+            # 同一个卡池「复刻 / 隔几天再开」会有多个 gachaId，按池名合并成一个框：
+            # 否则同一个 UP 池的歪卡会被拆到不同框里，看不出「这是同一个池抽的」
+            gkey = f"n:{name}"
         ent = groups.get(gkey)
         if ent is None:
             ent = groups[gkey] = {
@@ -1010,7 +1016,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         cand.sort(key=lambda g: (0 if g.get("src") == "unknown" else 1,
                                  -int(g.get("ts") or 0)))
         for g in cand[:quota]:
-            g["src"], g["pool_id"] = "self", 0
+            g["src"], g["pool_id"] = "pick", 0
         for g in cand[quota:]:
             sid, ts = int(g["svt_id"]), int(g.get("ts") or 0)
             gid = attribute_pool(sid, ts)
@@ -1025,7 +1031,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         _apply_year_pick(yg, year)
 
     year_pools = []
-    rank = {"up": 0, "bag": 1, "off": 2, "unknown": 3, "self": 4}
+    rank = {"up": 0, "bag": 1, "off": 2, "unknown": 3, "self": 4, "pick": 4, "gift": 5}
     for ent in groups.values():
         ent.pop("_gids", None)
         cards = list(ent["cards"].values())
@@ -1059,7 +1065,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         "bag_unknown": len([e for e in bag_groups if e.get("unknown")]),
         "total": sum(int(c.get("count") or 1) for c in yg),
         "up": ycount["up"], "off": ycount["off"], "bag": ycount["bag"],
-        "self": ycount["self"], "unknown": ycount["unknown"],
+        "self": ycount["self"] + ycount["gift"] + ycount["pick"],
+        "unknown": ycount["unknown"],
         "rate": (ycount["up"] / draws_n * 100) if draws_n else 0.0,
         "draws": draws_n,
     }

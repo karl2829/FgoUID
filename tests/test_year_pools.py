@@ -13,7 +13,7 @@ def _src() -> str:
 
 def test_four_source_kinds():
     src = _src()
-    for kind in ('"up"', '"off"', '"bag"', '"self"'):
+    for kind in ('"up"', '"off"', '"bag"', '"gift"', '"pick"'):
         assert kind in src
 
 
@@ -48,7 +48,8 @@ def test_duplicates_counted_per_pool():
 def test_year_stat_fields():
     src = _src()
     for key in ('"up": ycount["up"]', '"off": ycount["off"]',
-                '"bag": ycount["bag"]', '"self": ycount["self"]'):
+                '"bag": ycount["bag"]',
+                '"self": ycount["self"] + ycount["gift"] + ycount["pick"]'):
         assert key in src
 
 
@@ -70,4 +71,11 @@ def test_year_includes_copy_obtained_this_year():
     """图鉴首次获得很早、但今年又拿到一只（自选券）也要进年度记录。"""
     src = _src()
     assert "④ 图鉴首次获得是很久以前" in src
-    assert '"_src = "self"' in src or 'src = "self"' in src
+    assert '"_src = "gift"' in src or 'src = "gift"' in src
+
+
+def test_gift_and_pick_are_separate_tiles():
+    """赠送（所罗门）和自选（特斯拉）不是同一个池子，不能并进同一个框。"""
+    src = _src()
+    assert 'kind = "自选" if g["src"] == "pick" else "赠送"' in src
+    assert 'gkey = f"s:{kind}:{g.get(\'got\')}"' in src
