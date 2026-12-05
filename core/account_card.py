@@ -953,23 +953,57 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             slot["ts"] = max(slot["ts"], g["ts"])
         ent["ts"] = max(ent["ts"], g["ts"])
 
-    # 年度「自选★5」：每年固定次数（overrides/year_pick.json 维护，自选范围=常驻/剧情限定）。
-    # 没被 UP 池解释掉的常驻/剧情限定五星：前 N 只算自选，多出来的才是歪
-    # （歪只能进「能歪出这只」的池：常驻任何石池都能歪，剧情限定只有剧情/常驻池能歪）。
-    def _pick_quota(y: int) -> int:
+    # 年度「自选★5」：每年固定次数 + **送五星的活动时间窗**（overrides/year_pick.json）。
+    # 只有「活动窗内获得、且没被 UP 池解释掉」的常驻/剧情限定五星，才可能算自选；
+    # 自选范围＝常驻/剧情限定，多出来的按当时开着的、能歪出它的池记歪。
+    def _parse_win(v) -> int:
+        for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d"):
+            try:
+                return int(datetime.strptime(str(v).strip(), fmt).timestamp())
+            except Exception:
+                continue
+        return 0
+
+    def _pick_conf(y: int) -> tuple[int, int, int]:
+        """返回 (次数, 窗开始, 窗结束)；窗为 0 表示不限。"""
         p = PKG / "overrides" / "year_pick.json"
         try:
             d = json.loads(p.read_text(encoding="utf-8"))
-            v = d.get(str(y), d.get("default", 0))
-            return max(int(v or 0), 0)
         except Exception:
-            return 0
+            return 0, 0, 0
+        v = d.get(str(y), d.get("default", 0))
+        if isinstance(v, dict):
+            n = max(int(v.get("count") or 0), 0)
+            lo, hi = _parse_win(v.get("start")), _parse_win(v.get("end"))
+            if not (lo and hi) and v.get("campaign"):
+                try:
+                    con2 = _con()
+                    try:
+                        row = con2.execute(
+                            "SELECT start_time, end_time FROM events"
+                            " WHERE region='CN' AND name LIKE ? ORDER BY start_time ASC",
+                            (f"%{v['campaign']}%",)).fetchone()
+                    finally:
+                        con2.close()
+                    if row:
+                        lo, hi = _parse_win(row[0]), _parse_win(row[1])
+                except Exception:
+                    pass
+            return n, lo, hi
+        try:
+            return max(int(v or 0), 0), 0, 0
+        except Exception:
+            return 0, 0, 0
 
     def _apply_year_pick(rows: list[dict], y: int) -> None:
-        quota = _pick_quota(y)
+        quota, lo, hi = _pick_conf(y)
+        if quota <= 0:
+            return
         cand = [g for g in rows
                 if g.get("src") in ("off", "unknown")
-                and _category(int(g["svt_id"])) in ("常驻", "剧情限定")]
+                and _category(int(g["svt_id"])) in ("常驻", "剧情限定")
+                and (not lo or int(g.get("ts") or 0) >= lo)
+                and (not hi or int(g.get("ts") or 0) <= hi)]
         if not cand:
             return
         # 先挑最解释不清的：unknown（池子都没定）优先，其次按获得时间从新到旧

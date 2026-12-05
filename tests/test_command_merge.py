@@ -148,10 +148,13 @@ def test_full_chinese_class_names_parse():
 
 
 def test_year_pick_config_exists():
-    """年度自选次数配置（overrides/year_pick.json）2026 = 1。"""
+    """年度自选：2026 = 1 次，绑定 1 亿下载纪念活动的时间窗。"""
     import json
     from pathlib import Path
 
     p = Path(__file__).resolve().parent.parent / "overrides" / "year_pick.json"
     d = json.loads(p.read_text(encoding="utf-8"))
-    assert int(d.get("2026") or 0) == 1
+    y = d.get("2026") or {}
+    assert isinstance(y, dict) and int(y.get("count") or 0) == 1
+    assert y.get("start") and y.get("end")
+    assert "1亿下载" in str(y.get("campaign") or "")
