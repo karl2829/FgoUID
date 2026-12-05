@@ -135,3 +135,13 @@ def test_space_dispatch_covers_lineup():
     assert '"从者": "fgo_servant"' in block
     assert '"我的羁绊": "fgo_bond_level_list"' in block
     assert '@sv.on_command(" ", block=False)' in src
+
+
+def test_full_chinese_class_names_parse():
+    from core.db import parse_servant_query
+
+    for word, cls in (("伪装者", "pretender"), ("裁定者", "ruler"),
+                      ("月之癌", "mooncancer"), ("降临者", "foreigner"),
+                      ("他人格", "alterego"), ("暗杀者", "assassin"), ("盾兵", "shielder")):
+        nm, c, _ = parse_servant_query(f"{word} 所罗门")
+        assert c == cls, word
