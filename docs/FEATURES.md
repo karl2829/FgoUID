@@ -325,8 +325,9 @@
   - wiki `scripts/gen_strengthenings.py` 对比 CN/JP raw 的 `priority/condQuestId` →
     `data/strengthenings.json`（49 位 / 49 条：技能 43、宝具 6）；
   - FGOUID `sync_strengthenings.py` → `svt_strengthening` 表；
-  - `fgo待强化`：头像墙卡（按职阶分组，头像左上角职阶图标按稀有度金银铜——规则见 `CARD-STYLE.md`）；
-    `fgo强化 <名>`：技能/宝具、国服当前效果、日服强化后效果、强化本。
+  - `fgo待强化`：头像墙卡（按职阶分组，**组内按强化时间正序**，每格显示开放日期；
+    头像左上角职阶图标按稀有度金银铜——规则见 `CARD-STYLE.md`）；
+  - `fgo强化 <名>`：技能/宝具、国服当前效果、日服强化后效果、强化本（名称 + 开放日期）。
 - **判定口径**：同一技能/宝具在日服有更高 `priority` 的版本 = 日服已强化；国服没有该版本 = 待强化。
 - **坑**：强化本 ID 在国服 `quest_names` 里可能还没有名称，此时显示 `#id`。
 
