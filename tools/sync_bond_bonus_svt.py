@@ -1,27 +1,24 @@
 #!/usr/bin/env python3
-"""用 Mooncell 的「特性/属性」页面校订羁绊加成礼装的达标从者名单。
+"""羁绊加成礼装的达标从者名单（数据来自 fgo-wiki 机器契约，不再直连 Mooncell）。
 
-fgo-wiki 的列表会过期/漏人：有的从者只有穿特定灵衣才追加该特性，本地
-``servants.traits`` 里没有这种条件特性，所以必须以 Mooncell 表格为准。
+数据源：``<wiki>/data/bond_bonus_svt.json``（wiki 用 Mooncell 特性页校订后的图鉴编号）；
+名称/职阶/星级/日服标记由本地 ``servants`` 表补齐。
 
-每张礼装声明它对应的页面（可多个，取并集）；「混沌且七骑士」这类组合页 Mooncell
-已经合好，直接抓即可。
-
-用法::
-
-    python tools/sync_bond_bonus_svt.py            # 全部校订
-    python tools/sync_bond_bonus_svt.py --dry      # 只看差异
-    python tools/sync_bond_bonus_svt.py --only 1949
+用法：
+  python3 tools/sync_bond_bonus_svt.py [--wiki /path] [--dry] [--only 1949]
 """
 from __future__ import annotations
 
 import argparse
-import re
+import json
+import os
 import sqlite3
-import urllib.parse
-import urllib.request
 from pathlib import Path
 
+PKG = Path(__file__).resolve().parent.parent
+DB = PKG / "data" / "fgo.db"
+DEFAULT_WIKI = Path(os.environ.get("FGO_WIKI", "~/fgo-wiki")).expanduser()
+SCHEMA_VERSION = 1
 CLS_CN = {
     "saber": "剑士", "archer": "弓兵", "lancer": "枪兵", "rider": "骑兵",
     "caster": "魔术师", "assassin": "暗杀者", "berserker": "狂战士",
@@ -31,44 +28,23 @@ CLS_CN = {
     "beastiiil": "兽", "beastiv": "兽", "beasth": "兽", "unknown": "未定",
 }
 
-PKG = Path(__file__).resolve().parent.parent
-DB = PKG / "data" / "fgo.db"
-UA = "Mozilla/5.0 (compatible; FGOUID/1.0)"
-
-# 礼装 ce_no → Mooncell 页面标题（多个页取并集）
-CE_PAGES: dict[str, list[str]] = {
-    "1949": ["特性：兽科从者"],
-    "2020": ["特性：活在当下的人类"],
-    "2052": ["属性：秩序·善"],
-    "2209": ["特性：持有灵衣之人"],
-    "2233": ["特性：秩序的女性"],
-    "2437": ["属性：恶", "副属性：星"],
-    "2509": ["特性：混沌且七骑士"],
-    "2583": ["属性：中立"],
-}
-# 条件里点名的从者（不在特性页里）
-CE_NAME_EXTRA: dict[str, list[str]] = {"2509": ["所罗门"]}
-
-
-def fetch_held_ids(title: str) -> list[int]:
-    """抓页面上第一个 tabber（「持有该…的从者」）表格里的图鉴编号。"""
-    url = "https://fgo.wiki/w/" + urllib.parse.quote(title)
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=45) as r:
-        html = r.read().decode("utf-8", "ignore")
-    marks = [m.start() for m in re.finditer(r'id="tabber-[^"]+"', html)
-             if not m.group(0).endswith('-label"')]
-    if not marks:
-        return []
-    seg = html[marks[0]:marks[1]] if len(marks) > 1 else html[marks[0]:]
-    return sorted({int(x) for x in re.findall(r"Servant(\d{3})\.jpg", seg)})
-
 
 def main() -> int:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--wiki", type=Path, default=DEFAULT_WIKI)
     ap.add_argument("--dry", action="store_true")
     ap.add_argument("--only", default="")
     args = ap.parse_args()
+    src = args.wiki / "data" / "bond_bonus_svt.json"
+    if not src.is_file():
+        print(f"✗ 找不到 {src}\n  先在 wiki 里跑：python3 scripts/gen_bond_bonus_data.py")
+        return 1
+    payload = json.loads(src.read_text(encoding="utf-8"))
+    if int(payload.get("schema_version") or 0) != SCHEMA_VERSION:
+        print(f"✗ bond_bonus_svt.json schema 版本不匹配：{payload.get('schema_version')}")
+        return 1
+    items = payload.get("items") or {}
+    name_extra = payload.get("name_extra") or {}
 
     con = sqlite3.connect(DB)
     con.row_factory = sqlite3.Row
@@ -79,10 +55,8 @@ def main() -> int:
 
     cno = {int(r["cno"]): int(r["id"]) for r in con.execute(
         "SELECT id, cno FROM servant_cno WHERE cno > 0")}
-    # 国服优先；国服没有（日服前瞻）用日服行并标 jp=1
     svt: dict[int, dict] = {}
-    for r in con.execute(
-            "SELECT id, name, servant_class, rarity, region FROM servants"):
+    for r in con.execute("SELECT id, name, servant_class, rarity, region FROM servants"):
         sid = int(r["id"])
         if sid in svt and svt[sid]["region"] == "CN":
             continue
@@ -90,7 +64,7 @@ def main() -> int:
     by_name = {v["name"]: k for k, v in svt.items() if v["region"] == "CN"}
 
     summary = []
-    for ce_no, pages in CE_PAGES.items():
+    for ce_no, info in items.items():
         if args.only and args.only != ce_no:
             continue
         ce = con.execute("SELECT ce_no, name, cond FROM bond_bonus WHERE ce_no = ?",
@@ -98,20 +72,15 @@ def main() -> int:
         if not ce:
             print(f"跳过 {ce_no}：库里没有这张礼装")
             continue
-        ids: list[int] = []
-        for title in pages:
-            got = fetch_held_ids(title)
-            print(f"  {title} → {len(got)} 位")
-            ids.extend(got)
         want: list[int] = []
         missing: list[int] = []
-        for n in ids:
-            sid = cno.get(n)
+        for n in info.get("cnos") or []:
+            sid = cno.get(int(n))
             if sid and sid in svt:
                 want.append(sid)
             else:
-                missing.append(n)
-        for nm in CE_NAME_EXTRA.get(ce_no, []):
+                missing.append(int(n))
+        for nm in name_extra.get(ce_no, []):
             sid = by_name.get(nm)
             if sid:
                 want.append(sid)

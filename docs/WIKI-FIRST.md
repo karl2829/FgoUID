@@ -129,7 +129,10 @@
 >   `fetch_atlas_exports.py` 下载 4 个 Atlas 导出，raw/atlas 缓存 20h）+ 4 个 sync 改读，
 >   直连 6 → 2（只剩 `verify_bond_bonus` 与 `sync_bond_bonus_svt`）。
 > - 对账：bond_ce 448/448、quest 15353/15353、shop 4523/4523 完全一致；gacha 3218→3219（+1 新池）。
-> - 剩余 P2：Mooncell 达标名单、礼装校验、公告（可选）。
+> - P2 ✅：`bond_bonus_svt`（wiki 用 Mooncell 特性页校订后产出图鉴编号）与
+>   `ce_regions`（礼装国服/日服名称）两个产物；FGOUID 的 2 个工具改读，
+>   **构建期直连 9 → 0**（`tests/test_data_contract.py` 门禁防止回退）。
+> - 剩余可选：官网公告搬 wiki（目前运行时读 biligame）。
 
 | 阶段 | 内容 | 验收 |
 |---|---|---|

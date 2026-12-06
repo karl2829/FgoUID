@@ -164,7 +164,7 @@ fgo<功能>
 | `gacha` / `gacha_names` | `gacha`：wiki MD（Mooncell）；`gacha_names`：**wiki `data/gacha_ids.json`**（原 Atlas nice_gacha）| `sync_from_wiki` / `sync_gacha` / `sync_gacha_ids` |
 | `quest_names` | **wiki `data/quests.json`**（原 Atlas nice_war）| `tools/sync_quests.py` |
 | `shop_names` | **wiki `data/shops.json`**（原 Atlas nice_shop）| `tools/sync_shops.py` |
-| `bond_bonus` / `bond_bonus_svt` | wiki 羁绊礼装 MD + Mooncell 特性页 + Atlas CN 校验 | `sync_bond_bonus` / `sync_bond_bonus_svt` / `verify_bond_bonus` |
+| `bond_bonus` / `bond_bonus_svt` | `bond_bonus`：wiki 羁绊礼装 MD；`bond_bonus_svt`：**wiki `data/bond_bonus_svt.json`**（Mooncell 校订）；区服/译名：**wiki `data/ce_regions.json`** | `sync_bond_bonus` / `sync_bond_bonus_svt` / `verify_bond_bonus` |
 | `bond_ce` | **wiki `data/bond_ce.json`**（原 Atlas basic_equip）| `tools/sync_bond_ce.py` |
 | `svt_voice` | wiki 从者召唤台词 | `tools/sync_voice.py` |
 | `svt_ascension` | **wiki `data/ascension.json`**（原 Atlas nice）| `tools/sync_ascension.py` |
@@ -182,7 +182,8 @@ fgo<功能>
 | `fgo日历`/公告 | B站官网 | 用户触发 |
 | 每日 20:00 | wiki 同步（Atlas/Mooncell）+ FGOUID 落库 | 每天一次 |
 
-运行时**不访问** `api.atlasacademy.io` 的结构化接口；它只在构建期（每日同步/补数据）使用。
+运行时**不访问** `api.atlasacademy.io` 的结构化接口；**构建期（`tools/`）也已零外网**：
+所有结构化数据都来自 wiki 的 `data/*.json` 契约（`tests/test_data_contract.py` 门禁）。
 
 ## 七、风险与建议
 

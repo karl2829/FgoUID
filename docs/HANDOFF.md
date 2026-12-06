@@ -106,6 +106,10 @@ ssh ... 'docker logs ng-gscore --since 2m 2>&1 | grep "插件FGOUID导入成功"
   「技能 X 套 · 宝具 Y 套」，多形态从者写「N 种形态」
 - 线上报错结算：12-03 的 `羁绊加成卡渲染失败：'jp'` 已由 `e62e6f2` 修复（运行时补的达标
   从者没有 jp 字段），12-03 23:37 之后未再出现
+- **数据源收口 P2 完成**（2026-12-06）：wiki 新增 `scripts/gen_bond_bonus_data.py`（Mooncell 特性页
+  校订 → `data/bond_bonus_svt.json`）与 `data/ce_regions.json`；FGOUID 最后 2 个直连改读，
+  **构建期零外网**；新增 `tests/test_data_contract.py` 门禁。对账：bond_bonus_svt 849/849、
+  bond_bonus 0 差异。
 - **数据源收口 P1 完成**（2026-12-06）：wiki 新增 `scripts/fetch_atlas_exports.py`（war/shop/gacha/
   basic_equip，raw/atlas 缓存 20h）与 4 个产物（bond_ce/gacha_ids/quests/shops）；FGOUID 4 个 sync
   改读产物，**构建期直连 9 → 2**（只剩 bond_bonus_svt / verify_bond_bonus）。对账全一致。
