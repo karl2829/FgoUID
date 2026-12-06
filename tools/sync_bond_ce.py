@@ -1,33 +1,37 @@
 #!/usr/bin/env python3
-"""同步「羁绊礼装 ↔ 从者」映射到 fgo.db。
+"""羁绊礼装 ↔ 从者映射（数据来自 fgo-wiki 机器契约，不再直连 Atlas）。
 
-Atlas 的 basic_equip.json 里每条羁绊礼装带 ``bondEquipOwner``（归属从者的 svtId），
-一次请求就能拿全，不需要逐条查 nice/equip。
+数据源：``<wiki>/data/bond_ce.json``（来自 Atlas basic_equip 的 bondEquipOwner）。
 
-用法：python3 tools/sync_bond_ce.py
+用法：python3 tools/sync_bond_ce.py [--wiki /path/to/fgo-wiki]
 """
 from __future__ import annotations
 
+import argparse
 import json
+import os
 import sqlite3
-import urllib.request
 from pathlib import Path
 
 DB = Path(__file__).resolve().parent.parent / "data" / "fgo.db"
-URL = "https://api.atlas.chaldea.center/export/CN/basic_equip.json"
+DEFAULT_WIKI = Path(os.environ.get("FGO_WIKI", "~/fgo-wiki")).expanduser()
+SCHEMA_VERSION = 1
 
 
 def main() -> int:
-    req = urllib.request.Request(URL, headers={"User-Agent": "FGOUID-sync"})
-    with urllib.request.urlopen(req, timeout=90) as r:
-        data = json.loads(r.read().decode("utf-8"))
-
-    rows = []
-    for it in data:
-        owner = it.get("bondEquipOwner")
-        if owner and str(it.get("id", "")).startswith("93"):
-            rows.append((str(it["id"]), str(owner), it.get("name") or ""))
-
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--wiki", type=Path, default=DEFAULT_WIKI)
+    a = ap.parse_args()
+    src = a.wiki / "data" / "bond_ce.json"
+    if not src.is_file():
+        print(f"✗ 找不到 {src}\n  先在 wiki 里跑：python3 scripts/gen_machine_data.py")
+        return 1
+    payload = json.loads(src.read_text(encoding="utf-8"))
+    if int(payload.get("schema_version") or 0) != SCHEMA_VERSION:
+        print(f"✗ bond_ce.json schema 版本不匹配：{payload.get('schema_version')}")
+        return 1
+    rows = [(str(k), str(v.get("svt_id") or ""), str(v.get("name") or ""))
+            for k, v in (payload.get("items") or {}).items()]
     con = sqlite3.connect(DB)
     con.execute("CREATE TABLE IF NOT EXISTS bond_ce("
                 "ce_id TEXT PRIMARY KEY, svt_id TEXT, name TEXT)")
@@ -35,8 +39,8 @@ def main() -> int:
     con.executemany("INSERT OR REPLACE INTO bond_ce VALUES (?,?,?)", rows)
     con.execute("CREATE INDEX IF NOT EXISTS idx_bond_svt ON bond_ce(svt_id)")
     con.commit()
+    print(f"羁绊礼装映射来自 wiki：{len(rows)} 条")
     con.close()
-    print(f"已写入 {len(rows)} 条羁绊礼装映射 → {DB}")
     return 0
 
 

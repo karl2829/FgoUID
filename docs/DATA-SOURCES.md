@@ -161,11 +161,11 @@ fgo<功能>
 | `ce_names` | **wiki `data/ce_names.json`** | `tools/sync_ce_names.py` |
 | `mystic_codes` | wiki 御主礼装 MD + raw（Atlas MC）| `tools/sync_mystic.py` |
 | `events` | wiki 活动 MD（Atlas）| `sync_from_wiki` + 横幅 `sync_gacha` |
-| `gacha` / `gacha_names` | wiki 卡池 MD（Mooncell）+ Atlas UP 名单/横幅 | `sync_from_wiki` / `sync_gacha` / `sync_gacha_ids` |
-| `quest_names` | wiki 关卡（Mooncell）| `tools/sync_quests.py` |
-| `shop_names` | wiki 商店（Mooncell）| `tools/sync_shops.py` |
+| `gacha` / `gacha_names` | `gacha`：wiki MD（Mooncell）；`gacha_names`：**wiki `data/gacha_ids.json`**（原 Atlas nice_gacha）| `sync_from_wiki` / `sync_gacha` / `sync_gacha_ids` |
+| `quest_names` | **wiki `data/quests.json`**（原 Atlas nice_war）| `tools/sync_quests.py` |
+| `shop_names` | **wiki `data/shops.json`**（原 Atlas nice_shop）| `tools/sync_shops.py` |
 | `bond_bonus` / `bond_bonus_svt` | wiki 羁绊礼装 MD + Mooncell 特性页 + Atlas CN 校验 | `sync_bond_bonus` / `sync_bond_bonus_svt` / `verify_bond_bonus` |
-| `bond_ce` | wiki 羁绊礼装 | `tools/sync_bond_ce.py` |
+| `bond_ce` | **wiki `data/bond_ce.json`**（原 Atlas basic_equip）| `tools/sync_bond_ce.py` |
 | `svt_voice` | wiki 从者召唤台词 | `tools/sync_voice.py` |
 | `svt_ascension` | **wiki `data/ascension.json`**（原 Atlas nice）| `tools/sync_ascension.py` |
 | `aliases` | wiki alias_map + 例外表 + 自定义 | `fix_default_aliases` / `aliases.py` |
