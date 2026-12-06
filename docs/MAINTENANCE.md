@@ -117,7 +117,23 @@ FGO_WIKI=/home/mila/fgo-wiki python3 tools/sync_all.py
 wiki 的 `sync_all.py` 步骤：从者/礼装/活动/道具/御主礼装/纹章/活动奖励 + **`atlas_exports`**（下载
 war/shop/gacha/basic_equip）+ **`data_artifacts`**（生成 `data/*.json`）+ **`bond_svt`**（Mooncell 校订名单）。
 
-### 2.1.1 数据契约变更（新增字段/新表）
+### 2.1.1 从者 raw 刷新（ETag 增量，CN+JP）
+
+以前只拉「本地没有的 id」，已实装从者**永远不刷新**（日服新开强化本、国服实装强化都发现不了）。
+现在改为 ETag 增量（`wiki/scripts/servant_refresh.py`）：
+
+| 时机 | 开销 |
+|---|---|
+| 平时（无游戏更新）| 2 个条件请求（If-None-Match → 304），KB 级 |
+| 游戏更新日 | 下载 CN/JP 全量导出各约 57/67MB → 对比签名 → 只对变化/新增的 id 单条重拉（0.6s/条，保留 lore）|
+| 手动全量 | `python3 scripts/fetch_servants.py` + 删除状态文件 `data/servant_sync_state_*.json` 即可强制全量 |
+
+- 签名覆盖：技能/宝具版本（priority/condQuestId/id）、灵衣、名称/图鉴号 → 强化一定会触发。
+- 状态：`data/servant_sync_state_CN.json` / `_JP.json`（etag + 每个 id 的签名）。
+- 之后 `generate_all_servants.py --changed` 只重生成「raw 比 MD 新」的 MD，`strengthenings` / `cards_jp` 等产物自动重算。
+- cno=0 的未实装/数据挖掘占位不生成 MD，不参与图鉴/待强化。
+
+### 2.1.2 数据契约变更（新增字段/新表）
 
 顺序不能反：**先在 wiki 产出 `data/*.json` 并提交 → 再改 FGOUID 的 sync 去读**。
 FGOUID 的 sync 必须校验 `schema_version`，缺产物时直接报错，不要回退网络。
