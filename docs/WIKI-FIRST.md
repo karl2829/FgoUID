@@ -123,10 +123,13 @@
 
 ## 五、迁移路线
 
-> **进度（2026-12-06）**：P0 的三项已完成 —— wiki 产出 `data/ascension.json`、`data/servant_cno.json`、
-> `data/ce_names.json`（带 schema/条数/时间戳，入库 + 每日生成 + 抓空保护），
-> FGOUID 的 3 个 sync 已改为只读产物，构建期直连 9 → 6。剩余：bond_ce / gacha_ids / quests / shops /
-> bond_bonus_svt / news（P1/P2）。
+> **进度（2026-12-06）**：
+> - P0 ✅：`ascension`、`servant_cno`、`ce_names` 三个产物 + 3 个 sync 改读，直连 9 → 6。
+> - P1 ✅：`bond_ce`、`gacha_ids`、`quests`、`shops` 四个产物（wiki 新增
+>   `fetch_atlas_exports.py` 下载 4 个 Atlas 导出，raw/atlas 缓存 20h）+ 4 个 sync 改读，
+>   直连 6 → 2（只剩 `verify_bond_bonus` 与 `sync_bond_bonus_svt`）。
+> - 对账：bond_ce 448/448、quest 15353/15353、shop 4523/4523 完全一致；gacha 3218→3219（+1 新池）。
+> - 剩余 P2：Mooncell 达标名单、礼装校验、公告（可选）。
 
 | 阶段 | 内容 | 验收 |
 |---|---|---|
