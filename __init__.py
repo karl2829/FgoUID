@@ -1325,8 +1325,21 @@ async def fgo_strengthen_detail(bot: Bot, ev: Event):
     if not rows:
         return await bot.send(f"未找到从者：{q}")
     if len(rows) > 1:
-        shown = parse_servant_query(q)[0] or q
-        return await bot.send(candidate_text(rows, shown))
+        # 同名多职阶时，只要其中一位有待强化就直接用它，免去报职阶
+        from .core.db import _conn as _c0
+
+        con0 = _c0()
+        try:
+            hit = [str(r["id"]) for r in rows if con0.execute(
+                "SELECT 1 FROM svt_strengthening WHERE svt_id = ? LIMIT 1",
+                (str(r["id"]),)).fetchone()]
+        finally:
+            con0.close()
+        if len(hit) == 1:
+            rows = [r for r in rows if str(r["id"]) == hit[0]]
+        else:
+            shown = parse_servant_query(q)[0] or q
+            return await bot.send(candidate_text(rows, shown))
     sid = str(rows[0]["id"])
     from .core.db import _conn
 
