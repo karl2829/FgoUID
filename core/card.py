@@ -303,11 +303,15 @@ def fgo_name_hint(model: dict) -> str:
 
 
 async def render_cards(servant_id: str, lang: str = "zh", quality: str = "hd",
-                       skill: str = "compact", set_no: int = 1) -> list[bytes]:
-    """渲染某从者的卡图（多模组时返回多张）。lang=jp 时名称用日文名主显。"""
+                       skill: str = "compact", set_no: int = 1,
+                       region: str | None = None) -> list[bytes]:
+    """渲染某从者的卡图（多模组时返回多张）。
+
+    lang=jp 时名称用日文名主显；region=JP 时用日服数据（技能/宝具为日文原文）。
+    """
     if not render.available():
         return []
-    model = load_card_model(servant_id)
+    model = load_card_model(servant_id, region)
     if model is None:
         return []
 

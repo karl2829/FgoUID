@@ -29,6 +29,8 @@ def test_sync_tools_read_wiki_artifacts():
         "sync_shops.py": "shops.json",
         "sync_bond_bonus_svt.py": "bond_bonus_svt.json",
         "verify_bond_bonus.py": "ce_regions.json",
+        "sync_cards_jp.py": "servant_cards_jp.json",
+        "sync_strengthenings.py": "strengthenings.json",
     }
     for name, artifact in expected.items():
         src = (TOOLS / name).read_text(encoding="utf-8")

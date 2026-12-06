@@ -31,8 +31,10 @@ from .core.settings import (
     image_on,
     parse_bool,
     parse_quality,
+    parse_region,
     parse_skill,
     put,
+    region_of,
     quality_of,
     scope_of,
     skill_of,
@@ -158,13 +160,27 @@ except Exception as e:  # 老版本 core 没有 register_help 时静默跳过
     logger.debug(f"[FGOUID] register_help 跳过：{e}")
 
 
-async def send_servant_card(bot: Bot, ev: Event, row, set_no: int = 1) -> None:
+_REGION_SUFFIX = re.compile(r"\s+(日服|国服|日|国)$")
+
+
+def _split_region(text: str) -> tuple[str, str | None]:
+    """拆出末尾的「日 / 国」区服后缀：fgo摩根 日 → (摩根, JP)。"""
+    t = (text or "").strip()
+    m = _REGION_SUFFIX.search(t)
+    if not m:
+        return t, None
+    return t[:m.start()].strip(), ("JP" if "日" in m.group(1) else "CN")
+
+
+async def send_servant_card(bot: Bot, ev: Event, row, set_no: int = 1,
+                            region: str | None = None) -> None:
     """发从者卡；多套技能/宝具时只出指定套，出图关闭或失败回落文字。"""
     if not image_on(ev):
         return await bot.send(format_servant(row))
     try:
         pngs = await render_cards(row["id"], lang=lang_of(ev), quality=quality_of(ev),
-                                  skill=skill_of(ev), set_no=set_no)
+                                  skill=skill_of(ev), set_no=set_no,
+                                  region=region or region_of(ev))
     except Exception as e:
         logger.warning(f"[FGOUID] 从者卡渲染失败，降级文字：{e}")
         pngs = []
@@ -336,6 +352,7 @@ async def fgo_servant(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
     name = (ev.text or "").strip()
+    name, region = _split_region(name)
     # 末尾数字 = 第几套技能/宝具：fgo从者 所长 2
     set_no = 1
     m_set = re.search(r"\s(\d{1,2})$", name)
@@ -356,7 +373,7 @@ async def fgo_servant(bot: Bot, ev: Event):
     if len(rows) > 1:
         shown = parse_servant_query(name)[0] or name
         return await bot.send(candidate_text(rows, shown))
-    await send_servant_card(bot, ev, rows[0], set_no=set_no)
+    await send_servant_card(bot, ev, rows[0], set_no=set_no, region=region)
 
 
 @sv.on_command("礼装", block=True)
@@ -772,6 +789,7 @@ SETTING_ITEMS = {
     "限频": "rate", "频率": "rate", "rate": "rate",
     "公告": "notice", "notice": "notice",
     "抽卡记录": "hist", "记录": "hist", "hist": "hist",
+    "数据区服": "region", "区服": "region", "region": "region",
 }
 
 
@@ -809,7 +827,7 @@ async def _settings_dispatch(bot: Bot, ev: Event, arg: str):
     handler = {
         "image": fgo_set_image, "lang": fgo_set_lang, "quality": fgo_set_quality,
         "skill": fgo_set_skill, "rate": fgo_set_rate, "notice": fgo_set_notice,
-        "hist": fgo_set_hist,
+        "hist": fgo_set_hist, "region": fgo_set_region,
     }[key]
     return await handler(bot, ev2)
 
@@ -841,6 +859,18 @@ async def fgo_set_image(bot: Bot, ev: Event):
         return await bot.send("用法：fgo设置 出图 开/关（关掉后从者、礼装、卡池都只发文字）")
     put(scope_of(ev), "image", val)
     await bot.send("出图已" + ("开启 ✅ 之后会发卡片图" if val else "关闭 ✅ 之后只发文字"))
+
+
+async def fgo_set_region(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
+    arg = (ev.text or "").strip()
+    want = parse_region(arg)
+    if not want:
+        return await bot.send("用法：fgo设置 数据区服 国服/日服")
+    put(scope_of(ev), "region", want)
+    return await bot.send(f"数据区服已设为「{'日服' if want == 'JP' else '国服'}」。"
+                          f"查从者时也可临时加「日 / 国」：fgo摩根 日")
 
 
 async def fgo_set_lang(bot: Bot, ev: Event):
@@ -1240,6 +1270,103 @@ async def fgo_bond_ce(bot: Bot, ev: Event):
     return await bot.send(f"没找到「{arg}」对应的从者或礼装")
 
 
+_CLS_FULL = {
+    "saber": "剑士", "archer": "弓兵", "lancer": "枪兵", "rider": "骑兵",
+    "caster": "魔术师", "assassin": "暗杀者", "berserker": "狂战士",
+    "shielder": "盾兵", "ruler": "裁定者", "avenger": "复仇者",
+    "alterego": "他人格", "mooncancer": "月之癌", "foreigner": "降临者",
+    "pretender": "伪装者", "beast": "兽",
+}
+_CLS_ORDER = ["saber", "archer", "lancer", "rider", "caster", "assassin",
+              "berserker", "shielder", "ruler", "avenger", "alterego",
+              "mooncancer", "foreigner", "pretender", "beast"]
+
+
+@sv.on_command(("待强化", "强化列表", "强化待办"), block=True)
+async def fgo_strengthen_list(bot: Bot, ev: Event):
+    """日服已开强化本、国服还没开的从者列表（数据来自 fgo-wiki 契约）。"""
+    if _rate_limited(bot, ev):
+        return
+    from .core.db import _conn
+
+    con = _conn()
+    try:
+        rows = con.execute(
+            "SELECT svt_name_cn, cls, rarity FROM svt_strengthening GROUP BY svt_id"
+        ).fetchall()
+    finally:
+        con.close()
+    if not rows:
+        return await bot.send("目前没有「日服已强化、国服未开」的从者。")
+    by_cls: dict[str, list[tuple[str, int]]] = {}
+    for name, cls, rarity in rows:
+        by_cls.setdefault(str(cls or ""), []).append((str(name or ""), int(rarity or 0)))
+    lines = [f"【待强化】共 {len(rows)} 位（日服已开强化，国服尚未实装）", ""]
+    for cls in _CLS_ORDER:
+        items = by_cls.get(cls) or []
+        if not items:
+            continue
+        items.sort(key=lambda x: -x[1])
+        lines.append(f"· {_CLS_FULL.get(cls, cls)}（{len(items)}）："
+                     + "、".join(n for n, _ in items))
+    lines += ["", "查细则：fgo强化 <从者名/别名>（如 fgo强化 特斯拉）"]
+    await bot.send("\n".join(lines))
+
+
+@sv.on_command(("强化", "强化详情"), block=True)
+async def fgo_strengthen_detail(bot: Bot, ev: Event):
+    """某个从者的待强化细则：技能/宝具、国服当前效果、日服强化后效果、强化本。"""
+    if _rate_limited(bot, ev):
+        return
+    q, _region = _split_region((ev.text or "").strip())
+    if not q:
+        return await bot.send("用法：fgo强化 <从者名/别名>，例如 fgo强化 特斯拉")
+    rows = find_servants(q)
+    if not rows:
+        return await bot.send(f"未找到从者：{q}")
+    if len(rows) > 1:
+        shown = parse_servant_query(q)[0] or q
+        return await bot.send(candidate_text(rows, shown))
+    sid = str(rows[0]["id"])
+    from .core.db import _conn
+
+    con = _conn()
+    try:
+        ent = con.execute(
+            "SELECT svt_name_cn, svt_name_jp, cls, rarity FROM svt_strengthening"
+            " WHERE svt_id = ? LIMIT 1", (sid,)).fetchone()
+        items = con.execute(
+            "SELECT kind, num, name_cn, name_jp, quest_id, detail_cn, detail_jp"
+            " FROM svt_strengthening WHERE svt_id = ? ORDER BY kind, num", (sid,)).fetchall()
+        qnames = {}
+        if items:
+            qids = [int(i[4]) for i in items if int(i[4] or 0)]
+            if qids:
+                for r in con.execute(
+                        "SELECT id, name FROM quest_names WHERE id IN (%s)"
+                        % ",".join("?" * len(qids)), qids):
+                    qnames[int(r[0])] = str(r[1] or "")
+    finally:
+        con.close()
+    if not items:
+        return await bot.send(f"{rows[0].get('name') or q} 目前没有待强化（或国服已实装强化）。")
+    name = ent[0] if ent else (rows[0].get("name") or q)
+    lines = [f"【{name}】待强化 {len(items)} 项（日服已开、国服未开）"]
+    for kind, num, ncn, njp, qid, dcn, djp in items:
+        label = "技能" if str(kind) == "skill" else "宝具"
+        qid = int(qid or 0)
+        qn = qnames.get(qid)
+        lines.append("")
+        lines.append(f"· {label}{num}：{ncn} → {njp or ncn}")
+        lines.append(f"  强化本：{qn or (f'#{qid}' if qid else '未知')}")
+        if dcn:
+            lines.append(f"  国服：{dcn}")
+        if djp:
+            lines.append(f"  日服：{djp}")
+    lines += ["", f"看日服卡：fgo{rows[0].get('name') or q} 日"]
+    await bot.send("\n".join(lines))
+
+
 @sv.on_command(("问题", "反馈", "bug"), block=True)
 async def fgo_feedback(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
@@ -1384,14 +1511,14 @@ def _entity_rows(etype: str, rows) -> str:
 
 
 async def _reply_matches(bot: Bot, ev: Event, query: str, matches,
-                         set_no: int = 1) -> None:
+                         set_no: int = 1, region: str | None = None) -> None:
     if len(matches) == 1:
         etype, rows = matches[0]
         if etype == "servant":
             if len(rows) > 1:
                 shown = parse_servant_query(query)[0] or query
                 return await bot.send(candidate_text(rows, shown))
-            return await send_servant_card(bot, ev, rows[0], set_no=set_no)
+            return await send_servant_card(bot, ev, rows[0], set_no=set_no, region=region)
         if etype == "ce":
             if len(rows) > 1:
                 lines = [f"「{query}」有 {len(rows)} 张礼装："]
@@ -1476,6 +1603,8 @@ async def fgo_any(bot: Bot, ev: Event):
     if m_set:
         set_no = max(1, min(int(m_set.group(1)), 9))
         text = text[:m_set.start()].strip()
+    # 末尾「日 / 国」= 本次查询用日服/国服数据（fgo摩根 日）
+    text, region = _split_region(text)
     # 去掉可能残留的空格/标点
     query = text.strip(" 　·・,，。")
     if not query:
@@ -1508,7 +1637,8 @@ async def fgo_any(bot: Bot, ev: Event):
 
     if alias_store.find(scope, query) or alias_targets(query):
         # 套号要一起带过去，否则 fgo玛修 2 / fgo托勒密 2 永远出第 1 套
-        return await _reply_matches(bot, ev, query, matches, set_no=set_no)
+        return await _reply_matches(bot, ev, query, matches, set_no=set_no,
+                                    region=region)
     # 只认「名称完全一致」或「名称以它开头」：包含匹配（%q%）会让
     # 「fgo你抽到摩根了吗」这种闲聊也命中，不符合「不匹配不响应」
     filtered = []
@@ -1524,7 +1654,7 @@ async def fgo_any(bot: Bot, ev: Event):
     if not filtered:
         logger.debug(f"[FGOUID] 自由检索未命中，静默跳过：{query!r}")
         return
-    await _reply_matches(bot, ev, query, filtered, set_no=set_no)
+    await _reply_matches(bot, ev, query, filtered, set_no=set_no, region=region)
 
 
 @sv.on_command("别名", block=True)

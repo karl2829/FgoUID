@@ -229,17 +229,30 @@ def find_servant_id(query: str) -> str | None:
     return row["id"] if row else None
 
 
-def load_card_model(servant_id: str) -> dict | None:
-    """从 servant_cards 表取卡片模型（zlib 压缩的 JSON）。没有就返回 None。"""
+def load_card_model(servant_id: str, region: str | None = None) -> dict | None:
+    """从 servant_cards 表取卡片模型（zlib 压缩的 JSON）。没有就返回 None。
+
+    region=None 时优先国服；指定 JP 时只取日服模型（没有则回退国服）。
+    """
     import json
     import zlib
 
     con = _conn()
     try:
-        row = con.execute(
-            "SELECT data FROM servant_cards WHERE id = ? ORDER BY CASE region WHEN 'CN' THEN 0 ELSE 1 END LIMIT 1",
-            (servant_id,),
-        ).fetchone()
+        if region:
+            row = con.execute(
+                "SELECT data FROM servant_cards WHERE id = ? AND region = ? LIMIT 1",
+                (servant_id, region)).fetchone()
+            if row is None:
+                row = con.execute(
+                    "SELECT data FROM servant_cards WHERE id = ?"
+                    " ORDER BY CASE region WHEN 'CN' THEN 0 ELSE 1 END LIMIT 1",
+                    (servant_id,)).fetchone()
+        else:
+            row = con.execute(
+                "SELECT data FROM servant_cards WHERE id = ? ORDER BY CASE region WHEN 'CN' THEN 0 ELSE 1 END LIMIT 1",
+                (servant_id,),
+            ).fetchone()
         if row is None:
             return None
         return json.loads(zlib.decompress(row[0]))
