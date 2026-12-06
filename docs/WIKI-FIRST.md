@@ -123,6 +123,11 @@
 
 ## 五、迁移路线
 
+> **进度（2026-12-06）**：P0 的三项已完成 —— wiki 产出 `data/ascension.json`、`data/servant_cno.json`、
+> `data/ce_names.json`（带 schema/条数/时间戳，入库 + 每日生成 + 抓空保护），
+> FGOUID 的 3 个 sync 已改为只读产物，构建期直连 9 → 6。剩余：bond_ce / gacha_ids / quests / shops /
+> bond_bonus_svt / news（P1/P2）。
+
 | 阶段 | 内容 | 验收 |
 |---|---|---|
 | **P0**（0.5-1 天）| `servant_cno`、`ce_names` 改解析 MD；`svt_ascension` 改读 `data/ascension.json` | FGOUID 构建期请求从 9 → 6 |
