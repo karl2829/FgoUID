@@ -47,8 +47,11 @@ def main() -> int:
                 "id TEXT NOT NULL, region TEXT NOT NULL DEFAULT 'CN',"
                 " data BLOB NOT NULL, built_at TEXT, PRIMARY KEY (id, region))")
     con.execute("DELETE FROM servant_cards WHERE region='JP'")
+    # 只保留 servants 里仍存在的 JP 从者（cno=0 占位/删除的从者不留卡）
     con.executemany("INSERT OR REPLACE INTO servant_cards (id, region, data, built_at)"
                     " VALUES (?,?,?,?)", rows)
+    con.execute("DELETE FROM servant_cards WHERE region='JP'"
+                " AND id NOT IN (SELECT id FROM servants WHERE region='JP')")
     con.commit()
     n = con.execute("SELECT COUNT(*) FROM servant_cards WHERE region='JP'").fetchone()[0]
     print(f"日服从者卡来自 wiki：{n} 条")
