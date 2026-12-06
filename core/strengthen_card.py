@@ -128,7 +128,7 @@ def strengthen_html(model: dict) -> str:
         "NOTE_TOP": esc(f"共 {model['total']} 位"),
         "CHIPS": _chips(model),
         "BODY": _body(model),
-        "NOTE": esc("查细则：fgo强化 <从者名/别名>　·　数据来源 fgo-wiki（CN/JP 技能版本对比）"),
+        "NOTE": esc("查细则：fgo强化 <从者名/别名>"),
     }.items():
         html = html.replace("{{%s}}" % key, val)
     left = [m for m in html.split("{{") if "}}" in m and m.split("}}")[0].isupper()]
