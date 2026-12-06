@@ -11,22 +11,25 @@
 
 - **数据来源只写在页尾**；正文、提示行、副标题里不再重复写来源。
 - 页尾格式固定：`数据来源　<来源> · <来源>　｜　版权所有　TYPE-MOON / FGO PROJECT`
-- **只允许这 6 个来源名**（小写/固定写法，不要变体）：
+- **只允许这 6 个来源名**，并**严格按官方写法区分大小写**（不要写成全小写/全大写）：
 
-  `fgo-wiki` · `atlas academy api` · `mooncell` · `chaldea` · `游戏登录快照` · `游戏官网`
+  `fgo-wiki` · `Atlas Academy API` · `Mooncell` · `Chaldea` · `游戏登录快照` · `游戏官网`
+
+  > 大小写：`fgo-wiki` 小写；`Atlas Academy API` / `Mooncell` / `Chaldea` 首字母大写；
+  > 中文来源照常写。
 
 - 按卡片**实际用到的数据**选，不相关的不写、不加括号解释：
   | 卡片 | 页尾来源 |
   |---|---|
-  | 从者卡 / 礼装 / 活动 / 待强化 | `fgo-wiki · atlas academy api` |
+  | 从者卡 / 礼装 / 活动 / 待强化 | `fgo-wiki · Atlas Academy API` |
   | 我的羁绊 / 抽卡记录 / 年度总结 / 从者币 | `游戏登录快照 · fgo-wiki` |
-  | 图鉴 / 档案 / 今日老婆 | `游戏登录快照 · fgo-wiki · atlas academy api` |
-  | 卡池 / 活动日历 | `fgo-wiki · mooncell` |
-  | 共享阵容 | `chaldea` |
+  | 图鉴 / 档案 / 今日老婆 | `游戏登录快照 · fgo-wiki · Atlas Academy API` |
+  | 卡池 / 活动日历 | `fgo-wiki · Mooncell` |
+  | 共享阵容 | `Chaldea` |
   | 公告 | `游戏官网` |
   | 帮助卡（数据规模页）| 全部 6 种 |
 - 反例（已清理）：`游戏登录快照（userSvtCollection.friendshipRank）`、`Chaldea 玩家共享`、
-  `Atlas Academy API`（大小写不对）、在正文里写「数据来源 …」。
+  `atlas academy api`（大小写不对）、在正文里写「数据来源 …」。
 
 ## 一、通用底层
 
