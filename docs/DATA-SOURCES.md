@@ -155,10 +155,10 @@ fgo<功能>
 |---|---|---|
 | `servants` | wiki 从者 MD（Atlas CN/JP）| `tools/sync_from_wiki.py` |
 | `servant_cards` | wiki 从者 MD（card-render，Atlas CN 技能/宝具/立绘 URL）| `tools/sync_cards.py`（跳过 800100）|
-| `servant_cno` | Atlas `basic_servant.json` CN+JP | `tools/sync_servant_cno.py` |
+| `servant_cno` | **wiki `data/servant_cno.json`**（原 Atlas basic_servant）| `tools/sync_servant_cno.py` |
 | `craft_essences` | wiki 礼装 MD | `sync_from_wiki` |
 | `ce_details` | wiki raw（Atlas nice_equip）+ Mooncell 获取途径 + MD 解说 | `tools/sync_ce.py` |
-| `ce_names` | wiki 礼装名（CN/JP）| `tools/sync_ce_names.py` |
+| `ce_names` | **wiki `data/ce_names.json`** | `tools/sync_ce_names.py` |
 | `mystic_codes` | wiki 御主礼装 MD + raw（Atlas MC）| `tools/sync_mystic.py` |
 | `events` | wiki 活动 MD（Atlas）| `sync_from_wiki` + 横幅 `sync_gacha` |
 | `gacha` / `gacha_names` | wiki 卡池 MD（Mooncell）+ Atlas UP 名单/横幅 | `sync_from_wiki` / `sync_gacha` / `sync_gacha_ids` |
@@ -167,7 +167,7 @@ fgo<功能>
 | `bond_bonus` / `bond_bonus_svt` | wiki 羁绊礼装 MD + Mooncell 特性页 + Atlas CN 校验 | `sync_bond_bonus` / `sync_bond_bonus_svt` / `verify_bond_bonus` |
 | `bond_ce` | wiki 羁绊礼装 | `tools/sync_bond_ce.py` |
 | `svt_voice` | wiki 从者召唤台词 | `tools/sync_voice.py` |
-| `svt_ascension` | Atlas `nice` 从者按灵基数据 | `tools/sync_ascension.py` |
+| `svt_ascension` | **wiki `data/ascension.json`**（原 Atlas nice）| `tools/sync_ascension.py` |
 | `aliases` | wiki alias_map + 例外表 + 自定义 | `fix_default_aliases` / `aliases.py` |
 | `item_names` | 历史脚本（当前流水线未更新）| — |
 | `weekly_sets` | 历史脚本（当前流水线未更新）| — |
