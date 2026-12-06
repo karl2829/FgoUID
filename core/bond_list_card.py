@@ -19,13 +19,21 @@ WIDTH, BLEED, MARGIN = 1080, 30, 8
 COLS = 9
 
 
+def _tier(rarity: int) -> str:
+    """稀有度 → 职阶图标配色：5/4 金、3 银、2/1 铜。"""
+    r = int(rarity or 0)
+    return "gold" if r >= 4 else ("silver" if r == 3 else "bronze")
+
+
 def _cells(items: list) -> str:
     esc = _html.escape
     out = []
     for it in items:
-        star = f'<div class="star">{it["rarity"]}★</div>' if it.get("rarity") else ""
+        cls = str(it.get("cls") or "").lower()
+        icon = (f'<div class="cic"><img src="../assets/cls_{cls}_{_tier(it.get("rarity"))}.png">'
+                f'</div>') if cls else ""
         out.append(
-            f'<div class="cell"><img src="../assets/{it["face"]}">{star}'
+            f'<div class="cell"><img src="../assets/{it["face"]}">{icon}'
             f'<div class="nm">{esc(it["name"])}</div></div>')
     rows = ["".join(out[i:i + COLS]) for i in range(0, len(out), COLS)]
     return "".join(f'<div class="wrow">{r}</div>' for r in rows)

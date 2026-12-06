@@ -50,7 +50,7 @@
 | `fgo别名 [名]` | — | 查/加别名 | `core/alias_card.py` + `core/aliases.py` |
 | `fgo今日老婆` | 老婆 | 确定性选人 | `core/fun.py` + `core/waifu_card.py` |
 | `fgo设置` | — | 出图/画质/语言/数据区服/推送等开关 | `core/settings.py` |
-| `fgo待强化` | 强化列表/强化待办 | 日服已开、国服未开的从者清单 | `fgo_strengthen_list` |
+| `fgo待强化` | 强化列表/强化待办 | 日服已开、国服未开的从者清单（头像墙卡）| `fgo_strengthen_list` |
 | `fgo强化 <名>` | 强化详情 | 某从者的强化细则（国服/日服效果、强化本）| `fgo_strengthen_detail` |
 | `fgo登录` / `fgo确认` | 登陆/绑定/授权 | 扫码登录 + 同步 | `core/login.py` |
 | `fgo刷新` | 增量 | 只补新卡池 | `core/login.py` |
@@ -325,7 +325,8 @@
   - wiki `scripts/gen_strengthenings.py` 对比 CN/JP raw 的 `priority/condQuestId` →
     `data/strengthenings.json`（49 位 / 49 条：技能 43、宝具 6）；
   - FGOUID `sync_strengthenings.py` → `svt_strengthening` 表；
-  - `fgo待强化`：按职阶分组列表；`fgo强化 <名>`：技能/宝具、国服当前效果、日服强化后效果、强化本。
+  - `fgo待强化`：头像墙卡（按职阶分组，头像左上角职阶图标按稀有度金银铜——规则见 `CARD-STYLE.md`）；
+    `fgo强化 <名>`：技能/宝具、国服当前效果、日服强化后效果、强化本。
 - **判定口径**：同一技能/宝具在日服有更高 `priority` 的版本 = 日服已强化；国服没有该版本 = 待强化。
 - **坑**：强化本 ID 在国服 `quest_names` 里可能还没有名称，此时显示 `#id`。
 
