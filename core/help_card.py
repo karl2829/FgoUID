@@ -108,7 +108,7 @@ SECTION_SETTINGS = {
 }
 
 FOOTER = {
-    "l1": "数据来源　fgo-wiki · atlas academy api · mooncell · chaldea · 游戏登录快照 · 游戏官网",
+    "l1": "数据来源　fgo-wiki · Atlas Academy API · Mooncell · Chaldea · 游戏登录快照 · 游戏官网",
     "l2": "版权所有　TYPE-MOON / FGO PROJECT",
     "r1": "DESIGN BY MILA",
     "r2": "DARK-CHALDEA FRAME ／ HELP v1",
