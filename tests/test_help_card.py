@@ -69,7 +69,7 @@ def test_fun_has_yearend():
 def test_footer_lists_six_sources():
     """页尾只允许 6 个固定来源名（小写/固定写法，见 CARD-STYLE 第〇节）。"""
     ft = help_card.help_model()["footer"]
-    for src in ("fgo-wiki", "atlas academy api", "mooncell", "chaldea",
+    for src in ("fgo-wiki", "Atlas Academy API", "Mooncell", "Chaldea",
                 "游戏登录快照", "游戏官网"):
         assert src in ft["l1"]
 

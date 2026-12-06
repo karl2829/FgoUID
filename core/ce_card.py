@@ -25,7 +25,7 @@ EYEBROW_LEFT = "F G O U I D"
 CE_FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"   # 礼装方脸小图（头像）
 EYEBROW_RIGHT = "C R A F T　E S S E N C E"
 FOOTER = {
-    "l1": "数据来源　fgo-wiki · atlas academy api",
+    "l1": "数据来源　fgo-wiki · Atlas Academy API",
     "l2": "版权所有　TYPE-MOON / FGO PROJECT",
     "r1": "DESIGN BY MILA",
     "r2": "DARK-CHALDEA FRAME ／ CE v1",

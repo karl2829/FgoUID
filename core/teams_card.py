@@ -671,7 +671,7 @@ def _meta_text(model: dict) -> str:
 
 
 def _foot_left(model: dict) -> str:
-    return "数据来源　chaldea　｜　版权所有　TYPE-MOON / FGO PROJECT"
+    return "数据来源　Chaldea　｜　版权所有　TYPE-MOON / FGO PROJECT"
 
 
 # ---------------------------------------------------------------- 对外入口
