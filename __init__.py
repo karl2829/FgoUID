@@ -1360,8 +1360,9 @@ async def fgo_strengthen_detail(bot: Bot, ev: Event):
             "SELECT svt_name_cn, svt_name_jp, cls, rarity FROM svt_strengthening"
             " WHERE svt_id = ? LIMIT 1", (sid,)).fetchone()
         items = con.execute(
-            "SELECT kind, num, name_cn, name_jp, quest_id, detail_cn, detail_jp"
-            " FROM svt_strengthening WHERE svt_id = ? ORDER BY kind, num", (sid,)).fetchall()
+            "SELECT kind, num, name_cn, name_jp, quest_id, detail_cn, detail_jp,"
+            " quest_name, opened_date FROM svt_strengthening WHERE svt_id = ?"
+            " ORDER BY kind, num", (sid,)).fetchall()
         qnames = {}
         if items:
             qids = [int(i[4]) for i in items if int(i[4] or 0)]
@@ -1376,13 +1377,14 @@ async def fgo_strengthen_detail(bot: Bot, ev: Event):
         return await bot.send(f"{rows[0].get('name') or q} 目前没有待强化（或国服已实装强化）。")
     name = ent[0] if ent else (rows[0].get("name") or q)
     lines = [f"【{name}】待强化 {len(items)} 项（日服已开、国服未开）"]
-    for kind, num, ncn, njp, qid, dcn, djp in items:
+    for kind, num, ncn, njp, qid, dcn, djp, qname, qdate in items:
         label = "技能" if str(kind) == "skill" else "宝具"
         qid = int(qid or 0)
-        qn = qnames.get(qid)
+        qn = qname or qnames.get(qid)
+        when = f"（{qdate} 开放）" if qdate else ""
         lines.append("")
         lines.append(f"· {label}{num}：{ncn} → {njp or ncn}")
-        lines.append(f"  强化本：{qn or (f'#{qid}' if qid else '未知')}")
+        lines.append(f"  强化本：{qn or (f'#{qid}' if qid else '未知')}{when}")
         if dcn:
             lines.append(f"  国服：{dcn}")
         if djp:
