@@ -1376,7 +1376,7 @@ async def fgo_strengthen_detail(bot: Bot, ev: Event):
             lines.append(f"  国服：{dcn}")
         if djp:
             lines.append(f"  日服：{djp}")
-    lines += ["", f"看日服卡：fgo{rows[0].get('name') or q} 日"]
+    lines += ["", f"看日服卡：fgo{rows[0]['name'] or q} 日"]
     await bot.send("\n".join(lines))
 
 
