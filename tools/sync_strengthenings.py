@@ -43,16 +43,23 @@ def main() -> int:
                 str((p.get("after") or {}).get("detail") or ""),
                 str(v.get("class") or ""), int(v.get("rarity") or 0),
                 str(v.get("name_cn") or ""), str(v.get("name_jp") or ""),
+                str(p.get("quest_name") or ""), int(p.get("opened_at") or 0),
+                str(p.get("opened_date") or ""),
             ))
     con = sqlite3.connect(DB)
     con.execute("""CREATE TABLE IF NOT EXISTS svt_strengthening(
         svt_id TEXT, kind TEXT, num INTEGER, name_cn TEXT, name_jp TEXT,
         quest_id INTEGER, detail_cn TEXT, detail_jp TEXT,
         cls TEXT, rarity INTEGER, svt_name_cn TEXT, svt_name_jp TEXT,
+        quest_name TEXT, opened_at INTEGER, opened_date TEXT,
         PRIMARY KEY (svt_id, kind, num))""")
+    cols = {r[1] for r in con.execute("PRAGMA table_info(svt_strengthening)")}
+    for col, typ in (("quest_name", "TEXT"), ("opened_at", "INTEGER"), ("opened_date", "TEXT")):
+        if col not in cols:
+            con.execute(f"ALTER TABLE svt_strengthening ADD COLUMN {col} {typ}")
     con.execute("DELETE FROM svt_strengthening")
     con.executemany("INSERT OR REPLACE INTO svt_strengthening VALUES "
-                    "(?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+                    "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
     con.commit()
     n = con.execute("SELECT COUNT(*) FROM svt_strengthening").fetchone()[0]
     svts = con.execute("SELECT COUNT(DISTINCT svt_id) FROM svt_strengthening").fetchone()[0]

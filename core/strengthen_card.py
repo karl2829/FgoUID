@@ -36,15 +36,18 @@ def build() -> dict:
     con = _conn()
     try:
         rows = con.execute(
-            "SELECT svt_id, svt_name_cn, cls, rarity, kind, num"
-            " FROM svt_strengthening ORDER BY svt_id, kind, num").fetchall()
+            "SELECT svt_id, svt_name_cn, cls, rarity, kind, num,"
+            " op.quest_name, op.opened_at, op.opened_date"
+            " FROM svt_strengthening op ORDER BY svt_id, kind, num").fetchall()
     finally:
         con.close()
     by_svt: dict[str, dict] = {}
-    for svt_id, name, cls, rarity, kind, num in rows:
+    for svt_id, name, cls, rarity, kind, num, qname, opened_at, opened_date in rows:
         it = by_svt.setdefault(str(svt_id), {
             "svt_id": str(svt_id), "name": str(name or ""),
             "cls": str(cls or ""), "rarity": int(rarity or 0), "tags": [],
+            "quest_name": str(qname or ""), "opened_at": int(opened_at or 0),
+            "opened_date": str(opened_date or ""),
         })
         label = ("技能" if str(kind) == "skill" else "宝具") + str(num or "")
         if label not in it["tags"]:
@@ -54,7 +57,8 @@ def build() -> dict:
         items = [v for v in by_svt.values() if v["cls"] == cls]
         if not items:
             continue
-        items.sort(key=lambda x: (-x["rarity"], x["name"]))
+        # 特殊要求：按强化时间正序（最早在前），没有时间的排最后
+        items.sort(key=lambda x: (x["opened_at"] or 10**12, x["name"]))
         for it in items:
             it["face"] = f"face_{it['svt_id']}.png"
             it["face_url"] = FACE.format(it["svt_id"])
@@ -80,10 +84,12 @@ def _cells(items: list) -> str:
         suffix = "" if tier == "gold" else f"_{tier}"
         icon = (f'<div class="cic"><img src="../assets/cls_{cls}{suffix}.png">'
                 f'</div>') if cls else ""
+        date = it.get("opened_date") or ""
         out.append(
             f'<div class="cell"><img src="../assets/{it["face"]}">{icon}'
             f'<div class="tag">{esc(it["tag"])}</div>'
-            f'<div class="nm">{esc(it["name"])}</div></div>')
+            f'<div class="nm"><div class="n">{esc(it["name"])}</div>'
+            f'<div class="d">{esc(date)}</div></div></div>')
     rows = ["".join(out[i:i + COLS]) for i in range(0, len(out), COLS)]
     return "".join(f'<div class="wrow">{r}</div>' for r in rows)
 
@@ -105,6 +111,11 @@ def _chips(model: dict) -> str:
     items = [("共 <b>%d</b> 位" % model["total"], "hot"),
              ("技能 <b>%d</b>" % model["skills"], ""),
              ("宝具 <b>%d</b>" % model["nps"], "")]
+    dates = sorted(it["opened_date"] for g in model["groups"] for it in g["items"]
+                   if it.get("opened_date"))
+    if dates:
+        items.append(("最早 <b>%s</b>" % dates[0], ""))
+        items.append(("最近 <b>%s</b>" % dates[-1], ""))
     return "".join(f'<div class="chip {c}">{t}</div>' for t, c in items)
 
 
