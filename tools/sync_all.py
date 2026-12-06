@@ -57,9 +57,9 @@ STEPS = [
      ("aliases", "SELECT COUNT(*) FROM aliases")),
     ("sync_ascension.py", "按灵基的阵营/副属性/特性（wiki 机器契约）",
      ("svt_ascension", "SELECT COUNT(*) FROM svt_ascension")),
-    ("sync_bond_bonus_svt.py", "羁绊加成礼装的达标从者（Mooncell 特性页）",
+    ("sync_bond_bonus_svt.py", "羁绊加成礼装的达标从者（wiki 机器契约）",
      ("bond_bonus_svt", "SELECT COUNT(*) FROM bond_bonus_svt")),
-    ("verify_bond_bonus.py", "羁绊加成礼装的国服/日服状态与译名（Atlas CN）",
+    ("verify_bond_bonus.py", "羁绊加成礼装的国服/日服状态与译名（wiki 机器契约）",
      ("bond_bonus", "SELECT COUNT(*) FROM bond_bonus WHERE server = '国服'")),
 ]
 

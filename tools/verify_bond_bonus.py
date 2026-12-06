@@ -1,41 +1,39 @@
 #!/usr/bin/env python3
-"""校验羁绊加成礼装的国服/日服状态，并修正名称。
+"""校验羁绊加成礼装的国服/日服状态与译名（数据来自 fgo-wiki 机器契约，不再直连 Atlas）。
 
-fgo-wiki 的国服进度会滞后（例如「迦勒底之人」12.1 已实装，wiki 仍标日服），
-这里以 Atlas 的 CN 接口为准：
-- ``nice/CN/equip/{id}`` 有数据 → 国服已实装，用国服译名
-- 404 → 日服前瞻，保留日服名并在卡片上标注「日服」
+数据源：``<wiki>/data/ce_regions.json`` —— 礼装 id → 国服/日服名称。
+有 `name_cn` = 国服已实装（用国服译名）；否则用日服名并标「日服」。
 
-用法::
-
-    python tools/verify_bond_bonus.py [--dry]
+用法：python3 tools/verify_bond_bonus.py [--wiki /path] [--dry]
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sqlite3
-import urllib.request
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 PKG = Path(__file__).resolve().parent.parent
 DB = PKG / "data" / "fgo.db"
-API = "https://api.atlasacademy.io/nice/{region}/equip/{id}"
-
-
-def fetch(region: str, ce_id: str) -> dict | None:
-    try:
-        with urllib.request.urlopen(API.format(region=region, id=ce_id), timeout=25) as r:
-            return json.loads(r.read().decode())
-    except Exception:
-        return None
+DEFAULT_WIKI = Path(os.environ.get("FGO_WIKI", "~/fgo-wiki")).expanduser()
+SCHEMA_VERSION = 1
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--wiki", type=Path, default=DEFAULT_WIKI)
     ap.add_argument("--dry", action="store_true")
     args = ap.parse_args()
+    src = args.wiki / "data" / "ce_regions.json"
+    if not src.is_file():
+        print(f"✗ 找不到 {src}\n  先在 wiki 里跑：python3 scripts/gen_machine_data.py")
+        return 1
+    payload = json.loads(src.read_text(encoding="utf-8"))
+    if int(payload.get("schema_version") or 0) != SCHEMA_VERSION:
+        print(f"✗ ce_regions.json schema 版本不匹配：{payload.get('schema_version')}")
+        return 1
+    regions = payload.get("items") or {}
 
     con = sqlite3.connect(DB)
     rows = [dict(zip(("ce_no", "name", "ce_id", "server"),
@@ -44,32 +42,32 @@ def main() -> int:
                 "SELECT ce_no, name, ce_id, server FROM bond_bonus"
                 " ORDER BY CAST(ce_no AS INTEGER)")]
 
-    def probe(row):
-        cn = fetch("CN", row["ce_id"]) if row["ce_id"] else None
-        jp = fetch("JP", row["ce_id"]) if row["ce_id"] else None
-        return row, cn, jp
-
-    with ThreadPoolExecutor(max_workers=4) as ex:
-        results = list(ex.map(probe, rows))
-
     changed = []
-    for row, cn, jp in results:
-        server = "国服" if cn else "日服"
-        name = (cn or jp or {}).get("name") or row["name"]
+    jp_only = []
+    for row in rows:
+        info = regions.get(str(row["ce_id"])) or {}
+        name_cn, name_jp = info.get("name_cn"), info.get("name_jp")
+        if name_cn:
+            server, name = "国服", name_cn
+        elif name_jp:
+            server, name = "日服", name_jp
+        else:
+            continue
         if server != row["server"] or name != row["name"]:
             changed.append((row["ce_no"], row["name"], row["server"], name, server))
             if not args.dry:
                 con.execute("UPDATE bond_bonus SET name = ?, server = ? WHERE ce_no = ?",
                             (name, server, row["ce_no"]))
+        if not name_cn:
+            jp_only.append(row)
     if not args.dry:
         con.commit()
     con.close()
 
     for ce_no, old_name, old_srv, new_name, new_srv in changed:
         print(f"  {ce_no}: {old_name}({old_srv}) → {new_name}({new_srv})")
-    print(f"共 {len(results)} 张，修正 {len(changed)} 张"
+    print(f"共 {len(rows)} 张，修正 {len(changed)} 张"
           + ("（dry run，未写入）" if args.dry else ""))
-    jp_only = [r for r, cn, jp in results if not cn]
     print("日服前瞻：" + "、".join(f"{r['name']}({r['ce_no']})" for r in jp_only))
     return 0
 
