@@ -1,52 +1,47 @@
 #!/usr/bin/env python3
-"""把 Atlas 的关卡名写进 fgo.db（通关一览用）。
+"""关卡名（数据来自 fgo-wiki 机器契约，不再直连 Atlas）。
 
-数据量较大（23MB），只在需要时手动跑：python tools/sync_quests.py
+数据源：``<wiki>/data/quests.json``（来自 Atlas nice_war）。
+
+用法：python3 tools/sync_quests.py [--wiki /path/to/fgo-wiki]
 """
 from __future__ import annotations
 
+import argparse
 import json
+import os
 import sqlite3
-import urllib.request
 from pathlib import Path
 
 DB = Path(__file__).resolve().parent.parent / "data" / "fgo.db"
-URL = "https://api.atlasacademy.io/export/CN/nice_war.json"
+DEFAULT_WIKI = Path(os.environ.get("FGO_WIKI", "~/fgo-wiki")).expanduser()
+SCHEMA_VERSION = 1
 
 
 def main() -> int:
-    print("下载 nice_war…")
-    req = urllib.request.Request(URL, headers={"User-Agent": "FGOUID/0.1"})
-    with urllib.request.urlopen(req, timeout=300) as r:
-        wars = json.load(r)
-    print("war 数:", len(wars))
-
-    rows = {}
-
-    def walk(quests, war_name, war_id):
-        for q in quests or []:
-            qid = q.get("id")
-            if not qid:
-                continue
-            rows[int(qid)] = (str(q.get("name") or ""), str(q.get("type") or ""),
-                              str(war_name or ""), int(war_id or 0))
-
-    for w in wars:
-        name, wid = w.get("longName") or w.get("name") or "", w.get("id") or 0
-        walk(w.get("quests"), name, wid)
-        for spot in w.get("spots") or []:
-            walk(spot.get("quests"), name, wid)
-
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--wiki", type=Path, default=DEFAULT_WIKI)
+    a = ap.parse_args()
+    src = a.wiki / "data" / "quests.json"
+    if not src.is_file():
+        print(f"✗ 找不到 {src}\n  先在 wiki 里跑：python3 scripts/gen_machine_data.py")
+        return 1
+    payload = json.loads(src.read_text(encoding="utf-8"))
+    if int(payload.get("schema_version") or 0) != SCHEMA_VERSION:
+        print(f"✗ quests.json schema 版本不匹配：{payload.get('schema_version')}")
+        return 1
+    rows = [(int(k), str(v.get("name") or ""), str(v.get("type") or ""),
+             str(v.get("war") or ""), int(v.get("war_id") or 0))
+            for k, v in (payload.get("items") or {}).items()]
     con = sqlite3.connect(DB)
     con.execute("CREATE TABLE IF NOT EXISTS quest_names("
                 "id INTEGER PRIMARY KEY, name TEXT, type TEXT, war TEXT, war_id INTEGER)")
     con.execute("DELETE FROM quest_names")
-    con.executemany("INSERT OR REPLACE INTO quest_names(id,name,type,war,war_id) VALUES (?,?,?,?,?)",
-                    [(qid, n, t, w, wi) for qid, (n, t, w, wi) in rows.items()])
+    con.executemany("INSERT OR REPLACE INTO quest_names(id,name,type,war,war_id)"
+                    " VALUES (?,?,?,?,?)", rows)
     con.commit()
-    n = con.execute("SELECT COUNT(*) FROM quest_names").fetchone()[0]
+    print(f"关卡名来自 wiki：{len(rows)} 条")
     con.close()
-    print("写入关卡", n, "条 →", DB)
     return 0
 
 
