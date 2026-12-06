@@ -49,7 +49,9 @@
 | `fgo硬币 [从者]` | 币/金币 | 从者币排行/单个 | `core/coins_card.py` |
 | `fgo别名 [名]` | — | 查/加别名 | `core/alias_card.py` + `core/aliases.py` |
 | `fgo今日老婆` | 老婆 | 确定性选人 | `core/fun.py` + `core/waifu_card.py` |
-| `fgo设置` | — | 出图/画质/推送等开关 | `core/settings.py` |
+| `fgo设置` | — | 出图/画质/语言/数据区服/推送等开关 | `core/settings.py` |
+| `fgo待强化` | 强化列表/强化待办 | 日服已开、国服未开的从者清单 | `fgo_strengthen_list` |
+| `fgo强化 <名>` | 强化详情 | 某从者的强化细则（国服/日服效果、强化本）| `fgo_strengthen_detail` |
 | `fgo登录` / `fgo确认` | 登陆/绑定/授权 | 扫码登录 + 同步 | `core/login.py` |
 | `fgo刷新` | 增量 | 只补新卡池 | `core/login.py` |
 | `fgo导入` | 导入数据 | 抓包 JSON 导入 | `core/import_json.py` |
@@ -303,6 +305,29 @@
 - 缓存：HTML 哈希 → `data/FGOUID/cards/<前缀>_<hash>.img`；改模板要清。
 - 大图保护：图鉴 ≥100 项、阵容 ≥6 队、全部记录 ≥80 骑 → 自动 WebP（避免 base64 截断）。
 - 素材：立绘/头像走 `static.atlasacademy.io` 按需拉取并缓存（`core/card.py::fetch`）。
+
+## 29. 区服数据切换（国服 / 日服）
+
+- **需求**：同一个从者能按「国服数据 / 日服数据」展示（日服已开强化时数值/文本不同）。
+- **实现**：
+  - wiki 产出 `data/servant_cards_jp.json`（card-render 按日服 MD 解析的整卡模型）；
+  - FGOUID `sync_cards_jp.py` 写入 `servant_cards(region='JP')`；
+  - `load_card_model(id, region)` / `render_cards(..., region=)` 按区服取模型；
+  - 设置：`fgo设置 数据区服 国服|日服`（默认国服）；
+  - 临时覆盖：`fgo摩根 日` / `fgo从者 摩根 日`（只影响这一次）。
+- **范围**：只影响从者卡；图鉴、档案、抽卡记录、羁绊等仍是国服账号口径。
+- **坑**：JP 卡是日文原文；`lang` 设置（名称语言）与 `region`（数据区服）是两件事。
+
+## 30. 待强化 / 强化详情
+
+- **需求**：列出「日服已开强化本、国服还没开」的从者；按名称/别名查强化细则。
+- **实现**：
+  - wiki `scripts/gen_strengthenings.py` 对比 CN/JP raw 的 `priority/condQuestId` →
+    `data/strengthenings.json`（49 位 / 49 条：技能 43、宝具 6）；
+  - FGOUID `sync_strengthenings.py` → `svt_strengthening` 表；
+  - `fgo待强化`：按职阶分组列表；`fgo强化 <名>`：技能/宝具、国服当前效果、日服强化后效果、强化本。
+- **判定口径**：同一技能/宝具在日服有更高 `priority` 的版本 = 日服已强化；国服没有该版本 = 待强化。
+- **坑**：强化本 ID 在国服 `quest_names` 里可能还没有名称，此时显示 `#id`。
 
 ## 28. 已知坑速查
 
