@@ -26,11 +26,12 @@ DEFAULTS: dict[str, object] = {
     "notice": False,     # 订阅官网维护公告（每小时扫一次，白天 8-23 点）
     "rate": 12,          # 每分钟最多几条指令（0 = 不限）
     "hist": True,        # 保留详细抽卡记录（关掉后不同步、也不起后台整理任务）
+    "region": "CN",      # CN / JP：查从者时用哪个区的数据（技能/宝具/名称）
 }
 
 # 给「fgo设置」文案用的中文名
 LABELS = {"image": "出图", "lang": "语言", "quality": "画质", "skill": "技能数值",
-          "notice": "公告订阅", "rate": "限频", "hist": "抽卡记录"}
+          "notice": "公告订阅", "rate": "限频", "hist": "抽卡记录", "region": "数据区服"}
 CHOICES = {
     "image": {True: "开", False: "关"},
     "lang": {"zh": "中文", "jp": "日文"},
@@ -38,6 +39,7 @@ CHOICES = {
     "skill": {"compact": "精简（Lv.1/6/10）", "full": "完整（十级）"},
     "notice": {True: "开（维护公告）", False: "关"},
     "hist": {True: "保留（默认）", False: "不保留"},
+    "region": {"CN": "国服（默认）", "JP": "日服"},
     "rate": None,        # 数字，单独显示
 }
 
@@ -133,6 +135,19 @@ def notice_of(ev) -> bool:
     return bool(get(scope_of(ev), "notice"))
 
 
+def parse_region(text: str) -> str | None:
+    t = (text or "").strip().lower()
+    if t in ("国服", "cn", "国", "陆服"):
+        return "CN"
+    if t in ("日服", "jp", "日", "日版"):
+        return "JP"
+    return None
+
+
+def region_of(ev) -> str:
+    return str(get(scope_of(ev), "region") or "CN")
+
+
 def parse_skill(text: str) -> str | None:
     t = (text or "").strip().lower()
     if t in ("完整", "full", "全部", "十级", "详细"):
@@ -155,7 +170,7 @@ def format_settings(ev) -> str:
     cur = all_of(scope)
     where = "本群" if scope.startswith("g:") else "私聊"
     lines = [f"【FGOUID 设置】{where}"]
-    for key in ("image", "lang", "quality", "skill", "notice", "rate"):
+    for key in ("image", "lang", "quality", "skill", "region", "notice", "rate"):
         val = cur.get(key)
         shown = CHOICES.get(key, {}).get(val, str(val)) if CHOICES.get(key) else f"{val} 次/分"
         lines.append(f"{LABELS[key]}：{shown}")
