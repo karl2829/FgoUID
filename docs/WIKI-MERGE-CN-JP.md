@@ -125,6 +125,10 @@ JP-only 从者：仍放 `entities/servants/JP/{id}.md`，标题标注「国服�
   - 若走方案 C：直接读 `data/servants/{id}.json`，FGOUID 组装 CN/JP 两种模型，最干净。
 - 建议：**区域设置放 P2，和方案 C 的 JSON 契约一起做**；否则只做「日服已强化」提示（显示 CN 卡 + 差异注记），成本最低。
 
+> **现状补充（2026-12-06）**：区域切换已先行落地——不依赖 MD 合并，直接由 wiki 产出
+> `data/servant_cards_jp.json`（491 位日服整卡模型）+ `data/strengthenings.json`；
+> FGOUID 支持 `fgo设置 数据区服` 和 `fgo<名> 日`。MD 合并仍可按本报告后续推进。
+
 ## 五、迁移路线（兼容期）
 
 | 阶段 | 内容 | 验收 |

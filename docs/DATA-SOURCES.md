@@ -154,7 +154,8 @@ fgo<功能>
 | 表 | 来源 | 生成方 |
 |---|---|---|
 | `servants` | wiki 从者 MD（Atlas CN/JP）| `tools/sync_from_wiki.py` |
-| `servant_cards` | wiki 从者 MD（card-render，Atlas CN 技能/宝具/立绘 URL）| `tools/sync_cards.py`（跳过 800100）|
+| `servant_cards` | CN：wiki 从者 MD（card-render）；**JP：wiki `data/servant_cards_jp.json`** | `tools/sync_cards.py` / `sync_cards_jp.py` |
+| `svt_strengthening` | **wiki `data/strengthenings.json`**（CN/JP raw 强化版本对比）| `tools/sync_strengthenings.py` |
 | `servant_cno` | **wiki `data/servant_cno.json`**（原 Atlas basic_servant）| `tools/sync_servant_cno.py` |
 | `craft_essences` | wiki 礼装 MD | `sync_from_wiki` |
 | `ce_details` | wiki raw（Atlas nice_equip）+ Mooncell 获取途径 + MD 解说 | `tools/sync_ce.py` |
