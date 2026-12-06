@@ -152,6 +152,9 @@ def main() -> int:
         if i % 50 == 0:
             con.commit()
             print(f"  … {i}/{len(ids)}  ok={ok} fail={fail}")
+    # 清理已不存在于 servants 表的僵尸卡（cno=0 占位被过滤后会留下）
+    con.execute("DELETE FROM servant_cards WHERE region='CN'"
+                " AND id NOT IN (SELECT id FROM servants WHERE region='CN')")
     con.commit()
     synced = _sync_availability(con)
     con.close()
