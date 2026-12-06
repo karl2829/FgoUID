@@ -1,0 +1,36 @@
+# -*- coding: utf-8 -*-
+"""数据契约门禁：FGOUID 的构建期脚本不允许再直连 Atlas/Mooncell（只读 wiki 产物）。"""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+TOOLS = ROOT / "tools"
+FORBIDDEN = ("api.atlasacademy.io", "api.atlas.chaldea.center", "fgo.wiki/w/", "mooncell")
+
+
+def test_no_direct_external_calls_in_tools():
+    hits = []
+    for p in sorted(TOOLS.glob("*.py")):
+        src = p.read_text(encoding="utf-8", errors="ignore")
+        for bad in FORBIDDEN:
+            if bad in src:
+                hits.append(f"{p.name}: {bad}")
+    assert not hits, "构建期脚本仍在直连外网：" + "; ".join(hits)
+
+
+def test_sync_tools_read_wiki_artifacts():
+    """每个数据同步脚本都要显式读 wiki 的 data/ 产物并校验 schema。"""
+    expected = {
+        "sync_ascension.py": "ascension.json",
+        "sync_servant_cno.py": "servant_cno.json",
+        "sync_ce_names.py": "ce_names.json",
+        "sync_bond_ce.py": "bond_ce.json",
+        "sync_gacha_ids.py": "gacha_ids.json",
+        "sync_quests.py": "quests.json",
+        "sync_shops.py": "shops.json",
+        "sync_bond_bonus_svt.py": "bond_bonus_svt.json",
+        "verify_bond_bonus.py": "ce_regions.json",
+    }
+    for name, artifact in expected.items():
+        src = (TOOLS / name).read_text(encoding="utf-8")
+        assert artifact in src, f"{name} 没有读 {artifact}"
+        assert "schema_version" in src, f"{name} 没有校验 schema_version"
