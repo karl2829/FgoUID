@@ -91,6 +91,44 @@ pip install -r requirements.txt
 
 把 [`docs/AI-INSTALL.md`](./docs/AI-INSTALL.md) 整段发给你的 AI 助手，它就会按步骤装好并自检。
 
+## 丨更新
+
+插件本体和**游戏数据（`data/fgo.db`）在同一个仓库里**，所以：
+
+> **更新插件 = 数据也一起更新**（新从者/新礼装/新卡池都在 DB 里）。
+
+### 手动 clone 安装的
+
+```bash
+cd gsuid_core/gsuid_core/plugins/FGOUID
+git pull
+# 重启 core 生效
+docker restart <你的 gscore 容器名>
+# 或群里发：gs重启
+```
+
+- 仓库每天 **20:00** 自动提交数据，新从者/新活动上线后拉一次即可；
+- **不要改插件目录里的文件**（尤其 `data/fgo.db`），否则 `git pull` 会冲突；
+- 只更新**你自己账号**的数据用 `fgo刷新`（增量），和插件更新是两回事；
+- 第一次安装后必须重启 core 才会加载插件。
+
+### 插件商店安装的
+
+在商店里点「更新」（或按 GsCore 的插件更新命令）后重启 core。
+
+### 更新后出问题
+
+```bash
+# 看日志
+docker logs <容器名> --since 10m | grep -E "FGOUID|Traceback"
+# 回滚到上一个版本
+git log --oneline -5
+git checkout <上一个提交>
+docker restart <容器名>
+```
+
+另外：`fgo-wiki` **只是维护者侧的数据源**，普通用户不需要安装它。
+
 ## 丨首次使用
 
 装好后先在群里发这几条确认链路：
