@@ -30,7 +30,9 @@ def _cells(items: list) -> str:
     out = []
     for it in items:
         cls = str(it.get("cls") or "").lower()
-        icon = (f'<div class="cic"><img src="../assets/cls_{cls}_{_tier(it.get("rarity"))}.png">'
+        tier = _tier(it.get("rarity"))
+        suffix = "" if tier == "gold" else f"_{tier}"      # 金档直接复用 cls_{class}.png
+        icon = (f'<div class="cic"><img src="../assets/cls_{cls}{suffix}.png">'
                 f'</div>') if cls else ""
         out.append(
             f'<div class="cell"><img src="../assets/{it["face"]}">{icon}'
