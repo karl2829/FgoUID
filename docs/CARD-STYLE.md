@@ -114,7 +114,7 @@ eyebrow   12px，letter-spacing .22em，金色系，左「F G O U I D」，右�
 ### 2.5 页脚
 
 12.5px 居中灰字：`数据来源 … ｜ 版权所有 TYPE-MOON / FGO PROJECT`。
-阵容卡例外（来源写「Chaldea 玩家共享」）。
+来源名严格按第〇节写（例如共享阵容写 `Chaldea`，**不要**写「Chaldea 玩家共享」）。
 
 ### 2.6 硬性约束（pytakumi 不支持）
 
