@@ -63,6 +63,9 @@ git fetch /opt/ng-data/repos/FGOUID.git master
 git reset --hard FETCH_HEAD
 ```
 
+> 只更新了 `data/fgo.db`（数据）时，reset 完**不需要重启**——数据库是每次查询现开；
+> 改了 Python 代码/模板才需要清缓存 + 重启。
+
 改了模板/卡片样式后，**必须清渲染缓存**，否则一直返回旧图：
 
 ```bash
@@ -85,15 +88,39 @@ docker logs ng-gscore --since 2m 2>&1 | grep "插件FGOUID导入成功"
 
 ## 2. 数据更新（周期性）
 
-### 2.1 全量同步（fgo-wiki + Atlas）
+> **2026-12 起数据链路已收口：结构化数据全部来自 fgo-wiki 的 `data/*.json` 契约，
+> FGOUID 的 `tools/` 构建期零外网**（`tests/test_data_contract.py` 门禁）。
+
+### 2.0 两种更新路径
+
+| 场景 | 怎么做 |
+|---|---|
+| **日常（推荐）** | 什么都不用做：每天 20:00 cron 自动跑 `tools/daily_sync.py`（wiki 增量 → 落库 → 提交 → 推服务器）。日志：`~/fgo/logs/daily_sync.log` |
+| **想立刻更新** | `cd ~/fgo/FGOUID && python3 tools/daily_sync.py`（加 `--no-deploy` 只落库不提交）|
+| **只更新数据、不改代码** | 同上；wiki 无新增时会自动跳过落库 |
+| **改了代码/模板** | 走 §1 部署（测试 → 提交 → 服务器 reset → 清缓存 → 重启）|
+
+### 2.1 手动分步（排查时用）
 
 ```bash
+# ① wiki 侧：抓取 + 生成（含机器契约 data/*.json）
+cd /home/mila/fgo-wiki
+FGO_WIKI=/home/mila/fgo-wiki PYTHONPATH=/home/dsh/fgo/.deps \
+  /home/dsh/fgo/.venv/bin/python scripts/sync_all.py
+
+# ② FGOUID 侧：只读 wiki 产物落库
 cd ~/fgo/FGOUID
-python tools/sync_all.py --check     # 先看差异条数
-python tools/sync_all.py             # 真跑
+FGO_WIKI=/home/mila/fgo-wiki python3 tools/sync_all.py --check
+FGO_WIKI=/home/mila/fgo-wiki python3 tools/sync_all.py
 ```
 
-包含：从者/礼装/卡池/关卡/羁绊礼装/别名/台词/**按灵基属性**（`sync_ascension.py`）。
+wiki 的 `sync_all.py` 步骤：从者/礼装/活动/道具/御主礼装/纹章/活动奖励 + **`atlas_exports`**（下载
+war/shop/gacha/basic_equip）+ **`data_artifacts`**（生成 `data/*.json`）+ **`bond_svt`**（Mooncell 校订名单）。
+
+### 2.1.1 数据契约变更（新增字段/新表）
+
+顺序不能反：**先在 wiki 产出 `data/*.json` 并提交 → 再改 FGOUID 的 sync 去读**。
+FGOUID 的 sync 必须校验 `schema_version`，缺产物时直接报错，不要回退网络。
 
 ### 2.2 新从者上线后
 
@@ -116,25 +143,34 @@ python tools/make_pool_short.py      # 新卡池补短名（只补缺失，不�
 改完这两张 JSON 不需要重启（下次查询自动读），但要确认缓存没把旧结果顶上：
 `fgo阵容` 的当前活动有 30 分钟缓存，急着看就重启或等半小时。
 
-### 2.4 羁绊加成礼装的国服进度
+### 2.4 羁绊加成礼装的国服进度 / 译名
+
+数据来自 wiki 的 `data/ce_regions.json`（有国服名 = 国服已实装，否则标「日服」）。
 
 ```bash
-python tools/verify_bond_bonus.py        # 查 Atlas CN 是否实装，顺手修正译名
-```
+# wiki 侧刷新（需要 raw 里有最新礼装）
+cd /home/mila/fgo-wiki && FGO_WIKI=/home/mila/fgo-wiki \
+  /home/dsh/fgo/.venv/bin/python scripts/gen_machine_data.py
 
-fgo-wiki 的国服进度会滞后（2026-12 时「迦勒底之人」「异星之神」已实装但 wiki 仍标日服），
-以 Atlas 为准：`nice/CN/equip/{id}` 有数据 = 国服已实装；404 = 日服前瞻，卡片上标「日服」。
+# 插件侧校验
+cd ~/fgo/FGOUID && FGO_WIKI=/home/mila/fgo-wiki python3 tools/verify_bond_bonus.py
+```
 
 ### 2.5 羁绊加成礼装的达标从者
 
+数据来自 wiki 的 `data/bond_bonus_svt.json`（`scripts/gen_bond_bonus_data.py` 用 Mooncell 特性页校订）。
+
 ```bash
-python tools/sync_bond_bonus_svt.py     # 抓 Mooncell「特性：XXX」页，重写 bond_bonus_svt
-python tools/sync_bond_bonus_svt.py --dry
+# wiki 侧刷新
+cd /home/mila/fgo-wiki && FGO_WIKI=/home/mila/fgo-wiki \
+  /home/dsh/fgo/.venv/bin/python scripts/gen_bond_bonus_data.py
+
+# 插件侧对比/写入
+cd ~/fgo/FGOUID && FGO_WIKI=/home/mila/fgo-wiki python3 tools/sync_bond_bonus_svt.py --dry
 ```
 
-fgo-wiki 的列表会漏人：有的从者只有穿特定灵衣才追加该特性（Mooncell 表格里会写
-「该从者在满足以下任一条件时追加该特性：简易灵衣…」），本地 `servants.traits`
-里没有这类条件特性，所以校验过的礼装（`bond_bonus.verified=1`）不再用本地特性回验。
+为什么必须用 Mooncell：有的从者只有穿特定灵衣才追加该特性（如「持有灵衣之人」），
+本地 `servants.traits` 没有这类条件特性。
 
 ### 2.6 概念礼装
 
