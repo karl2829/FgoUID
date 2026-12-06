@@ -107,7 +107,7 @@ def build(meta: dict | None, cls_key: str = "", show_all: bool = False,
             groups.append({"rank": r["rank"], "items": []})
         groups[-1]["items"].append({
             "svt_id": r["svt_id"], "name": r["name"], "rarity": r["rarity"],
-            "cls_cn": CLS_CN.get(r["cls"], r["cls"] or "—"),
+            "cls": r["cls"] or "", "cls_cn": CLS_CN.get(r["cls"], r["cls"] or "—"),
             "face": f"face_{r['svt_id']}.png", "face_url": FACE.format(r["svt_id"]),
             # 羁绊 10 解锁羁绊礼装；10 以上是「羁绊上限突破」
             "bond_ce": r["rank"] >= 10,

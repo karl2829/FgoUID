@@ -1287,6 +1287,17 @@ async def fgo_strengthen_list(bot: Bot, ev: Event):
     """日服已开强化本、国服还没开的从者列表（数据来自 fgo-wiki 契约）。"""
     if _rate_limited(bot, ev):
         return
+    if image_on(ev):
+        try:
+            from .core import strengthen_card
+
+            model = strengthen_card.build()
+            if model.get("total"):
+                png = await strengthen_card.get_strengthen_png(model, quality_of(ev))
+                if png:
+                    return await bot.send(MessageSegment.image(png))
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"[FGOUID] 待强化卡渲染失败，降级文字：{e}")
     from .core.db import _conn
 
     con = _conn()

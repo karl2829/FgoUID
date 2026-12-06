@@ -168,6 +168,22 @@ flex 子元素**禁止用百分比高度**，一律算 px。
 
 ---
 
+## 三·补：从者头像的职阶图标规则（2026-12 定）
+
+**凡是显示从者头像、但头像上不标星级的场景**（头像墙 / 待强化列表 / 以后的列表卡），
+在头像**左上角**叠一个**职阶图标**，颜色随稀有度：
+
+| 稀有度 | 图标颜色 | 资产 |
+|---|---|---|
+| 5★ / 4★ | 金 | `assets/cls_{class}_gold.png` |
+| 3★ | 银 | `assets/cls_{class}_silver.png` |
+| 2★ / 1★ | 铜 | `assets/cls_{class}_bronze.png` |
+
+- 图标尺寸 22×22，绝对定位 `left:2px; top:2px`，带轻微投影保证深色头像上也看得清。
+- 已有应用：`我的羁绊`（`templates/bond_list_card.html`）、`待强化`（`strengthen_card.html`）。
+- 为什么：头像墙格子里塞「5★」文字会挤占立绘；用职阶图标+金属色既能看出职阶，也能看出稀有度。
+- 新卡如果画头像墙，复用 `core/strengthen_card.py::_cells` 的写法与这套资产。
+
 ## 四、新增一张卡片的接入清单
 
 1. **模板**：`templates/xxx_card.html`，照抄 `coins_card.html` 的 `:root` 变量与 `.card/.inner/.head/.foot` 结构
