@@ -37,7 +37,7 @@ FGOUID 从者/卡模型改单行存储，`servants` / `servant_cards` 兼容视�
 | A | `c3b5e34` | 退役 `sync_cards*`、`sync_gacha` 改 `servant_entities`、契约测试守卫 |
 | B | `d4d5b76` | `load_card_model`/`svt_trait_set`/`load_entity`/`account_card`/`sync_ce`/`sync_all` 去视图 |
 | C | `a1704a8` | 删 `CREATE VIEW`、删 DB 视图、测试改单行、`diag` 表名、文档收尾 |
-| D | 本次 | 礼装单行化：`craft_essences`/`ce_details` 同 ID 一行（`name`/`name_jp`/`cn_released`），效果文本解析修复 |
+| D | `0f3a4c7` / `756bab8` / `ea76277` | 礼装单行化：`craft_essences`/`ce_details` 同 ID 一行（`name`/`name_jp`/`cn_released`）；效果/解说解析修复 |
 
 ## 验证命令
 
@@ -61,3 +61,5 @@ cd /home/dsh/fgo/FGOUID && bash tools/test.sh
 - 设置卡补「数据进度」`dde0fae`、加宽 `a7c0b9d` 已部署。
 - ws 实测：`fgo从者 摩根`、`fgo从者 玛修`（手工卡）、`fgo从者 摩根 最新`、`fgo图鉴`、`fgo设置`、
   `fgo设置 数据进度 最新/国服` 均正常；设置卡状态条 8 项单行显示。
+- 批次 D 后 ws 实测：`fgo礼装 万华镜`、`fgo礼装 英霊極点：蘆屋道満`（国服未实装）正常，
+  解说/效果不再为空，帮助卡计数 2515 / 2723。
