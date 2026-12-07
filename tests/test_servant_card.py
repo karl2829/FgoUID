@@ -11,7 +11,7 @@ if "pytakumi" not in sys.modules:
 
 from card import build  # noqa: E402
 from core import db  # noqa: E402
-from core.card import _attach_bond  # noqa: E402
+from core.card import _attach_ascension, _attach_bond, apply_set  # noqa: E402
 
 TPL = Path(__file__).resolve().parent.parent / "card" / "templates" / "servant_card_data.html"
 
@@ -58,6 +58,37 @@ def test_ce_effect_servant_placeholder_cleaned():
     """Atlas 的 [servantName id](职阶) 占位符要换成从者名。"""
     assert "[servantName" not in db.servant_bond("205300")["effect"]
     assert "图坦卡蒙" in db.servant_bond("205300")["effect"]
+
+
+def test_multi_ascension_specs_rendered():
+    """灵基 1·2 秩序·恶 / 灵基 3·4 秩序·善（所长）。"""
+    model = dict(db.load_card_model("4000100"))
+    _attach_ascension(model, "4000100")
+    html = build.build_html(model)
+    assert "灵基 1·2" in html and "秩序·恶" in html
+    assert "灵基 3·4" in html and "秩序·善" in html
+
+
+def test_form_hint_is_structured():
+    model = dict(db.load_card_model("800100"))
+    variant, _, _ = apply_set(model, 2)
+    html = build.build_html(variant)
+    assert '<span class="sh-tag">形态 2 / 3</span>' in html
+    assert "fgo玛修" in html and "看下一形态" in html
+
+
+def test_multi_ascension_hidden_for_normal_servant():
+    body = _html("100100").split("</style>", 1)[1]
+    assert "asc-specs" not in body
+
+
+def test_mash_skills_have_icons_and_jp_names():
+    variant, _, _ = apply_set(dict(db.load_card_model("800100")), 1)
+    html = build.build_html(variant)
+    body = html.split("</style>", 1)[1]
+    assert "skill_00400.png" in body and "skill_00403.png" in body
+    assert "誉れ堅き雪花の壁" in body
+    assert "sk-ico-none" not in body
 
 
 def test_np_chips_use_distinct_colors():
