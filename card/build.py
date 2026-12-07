@@ -9,6 +9,7 @@ wiki 机器契约 ``data/servant_cards.json`` 写入），渲染逻辑与 wiki �
 """
 from __future__ import annotations
 
+import html as _html
 import json
 import re
 from pathlib import Path
@@ -336,7 +337,7 @@ def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str
         "ART": f"art_{sid}.png",
         "BOND_IMG": f"bond_ce_{sid}.png",
         "BOND_NAME": bond_name,
-        "BOND_EFFECT": _clamp_text(bond.get("effect", ""), 72),
+        "BOND_EFFECT": _html.escape(str(bond.get("effect") or "")),
     }.items():
         html = html.replace("{{" + k + "}}", str(v))
     return html
