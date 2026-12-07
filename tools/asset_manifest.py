@@ -44,20 +44,24 @@ def main() -> int:
 
     build = load_build()
     con = sqlite3.connect(a.db)
-    rows = con.execute("SELECT id, region, data FROM servant_cards ORDER BY id").fetchall()
+    rows = con.execute(
+        "SELECT id, current_data, latest_data FROM servant_card_entities ORDER BY id").fetchall()
     con.close()
 
     counter: collections.Counter = collections.Counter()
     per_card: dict[str, list[str]] = {}
     failed = []
-    for sid, region, blob in rows:
-        try:
-            model = json.loads(zlib.decompress(blob))
-            names = build.assets_used(build.build_html(model))
-            per_card[sid] = names
-            counter.update(names)
-        except Exception as e:
-            failed.append((sid, f"{type(e).__name__}: {e}"))
+    for sid, cur, latest in rows:
+        for blob in (cur, latest):
+            if not blob:
+                continue
+            try:
+                model = json.loads(zlib.decompress(blob))
+                names = build.assets_used(build.build_html(model))
+                per_card[sid] = names
+                counter.update(names)
+            except Exception as e:
+                failed.append((sid, f"{type(e).__name__}: {e}"))
 
     from fgouid_card.fetch import ALIASES  # noqa: E402
     import fgouid_card.fetch as _fetch  # noqa: E402
