@@ -98,7 +98,7 @@ SECTION_SETTINGS = {
     "kind": "grid",
     "cols": 2,
     "items": [
-        {"k": "fgo设置", "d": "出图／语言／画质／技能／限频／公告／抽卡记录", "on": True},
+        {"k": "fgo设置", "d": "出图／语言／画质／技能／数据进度／限频／公告／抽卡记录", "on": True},
         {"k": "fgo设置 &lt;项&gt; &lt;值&gt;", "d": "例：fgo设置 画质 高清 ／ fgo设置 出图 关", "on": True},
         {"k": "fgo下载资源", "d": "后台预热立绘／图标", "on": True},
         {"k": "fgo问题 &lt;描述&gt;", "d": "反馈问题；管理员加「列表」看全部", "on": True},
