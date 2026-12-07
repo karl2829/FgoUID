@@ -267,6 +267,47 @@ def find_servant_id(query: str) -> str | None:
     return row["id"] if row else None
 
 
+_SVT_REF_RE = re.compile(r"\[servantName\s+(\d+)\]\(([^)]*)\)")
+
+
+def clean_ce_effect(text: str) -> str:
+    """清洗礼装效果里的 Atlas 模板残留：[servantName 205300](弓兵) → 阿尔托莉雅(Archer)。
+
+    Atlas 的礼装技能 detail 会直接带这个占位符；旧 wiki 解析器会替换掉，
+    这里在插件侧做同样处理，礼装卡/从者卡羁绊模块才不会露出原始标记。
+    """
+    text = (text or "").strip()
+    if not text:
+        return ""
+    lead = False
+
+    def _repl(m):
+        nonlocal lead
+        if m.start() == 0:
+            lead = True
+        try:
+            con = _conn()
+            try:
+                row = con.execute(
+                    "SELECT name_cn, name_jp, servant_class FROM servant_entities WHERE id = ?",
+                    (m.group(1),)).fetchone()
+            finally:
+                con.close()
+        except sqlite3.Error:
+            row = None
+        if row is None:
+            return f"({m.group(2)})" if m.group(2) else ""
+        name = row["name_cn"] or row["name_jp"] or ""
+        klass = str(row["servant_class"] or "").capitalize()
+        return f"{name}({klass})" if klass else name
+
+    text = _SVT_REF_RE.sub(_repl, text)
+    text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)   # 其它 markdown 链接去壳
+    if lead and not text.startswith(("只有", "只有当")):
+        text = "只有" + text
+    return re.sub(r"\s+", " ", text).strip()
+
+
 CE_TYPE_CN = {
     "servantEquip": "从者牵绊礼装", "normal": "普通礼装", "heroine": "剧情礼装",
     "eventReward": "活动奖励", "limited": "限定礼装", "storyLimited": "剧情限定",
@@ -311,7 +352,7 @@ def servant_bond(svt_id) -> dict:
             effect = ""
     if not effect:
         effect = str(ce["effect"] or "")
-    effect = effect.replace("[最大解放]", "").strip()
+    effect = clean_ce_effect(effect.replace("[最大解放]", ""))
     return {
         "ce_id": cid,
         "name": ce["name"] or "",
