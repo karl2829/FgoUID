@@ -71,9 +71,12 @@ def art_name(ce_id: str) -> str:
 
 
 def ce_model(ce: dict, detail: dict | None, lang: str = "zh") -> dict:
+    from .db import clean_ce_effect
+
     detail = detail or {}
     rarity = int(ce.get("rarity") or 0)
-    effects = detail.get("effects") or []
+    effects = [dict(e, detail=clean_ce_effect(str(e.get("detail") or "")))
+               for e in (detail.get("effects") or [])]
     name = (ce.get("name") or "").strip()
     name_jp = (ce.get("name_jp") or detail.get("name_jp") or "").strip()
     if lang == "jp" and name_jp:
@@ -92,7 +95,7 @@ def ce_model(ce: dict, detail: dict | None, lang: str = "zh") -> dict:
         "atk": [detail.get("atk_base") or 0, detail.get("atk_max") or 0],
         "hp": [detail.get("hp_base") or 0, detail.get("hp_max") or 0],
         "effects": effects,
-        "fallback_effect": (ce.get("effect") or "").strip(),
+        "fallback_effect": clean_ce_effect(str(ce.get("effect") or "")),
         "art": art_name(ce.get("id")) if detail.get("art_url") else "",
         "art_url": detail.get("art_url") or "",
         "released": bool(ce.get("cn_released")),

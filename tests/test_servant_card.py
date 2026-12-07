@@ -44,6 +44,22 @@ def test_bond_module_hidden_when_none():
     assert 'class="bond"' not in html
 
 
+def test_bond_effect_is_not_truncated():
+    """羁绊礼装效果要完整显示，不能截断成 …（最长的一条约 99 字）。"""
+    bond = db.servant_bond("205300")
+    assert len(bond["effect"]) > 72
+    html = _html("205300")
+    seg = re.search(r'<div class="b4">(.*?)</div>', html, re.S)
+    assert seg and seg.group(1) == bond["effect"]
+    assert "…" not in seg.group(1)
+
+
+def test_ce_effect_servant_placeholder_cleaned():
+    """Atlas 的 [servantName id](职阶) 占位符要换成从者名。"""
+    assert "[servantName" not in db.servant_bond("205300")["effect"]
+    assert "图坦卡蒙" in db.servant_bond("205300")["effect"]
+
+
 def test_np_chips_use_distinct_colors():
     html = _html("100100")           # Buster / 对城宝具 / 全体攻击
     assert 'class="chip c-buster"' in html
