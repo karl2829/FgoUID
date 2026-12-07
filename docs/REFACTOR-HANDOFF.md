@@ -51,3 +51,10 @@ cd /home/dsh/fgo/FGOUID && bash tools/test.sh
 - 玛修手工模型不要覆盖（改 `data/manual_servant_cards.json`，不要改库）；
 - 从者卡 `current/latest` 缺一边要互相回退；
 - 礼装/活动/卡池表仍按 CN/JP 投影行（ID 不同/档期不同），属于后续可选收尾。
+
+## 部署记录（2026-12-07）
+
+- 批次 C `a1704a8` 已 reset 到服务器并重启（`ng-gscore`），插件导入成功。
+- 设置卡补「数据进度」`dde0fae`、加宽 `a7c0b9d` 已部署。
+- ws 实测：`fgo从者 摩根`、`fgo从者 玛修`（手工卡）、`fgo从者 摩根 最新`、`fgo图鉴`、`fgo设置`、
+  `fgo设置 数据进度 最新/国服` 均正常；设置卡状态条 8 项单行显示。
