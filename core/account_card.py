@@ -307,7 +307,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         cno = {}
         try:
             import zlib
-            for r in con.execute("SELECT id, data FROM servant_cards"):
+            for r in con.execute("SELECT id, current_data AS data FROM servant_card_entities"
+                                 " WHERE current_data IS NOT NULL"):
                 try:
                     d2 = json.loads(zlib.decompress(r[1]))
                     if d2.get("collection_no"):
@@ -1613,7 +1614,8 @@ def year_five_total(year: int) -> int:
         try:
             import zlib
 
-            for sid, data in con.execute("SELECT id, data FROM servant_cards"):
+            for sid, data in con.execute("SELECT id, current_data FROM servant_card_entities"
+                                         " WHERE current_data IS NOT NULL"):
                 try:
                     d = json.loads(zlib.decompress(data))
                     if d.get("collection_no"):
