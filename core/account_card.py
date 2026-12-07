@@ -75,7 +75,7 @@ def _rating(ratio: float) -> tuple[str, str, str]:
 
 
 # 国服可获得五星的口径：剔除「不可获得」的 NPC 兽 / 所罗门，以及日服口的 enemyCollectionDetail
-FIVE_WHERE = ("region='CN' AND rarity=5"
+FIVE_WHERE = ("cn_released=1 AND rarity=5"
               " AND (gacha IS NULL OR gacha NOT IN ('不可获得', 'enemyCollectionDetail'))")
 
 
@@ -87,9 +87,9 @@ def five_totals() -> tuple[int, dict]:
         con = _con()
         try:
             total = int(con.execute(
-                f"SELECT COUNT(*) FROM servants WHERE {FIVE_WHERE}").fetchone()[0] or 0)
+                f"SELECT COUNT(*) FROM servant_entities WHERE {FIVE_WHERE}").fetchone()[0] or 0)
             for r in con.execute(
-                    f"SELECT servant_class, COUNT(*) FROM servants WHERE {FIVE_WHERE}"
+                    f"SELECT servant_class, COUNT(*) FROM servant_entities WHERE {FIVE_WHERE}"
                     " GROUP BY servant_class"):
                 cls = str(r[0] or "other")
                 if cls.lower().startswith("beast"):
@@ -302,8 +302,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             return {int(r["id"]): dict(r) for r in con.execute(sql)}
 
         # 只取国服行（同 id 有 CN/JP 两份）
-        svt = by_id("SELECT id, name, rarity, servant_class, cost, gacha, max_level"
-                    " FROM servants WHERE region='CN'")
+        svt = by_id("SELECT id, name_cn AS name, rarity, servant_class, cost, gacha, max_level"
+                    " FROM servant_entities WHERE cn_released=1")
         cno = {}
         try:
             import zlib
@@ -330,7 +330,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         except sqlite3.Error:
             newyear_pools = []
         total_five = con.execute(
-            f"SELECT COUNT(*) FROM servants WHERE {FIVE_WHERE}").fetchone()[0]
+            f"SELECT COUNT(*) FROM servant_entities WHERE {FIVE_WHERE}").fetchone()[0]
         try:
             featured_map = {int(r[0]): json.loads(r[1] or "[]") for r in con.execute(
                 "SELECT id, featured FROM gacha_names WHERE featured IS NOT NULL AND featured NOT IN ('[]','')")}
@@ -1635,7 +1635,7 @@ def year_five_total(year: int) -> int:
             return 0
         start_cno = min(cands)
         meta = {int(r[0]): (int(r[1] or 0), r[2]) for r in con.execute(
-            "SELECT id, rarity, gacha FROM servants WHERE region='CN'")}
+            "SELECT id, rarity, gacha FROM servant_entities WHERE cn_released=1")}
         return sum(1 for sid, c in cno.items()
                    if c >= start_cno and meta.get(sid, (0, None))[0] == 5
                    and meta.get(sid, (0, None))[1] != "enemyCollectionDetail")
@@ -1723,9 +1723,9 @@ def refresh_usv_year(model: dict, meta: dict | None = None) -> dict:
             lo = float(row[0]) if row else datetime(int(year) - 1, 12, 31).timestamp()
             hi = float(row2[0]) if row2 else datetime(int(year), 12, 31).timestamp()
             rarity = {int(r[0]): int(r[1] or 0) for r in con.execute(
-                "SELECT id, rarity FROM servants WHERE region='CN'")}
+                "SELECT id, rarity FROM servant_entities WHERE cn_released=1")}
             names = {int(r[0]): str(r[1] or "") for r in con.execute(
-                "SELECT id, name FROM servants WHERE region='CN'")}
+                "SELECT id, name_cn AS name FROM servant_entities WHERE cn_released=1")}
         finally:
             con.close()
     except Exception:
