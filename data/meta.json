@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "built_at": "2026-12-06T20:01:59+08:00",
+  "built_at": "2026-12-07T14:53:14+08:00",
   "source_wiki": "/home/mila/fgo-wiki",
-  "source_commit": "cd8e28474d96a3c8fee4bb2a78a37c30b5734020",
+  "source_commit": "abe7febf44ba65195fcc561ff648a16f3950382d",
   "counts": {
-    "servants": 949,
+    "servants": 946,
     "ce": 2949,
     "events": 426,
     "gacha": 91
