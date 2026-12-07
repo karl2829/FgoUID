@@ -87,10 +87,6 @@ def _url_for(name: str, data: dict) -> str:
         return data.get("figure_url") or ""
     if name.startswith("bond_ce_"):
         return (data.get("bond") or {}).get("img_url") or ""
-    if name.startswith("np_"):
-        sid = name[3:-4] if name.endswith(".png") else name[3:]
-        region = data.get("_region") or "CN"
-        return f"https://static.atlasacademy.io/{region}/Servants/Commands/{sid}/card_servant_np.png"
     if name.startswith("skill_"):
         return ""
     return ""

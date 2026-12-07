@@ -172,7 +172,6 @@ def build_np(np: dict, label: str = "", lang: str = "zh",
       <div class="np-name" style="font-size:{_size}px">{name}</div>
       <div class="np-sub">{sub}</div>
     </div>
-    {f'<div class="np-art"><img src="../assets/np_{sid}.png"></div>' if sid else ''}
     <div class="rank"><span class="rk-lb">R A N K</span><span class="rk-v">{np["rank"]}</span>{note}</div>
   </div>
   <div class="chips">{chips}</div>
