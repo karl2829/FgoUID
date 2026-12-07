@@ -53,13 +53,16 @@ def collect_chars() -> str:
 
     try:
         for name, name_jp, aliases in con.execute(
-                "SELECT name, name_jp, aliases FROM servants"):
+                "SELECT name_cn, name_jp, aliases FROM servant_entities"):
             add(name); add(name_jp); add(aliases)
-        for (blob,) in con.execute("SELECT data FROM servant_cards"):
-            try:
-                walk(json.loads(zlib.decompress(blob)))
-            except Exception:
-                pass
+        for cur, latest in con.execute("SELECT current_data, latest_data FROM servant_card_entities"):
+            for blob in (cur, latest):
+                if not blob:
+                    continue
+                try:
+                    walk(json.loads(zlib.decompress(blob)))
+                except Exception:
+                    pass
         for (name,) in con.execute("SELECT name FROM craft_essences"):
             add(name)
     finally:
