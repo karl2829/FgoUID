@@ -102,12 +102,14 @@ def _skill(sk: dict, lang: str = "zh", compact: bool = False) -> str:
     icon = sk.get("icon") or ""
     ico = (f'<img src="../assets/{icon}">' if icon
            else '<span class="sk-ico-none">技</span>')
+    cd = sk.get("cd") or ""
+    cd_html = f'<span class="cd">充能 <b>{cd}</b></span>' if cd else ""
     return f'''  <div class="sk">
     <div class="sk-h">
       {ico}
       <span class="nm">{primary}</span><span class="rk">{rank}</span>{second}
       <span class="sp"></span>
-      <span class="cd">充能 <b>{sk["cd"]}</b></span>
+      {cd_html}
     </div>
     {effects}
   </div>'''
