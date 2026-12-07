@@ -156,6 +156,7 @@ def build_np(np: dict, label: str = "", lang: str = "zh",
     # 宝具名太长会占两行：按显示宽度分档缩小字号（34 → 22）
     _w = _cw(name)
     _size = 34 if _w <= 15 else 30 if _w <= 19 else 26 if _w <= 23 else 22
+    _reg_cls = "cn" if str(region).upper() == "CN" else "jp"
     return f'''<section class="np">
   <div class="np-head">
     <div class="goldbar"></div>
@@ -169,7 +170,7 @@ def build_np(np: dict, label: str = "", lang: str = "zh",
   </div>
   <div class="name-row">
     <div>
-      <div class="np-name" style="font-size:{_size}px">{name}</div>
+      <div class="np-name {_reg_cls}" style="font-size:{_size}px">{name}</div>
       <div class="np-sub">{sub}</div>
     </div>
     <div class="rank"><span class="rk-lb">R A N K</span><span class="rk-v">{np["rank"]}</span>{note}</div>

@@ -9,7 +9,7 @@
 
 产物写到 assets/fonts/：
   ShipporiMincho-Bold.subset.ttf   （日文衬线，OFL）
-  NotoSerifSC-Bold.subset.ttf      （中文衬线，OFL，变量字体先实例化到 700）
+  NotoSerifSC-Black.subset.ttf      （中文衬线，OFL，变量字体先实例化到 700）
 记得同时保留 OFL-ShipporiMincho.txt / OFL-NotoSerifSC.txt。
 """
 from __future__ import annotations
@@ -106,7 +106,7 @@ def main() -> int:
     if a.shippori:
         subset_font(a.shippori, OUT / "ShipporiMincho-Bold.subset.ttf", text)
     if a.noto:
-        subset_font(a.noto, OUT / "NotoSerifSC-Bold.subset.ttf", text, weight=700)
+        subset_font(a.noto, OUT / "NotoSerifSC-Black.subset.ttf", text, weight=900)
     return 0
 
 

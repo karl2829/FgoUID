@@ -4,7 +4,7 @@
 |---|---|---|---|
 | `DejaVuSans.ttf` | DejaVu 项目 | 免费 | 数学符号兜底 |
 | `ShipporiMincho-Bold.subset.ttf` | [Shippori Mincho B1](https://github.com/fontdasu/ShipporiMincho) | OFL（见 `OFL-ShipporiMincho.txt`）| 日文衬线（宝具名/标题），开源近似 FOT-テロップ明朝 |
-| `NotoSerifSC-Bold.subset.ttf` | [Noto Serif SC](https://fonts.google.com/noto/specimen/Noto+Serif+SC) | OFL（见 `OFL-NotoSerifSC.txt`）| 中文衬线（宝具名/标题），覆盖简体 |
+| `NotoSerifSC-Black.subset.ttf` | [Noto Serif SC](https://fonts.google.com/noto/specimen/Noto+Serif+SC) | OFL（见 `OFL-NotoSerifSC.txt`）| 中文衬线（宝具名/标题），覆盖简体 |
 
 > 两个衬线字体都是**子集**：只保留 wiki 数据里实际出现的字符（约 3500 字），
 > 体积 1.4MB / 1.7MB。重新生成见 `tools/subset_fonts.py`。
