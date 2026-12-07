@@ -29,7 +29,6 @@ def test_sync_tools_read_wiki_artifacts():
         "sync_shops.py": "shops.json",
         "sync_bond_bonus_svt.py": "bond_bonus_svt.json",
         "verify_bond_bonus.py": "ce_regions.json",
-        "sync_cards_jp.py": "servant_cards_jp.json",
         "sync_cards_all.py": "servant_cards.json",
         "sync_strengthenings.py": "strengthenings.json",
     }
@@ -37,3 +36,12 @@ def test_sync_tools_read_wiki_artifacts():
         src = (TOOLS / name).read_text(encoding="utf-8")
         assert artifact in src, f"{name} 没有读 {artifact}"
         assert "schema_version" in src, f"{name} 没有校验 schema_version"
+
+
+def test_retired_card_sync_scripts_are_wrappers():
+    """旧 sync_cards*.py 只保留文件名转发，不能再直写 servant_cards 视图。"""
+    for name in ("sync_cards.py", "sync_cards_jp.py"):
+        src = (TOOLS / name).read_text(encoding="utf-8")
+        assert "sync_cards_all.py" in src, f"{name} 没有转调 sync_cards_all.py"
+        for bad in ("INSERT INTO servant_cards", "CREATE VIEW", "DELETE FROM servant_cards"):
+            assert bad not in src, f"{name} 仍在直写 servant_cards：{bad}"
