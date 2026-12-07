@@ -99,3 +99,22 @@ def test_ce_effect_and_lore_are_parsed():
         con.close()
     assert eff > 2500, f"礼装效果只有 {eff} 条"
     assert lore > 2500, f"礼装解说只有 {lore} 条"
+
+
+def test_ce_jp_names_filled_from_jp_export():
+    """礼装日文名来自 Atlas JP（CN 导出只有本地化名）。"""
+    import sqlite3
+
+    from core.db import DB_PATH
+
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+    try:
+        jp = con.execute(
+            "SELECT name_jp FROM craft_essences WHERE id = '9400340'").fetchone()[0]
+        same = con.execute(
+            "SELECT COUNT(*) FROM craft_essences WHERE name_jp = name").fetchone()[0]
+        total = con.execute("SELECT COUNT(*) FROM craft_essences").fetchone()[0]
+    finally:
+        con.close()
+    assert jp == "カレイドスコープ"
+    assert same < total * 0.15, f"还有 {same}/{total} 张礼装没有日文名"

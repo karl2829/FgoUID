@@ -160,6 +160,7 @@ fgo<功能>
 | `craft_essences` | wiki 礼装 MD（**单行**：`name`/`name_jp`/`cn_released`/`effect`）| `sync_from_wiki` |
 | `ce_details` | wiki raw（Atlas nice_equip，**单行**：国服优先、日服补空）+ Mooncell 获取途径 + MD 解说 | `tools/sync_ce.py` |
 | `ce_names` | **wiki `data/ce_names.json`** | `tools/sync_ce_names.py` |
+| 礼装日文名 | **wiki `data/ce_names_jp.json`**（Atlas JP 导出；canonical MD 已回填）| `tools/sync_from_wiki.py` |
 | `mystic_codes` | wiki 御主礼装 MD + raw（Atlas MC）| `tools/sync_mystic.py` |
 | `events` | wiki 活动 MD（Atlas）| `sync_from_wiki` + 横幅 `sync_gacha` |
 | `gacha` / `gacha_names` | `gacha`：wiki MD（Mooncell）；`gacha_names`：**wiki `data/gacha_ids.json`**（原 Atlas nice_gacha）| `sync_from_wiki` / `sync_gacha` / `sync_gacha_ids` |
