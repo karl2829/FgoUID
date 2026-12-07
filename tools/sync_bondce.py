@@ -41,11 +41,14 @@ def main() -> int:
     con = sqlite3.connect(a.db)
     nos = []
     if _has_no(con):
-        for (blob,) in con.execute("SELECT data FROM servant_cards"):
-            try:
-                nos.append(int(json.loads(zlib.decompress(blob))["no"]))
-            except Exception:
-                pass
+        for cur, latest in con.execute("SELECT current_data, latest_data FROM servant_card_entities"):
+            for blob in (cur, latest):
+                if not blob:
+                    continue
+                try:
+                    nos.append(int(json.loads(zlib.decompress(blob))["no"]))
+                except Exception:
+                    pass
     con.close()
 
     mapping = {str(n): mod.lookup(n) for n in nos if n}

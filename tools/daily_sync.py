@@ -83,16 +83,16 @@ def _count(sql: str) -> int:
 def _sanity() -> tuple[bool, str]:
     """落库后的最低限度校验，防止半截数据被部署。"""
     try:
-        total = _count("SELECT COUNT(*) FROM servants WHERE region='CN'")
-        five = _count("SELECT COUNT(*) FROM servants WHERE region='CN' AND rarity=5"
+        total = _count("SELECT COUNT(*) FROM servant_entities WHERE cn_released=1")
+        five = _count("SELECT COUNT(*) FROM servant_entities WHERE cn_released=1 AND rarity=5"
                       " AND (gacha IS NULL OR gacha NOT IN ('不可获得','enemyCollectionDetail'))")
-        cards = _count("SELECT COUNT(*) FROM servant_cards WHERE region='CN'")
+        cards = _count("SELECT COUNT(*) FROM servant_card_entities WHERE current_data IS NOT NULL")
         con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
         try:
             import json as _json
             import zlib as _zlib
 
-            row = con.execute("SELECT data FROM servant_cards WHERE id='800100' AND region='CN'").fetchone()
+            row = con.execute("SELECT current_data AS data FROM servant_card_entities WHERE id='800100'").fetchone()
             forms = len((_json.loads(_zlib.decompress(row[0])).get("forms") or [])) if row else 0
         finally:
             con.close()
