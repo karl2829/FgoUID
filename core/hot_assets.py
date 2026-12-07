@@ -92,7 +92,7 @@ def build_plan(tiers: tuple[int, ...] | None = None) -> list[dict]:
             cols = {r[1] for r in con.execute("PRAGMA table_info(craft_essences)")}
             if {"id", "region", "rarity"} <= cols:
                 for cid, in con.execute(
-                        "SELECT id FROM craft_essences WHERE region='CN' AND rarity>=4"
+                        "SELECT id FROM craft_essences WHERE rarity>=4 GROUP BY id"
                         " ORDER BY CAST(id AS INTEGER)"):
                     add(f"ce_{cid}.png", FACE_URL.format(sid=cid), 4, cid)
     finally:

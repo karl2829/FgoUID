@@ -316,7 +316,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
                     continue
         except Exception:
             cno = {}
-        ce = by_id("SELECT id, name, rarity FROM craft_essences WHERE region='CN'")
+        ce = by_id("SELECT id, COALESCE(MAX(CASE WHEN region='CN' THEN name END), MAX(name)) AS name, MAX(rarity) AS rarity FROM craft_essences GROUP BY id")
         gtype = by_id("SELECT id, name, gacha_type, started_at, ended_at FROM gacha_names"
                       " WHERE COALESCE(region, 'CN') = 'CN'")
         try:
@@ -973,7 +973,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
                     try:
                         row = con2.execute(
                             "SELECT start_time, end_time FROM events"
-                            " WHERE region='CN' AND name LIKE ? ORDER BY start_time ASC",
+                            " WHERE name LIKE ? ORDER BY start_time ASC",
                             (f"%{v['campaign']}%",)).fetchone()
                     finally:
                         con2.close()
@@ -1825,7 +1825,7 @@ def refresh_bag_stats(model: dict, nums: dict | None = None) -> dict:
         con = _conn()
         try:
             rows = con.execute(
-                "SELECT id, gacha_type FROM gacha_names WHERE region='CN'").fetchall()
+                "SELECT id, gacha_type FROM gacha_names GROUP BY id").fetchall()
         finally:
             con.close()
         gtype = {int(r[0]): str(r[1] or "") for r in rows}
