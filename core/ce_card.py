@@ -165,7 +165,7 @@ def ce_html(model: dict) -> str:
         "EFFS": "".join(effs),
         "LORE": esc(model["lore"]) if model["lore"] else "—",
         "ART": model["art"],
-        "FACE": f"ceface_{model['id']}.png",
+        "FACE": f"ce_{model['id']}.png",
         "FOOT_L1": FOOTER["l1"],
         "FOOT_L2": FOOTER["l2"],
 
@@ -199,7 +199,7 @@ async def get_ce_png(ce: dict, detail: dict | None, lang: str = "zh",
     from ..card import fetch as card_fetch
 
     mapping = {model["art"]: model["art_url"]}
-    mapping[f"ceface_{model['id']}.png"] = CE_FACE.format(model["id"])
+    mapping[f"ce_{model['id']}.png"] = CE_FACE.format(model["id"])
     images = await asyncio.to_thread(card_fetch.remote_images, mapping)
     if not images:
         return None
