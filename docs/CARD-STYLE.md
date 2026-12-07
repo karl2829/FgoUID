@@ -3,8 +3,8 @@
 > 最后更新：2026-11-30　｜　适用版本：`fgo` 插件当前 master
 
 一句话：**所有卡片都是 1080 宽、暗金主题、pytakumi（HTML/CSS→Skia）渲染**。
-阵容卡 2026-12 起也已 HTML 化（`core/teams_ui.py` + `templates/teams_card2.html`）；
-`core/teams_card.py` 的 PIL 版是历史遗留、当前无任何引用。
+阵容卡 2026-12 起也已 HTML 化（`core/teams_ui.py` + `templates/teams_card2.html`），
+旧的 PIL 渲染器（`core/teams_card.py`）及专用素材已删除。
 下面按「通用底层 → 视觉骨架 → 五类卡片 → 接入清单」四段写。
 
 ---
@@ -66,7 +66,7 @@
 
 | 层 | 位置 | 说明 |
 |---|---|---|
-| 随包小素材 | `card/assets/`（约 880KB） | 职阶图标、星级、徽标、指令卡、点赞图标（PIL 版遗留的金属底板仍在目录里，已无引用）|
+| 随包小素材 | `card/assets/`（约 880KB） | 职阶图标（金/银/铜）、星级、徽标、指令卡、点赞图标|
 | 运行时大图 | `<data>/FGOUID/art/` | 立绘 / 礼装卡面 / 御主衣服图标 / 技能图标，300MB LRU |
 | 卡面缓存 | `<data>/FGOUID/cards/` | 渲染结果，key = 模型 JSON + 模板内容 + 画质 |
 
@@ -187,7 +187,7 @@ flex 子元素**禁止用百分比高度**，一律算 px。
 | 素材 | 点赞图标 `thumb_up.png`（Bootstrap Icons，MIT）；职阶/冠位图标由 Atlas 远程图注入 |
 | 大图保护 | 6 队以上 `hd` 自动改 `std`（同分辨率 WebP，防 base64 截断）|
 | 缓存 | key = 渲染 HTML + 画质 的 sha1 |
-| 历史 | `core/teams_card.py`（PIL 版）已于 2026-12 被 HTML 版取代，**当前无引用**，仅留作版式参考；`card/assets/teams/listframes*_bg.png`、`star_single.png` 也随之闲置 |
+| 历史 | PIL 版（`core/teams_card.py`）与专用素材已于 2026-12-07 删除，仅 HTML 版 |
 
 ---
 

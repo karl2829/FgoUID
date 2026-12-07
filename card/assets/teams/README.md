@@ -1,9 +1,10 @@
-# 阵容卡素材
+# 阵容卡素材（HTML 版）
+
+> 2026-12 起阵容卡改为 HTML，PIL 版用到的 `listframes*_bg.png`、`star_single.png` 已删除。
+
 
 | 文件 | 来源 | 许可 |
 |---|---|---|
-| `listframes{0..3}_bg.png` | Chaldea 项目自带 FGO UI 切图（`github.com/chaldea-center/chaldea`，`res/img/chaldea/list`） | 游戏素材，仅自用出图 |
-| `star_single.png` | Mooncell 官方星级图切出的单颗金星 | 游戏素材，仅自用出图 |
 | `thumb_up.png` | [Bootstrap Icons](https://github.com/twbs/icons) `hand-thumbs-up-fill` | MIT |
 
 `thumb_up.png` 是 128px 的白色版本（去掉透明边），出图时用 `_tint()` 染成金色。
