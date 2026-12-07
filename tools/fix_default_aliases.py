@@ -55,9 +55,9 @@ VARIANT_WORDS = (
 def load(db: sqlite3.Connection):
     info, byname = {}, collections.defaultdict(list)
     for r in db.execute(
-            "SELECT s.id, s.name, s.servant_class, c.cno FROM servants s"
+            "SELECT s.id, s.name_cn AS name, s.servant_class, c.cno FROM servant_entities s"
             " LEFT JOIN servant_cno c ON c.id = CAST(s.id AS INTEGER)"
-            " WHERE s.region='CN'"):
+            " WHERE s.cn_released=1"):
         i = str(r[0])
         info[i] = (r[1], r[2], r[3] or 9999)
         byname[r[1]].append(i)
