@@ -56,11 +56,16 @@
 
 ### 1.3 字体
 
-1. GsCore 自带 **MiSans**（`FONT_ORIGIN_PATH`）
-2. 回落系统 **文泉驿**（zenhei / microhei）
-3. 再挂一个 **DejaVu Sans** 兜底，补 `∅`、箭头、数学符号这类 MiSans 缺的字形
+| 层 | 字体 | 用在哪 |
+|---|---|---|
+| 正文 | GsCore **MiSans** → 系统文泉驿 → DejaVu 兜底 | 卡片所有正文/数字 |
+| 衬线（随包） | **Shippori Mincho B1**（日文）/ **Noto Serif SC**（中文），均为 OFL 子集 | 宝具名 + 读音 |
+| 衬线（本地可选） | `assets/fonts_local/` 里的 **FOT-テロップ明朝** / 筑紫Aオールド明朝 / 方正小标宋 | 有就用（优先级最高）|
 
-> pytakumi 不扫系统字体，字体必须显式注入；缺字会渲染成豆腐块。
+- 字体栈：`FOT-TelopMin ProN → TEST-TsukuAOldMin Pr6N → Shippori Mincho → Zen Old Mincho → Noto Serif SC`
+- 子集生成：`tools/subset_fonts.py`（只保留 wiki 数据里出现的字符，1.4MB / 1.7MB）
+- 本地商业字体放 `assets/fonts_local/`（已 gitignore），重启生效；许可自负
+- pytakumi 不扫系统字体，字体必须显式注入（`core/render.py::load_fonts` 会扫 `assets/fonts/` 与 `assets/fonts_local/`）；缺字会渲染成豆腐块
 
 ### 1.4 图片素材
 
