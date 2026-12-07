@@ -266,6 +266,8 @@ def apply_set(model: dict, set_no: int = 1) -> tuple[dict, int, int]:
         if len(forms) >= 2:
             head = (f"共 {len(forms)} 种形态　当前：{v.get('_form_label') or f'第 {idx} 种'}"
                     f"　查下一种：{hint_name} {nxt}")
+            v["_hint_tag"] = f"形态 {idx} / {len(forms)}"
+            v["_hint_act"] = "看下一形态"
         else:
             n_sk = max(len(sets_sk), len(blocks))
             n_np = len(npv)
@@ -276,6 +278,9 @@ def apply_set(model: dict, set_no: int = 1) -> tuple[dict, int, int]:
                 bits.append(f"宝具 {n_np} 套")
             counts = " · ".join(bits) if bits else f"共 {total} 套"
             head = (f"{counts}　当前第 {idx} 套　查第 {nxt} 套：{hint_name} {nxt}")
+            v["_hint_tag"] = f"第 {idx} / {total} 套"
+            v["_hint_act"] = "看下一套"
+        v["_hint_cmd"] = f"{hint_name} {nxt}"
         v["_set_hint"] = head
     return v, idx, total
 
@@ -325,10 +330,48 @@ async def render_cards(servant_id: str, lang: str = "zh", quality: str = "hd",
     model = dict(model)
     model["_bond_terms"] = sorted(bond_terms(servant_id))
     _attach_bond(model, servant_id)
+    _attach_ascension(model, servant_id)
     variant, _idx, _total = apply_set(model, set_no)
     one = await render_card_from_model(servant_id, variant, suffix=f"_s{_idx}" if _total > 1 else "",
                                        lang=lang, quality=quality, skill=skill)
     return [one] if one else []
+
+
+def _attach_ascension(model: dict, servant_id: str) -> None:
+    """多灵基属性/阵营变化（svt_ascension）：给卡片补一行「灵基 1·2 秩序·恶」之类的说明。"""
+    if model.get("ascension_specs"):
+        return
+    try:
+        from .db import _conn
+
+        con = _conn()
+        try:
+            rows = con.execute(
+                "SELECT asc, alignment FROM svt_ascension WHERE svt_id = ? ORDER BY asc",
+                (str(servant_id),)).fetchall()
+        finally:
+            con.close()
+    except Exception:
+        return
+    groups: list[dict] = []
+    for r in rows:
+        al = str(r["alignment"] or "").strip()
+        asc = int(r["asc"])
+        if not al or asc < 1:      # asc=0 是基础状态，灵基形象从 1 开始（charaGraph 键 1..4）
+            continue
+        stage = asc
+        if groups and groups[-1]["alignment"] == al and groups[-1]["last"] == stage - 1:
+            groups[-1]["last"] = stage
+        else:
+            groups.append({"alignment": al, "first": stage, "last": stage})
+    if len(groups) < 2:
+        return
+    model["ascension_specs"] = [
+        {"label": f"灵基 {g['first']}" if g["first"] == g["last"]
+                  else f"灵基 {g['first']}·{g['last']}",
+         "alignment": g["alignment"]}
+        for g in groups
+    ]
 
 
 def _attach_bond(model: dict, servant_id: str) -> None:
@@ -381,6 +424,7 @@ async def render_card(servant_id: str, lang: str = "zh", quality: str = "hd",
         return None
     model = dict(model)
     _attach_bond(model, servant_id)
+    _attach_ascension(model, servant_id)
 
     key = _card_cache_key(model, lang, quality, skill)
     path = cache_dir() / f"{servant_id}_{key}.img"
