@@ -310,7 +310,7 @@ async def get_png(model: dict, quality: str = "std") -> bytes | None:
     if path.is_file():
         return path.read_bytes()
     # 职阶图标是随包本地素材，要显式喂给渲染器（否则画成空圆）
-    cls_names = {"thumb_up.png", "star_single.png"}
+    cls_names = {"thumb_up.png"}
     for t in model.get("teams") or []:
         for s0 in t.get("seats") or []:
             if s0.get("grand") and s0.get("grand_cls"):
