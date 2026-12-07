@@ -101,18 +101,28 @@ def _clean_lore(text: str, con: sqlite3.Connection) -> str:
 
 
 def _lore_of(wiki: Path, region: str, ce_id: str) -> str:
-    """礼装「解说」只在 MD 里（raw 没有），压成一段。"""
-    md = wiki / "entities" / "craft-essences" / region / f"{ce_id}.md"
-    if not md.is_file():
+    """礼装解说：canonical 单文件里的中文/日文段。"""
+    p = wiki / "entities" / "craft-essences" / f"{ce_id}.md"
+    if not p.is_file():
+        p = wiki / "entities" / "craft-essences" / region / f"{ce_id}.md"
+    if not p.is_file():
         return ""
-    text = md.read_text(encoding="utf-8")
+    text = p.read_text(encoding="utf-8")
     m = re.search(r"^##+\s*解说\s*$([\s\S]*?)(?=^##+\s|\Z)", text, re.M)
     if not m:
         return ""
     body = m.group(1)
+    sub = "中文" if region == "CN" else "日文"
+    mm = re.search(rf"^###\s*{sub}\s*$([\s\S]*?)(?=^###\s|\Z)", body, re.M)
+    if mm:
+        body = mm.group(1)
+    else:
+        other = "日文" if sub == "中文" else "中文"
+        mo = re.search(rf"^###\s*{other}\s*$([\s\S]*?)(?=^###\s|\Z)", body, re.M)
+        if mo:
+            body = mo.group(1)
     lines = [ln.lstrip("> ").strip() for ln in body.splitlines()]
     return " ".join(x for x in lines if x)
-
 
 def _acq_map(wiki: Path) -> dict:
     """Mooncell 礼装获取途径快照：图鉴编号 → type（期间限定/卡池常驻/牵绊…）。"""

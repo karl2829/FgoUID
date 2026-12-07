@@ -218,25 +218,50 @@ def build(wiki: Path, out_db: Path) -> dict:
         n["servants"] += 1
 
     for region in ("CN", "JP"):
-        for f in sorted((wiki / "entities" / "craft-essences" / region).rglob("*.md")):
-            text = f.read_text(encoding="utf-8", errors="ignore")
-            sec = parse_sections(text)
-            info = parse_table(sec.get("基础信息", []))
-            cid = info.get("ID") or f.stem
-            name = info.get("名称") or f.stem
-            effect = " ".join(
-                re.sub(r"^效果[:：]\s*", "", clean(x).lstrip("- ").strip())
-                for k in ("未破效果", "满破效果")
-                for x in sec.get(k, [])
-                if x.strip().startswith("-")
-            )[:300]
-            db.execute(
-                "INSERT OR REPLACE INTO craft_essences VALUES (?,?,?,?,?,?,?,?)",
-                (cid, region, name, stars(info.get("星级", "")),
-                 int(info.get("COST") or 0) or None, info.get("类型", ""), effect, str(f)),
-            )
-            db.execute("INSERT INTO aliases VALUES (?,?,?,?)", (name, "ce", cid, region))
-            n["ce"] += 1
+        if region == "CN":
+            # 礼装 canonical：一份文件含 CN/JP 双语与进度
+            for f in sorted((wiki / "entities" / "craft-essences").glob("*.md")):
+                if f.stem == "index":
+                    continue
+                text = f.read_text(encoding="utf-8", errors="ignore")
+                cid = f.stem
+                title = text.splitlines()[0].lstrip("# ").strip()
+                cn_name, _, jp_name = title.partition("｜")
+                cn_name, jp_name = cn_name.strip(), (jp_name or cn_name).strip()
+                base = {}
+                for line in text.splitlines():
+                    m = re.match(r"^-\s*(.+?)[：:]\s*(.*)$", line)
+                    if m:
+                        base[m.group(1).strip()] = m.group(2).strip()
+                cm = re.search(r"ID\*\*:\s*(\d+)", text)
+                cid = cm.group(1) if cm else cid
+                stars_m = re.search(r"星级\*\*:\s*(★+)", text)
+                rarity = len(stars_m.group(1)) if stars_m else 0
+                cost_m = re.search(r"COST\*\*:\s*(\d+)", text)
+                cost = int(cost_m.group(1)) if cost_m else None
+                released = "国服实装**: ✅" in text
+                jp = "日文数据 | ✅" in text
+                eff = ""
+                m = re.search(r"## 技能效果(.+?)(?=^## |\Z)", text, re.S | re.M)
+                if m:
+                    body = m.group(1)
+                    sub = "中文" if released else "日文"
+                    mm = re.search(rf"### {sub}\s*(.*?)(?=^### |\Z)", body, re.S | re.M)
+                    src = mm.group(1) if mm else body
+                    eff = " ".join(
+                        re.sub(r"^效果[:：]\s*", "", clean(x).lstrip("- ").strip())
+                        for x in src.splitlines()
+                        if "效果" in x) [:300]
+                for rg, nm in (("CN", cn_name), ("JP", jp_name)):
+                    if rg == "CN" and not released:
+                        continue
+                    if rg == "JP" and not jp:
+                        continue
+                    db.execute(
+                        "INSERT OR REPLACE INTO craft_essences VALUES (?,?,?,?,?,?,?,?)",
+                        (cid, rg, nm, rarity, cost, base.get("类型", ""), eff, str(f)))
+                    db.execute("INSERT INTO aliases VALUES (?,?,?,?)", (nm, "ce", cid, rg))
+                    n["ce"] += 1
 
         for f in sorted((wiki / "entities" / "events" / region).rglob("*.md")):
             text = f.read_text(encoding="utf-8", errors="ignore")
