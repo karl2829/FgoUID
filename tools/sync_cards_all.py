@@ -61,6 +61,16 @@ def main() -> int:
                      zlib.compress(json.dumps(regions.get("JP"), ensure_ascii=False).encode(), 9)
                      if regions.get("JP") else None,
                      now)
+    # 手工模型文件（玛修）：跨全量重建持久保留
+    manual_file = Path(__file__).resolve().parent.parent / "data" / "manual_servant_cards.json"
+    if manual_file.is_file():
+        try:
+            m = json.loads(manual_file.read_text(encoding="utf-8"))
+            for region, model in m.items():
+                manual[("800100", region)] = (
+                    zlib.compress(json.dumps(model, ensure_ascii=False).encode(), 9), now)
+        except Exception:
+            pass
     for (sid, region), (data, built) in manual.items():
         cur = rows.get(sid, (None, None, now))
         rows[sid] = ((data if region == "CN" else cur[0]),
