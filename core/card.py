@@ -357,11 +357,14 @@ def _attach_ascension(model: dict, servant_id: str) -> None:
     for r in rows:
         al = str(r["alignment"] or "").strip()
         asc = int(r["asc"])
-        if not al or asc < 1:      # asc=0 是基础状态，灵基形象从 1 开始（charaGraph 键 1..4）
+        # FGO 的「灵基 1/2/3」指战斗形象，只有三套；asc 0 是基础状态，
+        # 再临数据里的 asc 3/4 都归到第三形象，避免出现「灵基 4」
+        if not al or asc < 1:
             continue
-        stage = asc
-        if groups and groups[-1]["alignment"] == al and groups[-1]["last"] == stage - 1:
-            groups[-1]["last"] = stage
+        stage = min(asc, 3)
+        if groups and groups[-1]["alignment"] == al and stage <= groups[-1]["last"] + 1:
+            # 同一形象的 asc 3/4 会落到同一个 stage，合并成一组
+            groups[-1]["last"] = max(groups[-1]["last"], stage)
         else:
             groups.append({"alignment": al, "first": stage, "last": stage})
     if len(groups) < 2:
