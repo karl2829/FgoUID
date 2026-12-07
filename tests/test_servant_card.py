@@ -66,7 +66,8 @@ def test_multi_ascension_specs_rendered():
     _attach_ascension(model, "4000100")
     html = build.build_html(model)
     assert "灵基 1·2" in html and "秩序·恶" in html
-    assert "灵基 3·4" in html and "秩序·善" in html
+    assert "灵基 3" in html and "秩序·善" in html
+    assert "灵基 4" not in html
 
 
 def test_form_hint_is_structured():
