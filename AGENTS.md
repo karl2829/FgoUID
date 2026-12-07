@@ -61,7 +61,7 @@ bash tools/update_ce.sh --check        # 看礼装是否有新数据
 
 ## 数据规则（重要）
 
-**动数据逻辑前先读 [`docs/DATA-RULES.md`](docs/DATA-RULES.md)**，里面是实测过的结论：
+**动数据逻辑前先读 [`docs/DATA-RULES.md`](docs/DATA-RULES.md)**，里面是实测过的结论（开头「零、FGO 游戏常识」先对齐术语：**灵基 1/2/3 = 战斗形象，只有三套，不是突破次数**）：
 
 - `userSvt.createdAt` 是「这一只副本」的时间；满宝后多出的副本是独立一行 → 首次获取取 `min`
 - `userSvtCollection.createdAt` 是首次获得，但不会随新抽到更新
