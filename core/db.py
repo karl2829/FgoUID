@@ -209,6 +209,24 @@ def _lookup(con, table: str, entity_type: str, query: str, name_col: str = "name
     q = (query or "").strip()
     if not q:
         return None
+    if table == "servants":
+        row = con.execute(
+            "SELECT * FROM servant_entities WHERE id IN"
+            " (SELECT entity_id FROM aliases WHERE alias = ? AND entity_type = 'servant') LIMIT 1",
+            (q,)).fetchone()
+        if row is None:
+            for pattern in (q, f"{q}%", f"%{q}%"):
+                row = con.execute(
+                    "SELECT * FROM servant_entities WHERE name_cn LIKE ? OR name_jp LIKE ? LIMIT 1",
+                    (pattern, pattern)).fetchone()
+                if row:
+                    break
+        if row is None:
+            return None
+        d = dict(row)
+        d["name"] = d.get("name_cn") or d.get("name_jp") or ""
+        d["region"] = "CN" if d.get("cn_released") else "JP"
+        return d
     row = con.execute(
         f"""SELECT t.* FROM {table} t
             WHERE t.id IN (SELECT entity_id FROM aliases WHERE alias = ? AND entity_type = ?)
