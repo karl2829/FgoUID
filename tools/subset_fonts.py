@@ -63,8 +63,9 @@ def collect_chars() -> str:
                     walk(json.loads(zlib.decompress(blob)))
                 except Exception:
                     pass
-        for (name,) in con.execute("SELECT name FROM craft_essences"):
+        for name, name_jp in con.execute("SELECT name, name_jp FROM craft_essences"):
             add(name)
+            add(name_jp)
     finally:
         con.close()
     chars.update(EXTRA)
