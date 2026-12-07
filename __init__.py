@@ -984,6 +984,8 @@ async def _prewarm_job(bot: Bot, tiers: tuple, budget: int) -> None:
     st = r["status"]
     mins = r["elapsed"] / 60
     lines = [f"素材下载完成：成功 {r['ok']} 个文件，失败 {r['failed']} 个，用时约 {mins:.0f} 分钟。"]
+    if r.get("downgraded"):
+        lines.append("（下载过程中遇到 CDN 限流，已自动降低并发并等待重试）")
     if st["files_pending"]:
         lines.append(f"还剩 {st['files_pending']} 个文件"
                      f"（约 {st['bytes_remaining'] / 1024 / 1024:.0f}MB），再发 fgo下载资源 继续。")
