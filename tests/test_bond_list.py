@@ -62,7 +62,7 @@ def test_cap_150():
     con = _conn()
     try:
         ids = [int(r[0]) for r in con.execute(
-            "SELECT id FROM servants WHERE region='CN' LIMIT 200")]
+            "SELECT id FROM servant_entities WHERE cn_released=1 LIMIT 200")]
     finally:
         con.close()
     assert len(ids) > bond_list.MAX_ROWS

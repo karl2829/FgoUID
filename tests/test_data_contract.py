@@ -45,3 +45,19 @@ def test_retired_card_sync_scripts_are_wrappers():
         assert "sync_cards_all.py" in src, f"{name} 没有转调 sync_cards_all.py"
         for bad in ("INSERT INTO servant_cards", "CREATE VIEW", "DELETE FROM servant_cards"):
             assert bad not in src, f"{name} 仍在直写 servant_cards：{bad}"
+
+
+def test_no_region_compat_views():
+    """无区服重构收尾：servants / servant_cards 兼容视图必须已删除。"""
+    import sqlite3
+
+    from core.db import DB_PATH
+
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+    try:
+        views = {r[0] for r in con.execute(
+            "SELECT name FROM sqlite_master WHERE type='view'")}
+    finally:
+        con.close()
+    assert "servants" not in views, "servants 兼容视图还在"
+    assert "servant_cards" not in views, "servant_cards 兼容视图还在"
