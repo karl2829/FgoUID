@@ -84,15 +84,14 @@ def build(force: bool = False) -> list[dict]:
             "SELECT ce_no, ce_id, name, cond, server FROM bond_bonus"
             " ORDER BY CAST(ce_no AS INTEGER)")]
         svts = [dict(r) for r in con.execute(
-            "SELECT id, name, servant_class, rarity, traits, alignment, gender, gacha,"
-            "       camp, region"
-            " FROM servants WHERE region='CN'"
+            "SELECT id, name_cn AS name, servant_class, rarity, traits, alignment, gender, gacha,"
+            "       camp, 'CN' AS region"
+            " FROM servant_entities WHERE cn_released=1"
             "   AND gacha NOT IN ('enemyCollectionDetail', '不可获得')"
             " UNION ALL "
-            " SELECT id, name, servant_class, rarity, traits, alignment, gender, gacha,"
-            "        camp, region"
-            " FROM servants WHERE region='JP'"
-            "   AND id NOT IN (SELECT id FROM servants WHERE region='CN')"
+            " SELECT id, name_jp AS name, servant_class, rarity, traits, alignment, gender, gacha,"
+            "        camp, 'JP' AS region"
+            " FROM servant_entities WHERE cn_released=0"
             "   AND gacha NOT IN ('enemyCollectionDetail', '不可获得')")]
         asc: dict[int, dict[int, str]] = {}
         try:

@@ -56,8 +56,8 @@ def collect(user_id: str | None, mode: str = "5", cls: str = "") -> dict:
     rarities = {"5": [5], "4": [4]}.get(mode) or [5]
     con = _db._conn()
     try:
-        sql = ("SELECT id, name, name_jp, rarity, servant_class, gacha FROM servants"
-               f" WHERE region='CN' AND rarity IN ({','.join('?' * len(rarities))})"
+        sql = ("SELECT id, name_cn AS name, name_jp, rarity, servant_class, gacha FROM servant_entities"
+               f" WHERE cn_released=1 AND rarity IN ({','.join('?' * len(rarities))})"
                "   AND gacha != 'enemyCollectionDetail'")
         args: list = list(rarities)
         if cls:
