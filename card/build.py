@@ -146,11 +146,28 @@ def _np_effect(eff: dict) -> str:
   </div>'''
 
 
+def _np_chip_cls(text: str, cls: str) -> str:
+    """宝具标签配色：卡色 / 宝具类型 / 攻击范围 三套色，互不混淆。"""
+    t = (text or "").strip()
+    if t.startswith("对") and t.endswith("宝具"):
+        return "c-type"          # 对城/对人/对军/对界…：金色
+    if "单体" in t:
+        return "c-single"        # 青色
+    if "全体" in t:
+        return "c-aoe"           # 紫色
+    if "辅助" in t or "支援" in t:
+        return "c-support"       # 粉色
+    if cls in ("c-buster", "c-quick", "c-arts"):
+        return cls
+    return "c-type"
+
+
 def build_np(np: dict, label: str = "", lang: str = "zh",
              sid: str = "", region: str = "CN") -> str:
     name, _ = _pick_names(np.get("name", ""), np.get("name_jp", ""), "", lang)
     sub = np.get("name", "") if lang == "jp" and np.get("name_jp") else np.get("sub", "")
-    chips = "".join(f'<div class="chip {c}">{t}</div>' for t, c in np["chips"])
+    chips = "".join(f'<div class="chip {_np_chip_cls(t, c)}">{t}</div>'
+                    for t, c in np["chips"])
     effects = "\n".join(_np_effect(e) for e in np["effects"])
     note = f'<span class="rk-note">{np["note"]}</span>' if np.get("note") else ""
     # 宝具名太长会占两行：按显示宽度分档缩小字号（34 → 22）
@@ -262,6 +279,9 @@ def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str
             for i, n in enumerate(nps)))
 
     _name, _name_jp = _pick_names(data.get("name", ""), data.get("name_jp", ""), "", lang)
+    # 名字过长会折成两行：按显示宽度分档缩小（42 → 27）
+    _nw = _cw(_name)
+    _nsize = next((z for z in (42, 38, 34, 30) if _nw * z <= 560), 27)
     if not _name_jp:                    # 没有副名称就整行去掉
         html = html.replace('    <div class="name-jp">{{NAME_JP}}</div>', "")
     if not (data.get("bond") or {}).get("name"):     # 没有羁绊礼装（部分 NPC/活动从者）整块去掉
@@ -283,8 +303,7 @@ def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str
         hex_data.append(["NP获得", data["npgain"]])
     hex_html = "".join(f'<div class="hx"><i>{k}</i><b>{v}</b></div>' for k, v in hex_data)
     bond = data.get("bond") or {}
-    bond_meta = "　·　".join(x for x in [bond.get("type", ""), bond.get("rarity", ""),
-                                         f'COST {bond["cost"]}' if bond.get("cost") else ""] if x)
+    bond_name = bond.get("name_jp") if (lang == "jp" and bond.get("name_jp")) else bond.get("name", "")
     klass = data.get("class", "")
 
     # 头部可配字段：星级图标按稀有度取金/银/铜，立绘裁切位置，限定标识
@@ -300,6 +319,7 @@ def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str
         "RNUM": str(rarity),
         "NO": str(data.get("no", "")),
         "NAME": _name,
+        "NAME_SIZE": str(_nsize),
         "NAME_JP": _name_jp,
         "CLASS_EN": klass.upper(),
         "CLASS_ICON": "%s_%s.png" % (klass, "gold" if rarity >= 4 else ("silver" if rarity == 3 else "bronze")) if klass else "saber_gold.png",
@@ -315,7 +335,7 @@ def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str
         "CV": data.get("cv", ""),
         "ART": f"art_{sid}.png",
         "BOND_IMG": f"bond_ce_{sid}.png",
-        "BOND_NAME": bond.get("name", ""),
+        "BOND_NAME": bond_name,
         "BOND_EFFECT": _clamp_text(bond.get("effect", ""), 72),
     }.items():
         html = html.replace("{{" + k + "}}", str(v))

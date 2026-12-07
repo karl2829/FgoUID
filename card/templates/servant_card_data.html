@@ -97,8 +97,10 @@ body{padding:40px;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-ser
 .bond .b3{font-size:13.5px;color:#6C7A90;letter-spacing:.04em}
 
 .meta{flex:1 1 auto;min-width:0;position:relative;display:flex;flex-direction:column;padding:36px var(--pad-x) 26px 34px}
-.get{position:absolute;top:34px;right:54px;display:flex;align-items:center;gap:7px;
-  padding:6px 13px 7px;border-radius:7px;font-size:14px;letter-spacing:.14em;color:var(--gold-hi);
+.get{margin-left:auto;flex:0 1 auto;max-width:54%;display:flex;align-items:center;
+  justify-content:flex-end;gap:7px;padding:5px 11px 6px;border-radius:7px;font-size:12.5px;
+  letter-spacing:.05em;line-height:1.35;color:var(--gold-hi);text-align:right;
+  white-space:normal;word-break:break-word;
   background:var(--g10);border:1px solid var(--g48);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
 .get i{font-style:normal;width:5px;height:5px;border-radius:50%;background:var(--gold-hi);opacity:.9}
@@ -278,10 +280,15 @@ body{padding:40px;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-ser
 .chip{height:27px;display:inline-flex;align-items:center;padding:0 11px;border-radius:7px;font-size:14.5px;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.10)}
 .c-gold{color:var(--gold-hi);background:rgba(227,195,107,.14);border:1px solid rgba(227,195,107,.55)}
-.c-buster{color:#F2A695;background:rgba(216,84,63,.16);border:1px solid rgba(216,84,63,.55)}
-.c-quick{color:#A9D68B;background:rgba(110,170,70,.16);border:1px solid rgba(120,180,80,.55)}
-.c-arts{color:#9CC2F0;background:rgba(91,143,214,.18);border:1px solid rgba(91,143,214,.60)}
-.c-blue{color:var(--blue-dim);background:rgba(91,143,214,.16);border:1px solid rgba(91,143,214,.5)}
+.c-buster{color:#FFA994;background:rgba(216,84,63,.24);border:1px solid rgba(230,96,72,.70)}
+.c-quick{color:#B5E394;background:rgba(110,170,70,.24);border:1px solid rgba(132,196,84,.70)}
+.c-arts{color:#A9CDF8;background:rgba(91,143,214,.26);border:1px solid rgba(104,158,232,.72)}
+/* 宝具类型（对城/对人/对军…）金色；攻击范围单独一套色（单体青 / 全体紫 / 辅助粉） */
+.c-type{color:#F4D998;background:rgba(201,162,39,.18);border:1px solid rgba(227,195,107,.62)}
+.c-single{color:#8FE0D6;background:rgba(52,168,158,.18);border:1px solid rgba(72,196,184,.60)}
+.c-aoe{color:#CDA9F2;background:rgba(142,96,206,.20);border:1px solid rgba(160,116,226,.62)}
+.c-support{color:#F2A9C8;background:rgba(202,84,142,.18);border:1px solid rgba(224,104,164,.60)}
+.c-blue{color:#F4D998;background:rgba(201,162,39,.18);border:1px solid rgba(227,195,107,.62)}
 .c-ghost{color:var(--text-2);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14)}
 
 .div-weak{height:1px;background:rgba(255,255,255,.10);margin:10px 0 8px}
@@ -358,8 +365,8 @@ body{padding:40px;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-ser
 .nums .lb{font-size:10.5px;color:#7E8CA2;letter-spacing:.22em;margin-bottom:3px}
 .nums .v{font-size:26px;line-height:1.1;color:var(--gold-hi);font-variant-numeric:tabular-nums}
 .nums .v small{font-size:10.5px;color:#7E8CA2;margin-left:8px;letter-spacing:.04em}
-.nums .cards{display:flex;align-items:center;gap:8px;height:29px;margin-top:2px;margin-bottom:4px}
-.nums .cards img{height:29px;width:auto;display:block}
+.nums .cards{display:flex;align-items:center;gap:8px;height:36px;margin-top:0;margin-bottom:1px}
+.nums .cards img{height:36px;width:auto;display:block;border-radius:5px}
 
 .hex{display:flex;margin-top:12px}
 .hex .hx{flex:1 1 0;text-align:center;border-right:1px solid var(--g16)}
@@ -412,12 +419,12 @@ body{padding:40px;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-ser
     <div class="col-seam"></div>
   </div>
   <div class="meta">
-    <div class="get"><i></i>{{LIMITED}}</div>
     <div class="hr-top">
       <img class="cl-icon" src="../assets/{{CLASS_ICON}}">
       <div class="eyebrow">S E R V A N T&nbsp;／&nbsp;<b>{{CLASS_EN}}</b></div>
+      <div class="get"><i></i>{{LIMITED}}</div>
     </div>
-    <div class="name">{{NAME}}</div>
+    <div class="name" style="font-size:{{NAME_SIZE}}px">{{NAME}}</div>
     <div class="name-jp">{{NAME_JP}}</div>
     <div class="specs">
       <span class="sp"><i>属性</i><b class="gold">{{ALIGN}}</b></span>

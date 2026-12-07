@@ -324,10 +324,25 @@ async def render_cards(servant_id: str, lang: str = "zh", quality: str = "hd",
 
     model = dict(model)
     model["_bond_terms"] = sorted(bond_terms(servant_id))
+    _attach_bond(model, servant_id)
     variant, _idx, _total = apply_set(model, set_no)
     one = await render_card_from_model(servant_id, variant, suffix=f"_s{_idx}" if _total > 1 else "",
                                        lang=lang, quality=quality, skill=skill)
     return [one] if one else []
+
+
+def _attach_bond(model: dict, servant_id: str) -> None:
+    """从者卡底部的羁绊礼装模块（wiki 契约里没有，运行时从本地索引补）。"""
+    if model.get("bond"):
+        return
+    try:
+        from .db import servant_bond
+
+        bond = servant_bond(servant_id)
+        if bond:
+            model["bond"] = bond
+    except Exception:
+        pass
 
 
 async def render_card_from_model(servant_id: str, model: dict, suffix: str = "",
@@ -364,6 +379,8 @@ async def render_card(servant_id: str, lang: str = "zh", quality: str = "hd",
     model = load_card_model(servant_id)
     if model is None:
         return None
+    model = dict(model)
+    _attach_bond(model, servant_id)
 
     key = _card_cache_key(model, lang, quality, skill)
     path = cache_dir() / f"{servant_id}_{key}.img"
