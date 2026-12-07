@@ -126,15 +126,14 @@ def _np_effect(eff: dict) -> str:
     # 避免任何一边折成两行。
     desc, hint = eff["desc"], eff.get("hint", "")
     n_px, h_px = 19, 13
-    if hint:
-        wn, wh = _cw(desc), _cw(hint)
-        avail, gap = 950.0, 10
+    wn, wh = _cw(desc), (_cw(hint) if hint else 0)
+    avail, gap = 950.0, (10 if hint else 0)
+    total = n_px * wn + h_px * wh + gap
+    if total > avail and hint:
+        h_px = max(10, int((avail - n_px * wn - gap) / max(wh, 1)))
         total = n_px * wn + h_px * wh + gap
-        if total > avail:
-            h_px = max(10, int((avail - n_px * wn - gap) / max(wh, 1)))
-            total = n_px * wn + h_px * wh + gap
-        if total > avail:
-            n_px = max(14, int((avail - h_px * wh - gap) / max(wn, 1)))
+    if total > avail:
+        n_px = max(14, int((avail - h_px * wh - gap) / max(wn, 1)))
     if values:
         body = f'<div class="eb-v">{"".join(f"<div class=\"vb5\">{v}</div>" for v in values)}</div>'
     elif fixed:
