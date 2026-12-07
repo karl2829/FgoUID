@@ -121,46 +121,88 @@ def build(wiki: Path, out_db: Path) -> dict:
     """)
 
     n = {"servants": 0, "ce": 0, "events": 0, "gacha": 0}
-    for region in ("CN", "JP"):
-        for f in sorted((wiki / "entities" / "servants" / region).rglob("*.md")):
-            text = f.read_text(encoding="utf-8", errors="ignore")
-            sec = parse_sections(text)
-            info = parse_table(sec.get("基础信息", []))
-            num = parse_table(sec.get("数值", []))
-            sid = info.get("内部 ID") or f.stem
-            name = info.get("名称") or f.stem
-            name_jp = info.get("原始名称（日文）", "")
-            own = [a.strip() for a in re.split(r"[、,，/]", info.get("别名", "")) if a.strip() and a.strip() != "-"]
-            al = sorted(set(own + aliases.get(sid, [])))
+    cards_path = wiki / "data" / "servant_cards.json"
+    try:
+        cards = json.loads(cards_path.read_text(encoding="utf-8")).get("items") or {}
+    except Exception:
+        cards = {}
 
-            def pick(prefix: str):
-                for k, v in num.items():
-                    if k.startswith(prefix):
-                        try:
-                            return int(v or 0) or None, k
-                        except ValueError:
-                            return None, k
-                return None, ""
+    # 从者：canonical 单文件（entities/servants/{id}.md），region 只是投影
+    for f in sorted((wiki / "entities" / "servants").glob("*.md")):
+        if f.stem in ("index",):
+            continue
+        text = f.read_text(encoding="utf-8", errors="ignore")
+        sec = parse_sections(text)
+        info = parse_table(sec.get("基础信息", []))
+        num = parse_table(sec.get("数值", []))
+        sid = f.stem
+        title = text.splitlines()[0].lstrip("# ").strip() if text else sid
+        cn_name, _, jp_name = title.partition("｜")
+        cn_name, jp_name = cn_name.strip(), (jp_name or cn_name).strip()
 
-            atk_max, atk_key = pick("满级攻击力")
-            hp_max, hp_key = pick("满级 HP")
-            m = re.search(r"Lv\.(\d+)", atk_key or "")
+        base = {}
+        for line in text.splitlines():
+            m = re.match(r"^-\s*(.+?)[：:]\s*(.*)$", line)
+            if m:
+                base[m.group(1).strip()] = m.group(2).strip()
+        cls_m = re.search(r"职阶\*\*:\s*(?:!\[[^\]]*\]\([^)]*\)\s*)?([a-zA-Z_]+)", text)
+        klass = cls_m.group(1) if cls_m else ""
+        released = "国服实装**: ✅" in text
+        rm = re.search(r"星级\*\*:\s*(★+)", text)
+        rarity = len(rm.group(1)) if rm else 0
+        regions = list((cards.get(sid, {}).get("regions") or {}).keys())
+        if not regions and sid == "800100":
+            regions = ["CN", "JP"]
+        if not regions:
+            continue
+        align, camp, gender = "", "", ""
+        parts = [x.strip() for x in base.get("属性 / 阵营 / 性别", "").split("/")]
+        if len(parts) >= 3:
+            align, camp, gender = parts[0], parts[1], parts[2]
+        cost, gacha = None, ""
+        p2 = [x.strip() for x in base.get("编队消耗 / 卡池", "").split("/")]
+        if p2:
+            try:
+                cost = int(p2[0]) or None
+            except ValueError:
+                cost = None
+            if len(p2) > 1:
+                gacha = p2[1].replace("无法获得", "不可获得")
+        own = [a.strip() for a in re.split(r"[、,，/]", base.get("别名", "")) if a.strip() and a.strip() != "-"]
+        al = sorted(set(own + aliases.get(sid, [])))
+
+        def pick(prefix: str):
+            for k, v in num.items():
+                if k.startswith(prefix):
+                    try:
+                        return int(v or 0) or None, k
+                    except ValueError:
+                        return None, k
+            return None, ""
+
+        atk_max, atk_key = pick("满级攻击力")
+        hp_max, hp_key = pick("满级 HP")
+        m = re.search(r"Lv\.(\d+)", atk_key or "")
+        for region in regions:
+            if region == "CN" and not released:
+                continue
+            name = cn_name if region == "CN" else jp_name
             db.execute(
                 "INSERT OR REPLACE INTO servants VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                (sid, region, name, name_jp, "、".join(al), info.get("职阶", ""),
-                 stars(info.get("星级", "")), int(info.get("编队消耗") or 0) or None,
-                 info.get("属性", ""), info.get("阵营", ""), info.get("性别", ""),
-                 info.get("卡池", ""), info.get("特性", ""),
+                (sid, region, name, jp_name, "、".join(al), klass,
+                 rarity,
+                 cost, align, camp, gender, gacha, base.get("特性", ""),
                  int(num.get("基础攻击力") or 0) or None, atk_max,
                  int(num.get("基础 HP") or 0) or None, hp_max,
                  int(m.group(1)) if m else 90,
                  num.get("出星率", ""), num.get("被即死率", ""), str(f)),
             )
-            for a in set([name, name_jp] + al):
+            for a in set([name, jp_name] + al):
                 if a:
                     db.execute("INSERT INTO aliases VALUES (?,?,?,?)", (a, "servant", sid, region))
             n["servants"] += 1
 
+    for region in ("CN", "JP"):
         for f in sorted((wiki / "entities" / "craft-essences" / region).rglob("*.md")):
             text = f.read_text(encoding="utf-8", errors="ignore")
             sec = parse_sections(text)
