@@ -53,7 +53,7 @@ def _card(servant_id: str) -> dict:
         con = _conn()
         try:
             row = con.execute(
-                "SELECT data FROM servant_cards WHERE id = ? AND region = 'CN' LIMIT 1",
+                "SELECT current_data AS data FROM servant_card_entities WHERE id = ? LIMIT 1",
                 (str(servant_id),)).fetchone()
         finally:
             con.close()
