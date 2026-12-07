@@ -45,9 +45,10 @@ body{padding:40px;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-ser
 
 /* ---------- 头部：标题 = 礼装名 ---------- */
 .hd-top{display:flex;align-items:center;gap:16px}
-.hd-top .face{flex:0 0 74px;width:74px;height:74px;border-radius:12px;overflow:hidden;
+.hd-top .face{flex:0 0 64px;width:64px;height:64px;border-radius:10px;overflow:hidden;
   background:var(--slot);box-shadow:0 0 0 1px rgba(201,162,39,.45)}
-.hd-top .face img{display:block;width:74px;height:74px}
+/* Atlas Face 原图 128×128；卡面按 2x 渲染，64px ≈ 1:1 像素，不放大不拉伸 */
+.hd-top .face img{display:block;width:64px;height:64px;object-fit:cover}
 .hd{position:relative;z-index:1;display:flex;align-items:flex-start;justify-content:space-between;
   gap:var(--sp-3);padding:var(--sp-4) var(--pad-x) 0}
 .hd-l{display:flex;flex-direction:column;min-width:0}
