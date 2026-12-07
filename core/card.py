@@ -46,6 +46,13 @@ def _template_sig() -> str:
         for f in (CARD / "templates" / "servant_card_data.html", CARD / "build.py"):
             if f.is_file():
                 h.update(f.read_bytes())
+        # 字体变了也要让旧卡失效（只哈希文件名+大小，避免每次算 3MB 内容）
+        for d in (CARD.parent / "assets" / "fonts", CARD.parent / "assets" / "fonts_local"):
+            if not d.is_dir():
+                continue
+            for f in sorted(list(d.glob("*.ttf")) + list(d.glob("*.otf"))):
+                h.update(f.name.encode())
+                h.update(str(f.stat().st_size).encode())
         _TPL_SIG = h.hexdigest()[:8]
     return _TPL_SIG
 

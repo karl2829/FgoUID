@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+import os
 import re
 from pathlib import Path
 from typing import Optional
@@ -62,6 +63,8 @@ def font_path() -> Optional[Path]:
 # 追加一份 DejaVu Sans 当兜底——pytakumi 里「注册多个字体」就是全局回退链，
 # 主字体有的字形仍用它，缺的才落到 DejaVu。
 FALLBACK_FONT = Path(__file__).resolve().parent.parent / "assets" / "fonts" / "DejaVuSans.ttf"
+FONT_DIR = FALLBACK_FONT.parent                 # 随包字体（开源子集）
+FONT_LOCAL = FONT_DIR.parent / "fonts_local"    # 用户自备商业字体（gitignore）
 
 
 def load_fonts() -> Optional[list[bytes]]:
@@ -73,6 +76,21 @@ def load_fonts() -> Optional[list[bytes]]:
             fonts.append(p.read_bytes())
         if FALLBACK_FONT.is_file():
             fonts.append(FALLBACK_FONT.read_bytes())
+        # 随包衬线字体 + 用户自备字体（存在就加载；CSS 字体栈决定优先级）
+        dirs = [FONT_DIR, FONT_LOCAL]
+        env_dir = os.environ.get("FGOUID_FONT_DIR")
+        if env_dir:
+            dirs.append(Path(env_dir))
+        for d in dirs:
+            if not d.is_dir():
+                continue
+            for f in sorted(list(d.glob("*.ttf")) + list(d.glob("*.otf"))):
+                if f.name == "DejaVuSans.ttf":
+                    continue
+                try:
+                    fonts.append(f.read_bytes())
+                except Exception:
+                    pass
         _fonts = fonts or None
     return _fonts
 
