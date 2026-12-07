@@ -123,7 +123,9 @@ def _lore_of(wiki: Path, region: str, ce_id: str) -> str:
         mo = re.search(rf"^###\s*{other}\s*$([\s\S]*?)(?=^###\s|\Z)", body, re.M)
         if mo:
             body = mo.group(1)
+    body = body.split("\n---")[0]          # 去掉 MD 末尾的数据来源脚注
     lines = [ln.lstrip("> ").strip() for ln in body.splitlines()]
+    lines = [x for x in lines if not x.startswith(("*数据来源", "*最后更新"))]
     return " ".join(x for x in lines if x)
 
 def _acq_map(wiki: Path) -> dict:
