@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
-"""阵容卡：Chaldea 玩家共享阵容 → FGOUID 暗金主题（PIL 出图）。
+"""⚠ 历史遗留（2026-12）：已被 `core/teams_ui.py`（HTML v3）取代，当前**没有任何引用**。
+保留仅作版式参考；改阵容卡请去 `core/teams_ui.py` + `templates/teams_card2.html`。
+
+阵容卡（PIL 版）：Chaldea 玩家共享阵容 → FGOUID 暗金主题（PIL 出图）。
 
 版式底子是 wiki 版定稿 v5「灵基一览」（2026-11-15），改成和御主档案/召唤记录
 一套的暗金风格：卡片金属描边、深蓝渐变底、金色分节、官方 listframes 金属底板。
