@@ -138,7 +138,7 @@ def svt_info(svt_id: int | str) -> dict:
     try:
         with _db() as con:
             rows = con.execute(
-                "SELECT name, servant_class, rarity FROM servants WHERE id=?", (sid,)
+                "SELECT COALESCE(name_cn, name_jp) AS name, servant_class, rarity FROM servant_entities WHERE id=?", (sid,)
             ).fetchall()
         if rows:
             cn = next((r for r in rows if (r["name"] or "").strip()), rows[0])
