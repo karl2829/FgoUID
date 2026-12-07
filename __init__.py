@@ -2307,20 +2307,19 @@ async def fgo_login(bot: Bot, ev: Event):
     if left > 60 and profile_store.uid_of(qq):
         return await bot.send(
             f"当前登录状态仍然有效（还能用 {left // 60} 分钟）。\n"
-            "直接用 fgo刷新 就能更新数据，不需要重新扫码，也不会消耗授权次数。")
+            "直接用 fgo刷新 就能更新数据，不需要重新扫码。")
     if left > 60:                      # 有会话但没绑定（比如刚登出过）→ 允许重扫
         _drop_session(qq)
     _PENDING_CONFIRM[qq] = time.time() + CONFIRM_TTL
     await bot.send(
         "扫码前先看两条：\n"
-        "⚠ 会顶掉手机上正在进行的游戏，建议先关游戏\n"
-        "⚠ 不建议在不信任的机器人登录，更稳妥的是 fgo导入 <链接>\n"
+        "⚠ 会顶掉手机上正在进行的游戏\n"
+        "⚠ 建议仅授权信任的机器人登录，更推荐 fgo导入 <链接>\n"
         "\n"
-        "只做游戏侧一次性授权：不登录 B站账号、不改动游戏数据，\n"
-        "数据仅用于生成个人卡片，fgo登出 可随时删除。\n"
+        "只做游戏侧一次性授权：无法登录B站，数据仅用于生成个人卡片\n"
         "\n"
         f"回复 fgo确认 继续（{CONFIRM_TTL // 60} 分钟内有效，每小时限 1 次）\n"
-        "安卓/苹果都有号的话，可以指定：fgo确认 安卓 ／ fgo确认 苹果 ／ fgo确认 渠道")
+        "ios用户需要指定：fgo确认 苹果")
 
 
 @sv.on_command(("确认", "继续", "登录确认", "登陆确认"), block=True)
@@ -2417,7 +2416,7 @@ async def _login_sync_job(bot: Bot, ev: Event, qq: str, sess: dict,
         await bot.send(f"登录成功。当前有账号正在同步，你排第 {pos} 位，"
                        f"预计等待 {pos * 2} 分钟左右，轮到你我会直接发卡片")
     else:
-        await bot.send("登录成功，开始同步抽卡数据（首次约 1~3 分钟，之后只补新卡池）")
+        await bot.send("登录成功，开始同步抽卡数据（首次约 1~3 分钟）")
     _SYNC_QUEUE += 1
     await lock.acquire()
     _SYNC_QUEUE = max(_SYNC_QUEUE - 1, 0)
@@ -2450,8 +2449,7 @@ async def _login_sync_job(bot: Bot, ev: Event, qq: str, sess: dict,
         if model.get("_no_hist"):
             await bot.send(
                 "ℹ️ 这次没取到逐抽记录：游戏端只保留最近约 60 天的抽卡明细。\n"
-                "五星总数、图鉴、出货率仍然准确（来自图鉴累计），"
-                "但「抽卡记录」「时间轴」会是空的——从今天起每次 fgo刷新 都会累积，攒起来就有了。")
+                "五星总数、图鉴、出货率仍然准确。")
         # 登录后默认展示「全部抽卡记录」（按五星获得时间平铺）
         try:
             all_model = userprofile_load(fgo_uid, "all") or model
@@ -2597,9 +2595,7 @@ async def fgo_daily(bot: Bot, ev: Event):
         return await bot.send(
             "这个指令要用到你自己的账号数据，现在还没有。\n"
             "· 扫码绑定：私聊发 fgo登录 → fgo确认（安卓/苹果都有号就发 fgo确认 苹果）\n"
-            "· 或者导入抓包：fgo导入 <链接>\n"
-            "绑定后这些指令都能用：fgo档案 / fgo抽卡记录 / fgo全部抽卡记录 / "
-            "fgo抽卡时间轴 / fgo图鉴 / fgo周常 / fgo硬币")
+            "· 或者导入抓包：fgo导入 <链接>")
     meta = userprofile.load_meta(uid)
     d = meta.get("daily") or {}
     if not d:
@@ -2666,9 +2662,7 @@ async def _coins_impl(bot: Bot, ev: Event, arg: str | None):
         return await bot.send(
             "这个指令要用到你自己的账号数据，现在还没有。\n"
             "· 扫码绑定：私聊发 fgo登录 → fgo确认（安卓/苹果都有号就发 fgo确认 苹果）\n"
-            "· 或者导入抓包：fgo导入 <链接>\n"
-            "绑定后这些指令都能用：fgo档案 / fgo抽卡记录 / fgo全部抽卡记录 / "
-            "fgo抽卡时间轴 / fgo图鉴 / fgo周常 / fgo硬币")
+            "· 或者导入抓包：fgo导入 <链接>")
     meta = userprofile.load_meta(uid) or {}
     rows = meta.get("coins") or []
     if not rows:
@@ -2768,9 +2762,7 @@ async def fgo_profile(bot: Bot, ev: Event):
         return await bot.send(
             "这个指令要用到你自己的账号数据，现在还没有。\n"
             "· 扫码绑定：私聊发 fgo登录 → fgo确认（安卓/苹果都有号就发 fgo确认 苹果）\n"
-            "· 或者导入抓包：fgo导入 <链接>\n"
-            "绑定后这些指令都能用：fgo档案 / fgo抽卡记录 / fgo全部抽卡记录 / "
-            "fgo抽卡时间轴 / fgo图鉴 / fgo周常 / fgo硬币")
+            "· 或者导入抓包：fgo导入 <链接>")
     model = reconcile(profile_store.model_of(ev.user_id))
     if not model:
         return await bot.send("账号数据读取失败，请重新 fgo登录。")

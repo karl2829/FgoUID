@@ -4,7 +4,7 @@
   <a href="https://github.com/karl2829/FgoUID"><img src="./assets/emblem.png" width="180" alt="FGOUID"></a>
 </p>
 <h1 align = "center">FGOUID</h1>
-<h4 align = "center">🎮 FGO（国服）查询插件 · 暗金出图 · 不登录也能查 wiki🎮</h4>
+<h4 align = "center">🎮 FGO（国服）查询插件 · 不登录也能查 wiki🎮</h4>
 <div align = "center">
         <a href="#丨安装方式">安装方式</a> &nbsp; · &nbsp;
         <a href="#丨功能">功能</a> &nbsp; · &nbsp;
@@ -21,11 +21,9 @@
 
 > **本插件为 [早柚核心 (gsuid_core)](https://github.com/Genshin-bots/gsuid_core) 的扩展，只做指令查询，不涉及 AI。**
 
-给 FGO 国服玩家用的查询插件。对着机器人发 `fgo摩根`，直接回一张暗金风格的卡片图——
-从者六维、礼装效果、御主衣服、活动日历、卡池时间轴，全都不用登录游戏。
+给 FGO 玩家用的查询插件，有公共WIKI查询、个人数据查询、Chaldea阵容等内容。
 
-想查自己的数据（档案 / 抽卡记录 / 周常 / 从者币）时，才需要一次授权：
-**推荐用 `fgo导入` 上传一次抓包数据**，不扫码、不掉线；嫌麻烦也可以扫码登录。
+**推荐用 `fgo导入` 上传一次抓包数据**。
 
 ## 丨特性
 
@@ -284,28 +282,13 @@ pip install pytakumi==0.1.5
 
 群号：**133819066**
 
-装插件、报问题、许愿新指令都可以在这说。
-
-## 丨问题反馈
-
-测试期间直接对机器人发：
-
-```
-fgo问题 <模块> <问题描述>
-```
-
-例：`fgo问题 阵容 弓冠点下一页卡住不动`
-
-只发 `fgo问题` 会回格式说明和模块列表。管理员用 `fgo问题列表` 看最近 20 条。
+装插件、报问题、许愿新指令。
 
 ## 丨其他
 
 - 数据来源：fgo-wiki 快照、[Atlas Academy](https://atlasacademy.io/)、[Chaldea](https://chaldea.center/) 社区共享阵容、B 站官网公告
 - 个人数据仅在本地解析，**不上传**、不用于任何统计
 - 本项目仅供学习交流，请勿用于商业用途；FGO 相关素材版权归 TYPE-MOON / FGO PROJECT 所有
-- 出图规范见 [docs/CARD-STYLE.md](./docs/CARD-STYLE.md)，待办见 [docs/TODO.md](./docs/TODO.md)
 - [MIT License](./LICENSE)
 
 ---
-
-<p align="center"><sub>DESIGN BY MILA · 非官方插件</sub></p>
