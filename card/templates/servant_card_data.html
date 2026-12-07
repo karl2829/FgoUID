@@ -256,13 +256,15 @@ body{padding:40px;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-ser
 
 .name-row{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-top:12px}
 .eb-d .n,.eb-d .h{white-space:nowrap}
-.np-name{font-family:"FOT-TelopMin ProN","TEST-TsukuAOldMin Pr6N","Shippori Mincho",
-  "Zen Old Mincho","Noto Serif SC",serif;font-size:34px;line-height:1.2;letter-spacing:1px;
-  display:inline-block;white-space:nowrap;
-  background:linear-gradient(180deg,#FFFDF3 0%,#FFF0B8 26%,#F6CF63 52%,#E0A63A 78%,#B9741B 100%);
+.np-name{font-size:34px;line-height:1.2;letter-spacing:1.5px;display:inline-block;
+  white-space:nowrap;transform:skewX(-7deg);transform-origin:left bottom;
+  background:linear-gradient(180deg,#FFFEF8 0%,#FFF7D6 18%,#FFE9A6 38%,#F8CE66 60%,#E4A93F 80%,#C8821F 100%);
   -webkit-background-clip:text;background-clip:text;color:transparent;
-  -webkit-text-stroke:1.3px #2b1a08;
-  text-shadow:0 4px 10px rgba(0,0,0,.65),0 0 14px rgba(255,190,70,.22)}
+  -webkit-text-stroke:0.6px #3a2208;
+  text-shadow:0 3px 0 rgba(80,45,8,.55),0 7px 14px rgba(0,0,0,.70),0 0 16px rgba(255,190,70,.28)}
+.np-name.jp{font-family:"FOT-TelopMin ProN","TEST-TsukuAOldMin Pr6N","Shippori Mincho",
+  "Zen Old Mincho","Noto Serif SC",serif}
+.np-name.cn{font-family:"FZXiaoBiaoSong-B05","方正小标宋_GBK","Noto Serif SC",serif}
 .np-sub{font-family:"FOT-TelopMin ProN","Shippori Mincho","Noto Serif SC",serif;
   font-size:14.5px;color:#B9A97E;margin-top:3px;letter-spacing:.05em}
 .rank{display:flex;flex-direction:column;align-items:flex-end;gap:1px;padding-bottom:4px;flex:0 0 auto}
