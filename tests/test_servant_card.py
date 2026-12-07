@@ -1,0 +1,66 @@
+# -*- coding: utf-8 -*-
+"""从者卡：长名字缩字号、羁绊礼装模块、宝具标签配色、获取方式不压职阶。"""
+import re
+import sys
+import types
+from pathlib import Path
+
+# 本机没装渲染器：cardkit 只在 build_traits 里导入，桩掉即可测 HTML
+if "pytakumi" not in sys.modules:
+    sys.modules["pytakumi"] = types.SimpleNamespace(html_to_pic=lambda *a, **k: b"")
+
+from card import build  # noqa: E402
+from core import db  # noqa: E402
+from core.card import _attach_bond  # noqa: E402
+
+TPL = Path(__file__).resolve().parent.parent / "card" / "templates" / "servant_card_data.html"
+
+
+def _html(sid: str) -> str:
+    model = dict(db.load_card_model(sid) or {})
+    _attach_bond(model, sid)
+    return build.build_html(model)
+
+
+def test_long_name_shrinks_to_fit_one_line():
+    html = _html("402200")           # 阿尔托莉雅·潘德拉贡〔圣诞Alter〕
+    m = re.search(r'class="name" style="font-size:(\d+)px"', html)
+    assert m and int(m.group(1)) <= 34
+
+
+def test_short_name_keeps_default_size():
+    m = re.search(r'class="name" style="font-size:(\d+)px"', _html("100100"))
+    assert m and int(m.group(1)) == 42
+
+
+def test_bond_module_rendered_from_db():
+    html = _html("100100")
+    assert 'class="bond"' in html
+    assert "星之王冠" in html
+
+
+def test_bond_module_hidden_when_none():
+    html = _html("1700100")          # 所罗门没有羁绊礼装
+    assert 'class="bond"' not in html
+
+
+def test_np_chips_use_distinct_colors():
+    html = _html("100100")           # Buster / 对城宝具 / 全体攻击
+    assert 'class="chip c-buster"' in html
+    assert 'class="chip c-type"' in html
+    assert 'class="chip c-aoe"' in html
+    assert 'class="chip c-single"' not in html
+
+
+def test_limited_pill_is_in_flow_not_absolute():
+    tpl = TPL.read_text(encoding="utf-8")
+    assert ".get{position:absolute" not in tpl
+    html = _html("100100")
+    head = html.split('class="hr-top"', 1)[1].split('class="name"', 1)[0]
+    assert 'class="get"' in head
+
+
+def test_command_cards_bigger_than_before():
+    tpl = TPL.read_text(encoding="utf-8")
+    m = re.search(r"\.nums \.cards\{[^}]*height:(\d+)px", tpl)
+    assert m and int(m.group(1)) >= 36

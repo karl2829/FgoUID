@@ -59,6 +59,17 @@ def build_plan(tiers: tuple[int, ...] | None = None) -> list[dict]:
 
     con = _conn()
     try:
+        bond_art: dict[str, tuple[str, str]] = {}
+        if 3 in want:
+            try:
+                for svt, cid, art in con.execute(
+                        "SELECT b.svt_id, b.ce_id, d.art_url FROM bond_ce b"
+                        " LEFT JOIN ce_details d ON d.id = b.ce_id"):
+                    if art:
+                        bond_art[str(svt)] = (str(cid), art)
+            except sqlite3.Error:
+                bond_art = {}
+
         if 0 in want:
             for sid, in con.execute(
                     "SELECT id FROM servant_entities WHERE cn_released=1 ORDER BY CAST(id AS INTEGER)"):
@@ -83,10 +94,9 @@ def build_plan(tiers: tuple[int, ...] | None = None) -> list[dict]:
                         if icon:
                             add(icon, SKILL_URL.format(name=icon), 2, sid)
                 if 3 in want:
-                    bond = model.get("bond") or {}
-                    ce_id = str(bond.get("ce_id") or "")
-                    if ce_id:
-                        add(f"bond_ce_{ce_id}.png", bond.get("img_url") or "", 3, sid)
+                    hit = bond_art.get(str(sid))
+                    if hit:
+                        add(f"bond_ce_{hit[0]}.png", hit[1], 3, sid)
 
         if 4 in want:
             cols = {r[1] for r in con.execute("PRAGMA table_info(craft_essences)")}

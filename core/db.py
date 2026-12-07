@@ -267,6 +267,63 @@ def find_servant_id(query: str) -> str | None:
     return row["id"] if row else None
 
 
+CE_TYPE_CN = {
+    "servantEquip": "从者牵绊礼装", "normal": "普通礼装", "heroine": "剧情礼装",
+    "eventReward": "活动奖励", "limited": "限定礼装", "storyLimited": "剧情限定",
+    "valentine": "情人节礼物",
+}
+
+
+def servant_bond(svt_id) -> dict:
+    """羁绊礼装模块的数据：bond_ce（wiki 映射）+ 礼装表 + 卡面/效果。
+
+    wiki 的从者 canonical 不再带羁绊礼装链接，运行时从本地索引补，避免卡片缺模块。
+    """
+    import json
+
+    try:
+        con = _conn()
+        try:
+            row = con.execute(
+                "SELECT ce_id FROM bond_ce WHERE svt_id = ? LIMIT 1",
+                (str(svt_id),)).fetchone()
+            if not row or not row["ce_id"]:
+                return {}
+            cid = str(row["ce_id"])
+            ce = con.execute(
+                "SELECT name, name_jp, rarity, cost, ce_type, effect"
+                " FROM craft_essences WHERE id = ?", (cid,)).fetchone()
+            det = con.execute(
+                "SELECT art_url, effects FROM ce_details WHERE id = ?", (cid,)).fetchone()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return {}
+    if ce is None:
+        return {}
+    effect = ""
+    if det is not None and det["effects"]:
+        try:
+            effs = json.loads(det["effects"])
+            if effs:
+                effect = str(effs[0].get("detail") or "")
+        except Exception:
+            effect = ""
+    if not effect:
+        effect = str(ce["effect"] or "")
+    effect = effect.replace("[最大解放]", "").strip()
+    return {
+        "ce_id": cid,
+        "name": ce["name"] or "",
+        "name_jp": ce["name_jp"] or "",
+        "type": CE_TYPE_CN.get(str(ce["ce_type"] or ""), str(ce["ce_type"] or "")),
+        "rarity": "★" * int(ce["rarity"] or 0),
+        "cost": ce["cost"] or "",
+        "effect": effect,
+        "img_url": (det["art_url"] if det is not None else "") or "",
+    }
+
+
 def load_card_model(servant_id: str, region: str | None = None) -> dict | None:
     """按进度取卡模型：region=JP/最新 → latest_data；否则 current_data。
 
