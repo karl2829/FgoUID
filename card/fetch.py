@@ -140,6 +140,23 @@ def _download_urllib(url: str, dest: Path, tmp: Path, timeout: int) -> bool:
         return False
 
 
+def _evict_if_needed() -> None:
+    """超过容量上限就按 mtime 淘汰最旧的缓存文件。"""
+    d = cache_dir()
+    try:
+        files = sorted((f for f in d.iterdir() if f.is_file()), key=lambda f: f.stat().st_mtime)
+        total = sum(f.stat().st_size for f in files)
+        limit = CACHE_LIMIT_MB * 1024 * 1024
+        for f in files:
+            if total <= limit:
+                break
+            size = f.stat().st_size
+            f.unlink(missing_ok=True)
+            total -= size
+    except Exception:
+        pass
+
+
 def ensure(name: str, data: dict) -> bytes | None:
     """取一个素材：先看随包小素材，再看缓存，最后按 URL 下载。"""
     bundled = BUNDLED / name
