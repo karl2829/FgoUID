@@ -46,7 +46,7 @@ def model_for(con: sqlite3.Connection, key: str) -> dict:
             raise SystemExit(f"找不到从者：{key}")
         row = con.execute("SELECT current_data AS data FROM servant_card_entities WHERE id = ?", (r[0],)).fetchone()
         if row is None:
-            raise SystemExit(f"{key} 有从者记录但没有卡片数据，先跑 tools/sync_cards.py")
+            raise SystemExit(f"{key} 有从者记录但没有卡片数据，先跑 tools/sync_cards_all.py")
     return json.loads(zlib.decompress(row[0]))
 
 

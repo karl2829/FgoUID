@@ -154,7 +154,7 @@ fgo<功能>
 | 表 | 来源 | 生成方 |
 |---|---|---|
 | `servants` | wiki 从者 MD（Atlas CN/JP）| `tools/sync_from_wiki.py` |
-| `servant_cards` | CN：wiki 从者 MD（card-render）；**JP：wiki `data/servant_cards_jp.json`** | `tools/sync_cards.py` / `sync_cards_jp.py` |
+| `servant_card_entities` | **wiki `data/servant_cards.json`**（CN/JP 两投影，单行 `current_data`/`latest_data`）| `tools/sync_cards_all.py`（旧 `sync_cards*.py` 仅转调）|
 | `svt_strengthening` | **wiki `data/strengthenings.json`**（CN/JP raw 强化版本对比）| `tools/sync_strengthenings.py` |
 | `servant_cno` | **wiki `data/servant_cno.json`**（原 Atlas basic_servant）| `tools/sync_servant_cno.py` |
 | `craft_essences` | wiki 礼装 MD | `sync_from_wiki` |

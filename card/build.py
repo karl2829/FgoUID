@@ -4,8 +4,8 @@
 这份代码来自 fgo-wiki/card-render/make_card.py（「出图脚本先写在 wiki」），
 搬进插件时只改了三处：模板/资产路径、渲染改为进程内调用、去掉开发期产物落盘。
 
-输入是 ``servant_cards`` 表里的模型 JSON（tools/sync_cards.py 用 wiki 的
-build_data.parse_servant() 解析 MD 得到），渲染逻辑与 wiki 完全一致。
+输入是 ``servant_card_entities`` 表里的模型 JSON（tools/sync_cards_all.py 从
+wiki 机器契约 ``data/servant_cards.json`` 写入），渲染逻辑与 wiki 完全一致。
 """
 from __future__ import annotations
 

@@ -134,7 +134,7 @@ ssh ... 'docker logs ng-gscore --since 2m 2>&1 | grep "插件FGOUID导入成功"
   - cron 环境没有代理变量 → 脚本内置 `127.0.0.1:7890` 默认代理，否则外网请求会挂死
   - 新增从者/礼装不需要手工补：wiki 增量拉取 → MD → 定向重建
 - **国服 No.459 所罗门（2801200, pretender）补进图鉴**：Atlas CN 12-03 实装，但 wiki 的 CN 从者快照
-  只有 458 个 → 图鉴分母一直 184。拉 raw+MD 后定向写入 DB（**不要全量 sync_from_wiki+sync_cards**：
+  只有 458 个 → 图鉴分母一直 184。拉 raw+MD 后定向写入 DB（**不要全量 sync_from_wiki+sync_cards_all**：
   会把玛修手工 forms 卡冲成 8 段宝具、并清空 mystic_codes/ce_details），分母 184 → 185。
   ⚠ 新增从者建议走「临时库取单条 + 定向 INSERT」流程。
 - **福袋归属纠错**（反馈：同一个福袋显示两只五星、日期不同）：没有逐抽记录时按「当时开着的池」

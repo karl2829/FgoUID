@@ -32,7 +32,7 @@ FGO_WIKI=/path/to/fgo-wiki python tools/sync_all.py --check
 | `sync_bond_bonus.py` | 把 fgo-wiki 的「羁绊加成礼装」索引解析进 fgo.db |
 | `sync_bond_ce.py` | 同步「羁绊礼装 ↔ 从者」映射到 fgo.db |
 | `sync_bondce.py` | 把 fgo-wiki 的「从者-羁绊加成礼装」反查表固化成 card/bondce.json |
-| `sync_cards.py` | 把 fgo-wiki 的从者卡数据模型批量同步进 FGOUID 的 SQLite（开发期脚本） |
+| `sync_cards.py` / `sync_cards_jp.py` | **已退役**：只保留文件名转调 `sync_cards_all.py`（单行表 `servant_card_entities`） |
 | `sync_ce.py` | 礼装（概念礼装）补充数据：卡面图、未破/满破效果、ATK/HP、图鉴编号 |
 | `sync_ce_names.py` | 把 Atlas 的礼装名写进 fgo.db（ce_names），补 wiki 未收录的礼装 |
 | `sync_from_wiki.py` | 从 fgo-wiki（只读）生成 FGOUID 自包含索引 |

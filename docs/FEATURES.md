@@ -100,8 +100,8 @@
   - `entities/` 无变化 → 跳过落库（data/*_sync_state.json 的时间戳不算新增）。
   - cron 环境没有代理变量 → 脚本内补 `HTTP(S)_PROXY=127.0.0.1:7890`。
 - **坑**：
-  - **不要手工跑全量 `sync_from_wiki + sync_cards`** 来补单个新从者：玛修(800100) 手工 3 形态卡会被解析成 8 段宝具、
-    `mystic_codes`/`ce_details` 会被清空。现在 `sync_cards` 已跳过 800100（`--include-manual` 可强制）。
+  - **不要手工跑全量 `sync_from_wiki + sync_cards_all`** 来补单个新从者：玛修(800100) 手工 3 形态卡会被解析成 8 段宝具、
+    `mystic_codes`/`ce_details` 会被清空。现在 `sync_cards_all` 从 `data/manual_servant_cards.json` 注入玛修手工模型，不会覆盖。
   - 新增从者走「临时库取单条 + 定向 INSERT」流程（见 `HANDOFF.md`）。
   - `sync_bond_bonus` 必须写显式列名（表被 verify 加过 `verified` 列，按位置插入会炸）。
 
@@ -288,7 +288,7 @@
 | 表 | 内容 | 生成方 |
 |---|---|---|
 | `servants` | 从者主数据（CN/JP，含 gacha 类别）| `tools/sync_from_wiki.py` |
-| `servant_cards` | 从者卡模型（zlib JSON，含技能/宝具/形态）| `tools/sync_cards.py`（跳过 800100）|
+| `servant_card_entities` | 从者卡模型（zlib JSON，含技能/宝具/形态；单行 `current_data`/`latest_data`）| `tools/sync_cards_all.py`（玛修手工模型从 `data/manual_servant_cards.json` 注入）|
 | `servant_cno` | 图鉴编号↔内部 id（CN+JP）| `tools/sync_servant_cno.py` |
 | `craft_essences` / `ce_details` | 礼装 | `sync_from_wiki` / `sync_ce` |
 | `mystic_codes` | 御主礼装 | `sync_mystic` |
@@ -307,15 +307,15 @@
 - 大图保护：图鉴 ≥100 项、阵容 ≥6 队、全部记录 ≥80 骑 → 自动 WebP（避免 base64 截断）。
 - 素材：立绘/头像走 `static.atlasacademy.io` 按需拉取并缓存（`core/card.py::fetch`）。
 
-## 29. 区服数据切换（国服 / 日服）
+## 29. 数据进度切换（国服已实装 / 最新）
 
-- **需求**：同一个从者能按「国服数据 / 日服数据」展示（日服已开强化时数值/文本不同）。
+- **需求**：同一个从者能按「国服已实装 / 最新（日服）」展示（日服已开强化时数值/文本不同）。
 - **实现**：
-  - wiki 产出 `data/servant_cards_jp.json`（card-render 按日服 MD 解析的整卡模型）；
-  - FGOUID `sync_cards_jp.py` 写入 `servant_cards(region='JP')`；
-  - `load_card_model(id, region)` / `render_cards(..., region=)` 按区服取模型；
-  - 设置：`fgo设置 数据区服 国服|日服`（默认国服）；
-  - 临时覆盖：`fgo摩根 日` / `fgo从者 摩根 日`（只影响这一次）。
+  - wiki 产出 `data/servant_cards.json`（一项含 CN/JP 两投影，双语/进度在 canonical MD）；
+  - FGOUID `sync_cards_all.py` 写单行 `servant_card_entities(current_data, latest_data)`；
+  - `load_card_model(id, region)` 按进度取模型（`国服`→current，`最新`→latest，缺一边互相回退）；
+  - 设置：`fgo设置 数据进度 国服|最新`（默认国服）；
+  - 临时覆盖：`fgo摩根 最新` / `fgo从者 摩根 最新`（只影响这一次）。
 - **范围**：只影响从者卡；图鉴、档案、抽卡记录、羁绊等仍是国服账号口径。
 - **坑**：JP 卡是日文原文；`lang` 设置（名称语言）与 `region`（数据区服）是两件事。
 
@@ -340,7 +340,7 @@
 4. 图鉴分母/档案分母口径不同，别混用。
 5. 抽卡记录：来源判定优先级、自选时间窗、福袋 11 抽限容、数量取 NP 兜底。
 6. 羁绊户口：多灵基逐档匹配取并集；名单兜底不能放进每一档。
-7. 全量重建会破坏玛修手工卡 → `sync_cards` 跳过 800100。
+7. 全量重建不会破坏玛修手工卡：`sync_cards_all` 从 `data/manual_servant_cards.json` 注入。
 8. 每日同步：cron 无代理会挂死；无新增时跳过；失败回滚。
 9. 大图 base64 截断 → WebP 保护；清缓存要清 `cards/*.img`。
 10. 数据源更新滞后 → 新从者/新礼装要跑 daily sync 或手工定向补录。
