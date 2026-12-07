@@ -56,11 +56,13 @@ def main() -> int:
     cno = {int(r["cno"]): int(r["id"]) for r in con.execute(
         "SELECT id, cno FROM servant_cno WHERE cno > 0")}
     svt: dict[int, dict] = {}
-    for r in con.execute("SELECT id, name, servant_class, rarity, region FROM servants"):
+    for r in con.execute(
+            "SELECT id, name_cn AS name, servant_class, rarity, cn_released"
+            " FROM servant_entities"):
         sid = int(r["id"])
-        if sid in svt and svt[sid]["region"] == "CN":
-            continue
-        svt[sid] = dict(r)
+        d = dict(r)
+        d["region"] = "CN" if d.pop("cn_released") else "JP"
+        svt[sid] = d
     by_name = {v["name"]: k for k, v in svt.items() if v["region"] == "CN"}
 
     summary = []

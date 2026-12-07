@@ -95,7 +95,7 @@ def main() -> int:
     for ent in reg.get("servants", []):
         sid = str(ent["internalId"])
         feats = ent.get("features") or {}
-        row = con.execute("SELECT data FROM servant_cards WHERE id = ?", (sid,)).fetchone()
+        row = con.execute("SELECT current_data AS data FROM servant_card_entities WHERE id = ?", (sid,)).fetchone()
         if not row:
             print(f"  跳过 {sid} {ent.get('name')}：库里没有卡片数据")
             continue
@@ -142,7 +142,8 @@ def main() -> int:
         print(f"  {sid} {ent.get('name')}: 宝具模组 {len(uniq)}，技能模组 {len(skm)}{warn}")
         if not a.dry:
             blob = zlib.compress(json.dumps(model, ensure_ascii=False).encode("utf-8"), 9)
-            con.execute("UPDATE servant_cards SET data = ? WHERE id = ?", (blob, sid))
+            con.execute("UPDATE servant_card_entities SET current_data = ?, latest_data = ? WHERE id = ?",
+                (blob, blob, sid))
             done += 1
     if not a.dry:
         con.commit()
