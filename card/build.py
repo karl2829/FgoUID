@@ -122,6 +122,19 @@ def build_skills(skills: list[dict], lang: str = "zh", compact: bool = False) ->
 
 def _np_effect(eff: dict) -> str:
     values, fixed = eff.get("values"), eff.get("fixed")
+    # 说明文字（如「（精神异常扱い）」）和正文一起算宽度：超宽时先缩说明，再缩正文，
+    # 避免任何一边折成两行。
+    desc, hint = eff["desc"], eff.get("hint", "")
+    n_px, h_px = 19, 13
+    if hint:
+        wn, wh = _cw(desc), _cw(hint)
+        avail, gap = 950.0, 10
+        total = n_px * wn + h_px * wh + gap
+        if total > avail:
+            h_px = max(10, int((avail - n_px * wn - gap) / max(wh, 1)))
+            total = n_px * wn + h_px * wh + gap
+        if total > avail:
+            n_px = max(14, int((avail - h_px * wh - gap) / max(wn, 1)))
     if values:
         body = f'<div class="eb-v">{"".join(f"<div class=\"vb5\">{v}</div>" for v in values)}</div>'
     elif fixed:
@@ -129,12 +142,13 @@ def _np_effect(eff: dict) -> str:
     else:                               # 无数值效果：通栏单格填 ∅
         body = '<div class="eb-v"><div class="vb5 vb5-fix vb-empty"><span class="empty">∅</span></div></div>' 
     return f'''  <div class="eb">
-    <div class="eb-d"><span class="n">{eff["desc"]}</span><span class="h">{eff.get("hint","")}</span></div>
+    <div class="eb-d"><span class="n" style="font-size:{n_px}px">{desc}</span><span class="h" style="font-size:{h_px}px">{hint}</span></div>
     {body}
   </div>'''
 
 
-def build_np(np: dict, label: str = "", lang: str = "zh") -> str:
+def build_np(np: dict, label: str = "", lang: str = "zh",
+             sid: str = "", region: str = "CN") -> str:
     name, _ = _pick_names(np.get("name", ""), np.get("name_jp", ""), "", lang)
     sub = np.get("name", "") if lang == "jp" and np.get("name_jp") else np.get("sub", "")
     chips = "".join(f'<div class="chip {c}">{t}</div>' for t, c in np["chips"])
@@ -159,6 +173,7 @@ def build_np(np: dict, label: str = "", lang: str = "zh") -> str:
       <div class="np-name" style="font-size:{_size}px">{name}</div>
       <div class="np-sub">{sub}</div>
     </div>
+    {f'<div class="np-art"><img src="../assets/np_{sid}.png"></div>' if sid else ''}
     <div class="rank"><span class="rk-lb">R A N K</span><span class="rk-v">{np["rank"]}</span>{note}</div>
   </div>
   <div class="chips">{chips}</div>
@@ -239,8 +254,12 @@ def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str
         nps = (data.get("np") or {}).get("modules") or ([data["np"]] if data.get("np") else [])
         multi = len(nps) > 1 or data.get("_module_total", 0) > 1   # 插件侧按模组拆图时会带 _module_*
         html = html.replace("<!--NP-->", "\n".join(
-            build_np(n, lang=lang, label=(data.get("_form_label") or
-                               (f"模组 {n.get('module', data.get('_module_no', i + 1))}" if multi else "")))
+            build_np(n, lang=lang,
+                     label=(data.get("_form_label") or
+                            (f"模组 {n.get('module', data.get('_module_no', i + 1))}"
+                             if multi else "")),
+                     sid=str(data.get("servant_id") or ""),
+                     region=str(data.get("_region") or "CN"))
             for i, n in enumerate(nps)))
 
     _name, _name_jp = _pick_names(data.get("name", ""), data.get("name_jp", ""), "", lang)

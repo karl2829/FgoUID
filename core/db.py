@@ -241,21 +241,24 @@ def load_card_model(servant_id: str, region: str | None = None) -> dict | None:
     try:
         if region:
             row = con.execute(
-                "SELECT data FROM servant_cards WHERE id = ? AND region = ? LIMIT 1",
+                "SELECT data, region FROM servant_cards WHERE id = ? AND region = ? LIMIT 1",
                 (servant_id, region)).fetchone()
             if row is None:
                 row = con.execute(
-                    "SELECT data FROM servant_cards WHERE id = ?"
+                    "SELECT data, region FROM servant_cards WHERE id = ?"
                     " ORDER BY CASE region WHEN 'CN' THEN 0 ELSE 1 END LIMIT 1",
                     (servant_id,)).fetchone()
         else:
             row = con.execute(
-                "SELECT data FROM servant_cards WHERE id = ? ORDER BY CASE region WHEN 'CN' THEN 0 ELSE 1 END LIMIT 1",
+                "SELECT data, region FROM servant_cards WHERE id = ?"
+                " ORDER BY CASE region WHEN 'CN' THEN 0 ELSE 1 END LIMIT 1",
                 (servant_id,),
             ).fetchone()
         if row is None:
             return None
-        return json.loads(zlib.decompress(row[0]))
+        model = json.loads(zlib.decompress(row[0]))
+        model["_region"] = row[1] or "CN"
+        return model
     except Exception:
         return None
     finally:
