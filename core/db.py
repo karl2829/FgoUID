@@ -254,7 +254,8 @@ def find_servant_id(query: str) -> str | None:
 def load_card_model(servant_id: str, region: str | None = None) -> dict | None:
     """按进度取卡模型：region=JP/最新 → latest_data；否则 current_data。
 
-    存储是单行（servant_card_entities）；旧视图只在迁移期兜底。
+    存储是单行 servant_card_entities(current_data, latest_data)；
+    国服未实装时 current_data 为空，自动回退到 latest_data（反之亦然）。
     """
     import json
     import zlib
@@ -262,42 +263,20 @@ def load_card_model(servant_id: str, region: str | None = None) -> dict | None:
     want_latest = str(region or "CN").upper() in ("JP", "LATEST", "最新")
     con = _conn()
     try:
-        try:
-            row = con.execute(
-                "SELECT current_data, latest_data, id FROM servant_card_entities WHERE id=?",
-                (servant_id,)).fetchone()
-        except sqlite3.Error:
-            row = None
-        if row is not None:
-            blob = row[1] if want_latest else row[0]
-            used = "JP" if want_latest else "CN"
-            if blob is None:
-                blob = row[0] if want_latest else row[1]
-                used = "CN" if want_latest else "JP"
-            if blob is None:
-                return None
-            model = json.loads(zlib.decompress(blob))
-            model["_region"] = used
-            return model
-        # 兼容旧库：视图两行
-        if region:
-            row = con.execute(
-                "SELECT data, region FROM servant_cards WHERE id = ? AND region = ? LIMIT 1",
-                (servant_id, region)).fetchone()
-            if row is None:
-                row = con.execute(
-                    "SELECT data, region FROM servant_cards WHERE id = ?"
-                    " ORDER BY CASE region WHEN 'CN' THEN 0 ELSE 1 END LIMIT 1",
-                    (servant_id,)).fetchone()
-        else:
-            row = con.execute(
-                "SELECT data, region FROM servant_cards WHERE id = ?"
-                " ORDER BY CASE region WHEN 'CN' THEN 0 ELSE 1 END LIMIT 1",
-                (servant_id,)).fetchone()
+        row = con.execute(
+            "SELECT current_data, latest_data FROM servant_card_entities WHERE id=?",
+            (servant_id,)).fetchone()
         if row is None:
             return None
-        model = json.loads(zlib.decompress(row[0]))
-        model["_region"] = row[1] or "CN"
+        blob = row[1] if want_latest else row[0]
+        used = "JP" if want_latest else "CN"
+        if blob is None:
+            blob = row[0] if want_latest else row[1]
+            used = "CN" if want_latest else "JP"
+        if blob is None:
+            return None
+        model = json.loads(zlib.decompress(blob))
+        model["_region"] = used
         return model
     except Exception:
         return None
@@ -628,8 +607,8 @@ def svt_trait_set(sid) -> set[str]:
         con = _conn()
         try:
             r = con.execute(
-                "SELECT traits, alignment, gender, servant_class, camp FROM servants"
-                " WHERE id = ? AND region = 'CN'", (str(sid),)).fetchone()
+                "SELECT traits, alignment, gender, servant_class, camp FROM servant_entities"
+                " WHERE id = ?", (str(sid),)).fetchone()
             try:
                 asc_traits = [str(x[0] or "") for x in con.execute(
                     "SELECT traits FROM svt_ascension WHERE svt_id = ?", (str(sid),))]
@@ -1019,7 +998,21 @@ def alias_types(query: str) -> set[str]:
 
 def load_entity(etype: str, eid: str) -> dict | None:
     """按类型 + ID 取一行（别名解析用）。"""
-    table = {"servant": "servants", "ce": "craft_essences", "mystic": "mystic_codes"}.get(etype)
+    if etype == "servant":          # 单行表：补 name/region 兼容旧调用方
+        con = _conn()
+        try:
+            row = con.execute(
+                "SELECT * FROM servant_entities WHERE id = ? LIMIT 1", (str(eid),)
+            ).fetchone()
+            if not row:
+                return None
+            d = dict(row)
+            d["name"] = d.get("name_cn") or d.get("name_jp") or ""
+            d["region"] = "CN" if d.get("cn_released") else "JP"
+            return d
+        finally:
+            con.close()
+    table = {"ce": "craft_essences", "mystic": "mystic_codes"}.get(etype)
     if not table:
         return None
     con = _conn()

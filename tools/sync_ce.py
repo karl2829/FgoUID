@@ -79,8 +79,9 @@ def _effects(raw: dict) -> list[dict]:
 
 def _servant_name(con: sqlite3.Connection, cno: str) -> str:
     try:                     # 先按内部 ID（[servantName 704000] 用的是内部 ID），再按图鉴编号
-        for sql in ("SELECT name FROM servants WHERE id = ? LIMIT 1",
-                    "SELECT name FROM servants WHERE collection_no = ? AND region = 'CN' LIMIT 1"):
+        for sql in ("SELECT name_cn FROM servant_entities WHERE id = ? LIMIT 1",
+                    "SELECT e.name_cn FROM servant_cno c"
+                    " JOIN servant_entities e ON e.id = c.id WHERE c.cno = ? LIMIT 1"):
             row = con.execute(sql, (cno,)).fetchone()
             if row and row[0]:
                 return row[0]

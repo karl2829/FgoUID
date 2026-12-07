@@ -28,7 +28,7 @@ WIKI = _wiki()
 # (脚本, 说明, (表名, 条数 SQL))
 STEPS = [
     ("sync_from_wiki.py", "从者 / 活动 / 道具名",
-     ("servants", "SELECT COUNT(*) FROM servants")),
+     ("servant_entities", "SELECT COUNT(*) FROM servant_entities")),
     ("sync_quests.py", "关卡名（wiki 机器契约）",
      ("quest_names", "SELECT COUNT(*) FROM quest_names")),
     ("sync_shops.py", "商店名（wiki 机器契约）",
@@ -38,7 +38,7 @@ STEPS = [
     ("sync_gacha_ids.py", "卡池 gachaId 映射（wiki 机器契约）",
      ("gacha_names", "SELECT COUNT(*) FROM gacha_names")),
     ("sync_cards_all.py", "从者卡数据（CN/JP 单契约）",
-     ("servant_cards", "SELECT COUNT(*) FROM servant_cards")),
+     ("servant_card_entities", "SELECT COUNT(*) FROM servant_card_entities")),
     ("sync_mystic.py", "御主礼装",
      ("mystic_codes", "SELECT COUNT(*) FROM mystic_codes")),
     ("sync_ce.py", "概念礼装",
