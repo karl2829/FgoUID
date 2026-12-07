@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """设置卡：一张小图说清楚当前偏好和对应指令。
 
-尺寸比其它卡窄（760 vs 1080）——设置项少、纯文字，拉满 1080 会显得空。
+尺寸比其它卡窄（840 vs 1080）——设置项少、纯文字，拉满 1080 会显得空。
 出图失败或用户关了出图时，调用方仍然发 ``format_settings()`` 的纯文字版。
 """
 from __future__ import annotations
@@ -15,7 +15,7 @@ from .settings import CHOICES, LABELS, all_of, scope_of
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "settings_card.html"
-WIDTH, BLEED, MARGIN = 760, 24, 8
+WIDTH, BLEED, MARGIN = 840, 24, 8
 
 CMDS = [
     ("fgo设置出图 开/关", "关掉后所有卡片命令只回文字"),
