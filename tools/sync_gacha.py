@@ -68,8 +68,8 @@ def _servant_names(con: sqlite3.Connection, collection_ids) -> tuple[list[str], 
     names: list[str] = []
     for cn in collection_ids or []:
         row = con.execute(
-            """SELECT a.entity_id, s.name FROM aliases a
-                 LEFT JOIN servants s ON s.id = a.entity_id
+            """SELECT a.entity_id, s.name_cn FROM aliases a
+                 LEFT JOIN servant_entities s ON s.id = a.entity_id
                 WHERE a.entity_type = 'servant' AND a.alias = ?
                 ORDER BY CASE a.region WHEN 'CN' THEN 0 ELSE 1 END LIMIT 1""",
             (str(cn),),
