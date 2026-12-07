@@ -140,6 +140,9 @@ def build_np(np: dict, label: str = "", lang: str = "zh") -> str:
     chips = "".join(f'<div class="chip {c}">{t}</div>' for t, c in np["chips"])
     effects = "\n".join(_np_effect(e) for e in np["effects"])
     note = f'<span class="rk-note">{np["note"]}</span>' if np.get("note") else ""
+    # 宝具名太长会占两行：按显示宽度分档缩小字号（34 → 22）
+    _w = _cw(name)
+    _size = 34 if _w <= 15 else 30 if _w <= 19 else 26 if _w <= 23 else 22
     return f'''<section class="np">
   <div class="np-head">
     <div class="goldbar"></div>
@@ -153,7 +156,7 @@ def build_np(np: dict, label: str = "", lang: str = "zh") -> str:
   </div>
   <div class="name-row">
     <div>
-      <div class="np-name">{name}</div>
+      <div class="np-name" style="font-size:{_size}px">{name}</div>
       <div class="np-sub">{sub}</div>
     </div>
     <div class="rank"><span class="rk-lb">R A N K</span><span class="rk-v">{np["rank"]}</span>{note}</div>
