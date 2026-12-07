@@ -52,8 +52,8 @@ def _servant_rows(ids: list[int]) -> dict[int, dict]:
         try:
             q = ",".join("?" * len(ids))
             for r in con.execute(
-                    f"SELECT id, name, servant_class, rarity FROM servants"
-                    f" WHERE region='CN' AND id IN ({q})", [str(i) for i in ids]):
+                    f"SELECT id, name_cn AS name, servant_class, rarity FROM servant_entities"
+                    f" WHERE cn_released=1 AND id IN ({q})", [str(i) for i in ids]):
                 out[int(r[0])] = {
                     "svt_id": int(r[0]), "name": r[1] or "",
                     "cls": str(r[2] or "").lower(), "rarity": int(r[3] or 0),
