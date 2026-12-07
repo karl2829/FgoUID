@@ -822,7 +822,7 @@ async def _settings_dispatch(bot: Bot, ev: Event, arg: str):
     item, _, val = arg.partition(" ")
     key = SETTING_ITEMS.get(item.strip().lower())
     if not key:
-        items = "出图 / 语言 / 画质 / 技能 / 限频 / 公告 / 抽卡记录"
+        items = "出图 / 语言 / 画质 / 技能 / 数据进度 / 限频 / 公告 / 抽卡记录"
         return await bot.send(f"用法：fgo设置 <项> <值>\n可选：{items}\n"
                               f"例：[b]fgo设置 画质 高清[/b]　[b]fgo设置 出图 关[/b]")
     ev2 = copy.copy(ev)
