@@ -99,9 +99,12 @@ def _skill(sk: dict, lang: str = "zh", compact: bool = False) -> str:
         # 中日两版都带等级：中文名 B ／ 日文名 B
         second = (f'<span class="sep"></span><span class="nm-jp">{secondary}</span>'
                   f'<span class="rk sm">{rank}</span>')
+    icon = sk.get("icon") or ""
+    ico = (f'<img src="../assets/{icon}">' if icon
+           else '<span class="sk-ico-none">技</span>')
     return f'''  <div class="sk">
     <div class="sk-h">
-      <img src="../assets/{sk["icon"]}">
+      {ico}
       <span class="nm">{primary}</span><span class="rk">{rank}</span>{second}
       <span class="sp"></span>
       <span class="cd">充能 <b>{sk["cd"]}</b></span>
@@ -209,6 +212,16 @@ def _cw(t: str) -> float:
     return sum(1.0 if ord(c) > 0x2E80 else 0.55 for c in t)
 
 
+def build_asc_specs(data: dict) -> str:
+    """多灵基属性：同一从者不同再临阶段属性/阵营不同（如所长 1·2 秩序恶、3 秩序善）。"""
+    specs = data.get("ascension_specs") or []
+    if len(specs) < 2:
+        return ""
+    return "".join(
+        f'<span class="as-i"><b>{sp.get("label", "")}</b>{sp.get("alignment", "")}</span>'
+        for sp in specs if sp.get("alignment"))
+
+
 def build_traits(data: dict, budget: float = 88.0) -> str:
     """特性行：能吃到羁绊加成礼装的条件词置顶金色（用 wiki 特性原词），其余灰白跟随。
 
@@ -261,9 +274,14 @@ def assets_used(html: str) -> list[str]:
 def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str = "compact") -> str:
     """把从者数据模型填进模板，返回完整 HTML（不落盘、不渲染）。"""
     html = TPL.read_text(encoding="utf-8")
-    hint = str(data.get("_set_hint") or "")
-    html = html.replace("<!--SETHINT-->",
-                        f'<div class="sethint">{hint}</div>' if hint else "")
+    tag = str(data.get("_hint_tag") or "")
+    cmd = str(data.get("_hint_cmd") or "")
+    act = str(data.get("_hint_act") or "")
+    hint_html = ""
+    if tag and cmd:
+        hint_html = (f'<div class="sethint"><span class="sh-tag">{tag}</span>'
+                     f'<span class="sh-note">{act}　<b>{cmd}</b></span></div>')
+    html = html.replace("<!--SETHINT-->", hint_html)
     if hero_only:                       # 只出从者区模版：技能/宝具留空
         html = html.replace("<!--SKILLS-->", "").replace("<!--NP-->", "")
     else:
@@ -285,6 +303,8 @@ def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str
     _nsize = next((z for z in (42, 38, 34, 30) if _nw * z <= 560), 27)
     if not _name_jp:                    # 没有副名称就整行去掉
         html = html.replace('    <div class="name-jp">{{NAME_JP}}</div>', "")
+    if not build_asc_specs(data):
+        html = re.sub(r"\s*<div class=\"asc-specs\">\{\{ASC_SPECS\}\}</div>", "", html)
     if not (data.get("bond") or {}).get("name"):     # 没有羁绊礼装（部分 NPC/活动从者）整块去掉
         html = re.sub(r"\s*<!--BOND_START-->.*?<!--BOND_END-->", "", html, flags=re.S)
 
@@ -316,6 +336,7 @@ def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str
         "ART_POS": data.get("art_pos", "50% 5%"),
         "LIMITED": data.get("limited", ""),
         "TRAITS": build_traits(data),
+        "ASC_SPECS": build_asc_specs(data),
         "NPG": data.get("npgain", "—"),
         "RNUM": str(rarity),
         "NO": str(data.get("no", "")),
