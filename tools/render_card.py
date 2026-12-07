@@ -36,15 +36,15 @@ def load_plugin_card():
 
 
 def model_for(con: sqlite3.Connection, key: str) -> dict:
-    row = con.execute("SELECT data FROM servant_cards WHERE id = ?", (key,)).fetchone()
+    row = con.execute("SELECT current_data AS data FROM servant_card_entities WHERE id = ?", (key,)).fetchone()
     if row is None:  # 按名字/index 找
         r = con.execute(
-            "SELECT id FROM servants WHERE name = ? OR name LIKE ? ORDER BY CASE region WHEN 'CN' THEN 0 ELSE 1 END LIMIT 1",
-            (key, f"%{key}%"),
+            "SELECT id FROM servant_entities WHERE name_cn = ? OR name_cn LIKE ? OR name_jp LIKE ? LIMIT 1",
+            (key, f"%{key}%", f"%{key}%"),
         ).fetchone()
         if r is None:
             raise SystemExit(f"找不到从者：{key}")
-        row = con.execute("SELECT data FROM servant_cards WHERE id = ?", (r[0],)).fetchone()
+        row = con.execute("SELECT current_data AS data FROM servant_card_entities WHERE id = ?", (r[0],)).fetchone()
         if row is None:
             raise SystemExit(f"{key} 有从者记录但没有卡片数据，先跑 tools/sync_cards.py")
     return json.loads(zlib.decompress(row[0]))
