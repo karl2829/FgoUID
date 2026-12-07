@@ -31,7 +31,7 @@ DEFAULTS: dict[str, object] = {
 
 # 给「fgo设置」文案用的中文名
 LABELS = {"image": "出图", "lang": "语言", "quality": "画质", "skill": "技能数值",
-          "notice": "公告订阅", "rate": "限频", "hist": "抽卡记录", "region": "数据区服"}
+          "notice": "公告订阅", "rate": "限频", "hist": "抽卡记录", "region": "数据进度"}
 CHOICES = {
     "image": {True: "开", False: "关"},
     "lang": {"zh": "中文", "jp": "日文"},
@@ -139,7 +139,7 @@ def parse_region(text: str) -> str | None:
     t = (text or "").strip().lower()
     if t in ("国服", "cn", "国", "陆服"):
         return "CN"
-    if t in ("日服", "jp", "日", "日版"):
+    if t in ("日服", "jp", "日", "日版", "最新", "最新进度"):
         return "JP"
     return None
 

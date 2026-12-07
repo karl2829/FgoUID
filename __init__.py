@@ -161,7 +161,7 @@ except Exception as e:  # 老版本 core 没有 register_help 时静默跳过
     logger.debug(f"[FGOUID] register_help 跳过：{e}")
 
 
-_REGION_SUFFIX = re.compile(r"\s+(日服|国服|日|国)$")
+_REGION_SUFFIX = re.compile(r"\s+(日服|国服|最新|日|国)$")
 
 
 def _split_region(text: str) -> tuple[str, str | None]:
@@ -170,7 +170,7 @@ def _split_region(text: str) -> tuple[str, str | None]:
     m = _REGION_SUFFIX.search(t)
     if not m:
         return t, None
-    return t[:m.start()].strip(), ("JP" if "日" in m.group(1) else "CN")
+    return t[:m.start()].strip(), ("JP" if ("日" in m.group(1) or "最新" in m.group(1)) else "CN")
 
 
 async def send_servant_card(bot: Bot, ev: Event, row, set_no: int = 1,
@@ -790,7 +790,8 @@ SETTING_ITEMS = {
     "限频": "rate", "频率": "rate", "rate": "rate",
     "公告": "notice", "notice": "notice",
     "抽卡记录": "hist", "记录": "hist", "hist": "hist",
-    "数据区服": "region", "区服": "region", "region": "region",
+    "数据区服": "region", "数据进度": "region", "进度": "region",
+    "区服": "region", "region": "region",
 }
 
 
@@ -870,10 +871,10 @@ async def fgo_set_region(bot: Bot, ev: Event):
     arg = (ev.text or "").strip()
     want = parse_region(arg)
     if not want:
-        return await bot.send("用法：fgo设置 数据区服 国服/日服")
+        return await bot.send("用法：fgo设置 数据进度 国服/最新")
     put(scope_of(ev), "region", want)
-    return await bot.send(f"数据区服已设为「{'日服' if want == 'JP' else '国服'}」。"
-                          f"查从者时也可临时加「日 / 国」：fgo摩根 日")
+    return await bot.send(f"数据进度已设为「{'最新（含未实装）' if want == 'JP' else '国服（只看已实装）'}」。"
+                          f"查从者时也可临时加「最新 / 国服」：fgo摩根 最新")
 
 
 async def fgo_set_lang(bot: Bot, ev: Event):
