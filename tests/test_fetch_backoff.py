@@ -14,3 +14,12 @@ def test_backoff_blocks_and_expires(monkeypatch):
     assert fetch._download("https://example.invalid/a.png", fetch.cache_dir() / "x.png") is False
     monkeypatch.setattr(fetch, "_BACKOFF_UNTIL", time.time() - 1)
     assert fetch.backoff_left() == 0
+
+
+def test_evict_if_needed_exists(monkeypatch, tmp_path):
+    """缓存淘汰函数不能被重构误删（曾导致 ensure() NameError）。"""
+    assert callable(fetch._evict_if_needed)
+    monkeypatch.setattr(fetch, "cache_dir", lambda: tmp_path)
+    (tmp_path / "a.png").write_bytes(b"x")
+    fetch._evict_if_needed()          # 不应抛 NameError
+    assert (tmp_path / "a.png").exists()
