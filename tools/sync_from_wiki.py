@@ -93,20 +93,35 @@ def build(wiki: Path, out_db: Path) -> dict:
     aliases = load_aliases(wiki)
     out_db.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(out_db)
+    for _name in ("servants", "servant_cards"):
+        _t = db.execute("SELECT type FROM sqlite_master WHERE name=?", (_name,)).fetchone()
+        if _t:
+            db.execute(f"DROP {_t[0].upper()} {_name}")
     db.executescript("""
-    DROP TABLE IF EXISTS servants;
+    DROP TABLE IF EXISTS servant_entities;
+    DROP TABLE IF EXISTS servant_card_entities;
     DROP TABLE IF EXISTS craft_essences;
     DROP TABLE IF EXISTS events;
     DROP TABLE IF EXISTS gacha;
     DROP TABLE IF EXISTS ce_details;    -- 由 tools/sync_ce.py 重建
     DROP TABLE IF EXISTS mystic_codes;  -- 由 tools/sync_mystic.py 重建
     DROP TABLE IF EXISTS aliases;
-    CREATE TABLE servants(
-        id TEXT, region TEXT, name TEXT, name_jp TEXT, aliases TEXT,
+    CREATE TABLE servant_entities(
+        id TEXT PRIMARY KEY, name_cn TEXT, name_jp TEXT, aliases TEXT,
         servant_class TEXT, rarity INT, cost INT, alignment TEXT, camp TEXT,
         gender TEXT, gacha TEXT, traits TEXT, atk_base INT, atk_max INT,
         hp_base INT, hp_max INT, max_level INT, star_rate TEXT, death_rate TEXT,
-        file TEXT, PRIMARY KEY (id, region));
+        cn_released INT, file TEXT);
+    CREATE VIEW servants AS
+        SELECT id, 'CN' AS region, name_cn AS name, name_jp, aliases,
+               servant_class, rarity, cost, alignment, camp, gender, gacha, traits,
+               atk_base, atk_max, hp_base, hp_max, max_level, star_rate, death_rate, file
+          FROM servant_entities WHERE cn_released = 1
+        UNION ALL
+        SELECT id, 'JP' AS region, name_jp AS name, name_jp, aliases,
+               servant_class, rarity, cost, alignment, camp, gender, gacha, traits,
+               atk_base, atk_max, hp_base, hp_max, max_level, star_rate, death_rate, file
+          FROM servant_entities;
     CREATE TABLE craft_essences(
         id TEXT, region TEXT, name TEXT, rarity INT, cost INT, ce_type TEXT,
         effect TEXT, file TEXT, PRIMARY KEY (id, region));
@@ -183,24 +198,24 @@ def build(wiki: Path, out_db: Path) -> dict:
         atk_max, atk_key = pick("满级攻击力")
         hp_max, hp_key = pick("满级 HP")
         m = re.search(r"Lv\.(\d+)", atk_key or "")
-        for region in regions:
-            if region == "CN" and not released:
+        db.execute(
+            "INSERT OR REPLACE INTO servant_entities VALUES "
+            "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (sid, cn_name, jp_name, "、".join(al), klass, rarity, cost, align, camp,
+             gender, gacha, base.get("特性", ""),
+             int(num.get("基础攻击力") or 0) or None, atk_max,
+             int(num.get("基础 HP") or 0) or None, hp_max,
+             int(m.group(1)) if m else 90,
+             num.get("出星率", ""), num.get("被即死率", ""),
+             1 if released else 0, str(f)),
+        )
+        for alias in set([cn_name, jp_name] + al):
+            if not alias:
                 continue
-            name = cn_name if region == "CN" else jp_name
-            db.execute(
-                "INSERT OR REPLACE INTO servants VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                (sid, region, name, jp_name, "、".join(al), klass,
-                 rarity,
-                 cost, align, camp, gender, gacha, base.get("特性", ""),
-                 int(num.get("基础攻击力") or 0) or None, atk_max,
-                 int(num.get("基础 HP") or 0) or None, hp_max,
-                 int(m.group(1)) if m else 90,
-                 num.get("出星率", ""), num.get("被即死率", ""), str(f)),
-            )
-            for a in set([name, jp_name] + al):
-                if a:
-                    db.execute("INSERT INTO aliases VALUES (?,?,?,?)", (a, "servant", sid, region))
-            n["servants"] += 1
+            if released:
+                db.execute("INSERT INTO aliases VALUES (?,?,?,?)", (alias, "servant", sid, "CN"))
+            db.execute("INSERT INTO aliases VALUES (?,?,?,?)", (alias, "servant", sid, "JP"))
+        n["servants"] += 1
 
     for region in ("CN", "JP"):
         for f in sorted((wiki / "entities" / "craft-essences" / region).rglob("*.md")):
@@ -268,7 +283,8 @@ def build(wiki: Path, out_db: Path) -> dict:
 
     db.executescript("""
     CREATE INDEX idx_aliases ON aliases(alias);
-    CREATE INDEX idx_servant_name ON servants(name);
+    CREATE INDEX idx_servant_name ON servant_entities(name_cn);
+    CREATE INDEX idx_servant_name_jp ON servant_entities(name_jp);
     CREATE INDEX idx_ce_name ON craft_essences(name);
     CREATE INDEX idx_event_name ON events(name);
     CREATE INDEX idx_gacha_name ON gacha(name);

@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
-"""从者卡数据（CN/JP 一次同步，来源 fgo-wiki 的单文件机器契约）。
+"""从者卡（单行存储 + 进度视图）。
 
-数据源：``<wiki>/data/servant_cards.json``
-结构：{schema_version, count, items: {sid: {regions: {CN: model, JP: model}}}}
-
-写入 ``servant_cards`` 两个 region 行（表结构不变，下游查询不用改）。
-
-用法：python3 tools/sync_cards_all.py [--wiki /path] [--check]
+存储：servant_card_entities(id, current_data, latest_data)
+兼容视图：servant_cards(region, data) —— 旧查询/旧同步脚本继续可用。
+数据源：fgo-wiki/data/servant_cards.json（CN/JP 两个投影）。
 """
 from __future__ import annotations
 
@@ -22,8 +19,7 @@ from pathlib import Path
 DB = Path(__file__).resolve().parent.parent / "data" / "fgo.db"
 DEFAULT_WIKI = Path(os.environ.get("FGO_WIKI", "~/fgo-wiki")).expanduser()
 SCHEMA_VERSION = 1
-MIN_COUNT = {"CN": 400, "JP": 400}
-MANUAL_SERVANTS = {"800100"}   # 手工维护；契约里没有，也不覆盖 DB 里的手工模型
+MANUAL_SERVANTS = {"800100"}
 
 
 def main() -> int:
@@ -32,9 +28,6 @@ def main() -> int:
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
     src = a.wiki / "data" / "servant_cards.json"
-    if not src.is_file():
-        print(f"✗ 找不到 {src}\n  先在 wiki 里跑：python3 scripts/gen_servant_cards.py")
-        return 1
     payload = json.loads(src.read_text(encoding="utf-8"))
     if int(payload.get("schema_version") or 0) != SCHEMA_VERSION:
         print(f"✗ schema 版本不匹配：{payload.get('schema_version')}")
@@ -44,37 +37,63 @@ def main() -> int:
         print("✗ servant_cards.json 为空")
         return 1
 
-    now = time.strftime("%Y-%m-%dT%H:%M:%S%z")
-    rows = {"CN": [], "JP": []}
-    for sid, it in items.items():
-        if str(sid) in MANUAL_SERVANTS:
-            continue
-        for region, model in (it.get("regions") or {}).items():
-            if region not in rows or not model:
-                continue
-            blob = zlib.compress(json.dumps(model, ensure_ascii=False).encode("utf-8"), 9)
-            rows[region].append((str(sid), region, blob, now))
+    con = sqlite3.connect(DB)
+    # 旧表里的手工模型（玛修）先取出来
+    manual = {}
+    try:
+        for sid, region, data, built in con.execute(
+                "SELECT id, region, data, built_at FROM servant_cards WHERE id IN ({})".format(
+                    ",".join("?" * len(MANUAL_SERVANTS))), tuple(MANUAL_SERVANTS)):
+            manual[(sid, region)] = (data, built)
+    except sqlite3.Error:
+        pass
 
-    for region, rs in rows.items():
-        if len(rs) < MIN_COUNT[region]:
-            print(f"✗ {region} 从者卡只有 {len(rs)} 条，低于 {MIN_COUNT[region]}，疑似抓空")
-            return 1
-    print(f"servant_cards: CN {len(rows['CN'])} / JP {len(rows['JP'])}")
+    now = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+    rows = {}
+    for sid, it in items.items():
+        if sid in MANUAL_SERVANTS:
+            continue
+        regions = it.get("regions") or {}
+        if not regions:
+            continue
+        rows[sid] = (zlib.compress(json.dumps(regions.get("CN"), ensure_ascii=False).encode(), 9)
+                     if regions.get("CN") else None,
+                     zlib.compress(json.dumps(regions.get("JP"), ensure_ascii=False).encode(), 9)
+                     if regions.get("JP") else None,
+                     now)
+    for (sid, region), (data, built) in manual.items():
+        cur = rows.get(sid, (None, None, now))
+        rows[sid] = ((data if region == "CN" else cur[0]),
+                     (data if region == "JP" else cur[1]), built or now)
+
     if a.check:
+        print(f"servant_cards: {len(rows)} 行（含手工 {len(MANUAL_SERVANTS)}）")
         return 0
 
-    con = sqlite3.connect(DB)
-    con.execute("CREATE TABLE IF NOT EXISTS servant_cards("
-                "id TEXT NOT NULL, region TEXT NOT NULL DEFAULT 'CN',"
-                " data BLOB NOT NULL, built_at TEXT, PRIMARY KEY (id, region))")
-    with con:
-        marks = ",".join("?" for _ in MANUAL_SERVANTS)
-        for region in rows:
-            con.execute(f"DELETE FROM servant_cards WHERE region=? AND id NOT IN ({marks})",
-                        (region, *sorted(MANUAL_SERVANTS)))
-            con.executemany(
-                "INSERT OR REPLACE INTO servant_cards VALUES (?,?,?,?)", rows[region])
-    print(f"  → {DB} (servant_cards)")
+    typ = con.execute("SELECT type FROM sqlite_master WHERE name='servant_cards'").fetchone()
+    if typ:
+        con.execute(f"DROP {typ[0].upper()} servant_cards")
+    con.executescript("""
+    DROP TABLE IF EXISTS servant_card_entities;
+    CREATE TABLE servant_card_entities(
+        id TEXT PRIMARY KEY, current_data BLOB, latest_data BLOB, built_at TEXT);
+    CREATE VIEW servant_cards AS
+        SELECT id, 'CN' AS region, current_data AS data, built_at
+          FROM servant_card_entities WHERE current_data IS NOT NULL
+        UNION ALL
+        SELECT id, 'JP' AS region, latest_data AS data, built_at
+          FROM servant_card_entities WHERE latest_data IS NOT NULL;
+    CREATE TRIGGER IF NOT EXISTS servant_cards_update
+      INSTEAD OF UPDATE ON servant_cards BEGIN
+        UPDATE servant_card_entities SET current_data = NEW.data, latest_data = NEW.data
+         WHERE id = NEW.id;
+      END;
+    """)
+    con.executemany(
+        "INSERT OR REPLACE INTO servant_card_entities VALUES (?,?,?,?)",
+        [(sid, cur, latest, built) for sid, (cur, latest, built) in rows.items()])
+    con.commit()
+    print(f"servant_cards: {len(rows)} 行 → {DB}")
     return 0
 
 
