@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""从者卡（单行存储 + 进度视图）。
+"""从者卡（单行存储，无区服副本）。
 
 存储：servant_card_entities(id, current_data, latest_data)
-兼容视图：servant_cards(region, data) —— 旧查询/旧同步脚本继续可用。
 数据源：fgo-wiki/data/servant_cards.json（CN/JP 两个投影）。
 """
 from __future__ import annotations
@@ -38,15 +37,7 @@ def main() -> int:
         return 1
 
     con = sqlite3.connect(DB)
-    # 旧表里的手工模型（玛修）先取出来
-    manual = {}
-    try:
-        for sid, region, data, built in con.execute(
-                "SELECT id, region, data, built_at FROM servant_cards WHERE id IN ({})".format(
-                    ",".join("?" * len(MANUAL_SERVANTS))), tuple(MANUAL_SERVANTS)):
-            manual[(sid, region)] = (data, built)
-    except sqlite3.Error:
-        pass
+    manual: dict[tuple[str, str], tuple[bytes, str]] = {}
 
     now = time.strftime("%Y-%m-%dT%H:%M:%S%z")
     rows = {}
@@ -81,23 +72,12 @@ def main() -> int:
         return 0
 
     typ = con.execute("SELECT type FROM sqlite_master WHERE name='servant_cards'").fetchone()
-    if typ:
+    if typ:                       # 旧库残留的 servant_cards 视图/表，迁移时清掉
         con.execute(f"DROP {typ[0].upper()} servant_cards")
     con.executescript("""
     DROP TABLE IF EXISTS servant_card_entities;
     CREATE TABLE servant_card_entities(
         id TEXT PRIMARY KEY, current_data BLOB, latest_data BLOB, built_at TEXT);
-    CREATE VIEW servant_cards AS
-        SELECT id, 'CN' AS region, current_data AS data, built_at
-          FROM servant_card_entities WHERE current_data IS NOT NULL
-        UNION ALL
-        SELECT id, 'JP' AS region, latest_data AS data, built_at
-          FROM servant_card_entities WHERE latest_data IS NOT NULL;
-    CREATE TRIGGER IF NOT EXISTS servant_cards_update
-      INSTEAD OF UPDATE ON servant_cards BEGIN
-        UPDATE servant_card_entities SET current_data = NEW.data, latest_data = NEW.data
-         WHERE id = NEW.id;
-      END;
     """)
     con.executemany(
         "INSERT OR REPLACE INTO servant_card_entities VALUES (?,?,?,?)",

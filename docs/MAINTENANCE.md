@@ -191,7 +191,7 @@ cd ~/fgo/FGOUID && FGO_WIKI=/home/mila/fgo-wiki python3 tools/sync_bond_bonus_sv
 ```
 
 为什么必须用 Mooncell：有的从者只有穿特定灵衣才追加该特性（如「持有灵衣之人」），
-本地 `servants.traits` 没有这类条件特性。
+本地 `servant_entities.traits` 没有这类条件特性。
 
 ### 2.6 概念礼装
 

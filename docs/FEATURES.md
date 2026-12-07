@@ -137,7 +137,7 @@
 - **需求**：按图鉴编号倒序铺 5★（默认）/4★ 头像，标「已获得 ×N / 未获得 / 不可获得」。
 - **实现**：`core/collection_card.py`。
 - **口径**：
-  - 分母 = 库里 `servants WHERE region='CN' AND rarity IN (5/4) AND gacha != 'enemyCollectionDetail'`
+  - 分母 = 库里 `servant_entities WHERE cn_released=1 AND rarity IN (5/4) AND gacha != 'enemyCollectionDetail'`
     **包含**「不可获得」的 NPC（显示为「不可获得」灰格）。
   - 持有数 = `coll_raw`/`usv_raw` 的 `max(totalGetNum, getNum)`；玛修、赠送从者按 1 兜底。
   - 排序 `servant_cno.cno` 倒序（实装从新到旧）。
@@ -287,7 +287,7 @@
 
 | 表 | 内容 | 生成方 |
 |---|---|---|
-| `servants` | 从者主数据（CN/JP，含 gacha 类别）| `tools/sync_from_wiki.py` |
+| `servant_entities` | 从者主数据（单行，含 `cn_released` 进度、gacha 类别）| `tools/sync_from_wiki.py` |
 | `servant_card_entities` | 从者卡模型（zlib JSON，含技能/宝具/形态；单行 `current_data`/`latest_data`）| `tools/sync_cards_all.py`（玛修手工模型从 `data/manual_servant_cards.json` 注入）|
 | `servant_cno` | 图鉴编号↔内部 id（CN+JP）| `tools/sync_servant_cno.py` |
 | `craft_essences` / `ce_details` | 礼装 | `sync_from_wiki` / `sync_ce` |

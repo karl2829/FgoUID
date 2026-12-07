@@ -14,7 +14,8 @@ from .db import DB_PATH, _conn
 
 # 只挑用户能感知到的几张表
 TABLES = [
-    ("从者", "servants"),
+    ("从者", "servant_entities"),
+    ("从者卡", "servant_card_entities"),
     ("礼装", "craft_essences"),
     ("卡池", "gacha_names"),
     ("活动", "events"),

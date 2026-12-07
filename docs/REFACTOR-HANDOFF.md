@@ -1,6 +1,11 @@
-# 无区服重构交接（2026-12-07）
+# 无区服重构交接（2026-12-07 · 已完成）
 
-## 已完成
+## 结论
+
+CN/JP 区服副本已全部下线：wiki 只存一份 canonical（中文/日文是语言字段，进度单独标），
+FGOUID 从者/卡模型改单行存储，`servants` / `servant_cards` 兼容视图已删除。
+
+## 完成清单
 
 ### wiki 实体（CN/JP 目录已删除）
 | 类型 | canonical 文件 | 字段 |
@@ -13,44 +18,24 @@
 - 生成器：`scripts/gen_canonical_servants.py` / `gen_canonical_ce.py` / `gen_canonical_events.py` / `gen_canonical_gacha.py`
 - 契约：`data/servant_cards.json`（CN/JP 两投影，486 自动 + 玛修手工）
 - `data/progress.json`：国服进度 `2025-12-31`
-- 6 个 raw 校验失败从者：106400、205600、306100、505900、605200、1102100（暂时沿用上一版模型）
+- 6 个 raw 校验失败从者：106400、205600、306100、505900、605200、1102100（raw 刷新后自动恢复）
 
 ### FGOUID
 - 单行表：`servant_entities`（487，`cn_released`）、`servant_card_entities`（487，`current_data/latest_data`）
-- 兼容视图：`servants` / `servant_cards`（仍存在，供旧脚本）
-- 手工玛修：`data/manual_servant_cards.json`
+- 视图：`servants` / `servant_cards` 已删除（`tests/test_data_contract.py::test_no_region_compat_views` 守卫）
+- 手工玛修：`data/manual_servant_cards.json`（全量重建时注入，不覆盖）
 - 设置：`数据进度 国服/最新`，`fgo<名> 最新`
-- 已迁移查询：搜索、图鉴、账号卡、羁绊、老婆池、chaldea、waifu、hot_assets、部分工具
-- 最新提交：FGOUID `3f23619`、wiki `9119c563`
-- 稳定性：全量同步 18/18，测试 **234 passed**
+- 已迁移：搜索/图鉴/账号卡/羁绊/老婆池/chaldea/waifu/hot_assets/diag/同步工具全部单行
+- 旧 `tools/sync_cards.py`、`sync_cards_jp.py` 已退役为转调 `sync_cards_all.py`
+- 稳定性：全量同步 18/18，测试 **236 passed**
 
-## 剩余（最后一步）
+## 批次记录
 
-删除 `servants` / `servant_cards` 视图。直接删会 **19 failed**，因为仍有：
-
-- `tools/sync_gacha.py`：`FROM servants`
-- 旧 `tools/sync_cards.py`、`tools/sync_cards_jp.py`（可退役）
-- `core/db.py`：`_lookup` 兜底、`bond_*`、`load_card_model` 兼容分支
-- `tools/sync_ce.py` 的从者名查询（旧路径）
-- `tools/sync_all.py` 的计数 SQL
-- 少量工具脚本
-
-## 建议分批
-
-### 批次 A
-- `sync_gacha.py` 改用 `servant_entities`/`name_cn`
-- 退役 `sync_cards.py`、`sync_cards_jp.py`（改 wrapper 或删，更新 `tests/test_data_contract.py`）
-- 跑 `pytest`
-
-### 批次 B
-- `core/db.py` 的 `_lookup` 兜底、`bond_*`、`load_card_model` 兼容分支去掉
-- `sync_ce.py` 从者名查询
-- `sync_all.py` 计数改 `servant_entities` / `servant_card_entities`
-
-### 批次 C
-- 从 `sync_from_wiki.py` / `sync_cards_all.py` 删除 `CREATE VIEW`
-- 全量 `sync_all` + `bash tools/test.sh`
-- 删 `servants`/`servant_cards` 视图并回归
+| 批次 | 提交 | 内容 |
+|---|---|---|
+| A | `c3b5e34` | 退役 `sync_cards*`、`sync_gacha` 改 `servant_entities`、契约测试守卫 |
+| B | `d4d5b76` | `load_card_model`/`svt_trait_set`/`load_entity`/`account_card`/`sync_ce`/`sync_all` 去视图 |
+| C | 本次 | 删 `CREATE VIEW`、删 DB 视图、测试改单行、`diag` 表名、文档收尾 |
 
 ## 验证命令
 
@@ -62,7 +47,7 @@ cd /home/dsh/fgo/FGOUID && bash tools/test.sh
 
 ## 注意
 
-- 删除视图前必须先改写入路径，否则每日同步会断；
-- 玛修手工模型不要覆盖；
+- 视图已删：新代码一律查 `servant_entities` / `servant_card_entities`，不要再建兼容视图；
+- 玛修手工模型不要覆盖（改 `data/manual_servant_cards.json`，不要改库）；
 - 从者卡 `current/latest` 缺一边要互相回退；
-- 礼装/卡池表目前仍按 CN/JP 投影行，属于最后收尾范围。
+- 礼装/活动/卡池表仍按 CN/JP 投影行（ID 不同/档期不同），属于后续可选收尾。
