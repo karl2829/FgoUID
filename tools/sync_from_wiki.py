@@ -263,20 +263,47 @@ def build(wiki: Path, out_db: Path) -> dict:
                     db.execute("INSERT INTO aliases VALUES (?,?,?,?)", (nm, "ce", cid, rg))
                     n["ce"] += 1
 
-        for f in sorted((wiki / "entities" / "events" / region).rglob("*.md")):
-            text = f.read_text(encoding="utf-8", errors="ignore")
-            sec = parse_sections(text)
-            info = parse_table(sec.get("基础信息", []))
-            eid = info.get("ID") or f.stem
-            db.execute(
-                "INSERT OR REPLACE INTO events (id, region, name, event_type, start_time,"
-                " end_time, status, file) VALUES (?,?,?,?,?,?,?,?)",
-                (eid, region, info.get("名称", f.stem), info.get("类型", ""),
-                 norm_date(info.get("开始时间", "")), norm_date(info.get("结束时间", "")),
-                 info.get("状态", ""), str(f)),
-            )
-            db.execute("INSERT INTO aliases VALUES (?,?,?,?)", (info.get("名称", f.stem), "event", eid, region))
-            n["events"] += 1
+        if region == "CN":
+            for f in sorted((wiki / "entities" / "events").glob("*.md")):
+                if f.stem == "index":
+                    continue
+                text = f.read_text(encoding="utf-8", errors="ignore")
+                eid = f.stem
+                title = text.splitlines()[0].lstrip("# ").strip()
+                cn_name, _, jp_name = title.partition("｜")
+                cn_name, jp_name = cn_name.strip(), (jp_name or cn_name).strip()
+                base = {}
+                for line in text.splitlines():
+                    m = re.match(r"^-\s*(.+?)[：:]\s*(.*)$", line)
+                    if m:
+                        base[m.group(1).strip()] = m.group(2).strip()
+                times = {}
+                m = re.search(r"## 档期\s*\n(.*?)(?=^## |\Z)", text, re.S | re.M)
+                if m:
+                    for k in ("开始时间", "结束时间"):
+                        mm = re.search(rf"\|\s*{k}\s*\|\s*(.+?)\s*\|\s*(.+?)\s*\|", m.group(1))
+                        if mm:
+                            times[k] = (mm.group(1).strip(), mm.group(2).strip())
+                im = re.search(r"ID\*\*:\s*(\d+)", text)
+                eid = im.group(1) if im else eid
+                released = "国服实装**: ✅" in text
+                jp = "日文数据 | ✅" in text
+                for rg, nm in (("CN", cn_name), ("JP", jp_name)):
+                    if rg == "CN" and not released:
+                        continue
+                    if rg == "JP" and not jp:
+                        continue
+                    st = times.get("开始时间", ("", ""))
+                    et = times.get("结束时间", ("", ""))
+                    db.execute(
+                        "INSERT OR REPLACE INTO events (id, region, name, event_type, start_time,"
+                        " end_time, status, file) VALUES (?,?,?,?,?,?,?,?)",
+                        (eid, rg, nm, base.get("类型", ""),
+                         norm_date(st[0] if rg == "CN" else st[1]),
+                         norm_date(et[0] if rg == "CN" else et[1]),
+                         "", str(f)))
+                    db.execute("INSERT INTO aliases VALUES (?,?,?,?)", (nm, "event", eid, rg))
+                    n["events"] += 1
 
         for f in sorted((wiki / "entities" / "gacha" / region).rglob("*.md")):
             text = f.read_text(encoding="utf-8", errors="ignore")
