@@ -41,7 +41,7 @@ def _group_html(g: dict, top: int) -> tuple[str, int]:
 
     chips = "".join(
         f'<div class="chip" style="left:{i * CE_W}px">'
-        f'<img src="../assets/ceface_{c.get("ce_id") or c["ce_no"]}.png">'
+        f'<img src="../assets/ce_{c.get("ce_id") or c["ce_no"]}.png">'
         + ('<span class="jpb">日</span>'
            if str(c.get("server") or "").startswith("日") else "")
         + f'<div class="cn">{_esc(c["name"])}'
@@ -91,7 +91,7 @@ def face_map(model: dict) -> dict[str, str]:
     for g in model.get("groups") or []:
         for c in g.get("ces") or []:
             cid = c.get("ce_id") or c["ce_no"]
-            out[f"ceface_{cid}.png"] = CE_FACE.format(cid)
+            out[f"ce_{cid}.png"] = CE_FACE.format(cid)
         for s in g.get("svts") or []:
             url = FACE_JP if s.get("jp") else FACE
             out[f"face_{s['svt_id']}.png"] = url.format(s["svt_id"])
