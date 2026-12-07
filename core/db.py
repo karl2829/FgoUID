@@ -750,7 +750,7 @@ def bond_bonus_ids_for_svt(sid) -> set[str]:
             listed = {str(r[0]) for r in con.execute(
                 "SELECT ce_no FROM bond_bonus_svt WHERE svt_id = ?", (str(sid),))}
             row = con.execute(
-                "SELECT name FROM servants WHERE id = ? AND region='CN'",
+                "SELECT name_cn FROM servant_entities WHERE id = ?",
                 (str(sid),)).fetchone()
         finally:
             con.close()
@@ -778,8 +778,8 @@ def bond_bonus_extra_servants(ce_no: str) -> list[dict]:
             if not re.search(r"〔[^〕]+〕", str(ce["cond"] or "")):
                 return []
             rows = con.execute(
-                "SELECT id, name, servant_class, rarity, traits, alignment, gender, camp"
-                " FROM servants WHERE region='CN'"
+                "SELECT id, name_cn AS name, servant_class, rarity, traits, alignment, gender, camp"
+                " FROM servant_entities WHERE cn_released=1"
                 "   AND gacha NOT IN ('enemyCollectionDetail', '不可获得')").fetchall()
             asc = {}
             try:

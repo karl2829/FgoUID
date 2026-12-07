@@ -61,14 +61,14 @@ def build_plan(tiers: tuple[int, ...] | None = None) -> list[dict]:
     try:
         if 0 in want:
             for sid, in con.execute(
-                    "SELECT id FROM servants WHERE region='CN' ORDER BY CAST(id AS INTEGER)"):
+                    "SELECT id FROM servant_entities WHERE cn_released=1 ORDER BY CAST(id AS INTEGER)"):
                 add(f"face_{sid}.png", FACE_URL.format(sid=sid), 0, sid)
 
         if {1, 2, 3} & want:
             for sid, blob, rarity in con.execute(
-                    "SELECT c.id, c.data, s.rarity FROM servant_cards c"
-                    " JOIN servants s ON s.id = c.id AND s.region = c.region"
-                    " WHERE c.region='CN'"):
+                    "SELECT c.id, c.current_data, s.rarity FROM servant_card_entities c"
+                    " JOIN servant_entities s ON s.id = c.id"
+                    " WHERE s.cn_released=1 AND c.current_data IS NOT NULL"):
                 try:
                     model = json.loads(zlib.decompress(blob))
                 except Exception:

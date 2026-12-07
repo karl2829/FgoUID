@@ -296,8 +296,8 @@ def fgo_name_hint(model: dict) -> str:
         try:
             # 检索是「完全一致或前缀匹配」，所以这里也按前缀数，别只数完全同名
             n = con.execute(
-                "SELECT COUNT(*) FROM servants WHERE region='CN'"
-                " AND (name = ? OR name LIKE ?)", (nm, nm + "%")).fetchone()[0]
+                "SELECT COUNT(*) FROM servant_entities WHERE cn_released=1"
+                " AND (name_cn = ? OR name_cn LIKE ?)", (nm, nm + "%")).fetchone()[0]
         finally:
             con.close()
         cls = CLASS_CN.get(str(model.get("class") or "").lower(), "")
