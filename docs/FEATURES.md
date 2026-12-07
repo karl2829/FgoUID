@@ -290,7 +290,7 @@
 | `servant_entities` | 从者主数据（单行，含 `cn_released` 进度、gacha 类别）| `tools/sync_from_wiki.py` |
 | `servant_card_entities` | 从者卡模型（zlib JSON，含技能/宝具/形态；单行 `current_data`/`latest_data`）| `tools/sync_cards_all.py`（玛修手工模型从 `data/manual_servant_cards.json` 注入）|
 | `servant_cno` | 图鉴编号↔内部 id（CN+JP）| `tools/sync_servant_cno.py` |
-| `craft_essences` / `ce_details` | 礼装 | `sync_from_wiki` / `sync_ce` |
+| `craft_essences` / `ce_details` | 概念礼装（同 ID 单行：`name`/`name_jp`/`cn_released`）| `sync_from_wiki` / `sync_ce` |
 | `mystic_codes` | 御主礼装 | `sync_mystic` |
 | `events` / `gacha` / `gacha_names` | 活动/卡池 | wiki + `sync_gacha` |
 | `bond_bonus` / `bond_bonus_svt` | 羁绊加成礼装/名单 | `sync_bond_bonus*` |

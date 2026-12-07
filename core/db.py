@@ -227,6 +227,22 @@ def _lookup(con, table: str, entity_type: str, query: str, name_col: str = "name
         d["name"] = d.get("name_cn") or d.get("name_jp") or ""
         d["region"] = "CN" if d.get("cn_released") else "JP"
         return d
+    if table == "craft_essences":        # 礼装单行表：按进度排序，中日名都查
+        row = con.execute(
+            """SELECT * FROM craft_essences
+                WHERE id IN (SELECT entity_id FROM aliases
+                              WHERE alias = ? AND entity_type = 'ce') LIMIT 1""",
+            (q,)).fetchone()
+        if row:
+            return row
+        for pattern in (q, f"{q}%", f"%{q}%"):
+            row = con.execute(
+                """SELECT * FROM craft_essences WHERE name LIKE ? OR name_jp LIKE ?
+                    ORDER BY cn_released DESC, name LIMIT 1""",
+                (pattern, pattern)).fetchone()
+            if row:
+                return row
+        return None
     row = con.execute(
         f"""SELECT t.* FROM {table} t
             WHERE t.id IN (SELECT entity_id FROM aliases WHERE alias = ? AND entity_type = ?)
@@ -432,7 +448,7 @@ def find_ces(query: str, limit: int = 12) -> list:
             """SELECT DISTINCT t.* FROM craft_essences t
                 WHERE t.id IN (SELECT entity_id FROM aliases
                                 WHERE alias = ? AND entity_type = 'ce')
-             ORDER BY CASE t.region WHEN 'CN' THEN 0 ELSE 1 END""",
+             ORDER BY t.cn_released DESC, t.name""",
             (q,),
         ).fetchall()
         if rows:
@@ -440,9 +456,9 @@ def find_ces(query: str, limit: int = 12) -> list:
         seen, out = set(), []
         for pattern in (q, f"{q}%", f"%{q}%"):
             rows = con.execute(
-                """SELECT * FROM craft_essences WHERE name LIKE ?
-                 ORDER BY CASE region WHEN 'CN' THEN 0 ELSE 1 END LIMIT ?""",
-                (pattern, limit),
+                """SELECT * FROM craft_essences WHERE name LIKE ? OR name_jp LIKE ?
+                 ORDER BY cn_released DESC, name LIMIT ?""",
+                (pattern, pattern, limit),
             ).fetchall()
             for r in _dedupe(rows):
                 if r["id"] in seen:

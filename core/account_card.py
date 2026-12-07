@@ -317,7 +317,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
                     continue
         except Exception:
             cno = {}
-        ce = by_id("SELECT id, COALESCE(MAX(CASE WHEN region='CN' THEN name END), MAX(name)) AS name, MAX(rarity) AS rarity FROM craft_essences GROUP BY id")
+        ce = by_id("SELECT id, name, rarity FROM craft_essences")
         gtype = by_id("SELECT id, name, gacha_type, started_at, ended_at FROM gacha_names"
                       " WHERE COALESCE(region, 'CN') = 'CN'")
         try:

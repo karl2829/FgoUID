@@ -113,8 +113,8 @@ def build(wiki: Path, out_db: Path) -> dict:
         hp_base INT, hp_max INT, max_level INT, star_rate TEXT, death_rate TEXT,
         cn_released INT, file TEXT);
     CREATE TABLE craft_essences(
-        id TEXT, region TEXT, name TEXT, rarity INT, cost INT, ce_type TEXT,
-        effect TEXT, file TEXT, PRIMARY KEY (id, region));
+        id TEXT PRIMARY KEY, name TEXT, name_jp TEXT, rarity INT, cost INT,
+        ce_type TEXT, effect TEXT, cn_released INT, file TEXT);
     CREATE TABLE events(
         id TEXT, region TEXT, name TEXT, event_type TEXT, start_time TEXT,
         end_time TEXT, status TEXT, banner TEXT, file TEXT, PRIMARY KEY (id, region));
@@ -209,15 +209,12 @@ def build(wiki: Path, out_db: Path) -> dict:
 
     for region in ("CN", "JP"):
         if region == "CN":
-            # 礼装 canonical：一份文件含 CN/JP 双语与进度
+            # 礼装 canonical：一份文件含 CN/JP 双语与进度（同一 ID 只存一行）
             for f in sorted((wiki / "entities" / "craft-essences").glob("*.md")):
                 if f.stem == "index":
                     continue
                 text = f.read_text(encoding="utf-8", errors="ignore")
                 cid = f.stem
-                title = text.splitlines()[0].lstrip("# ").strip()
-                cn_name, _, jp_name = title.partition("｜")
-                cn_name, jp_name = cn_name.strip(), (jp_name or cn_name).strip()
                 base = {}
                 for line in text.splitlines():
                     m = re.match(r"^-\s*(.+?)[：:]\s*(.*)$", line)
@@ -230,28 +227,40 @@ def build(wiki: Path, out_db: Path) -> dict:
                 cost_m = re.search(r"COST\*\*:\s*(\d+)", text)
                 cost = int(cost_m.group(1)) if cost_m else None
                 released = "国服实装**: ✅" in text
-                jp = "日文数据 | ✅" in text
+
+                def _name(v: str) -> str:
+                    v = (v or "").strip()
+                    return "" if not v or v.startswith("—") else v
+
+                jp_name = _name(base.get("日文原名"))
+                cn_name = _name(base.get("中文名")) or jp_name
+                jp_name = jp_name or cn_name
                 eff = ""
                 m = re.search(r"## 技能效果(.+?)(?=^## |\Z)", text, re.S | re.M)
                 if m:
                     body = m.group(1)
                     sub = "中文" if released else "日文"
-                    mm = re.search(rf"### {sub}\s*(.*?)(?=^### |\Z)", body, re.S | re.M)
-                    src = mm.group(1) if mm else body
+                    hm = re.search(rf"^###\s*{sub}\s*$", body, re.M)
+                    src = body
+                    if hm:
+                        rest = body[hm.end():]
+                        nxt = re.search(r"^###\s*(?:中文|日文)\s*$", rest, re.M)
+                        src = rest[:nxt.start()] if nxt else rest
                     eff = " ".join(
-                        re.sub(r"^效果[:：]\s*", "", clean(x).lstrip("- ").strip())
+                        re.sub(r"^\*{0,2}效果\*{0,2}[:：]\s*", "", clean(x).lstrip("- ").strip())
                         for x in src.splitlines()
-                        if "效果" in x) [:300]
-                for rg, nm in (("CN", cn_name), ("JP", jp_name)):
-                    if rg == "CN" and not released:
-                        continue
-                    if rg == "JP" and not jp:
-                        continue
-                    db.execute(
-                        "INSERT OR REPLACE INTO craft_essences VALUES (?,?,?,?,?,?,?,?)",
-                        (cid, rg, nm, rarity, cost, base.get("类型", ""), eff, str(f)))
-                    db.execute("INSERT INTO aliases VALUES (?,?,?,?)", (nm, "ce", cid, rg))
-                    n["ce"] += 1
+                        if re.match(r"^\s*-\s*\*{0,2}效果", x))[:300]
+                db.execute(
+                    "INSERT OR REPLACE INTO craft_essences VALUES (?,?,?,?,?,?,?,?,?)",
+                    (cid, cn_name, jp_name, rarity, cost, base.get("类型", ""), eff,
+                     1 if released else 0, str(f)))
+                if cn_name:
+                    db.execute("INSERT INTO aliases VALUES (?,?,?,?)",
+                               (cn_name, "ce", cid, "CN" if released else "JP"))
+                if jp_name and jp_name != cn_name:
+                    db.execute("INSERT INTO aliases VALUES (?,?,?,?)",
+                               (jp_name, "ce", cid, "JP"))
+                n["ce"] += 1
 
         if region == "CN":
             for f in sorted((wiki / "entities" / "events").glob("*.md")):

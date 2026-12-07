@@ -90,7 +90,7 @@ def build_plan(tiers: tuple[int, ...] | None = None) -> list[dict]:
 
         if 4 in want:
             cols = {r[1] for r in con.execute("PRAGMA table_info(craft_essences)")}
-            if {"id", "region", "rarity"} <= cols:
+            if {"id", "rarity"} <= cols:
                 for cid, in con.execute(
                         "SELECT id FROM craft_essences WHERE rarity>=4 GROUP BY id"
                         " ORDER BY CAST(id AS INTEGER)"):

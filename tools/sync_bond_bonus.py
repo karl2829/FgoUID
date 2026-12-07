@@ -50,9 +50,10 @@ def main() -> int:
 
     # 图鉴编号 → 礼装内部 id（卡片要拿卡面图）
     name2id = {}
-    for cid, cname in con.execute(
-            "SELECT id, name FROM craft_essences ORDER BY CASE region WHEN 'CN' THEN 0 ELSE 1 END"):
+    for cid, cname, cname_jp in con.execute(
+            "SELECT id, name, name_jp FROM craft_essences"):
         name2id.setdefault(cname, str(cid))
+        name2id.setdefault(cname_jp, str(cid))
     id2art = {str(i): (u or "") for i, u in con.execute("SELECT id, art_url FROM ce_details")}
 
     ces, svts = [], []

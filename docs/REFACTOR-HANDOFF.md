@@ -21,7 +21,8 @@ FGOUID 从者/卡模型改单行存储，`servants` / `servant_cards` 兼容视�
 - 6 个 raw 校验失败从者：106400、205600、306100、505900、605200、1102100（raw 刷新后自动恢复）
 
 ### FGOUID
-- 单行表：`servant_entities`（487，`cn_released`）、`servant_card_entities`（487，`current_data/latest_data`）
+- 单行表：`servant_entities`（487，`cn_released`）、`servant_card_entities`（487，`current_data/latest_data`）、
+  `craft_essences`（2723，`name`/`name_jp`/`cn_released`）、`ce_details`（2733，同 ID 一行）
 - 视图：`servants` / `servant_cards` 已删除（`tests/test_data_contract.py::test_no_region_compat_views` 守卫）
 - 手工玛修：`data/manual_servant_cards.json`（全量重建时注入，不覆盖）
 - 设置：`数据进度 国服/最新`，`fgo<名> 最新`
@@ -35,7 +36,8 @@ FGOUID 从者/卡模型改单行存储，`servants` / `servant_cards` 兼容视�
 |---|---|---|
 | A | `c3b5e34` | 退役 `sync_cards*`、`sync_gacha` 改 `servant_entities`、契约测试守卫 |
 | B | `d4d5b76` | `load_card_model`/`svt_trait_set`/`load_entity`/`account_card`/`sync_ce`/`sync_all` 去视图 |
-| C | 本次 | 删 `CREATE VIEW`、删 DB 视图、测试改单行、`diag` 表名、文档收尾 |
+| C | `a1704a8` | 删 `CREATE VIEW`、删 DB 视图、测试改单行、`diag` 表名、文档收尾 |
+| D | 本次 | 礼装单行化：`craft_essences`/`ce_details` 同 ID 一行（`name`/`name_jp`/`cn_released`），效果文本解析修复 |
 
 ## 验证命令
 
@@ -50,7 +52,8 @@ cd /home/dsh/fgo/FGOUID && bash tools/test.sh
 - 视图已删：新代码一律查 `servant_entities` / `servant_card_entities`，不要再建兼容视图；
 - 玛修手工模型不要覆盖（改 `data/manual_servant_cards.json`，不要改库）；
 - 从者卡 `current/latest` 缺一边要互相回退；
-- 礼装/活动/卡池表仍按 CN/JP 投影行（ID 不同/档期不同），属于后续可选收尾。
+- 礼装已收成单行（批次 D）：`craft_essences`/`ce_details` 同一 ID 一行，`name`/`name_jp`/`cn_released`；
+- 活动/卡池仍按 CN/JP 投影行：这两类国服/日服 ID 本身就不同、档期独立，不是重复副本。
 
 ## 部署记录（2026-12-07）
 
