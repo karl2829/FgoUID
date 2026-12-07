@@ -128,7 +128,10 @@ def ce_html(model: dict) -> str:
             val = str(pair[0] or "—")
         else:
             lo, hi = pair
-            val = f"{lo} → {hi}" if lo or hi else "—"
+            if model["fixed_level"] and lo == hi:
+                val = f"{lo}" if lo else "—"
+            else:
+                val = f"{lo} → {hi}" if lo or hi else "—"
         nums.append(f'<div class="n"><i>{label}</i><b>{esc(val)}</b></div>')
 
     effs = []
