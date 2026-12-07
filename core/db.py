@@ -129,42 +129,46 @@ def parse_cno(query: str) -> int | None:
     return None
 
 
+def _entity_rows(con, sql, params):
+    """单行表查询 → 兼容旧 row 的 dict（name/region 由进度投影）。"""
+    out = []
+    for r in con.execute(sql, params):
+        d = dict(r)
+        d["name"] = d.get("name_cn") or d.get("name_jp") or ""
+        d["region"] = "CN" if d.get("cn_released") else "JP"
+        out.append(d)
+    return out
+
+
 def _search_rows(con, query: str, limit: int = 12):
-    """先图鉴编号，再精确别名，最后前缀/包含匹配。"""
+    """先图鉴编号，再精确别名，最后前缀/包含匹配（单行存储）。"""
     q = (query or "").strip()
     if not q:
         return []
     cno = parse_cno(q)
     if cno is not None:
-        rows = con.execute(
-            """SELECT s.* FROM servant_cno c JOIN servants s ON s.id = c.id
-                WHERE c.cno = ?
-                ORDER BY CASE s.region WHEN 'CN' THEN 0 ELSE 1 END""",
-            (cno,),
-        ).fetchall()
-        if not rows:      # 编号没命中时按从者内部 ID 再试
-            rows = con.execute(
-                """SELECT * FROM servants WHERE id = ?
-                    ORDER BY CASE region WHEN 'CN' THEN 0 ELSE 1 END""",
-                (cno,),
-            ).fetchall()
+        rows = _entity_rows(
+            con,
+            "SELECT s.* FROM servant_cno c JOIN servant_entities s ON s.id = c.id"
+            " WHERE c.cno = ? ORDER BY s.cn_released DESC", (cno,))
+        if not rows:
+            rows = _entity_rows(
+                con, "SELECT * FROM servant_entities WHERE id = ?", (cno,))
         if rows:
             return rows
-    rows = con.execute(
-        """SELECT DISTINCT t.* FROM servants t
-            WHERE t.id IN (SELECT entity_id FROM aliases
-                            WHERE alias = ? AND entity_type = 'servant')
-         ORDER BY CASE t.region WHEN 'CN' THEN 0 ELSE 1 END""",
-        (q,),
-    ).fetchall()
+    rows = _entity_rows(
+        con,
+        "SELECT * FROM servant_entities WHERE id IN"
+        " (SELECT entity_id FROM aliases WHERE alias = ? AND entity_type = 'servant')",
+        (q,))
     if rows:
         return rows
     for pattern in (q, f"{q}%", f"%{q}%"):
-        rows = con.execute(
-            """SELECT * FROM servants WHERE name LIKE ?
-             ORDER BY CASE region WHEN 'CN' THEN 0 ELSE 1 END LIMIT ?""",
-            (pattern, limit),
-        ).fetchall()
+        rows = _entity_rows(
+            con,
+            "SELECT * FROM servant_entities WHERE name_cn LIKE ? OR name_jp LIKE ?"
+            " ORDER BY cn_released DESC LIMIT ?",
+            (pattern, pattern, limit))
         if rows:
             return rows
     return []
