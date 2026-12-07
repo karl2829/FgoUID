@@ -119,16 +119,27 @@ REGIONS = ("CN", "JP")
 
 
 def _counts_by_region() -> dict:
-    """从者/礼装/活动/卡池 分国服、日服计数（两个服有重复 id，不能直接加总展示）。"""
+    """从者/礼装/活动/卡池 的「国服已实装 / 最新」计数。
+
+    从者已改单行表，用 cn_released 投影；礼装/活动/卡池仍按 region 行，
+    统计时按 id 去重（同一礼装可能同时有 CN+JP 两行）。
+    """
     out = {r: {"servants": 0, "ce": 0, "events": 0, "gacha": 0} for r in REGIONS}
+    queries = {
+        ("CN", "servants"): "SELECT COUNT(*) FROM servant_entities WHERE cn_released=1",
+        ("JP", "servants"): "SELECT COUNT(*) FROM servant_entities",
+        ("CN", "ce"): "SELECT COUNT(DISTINCT id) FROM craft_essences WHERE region='CN'",
+        ("JP", "ce"): "SELECT COUNT(DISTINCT id) FROM craft_essences",
+        ("CN", "events"): "SELECT COUNT(*) FROM events WHERE region='CN'",
+        ("JP", "events"): "SELECT COUNT(*) FROM events WHERE region='JP'",
+        ("CN", "gacha"): "SELECT COUNT(*) FROM gacha WHERE region='CN'",
+        ("JP", "gacha"): "SELECT COUNT(*) FROM gacha WHERE region='JP'",
+    }
     try:
         con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
         try:
-            for r in REGIONS:
-                for key, table in (("servants", "servants"), ("ce", "craft_essences"),
-                                   ("events", "events"), ("gacha", "gacha")):
-                    out[r][key] = con.execute(
-                        f"SELECT COUNT(*) FROM {table} WHERE region=?", (r,)).fetchone()[0]
+            for (r, key), sql in queries.items():
+                out[r][key] = con.execute(sql).fetchone()[0]
         finally:
             con.close()
     except sqlite3.Error:
@@ -137,7 +148,7 @@ def _counts_by_region() -> dict:
 
 
 def _stats_html(model: dict) -> str:
-    """四张数字卡：国服/日服 的从者与礼装（两服 id 有重复，不能加总）。"""
+    """四张数字卡：国服已实装 / 最新 的从者与礼装（按 id 去重）。"""
     cnt = model["region_counts"]
     cards = "".join(
         f'<div class="st"><i>{lb}</i><b>{cnt[reg][key]:,}</b></div>'
@@ -160,8 +171,8 @@ def help_model() -> dict:
     return {
         "header": {"eyebrow_left": EYEBROW_LEFT, "eyebrow_right": EYEBROW_RIGHT,
                    "title": TITLE, "sub": SUB, "pill": PILL},
-        "stats": [("国服 从者", "CN", "servants"), ("日服 从者", "JP", "servants"),
-                  ("国服 礼装", "CN", "ce"), ("日服 礼装", "JP", "ce")],
+        "stats": [("国服已实装 从者", "CN", "servants"), ("最新 从者", "JP", "servants"),
+                  ("国服已实装 礼装", "CN", "ce"), ("最新 礼装", "JP", "ce")],
         "region_counts": region_counts,
         "sections": [
             SECTION_WIKI,

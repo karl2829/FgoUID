@@ -79,3 +79,12 @@ def test_grid_cells_keep_column_width():
     html = help_card.help_html(help_card.help_model())
     assert "width:320px" in html          # 三列
     assert "width:486px" in html or "width:485px" in html   # 两列
+
+
+def test_stats_use_single_row_servant_table():
+    """帮助卡计数不能再查已删除的 servants 视图（曾静默归零）。"""
+    c = help_card._counts_by_region()
+    assert c["CN"]["servants"] > 400
+    assert c["JP"]["servants"] >= c["CN"]["servants"]
+    assert c["CN"]["ce"] > 2000
+    assert c["JP"]["ce"] >= c["CN"]["ce"]
