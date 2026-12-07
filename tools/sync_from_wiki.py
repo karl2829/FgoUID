@@ -305,33 +305,34 @@ def build(wiki: Path, out_db: Path) -> dict:
                     db.execute("INSERT INTO aliases VALUES (?,?,?,?)", (nm, "event", eid, rg))
                     n["events"] += 1
 
-        for f in sorted((wiki / "entities" / "gacha" / region).rglob("*.md")):
-            text = f.read_text(encoding="utf-8", errors="ignore")
-            title = ""
-            for line in text.splitlines():
-                if line.startswith("# "):
-                    title = clean(line[2:]).strip()
-                    break
-            sec = parse_sections(text)
-            times = parse_table(sec.get("时间", []))
-            meta = {}
-            for line in text.splitlines():
-                if line.startswith(">"):
-                    for part in line.lstrip("> ").split("|"):
-                        if ":" in part:
-                            k, _, v = part.partition(":")
-                            meta[clean(k).strip("* ")] = clean(v).strip()
-                    break
-            up = " / ".join(clean(x).lstrip("- ").strip() for x in sec.get("UP 从者", []) if x.strip().startswith("-"))[:400]
-            gid = meta.get("ID") or f.stem
-            db.execute(
-                "INSERT OR REPLACE INTO gacha (id, region, name, gacha_type, status,"
-                " start_time, end_time, up_servants, file) VALUES (?,?,?,?,?,?,?,?,?)",
-                (gid, region, title or f.stem, meta.get("类型", ""), meta.get("状态", ""),
-                 norm_date(times.get("开始", "")), norm_date(times.get("结束", "")), up, str(f)),
-            )
-            db.execute("INSERT INTO aliases VALUES (?,?,?,?)", (title or f.stem, "gacha", gid, region))
-            n["gacha"] += 1
+        if region == "CN":
+            for f in sorted((wiki / "entities" / "gacha").glob("*.md")):
+                if f.stem == "index":
+                    continue
+                text = f.read_text(encoding="utf-8", errors="ignore")
+                title = next((clean(x[2:]).strip() for x in text.splitlines() if x.startswith("# ")), f.stem)
+                sec = parse_sections(text)
+                times = parse_table(sec.get("时间", []))
+                meta = {}
+                for line in text.splitlines():
+                    if line.startswith(">"):
+                        for part in line.lstrip("> ").split("|"):
+                            if ":" in part:
+                                k, _, v = part.partition(":")
+                                meta[clean(k).strip("* ")] = clean(v).strip()
+                released = "国服实装**: ✅" in text
+                jp = "日文数据**: ✅" in text
+                for rg, flag in (("CN", released), ("JP", jp)):
+                    if not flag:
+                        continue
+                    db.execute(
+                        "INSERT OR REPLACE INTO gacha (id, region, name, gacha_type, status,"
+                        " start_time, end_time, up_servants, file) VALUES (?,?,?,?,?,?,?,?,?)",
+                        (meta.get("ID") or f.stem, rg, title, meta.get("类型", ""),
+                         meta.get("状态", ""), norm_date(times.get("开始", "")),
+                         norm_date(times.get("结束", "")), "", str(f)))
+                    db.execute("INSERT INTO aliases VALUES (?,?,?,?)", (title, "gacha", f.stem, rg))
+                    n["gacha"] += 1
 
     db.executescript("""
     CREATE INDEX idx_aliases ON aliases(alias);
