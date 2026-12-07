@@ -81,3 +81,21 @@ def test_craft_essence_tables_are_single_row():
         assert {"name", "name_jp", "cn_released"} <= cols
     finally:
         con.close()
+
+
+def test_ce_effect_and_lore_are_parsed():
+    """礼装效果/解说要真的解析出来（曾因 markdown 前缀与标题层级匹配导致全空）。"""
+    import sqlite3
+
+    from core.db import DB_PATH
+
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+    try:
+        eff = con.execute(
+            "SELECT COUNT(*) FROM craft_essences WHERE effect != ''").fetchone()[0]
+        lore = con.execute(
+            "SELECT COUNT(*) FROM ce_details WHERE lore != ''").fetchone()[0]
+    finally:
+        con.close()
+    assert eff > 2500, f"礼装效果只有 {eff} 条"
+    assert lore > 2500, f"礼装解说只有 {lore} 条"
