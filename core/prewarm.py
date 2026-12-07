@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from datetime import datetime
 
 from . import hot_assets
@@ -22,6 +23,7 @@ FAIL_SKIP_HOURS = 12              # 失败的文件 12 小时内不再重试（�
 CHUNK = 8
 
 _PLAN_CACHE: dict[tuple, list[dict]] = {}
+logger = logging.getLogger(__name__)
 
 
 def _load() -> dict:
@@ -154,8 +156,10 @@ async def run_all(tiers: tuple[int, ...] = (0, 1, 2), time_budget: int = 40 * 60
 
     ok = fail = 0
     bytes_ok = 0
+    downgraded = False
     t0 = asyncio.get_event_loop().time()
-    sem = asyncio.Semaphore(max(1, min(workers, 4)))
+    cur_workers = max(1, min(workers, 4))
+    sem = asyncio.Semaphore(cur_workers)
 
     async def one(it: dict) -> tuple[dict, bool, bool]:
         async with sem:
@@ -170,6 +174,16 @@ async def run_all(tiers: tuple[int, ...] = (0, 1, 2), time_budget: int = 40 * 60
     for i in range(0, len(todo), CHUNK):
         if asyncio.get_event_loop().time() - t0 > time_budget:
             break
+        # CDN 限流（429/403）→ 等待退避，并把并发减半，别再硬碰
+        left = fetch.backoff_left()
+        if left > 0:
+            wait = min(left, 120)
+            logger.warning("[FGOUID] 素材 CDN 限流，暂停 %.0fs 并降低并发", wait)
+            await asyncio.sleep(wait)
+            if cur_workers > 1:
+                cur_workers = max(1, cur_workers // 2)
+                sem = asyncio.Semaphore(cur_workers)
+                downgraded = True
         chunk = todo[i:i + CHUNK]
         results = await asyncio.gather(*(one(it) for it in chunk))
         for it, good, fresh in results:
@@ -190,8 +204,12 @@ async def run_all(tiers: tuple[int, ...] = (0, 1, 2), time_budget: int = 40 * 60
             state["bps"] = int(bps_now if not old else old * 0.6 + bps_now * 0.4)
         state["bytes"] = int(state.get("bytes") or 0) + bytes_ok
         _save(state)
+        if fetch.backoff_left() > 0 and cur_workers > 1:
+            cur_workers = max(1, cur_workers // 2)
+            sem = asyncio.Semaphore(cur_workers)
+            downgraded = True
 
     st = status(tiers)
-    return {"ok": ok, "failed": fail,
+    return {"ok": ok, "failed": fail, "downgraded": downgraded,
             "elapsed": asyncio.get_event_loop().time() - t0,
             "status": st}
