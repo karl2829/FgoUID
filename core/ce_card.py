@@ -96,6 +96,10 @@ def ce_model(ce: dict, detail: dict | None, lang: str = "zh") -> dict:
         "art": art_name(ce.get("id")) if detail.get("art_url") else "",
         "art_url": detail.get("art_url") or "",
         "released": bool(ce.get("cn_released")),
+        # 固定等级礼装（纪念/羁绊）：ATK/HP 不成长，到手即满破
+        "fixed_level": bool(detail.get("lv_max")) and
+                       (detail.get("atk_base") or 0) == (detail.get("atk_max") or 0) and
+                       (detail.get("hp_base") or 0) == (detail.get("hp_max") or 0),
         "region": "CN" if ce.get("cn_released") else "JP",
     }
 
@@ -130,27 +134,23 @@ def ce_html(model: dict) -> str:
     effs = []
     if model["effects"]:
         for e in model["effects"]:
-            label = "满破效果" if e.get("priority") == 2 else "未破效果"
+            label = "满破效果" if model["fixed_level"] or e.get("priority") == 2 else "未破效果"
             effs.append(
                 f'<div class="ef"><div class="lb"><s></s><b>{label}</b></div>'
                 f'<div class="tx">{esc(e.get("detail") or "")}</div></div>'
             )
     elif model["fallback_effect"]:
+        fb_label = "满破效果" if model["fixed_level"] else "效果"
         effs.append(
-            f'<div class="ef"><div class="lb"><s></s><b>效果</b></div>'
+            f'<div class="ef"><div class="lb"><s></s><b>{fb_label}</b></div>'
             f'<div class="tx">{esc(model["fallback_effect"])}</div></div>'
         )
 
-    sub = "　·　".join(x for x in (
-        f"图鉴 No.{int(model['collection_no']):03d}" if model["collection_no"] else "",
-        "" if model["released"] else "国服未实装 · 日服数据",
-    ) if x)
     html = TEMPLATE.read_text(encoding="utf-8")
     for key, val in {
         "EYEBROW_LEFT": EYEBROW_LEFT,
         "EYEBROW_RIGHT": EYEBROW_RIGHT,
         "TITLE": esc(model["name"]),
-        "SUB": sub or "离线快照",
         "PILL": esc(model["acquisition"] or ("FGO" if model["released"] else "国服未实装")),
         "NAME": esc(model["name"]),
         "NAME_JP": esc(model["name_jp"]) if model["name_jp"] and model["name_jp"] != model["name"] else "",
