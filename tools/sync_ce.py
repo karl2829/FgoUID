@@ -110,7 +110,7 @@ def _lore_of(wiki: Path, region: str, ce_id: str) -> str:
     if not p.is_file():
         return ""
     text = p.read_text(encoding="utf-8")
-    m = re.search(r"^##+\s*解说\s*$([\s\S]*?)(?=^##+\s|\Z)", text, re.M)
+    m = re.search(r"^##\s*解说\s*$([\s\S]*?)(?=^##(?!#)\s|\Z)", text, re.M)
     if not m:
         return ""
     body = m.group(1)
