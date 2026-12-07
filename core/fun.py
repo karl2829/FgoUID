@@ -36,9 +36,10 @@ def _pool(kind: str = "wife") -> list[dict]:
     con = _conn()
     try:
         rows = con.execute(
-            """SELECT s.id, s.name, s.servant_class, s.rarity
-                 FROM servants s JOIN servant_cards c ON c.id = s.id AND c.region = s.region
-                WHERE s.region = 'CN' AND COALESCE(s.gacha, '') <> '不可获得'
+            """SELECT s.id, s.name_cn AS name, s.servant_class, s.rarity
+                 FROM servant_entities s JOIN servant_card_entities c ON c.id = s.id
+                WHERE s.cn_released = 1 AND c.current_data IS NOT NULL
+                  AND COALESCE(s.gacha, '') <> '不可获得'
                   AND COALESCE(s.gender, '不明') IN (%s)
              ORDER BY CAST(s.id AS INTEGER)""" % marks,
             want,
