@@ -355,7 +355,7 @@ def _servants() -> dict[int, dict]:
     con.row_factory = sqlite3.Row
     try:
         return {int(r["id"]): dict(r) for r in con.execute(
-            "SELECT id,name,rarity,servant_class FROM servants WHERE region='CN'")}
+            "SELECT id,name_cn AS name,rarity,servant_class FROM servant_entities WHERE cn_released=1")}
     finally:
         con.close()
 
