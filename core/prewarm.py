@@ -143,6 +143,10 @@ async def run_all(tiers: tuple[int, ...] = (0, 1, 2), time_budget: int = 40 * 60
 
     plan = get_plan(tiers)
     state = _load()
+    # 清掉旧版本/其它档位留下的键，避免状态文件越来越脏
+    all_names = {it["name"] for it in get_plan()}
+    state["done"] = {k: v for k, v in state["done"].items() if k in all_names}
+    state["failed"] = {k: v for k, v in state["failed"].items() if k in all_names}
     done = state["done"]
     failed_recent = _recent_failed(state)
     todo = [it for it in plan
@@ -153,25 +157,27 @@ async def run_all(tiers: tuple[int, ...] = (0, 1, 2), time_budget: int = 40 * 60
     t0 = asyncio.get_event_loop().time()
     sem = asyncio.Semaphore(max(1, min(workers, 4)))
 
-    async def one(it: dict) -> tuple[dict, bool]:
+    async def one(it: dict) -> tuple[dict, bool, bool]:
         async with sem:
+            cached = (fetch.cache_dir() / it["name"]).is_file()
             try:
                 blob = await asyncio.to_thread(
                     fetch.ensure_remote, it["name"], it["url"])
-                return it, bool(blob)
+                return it, bool(blob), not cached
             except Exception:
-                return it, False
+                return it, False, False
 
     for i in range(0, len(todo), CHUNK):
         if asyncio.get_event_loop().time() - t0 > time_budget:
             break
         chunk = todo[i:i + CHUNK]
         results = await asyncio.gather(*(one(it) for it in chunk))
-        for it, good in results:
+        for it, good, fresh in results:
             if good:
                 done[it["name"]] = datetime.now().isoformat(timespec="seconds")
                 ok += 1
-                bytes_ok += hot_assets.BYTES_HINT.get(it["tier"], 400 * 1024)
+                if fresh:                       # 只按「真正新下载的」算速度，缓存命中不算
+                    bytes_ok += hot_assets.BYTES_HINT.get(it["tier"], 400 * 1024)
                 state["failed"].pop(it["name"], None)
             else:
                 state["failed"][it["name"]] = datetime.now().isoformat(timespec="seconds")
