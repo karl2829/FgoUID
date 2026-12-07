@@ -18,7 +18,7 @@ def test_plan_has_faces_for_every_cn_servant():
 
     con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
     try:
-        n = con.execute("SELECT COUNT(*) FROM servants WHERE region='CN'").fetchone()[0]
+        n = con.execute("SELECT COUNT(*) FROM servant_entities WHERE cn_released=1").fetchone()[0]
     finally:
         con.close()
     faces = [it for it in hot_assets.build_plan() if it["tier"] == 0]
@@ -38,7 +38,7 @@ def test_only_high_rarity_art_is_warmed():
     con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
     try:
         low = {r[0] for r in con.execute(
-            "SELECT id FROM servants WHERE region='CN' AND rarity < 4")}
+            "SELECT id FROM servant_entities WHERE cn_released=1 AND rarity < 4")}
     finally:
         con.close()
     art = {it["owner"] for it in hot_assets.build_plan() if it["tier"] == 1}

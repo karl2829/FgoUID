@@ -35,8 +35,8 @@ fgo<功能>
 ### 3.1 从者卡 `fgo从者`
 | 数据 | 来源 | 落点 |
 |---|---|---|
-| 名称/职阶/星级/COST/属性/阵营/性别/特性/ATK/HP | wiki 从者 MD（Atlas CN/JP）| `servants` |
-| 技能/宝具/充能/升级数值/灵基形态/多套 | wiki 从者 MD（card-render 解析，Atlas CN）| `servant_cards`（zlib JSON）|
+| 名称/职阶/星级/COST/属性/阵营/性别/特性/ATK/HP | wiki 从者 MD（Atlas CN/JP）| `servant_entities` |
+| 技能/宝具/充能/升级数值/灵基形态/多套 | wiki 从者 MD（card-render 解析，Atlas CN）| `servant_card_entities`（zlib JSON）|
 | 立绘 / 宝具卡面 / 技能图标 | Atlas CDN：`CharaGraph/{id}/…`、`Servants/Commands/{id}/…`、`SkillIcons/…` | `data/FGOUID/art/`（LRU 300MB）|
 | 指令卡/星级/职阶小图标 | 本地 `card/assets/`（随包）| 无 |
 | 别名命中 | `aliases`（wiki alias_map + 内置例外）| DB |
@@ -57,7 +57,7 @@ fgo<功能>
 ### 3.4 图鉴 `fgo图鉴`
 | 数据 | 来源 |
 |---|---|
-| 五星/四星全量 + 图鉴编号 + 获取类别 | `servants` + `servant_cno`（wiki/Atlas basic_servant）|
+| 五星/四星全量 + 图鉴编号 + 获取类别 | `servant_entities` + `servant_cno`（wiki/Atlas basic_servant）|
 | 持有数量 | 用户档 `meta.coll_raw` / `meta.usv_raw`（游戏快照）|
 | 头像 | Atlas CDN `Faces/f_{id}0.png` |
 
@@ -66,7 +66,7 @@ fgo<功能>
 |---|---|
 | 御主名/等级/ID/连续登录/御主礼装 | 游戏快照（`model` 基础字段）|
 | 总抽数/福袋次数/五星数/出货率/评级 | 快照 + `gacha_names`（类型/开池时间）+ 年度快照 |
-| 五星图鉴分母 | `servants`（口径见 FEATURES 第 8 节）|
+| 五星图鉴分母 | `servant_entities`（口径见 FEATURES 第 8 节）|
 
 ### 3.6 抽卡记录（当年 / 全部 / 时间轴 / 年终总结）
 | 数据 | 来源 |
@@ -81,7 +81,7 @@ fgo<功能>
 ### 3.7 羁绊户口 / 我的羁绊 / 羁绊加成 / 羁绊礼装
 | 数据 | 来源 |
 |---|---|
-| 从者特性/阵营/属性/性别/职阶 | `servants`（wiki）+ `svt_ascension`（Atlas 按灵基）|
+| 从者特性/阵营/属性/性别/职阶 | `servant_entities`（wiki）+ `svt_ascension`（Atlas 按灵基）|
 | 礼装条件文本/服务器/达标名单 | `bond_bonus`（wiki 羁绊礼装 MD）+ `bond_bonus_svt`（Mooncell 特性页 + Atlas CN 校验）|
 | 从者↔羁绊礼装 | `bond_ce`（wiki）|
 | 我的羁绊等级 | 用户档 `meta.bonds`（游戏快照）|
@@ -118,7 +118,7 @@ fgo<功能>
 |---|---|
 | 内置别名 | wiki `data/alias_map.json` + `overrides/default_aliases_exceptions.json` → `aliases` |
 | 用户自定义别名 | `data/FGOUID/user_aliases.json`（机器人共用）|
-| 今日老婆候选 + 立绘 | `servants` / `servant_cards.art_url`（Atlas CDN 立绘）|
+| 今日老婆候选 + 立绘 | `servant_entities` / `servant_card_entities.art_url`（Atlas CDN 立绘）|
 
 ### 3.12 帮助 / 测试 / 诊断
 | 数据 | 来源 |
@@ -153,7 +153,7 @@ fgo<功能>
 
 | 表 | 来源 | 生成方 |
 |---|---|---|
-| `servants` | wiki 从者 MD（Atlas CN/JP）| `tools/sync_from_wiki.py` |
+| `servant_entities` | wiki 从者 MD（Atlas CN/JP，单行 + `cn_released`）| `tools/sync_from_wiki.py` |
 | `servant_card_entities` | **wiki `data/servant_cards.json`**（CN/JP 两投影，单行 `current_data`/`latest_data`）| `tools/sync_cards_all.py`（旧 `sync_cards*.py` 仅转调）|
 | `svt_strengthening` | **wiki `data/strengthenings.json`**（CN/JP raw 强化版本对比）| `tools/sync_strengthenings.py` |
 | `servant_cno` | **wiki `data/servant_cno.json`**（原 Atlas basic_servant）| `tools/sync_servant_cno.py` |

@@ -112,16 +112,6 @@ def build(wiki: Path, out_db: Path) -> dict:
         gender TEXT, gacha TEXT, traits TEXT, atk_base INT, atk_max INT,
         hp_base INT, hp_max INT, max_level INT, star_rate TEXT, death_rate TEXT,
         cn_released INT, file TEXT);
-    CREATE VIEW servants AS
-        SELECT id, 'CN' AS region, name_cn AS name, name_jp, aliases,
-               servant_class, rarity, cost, alignment, camp, gender, gacha, traits,
-               atk_base, atk_max, hp_base, hp_max, max_level, star_rate, death_rate, file
-          FROM servant_entities WHERE cn_released = 1
-        UNION ALL
-        SELECT id, 'JP' AS region, name_jp AS name, name_jp, aliases,
-               servant_class, rarity, cost, alignment, camp, gender, gacha, traits,
-               atk_base, atk_max, hp_base, hp_max, max_level, star_rate, death_rate, file
-          FROM servant_entities;
     CREATE TABLE craft_essences(
         id TEXT, region TEXT, name TEXT, rarity INT, cost INT, ce_type TEXT,
         effect TEXT, file TEXT, PRIMARY KEY (id, region));
