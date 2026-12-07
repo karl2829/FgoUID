@@ -841,23 +841,16 @@ def bond_bonus_servants(ce_no: str) -> list[sqlite3.Row]:
 
 
 def _unobtainable_ids() -> set[str]:
-    """所有区服都标「不可获得」的从者（所罗门/提亚马特本体/Beast 这类剧情 NPC）。
-
-    只有一个区服标不可获得的不算——比如所罗门(Pretender) 国服还没开、日服是常驻。
-    """
-    out = {}
+    """所有区服都不可获得的从者（单行存储，看 gacha 字段即可）。"""
     try:
         con = _conn()
         try:
-            for sid, gacha in con.execute("SELECT id, gacha FROM servants"):
-                sid = str(sid)
-                got = out.setdefault(sid, set())
-                got.add(str(gacha or ""))
+            rows = con.execute("SELECT id FROM servant_entities WHERE gacha = '不可获得'").fetchall()
         finally:
             con.close()
     except sqlite3.Error:
         return set()
-    return {sid for sid, vals in out.items() if vals == {"不可获得"}}
+    return {str(r[0]) for r in rows}
 
 
 def bond_bonus_by_class(classes) -> list[sqlite3.Row]:
