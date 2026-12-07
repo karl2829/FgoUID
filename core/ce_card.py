@@ -42,15 +42,8 @@ CE_TYPE_LABEL = {
 }
 
 
-def load_details(con, ce_id: str, region: str) -> dict | None:
-    row = con.execute(
-        "SELECT * FROM ce_details WHERE id = ? ORDER BY CASE region WHEN ? THEN 0 ELSE 1 END LIMIT 1",
-        (str(ce_id), region),
-    ).fetchone()
-    if row is None:
-        row = con.execute(
-            "SELECT * FROM ce_details WHERE id = ? LIMIT 1", (str(ce_id),)
-        ).fetchone()
+def load_details(con, ce_id: str) -> dict | None:
+    row = con.execute("SELECT * FROM ce_details WHERE id = ?", (str(ce_id),)).fetchone()
     if row is None:
         return None
     d = dict(row)
@@ -68,7 +61,7 @@ def load_details_for(ce) -> dict | None:
     con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     try:
-        return load_details(con, str(ce["id"]), ce["region"] or "CN")
+        return load_details(con, str(ce["id"]))
     finally:
         con.close()
 
@@ -82,7 +75,7 @@ def ce_model(ce: dict, detail: dict | None, lang: str = "zh") -> dict:
     rarity = int(ce.get("rarity") or 0)
     effects = detail.get("effects") or []
     name = (ce.get("name") or "").strip()
-    name_jp = (detail.get("name_jp") or "").strip()
+    name_jp = (ce.get("name_jp") or detail.get("name_jp") or "").strip()
     if lang == "jp" and name_jp:
         name, name_jp = name_jp, name
     return {
@@ -102,7 +95,8 @@ def ce_model(ce: dict, detail: dict | None, lang: str = "zh") -> dict:
         "fallback_effect": (ce.get("effect") or "").strip(),
         "art": art_name(ce.get("id")) if detail.get("art_url") else "",
         "art_url": detail.get("art_url") or "",
-        "region": ce.get("region") or "CN",
+        "released": bool(ce.get("cn_released")),
+        "region": "CN" if ce.get("cn_released") else "JP",
     }
 
 
@@ -121,8 +115,8 @@ def ce_html(model: dict) -> str:
         chips.append(f'<span class="chip dim">COST {esc(str(model["cost"]))}</span>')
     if model["collection_no"]:
         chips.append(f'<span class="chip dim">No.{int(model["collection_no"]):03d}</span>')
-    if model["region"] and model["region"] != "CN":
-        chips.append(f'<span class="chip dim">{esc(model["region"])}</span>')
+    if not model["released"]:
+        chips.append('<span class="chip dim">国服未实装</span>')
 
     nums = []
     for label, pair in (("ATK", model["atk"]), ("HP", model["hp"]), ("等级上限", [model["lv_max"]])):
@@ -149,7 +143,7 @@ def ce_html(model: dict) -> str:
 
     sub = "　·　".join(x for x in (
         f"图鉴 No.{int(model['collection_no']):03d}" if model["collection_no"] else "",
-        model["region"] if model["region"] and model["region"] != "CN" else "",
+        "" if model["released"] else "国服未实装 · 日服数据",
     ) if x)
     html = TEMPLATE.read_text(encoding="utf-8")
     for key, val in {
@@ -157,7 +151,7 @@ def ce_html(model: dict) -> str:
         "EYEBROW_RIGHT": EYEBROW_RIGHT,
         "TITLE": esc(model["name"]),
         "SUB": sub or "离线快照",
-        "PILL": esc(model["acquisition"] or (model["region"] or "FGO")),
+        "PILL": esc(model["acquisition"] or ("FGO" if model["released"] else "国服未实装")),
         "NAME": esc(model["name"]),
         "NAME_JP": esc(model["name_jp"]) if model["name_jp"] and model["name_jp"] != model["name"] else "",
         "CHIPS": "".join(chips),

@@ -128,8 +128,8 @@ def _counts_by_region() -> dict:
     queries = {
         ("CN", "servants"): "SELECT COUNT(*) FROM servant_entities WHERE cn_released=1",
         ("JP", "servants"): "SELECT COUNT(*) FROM servant_entities",
-        ("CN", "ce"): "SELECT COUNT(DISTINCT id) FROM craft_essences WHERE region='CN'",
-        ("JP", "ce"): "SELECT COUNT(DISTINCT id) FROM craft_essences",
+        ("CN", "ce"): "SELECT COUNT(*) FROM craft_essences WHERE cn_released=1",
+        ("JP", "ce"): "SELECT COUNT(*) FROM craft_essences",
         ("CN", "events"): "SELECT COUNT(*) FROM events WHERE region='CN'",
         ("JP", "events"): "SELECT COUNT(*) FROM events WHERE region='JP'",
         ("CN", "gacha"): "SELECT COUNT(*) FROM gacha WHERE region='CN'",

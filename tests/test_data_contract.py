@@ -61,3 +61,23 @@ def test_no_region_compat_views():
         con.close()
     assert "servants" not in views, "servants 兼容视图还在"
     assert "servant_cards" not in views, "servant_cards 兼容视图还在"
+
+
+def test_craft_essence_tables_are_single_row():
+    """礼装/礼装详情同一 ID 只存一行，不再有 CN/JP 双行副本。"""
+    import sqlite3
+
+    from core.db import DB_PATH
+
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+    try:
+        for table in ("craft_essences", "ce_details"):
+            cols = {r[1] for r in con.execute(f"PRAGMA table_info({table})")}
+            assert "region" not in cols, f"{table} 仍有 region 列"
+            n, d = con.execute(
+                f"SELECT COUNT(*), COUNT(DISTINCT id) FROM {table}").fetchone()
+            assert n == d, f"{table} 有重复 id：{n} 行 / {d} 个 id"
+        cols = {r[1] for r in con.execute("PRAGMA table_info(craft_essences)")}
+        assert {"name", "name_jp", "cn_released"} <= cols
+    finally:
+        con.close()

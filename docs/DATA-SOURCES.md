@@ -157,8 +157,8 @@ fgo<功能>
 | `servant_card_entities` | **wiki `data/servant_cards.json`**（CN/JP 两投影，单行 `current_data`/`latest_data`）| `tools/sync_cards_all.py`（旧 `sync_cards*.py` 仅转调）|
 | `svt_strengthening` | **wiki `data/strengthenings.json`**（CN/JP raw 强化版本对比）| `tools/sync_strengthenings.py` |
 | `servant_cno` | **wiki `data/servant_cno.json`**（原 Atlas basic_servant）| `tools/sync_servant_cno.py` |
-| `craft_essences` | wiki 礼装 MD | `sync_from_wiki` |
-| `ce_details` | wiki raw（Atlas nice_equip）+ Mooncell 获取途径 + MD 解说 | `tools/sync_ce.py` |
+| `craft_essences` | wiki 礼装 MD（**单行**：`name`/`name_jp`/`cn_released`/`effect`）| `sync_from_wiki` |
+| `ce_details` | wiki raw（Atlas nice_equip，**单行**：国服优先、日服补空）+ Mooncell 获取途径 + MD 解说 | `tools/sync_ce.py` |
 | `ce_names` | **wiki `data/ce_names.json`** | `tools/sync_ce_names.py` |
 | `mystic_codes` | wiki 御主礼装 MD + raw（Atlas MC）| `tools/sync_mystic.py` |
 | `events` | wiki 活动 MD（Atlas）| `sync_from_wiki` + 横幅 `sync_gacha` |
