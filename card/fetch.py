@@ -5,7 +5,7 @@
   - ``card/assets/``  随插件分发的小素材（职阶图标、星级、徽标、指令卡，约 800KB）
   - ``<数据目录>/FGOUID/art/``  运行时下载并缓存的立绘/羁绊礼装/技能图标
 
-立绘约 500KB、羁绊礼装约 600KB、技能图标约 20KB；945 个从者全量约 1GB，
+立绘约 500KB、羁绊礼装约 600KB、技能图标约 20KB；945 个从者全量约 1GB，热点集（头像+4/5★立绘+技能）约 230MB，
 所以只在渲染某张卡时才拉，并做容量上限 + LRU 淘汰。
 """
 from __future__ import annotations
@@ -31,7 +31,7 @@ ALIASES = {
     "unknown_bronze.png": "beast_gold.png",
 }
 UA = {"User-Agent": "Mozilla/5.0 (compatible; FGOUID/0.1)"}
-CACHE_LIMIT_MB = int(os.environ.get("FGOUID_ART_CACHE_MB", "300"))
+CACHE_LIMIT_MB = int(os.environ.get("FGOUID_ART_CACHE_MB", "800"))
 
 
 def cache_dir() -> Path:

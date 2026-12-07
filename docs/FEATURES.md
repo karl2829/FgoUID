@@ -49,7 +49,8 @@
 | `fgo硬币 [从者]` | 币/金币 | 从者币排行/单个 | `core/coins_card.py` |
 | `fgo别名 [名]` | — | 查/加别名 | `core/alias_card.py` + `core/aliases.py` |
 | `fgo今日老婆` | 老婆 | 确定性选人 | `core/fun.py` + `core/waifu_card.py` |
-| `fgo设置` | — | 出图/画质/语言/数据区服/推送等开关 | `core/settings.py` |
+| `fgo设置` | — | 出图/画质/语言/数据区服/推送等开关（**仅管理员**）| `core/settings.py` |
+| `fgo下载资源` | — | 按热点分档后台预热素材（**仅管理员**，见 `ASSETS-HOT.md`）| `core/prewarm.py` |
 | `fgo待强化` | 强化列表/强化待办 | 日服已开、国服未开的从者清单（头像墙卡）| `fgo_strengthen_list` |
 | `fgo强化 <名>` | 强化详情 | 某从者的强化细则（国服/日服效果、强化本）| `fgo_strengthen_detail` |
 | `fgo登录` / `fgo确认` | 登陆/绑定/授权 | 扫码登录 + 同步 | `core/login.py` |

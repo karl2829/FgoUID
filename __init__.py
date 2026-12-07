@@ -59,12 +59,13 @@ def candidate_text(rows, name: str, limit: int = 8) -> str:
 def lang_of(ev: Event) -> str:
     """当前会话的显示语言（zh / jp）。"""
     return str(all_of(scope_of(ev)).get("lang") or "zh")
+from .core.admin import admin_only, is_admin
 from .core.prewarm import (
-    DEFAULT_BATCH,
-    MAX_BATCH,
+    cached_mb as prewarm_cached_mb,
+    estimate_minutes as prewarm_estimate,
     is_done as prewarm_done,
     missing as prewarm_missing,
-    run as prewarm_run,
+    run_all as prewarm_run_all,
     status as prewarm_status,
 )
 
@@ -794,6 +795,7 @@ SETTING_ITEMS = {
 
 
 @sv.on_command("设置", block=True)
+@admin_only
 async def fgo_settings(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -833,6 +835,7 @@ async def _settings_dispatch(bot: Bot, ev: Event, arg: str):
 
 
 @sv.on_command("设置抽卡记录", block=True)
+@admin_only
 async def fgo_set_hist(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -964,33 +967,35 @@ async def fgo_collection(bot: Bot, ev: Event):
 _bg_tasks: set[asyncio.Task] = set()
 
 
-async def _prewarm_then_report(bot: Bot, limit: int) -> None:
-    async def _say(text: str) -> None:
-        for _ in range(2):
-            try:
-                await bot.send(text)
-                return
-            except Exception as e:
-                logger.debug(f"[FGOUID] 预热消息发送失败，重试：{e}")
+_PREWARM_TASK: "asyncio.Task | None" = None
 
+
+async def _prewarm_job(bot: Bot, tiers: tuple, budget: int) -> None:
+    """后台连续下载热点素材，完成后汇报一条结果。"""
     try:
-        r = await prewarm_run(limit)
-    except Exception as e:
-        logger.warning(f"[FGOUID] 素材预热中断：{e}")
+        r = await prewarm_run_all(tiers=tiers, time_budget=budget)
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"[FGOUID] 素材下载中断：{e}")
         try:
-            await bot.send(f"素材预热中断：{e}")
+            await bot.send(f"素材下载中断：{e}")
         except Exception:
             pass
         return
     st = r["status"]
-    if st.get("pending", 0) > 0:
-        await _say(f"本批完成 {r['ok']}/{r['asked']} 张 · 总进度 {st['done']}/{st['total']}"
-                   f"（还剩 {st['pending']} 张，再发 fgo下载资源 继续）")
-    msg = f"素材预热完成：本批 {r['ok']}/{r['asked']} 张"
-    if r["failed"]:
-        msg += f"（{r['failed']} 张没下来，下次会重试）"
-    msg += f"\n总进度 {st['done']}/{st['total']}"
-    await _say(msg)
+    mins = r["elapsed"] / 60
+    lines = [f"素材下载完成：成功 {r['ok']} 个文件，失败 {r['failed']} 个，用时约 {mins:.0f} 分钟。"]
+    if st["files_pending"]:
+        lines.append(f"还剩 {st['files_pending']} 个文件"
+                     f"（约 {st['bytes_remaining'] / 1024 / 1024:.0f}MB），再发 fgo下载资源 继续。")
+    else:
+        lines.append(f"热点素材已全部就绪（{st['files_total']} 个文件）。")
+    lines.append(f"缓存 {prewarm_cached_mb()}MB。")
+    for _ in range(2):
+        try:
+            await bot.send("\n".join(lines))
+            return
+        except Exception:
+            pass
 
 
 _TIP_SENT: set[str] = set()
@@ -1464,26 +1469,32 @@ async def fgo_set_rate(bot: Bot, ev: Event):
 
 @sv.on_command("下载资源", block=True)
 async def fgo_prewarm(bot: Bot, ev: Event):
+    """按热点优先级在后台连续下载素材（仅管理员），完成后汇报。"""
     if _rate_limited(bot, ev):
         return
+    if not is_admin(ev):
+        return await bot.send("仅管理员可触发素材下载（GsCore masters）。")
+    global _PREWARM_TASK
     arg = (ev.text or "").strip()
-    if arg in ("全部", "all"):
-        limit = MAX_BATCH
-    elif arg.isdigit():
-        limit = max(1, min(int(arg), MAX_BATCH))
-    else:
-        limit = DEFAULT_BATCH
-    st = prewarm_status()
-    if st["pending"] <= 0:
-        return await bot.send(f"素材已经全部预热完了（{st['total']} 张），直接查就行")
-    n = min(limit, st["pending"])
-    task = asyncio.create_task(_prewarm_then_report(bot, limit))
-    _bg_tasks.add(task)
-    task.add_done_callback(_bg_tasks.discard)
-    await bot.send(
-        f"开始后台预热 {n} 张素材（全量 {st['total']}，已完成 {st['done']}）\n"
-        "下载期间查图会更快，完事我再报一次"
-    )
+    full = arg in ("全部", "all")
+    tiers = (0, 1, 2, 3, 4) if full else (0, 1, 2)
+    budget = 180 * 60 if full else 40 * 60
+    if arg.isdigit():                      # 自定义时间预算（分钟）
+        budget = max(1, min(int(arg), 240)) * 60
+    st = prewarm_status(tiers)
+    if st["files_pending"] <= 0:
+        return await bot.send(f"热点素材已经全部下完了（{st['files_total']} 个文件）。")
+    if _PREWARM_TASK and not _PREWARM_TASK.done():
+        return await bot.send(f"后台下载进行中：{st['files_done']}/{st['files_total']}，"
+                              "完成后会汇报。")
+    est = prewarm_estimate(st["bytes_remaining"], st["bps"])
+    _PREWARM_TASK = asyncio.create_task(_prewarm_job(bot, tiers, budget))
+    _bg_tasks.add(_PREWARM_TASK)
+    _PREWARM_TASK.add_done_callback(_bg_tasks.discard)
+    mb = st["bytes_remaining"] / 1024 / 1024
+    scope = "全部素材" if full else "热点素材（头像 → 4/5★立绘 → 技能图标）"
+    await bot.send(f"开始后台下载{scope}：{st['files_pending']} 个文件 / 约 {mb:.0f}MB，"
+                   f"图片数据量大，预计约 {est} 分钟。\n下载完成后汇报结果。")
 
 
 # 启动时静默预热接下来几期的卡池横幅：首图慢主要慢在下这 150KB/张的图

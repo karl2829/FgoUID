@@ -1,38 +1,42 @@
 # -*- coding: utf-8 -*-
-"""素材预热：提前把立绘/羁绊礼装/技能图标拉到 ``data/FGOUID/art``。
+"""素材预热（按热点优先级下载）。
 
-为什么要预热：服务器到 static.atlasacademy.io 只有 ~130KB/s，一张从者卡要下
-3~5 个文件（约 1.1MB），冷查询要等 10s 以上；预热把这段等待挪到后台。
+热点清单见 ``core/hot_assets.py`` 与 ``docs/ASSETS-HOT.md``：
+头像（全部）→ 4/5★ 立绘 → 技能图标 → 羁绊礼装 → 礼装头像。
 
-分批而不是一次全下：素材缓存默认 300MB（``FGOUID_ART_CACHE_MB`` 可调），
-448 个从者全量约 500MB，一次全下会把刚下好的图又 LRU 淘汰掉。所以
-``fgo下载资源`` 一次只推一批（默认 60 张），优先级 5★ → 4★ → 其余。
-进度记在 ``data/FGOUID/prewarm.json``，重启不丢。
+下载在后台任务里连续跑（不再让用户反复发指令），进度按**文件**记在
+``data/FGOUID/prewarm.json``，每 8 个文件落一次盘，重启不丢已完成的。
 """
 from __future__ import annotations
 
 import asyncio
 import json
-import os
-import sqlite3
 from datetime import datetime
 
-from .db import DB_PATH, load_card_model
+from . import hot_assets
 from .store import file
 
 STATE = "prewarm.json"
-DEFAULT_BATCH = 30
-MAX_BATCH = 200
+DEFAULT_BPS = 130 * 1024          # 服务器到 Atlas CDN 的实测回源速度
+FAIL_SKIP_HOURS = 12              # 失败的文件 12 小时内不再重试（避免卡队头）
+CHUNK = 8
+
+_PLAN_CACHE: dict[tuple, list[dict]] = {}
 
 
 def _load() -> dict:
     p = file(STATE)
     if not p.is_file():
-        return {"done": {}, "updated": None}
+        return {"done": {}, "failed": {}, "bytes": 0, "bps": 0, "updated": None}
     try:
-        return json.loads(p.read_text(encoding="utf-8"))
+        state = json.loads(p.read_text(encoding="utf-8"))
     except Exception:
-        return {"done": {}, "updated": None}
+        return {"done": {}, "failed": {}, "bytes": 0, "bps": 0, "updated": None}
+    state.setdefault("done", {})
+    state.setdefault("failed", {})
+    state.setdefault("bytes", 0)
+    state.setdefault("bps", 0)
+    return state
 
 
 def _save(state: dict) -> None:
@@ -43,68 +47,86 @@ def _save(state: dict) -> None:
     tmp.replace(p)
 
 
-def plan() -> list[str]:
-    """预热顺序：星级高的先来，同星级按图鉴编号。"""
-    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
-    try:
-        rows = con.execute(
-            """SELECT s.id FROM servants s
-                 JOIN servant_cards c ON c.id = s.id AND c.region = s.region
-                WHERE s.region = 'CN'
-             ORDER BY s.rarity DESC, CAST(s.id AS INTEGER)"""
-        ).fetchall()
-        return [r[0] for r in rows]
-    finally:
-        con.close()
+def get_plan(tiers: tuple[int, ...] | None = None) -> list[dict]:
+    from .db import DB_PATH
+
+    key = (tiers, DB_PATH.stat().st_mtime if DB_PATH.exists() else 0)
+    if key not in _PLAN_CACHE:
+        _PLAN_CACHE.clear()
+        _PLAN_CACHE[key] = hot_assets.build_plan(tiers)
+    return _PLAN_CACHE[key]
 
 
-def status() -> dict:
+def status(tiers: tuple[int, ...] | None = None) -> dict:
+    plan = get_plan(tiers)
     state = _load()
-    ids = plan()
-    done = sum(1 for i in ids if i in state["done"])
-    return {"total": len(ids), "done": done, "pending": len(ids) - done,
-            "updated": state.get("updated")}
+    done = state["done"]
+    groups = hot_assets.groups(plan)
+    done_names = {it["name"] for it in plan if it["name"] in done}
+    remain = [it for it in plan if it["name"] not in done]
+    total_svt = len([g for g in groups if g])
+    done_svt = len([g for g, names in groups.items() if names and names <= done_names])
+    failed_recent = _recent_failed(state)
+    return {
+        "files_total": len(plan),
+        "files_done": len(done_names),
+        "files_pending": len(remain),
+        "bytes_total": hot_assets.plan_bytes(plan),
+        "bytes_remaining": hot_assets.plan_bytes(remain),
+        "failed": len(failed_recent),
+        "servants_total": total_svt,
+        "servants_done": done_svt,
+        "bps": state.get("bps") or 0,
+        "updated": state.get("updated"),
+        "tiers": hot_assets.tier_summary(plan),
+    }
 
 
-def next_batch(limit: int = DEFAULT_BATCH) -> list[str]:
-    state = _load()
-    out: list[str] = []
-    for sid in plan():
-        if sid in state["done"]:
-            continue
-        out.append(sid)
-        if len(out) >= limit:
-            break
+def _recent_failed(state: dict) -> dict:
+    out = {}
+    now = datetime.now()
+    for name, ts in (state.get("failed") or {}).items():
+        try:
+            if (now - datetime.fromisoformat(ts)).total_seconds() < FAIL_SKIP_HOURS * 3600:
+                out[name] = ts
+        except Exception:
+            out[name] = ts
     return out
 
 
-def _warm_one(servant_id: str) -> bool:
-    """同步预热一张卡的全部素材（在线程里跑）。"""
-    from ..card import build, fetch
+def estimate_minutes(bytes_remaining: int, bps: int = 0) -> int:
+    speed = bps or _load().get("bps") or DEFAULT_BPS
+    return max(1, int((bytes_remaining / max(1, speed)) / 60 + 0.999))
 
-    model = load_card_model(servant_id)
-    if not model:
-        return False
-    names = build.assets_used(build.build_html(model))
-    missing = [
-        n for n in names
-        if not (fetch.BUNDLED / n).is_file() and not (fetch.cache_dir() / n).is_file()
-    ]
-    if missing:
-        fetch.warm(missing, model)
-    return all(
-        (fetch.BUNDLED / n).is_file() or (fetch.cache_dir() / n).is_file() for n in names
-    )
+
+def cached_mb() -> int:
+    from ..card import fetch
+
+    total = 0
+    try:
+        for fp in fetch.cache_dir().glob("*"):
+            if fp.is_file():
+                total += fp.stat().st_size
+    except Exception:
+        pass
+    return int(total / 1024 / 1024)
 
 
 def is_done(servant_id: str) -> bool:
-    """这骑的素材是否已经预热过（用来判断「首图慢」是不是正常的）。"""
-    return str(servant_id) in _load()["done"]
+    """这骑的热点素材是否都已缓存（用来判断「首图慢」是否正常）。"""
+    plan = get_plan()
+    names = hot_assets.groups(plan).get(str(servant_id)) or set()
+    if not names:
+        return False
+    done = _load()["done"]
+    return names <= set(done)
 
 
 def missing(servant_id: str) -> list[str]:
-    """这张卡还缺哪些素材（没下过就算缺）。"""
+    """这张从者卡还缺哪些素材（文件不存在才算缺）。"""
     from ..card import build, fetch
+
+    from .db import load_card_model
 
     model = load_card_model(servant_id)
     if not model:
@@ -114,44 +136,56 @@ def missing(servant_id: str) -> list[str]:
             if not (fetch.BUNDLED / n).is_file() and not (fetch.cache_dir() / n).is_file()]
 
 
-WORKERS = int(os.environ.get("FGOUID_PREWARM_WORKERS") or 2)   # 保守：默认 2 路
+async def run_all(tiers: tuple[int, ...] = (0, 1, 2), time_budget: int = 40 * 60,
+                  workers: int = 3) -> dict:
+    """按热点顺序连续下载，直到时间预算用完或没有待下文件。"""
+    from ..card import fetch
 
-
-async def run(limit: int = DEFAULT_BATCH, workers: int = 0) -> dict:
-    """预热一批，返回 {asked, ok, failed, status}。
-
-    默认 2 路并发（``FGOUID_PREWARM_WORKERS`` 可调，上限 4）。
-
-    Atlas / Chaldea 的文档里**没有写限流或封禁政策**，只说「优先用 static export」。
-    我们拉的都是 ``static.atlasacademy.io`` 的图，走 CDN；但社区镜像毕竟是别人的服务，
-    所以刻意保守：2 路足够把 130KB/s 的回源带宽用满，也不至于像扫库。
-    """
-    batch = next_batch(max(1, min(limit, MAX_BATCH)))
-    if not batch:
-        return {"asked": 0, "ok": 0, "failed": 0, "status": status()}
+    plan = get_plan(tiers)
     state = _load()
-    sem = asyncio.Semaphore(max(1, min(workers or WORKERS, 4)))
+    done = state["done"]
+    failed_recent = _recent_failed(state)
+    todo = [it for it in plan
+            if it["name"] not in done and it["name"] not in failed_recent]
 
-    async def one(sid: str) -> bool:
+    ok = fail = 0
+    bytes_ok = 0
+    t0 = asyncio.get_event_loop().time()
+    sem = asyncio.Semaphore(max(1, min(workers, 4)))
+
+    async def one(it: dict) -> tuple[dict, bool]:
         async with sem:
             try:
-                return await asyncio.to_thread(_warm_one, sid)
+                blob = await asyncio.to_thread(
+                    fetch.ensure_remote, it["name"], it["url"])
+                return it, bool(blob)
             except Exception:
-                return False
+                return it, False
 
-    results = await asyncio.gather(*(one(sid) for sid in batch))
-    ok = failed = 0
-    for sid, good in zip(batch, results):
-        if good:
-            state["done"][sid] = datetime.now().isoformat(timespec="seconds")
-            ok += 1
-        else:
-            failed += 1
-    _save(state)
-    return {"asked": len(batch), "ok": ok, "failed": failed, "status": status()}
+    for i in range(0, len(todo), CHUNK):
+        if asyncio.get_event_loop().time() - t0 > time_budget:
+            break
+        chunk = todo[i:i + CHUNK]
+        results = await asyncio.gather(*(one(it) for it in chunk))
+        for it, good in results:
+            if good:
+                done[it["name"]] = datetime.now().isoformat(timespec="seconds")
+                ok += 1
+                bytes_ok += hot_assets.BYTES_HINT.get(it["tier"], 400 * 1024)
+                state["failed"].pop(it["name"], None)
+            else:
+                state["failed"][it["name"]] = datetime.now().isoformat(timespec="seconds")
+                fail += 1
+        # 速度：本批实际字节 / 耗时，做 EMA
+        elapsed = max(0.5, asyncio.get_event_loop().time() - t0)
+        if bytes_ok:
+            bps_now = bytes_ok / elapsed
+            old = state.get("bps") or 0
+            state["bps"] = int(bps_now if not old else old * 0.6 + bps_now * 0.4)
+        state["bytes"] = int(state.get("bytes") or 0) + bytes_ok
+        _save(state)
 
-
-def format_status(st: dict) -> str:
-    total, done = st["total"], st["done"]
-    pct = (done / total * 100) if total else 0
-    return f"素材预热：{done}/{total}（{pct:.0f}%）"
+    st = status(tiers)
+    return {"ok": ok, "failed": fail,
+            "elapsed": asyncio.get_event_loop().time() - t0,
+            "status": st}

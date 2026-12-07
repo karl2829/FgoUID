@@ -125,7 +125,7 @@ def _seat_html(seat: dict, x: int, y: int, ce_top: int, w: int,
         else:
             badge = f'Lv{int(ce.get("lv") or 0)}' + ("·满" if ce.get("mb") else "")
         cy = ce_top + i * (ce_h + 8)
-        src_name = (ce_src or {}).get(cid) or f"ceface_{cid}.png"
+        src_name = (ce_src or {}).get(cid) or f"ce_{cid}.png"
         out += (f'<div class="ce" style="left:0;top:{cy}px;width:{ce_w}px;height:{ce_h}px">'
                 f'<img src="../assets/{src_name}" style="width:{ce_w}px;height:{ce_h}px">'
                 f'<span>{badge}</span></div>')
@@ -278,7 +278,7 @@ def face_map(model: dict) -> dict[str, str]:
             for c in s.get("ces") or []:
                 cid = int((c or {}).get("id") or 0)
                 if cid:
-                    out[f"ceface_{cid}.png"] = CE_FACE.format(cid)
+                    out[f"ce_{cid}.png"] = CE_FACE.format(cid)
         mc = t.get("mc") or {}
         mid = int(mc.get("id") or 0)
         if mid:
@@ -301,7 +301,7 @@ async def get_png(model: dict, quality: str = "std") -> bytes | None:
             for c0 in s0.get("ces") or []:
                 cid0 = int((c0 or {}).get("id") or 0)
                 if cid0:
-                    ce_src[cid0] = f"ceface_{cid0}.png"
+                    ce_src[cid0] = f"ce_{cid0}.png"
     html = build_html(model, ce_src)
     key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]
     d = store.file("cards")

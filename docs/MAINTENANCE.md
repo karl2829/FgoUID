@@ -138,6 +138,11 @@ war/shop/gacha/basic_equip）+ **`data_artifacts`**（生成 `data/*.json`）+ *
 顺序不能反：**先在 wiki 产出 `data/*.json` 并提交 → 再改 FGOUID 的 sync 去读**。
 FGOUID 的 sync 必须校验 `schema_version`，缺产物时直接报错，不要回退网络。
 
+### 2.1.2 素材预热（热点分档）
+
+`fgo下载资源`（**仅管理员**）按 `docs/ASSETS-HOT.md` 的 T0-T2 顺序在后台连续下载，
+完成/中断都会汇报；`fgo下载资源 全部` 才带上羁绊礼装与礼装头像。
+
 ### 2.2 新从者上线后
 
 ```bash
