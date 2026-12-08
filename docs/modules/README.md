@@ -14,10 +14,10 @@
 | 登录 / 导入 | [login-import.md](login-import.md) | `core/login.py`、`core/import_json.py`、`core/snapshot.py`、`core/userprofile.py` | `test_snapshot.py`、`test_userprofile_archive.py` | — | **stable**|
 | 抽卡记录 | [gacha-history.md](gacha-history.md) | `core/timeline.py`、`core/timeline_card.py`、`core/hist_store.py` | `test_hist_store.py`、`test_timeline.py` | login-import、gacha-event | **stable**|
 | 档案数据 | [profile.md](profile.md) | `core/account_card.py`、`core/collection_card.py`、`core/bond_list.py`、`core/coins_card.py` | `test_account_model.py`、`test_bond_list.py` | login-import、wiki-data | **stable**|
-| 趣味模块 | [fun.md](fun.md) | `core/fun.py`、`core/waifu_card.py`、`core/daily.py`、`core/daily_card.py` | `test_fun_waifu.py` | login-import | draft（P1）|
-| 年终总结 | [summary.md](summary.md) | `core/summary.py`、`core/summary_card.py` | `test_summary.py` | gacha-history、profile | draft（P1）|
-| 设置相关 | [settings.md](settings.md) | `core/settings.py`、`core/settings_card.py` | `test_settings.py` | — | draft（P1）|
-| 渲染 / 素材 / 缓存 | [rendering.md](rendering.md) | `core/render.py`、`card/`、`templates/`、`core/hot_assets.py` | `test_templates.py`、`test_fonts.py`、`test_ce_card.py`、`test_servant_card.py` | — | draft（P1）|
+| 趣味模块 | [fun.md](fun.md) | `core/fun.py`、`core/waifu_card.py`、`core/daily.py`、`core/daily_card.py` | `test_fun_waifu.py` | login-import | **stable**|
+| 年终总结 | [summary.md](summary.md) | `core/summary.py`、`core/summary_card.py` | `test_summary.py` | gacha-history、profile | **stable**|
+| 设置相关 | [settings.md](settings.md) | `core/settings.py`、`core/settings_card.py` | `test_settings.py` | — | **stable**|
+| 渲染 / 素材 / 缓存 | [rendering.md](rendering.md) | `core/render.py`、`card/`、`templates/`、`core/hot_assets.py` | `test_templates.py`、`test_fonts.py`、`test_ce_card.py`、`test_servant_card.py` | — | **stable**|
 | 检索与指令路由 | [search-routing.md](search-routing.md) | `core/search.py`、`core/parsing.py`、`__init__.py` | `test_search_resolve.py`、`test_command_merge.py` | alias、wiki-data | **stable** |
 
 ## 模块边界速记

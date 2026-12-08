@@ -1,21 +1,114 @@
 ---
 module: rendering
 title: 渲染 / 素材 / 缓存
-status: draft
+status: stable
 updated: 2026-12-08
-code: [core/render.py, card/, templates/, core/hot_assets.py, core/prewarm.py]
-tests: [tests/test_templates.py, tests/test_fonts.py, tests/test_ce_card.py, tests/test_servant_card.py]
+code: [core/render.py, card/build.py, card/fetch.py, card/cardkit/, templates/, core/hot_assets.py, core/prewarm.py, core/store.py]
+tests: [tests/test_templates.py, tests/test_fonts.py, tests/test_card_np_size.py, tests/test_ce_card.py, tests/test_servant_card.py, tests/test_hot_assets.py]
 depends: []
 ---
 
 # 渲染 / 素材 / 缓存
 
-> 状态：**P1 待迁移**（骨架已建，内容未填）。
-> 迁移来源：docs/CARD-STYLE.md、docs/ASSETS-HOT.md、templates/README.md
-> 填完后把 `status` 改为 `stable`，并在「变更记录」写日期与提交。
+## 0. 30 秒摘要
 
-## 待办
+- 是什么：模型 dict → HTML/CSS → pytakumi/Skia → PNG/WebP；素材下载、字体、卡片缓存、热点预热。
+- 给谁用：所有出图指令。
+- 关键文件：`core/render.py`、`card/build.py`、`card/fetch.py`、`card/cardkit/`、`templates/`、
+  `core/hot_assets.py`、`core/prewarm.py`。
+- **不要做**：在模板里写数据；改模板后不清缓存；用 pytakumi 不支持的 CSS。
 
-- [ ] 按 [`_TEMPLATE.md`](_TEMPLATE.md) 的 10 节填需求背景、输入输出、核心规则、实现方案、验证、坑。
-- [ ] 校对 `code:` / `tests:` 元数据，删掉已退役文件。
-- [ ] 旧文档对应段落改成“已迁移 → 本页”链接。
+## 1. 需求背景与目标
+
+- 问题：服务器不能跑浏览器，卡片又要高信息密度、稳定出图。
+- 目标：进程内渲染、并发受限、失败降级文字、缓存命中快。
+- 非目标：像素级还原网页；支持所有 CSS。
+
+## 2. 前置知识
+
+- 引擎：pytakumi（HTML → Skia）。**禁写** `::before/::after`、`blur`、`backdrop-filter`、`clip-path`。
+- 字体：随包开源子集（`assets/fonts/`）+ 用户自备（`fonts_local/`，gitignore）；中文必须显式注入。
+- 画质：`hd`（PNG, dpr2）、`std`（WebP, dpr2）、`lite`（WebP, dpr1.5）。
+- 缓存：`<data>/FGOUID/cards/*.img`；key = HTML 哈希 + 画质 + 模板指纹。
+- 术语见 [`../GLOSSARY.md`](../GLOSSARY.md)。
+
+## 3. 输入
+
+| 输入 | 来源 | 说明 |
+|---|---|---|
+| 模型 dict | 各 `core/*_card.py` | 模板占位符的值 |
+| 模板 | `templates/*.html`、`card/templates/` | 只放样式 |
+| 素材 | 随包 `assets/`、`card/assets/`、CDN | 立绘/图标/横幅 |
+| 画质 | 设置 | hd/std/lite |
+
+## 4. 输出
+
+| 输出 | 位置 | 说明 |
+|---|---|---|
+| 卡片图 | `data/FGOUID/cards/` | 按卡种前缀命名（如 `set_`、`ce_`）|
+| 图片 bytes | 消息 | PNG/WebP |
+| 素材缓存 | `data/FGOUID/art/` | LRU（约 300MB）|
+
+## 5. 核心规则
+
+1. **模板只放样式**，数据由 Python 替换 `{{KEY}}`；渲染前检查未填充占位符并抛错。
+2. **缓存 key 必须包含** HTML、画质、模板指纹；改模板/样式后缓存自动失效，仍建议清 `cards/*.img`。
+3. **失败降级**：渲染不可用/超时 → 返回文字，不报错刷屏。
+4. **大图保护**：头像 >40 张、队伍 ≥6、图鉴 ≥100 项等自动 WebP，避免 base64 截断。
+5. **素材命名约定**：`art_<id>.png`、`face_<id>.png`、`bond_ce_<id>.png`、`skill_*.png`、`ce_<id>.png`。
+6. **随包素材优先**：`assets/` 命中就不下载；下载走 `card/fetch.py`，有 429/403 退避与并发限制。
+
+## 6. 实现方案
+
+| 层 | 文件 | 说明 |
+|---|---|---|
+| 渲染入口 | `core/render.py::render_png/available/profile` | dpr/格式/并发/字体 |
+| 从者卡 | `card/build.py::build_html` | 模板填充、NP 字号、特性 |
+| 素材 | `card/fetch.py::extra_images/ensure` | 按名字找 URL、下载、缓存 |
+| 工具包 | `card/cardkit/` | 渲染/字体/文本宽度 |
+| 模板 | `templates/*.html` | 每卡一份 |
+| 预热 | `core/hot_assets.py`、`core/prewarm.py` | 热点素材清单/下载 |
+| 诊断 | `core/diag.py::asset_stats` | 素材数量/体积 |
+
+### 6.1 各卡种要点
+
+| 卡种 | 模板 | 模型/代码 | 关键规则 |
+|---|---|---|---|
+| 从者卡 | `card/templates/servant_card_data.html` | `core/card.py`、`card/build.py` | 名字按宽度 42→27px；NP 三套色；羁绊礼装运行时补；多灵基属性行；指令卡 36px；玛修 3 形态 |
+| 礼装卡 | `templates/ce_card.html` | `core/ce_card.py` | 同 ID 单行；图标 64px；固定等级礼装效果标满破；日文名 `name_jp` |
+| 御主衣服 | `templates/mystic_card.html` | `core/mystic_card.py` | 衣服图 + 技能词条逐级数值 |
+| 活动/卡池 | `templates/list_card.html`、`gacha_card.html` | `core/event_card.py`、`gacha_card.py` | 档期/UP/横幅，见 gacha-event |
+| 待强化 | `templates/strengthen_card.html` | `core/strengthen_card.py` | 数据来自 `svt_strengthening`；`fgo待强化` / `fgo强化 <从者>` |
+| 图鉴/档案/总结等 | 各自模板 | 对应模块 | 见 modules 索引 |
+
+> 卡种规则改动时，同步更新本表与对应模块文档；模板改动后清 `cards/*.img`。
+
+## 7. 配置与开关
+
+| 配置 | 默认 | 影响 |
+|---|---|---|
+| 画质 | hd | dpr/格式/体积 |
+| `FGOUID_FONT_DIR` | 空 | 额外字体目录 |
+| 素材 LRU | 300MB | 缓存淘汰 |
+| 渲染并发 | 内置 | 内存峰值 |
+
+## 8. 验证
+
+- 测试：`tests/test_templates.py`（占位符/静态检查）、`tests/test_fonts.py`、`tests/test_card_np_size.py`、
+  `tests/test_servant_card.py`、`tests/test_ce_card.py`、`tests/test_hot_assets.py`
+- 手工：`fgo从者 摩根`、`fgo礼装 万华镜`、`fgo帮助`；改模板后清缓存再出图。
+
+## 9. 已知限制与坑
+
+- pytakumi 不支持部分 CSS（伪元素/模糊/clip-path），用了会静默失效或报错。
+- 改模板后不清 `data/FGOUID/cards/*.img` 可能拿到旧图；缓存 key 虽含 HTML，但素材/字体变化不在 key 里。
+- 图片尺寸写死会拉伸非方图；用 `object-fit`/等比容器（礼装图标曾踩过）。
+- base64 有大小上限：大图必须 WebP，否则 QQ 适配器截断。
+- 字体缺字会显示豆腐块；新增字形要跑 `tools/subset_fonts.py`。
+
+## 10. 变更记录
+
+| 日期 | 变更 | 提交 |
+|---|---|---|
+| 2026-12-08 | 礼装图标 64px/object-fit；从者卡名字缩字号/指令卡 36px | de51ac8 / e68d24b |
+| 2026-12-08 | 建立模块文档（P1）| 本次 |
