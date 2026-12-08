@@ -3,7 +3,7 @@ module: gacha-event
 title: 卡池与活动
 status: stable
 updated: 2026-12-09
-code: [core/gacha_card.py, core/event_card.py, core/calendar_card.py, core/db.py, core/poolname.py]
+code: [core/gacha_card.py, core/calendar_card.py, core/db.py, core/poolname.py]
 tests: [tests/test_year_pools.py, tests/test_pool_window.py]
 depends: [wiki-data]
 ---
@@ -16,7 +16,7 @@ depends: [wiki-data]
 ## 0. 30 秒摘要
 
 - 是什么：查官网公告里的活动、卡池、日历（活动 + 维护时间轴）。
-- 给谁用：`fgo活动`、`fgo卡池`、`fgo日历`。
+- 给谁用：`fgo活动`（= `fgo日历`，同一张官网公告日历）、`fgo卡池`。
 - 关键文件：`core/event_card.py`、`core/gacha_card.py`、`core/calendar_card.py`、`core/db.py`。
 - **不要做**：用 Atlas/Mooncell 的预估/日服数据；运行期写 `fgo.db`；在卡片路径实时抓官网。
 
@@ -52,13 +52,13 @@ depends: [wiki-data]
 
 | 输出 | 形式 | 说明 |
 |---|---|---|
-| 活动列表 | PNG/文字 | 官网活动（当前+未来），标题/时间/横幅 |
 | 卡池列表 | PNG/文字 | 官网卡池（当前+未来），标题/时间/横幅 |
 | 日历 | PNG/文字 | 活动 + 维护时间轴（只读 `fgo.db`）|
 
 ## 5. 核心规则
 
 1. **唯一数据源**：`official_events` / `official_gacha`；不再读 `events` / `gacha` 做展示。
+   `fgo活动` 与 `fgo日历` 走同一个 handler，输出同一张官网公告日历；旧活动列表卡已删除。
 2. **官网优先**：标题、时间、横幅以官网公告为准；官网没写日期 → 「未知」。
 3. **标题清洗**：只去排版符号（`【限时】`、`『』`、`「」`、结尾 `！` 等），**不删改文字**；
    清洗后的 `title` 入库，`raw_title` 保留原文。
@@ -72,7 +72,6 @@ depends: [wiki-data]
 
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
-| 活动 | `core/event_card.py` | 读 `official_events` → 模型/卡片 |
 | 卡池 | `core/gacha_card.py` | 读 `official_gacha` → 模型/卡片 |
 | 日历 | `core/calendar_card.py` | 读 `official_events` + 维护公告 |
 | 查询 | `core/db.py::search_official_events/search_official_gacha` | 关键词/时间过滤 |

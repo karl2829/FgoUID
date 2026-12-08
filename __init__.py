@@ -17,7 +17,6 @@ from .core import news as news_mod
 from .core import search as searcher
 from .core.card import render_cards
 from .core.ce_card import get_ce_png, load_details_for
-from .core.event_card import get_event_png, prewarm_banners as prewarm_event_banners
 from .core import chaldea
 from .core.gacha_card import prewarm_banners
 from .core.fun import format_waifu, today_waifu
@@ -77,7 +76,6 @@ from .core.db import (
     format_mystic,
     parse_servant_query,
     format_ce,
-    format_events,
     format_gacha,
     format_servant,
     official_calendar,
@@ -416,23 +414,10 @@ async def fgo_mystic(bot: Bot, ev: Event):
 
 @sv.on_command("活动", block=True)
 async def fgo_event(bot: Bot, ev: Event):
+    """fgo活动 = fgo日历：都出官网公告日历（同一结果）。"""
     if _rate_limited(bot, ev):
         return
-    kw = (ev.text or "").strip()
-    rows = search_official_events(kw, limit=10)
-    if not image_on(ev):
-        return await bot.send(format_events(rows))
-    try:
-        png = await asyncio.wait_for(get_event_png(rows, kw, quality_of(ev)), timeout=25)
-    except asyncio.TimeoutError:
-        logger.info("[FGOUID] 活动卡首次渲染超时，先发文字版")
-        return await bot.send(format_events(rows) + "\n（活动卡首次生成要下图，稍后再发一次就有图了）")
-    except Exception as e:
-        logger.warning(f"[FGOUID] 活动卡渲染失败，降级文字：{e}")
-        png = None
-    if png:
-        return await bot.send(MessageSegment.image(png))
-    await bot.send(format_events(rows))
+    return await fgo_calendar(bot, ev)
 
 
 @sv.on_command("卡池", block=True)
@@ -1494,10 +1479,6 @@ async def _startup_prewarm() -> None:
         await prewarm_banners(12)
     except Exception as e:
         logger.debug(f"[FGOUID] 卡池横幅预热跳过：{e}")
-    try:
-        await prewarm_event_banners(6)
-    except Exception as e:
-        logger.debug(f"[FGOUID] 活动横幅预热跳过：{e}")
 
 
 try:

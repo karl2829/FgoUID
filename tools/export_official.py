@@ -16,8 +16,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sqlite3
 import sys
+import time
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -60,6 +62,39 @@ def main() -> int:
 
     db = Path(args.db) if args.db else Path(news.file(news.DB))
     rows = _rows_from_db(db)
+
+    # 列表接口的正文是截断的：缺日期的公告补抓详情页，避免官网有日期而我们丢数据
+    filled = 0
+    for row in rows:
+        if row.get("start_at") and row.get("img_url"):
+            continue
+        html = news.fetch_detail(str(row.get("id") or ""))
+        if not html:
+            continue
+        plain = re.sub(r"<[^>]+>", "", re.sub(r"<br\s*/?>", "\n", html))
+        plain = plain.replace("&nbsp;", " ")
+        try:
+            sched = news.pick_main_range(news.parse_schedule(plain))
+            if sched:
+                row["start_at"] = sched["start"]
+                row["end_at"] = sched["end"]
+            elif not row.get("start_at"):
+                st, en = news.parse_span(plain, row.get("ctime") or "")
+                row["start_at"], row["end_at"] = st, en
+        except (ValueError, TypeError) as e:
+            print(f"  ⚠ 详情解析跳过 {row.get('id')}: {e}")
+        if not row.get("img_url"):
+            for u in re.findall(r'<img[^>]+src=["\']([^"\']+)["\']', html):
+                if u.startswith("//"):
+                    u = "https:" + u
+                if u.startswith("http") and "hdslb" in u:
+                    row["img_url"] = u
+                    break
+        filled += 1
+        time.sleep(0.8)
+    if filled:
+        print(f"补抓详情 {filled} 条（补日期/横幅）")
+
     data = split_records(rows)
     print(f"公告行 {len(rows)} → 活动 {len(data['events'])} / 卡池 {len(data['gacha'])}")
     if args.dry_run:
