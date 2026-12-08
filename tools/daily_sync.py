@@ -87,6 +87,8 @@ def _sanity() -> tuple[bool, str]:
         five = _count("SELECT COUNT(*) FROM servant_entities WHERE cn_released=1 AND rarity=5"
                       " AND (gacha IS NULL OR gacha NOT IN ('不可获得','enemyCollectionDetail'))")
         cards = _count("SELECT COUNT(*) FROM servant_card_entities WHERE current_data IS NOT NULL")
+        off_e = _count("SELECT COUNT(*) FROM official_events")
+        off_g = _count("SELECT COUNT(*) FROM official_gacha")
         con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
         try:
             import json as _json
@@ -102,7 +104,10 @@ def _sanity() -> tuple[bool, str]:
         return False, f"数量异常 CN={total} 五星={five} 卡片={cards}"
     if forms != 3:
         return False, f"玛修手工卡被破坏（forms={forms}，应为 3）"
-    return True, f"CN 从者 {total} / 五星 {five} / 卡片 {cards} / 玛修 forms {forms}"
+    if off_e < 1 or off_g < 1:
+        return False, f"官网公告数据为空（events={off_e} gacha={off_g}）"
+    return True, (f"CN 从者 {total} / 五星 {five} / 卡片 {cards} / 玛修 forms {forms}"
+                  f" / 官网活动 {off_e} / 卡池 {off_g}")
 
 
 def deploy() -> None:
@@ -169,10 +174,16 @@ def main() -> int:
         log(f"❌ wiki 同步失败（exit {rc}），本轮不落库")
         return 1
 
-    # 只看实体（MD）：每日同步脚本会刷新 data/*_sync_state.json 的时间戳，
+    log("①.5 官网公告清洗（活动/卡池，保留一年）…")
+    rc2, out2 = _run([PY, str(PKG / "tools" / "export_official.py")], PKG, timeout=1800)
+    log(_tail(out2, 6))
+    if rc2 != 0:
+        log("⚠ 官网公告清洗失败，沿用上一版 official_announcements.json")
+
+    # 只看实体（MD）与官网公告数据：每日同步脚本会刷新 data/*_sync_state.json 的时间戳，
     # 那不是新数据，不能因此触发整库重建
     wiki_changed = bool(subprocess.run(
-        ["git", "status", "--porcelain", "entities"],
+        ["git", "status", "--porcelain", "entities", "data/official_announcements.json"],
         cwd=str(WIKI), capture_output=True, text=True).stdout.strip())
     if a.dry_run:
         log(f"(dry-run) wiki 是否有变更：{wiki_changed}")
