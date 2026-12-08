@@ -199,8 +199,14 @@ def build(wiki: Path, out_db: Path) -> dict:
              num.get("出星率", ""), num.get("被即死率", ""),
              1 if released else 0, str(f)),
         )
+        cno_m = re.search(r"图鉴编号\*\*:\s*(\d+)", text)
+        cno = int(cno_m.group(1)) if cno_m else None
         for alias in set([cn_name, jp_name] + al):
             if not alias:
+                continue
+            # 纯数字且等于自己的图鉴编号 = NO.id，不算别名：
+            # 否则自由查询 fgo34 会把图鉴编号当别名命中（编号只允许 fgo从者/fgo礼装 查）
+            if alias.isdigit() and cno is not None and int(alias) == cno:
                 continue
             if released:
                 db.execute("INSERT INTO aliases VALUES (?,?,?,?)", (alias, "servant", sid, "CN"))

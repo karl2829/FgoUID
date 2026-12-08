@@ -28,8 +28,19 @@ _SEARCHERS = (
 )
 
 
-def resolve(query: str, scope: str) -> list[tuple[str, list]]:
-    """返回 [(类型, 命中行列表)]；空列表表示没命中。"""
+def _search(etype: str, q: str, allow_cno: bool) -> list:
+    if etype == "servant":
+        return find_servants(q, allow_cno=allow_cno)
+    if etype == "ce":
+        return find_ces(q, allow_cno=allow_cno)
+    return find_mystic_codes(q)
+
+
+def resolve(query: str, scope: str, allow_cno: bool = True) -> list[tuple[str, list]]:
+    """返回 [(类型, 命中行列表)]；空列表表示没命中。
+
+    ``allow_cno=False`` 给自由查询 ``fgo<词>`` 用：数字只当名称/别名，不查图鉴编号。
+    """
     q = (query or "").strip()
     if not q:
         return []
@@ -45,16 +56,15 @@ def resolve(query: str, scope: str) -> list[tuple[str, list]]:
     hit_types = alias_types(q)
     if len(hit_types) == 1:
         etype = next(iter(hit_types))
-        searcher = dict(_SEARCHERS).get(etype)
-        if searcher:
-            rows = searcher(q)
+        if etype in dict(_SEARCHERS):
+            rows = _search(etype, q, allow_cno)
             if rows:
                 return [(etype, rows)]
 
     out: list[tuple[str, list]] = []
-    for etype, searcher in _SEARCHERS:
+    for etype, _searcher in _SEARCHERS:
         try:
-            rows = searcher(q)
+            rows = _search(etype, q, allow_cno)
         except Exception:
             rows = []
         if rows:
