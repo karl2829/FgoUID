@@ -27,13 +27,13 @@
 
 ## 已计划回填（P2）
 
-| 编号 | 主题 | 结论一句话 |
+| 编号 | 主题 | 文件 |
 |---|---|---|
-| 0001 | 去区服 / canonical 单文件 | wiki 只存一份，中文/日文是字段，进度单独标 |
-| 0002 | 数据进度代替区服 | 设置只有「国服 / 最新」|
-| 0003 | 灵基 = 战斗形象 | 只有 1/2/3，再临 4 次不产生灵基 4 |
-| 0004 | 编号查询规则 | 只有 fgo从者/fgo礼装 查编号，自由查询/别名不查 |
-| 0005 | 玛修手工卡 | 800100 不自动解析，手工模型落 `data/manual_servant_cards.json` |
-| 0006 | 渲染缓存 | key = HTML 哈希 + 画质 + 模板指纹；改模板要清缓存 |
+| 0001 | 去区服 / canonical 单文件 | [0001-canonical-single-file.md](0001-canonical-single-file.md) |
+| 0002 | 数据进度代替区服 | [0002-data-progress-not-region.md](0002-data-progress-not-region.md) |
+| 0003 | 灵基 = 战斗形象 | [0003-ascension-is-battle-sprite.md](0003-ascension-is-battle-sprite.md) |
+| 0004 | 编号查询规则 | [0004-cno-query-rules.md](0004-cno-query-rules.md) |
+| 0005 | 玛修手工卡 | [0005-mash-manual-card.md](0005-mash-manual-card.md) |
+| 0006 | 渲染缓存 | [0006-render-cache.md](0006-render-cache.md) |
 
-> 回填时新建对应 `NNNN-*.md`，本表只保留索引。
+> 新决策继续按 `NNNN-短横线标题.md` 增加，并更新本表。

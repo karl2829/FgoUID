@@ -142,7 +142,8 @@ fgo-wiki 只存一份 canonical：中文/日文是语言字段，国服是否实
 - 模板：[`modules/_TEMPLATE.md`](modules/_TEMPLATE.md)；单页 ≤ 200 行，超了拆 `<模块>-impl.md`。
 - 状态：`draft`（在写）/ `stable`（与代码一致）/ `deprecated`（保留索引）。
 - 重要决策写 ADR（一决策一文件），不要只在聊天里定。
-- 文档测试（P2）：检查索引完整、必需章节、链接存在、`code:` 路径存在。
+- 文档测试：`tests/test_docs.py` 检查索引完整、必需章节、内链、`code:`/`tests:` 路径、ADR 格式。
+- 新鲜度巡检：`python3 tools/check_docs.py`（代码提交日期晚于 `updated` 时警告；`--strict` 可卡 CI）。
 
 ## 10. 已知限制与待办
 
