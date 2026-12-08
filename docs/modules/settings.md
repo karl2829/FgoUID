@@ -3,8 +3,8 @@ module: settings
 title: 设置相关
 status: stable
 updated: 2026-12-08
-code: [core/settings.py, core/settings_card.py, core/blacklist.py, core/feedback.py, core/diag.py, core/help_card.py]
-tests: [tests/test_settings.py, tests/test_admin.py, tests/test_feedback.py, tests/test_diag.py, tests/test_help_card.py]
+code: [core/settings.py, core/settings_card.py, core/news.py]
+tests: [tests/test_settings.py, tests/test_news.py]
 depends: []
 ---
 
@@ -12,11 +12,10 @@ depends: []
 
 ## 0. 30 秒摘要
 
-- 是什么：用户/群偏好开关、黑名单、反馈、帮助与诊断。
-- 给谁用：`fgo设置`、`fgo设置抽卡记录`、`fgo拉黑/解黑/黑名单`、`fgo问题`、`fgo帮助`、`fgo诊断`。
-- 关键文件：`core/settings.py`（偏好）、`core/settings_card.py`、`core/blacklist.py`、
-  `core/feedback.py`、`core/diag.py`、`core/help_card.py`。
-- **不要做**：用 GsCore 插件配置存“用户当场改”的开关；把设置写进 `fgo.db`。
+- 是什么：用户/群偏好开关（出图/语言/画质/技能/进度/限频/公告订阅/抽卡记录）+ 公告测试。
+- 给谁用：`fgo设置`、`fgo设置抽卡记录`、`fgo公告测试/推送测试`。
+- 关键文件：`core/settings.py`（偏好）、`core/settings_card.py`、`core/news.py`（公告测试）。
+- **不要做**：用 GsCore 插件配置存“用户当场改”的开关；把设置写进 `fgo.db`；把帮助/诊断/反馈/黑名单塞回来（见 ops 模块）。
 
 ## 1. 需求背景与目标
 
@@ -28,7 +27,7 @@ depends: []
 
 - 作用域：群聊按群（`g:<群号>`），私聊按人（`u:<QQ号>`）；`scope_of(ev)` 决定。
 - 存储：`<data>/FGOUID/settings.json`；没设置过的键用默认值，不写盘。
-- 黑名单写 GsCore 的 SV 配置 `black_list`，由框架在分发阶段拦截。
+- 帮助/诊断/反馈/黑名单已拆到 [ops](ops.md) 模块。
 - 术语见 [`../GLOSSARY.md`](../GLOSSARY.md)。
 
 ## 3. 输入
@@ -38,9 +37,7 @@ depends: []
 | `fgo设置` | — | 出设置卡 |
 | `fgo设置 <项> <值>` | 出图/语言/画质/技能/数据进度/限频/公告/抽卡记录 | 当场生效 |
 | `fgo设置抽卡记录` | 开/关 | 逐抽记录累积策略 |
-| `fgo拉黑/解黑/黑名单` | QQ | 仅管理员 |
-| `fgo问题 <描述>` | — | 追加到 `feedback.jsonl` |
-| `fgo帮助` / `fgo诊断` | — | 说明卡 / 自检 |
+| `fgo公告测试` / `fgo推送测试` | — | 手动发最近一条维护公告 |
 | `fgo公告测试` / `fgo推送测试` | — | 手动发最近一条维护公告，检查推送/渲染链路 |
 
 ## 4. 输出
@@ -49,9 +46,7 @@ depends: []
 |---|---|---|
 | 设置卡 | PNG/文字 | 当前值 + 指令表 |
 | 设置结果 | 文字 | 改完提示当前值 |
-| 黑名单结果 | 文字 | 管理员操作 |
-| 反馈 | 文件 | `data/FGOUID/feedback.jsonl`（append-only）|
-| 诊断 | 文字 | 数据/素材/渲染/账号自检 |
+| 公告测试 | 文字/卡片 | 最近一条维护公告 |
 | 公告测试 | 文字/卡片 | 最近一条维护公告 |
 
 ## 5. 核心规则
@@ -74,9 +69,7 @@ depends: []
 1. 群聊设置对群内所有人生效；私聊设置只影响本人。
 2. 改设置当场生效，不需要重启；未设置的键读默认值。
 3. `fgo设置` 的卡片与文字共用 `format_settings()`，出图失败降级文字。
-4. 黑名单直接改 GsCore `black_list`，插件内不另存一份。
-5. 反馈只追加不修改；`fgo问题列表` 倒序展示最近 N 条。
-6. 诊断只读、不联网；缺数据不抛异常。
+4. 公告测试只发最近一条维护公告，用于检查推送/渲染链路。
 
 ## 6. 实现方案
 
@@ -85,9 +78,7 @@ depends: []
 | 偏好 | `core/settings.py::get/put/all_of/scope_of` | 读写 settings.json；默认值 |
 | 设置卡 | `core/settings_card.py` | 模型 + `settings_card.html` |
 | 指令 | `__init__.py::fgo_settings/fgo_set_*` | 参数解析/校验 |
-| 黑名单 | `core/blacklist.py` | GsCore SV 配置 |
-| 反馈 | `core/feedback.py` | JSONL 追加/列表 |
-| 帮助/诊断 | `core/help_card.py`、`core/diag.py` | 说明卡/自检 |
+| 公告测试 | `__init__.py::fgo_notice_test` + `core/news.py` | 拉最近公告并推送 |
 | 公告测试 | `__init__.py::fgo_notice_test` + `core/news.py` | 拉最近公告并推送 |
 
 ## 7. 配置与开关
@@ -100,15 +91,14 @@ depends: []
 
 ## 8. 验证
 
-- 测试：`tests/test_settings.py`、`tests/test_admin.py`、`tests/test_feedback.py`、`tests/test_diag.py`、`tests/test_help_card.py`
-- 手工：`fgo设置` → 改画质/数据进度 → 再发设置卡确认；`fgo诊断` 四段有数；`fgo公告测试` 能发一条公告。
+- 测试：`tests/test_settings.py`、`tests/test_news.py`
+- 手工：`fgo设置` → 改画质/数据进度 → 再发设置卡确认；`fgo公告测试` 能发一条公告。
 
 ## 9. 已知限制与坑
 
 - GsCore 插件配置与 `settings.json` 是两套：前者全局、需重启；后者当场生效。
 - `fgo设置` 的项名有别名（数据进度/进度、出图/图片…），新增项要同时改 `SETTING_ITEMS`、`LABELS`、`CHOICES`、设置卡。
-- 黑名单是框架级拦截，被拉黑用户不会收到“你被拉黑”提示。
-- 诊断不联网：素材缺失只报数量，不自动下载。
+- 帮助/诊断/反馈/黑名单不在本模块（见 [ops](ops.md)），避免设置文档变成杂物间。
 
 ## 10. 变更记录
 
