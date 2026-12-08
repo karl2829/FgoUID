@@ -5,27 +5,39 @@
   --gold-hi:#F5E3AE; --gold:#E3C36B; --gold-mid:#C9A227; --num:#FFE9AE;
   --metal-ring:linear-gradient(128deg,#6E5620 0%,#C9A227 9%,#F8EDCB 19%,#E8C877 31%,
                #A8862F 47%,#C9A227 63%,#F5E3AE 79%,#8A6E1A 93%,#C9A227 100%);
-  --pad-x:34px;
+  --pad-x:48px;
 }
 *{margin:0;padding:0;box-sizing:border-box}
-body{padding:28px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-serif;
+body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-serif;
   -webkit-font-smoothing:antialiased;color:#FFFFFF}
-.card{width:840px;padding:1.5px;border-radius:20px;background:var(--metal-ring);
-  box-shadow:0 0 0 1px rgba(227,195,107,.16), 0 26px 70px rgba(0,0,0,.66)}
-.inner{position:relative;border-radius:18.5px;overflow:hidden;
+.card{width:1080px;padding:1.5px;border-radius:22px;background:var(--metal-ring);
+  box-shadow:0 0 0 1px rgba(227,195,107,.22), 0 0 18px rgba(227,195,107,.30),
+             0 0 56px rgba(227,195,107,.16), 0 26px 70px rgba(0,0,0,.66)}
+.inner{position:relative;border-radius:20.5px;overflow:hidden;
   background:linear-gradient(180deg,var(--bg-top) 0%,var(--bg-base) 46%,var(--bg-bottom) 100%);
-  box-shadow:inset 0 0 0 1px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.08);
-  padding-bottom:16px}
-.top-gloss{position:absolute;left:0;right:0;top:0;height:1.5px;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.08),
+             inset 0 -1px 0 rgba(0,0,0,.55);
+  padding-bottom:24px}
+.top-gloss{position:absolute;left:0;right:0;top:0;height:1.5px;pointer-events:none;z-index:6;
+  border-radius:20px 20px 0 0;
   background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55) 20%,rgba(255,255,255,.14) 48%,rgba(255,255,255,0) 74%)}
+.sheen{position:absolute;left:-10%;right:-10%;top:-14%;height:40%;pointer-events:none;
+  background:radial-gradient(112% 70% at 26% -8%,rgba(201,162,39,.15),rgba(201,162,39,0) 62%)}
+.corner{position:absolute;width:34px;height:34px;z-index:6;pointer-events:none;opacity:.85}
+.corner.tl{left:14px;top:14px;border-left:1.5px solid var(--gold);border-top:1.5px solid var(--gold);border-radius:4px 0 0 0}
+.corner.tr{right:14px;top:14px;border-right:1.5px solid var(--gold);border-top:1.5px solid var(--gold);border-radius:0 4px 0 0}
+.corner.bl{left:14px;bottom:14px;border-left:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);border-radius:0 0 0 4px}
+.corner.br{right:14px;bottom:14px;border-right:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);border-radius:0 0 4px 0}
 
-.head{display:flex;align-items:flex-end;justify-content:space-between;padding:20px var(--pad-x) 2px}
-.head .eyebrow{font-size:12px;letter-spacing:.22em;color:var(--gold);margin-bottom:9px}
-.head .eyebrow b{color:var(--gold-hi);font-weight:400;letter-spacing:.14em}
-.head .t{font-size:27px;color:var(--gold-hi);letter-spacing:.10em}
-.head .s{font-size:12px;color:#8E9CB0;margin-top:6px;letter-spacing:.06em}
+.head{position:relative;z-index:1;display:flex;align-items:flex-start;justify-content:space-between;
+  padding:38px var(--pad-x) 0}
+.head .eyebrow{font-size:15px;letter-spacing:.20em;color:#6C7A90;margin-bottom:0}
+.head .eyebrow b{color:var(--gold-mid);font-weight:400;letter-spacing:.20em}
+.head .t{font-size:52px;line-height:1.18;color:var(--text-1);letter-spacing:.10em;margin-top:16px;
+  text-shadow:0 2px 10px rgba(0,0,0,.55)}
+.head .s{font-size:17px;color:#8B98AE;margin-top:8px;letter-spacing:.03em}
 
-.cur{display:flex;gap:8px;margin:14px var(--pad-x) 0}
+.cur{display:flex;gap:8px;margin:20px var(--pad-x) 0}
 .cur .b{flex:1 1 0;padding:9px 12px;border-radius:10px;text-align:center;
   background:linear-gradient(180deg,#1B2A45,#16223A);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
 .cur .k{font-size:11px;color:#A9B8CC;letter-spacing:.10em}
@@ -39,14 +51,18 @@ body{padding:28px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .cmds{margin:10px var(--pad-x) 0;display:flex;flex-direction:column;gap:6px}
 .cmd{display:flex;align-items:baseline;gap:14px;padding:7px 12px;border-radius:9px;
   background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
-.cmd .k{flex:0 0 250px;font-size:13.5px;color:var(--gold-hi)}
-.cmd .d{flex:1 1 auto;font-size:12px;color:#9FB0C6}
+.cmd .k{flex:0 0 300px;font-size:14.5px;color:var(--gold-hi)}
+.cmd .d{flex:1 1 auto;font-size:13.5px;color:#9FB0C6}
 
-.foot{display:flex;justify-content:center;margin-top:14px}
-.foot div{font-size:10.5px;color:#4E5A6E}
+.foot{display:flex;justify-content:center;margin-top:18px;padding-top:12px;
+  border-top:1px solid rgba(201,162,39,.24)}
+.foot div{font-size:13.5px;color:#6C7A90;letter-spacing:.02em;text-align:center}
 </style></head><body>
 <div class="card"><div class="inner">
 <div class="top-gloss"></div>
+<div class="corner tl"></div><div class="corner tr"></div>
+<div class="corner bl"></div><div class="corner br"></div>
+<div class="sheen"></div>
 
 <div class="head">
   <div>
@@ -61,5 +77,5 @@ body{padding:28px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 <div class="split"><div class="bar"></div><div class="l">指 令</div><div class="ln"></div></div>
 <div class="cmds">{{CMDS}}</div>
 
-<footer class="foot"><div>FGOUID · 设置项按群/私聊各自生效</div></footer>
+<footer class="foot"><div>数据来源　FGOUID 设置　｜　版权所有　TYPE-MOON / FGO PROJECT</div></footer>
 </div></div></body></html>
