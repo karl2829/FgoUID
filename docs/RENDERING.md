@@ -61,6 +61,25 @@ depends: []
 5. **素材命名约定**：`art_<id>.png`、`face_<id>.png`、`bond_ce_<id>.png`、`skill_*.png`、`ce_<id>.png`。
 6. **随包素材优先**：`assets/` 命中就不下载；下载走 `card/fetch.py`，有 429/403 退避与并发限制。
 
+## 5.1 卡片基础模板（页眉 / 页脚 / 外框）
+
+所有卡片共用 `templates/base_card.html` 的外框与页眉页脚，**不要每个卡自己发明一套**。
+新建卡片时复制 base 的骨架，再替换中间内容。
+
+| 部位 | 规则 |
+|---|---|
+| 外框 | `.card` 金属环 `padding:1.5px` + `border-radius:22px`；`.inner` 20.5px、暗蓝渐变、顶部高光 |
+| 装饰 | 必须有 `.top-gloss`、`.sheen`、四角 `.corner tl/tr/bl/br` |
+| 页眉 | `.hd` 左右布局，左：eyebrow（15px，`.20em`，`F G O U I D ／ 模块`）+ h1（52px）+ sub（17px）；右：pill 或统计 |
+| 页脚 | **居中**：`display:flex; justify-content:center;`，字号 13.5px、色 `#6C7A90`，一行写「数据来源…｜版权所有…」 |
+| 间距 | `--pad-x:48px`；间距用 8 的倍数（`--sp-1..4`），不要随手 14/26/30 |
+| 宽度 | 卡片 1080px，`body` padding 40px |
+
+**页脚禁止**：只有一个左侧块却用 `justify-content:space-between`（会靠左）；
+有多块时也先居中容器，再在内部排布。
+
+改模板后必须清 `data/FGOUID/cards/*.img`。
+
 ## 6. 实现方案
 
 | 层 | 文件 | 说明 |
