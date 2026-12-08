@@ -3,7 +3,7 @@ type: cross-cutting
 module: search-routing
 title: 检索与指令路由
 status: stable
-updated: 2026-12-08
+updated: 2026-12-09
 code: [__init__.py, core/search.py, core/parsing.py, core/db.py]
 tests: [tests/test_search_resolve.py, tests/test_command_merge.py, tests/test_query_rules.py]
 depends: [alias, wiki-data]
@@ -140,3 +140,4 @@ depends: [alias, wiki-data]
 |---|---|---|
 | 2026-12-08 | 编号只允许显式指令；别名查询不查编号 | 95eab31 / 4d7e279 |
 | 2026-12-08 | 建立模块文档（P1）| 本次 |
+| 2026-12-09 | 随活动/卡池官网公告重构核对（规则未变）| 本次 |
