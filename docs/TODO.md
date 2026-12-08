@@ -11,9 +11,9 @@ AGENTS 已加“文档驱动开发”入口与“文档同步”硬规则。
 
 - [x] wiki 数据与同步：`modules/wiki-data.md`
 - [x] 别名系统：`modules/alias.md`
-- [ ] 礼装羁绊加成：`modules/bond-bonus.md`（源：FEATURES 羁绊加成礼装段）
-- [ ] 卡池与活动：`modules/gacha-event.md`
-- [ ] Chaldea 阵容：`modules/chaldea.md`
+- [x] 礼装羁绊加成：`modules/bond-bonus.md`
+- [x] 卡池与活动：`modules/gacha-event.md`
+- [x] Chaldea 阵容：`modules/chaldea.md`
 - [x] 登录 / 导入：`modules/login-import.md`
 - [x] 抽卡记录：`modules/gacha-history.md`
 - [x] 档案数据：`modules/profile.md`
