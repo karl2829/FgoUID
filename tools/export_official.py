@@ -52,7 +52,7 @@ def main() -> int:
     args = ap.parse_args()
 
     from core import news
-    from core.official import split_records
+    from core.official import split_records, within_year
 
     if not args.from_db:
         print(f"抓取官网公告 pages={args.pages} details={args.details} …")
@@ -70,12 +70,27 @@ def main() -> int:
         return 0
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
+    # 与已有文件合并：官网列表接口只给最近公告，靠每天累积才能保留一年
+    old = {}
+    if OUT.exists():
+        try:
+            old = json.loads(OUT.read_text(encoding="utf-8"))
+        except Exception:
+            old = {}
+    merged = {"events": {}, "gacha": {}}
+    for key in ("events", "gacha"):
+        for r in (old.get(key) or []) + data[key]:
+            if r.get("id"):
+                merged[key][str(r["id"])] = r
+    for key in merged:
+        merged[key] = [r for r in merged[key].values() if within_year(r)]
+        merged[key].sort(key=lambda r: (r.get("start_at") or "9999-12-31", r.get("id") or ""))
     payload = {
         "schema_version": 1,
         "built_at": date.today().isoformat(),
         "source": "official",
-        "events": data["events"],
-        "gacha": data["gacha"],
+        "events": merged["events"],
+        "gacha": merged["gacha"],
     }
     OUT.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"→ {OUT}")

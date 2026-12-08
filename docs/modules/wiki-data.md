@@ -143,7 +143,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 ### 6.5 每日自动同步 `tools/daily_sync.py`（cron 20:00）
 
 1. wiki `scripts/sync_all.py`（增量拉取 → 生成 canonical/契约）
-2. FGOUID `tools/export_official.py`（官网公告 → wiki `data/official_announcements.json`，保留一年）
+2. FGOUID `tools/export_official.py`（官网公告 → wiki `data/official_announcements.json`；与旧文件合并、按 365 天裁剪）
 3. FGOUID `tools/sync_all.py`（含 `sync_official.py` → `fgo.db`）
 4. 校验（从者/五星/卡片/玛修/官网活动与卡池非空）→ 提交两仓 → push origin+server → 服务器 reset（**不重启容器**）
 - cron 无代理变量：脚本内补 `HTTP(S)_PROXY=127.0.0.1:7890`。
