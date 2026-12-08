@@ -61,16 +61,27 @@ KIND_RULES = (
 )
 
 
-def _conn() -> sqlite3.Connection:
+def _migrate_legacy() -> None:
+    """news.db → fgouid.db（插件启动时执行一次，保证旧库一定被改名）。"""
     p = file(DB)
-    if not p.exists():
-        old = file(_LEGACY_DB)
-        if old.exists():
-            try:
-                old.replace(p)          # 同一分区直接改名
-            except OSError:
-                import shutil
-                shutil.copy2(old, p)
+    if p.exists():
+        return
+    old = file(_LEGACY_DB)
+    if not old.exists():
+        return
+    try:
+        old.replace(p)                  # 同一分区直接改名
+    except OSError:
+        import shutil
+        shutil.copy2(old, p)
+
+
+_migrate_legacy()
+
+
+def _conn() -> sqlite3.Connection:
+    _migrate_legacy()
+    p = file(DB)
     con = sqlite3.connect(p)
     con.row_factory = sqlite3.Row
     con.executescript(SCHEMA)
