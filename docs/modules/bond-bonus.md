@@ -1,21 +1,112 @@
 ---
 module: bond-bonus
 title: 礼装羁绊加成
-status: draft
+status: stable
 updated: 2026-12-08
-code: [core/bond_rank.py, core/bond_rank_card.py, tools/sync_bond_bonus.py, tools/sync_bond_bonus_svt.py, tools/verify_bond_bonus.py]
-tests: [tests/test_bond_cond.py]
+code: [core/bond_rank.py, core/bond_rank_card.py, core/bond_card.py, core/db.py, tools/sync_bond_bonus.py, tools/sync_bond_bonus_svt.py, tools/verify_bond_bonus.py]
+tests: [tests/test_bond_cond.py, tests/test_bond_card.py, tests/test_bond_card_pages.py]
 depends: [wiki-data]
 ---
 
 # 礼装羁绊加成
 
-> 状态：**P1 待迁移**（骨架已建，内容未填）。
-> 迁移来源：docs/FEATURES.md 羁绊加成礼装段、docs/DATA-SOURCES.md
-> 填完后把 `status` 改为 `stable`，并在「变更记录」写日期与提交。
+## 0. 30 秒摘要
 
-## 待办
+- 是什么：**羁绊加成礼装**的条件判定、达标名单、组合（户口）与卡片。
+- 给谁用：`fgo羁绊加成 <礼装>`、`fgo羁绊户口`、`fgo羁绊礼装`。
+- 关键文件：`core/bond_rank.py`（构建/缓存）、`core/bond_rank_card.py`、`core/bond_card.py`、
+  `core/db.py::cond_matches/svt_trait_set`、`tools/sync_bond_bonus*.py`。
+- **不要做**：把「我的羁绊等级」放进来（那是 profile 模块）；只看条件不看名单（或反过来）。
 
-- [ ] 按 [`_TEMPLATE.md`](_TEMPLATE.md) 的 10 节填需求背景、输入输出、核心规则、实现方案、验证、坑。
-- [ ] 校对 `code:` / `tests:` 元数据，删掉已退役文件。
-- [ ] 旧文档对应段落改成“已迁移 → 本页”链接。
+## 1. 需求背景与目标
+
+- 问题：羁绊加成礼装的条件是文本（〔秩序〕且〔女性〕、特指从者、灵衣追加特性），玩家很难手算谁能吃。
+- 目标：
+  1. 一张礼装 → 列出所有达标从者（按职阶分组）。
+  2. 一个从者 → 能吃多少张加成礼装（户口数）与具体组合。
+  3. 多灵基从者按灵基分别判定，不抹平差异。
+- 非目标：计算羁绊点数收益；替玩家配队。
+
+## 2. 前置知识
+
+- 条件文本 `cond`：如 `〔秩序〕且〔女性〕`、`特指从者「摩根」`、`〔七骑士职阶〕`。
+- 从者特性集合 = `traits` + 阵营 + 属性 + 性别 + 职阶中文（`svt_trait_set`）。
+- 多灵基：`svt_ascension` 每档的 `traits`/`alignment`。
+- 数据表：`bond_bonus`（礼装条件）、`bond_bonus_svt`（权威达标名单）、`bond_ce`（从者↔羁绊礼装）。
+- 术语见 [`../GLOSSARY.md`](../GLOSSARY.md)。
+
+## 3. 输入
+
+| 输入 | 来源 | 说明 |
+|---|---|---|
+| 礼装条件 | `bond_bonus.cond` | 文本条件 + 星级/服务器 |
+| 达标名单 | `bond_bonus_svt` | wiki 名单（含灵衣追加特性）|
+| 从者特性 | `servant_entities.traits` + `svt_ascension` | 按灵基 |
+| 指令 | 用户 | `fgo羁绊加成 迦勒底之人`、`fgo羁绊户口 摩根` |
+
+## 4. 输出
+
+| 输出 | 形式 | 说明 |
+|---|---|---|
+| 加成礼装卡 | PNG/文字 | 条件 + 达标从者（职阶分组，分页）|
+| 户口卡 | PNG/文字 | 每个从者的加成礼装数/组合（灵基1、灵基2·3…）|
+| 羁绊礼装对照 | 文字 | 从者 ↔ 羁绊礼装 |
+
+## 5. 核心规则
+
+1. **条件匹配** `cond_matches`：支持〔七骑士职阶〕集合词、`特指从者「X」`、特性词、`或/且`。
+2. **名单兜底**：`bond_bonus_svt` 只在所有灵基都判不出来时追加，避免抹平灵基差异。
+3. **多灵基**：每档灵基各算一遍；`count` = 并集，`combos` = 不同组合（如灵基1 一套、灵基2·3 另一套）。
+4. **日服前瞻**：只统计 JP 独有从者（`cn_released=0`），卡片标「日」角标；国服从者按国服名单。
+5. **服务器/译名**：`verify_bond_bonus.py` 按 `data/ce_regions.json` 校正 `bond_bonus.server/name`（name_cn 优先）。
+6. **分页**：按职阶边界断开，每页最多 N 个头像。
+
+## 6. 实现方案
+
+| 层 | 文件 / 函数 | 说明 |
+|---|---|---|
+| 条件 | `core/db.py::cond_matches`、`normalize_traits` | 文本条件 → 布尔 |
+| 特性 | `core/db.py::svt_trait_set` | traits + 阵营/属性/性别/职阶 + 灵基 |
+| 构建 | `core/bond_rank.py::build` | 启动一次性 + TTL 缓存；多灵基并集 |
+| 卡片 | `core/bond_rank_card.py` | 户口卡；`core/bond_card.py` | 加成礼装卡 |
+| 同步 | `tools/sync_bond_bonus.py`、`sync_bond_bonus_svt.py`、`verify_bond_bonus.py` | 条件/名单/校正 |
+| 指令 | `__init__.py::fgo_bond_rank/fgo_bond_bonus/fgo_bond_ce` | 入口 |
+
+数据流：
+
+```text
+wiki bond-bonus MD → sync_bond_bonus → bond_bonus
+wiki bond_bonus_svt.json → sync_bond_bonus_svt → bond_bonus_svt
+                 ↓
+bond_rank.build（条件 + 特性 + 灵基）→ 卡片
+```
+
+## 7. 配置与开关
+
+| 配置 | 默认 | 影响 |
+|---|---|---|
+| TTL 缓存 | 内置 | 启动后复用 |
+| 星级过滤 | 5★/4★ | `全部` 看全 |
+| 数据进度 | 国服 | 日服前瞻角标 |
+
+## 8. 验证
+
+- 测试：`tests/test_bond_cond.py`（条件/特性/多灵基）、`tests/test_bond_card.py`、`tests/test_bond_card_pages.py`
+- 手工：
+  - `fgo羁绊加成 迦勒底之人` → 混沌七骑士 + 所罗门
+  - `fgo羁绊户口 摩根` → 户口数与组合
+  - `fgo羁绊礼装 摩根` → 对应羁绊礼装
+
+## 9. 已知限制与坑
+
+- **条件文本与名单两条都要看**：只按文本会漏灵衣追加特性，只按名单会漏条件可推的从者。
+- 迦勒底之人礼装是「混沌七骑士 或 所罗门」，别按单一条件写死。
+- `sync_bond_bonus` 必须写显式列名（`bond_bonus` 被 verify 加过 `verified` 列，按位置插入会炸）。
+- 多灵基从者的名单兜底只在所有灵基都判不出时追加；提前追加会抹平灵基差异。
+- 日服从者只用于前瞻，不参与国服户口统计。
+
+## 10. 变更记录
+
+| 日期 | 变更 | 提交 |
+|---|---|---|
+| 2026-12-08 | 建立模块文档（P1）| 本次 |
