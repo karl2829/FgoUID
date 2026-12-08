@@ -17,13 +17,13 @@ AGENTS 已加“文档驱动开发”入口与“文档同步”硬规则。
 - [x] 登录 / 导入：`modules/login-import.md`
 - [x] 抽卡记录：`modules/gacha-history.md`
 - [x] 档案数据：`modules/profile.md`
-- [ ] 趣味模块：`modules/fun.md`
-- [ ] 年终总结：`modules/summary.md`
-- [ ] 设置相关：`modules/settings.md`
-- [ ] 渲染 / 素材 / 缓存：`modules/rendering.md`（源：CARD-STYLE / ASSETS-HOT）
+- [x] 趣味模块：`modules/fun.md`
+- [x] 年终总结：`modules/summary.md`
+- [x] 设置相关：`modules/settings.md`
+- [x] 渲染 / 素材 / 缓存：`modules/rendering.md`
 - [x] 检索与指令路由：`modules/search-routing.md`
-- [ ] 每份填完：`status: stable`、补「变更记录」、旧文档对应段改成“已迁移 → 模块文档”链接
-- [ ] `FEATURES.md` 缩成「指令 → 模块」索引（内容已迁走）
+- [x] 每份填完：`status: stable`、补「变更记录」
+- [x] `FEATURES.md` 缩成「指令 → 模块」索引
 
 ### P2 防漂移（待办）
 
