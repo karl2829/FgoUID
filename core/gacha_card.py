@@ -154,9 +154,9 @@ async def prewarm_banners(limit: int = 12) -> int:
     只下横幅、不渲染：启动时跑一次，之后 ``fgo卡池`` 基本 4s 内出图。
     """
     from ..card import fetch as card_fetch
-    from .db import list_gacha
+    from .db import search_official_gacha
 
-    rows = list_gacha("", limit)
+    rows = search_official_gacha("", limit)
     mapping = {}
     for r in rows:
         keys = r.keys()
@@ -360,24 +360,6 @@ def gacha_timeline_html(sections: dict, keyword: str = "") -> str:
     if left:
         raise ValueError(f"模板还有未填充占位符：{left[:3]}")
     return html
-
-
-def rows_from_news(news_rows: list[dict]) -> list[dict]:
-    """官网公告的「推荐召唤」→ 卡池行（带横幅图 URL）。"""
-    out = []
-    for r in news_rows:
-        if not r.get("start_at"):
-            continue
-        url = (r.get("img_url") or "").strip()
-        out.append({
-            "name": r.get("title") or "",
-            "region": "CN",
-            "up_servants": "",
-            "start_time": (r.get("start_at") or "")[:10],
-            "end_time": (r.get("end_at") or "")[:10],
-            "banner": url,
-        })
-    return [r for r in out if r["start_time"]]
 
 
 async def get_gacha_timeline_png(rows, keyword: str = "", quality: str = "std") -> bytes | None:

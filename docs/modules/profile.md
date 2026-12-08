@@ -83,6 +83,11 @@ depends: [login-import, wiki-data]
 - 数据来自登录快照；缺字段显示「未知」，不猜。
 - 只读，不写库。
 
+## 5.6 用户数据位置
+
+本模块只读 `data/FGOUID/users/<uid>.json.gz`（`model` + `meta`），不写 `fgo.db`；
+详细抽卡记录在同文件 `meta.sync.hist`。公共数据在只读的 `data/fgo.db`。
+
 ## 6. 实现方案
 
 | 层 | 文件 / 函数 | 说明 |

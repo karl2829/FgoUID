@@ -166,9 +166,9 @@ def _cache_key(model: dict, quality: str = "hd") -> str:
 async def prewarm_banners(limit: int = 6) -> int:
     """启动时把默认列表里那几个活动的横幅先下下来（首图慢主要慢在 Atlas 的图上）。"""
     from ..card import fetch as card_fetch
-    from .db import search_events
+    from .db import search_official_events
 
-    rows = search_events("", limit)
+    rows = search_official_events("", limit)
     mapping = {}
     for r in rows:
         keys = r.keys()

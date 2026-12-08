@@ -5,7 +5,7 @@
     https://api.biligame.com/news/list.action?gameExtensionId=45&positionId=2&pageNum=N&pageSize=50
 返回 ``data`` 列表，字段 id / title / content / ctime / mtime。
 
-存放：``<data>/FGOUID/news.db``（news 表）。只保留「还有效」的数据：
+存放：``<data>/FGOUID/fgouid.db``（机器人自己的库，可读写）。只保留「还有效」的数据：
 - 活动：end_at 早于今天 → 删
 - 维护 / 其它：ctime 早于 30 天 → 删
 这样日历永远是「当前 + 未来」，库也不会长胖。
@@ -24,7 +24,8 @@ from .store import file
 API = ("https://api.biligame.com/news/list.action?gameExtensionId=45"
        "&positionId=2&pageNum={page}&pageSize=50&typeId=")
 UA = {"User-Agent": "Mozilla/5.0 (compatible; FGOUID/0.1)"}
-DB = "news.db"
+DB = "fgouid.db"
+_LEGACY_DB = "news.db"      # 旧文件名，首次启动自动迁移
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS news(
@@ -62,6 +63,14 @@ KIND_RULES = (
 
 def _conn() -> sqlite3.Connection:
     p = file(DB)
+    if not p.exists():
+        old = file(_LEGACY_DB)
+        if old.exists():
+            try:
+                old.replace(p)          # 同一分区直接改名
+            except OSError:
+                import shutil
+                shutil.copy2(old, p)
     con = sqlite3.connect(p)
     con.row_factory = sqlite3.Row
     con.executescript(SCHEMA)
@@ -488,79 +497,6 @@ def mark_pushed(ids: list[str]) -> None:
         con.close()
 
 
-def calendar(limit: int = 15) -> list[dict]:
-    """当前 + 未来的活动，按开始时间正序。"""
-    today = date.today().isoformat()
-    con = _conn()
-    try:
-        rows = con.execute(
-            "SELECT * FROM news WHERE kind = '活动' AND start_at != ''"
-            " AND (end_at = '' OR end_at >= ?) ORDER BY start_at, ctime LIMIT ?",
-            (today, limit),
-        ).fetchall()
-        return [dict(r) for r in rows]
-    finally:
-        con.close()
-
-
-def timeline(limit: int = 60) -> list[dict]:
-    """日历卡用：当前 + 未来的活动/召唤/维护/开幕公告。
-
-    开幕公告（如「冠位戴冠战：Caster」开幕！）正文里没有日期，
-    但游戏规律是「维护结束即开」——按紧邻的维护日补上开始日期，
-    否则日历里永远看不到维护后新开的内容。
-    """
-    today = date.today().isoformat()
-    con = _conn()
-    try:
-        rows = con.execute(
-            "SELECT * FROM news WHERE kind IN ('活动','召唤','维护','公告')"
-            " AND (end_at = '' OR end_at >= ?) ORDER BY start_at, ctime LIMIT ?",
-            (today, limit * 3),
-        ).fetchall()
-        mrows = con.execute(
-            "SELECT start_at, maint_start, maint_end, ctime FROM news"
-            " WHERE kind = '维护' AND start_at != '' ORDER BY start_at"
-        ).fetchall()
-    finally:
-        con.close()
-
-    def _open_date(ctime: str, intro: str = "") -> str:
-        """公告对应的开办日。
-
-        优先从正文抠日期（「预定于2026年12月3日（周四）开幕」比维护时间更准），
-        抠不到再退回「公告之后最近的一次维护」。
-        """
-        flat = _strip_html(intro or "")
-        m = _DATE.search(flat)
-        if m:
-            return _mk_date(m.group(1), m.group(2), m.group(3))
-        base = (ctime or "")[:10]
-        for m2 in mrows:
-            when = (m2[1] or m2[0] or "")[:10]
-            if not when:
-                continue
-            if not base or when >= base:
-                return when
-        return ""
-
-    out = []
-    for r in rows:
-        d = dict(r)
-        if not d.get("start_at"):
-            if d["kind"] == "公告":
-                d["start_at"] = _open_date(d.get("ctime") or "", d.get("intro") or "")
-            if not d.get("start_at"):
-                continue
-        if d["kind"] == "维护":
-            when = (d.get("maint_start") or d.get("start_at") or "")[:10]
-            if when < today:            # 已经过去的维护没意义
-                continue
-        out.append(d)
-    out.sort(key=lambda x: (str(x.get("start_at") or ""), str(x.get("ctime") or "")))
-    return out[:limit]
-
-
 def dateless_count() -> int:
     """有活动公告但正文没标注时间的条数（日历里单独提示）。"""
     con = _conn()
@@ -578,20 +514,5 @@ def stats() -> dict:
     try:
         rows = con.execute("SELECT kind, COUNT(*) c FROM news GROUP BY kind").fetchall()
         return {r["kind"]: r["c"] for r in rows}
-    finally:
-        con.close()
-
-
-def gacha_rows(limit: int = 20) -> list[dict]:
-    """官网公告里的「推荐召唤」→ 卡池行（名称/起止/横幅图）。"""
-    today = date.today().isoformat()
-    con = _conn()
-    try:
-        rows = con.execute(
-            "SELECT * FROM news WHERE kind = '召唤' AND start_at != ''"
-            " AND (end_at = '' OR end_at >= ?) ORDER BY start_at, ctime LIMIT ?",
-            (today, limit),
-        ).fetchall()
-        return [dict(r) for r in rows]
     finally:
         con.close()

@@ -48,7 +48,7 @@ FGOUID 是 **GsCore（早柚核心）** 的 FGO 国服查询插件：**一条指
 fgo-wiki（数据仓）
    │  tools/sync_*.py（构建期，只读 wiki）
    ▼
-data/fgo.db（从者/礼装/卡池/别名/羁绊…索引）
+data/fgo.db（从者/礼装/卡池/别名/羁绊…索引，**只读**）
    │  core/db.py（只读查询）
    ▼
 core/*_card.py（模型 dict）
@@ -60,12 +60,15 @@ core/render.py → pytakumi/Skia → PNG → data/FGOUID/cards/*.img（缓存）
    │  core/login.py / import_json.py
    ▼
 data/FGOUID/<uid>/（账号数据、历史、快照）
+data/FGOUID/fgouid.db（机器人自己的库：订阅推送状态等，**可写**）
 ```
 
 边界：
 
 - **构建期**只读 fgo-wiki 产物，不直连外网（`tests/test_data_contract.py` 门禁）。
-- **运行期**只读本地 `fgo.db` 和用户目录，不联网取数据（素材图片按需下载）。
+- **运行期完全不写 `fgo.db`**（它是 fgo-wiki 产物，随插件更新）；机器人自己的状态写
+  `data/FGOUID/fgouid.db`（可读写）。
+- 活动/卡池数据只认**官网公告**，不再使用 Atlas/Mooncell 的预估/日服数据。
 - `core/` **不得 import `gsuid_core`**；指令注册只在 `__init__.py`。
 - `card/` 负责“模型 → HTML → 位图”，不查数据库。
 
@@ -78,7 +81,7 @@ data/FGOUID/<uid>/（账号数据、历史、快照）
 | `card/` | 从者卡渲染工具包与素材 |
 | `templates/` | 卡片 HTML/CSS 模板（只放样式）|
 | `assets/` | 随包小图标与字体 |
-| `data/` | `fgo.db` 索引 + 运行时用户目录 |
+| `data/` | `fgo.db`（只读，fgo-wiki 产物）+ `FGOUID/fgouid.db`（可写）+ 运行时用户目录 |
 | `overrides/` | 人工修正表（别名、UP 名单等）|
 | `tools/` | 同步/运维脚本，不参与运行时 |
 | `tests/` | pytest 用例 |
@@ -90,6 +93,9 @@ data/FGOUID/<uid>/（账号数据、历史、快照）
 
 所有数字必须能追溯到「游戏登录快照 / fgo-wiki / Mooncell / Atlas / Chaldea」之一；
 拿不到就显示「未知」，**不要猜**。卡片页脚写明来源。
+
+**例外（更严格）**：活动/卡池只认官网公告，不用 Atlas/Mooncell 的预估/日服数据；
+官网没写的时间就显示「未知」，不推算。
 
 ### 5.2 不接 AI 对话
 
@@ -110,7 +116,14 @@ data/FGOUID/<uid>/（账号数据、历史、快照）
 fgo-wiki 只存一份 canonical：中文/日文是语言字段，国服是否实装是进度字段。
 设置里的 `数据进度` 只有「国服 / 最新」；代码里不建 CN/JP 副本。
 
-### 5.6 游戏常识
+### 5.6 数据库边界
+
+- `data/fgo.db`：fgo-wiki 生成的只读库，随插件更新；运行期**绝不写入**。
+- `data/FGOUID/fgouid.db`：机器人可读写的库，存订阅推送状态等运行期数据。
+- 旧表 `events`/`gacha` 仍保留给抽卡记录/历史归属；活动/卡池展示只读
+  `official_events`/`official_gacha`。
+
+### 5.7 游戏常识
 
 灵基、再临、灵衣、图鉴编号、宝具三要素等术语统一看 [`GLOSSARY.md`](GLOSSARY.md)。
 **灵基 1/2/3 = 战斗形象，只有三套，不是突破次数。**
