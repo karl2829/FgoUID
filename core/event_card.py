@@ -25,7 +25,7 @@ TITLE = "活动日历"
 EYEBROW_LEFT = "F G O U I D"
 EYEBROW_RIGHT = "E V E N T"
 FOOTER = {
-    "l1": "数据来源　fgo-wiki · Atlas Academy API",
+    "l1": "数据来源　fgo-wiki · 官网公告",
     "l2": "版权所有　TYPE-MOON / FGO PROJECT",
     "r1": "DESIGN BY MILA",
     "r2": "DARK-CHALDEA FRAME ／ EVENT v1",
@@ -86,7 +86,7 @@ def _model_row(r) -> dict:
 def event_model(rows, keyword: str = "") -> dict:
     items = [_model_row(r) for r in rows]
     regions = sorted({i["region"] for i in items if i["region"]})
-    sub = f"{len(items)} 个活动　·　数据来自 fgo-wiki 快照"
+    sub = f"{len(items)} 个活动　·　数据来自 fgo-wiki · 官网公告"
     if keyword:
         sub = f"搜索「{keyword}」　·　{sub}"
     return {
