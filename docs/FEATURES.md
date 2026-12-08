@@ -17,7 +17,7 @@
 | 抽卡记录 | [modules/gacha-history.md](modules/gacha-history.md) | `fgo抽卡记录`、`fgo全部抽卡记录`、`fgo抽卡时间轴` |
 | 档案数据 | [modules/profile.md](modules/profile.md) | `fgo档案`、`fgo图鉴`、`fgo我的羁绊`、`fgo硬币`、`fgo日常` |
 | 趣味模块 | [modules/fun.md](modules/fun.md) | `fgo今日老婆/老公` |
-| 年终总结 | [modules/summary.md](modules/summary.md) | `fgo年终总结` |
+| 数据汇总 | [modules/summary.md](modules/summary.md) | `fgo年终总结`（以后跨维度汇总指令放这里）|
 | 设置相关 | [modules/settings.md](modules/settings.md) | `fgo设置`、`fgo设置抽卡记录`、`fgo公告测试` |
 | 运维与自检 | [modules/ops.md](modules/ops.md) | `fgo帮助`、`fgo测试`、`fgo诊断`、`fgo问题`、`fgo问题列表`、`fgo拉黑/解黑/黑名单` |
 | 渲染 / 素材 / 缓存（基础设施）| [RENDERING.md](RENDERING.md) | 所有卡片共用；不是业务模块 |
@@ -44,7 +44,7 @@
 | `fgo抽卡记录` | 召唤记录/记录抽卡 | gacha-history |
 | `fgo全部抽卡记录` | 全部召唤记录… | gacha-history |
 | `fgo抽卡时间轴` | 时间轴/抽卡曲线 | gacha-history |
-| `fgo年终总结 [年份]` | 年度总结 | summary |
+| `fgo年终总结 [年份]` | 年度总结 | summary（数据汇总）|
 | `fgo今日老婆/老公` | 老婆/老公 | fun |
 | `fgo日常` | 状态/待办/周常/月常 | profile |
 | `fgo别名` | — | alias |
