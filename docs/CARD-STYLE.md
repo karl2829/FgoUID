@@ -1,6 +1,6 @@
 # FGOUID 出图标准
 
-> 最后更新：2026-11-30　｜　适用版本：`fgo` 插件当前 master
+> 最后更新：2026-12-09　｜　适用版本：`fgo` 插件当前 master
 
 一句话：**所有卡片都是 1080 宽、暗金主题、pytakumi（HTML/CSS→Skia）渲染**。
 阵容卡 2026-12 起也已 HTML 化（`core/teams_ui.py` + `templates/teams_card2.html`），
