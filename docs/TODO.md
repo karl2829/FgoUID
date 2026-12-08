@@ -20,7 +20,7 @@ AGENTS 已加“文档驱动开发”入口与“文档同步”硬规则。
 - [x] 趣味模块：`modules/fun.md`
 - [x] 年终总结：`modules/summary.md`
 - [x] 设置相关：`modules/settings.md`
-- [x] 渲染 / 素材 / 缓存：`modules/rendering.md`
+- [x] 渲染 / 素材 / 缓存：改为基础设施文档 `docs/RENDERING.md`（不计入业务模块）
 - [x] 检索与指令路由：`modules/search-routing.md`
 - [x] 每份填完：`status: stable`、补「变更记录」
 - [x] `FEATURES.md` 缩成「指令 → 模块」索引

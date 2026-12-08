@@ -3173,21 +3173,6 @@ async def fgo_bond_level_list(bot: Bot, ev: Event):
     await bot.send(bond_list.text(model))
 
 
-@sv.on_command("羁绊", block=True)
-async def fgo_bond_redirect(bot: Bot, ev: Event):
-    """旧名字兜底：fgo羁绊 已拆成「我的羁绊 / 羁绊户口」，给个指路。
-
-    必须放在所有「羁绊*」指令之后——on_command 是前缀匹配，
-    fgo羁绊加成 / fgo羁绊礼装 / fgo羁绊户口 要先被各自的指令消费。
-    """
-    if _rate_limited(bot, ev):
-        return
-    await bot.send(
-        "「fgo羁绊」已经拆开了：\n"
-        "· fgo我的羁绊 [职阶] [全部] —— 你的从者羁绊等级（默认 10+）\n"
-        "· fgo羁绊户口 [职阶] —— 能吃几张羁绊加成礼装（户口）\n"
-        "· fgo羁绊加成 <礼装> —— 羁绊加成礼装 ↔ 达标从者")
-
 # 「fgo 阵容 1001 6」这种前缀和指令之间多打一个空格的写法，GsCore 的指令匹配不认
 # （它要求 fgo阵容 连着写），会落到通用检索然后静默。这里兜一层：按第一个词分发回
 # 各自的处理函数，空格式写法也能用。
@@ -3227,7 +3212,6 @@ _SPACE_CMD = {
     "公告测试": "fgo_notice_test", "推送测试": "fgo_notice_test",
     "我的羁绊": "fgo_bond_level_list", "羁绊一览": "fgo_bond_level_list",
     "羁绊查询": "fgo_bond_level_list",
-    "羁绊": "fgo_bond_redirect",
     "拉黑": "fgo_block", "屏蔽": "fgo_block",
     "解黑": "fgo_unblock", "解除屏蔽": "fgo_unblock",
     "黑名单": "fgo_block_list", "拉黑列表": "fgo_block_list",

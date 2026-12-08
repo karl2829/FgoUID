@@ -10,7 +10,8 @@
 |---|---|---|
 | 本页 `ARCHITECTURE.md` | 全局目标、架构、规则、流程 | 每次新会话 / 大改前 |
 | [`GLOSSARY.md`](GLOSSARY.md) | 游戏术语 + 项目术语 | 看到不懂的词、写规则前 |
-| [`modules/README.md`](modules/README.md) | 13 个模块的索引 | 定位改哪里 |
+| [`modules/README.md`](modules/README.md) | 12 个业务模块的索引 | 定位改哪里 |
+| [`RENDERING.md`](RENDERING.md) | 渲染/素材/缓存（基础设施，不是模块）| 改模板/缓存/素材前 |
 | `modules/<模块>.md` | 单个模块的需求与实现 | 改该模块前必读 |
 | [`adr/`](adr/README.md) | 架构决策记录（不可逆/反复争论的）| 想推翻旧设计前 |
 | [`DATA-RULES.md`](DATA-RULES.md) | 账号数据口径（实测结论）| 动数字前 |
@@ -133,7 +134,8 @@ fgo-wiki 只存一份 canonical：中文/日文是语言字段，国服是否实
 
 ## 8. 模块索引
 
-见 [`modules/README.md`](modules/README.md)（13 个模块：wiki 数据、别名、礼装羁绊加成、卡池活动、Chaldea、登录导入、抽卡记录、档案数据、趣味、年终总结、设置、渲染素材、检索路由）。
+见 [`modules/README.md`](modules/README.md)（12 个业务模块：wiki 数据与卡片、别名、礼装羁绊加成、卡池活动、Chaldea、登录导入、抽卡记录、档案数据、趣味、年终总结、设置、检索路由）。
+渲染/素材/缓存是所有卡片共用的**基础设施**，见 [`RENDERING.md`](RENDERING.md)。
 
 ## 9. 文档维护
 
