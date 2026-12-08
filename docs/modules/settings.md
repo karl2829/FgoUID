@@ -2,7 +2,7 @@
 module: settings
 title: 设置相关
 status: stable
-updated: 2026-12-08
+updated: 2026-12-09
 code: [core/settings.py, core/settings_card.py, core/news.py]
 tests: [tests/test_settings.py, tests/test_news.py]
 depends: []
@@ -110,3 +110,4 @@ depends: []
 |---|---|---|
 | 2026-12-08 | 设置卡补数据进度；区服文案改数据进度 | dde0fae / a7c0b9d |
 | 2026-12-08 | 建立模块文档（P1）| 本次 |
+| 2026-12-09 | 随活动/卡池官网公告重构核对（规则未变）| 本次 |

@@ -2,7 +2,7 @@
 module: alias
 title: 别名系统
 status: stable
-updated: 2026-12-08
+updated: 2026-12-09
 code: [core/aliases.py, core/alias_card.py, core/db.py, tools/fix_default_aliases.py, tools/sync_from_wiki.py]
 tests: [tests/test_aliases.py, tests/test_alias_card.py, tests/test_query_rules.py]
 depends: [wiki-data, search-routing]
@@ -129,3 +129,4 @@ wiki alias_map.json → sync_from_wiki → aliases 表 → alias_targets/alias_t
 |---|---|---|
 | 2026-12-08 | 编号查询规则；215 归剑式；`グレイ` 归格蕾；数字别名显示规则 | 95eab31 / 4d7e279 / eb56976 |
 | 2026-12-08 | 建立模块文档（P1）| 本次 |
+| 2026-12-09 | 随活动/卡池官网公告重构核对（规则未变）| 本次 |

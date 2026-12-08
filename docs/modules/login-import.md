@@ -2,7 +2,7 @@
 module: login-import
 title: 登录 / 导入
 status: stable
-updated: 2026-12-08
+updated: 2026-12-09
 code: [core/login.py, core/import_json.py, core/snapshot.py, core/userprofile.py, __init__.py]
 tests: [tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py]
 depends: []
@@ -127,3 +127,4 @@ depends: []
 | 日期 | 变更 | 提交 |
 |---|---|---|
 | 2026-12-08 | 建立模块文档（P1）| 本次 |
+| 2026-12-09 | 随活动/卡池官网公告重构核对（规则未变）| 本次 |

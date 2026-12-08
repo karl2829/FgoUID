@@ -2,7 +2,7 @@
 module: wiki-data
 title: wiki 数据与卡片
 status: stable
-updated: 2026-12-08
+updated: 2026-12-09
 code: [tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_ce.py, tools/daily_sync.py, data/manual_servant_cards.json, core/card.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py]
 tests: [tests/test_sync_all.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_ce_card.py]
 depends: []
@@ -196,3 +196,4 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 |---|---|---|
 | 2026-12-08 | 建立模块文档（P0 骨架 → P1 填充）| f10fd0e |
 | 2026-12-07 | 礼装单行化、日文名回填、无区服收尾 | 0f3a4c7 / a1704a8 |
+| 2026-12-09 | 随活动/卡池官网公告重构核对（规则未变）| 本次 |
