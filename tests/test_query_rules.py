@@ -47,3 +47,11 @@ def test_alias_card_shows_real_numeric_alias():
     assert "215" in db.builtin_aliases("servant", "102800")   # 剑式
     assert "215" not in db.builtin_aliases("servant", "602300")  # 杀式
     assert "215" not in db.builtin_aliases("servant", "503900")  # 斯卡蒂（No.215）
+
+
+def test_gray_alias_points_to_gray_not_lily():
+    """グレイ 是格蕾（603900）的日文名，不能挂在格蕾·Lily 上。"""
+    from core.db import alias_targets
+
+    assert ("servant", "603900") in alias_targets("グレイ")
+    assert all(i != "106700" for _t, i in alias_targets("グレイ"))
