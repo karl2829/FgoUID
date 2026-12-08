@@ -8,18 +8,18 @@
 
 | 模块 | 文档 | 覆盖的指令 |
 |---|---|---|
-| wiki 数据与同步 | [modules/wiki-data.md](modules/wiki-data.md) | 无用户指令（数据底座）|
+| wiki 数据与卡片 | [modules/wiki-data.md](modules/wiki-data.md) | `fgo从者`、`fgo礼装`、`fgo御主衣服`、`fgo待强化`、`fgo强化`、`fgo羁绊礼装` |
 | 别名系统 | [modules/alias.md](modules/alias.md) | `fgo别名`、自由查询的别名部分 |
-| 礼装羁绊加成 | [modules/bond-bonus.md](modules/bond-bonus.md) | `fgo羁绊户口`、`fgo羁绊加成`、`fgo羁绊礼装` |
+| 礼装羁绊加成 | [modules/bond-bonus.md](modules/bond-bonus.md) | `fgo羁绊户口`、`fgo羁绊加成` |
 | 卡池与活动 | [modules/gacha-event.md](modules/gacha-event.md) | `fgo卡池`、`fgo活动`、`fgo日历` |
 | Chaldea 阵容 | [modules/chaldea.md](modules/chaldea.md) | `fgo阵容/配队/队伍` |
 | 登录 / 导入 | [modules/login-import.md](modules/login-import.md) | `fgo登录/确认/刷新/导入/登出` |
 | 抽卡记录 | [modules/gacha-history.md](modules/gacha-history.md) | `fgo抽卡记录`、`fgo全部抽卡记录`、`fgo抽卡时间轴` |
-| 档案数据 | [modules/profile.md](modules/profile.md) | `fgo档案`、`fgo图鉴`、`fgo我的羁绊`、`fgo硬币` |
-| 趣味模块 | [modules/fun.md](modules/fun.md) | `fgo今日老婆/老公`、`fgo日常` |
+| 档案数据 | [modules/profile.md](modules/profile.md) | `fgo档案`、`fgo图鉴`、`fgo我的羁绊`、`fgo硬币`、`fgo日常` |
+| 趣味模块 | [modules/fun.md](modules/fun.md) | `fgo今日老婆/老公` |
 | 年终总结 | [modules/summary.md](modules/summary.md) | `fgo年终总结` |
-| 设置相关 | [modules/settings.md](modules/settings.md) | `fgo设置`、黑名单、`fgo问题`、`fgo帮助`、`fgo诊断` |
-| 渲染 / 素材 / 缓存 | [modules/rendering.md](modules/rendering.md) | 各卡种规则、`fgo下载资源`、`fgo待强化/强化` |
+| 设置相关 | [modules/settings.md](modules/settings.md) | `fgo设置`、黑名单、`fgo问题`、`fgo帮助`、`fgo诊断`、`fgo公告测试` |
+| 渲染 / 素材 / 缓存（基础设施）| [RENDERING.md](RENDERING.md) | 所有卡片共用；不是业务模块 |
 | 检索与指令路由 | [modules/search-routing.md](modules/search-routing.md) | `fgo<词>`、`fgo从者`、`fgo礼装`、`fgo御主衣服` |
 
 ## 指令 → 模块速查
@@ -28,9 +28,9 @@
 |---|---|---|
 | `fgo测试` | — | settings（链路自检）|
 | `fgo帮助` | — | settings |
-| `fgo从者 <名/编号>` | — | search-routing（检索）+ rendering（从者卡）|
-| `fgo礼装 <名/编号>` | — | search-routing + rendering（礼装卡）|
-| `fgo御主衣服 <名>` | — | search-routing + rendering |
+| `fgo从者 <名/编号>` | — | wiki-data（从者卡；检索见 search-routing）|
+| `fgo礼装 <名/编号>` | — | wiki-data（礼装卡；检索见 search-routing）|
+| `fgo御主衣服 <名>` | — | wiki-data（御主衣服卡；检索见 search-routing）|
 | `fgo活动` / `fgo卡池` / `fgo日历` | 活动日历 | gacha-event |
 | `fgo阵容 <关卡> [N]` | 配队/队伍 | chaldea |
 | `fgo图鉴 [四星] [职阶]` | 从者图鉴 | profile |
@@ -39,23 +39,24 @@
 | `fgo硬币 [从者]` | 币/金币 | profile |
 | `fgo羁绊户口` | 户口 | bond-bonus |
 | `fgo羁绊加成 <礼装>` | 羁绊加成礼装 | bond-bonus |
-| `fgo羁绊礼装` | 羁绊礼装从者 | bond-bonus |
+| `fgo羁绊礼装` | 羁绊礼装从者 | wiki-data |
 | `fgo抽卡记录` | 召唤记录/记录抽卡 | gacha-history |
 | `fgo全部抽卡记录` | 全部召唤记录… | gacha-history |
 | `fgo抽卡时间轴` | 时间轴/抽卡曲线 | gacha-history |
 | `fgo年终总结 [年份]` | 年度总结 | summary |
 | `fgo今日老婆/老公` | 老婆/老公 | fun |
-| `fgo日常` | 状态/待办/周常/月常 | fun |
+| `fgo日常` | 状态/待办/周常/月常 | profile |
 | `fgo别名` | — | alias |
 | `fgo设置` | — | settings |
-| `fgo下载资源` | — | rendering |
-| `fgo待强化` / `fgo强化 <名>` | 强化列表/强化待办/强化详情 | rendering（卡种）+ wiki-data（数据）|
+| `fgo下载资源` | — | 基础设施（[RENDERING.md](RENDERING.md)）|
+| `fgo待强化` / `fgo强化 <名>` | 强化列表/强化待办/强化详情 | wiki-data |
 | `fgo登录` / `fgo确认` | 登陆/绑定/授权 | login-import |
 | `fgo刷新` | 增量 | login-import |
 | `fgo导入` | 导入数据 | login-import |
 | `fgo登出` | 解绑 | login-import |
 | `fgo问题` / `fgo问题列表` | 反馈/bug | settings |
 | `fgo诊断` | 自检 | settings |
+| `fgo公告测试` | 推送测试 | settings |
 | `fgo<任意词>` | — | search-routing |
 | `fgo <指令> …`（带空格）| — | search-routing（空格分发）|
 

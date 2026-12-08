@@ -1,14 +1,14 @@
 ---
 module: wiki-data
-title: wiki 数据与同步
+title: wiki 数据与卡片
 status: stable
 updated: 2026-12-08
-code: [tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_ce.py, tools/daily_sync.py, data/manual_servant_cards.json]
-tests: [tests/test_sync_all.py, tests/test_data_contract.py]
+code: [tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_ce.py, tools/daily_sync.py, data/manual_servant_cards.json, core/card.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py]
+tests: [tests/test_sync_all.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_ce_card.py]
 depends: []
 ---
 
-# wiki 数据与同步
+# wiki 数据与卡片
 
 ## 0. 30 秒摘要
 
@@ -17,6 +17,21 @@ depends: []
 - 关键文件：`tools/sync_all.py`（编排）、`tools/sync_from_wiki.py`（从者/礼装/活动/卡池/别名）、
   `tools/sync_cards_all.py`（从者卡模型）、`tools/sync_ce.py`（礼装详情）、`tools/daily_sync.py`（每日自动同步）。
 - **不要做**：构建期直连 Atlas/Mooncell；手改 `data/fgo.db`；让 CN/JP 目录复活。
+
+## 0.1 覆盖指令
+
+wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RENDERING.md`](../RENDERING.md)）：
+
+| 指令 | 别名 | 说明 | 代码 |
+|---|---|---|---|
+| `fgo从者 <名/编号>` | — | 从者卡（技能/宝具/灵基/多套）| `core/card.py`、`card/` |
+| `fgo礼装 <名/编号>` | — | 概念礼装卡 | `core/ce_card.py` |
+| `fgo御主衣服 <名>` | — | 御主礼装卡 | `core/mystic_card.py` |
+| `fgo待强化` | 强化列表、强化待办 | 国服未开的强化清单 | `core/strengthen_card.py` |
+| `fgo强化 <名>` | 强化详情 | 某从者强化细则 | `core/strengthen_card.py` |
+| `fgo羁绊礼装` | 羁绊礼装从者 | 从者 ↔ 羁绊礼装对照（`bond_ce`）| `__init__.py::fgo_bond_ce` |
+
+> 只做“wiki 实体 → 卡片”；用户账号数据卡片（档案/抽卡/日常…）不在这里。
 
 ## 1. 需求背景与目标
 

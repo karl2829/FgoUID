@@ -1,5 +1,5 @@
 ---
-module: rendering
+type: infra
 title: 渲染 / 素材 / 缓存
 status: stable
 updated: 2026-12-08
@@ -8,7 +8,10 @@ tests: [tests/test_templates.py, tests/test_fonts.py, tests/test_card_np_size.py
 depends: []
 ---
 
-# 渲染 / 素材 / 缓存
+# 渲染 / 素材 / 缓存（基础能力）
+
+> **这不是业务模块**：所有卡片模块（从者/礼装/御主衣服/活动/卡池/档案…）共用这一层。
+> 模块索引只列业务模块；本文件属于基础设施文档，改模板/缓存/素材前必读。
 
 ## 0. 30 秒摘要
 
@@ -30,7 +33,7 @@ depends: []
 - 字体：随包开源子集（`assets/fonts/`）+ 用户自备（`fonts_local/`，gitignore）；中文必须显式注入。
 - 画质：`hd`（PNG, dpr2）、`std`（WebP, dpr2）、`lite`（WebP, dpr1.5）。
 - 缓存：`<data>/FGOUID/cards/*.img`；key = HTML 哈希 + 画质 + 模板指纹。
-- 术语见 [`../GLOSSARY.md`](../GLOSSARY.md)。
+- 术语见 [`GLOSSARY.md`](GLOSSARY.md)。
 
 ## 3. 输入
 

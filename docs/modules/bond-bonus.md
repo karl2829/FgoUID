@@ -13,10 +13,10 @@ depends: [wiki-data]
 ## 0. 30 秒摘要
 
 - 是什么：**羁绊加成礼装**的条件判定、达标名单、组合（户口）与卡片。
-- 给谁用：`fgo羁绊加成 <礼装>`、`fgo羁绊户口`、`fgo羁绊礼装`。
+- 给谁用：`fgo羁绊加成 <礼装>`、`fgo羁绊户口`。
 - 关键文件：`core/bond_rank.py`（构建/缓存）、`core/bond_rank_card.py`、`core/bond_card.py`、
   `core/db.py::cond_matches/svt_trait_set`、`tools/sync_bond_bonus*.py`。
-- **不要做**：把「我的羁绊等级」放进来（那是 profile 模块）；只看条件不看名单（或反过来）。
+- **不要做**：把「我的羁绊等级」放进来（profile）；把 `fgo羁绊礼装` 放进来（wiki-data）；只看条件不看名单（或反过来）。
 
 ## 1. 需求背景与目标
 
@@ -50,7 +50,6 @@ depends: [wiki-data]
 |---|---|---|
 | 加成礼装卡 | PNG/文字 | 条件 + 达标从者（职阶分组，分页）|
 | 户口卡 | PNG/文字 | 每个从者的加成礼装数/组合（灵基1、灵基2·3…）|
-| 羁绊礼装对照 | 文字 | 从者 ↔ 羁绊礼装 |
 
 ## 5. 核心规则
 
@@ -70,7 +69,7 @@ depends: [wiki-data]
 | 构建 | `core/bond_rank.py::build` | 启动一次性 + TTL 缓存；多灵基并集 |
 | 卡片 | `core/bond_rank_card.py` | 户口卡；`core/bond_card.py` | 加成礼装卡 |
 | 同步 | `tools/sync_bond_bonus.py`、`sync_bond_bonus_svt.py`、`verify_bond_bonus.py` | 条件/名单/校正 |
-| 指令 | `__init__.py::fgo_bond_rank/fgo_bond_bonus/fgo_bond_ce` | 入口 |
+| 指令 | `__init__.py::fgo_bond_rank/fgo_bond_bonus` | 入口 |
 
 数据流：
 
@@ -95,7 +94,6 @@ bond_rank.build（条件 + 特性 + 灵基）→ 卡片
 - 手工：
   - `fgo羁绊加成 迦勒底之人` → 混沌七骑士 + 所罗门
   - `fgo羁绊户口 摩根` → 户口数与组合
-  - `fgo羁绊礼装 摩根` → 对应羁绊礼装
 
 ## 9. 已知限制与坑
 
@@ -105,8 +103,14 @@ bond_rank.build（条件 + 特性 + 灵基）→ 卡片
 - 多灵基从者的名单兜底只在所有灵基都判不出时追加；提前追加会抹平灵基差异。
 - 日服从者只用于前瞻，不参与国服户口统计。
 
+## 9.1 边界
+
+- `fgo羁绊礼装`（从者 ↔ 羁绊礼装）是 wiki 实体查询，归 [wiki-data](wiki-data.md)。
+- `fgo羁绊` 旧指路指令已删除（2026-12-08），避免和三个羁绊指令前缀冲突。
+- 「我的羁绊」等级墙归 [profile](profile.md)。
+
 ## 10. 变更记录
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
-| 2026-12-08 | 建立模块文档（P1）| 本次 |
+| 2026-12-08 | 模块边界：羁绊礼装移 wiki-data，删除 `fgo羁绊` 旧指令 | 本次 |

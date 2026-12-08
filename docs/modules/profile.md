@@ -3,7 +3,7 @@ module: profile
 title: 档案数据
 status: stable
 updated: 2026-12-08
-code: [core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/coins_card.py]
+code: [core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/coins_card.py, core/daily.py, core/daily_card.py]
 tests: [tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py]
 depends: [login-import, wiki-data]
 ---
@@ -12,8 +12,8 @@ depends: [login-import, wiki-data]
 
 ## 0. 30 秒摘要
 
-- 是什么：个人账号的「档案 / 图鉴 / 我的羁绊 / 硬币」四类卡片。
-- 给谁用：`fgo档案`、`fgo图鉴`、`fgo我的羁绊`、`fgo硬币`。
+- 是什么：个人账号的「档案 / 图鉴 / 我的羁绊 / 硬币 / 日常」卡片。
+- 给谁用：`fgo档案`、`fgo图鉴`、`fgo我的羁绊`、`fgo硬币`、`fgo日常`。
 - 关键文件：`core/account_card.py`（档案）、`core/collection_card.py`（图鉴）、
   `core/bond_list.py` + `bond_list_card.py`（我的羁绊）、`core/coins_card.py`（硬币）。
 - **不要做**：把「我的羁绊等级」和「羁绊加成礼装」混在一起（后者是 bond-bonus 模块）。
@@ -47,6 +47,7 @@ depends: [login-import, wiki-data]
 | 图鉴卡 | PNG/文字 | 5★/4★ 头像网格，已获得/未获得/不可获得 |
 | 我的羁绊 | PNG/文字 | 按羁绊等级分行，默认 ≥10 |
 | 硬币卡 | PNG/文字 | 从者币排行或单个从者 |
+| 日常卡 | PNG/文字 | 圣杯铸造/礼物箱/职阶星图/连续登录 |
 
 ## 5. 核心规则
 
@@ -76,6 +77,12 @@ depends: [login-import, wiki-data]
 - `fgo硬币`：从者币排行或单个从者详情（`core/coins_card.py`）。
 - 数据来自快照硬币字段，缺就显示未知。
 
+### 5.5 日常
+
+- `fgo日常`（别名 状态/待办/周常/月常）：圣杯铸造、礼物箱、职阶星图、连续登录。
+- 数据来自登录快照；缺字段显示「未知」，不猜。
+- 只读，不写库。
+
 ## 6. 实现方案
 
 | 层 | 文件 / 函数 | 说明 |
@@ -84,7 +91,8 @@ depends: [login-import, wiki-data]
 | 图鉴 | `core/collection_card.py::collect/get_png` | 分母/持有/排序 |
 | 我的羁绊 | `core/bond_list.py::build` + `bond_list_card.py` | 分行/分页 |
 | 硬币 | `core/coins_card.py` | 排行/单查 |
-| 指令 | `__init__.py::fgo_profile/fgo_collection/fgo_my_bonds/fgo_coins` | 入口 |
+| 日常 | `core/daily.py` + `daily_card.py` | 圣杯/礼物箱/星图/登录 |
+| 指令 | `__init__.py::fgo_profile/fgo_collection/fgo_my_bonds/fgo_coins/fgo_daily` | 入口 |
 
 ## 7. 配置与开关
 
@@ -97,17 +105,18 @@ depends: [login-import, wiki-data]
 ## 8. 验证
 
 - 测试：`tests/test_account_model.py`、`tests/test_bond_list.py`、`tests/test_bond_card_pages.py`
-- 手工：`fgo档案`、`fgo图鉴`、`fgo我的羁绊`、`fgo硬币`；图鉴分母与游戏内对照。
+- 手工：`fgo档案`、`fgo图鉴`、`fgo我的羁绊`、`fgo硬币`、`fgo日常`；图鉴分母与游戏内对照。
 
 ## 9. 已知限制与坑
 
 - **图鉴分母 ≠ 档案五星分母**：图鉴含不可获得 NPC，档案只算可获得；别混用。
 - 玛修 800100 / 赠送从者的持有数按 1 兜底，不要用 `totalGetNum` 判 0。
 - 我的羁绊与羁绊加成礼装是两套数据，不要互相引用。
+- `fgo日常` 从趣味模块移入（2026-12-08）；不要再放回 fun。
 - 大图 base64 有截断风险，超过阈值必须转 WebP。
 
 ## 10. 变更记录
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
-| 2026-12-08 | 建立模块文档（P1）| 本次 |
+| 2026-12-08 | 接收 `fgo日常`（从趣味模块移入）| 本次 |

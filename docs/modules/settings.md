@@ -41,6 +41,7 @@ depends: []
 | `fgo拉黑/解黑/黑名单` | QQ | 仅管理员 |
 | `fgo问题 <描述>` | — | 追加到 `feedback.jsonl` |
 | `fgo帮助` / `fgo诊断` | — | 说明卡 / 自检 |
+| `fgo公告测试` / `fgo推送测试` | — | 手动发最近一条维护公告，检查推送/渲染链路 |
 
 ## 4. 输出
 
@@ -51,6 +52,7 @@ depends: []
 | 黑名单结果 | 文字 | 管理员操作 |
 | 反馈 | 文件 | `data/FGOUID/feedback.jsonl`（append-only）|
 | 诊断 | 文字 | 数据/素材/渲染/账号自检 |
+| 公告测试 | 文字/卡片 | 最近一条维护公告 |
 
 ## 5. 核心规则
 
@@ -86,6 +88,7 @@ depends: []
 | 黑名单 | `core/blacklist.py` | GsCore SV 配置 |
 | 反馈 | `core/feedback.py` | JSONL 追加/列表 |
 | 帮助/诊断 | `core/help_card.py`、`core/diag.py` | 说明卡/自检 |
+| 公告测试 | `__init__.py::fgo_notice_test` + `core/news.py` | 拉最近公告并推送 |
 
 ## 7. 配置与开关
 
@@ -98,7 +101,7 @@ depends: []
 ## 8. 验证
 
 - 测试：`tests/test_settings.py`、`tests/test_admin.py`、`tests/test_feedback.py`、`tests/test_diag.py`、`tests/test_help_card.py`
-- 手工：`fgo设置` → 改画质/数据进度 → 再发设置卡确认；`fgo诊断` 四段有数。
+- 手工：`fgo设置` → 改画质/数据进度 → 再发设置卡确认；`fgo诊断` 四段有数；`fgo公告测试` 能发一条公告。
 
 ## 9. 已知限制与坑
 
