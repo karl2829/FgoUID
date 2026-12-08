@@ -80,8 +80,9 @@ from .core.db import (
     format_events,
     format_gacha,
     format_servant,
-    list_gacha,
-    search_events,
+    official_calendar,
+    search_official_events,
+    search_official_gacha,
 )
 
 Plugins(name="FGOUID", force_prefix=["fgo"], allow_empty_prefix=False)
@@ -418,9 +419,7 @@ async def fgo_event(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
     kw = (ev.text or "").strip()
-    if not kw:                       # 不带词 = 日历（活动 + 维护），不再单独出一张列表卡
-        return await fgo_calendar(bot, ev)
-    rows = search_events(kw)
+    rows = search_official_events(kw, limit=10)
     if not image_on(ev):
         return await bot.send(format_events(rows))
     try:
@@ -441,18 +440,7 @@ async def fgo_gacha(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
     kw = (ev.text or "").strip()
-    rows = list_gacha(kw)
-    if not kw:
-        # 不带关键词时优先用官网公告（数据更及时，横幅也是官网原图）
-        try:
-            from .core.gacha_card import rows_from_news
-
-            news_rows = await asyncio.to_thread(news_mod.gacha_rows, 20)
-            live = rows_from_news(news_rows)
-            if len(live) >= 2:
-                rows = live
-        except Exception as e:
-            logger.warning(f"[FGOUID] 官网卡池取数失败，回落 wiki 快照：{e}")
+    rows = search_official_gacha(kw, limit=10)
     if not image_on(ev):
         return await bot.send(format_gacha(rows))
     try:
@@ -1949,9 +1937,9 @@ def _fmt_span(item: dict) -> str:
 
 
 def calendar_text(limit: int = 12) -> str:
-    items = [i for i in news_mod.calendar(limit) if i.get("start_at")]
+    items = [i for i in official_calendar(limit) if i.get("start_at")]
     if not items:
-        return "日历还是空的：还没有抓到带时间的活动公告（官网公告每小时同步一次）"
+        return "日历还是空的：fgo.db 里还没有带时间的官网活动公告（更新插件后生效）"
     today = date.today().isoformat()
     lines = [f"【FGO 日历】进行中 / 即将开始（{len(items)} 项）"]
     for it in items:
@@ -1961,10 +1949,7 @@ def calendar_text(limit: int = 12) -> str:
         title = re.sub(r"[「」『』【】]", "", it["title"]).strip("！! ").strip()
         title = re.sub(r"^(限时|预告|公告)", "", title).strip()
         lines.append(f"· {_fmt_span(it)} ｜{tag}｜ {title[:38]}")
-    extra = news_mod.dateless_count()
-    if extra:
-        lines.append(f"（另有 {extra} 条活动公告没标注时间，未列入）")
-    lines.append("数据来自 FGO 官网公告，过期条目自动清理")
+    lines.append("数据来自 FGO 官网公告（fgo.db），只读；更新插件后获取最新")
     return "\n".join(lines)
 
 
@@ -3045,18 +3030,16 @@ def _summon_text(model: dict, mode: str) -> str:
 async def fgo_calendar(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
-    try:
-        if not news_mod.timeline(1):                  # 库空就先抓一次
-            await asyncio.to_thread(news_mod.sync, 4)
-    except Exception as e:
-        logger.warning(f"[FGOUID] 日历首次抓取失败：{e}")
+    items = official_calendar(60)
+    if not items:
+        return await bot.send(calendar_text())
 
     if image_on(ev):
         try:
             from .core.calendar_card import get_calendar_png
 
             png = await asyncio.wait_for(
-                get_calendar_png(news_mod.timeline(), quality_of(ev)), timeout=40)
+                get_calendar_png(items, quality_of(ev)), timeout=40)
             if png:
                 return await bot.send(MessageSegment.image(png))
         except Exception as e:

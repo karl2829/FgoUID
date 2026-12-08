@@ -29,6 +29,8 @@ WIKI = _wiki()
 STEPS = [
     ("sync_from_wiki.py", "从者 / 活动 / 道具名",
      ("servant_entities", "SELECT COUNT(*) FROM servant_entities")),
+    ("sync_official.py", "官网公告（活动/卡池，最近一年）",
+     ("official_events", "SELECT COUNT(*) FROM official_events")),
     ("sync_quests.py", "关卡名（wiki 机器契约）",
      ("quest_names", "SELECT COUNT(*) FROM quest_names")),
     ("sync_shops.py", "商店名（wiki 机器契约）",
