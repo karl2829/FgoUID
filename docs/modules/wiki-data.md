@@ -1,21 +1,167 @@
 ---
 module: wiki-data
 title: wiki 数据与同步
-status: draft
+status: stable
 updated: 2026-12-08
-code: [tools/sync_from_wiki.py, tools/sync_all.py, tools/sync_cards_all.py, tools/sync_ce.py]
+code: [tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_ce.py, tools/daily_sync.py, data/manual_servant_cards.json]
 tests: [tests/test_sync_all.py, tests/test_data_contract.py]
 depends: []
 ---
 
 # wiki 数据与同步
 
-> 状态：**P1 待迁移**（骨架已建，内容未填）。
-> 迁移来源：docs/DATA-SOURCES.md、docs/WIKI-FIRST.md、docs/FEATURES.md §2
-> 填完后把 `status` 改为 `stable`，并在「变更记录」写日期与提交。
+## 0. 30 秒摘要
 
-## 待办
+- 是什么：把 **fgo-wiki（唯一机器数据基准）** 同步成 FGOUID 的 `data/fgo.db`。
+- 给谁用：所有卡片/查询的底座；用户不直接看到。
+- 关键文件：`tools/sync_all.py`（编排）、`tools/sync_from_wiki.py`（从者/礼装/活动/卡池/别名）、
+  `tools/sync_cards_all.py`（从者卡模型）、`tools/sync_ce.py`（礼装详情）、`tools/daily_sync.py`（每日自动同步）。
+- **不要做**：构建期直连 Atlas/Mooncell；手改 `data/fgo.db`；让 CN/JP 目录复活。
 
-- [ ] 按 [`_TEMPLATE.md`](_TEMPLATE.md) 的 10 节填需求背景、输入输出、核心规则、实现方案、验证、坑。
-- [ ] 校对 `code:` / `tests:` 元数据，删掉已退役文件。
-- [ ] 旧文档对应段落改成“已迁移 → 本页”链接。
+## 1. 需求背景与目标
+
+- 问题：游戏接口只给“当前快照”，历史/图鉴/未来档期都要靠 wiki 整理；插件不能每次查询都联网。
+- 目标：
+  1. 运行期零 wiki、零外网依赖，只读本地 `fgo.db`。
+  2. 每日自动跟进新从者/礼装/活动/卡池，失败可回滚、不部署半截数据。
+  3. 同一实体只存一份（无区服副本），进度单独标。
+- 非目标：在 FGOUID 里解析 MD/爬 Mooncell（都在 wiki 仓完成）。
+
+## 2. 前置知识
+
+- canonical 单文件：`entities/servants/<id>.md`、`entities/craft-essences/<id>.md`、`entities/events/<id>.md`、
+  `entities/gacha/<id>.md`；中文/日文是字段，`国服实装` 是进度。
+- 契约文件：`data/servant_cards.json`（schema_version=1，`items[id].regions.CN/JP`）、
+  `data/progress.json`（`cn_progress` 日期）、`data/servant_cno.json`、`data/alias_map.json`、
+  `data/ce_names.json`、`data/ce_names_jp.json`、`data/strengthenings.json` 等。
+- 手工卡：玛修 800100 不自动解析，模型在 `data/manual_servant_cards.json`，同步时注入。
+- 详见 [`../DATA-SOURCES.md`](../DATA-SOURCES.md)、[`../WIKI-FIRST.md`](../WIKI-FIRST.md)。
+
+## 3. 输入
+
+| 输入 | 来源 | 说明 |
+|---|---|---|
+| canonical MD | `<wiki>/entities/{servants,craft-essences,events,gacha}/*.md` | 人类可读 + 机器解析 |
+| 机器契约 JSON | `<wiki>/data/*.json` | 优先于 MD 解析（schema_version 校验）|
+| raw 抓取 | `<wiki>/raw/**` | 卡面/图标/详情兜底（如 `ce_details`）|
+| 环境 | `FGO_WIKI` | wiki 仓库路径，默认 `~/fgo-wiki` |
+
+## 4. 输出
+
+| 输出 | 位置 | 说明 |
+|---|---|---|
+| 从者主数据 | `servant_entities`（487，单行 + `cn_released`）| 名称/职阶/星级/属性/特性/卡池/进度 |
+| 从者卡模型 | `servant_card_entities`（487，`current_data`/`latest_data`）| zlib JSON，玛修手工注入 |
+| 礼装 | `craft_essences`（2723，单行 `name`/`name_jp`/`cn_released`）| 同 ID 一行 |
+| 礼装详情 | `ce_details`（2733，单行）| 卡面/效果/解说，国服优先、日服补空 |
+| 活动/卡池 | `events` / `gacha` / `gacha_names` | 活动/卡池按 ID 各存一份 |
+| 别名/派生 | `aliases`、`servant_cno`、`bond_ce`、`bond_bonus*`、`svt_ascension`、`svt_strengthening`、`quest_names`、`shop_names`、`mystic_codes`、`craft_essences`… | 由各 sync 脚本写入 |
+
+## 5. 核心规则
+
+1. **wiki 是唯一机器数据源**：构建期脚本只读 wiki 产物；`tests/test_data_contract.py` 禁止直连 Atlas/Mooncell。
+2. **单文件、无区服**：同一实体一份 MD；中文/日文是字段，国服实装是 `cn_released`。
+3. **契约优先**：有 `data/*.json` 的（从者卡/图鉴编号/强化/关卡/商店/卡池 ID/羁绊）只读契约并校验 `schema_version`。
+4. **顺序有依赖**：基础表（从者/礼装/卡池）先落，派生表（别名/羁绊/关卡）后算；见 `sync_all.STEPS`。
+5. **手工数据不可覆盖**：玛修 800100 从 `manual_servant_cards.json` 注入；全量重建后 `forms` 必须仍为 3。
+6. **失败回滚**：`daily_sync.py` 落库前备份 `fgo.db`；校验不过（CN 从者数/五星分母/卡片数/玛修 forms）→ 回滚、不部署。
+7. **NO.id 不是别名**：等于自身图鉴编号的纯数字别名在同步时丢弃（见 alias 模块）。
+
+## 6. 实现方案
+
+### 6.1 编排 `tools/sync_all.py`
+
+`STEPS` 顺序（18 步，2026-12）：
+
+| # | 脚本 | 写入表 |
+|---|---|---|
+| 1 | `sync_from_wiki.py` | `servant_entities`、`craft_essences`、`events`、`gacha`、`aliases`、`item_names` |
+| 2 | `sync_quests.py` | `quest_names` |
+| 3 | `sync_shops.py` | `shop_names` |
+| 4 | `sync_gacha.py` | 回填 `gacha`（banner/UP）|
+| 5 | `sync_gacha_ids.py` | `gacha_names` |
+| 6 | `sync_cards_all.py` | `servant_card_entities` |
+| 7 | `sync_mystic.py` | `mystic_codes` |
+| 8 | `sync_ce.py` | `ce_details` |
+| 9 | `sync_ce_names.py` | `ce_names` |
+| 10 | `sync_servant_cno.py` | `servant_cno` |
+| 11 | `sync_bond_ce.py` | `bond_ce` |
+| 12 | `sync_bond_bonus.py` | `bond_bonus` |
+| 13 | `sync_voice.py` | `svt_voice` |
+| 14 | `fix_default_aliases.py` | 修正 `aliases` 指向 |
+| 15 | `sync_ascension.py` | `svt_ascension` |
+| 16 | `sync_strengthenings.py` | `svt_strengthening` |
+| 17 | `sync_bond_bonus_svt.py` | `bond_bonus_svt` |
+| 18 | `verify_bond_bonus.py` | 校正 `bond_bonus` 服务器/译名 |
+
+- `--check` 只读库对比条数；传关键词只跑匹配步骤。
+- 每步统计前后行数，失败汇总但不静默。
+
+### 6.2 `sync_from_wiki.py`
+
+- 从者：解析 canonical MD → `servant_entities`；别名写 `aliases`（纯数字等于自身 cno 的跳过）。
+- 礼装：单行 `craft_essences`；效果取「中文（未实装取日文）」；日文名优先 `data/ce_names_jp.json`（canonical 已回填）。
+- 活动/卡池：按 ID 各存一份（ID 本身不同，不跨区合并）；活动档期分国服/最新两列。
+- 同时重建 `aliases` 表（`alias_map.json` + 名称/日文名 + 手工别名）。
+
+### 6.3 `sync_cards_all.py`
+
+- 读 `data/servant_cards.json`（schema_version=1），一项含 CN/JP 两个投影。
+- 写单行 `servant_card_entities(id, current_data, latest_data, built_at)`；缺一边互相回退由读取层处理。
+- 玛修 800100 跳过契约，从 `data/manual_servant_cards.json` 注入。
+- 旧 `sync_cards.py` / `sync_cards_jp.py` 已退役为转调包装。
+
+### 6.4 `sync_ce.py`
+
+- 读 `raw/craft-essences/{CN,JP}/*.json`；国服先读、日服只补空字段；同一 ID 一行。
+- 效果文本清洗 `[servantName id](职阶)`；解说去掉 MD 页脚。
+- 每次重建 `ce_details`（派生数据，可重算）。
+
+### 6.5 每日自动同步 `tools/daily_sync.py`（cron 20:00）
+
+1. wiki `scripts/sync_all.py`（增量拉取 → 生成 canonical/契约）
+2. FGOUID `tools/sync_all.py`
+3. 校验 → 提交两仓 → push origin+server → 服务器 reset（**不重启容器**）
+- cron 无代理变量：脚本内补 `HTTP(S)_PROXY=127.0.0.1:7890`。
+
+## 7. 配置与开关
+
+| 配置 | 默认 | 影响 |
+|---|---|---|
+| `FGO_WIKI` | `~/fgo-wiki` | wiki 仓路径 |
+| `--check` | 关 | 只读对比，不写库 |
+| `HTTP(S)_PROXY` | cron 内 7890 | wiki 拉取 |
+| 状态文件 | `data/*_sync_state*.json` | 增量判断，时间戳不算新增 |
+
+## 8. 验证
+
+```bash
+cd /home/dsh/fgo/FGOUID
+FGO_WIKI=/home/mila/fgo-wiki python3 tools/sync_all.py          # 18/18
+FGO_WIKI=/home/mila/fgo-wiki python3 tools/sync_all.py --check  # 只读对比
+bash tools/test.sh                                              # 含契约门禁
+```
+
+手工核对：
+
+```sql
+SELECT COUNT(*) FROM servant_entities;        -- 487
+SELECT COUNT(*) FROM servant_card_entities;   -- 487
+SELECT COUNT(*) FROM craft_essences;          -- 2723
+SELECT COUNT(*) FROM ce_details;              -- 2733
+```
+
+## 9. 已知限制与坑
+
+- **全量重建会清空派生表**：`sync_from_wiki` 会 drop `ce_details`/`mystic_codes` 等，必须让 `sync_all` 跑完；单跑前先确认。
+- 6 个 raw 校验失败从者（106400/205600/306100/505900/605200/1102100）：契约沿用上一版模型，raw 刷新后自动恢复。
+- 不要手工跑 `sync_from_wiki + sync_cards_all` 补单个新从者：玛修手工卡/礼装详情会被重算，走定向流程（见 HANDOFF）。
+- 礼装 `effect` 解析依赖 `- **效果**：` 行；新格式变化要同步改 `sync_from_wiki.py`。
+- 卡池 ID 含日期+名称，国服/最新 ID 不同，不能按名称跨区合并。
+
+## 10. 变更记录
+
+| 日期 | 变更 | 提交 |
+|---|---|---|
+| 2026-12-08 | 建立模块文档（P0 骨架 → P1 填充）| f10fd0e |
+| 2026-12-07 | 礼装单行化、日文名回填、无区服收尾 | 0f3a4c7 / a1704a8 |

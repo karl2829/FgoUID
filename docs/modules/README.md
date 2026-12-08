@@ -7,7 +7,7 @@
 | 模块 | 文档 | 主要代码 | 测试 | 依赖 | 状态 |
 |---|---|---|---|---|---|
 | wiki 数据与同步 | [wiki-data.md](wiki-data.md) | `tools/sync_*.py`、`tools/sync_all.py` | `test_sync_all.py`、`test_data_contract.py` | — | draft（P1）|
-| 别名系统 | [alias.md](alias.md) | `core/aliases.py`、`core/alias_card.py`、`core/db.py` | `test_aliases.py`、`test_alias_card.py`、`test_query_rules.py` | wiki-data | draft（P1）|
+| 别名系统 | [alias.md](alias.md) | `core/aliases.py`、`core/alias_card.py`、`core/db.py` | `test_aliases.py`、`test_alias_card.py`、`test_query_rules.py` | wiki-data | **stable** |
 | 礼装羁绊加成 | [bond-bonus.md](bond-bonus.md) | `core/bond_rank.py`、`core/bond_rank_card.py`、`tools/sync_bond_bonus*.py` | `test_bond_cond.py` | wiki-data | draft（P1）|
 | 卡池与活动 | [gacha-event.md](gacha-event.md) | `core/gacha_card.py`、`core/event_card.py`、`core/calendar_card.py` | `test_year_pools.py`、`test_pool_window.py` | wiki-data | draft（P1）|
 | Chaldea 阵容 | [chaldea.md](chaldea.md) | `core/chaldea.py`、`core/teams_ui.py` | `test_chaldea_pure.py` | — | draft（P1）|
@@ -18,7 +18,7 @@
 | 年终总结 | [summary.md](summary.md) | `core/summary.py`、`core/summary_card.py` | `test_summary.py` | gacha-history、profile | draft（P1）|
 | 设置相关 | [settings.md](settings.md) | `core/settings.py`、`core/settings_card.py` | `test_settings.py` | — | draft（P1）|
 | 渲染 / 素材 / 缓存 | [rendering.md](rendering.md) | `core/render.py`、`card/`、`templates/`、`core/hot_assets.py` | `test_templates.py`、`test_fonts.py`、`test_ce_card.py`、`test_servant_card.py` | — | draft（P1）|
-| 检索与指令路由 | [search-routing.md](search-routing.md) | `core/search.py`、`core/parsing.py`、`__init__.py` | `test_search_resolve.py`、`test_command_merge.py` | alias、wiki-data | draft（P1）|
+| 检索与指令路由 | [search-routing.md](search-routing.md) | `core/search.py`、`core/parsing.py`、`__init__.py` | `test_search_resolve.py`、`test_command_merge.py` | alias、wiki-data | **stable** |
 
 ## 模块边界速记
 

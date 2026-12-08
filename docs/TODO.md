@@ -9,8 +9,8 @@ AGENTS 已加“文档驱动开发”入口与“文档同步”硬规则。
 
 ### P1 模块文档迁移（待办）
 
-- [ ] wiki 数据与同步：`modules/wiki-data.md`（源：DATA-SOURCES / WIKI-FIRST / FEATURES §2）
-- [ ] 别名系统：`modules/alias.md`（源：FEATURES 别名段 / GLOSSARY 编号规则）
+- [x] wiki 数据与同步：`modules/wiki-data.md`
+- [x] 别名系统：`modules/alias.md`
 - [ ] 礼装羁绊加成：`modules/bond-bonus.md`（源：FEATURES 羁绊加成礼装段）
 - [ ] 卡池与活动：`modules/gacha-event.md`
 - [ ] Chaldea 阵容：`modules/chaldea.md`
@@ -21,7 +21,7 @@ AGENTS 已加“文档驱动开发”入口与“文档同步”硬规则。
 - [ ] 年终总结：`modules/summary.md`
 - [ ] 设置相关：`modules/settings.md`
 - [ ] 渲染 / 素材 / 缓存：`modules/rendering.md`（源：CARD-STYLE / ASSETS-HOT）
-- [ ] 检索与指令路由：`modules/search-routing.md`
+- [x] 检索与指令路由：`modules/search-routing.md`
 - [ ] 每份填完：`status: stable`、补「变更记录」、旧文档对应段改成“已迁移 → 模块文档”链接
 - [ ] `FEATURES.md` 缩成「指令 → 模块」索引（内容已迁走）
 
