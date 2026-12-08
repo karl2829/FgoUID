@@ -1585,7 +1585,8 @@ async def _alias_query(bot: Bot, ev: Event, name: str):
     name = (name or "").strip(" 　·・,，。")
     if not name:
         return await bot.send("用法：fgo<名称>别名，比如 fgoC呆别名 / fgo奥伯龙别名")
-    matches = searcher.resolve(name, scope_of(ev))
+    # 别名查询只认名称/别名，不查图鉴编号（fgo别名 215 按别名找两仪式）
+    matches = searcher.resolve(name, scope_of(ev), allow_cno=False)
     if not matches:
         return await bot.send(
             f"没找到「{name}」\n"
@@ -1746,7 +1747,7 @@ async def fgo_alias(bot: Bot, ev: Event):
     alias = tokens[-1]
     target = " ".join(tokens[:-1]).strip()
 
-    matches = searcher.resolve(target, scope)
+    matches = searcher.resolve(target, scope, allow_cno=False)
     if etype:
         matches = [(t, rows) for t, rows in matches if t == etype]
     if not matches:

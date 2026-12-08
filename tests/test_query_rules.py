@@ -8,8 +8,8 @@ def test_explicit_servant_supports_cno():
 
 
 def test_free_query_does_not_treat_number_as_cno():
-    # 215 是两仪式的真实别名（≠ 她的图鉴编号 92），所以自由查询按别名命中
-    assert [r["id"] for r in db.find_servants("215", allow_cno=False)] == ["602300"]
+    # 215 是剑式（Saber 两仪式，No.91）的真实别名 → 自由查询按别名命中
+    assert [r["id"] for r in db.find_servants("215", allow_cno=False)] == ["102800"]
     # 34 只是莎士比亚的图鉴编号，没有别名含义 → 自由查询不命中
     assert db.find_servants("34", allow_cno=False) == []
     assert search.resolve("34", "u:1", allow_cno=False) == []
@@ -44,5 +44,6 @@ def test_numeric_alias_equal_to_cno_is_not_stored():
 
 
 def test_alias_card_shows_real_numeric_alias():
-    assert "215" in db.builtin_aliases("servant", "602300")
-    assert "215" not in db.builtin_aliases("servant", "503900")
+    assert "215" in db.builtin_aliases("servant", "102800")   # 剑式
+    assert "215" not in db.builtin_aliases("servant", "602300")  # 杀式
+    assert "215" not in db.builtin_aliases("servant", "503900")  # 斯卡蒂（No.215）
