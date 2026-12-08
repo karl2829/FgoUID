@@ -1,0 +1,148 @@
+# FGOUID 全局架构与开发规范
+
+> 文档体系入口。新会话按这个顺序读：
+> **本页 → [`GLOSSARY.md`](GLOSSARY.md) → [`modules/README.md`](modules/README.md) → 目标模块文档**。
+> 最后核对：2026-12-08。
+
+## 0. 文档地图
+
+| 文档 | 作用 | 什么时候读 |
+|---|---|---|
+| 本页 `ARCHITECTURE.md` | 全局目标、架构、规则、流程 | 每次新会话 / 大改前 |
+| [`GLOSSARY.md`](GLOSSARY.md) | 游戏术语 + 项目术语 | 看到不懂的词、写规则前 |
+| [`modules/README.md`](modules/README.md) | 13 个模块的索引 | 定位改哪里 |
+| `modules/<模块>.md` | 单个模块的需求与实现 | 改该模块前必读 |
+| [`adr/`](adr/README.md) | 架构决策记录（不可逆/反复争论的）| 想推翻旧设计前 |
+| [`DATA-RULES.md`](DATA-RULES.md) | 账号数据口径（实测结论）| 动数字前 |
+| [`DATA-SOURCES.md`](DATA-SOURCES.md) | 每个数字/每张图的来源 | 接数据源前 |
+| [`FEATURES.md`](FEATURES.md) | 旧版指令总表（逐步拆进模块文档）| 查历史实现 |
+| [`CARD-STYLE.md`](CARD-STYLE.md) | 卡片视觉规范 | 改模板/样式前 |
+| [`MAINTENANCE.md`](MAINTENANCE.md) | 部署、重启、缓存、排查 | 上线/运维 |
+| [`HANDOFF.md`](HANDOFF.md) | 最近改动与当前待办 | 刚接手 |
+
+**一条规则只写一处。** 模块文档里重复解释的，改成链接到本页 / GLOSSARY / DATA-RULES。
+
+## 1. 项目定位
+
+FGOUID 是 **GsCore（早柚核心）** 的 FGO 国服查询插件：**一条指令 → 一张图**。
+
+- 目标：用游戏登录快照 + fgo-wiki 机器数据，稳定产出准确的从者/礼装/卡池/账号卡片。
+- 用户：FGO 国服玩家（群聊/私聊），由机器人管理员安装。
+- **非目标**：不接 AI 对话、不做网页前端、不做游戏自动操作、不在构建期直连 Atlas/Mooncell。
+
+## 2. 技术栈
+
+| 层 | 技术 |
+|---|---|
+| 宿主 | GsCore（插件框架，`Plugins(force_prefix=["fgo"])`）|
+| 语言 | Python 3.12 |
+| 数据 | SQLite（`data/fgo.db`，只读查询）+ JSON 快照 |
+| 渲染 | HTML/CSS → pytakumi/Skia（`core/render.py`、`card/cardkit/`）|
+| 数据源 | fgo-wiki（唯一机器数据基准）、Atlas、Mooncell、Chaldea、游戏登录快照 |
+| 测试 | pytest（`bash tools/test.sh`，含 pyflakes）|
+
+## 3. 架构与数据流
+
+```text
+fgo-wiki（数据仓）
+   │  tools/sync_*.py（构建期，只读 wiki）
+   ▼
+data/fgo.db（从者/礼装/卡池/别名/羁绊…索引）
+   │  core/db.py（只读查询）
+   ▼
+core/*_card.py（模型 dict）
+   │  templates/*.html（只放样式，数据由 Python 填）
+   ▼
+core/render.py → pytakumi/Skia → PNG → data/FGOUID/cards/*.img（缓存）
+
+游戏登录快照 / 导入包
+   │  core/login.py / import_json.py
+   ▼
+data/FGOUID/<uid>/（账号数据、历史、快照）
+```
+
+边界：
+
+- **构建期**只读 fgo-wiki 产物，不直连外网（`tests/test_data_contract.py` 门禁）。
+- **运行期**只读本地 `fgo.db` 和用户目录，不联网取数据（素材图片按需下载）。
+- `core/` **不得 import `gsuid_core`**；指令注册只在 `__init__.py`。
+- `card/` 负责“模型 → HTML → 位图”，不查数据库。
+
+## 4. 目录职责
+
+| 目录 | 职责 |
+|---|---|
+| `__init__.py` | 指令注册、登录/同步/刷新流程、指令路由 |
+| `core/` | 业务逻辑：每张卡的模型、数据库读写、设置 |
+| `card/` | 从者卡渲染工具包与素材 |
+| `templates/` | 卡片 HTML/CSS 模板（只放样式）|
+| `assets/` | 随包小图标与字体 |
+| `data/` | `fgo.db` 索引 + 运行时用户目录 |
+| `overrides/` | 人工修正表（别名、UP 名单等）|
+| `tools/` | 同步/运维脚本，不参与运行时 |
+| `tests/` | pytest 用例 |
+| `docs/` | 本套文档 |
+
+## 5. 核心规则
+
+### 5.1 数据准确优先
+
+所有数字必须能追溯到「游戏登录快照 / fgo-wiki / Mooncell / Atlas / Chaldea」之一；
+拿不到就显示「未知」，**不要猜**。卡片页脚写明来源。
+
+### 5.2 不接 AI 对话
+
+只用 `@sv.on_command` / `on_fullmatch`，不写自然语言处理。不匹配就静默。
+
+### 5.3 渲染缓存按 HTML 哈希
+
+改模板/样式后必须 `rm -f data/FGOUID/cards/*.img`；缓存 key 含 HTML、画质、模板指纹。
+
+### 5.4 编号与别名
+
+- 只有 `fgo从者` / `fgo礼装` 支持图鉴编号，且编号优先于别名。
+- 自由查询 `fgo<词>` 与 `fgo别名` 只认名称/别名，不把数字当编号。
+- 详见 [`GLOSSARY.md`](GLOSSARY.md) 与 [`adr/`](adr/README.md)。
+
+### 5.5 数据进度，不是区服
+
+fgo-wiki 只存一份 canonical：中文/日文是语言字段，国服是否实装是进度字段。
+设置里的 `数据进度` 只有「国服 / 最新」；代码里不建 CN/JP 副本。
+
+### 5.6 游戏常识
+
+灵基、再临、灵衣、图鉴编号、宝具三要素等术语统一看 [`GLOSSARY.md`](GLOSSARY.md)。
+**灵基 1/2/3 = 战斗形象，只有三套，不是突破次数。**
+
+## 6. 交互原则
+
+- 一条指令对应一张图；出图失败降级为文字，不报错刷屏。
+- 自由查询未命中时**静默**，不回复“没找到”（显式指令才提示）。
+- 多候选时列候选并给出收窄方式（职阶/星级/全名），不替用户猜。
+- 文案用中文，不用「国服/日服区服」说法，统一用「国服已实装 / 最新」。
+- 限频、权限、黑名单在指令入口统一处理。
+
+## 7. 开发流程（文档驱动）
+
+1. **需求**：先改目标模块文档的「需求背景 / 输入输出 / 核心规则」。
+2. **实现**：补「实现方案」（文件、函数、表、缓存），再写代码。
+3. **测试**：补「验证」，跑 `bash tools/test.sh`。
+4. **发布**：按 [`MAINTENANCE.md`](MAINTENANCE.md) 部署，更新模块文档 `updated` 与「变更记录」。
+
+**硬规则：改模块代码/规则，必须在同一提交更新对应模块文档。** 文档和代码不一致视为 bug。
+
+## 8. 模块索引
+
+见 [`modules/README.md`](modules/README.md)（13 个模块：wiki 数据、别名、礼装羁绊加成、卡池活动、Chaldea、登录导入、抽卡记录、档案数据、趣味、年终总结、设置、渲染素材、检索路由）。
+
+## 9. 文档维护
+
+- 模板：[`modules/_TEMPLATE.md`](modules/_TEMPLATE.md)；单页 ≤ 200 行，超了拆 `<模块>-impl.md`。
+- 状态：`draft`（在写）/ `stable`（与代码一致）/ `deprecated`（保留索引）。
+- 重要决策写 ADR（一决策一文件），不要只在聊天里定。
+- 文档测试（P2）：检查索引完整、必需章节、链接存在、`code:` 路径存在。
+
+## 10. 已知限制与待办
+
+- 账号数据口径：[`DATA-RULES.md`](DATA-RULES.md)
+- 待办与迁移计划：[`TODO.md`](TODO.md)
