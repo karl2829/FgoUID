@@ -13,6 +13,7 @@
 
 - **数据来源只写在页尾**；正文、提示行、副标题里不再重复写来源。
 - 页尾格式固定：`数据来源　<来源> · <来源>　｜　版权所有　TYPE-MOON / FGO PROJECT`
+- 页尾必须居中（`justify-content:center`）；外框/页眉/页脚统一规范见 [`RENDERING.md`](RENDERING.md) §5.1
 - **只允许这 6 个来源名**，并**严格按官方写法区分大小写**（不要写成全小写/全大写）：
 
   `fgo-wiki` · `Atlas Academy API` · `Mooncell` · `Chaldea` · `游戏登录快照` · `游戏官网`
