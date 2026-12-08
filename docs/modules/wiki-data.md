@@ -12,11 +12,12 @@ depends: []
 
 ## 0. 30 秒摘要
 
-- 是什么：把 **fgo-wiki（唯一机器数据基准）** 同步成 FGOUID 的 `data/fgo.db`。
+- 是什么：把 **fgo-wiki（唯一机器数据基准）** 同步成 FGOUID 的 `data/fgo.db`（**只读**，随插件更新）。
 - 给谁用：所有卡片/查询的底座；用户不直接看到。
 - 关键文件：`tools/sync_all.py`（编排）、`tools/sync_from_wiki.py`（从者/礼装/活动/卡池/别名）、
   `tools/sync_cards_all.py`（从者卡模型）、`tools/sync_ce.py`（礼装详情）、`tools/daily_sync.py`（每日自动同步）。
-- **不要做**：构建期直连 Atlas/Mooncell；手改 `data/fgo.db`；让 CN/JP 目录复活。
+- **不要做**：运行期写 `data/fgo.db`；构建期直连 Atlas/Mooncell；让 CN/JP 目录复活。
+  活动/卡池只用官网公告，不用 Atlas/Mooncell 的预估数据。
 
 ## 0.1 覆盖指令
 
@@ -66,10 +67,12 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | 输出 | 位置 | 说明 |
 |---|---|---|
 | 从者主数据 | `servant_entities`（487，单行 + `cn_released`）| 名称/职阶/星级/属性/特性/卡池/进度 |
+| **官网活动** | `official_events` | 官网公告清洗后的活动（title/start/end/kind/url）|
+| **官网卡池** | `official_gacha` | 官网公告清洗后的卡池（title/start/end/banner）|
 | 从者卡模型 | `servant_card_entities`（487，`current_data`/`latest_data`）| zlib JSON，玛修手工注入 |
 | 礼装 | `craft_essences`（2723，单行 `name`/`name_jp`/`cn_released`）| 同 ID 一行 |
 | 礼装详情 | `ce_details`（2733，单行）| 卡面/效果/解说，国服优先、日服补空 |
-| 活动/卡池 | `events` / `gacha` / `gacha_names` | 活动/卡池按 ID 各存一份 |
+| 活动/卡池（旧）| `events` / `gacha` / `gacha_names` | 保留给抽卡记录/历史归属，**不再用于活动/卡池展示** |
 | 别名/派生 | `aliases`、`servant_cno`、`bond_ce`、`bond_bonus*`、`svt_ascension`、`svt_strengthening`、`quest_names`、`shop_names`、`mystic_codes`、`craft_essences`… | 由各 sync 脚本写入 |
 
 ## 5. 核心规则
@@ -81,20 +84,25 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 5. **手工数据不可覆盖**：玛修 800100 从 `manual_servant_cards.json` 注入；全量重建后 `forms` 必须仍为 3。
 6. **失败回滚**：`daily_sync.py` 落库前备份 `fgo.db`；校验不过（CN 从者数/五星分母/卡片数/玛修 forms）→ 回滚、不部署。
 7. **NO.id 不是别名**：等于自身图鉴编号的纯数字别名在同步时丢弃（见 alias 模块）。
+8. **活动/卡池只认官网公告**：`official_events` / `official_gacha` 由 wiki 清洗后的公告数据生成，
+   只保留最近一年；不写 Atlas/Mooncell 的预估/日服数据。
+9. **`fgo.db` 运行期只读**：机器人自己的状态写 `data/FGOUID/fgouid.db`，不写 `fgo.db`。
 
 ## 6. 实现方案
 
 ### 6.1 编排 `tools/sync_all.py`
 
-`STEPS` 顺序（18 步，2026-12）：
+`STEPS` 顺序（19 步，2026-12）：
 
 | # | 脚本 | 写入表 |
 |---|---|---|
 | 1 | `sync_from_wiki.py` | `servant_entities`、`craft_essences`、`events`、`gacha`、`aliases`、`item_names` |
+| 1.1 | `sync_official.py` | `official_events` / `official_gacha`（官网公告，最近一年）|
 | 2 | `sync_quests.py` | `quest_names` |
 | 3 | `sync_shops.py` | `shop_names` |
 | 4 | `sync_gacha.py` | 回填 `gacha`（banner/UP）|
 | 5 | `sync_gacha_ids.py` | `gacha_names` |
+| 5.1 | `sync_official.py` | `official_events` / `official_gacha`（官网公告，保留 1 年）|
 | 6 | `sync_cards_all.py` | `servant_card_entities` |
 | 7 | `sync_mystic.py` | `mystic_codes` |
 | 8 | `sync_ce.py` | `ce_details` |
@@ -152,7 +160,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 
 ```bash
 cd /home/dsh/fgo/FGOUID
-FGO_WIKI=/home/mila/fgo-wiki python3 tools/sync_all.py          # 18/18
+FGO_WIKI=/home/mila/fgo-wiki python3 tools/sync_all.py          # 19/19
 FGO_WIKI=/home/mila/fgo-wiki python3 tools/sync_all.py --check  # 只读对比
 bash tools/test.sh                                              # 含契约门禁
 ```
@@ -164,9 +172,16 @@ SELECT COUNT(*) FROM servant_entities;        -- 487
 SELECT COUNT(*) FROM servant_card_entities;   -- 487
 SELECT COUNT(*) FROM craft_essences;          -- 2723
 SELECT COUNT(*) FROM ce_details;              -- 2733
+SELECT COUNT(*) FROM official_events;         -- 16（活动+维护）
+SELECT COUNT(*) FROM official_gacha;          -- 12
 ```
 
 ## 9. 已知限制与坑
+
+- **官网公告只保留一年**：更早的活动/卡池只在旧 `events`/`gacha` 历史表里，不用于展示。
+- 官网没写日期就存空，卡片显示「未知」，**不推算**。
+- 旧 `events` 表来自 Atlas eventQuest，日期全空，只能给历史/归属用，不能拿来展示活动。
+- `fgo.db` 随插件更新，非订阅用户不更新插件就看不到新公告数据。
 
 - **全量重建会清空派生表**：`sync_from_wiki` 会 drop `ce_details`/`mystic_codes` 等，必须让 `sync_all` 跑完；单跑前先确认。
 - 6 个 raw 校验失败从者（106400/205600/306100/505900/605200/1102100）：契约沿用上一版模型，raw 刷新后自动恢复。

@@ -13,6 +13,7 @@ depends: []
 ## 0. 30 秒摘要
 
 - 是什么：用户/群偏好开关（出图/语言/画质/技能/进度/限频/公告订阅/抽卡记录）+ 公告测试。
+  公告订阅只推送**维护公告**，按群/人分别设置，不参与活动/卡池数据。
 - 给谁用：`fgo设置`、`fgo设置抽卡记录`、`fgo公告测试/推送测试`。
 - 关键文件：`core/settings.py`（偏好）、`core/settings_card.py`、`core/news.py`（公告测试）。
 - **不要做**：用 GsCore 插件配置存“用户当场改”的开关；把设置写进 `fgo.db`；把帮助/诊断/反馈/黑名单塞回来（见 ops 模块）。
@@ -61,7 +62,7 @@ depends: []
 | `skill` 技能数值 | 精简 | 精简（Lv.1/6/10）/完整 |
 | `region` 数据进度 | 国服 | 国服/最新 |
 | `rate` 限频 | 12 次/分 | 0 = 不限 |
-| `notice` 公告订阅 | 关 | 开/关 |
+| `notice` 公告订阅 | 关 | 开/关（只推维护公告，按群/人）|
 | `hist` 抽卡记录 | 保留 | 开/关 |
 
 ### 5.2 规则
@@ -69,7 +70,8 @@ depends: []
 1. 群聊设置对群内所有人生效；私聊设置只影响本人。
 2. 改设置当场生效，不需要重启；未设置的键读默认值。
 3. `fgo设置` 的卡片与文字共用 `format_settings()`，出图失败降级文字。
-4. 公告测试只发最近一条维护公告，用于检查推送/渲染链路。
+4. 公告订阅只推送维护公告；推送去重状态写 `data/FGOUID/fgouid.db`，不清洗、不写 `fgo.db`。
+5. 公告测试只发最近一条维护公告，用于检查推送/渲染链路。
 
 ## 6. 实现方案
 
@@ -78,8 +80,10 @@ depends: []
 | 偏好 | `core/settings.py::get/put/all_of/scope_of` | 读写 settings.json；默认值 |
 | 设置卡 | `core/settings_card.py` | 模型 + `settings_card.html` |
 | 指令 | `__init__.py::fgo_settings/fgo_set_*` | 参数解析/校验 |
-| 公告测试 | `__init__.py::fgo_notice_test` + `core/news.py` | 拉最近公告并推送 |
-| 公告测试 | `__init__.py::fgo_notice_test` + `core/news.py` | 拉最近公告并推送 |
+| 公告测试 | `__init__.py::fgo_notice_test` + `core/news.py` | 拉最近维护公告并推送 |
+| 订阅推送 | `core/news.py` + `core/settings.py` | 按群/人订阅；状态写 `fgouid.db` |
+| 公告测试 | `__init__.py::fgo_notice_test` + `core/news.py` | 拉最近维护公告并推送 |
+| 订阅推送 | `core/news.py` + `core/settings.py` | 按群/人订阅；状态写 `fgouid.db` |
 
 ## 7. 配置与开关
 

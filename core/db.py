@@ -505,6 +505,106 @@ def search_events(query: str = "", limit: int = 5):
         con.close()
 
 
+def _official_event_dict(r) -> dict:
+    return {
+        "id": str(r["id"]),
+        "name": r["title"] or "",
+        "region": "CN",
+        "event_type": "维护" if (r["kind"] or "") == "maint" else "活动",
+        "start_time": (r["start_at"] or "")[:10],
+        "end_time": (r["end_at"] or "")[:10],
+        "status": "",
+        "banner": r["banner_url"] or "",
+        "file": "",
+        "title": r["title"] or "",
+        "kind": "维护" if (r["kind"] or "") == "maint" else "活动",
+        "start_at": (r["start_at"] or "")[:10],
+        "end_at": (r["end_at"] or "")[:10],
+        "end_guess": 0,
+    }
+
+
+def search_official_events(query: str = "", limit: int = 5, include_maint: bool = False):
+    """官网活动（official_events，只读）。默认只取活动，日历再单独带维护。"""
+    con = _conn()
+    today = date.today().isoformat()
+    try:
+        sql = "SELECT * FROM official_events WHERE 1=1"
+        params: list = []
+        if not include_maint:
+            sql += " AND kind = 'event'"
+        if (query or "").strip():
+            sql += " AND title LIKE ?"
+            params.append(f"%{query.strip()}%")
+            sql += " ORDER BY start_at DESC LIMIT ?"
+        else:
+            sql += (" AND start_at != '' AND (end_at = '' OR end_at >= ?)"
+                    " ORDER BY start_at ASC LIMIT ?")
+            params.append(today)
+        params.append(limit)
+        return [_official_event_dict(r) for r in con.execute(sql, params).fetchall()]
+    finally:
+        con.close()
+
+
+def _official_gacha_dict(r) -> dict:
+    return {
+        "id": str(r["id"]),
+        "name": r["title"] or "",
+        "region": "CN",
+        "gacha_type": "卡池",
+        "status": "",
+        "start_time": (r["start_at"] or "")[:10],
+        "end_time": (r["end_at"] or "")[:10],
+        "up_servants": "",
+        "banner": r["banner_url"] or "",
+        "file": "",
+    }
+
+
+def search_official_gacha(query: str = "", limit: int = 5):
+    con = _conn()
+    today = date.today().isoformat()
+    try:
+        sql = "SELECT * FROM official_gacha WHERE 1=1"
+        params: list = []
+        if (query or "").strip():
+            sql += " AND title LIKE ?"
+            params.append(f"%{query.strip()}%")
+            sql += " ORDER BY start_at DESC LIMIT ?"
+        else:
+            sql += (" AND start_at != '' AND (end_at = '' OR end_at >= ?)"
+                    " ORDER BY start_at ASC LIMIT ?")
+            params.append(today)
+        params.append(limit)
+        return [_official_gacha_dict(r) for r in con.execute(sql, params).fetchall()]
+    finally:
+        con.close()
+
+
+def official_calendar(limit: int = 60) -> list[dict]:
+    """日历数据：活动 + 维护（official_events）+ 卡池（official_gacha）。"""
+    con = _conn()
+    today = date.today().isoformat()
+    try:
+        ev = [_official_event_dict(r) for r in con.execute(
+            "SELECT * FROM official_events WHERE end_at = '' OR end_at >= ?"
+            " ORDER BY start_at ASC LIMIT ?", (today, limit)).fetchall()]
+        ga = [_official_gacha_dict(r) for r in con.execute(
+            "SELECT * FROM official_gacha WHERE end_at = '' OR end_at >= ?"
+            " ORDER BY start_at ASC LIMIT ?", (today, limit)).fetchall()]
+    finally:
+        con.close()
+    items = []
+    for r in ev:
+        items.append({"id": r["id"], "title": r["title"], "kind": r["kind"],
+                      "start_at": r["start_at"], "end_at": r["end_at"], "end_guess": 0})
+    for r in ga:
+        items.append({"id": r["id"], "title": r["name"], "kind": "召唤",
+                      "start_at": r["start_time"], "end_at": r["end_time"], "end_guess": 0})
+    return items
+
+
 def format_events(rows) -> str:
     if not rows:
         return "没有找到活动"

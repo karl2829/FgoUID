@@ -53,6 +53,20 @@ depends: []
 | 默认回复 | 消息 | 登录成功默认发「全部抽卡记录」卡 |
 | 归档 | `meta.prev_model` / 归档文件 | 年终总结跨年用 |
 
+## 4.1 用户数据存哪
+
+| 数据 | 位置 | 说明 |
+|---|---|---|
+| 账号汇总模型 | `data/FGOUID/users/<uid>.json.gz` → `model` | 当前年度统计/御主信息 |
+| 原始快照数组 | 同文件 `meta.usv_raw` / `coll_raw` / `gacha_raw` | 登录时解析出的原始行 |
+| 详细抽卡记录 | 同文件 `meta.sync.hist` | 累积保留，最多 730 天 / 20 万行；关“保留抽卡记录”则不存 |
+| 羁绊/日常/硬币/快照 | 同文件 `meta.bonds/daily/coins/snapshots` | 账号数据 |
+| 上一年模型 | 同文件 `meta.prev_model` | 年终总结跨年 |
+| 订阅推送状态 | `data/FGOUID/fgouid.db` | 机器人状态，不是账号数据 |
+| 公共数据 | `data/fgo.db` | 只读，不含任何用户数据 |
+
+> 原始 `topLogin` 不整包落盘；解析成上述模型/数组后丢弃。
+
 ## 5. 核心规则
 
 1. **首次同步全量**：遍历所有抽过的池（几百个，1–3 分钟）；之后只补 `changed_pools`。
