@@ -48,7 +48,7 @@ FGOUID 是 **GsCore（早柚核心）** 的 FGO 国服查询插件：**一条指
 fgo-wiki（数据仓）
    │  tools/sync_*.py（构建期，只读 wiki）
    ▼
-data/fgo.db（从者/礼装/卡池/别名/羁绊…索引，**只读**）
+data/fgo.db（从者/礼装/活动/卡池 official_*/别名/羁绊…索引，**只读**）
    │  core/db.py（只读查询）
    ▼
 core/*_card.py（模型 dict）
@@ -65,7 +65,7 @@ data/FGOUID/fgouid.db（机器人自己的库：订阅推送状态等，**可写
 
 边界：
 
-- **构建期**只读 fgo-wiki 产物，不直连外网（`tests/test_data_contract.py` 门禁）。
+- **构建期**从 fgo-wiki 产物构建；活动/卡池额外抓官网公告（`export_official`），不直连 Atlas/Mooncell 取展示数据。
 - **运行期完全不写 `fgo.db`**（它是 fgo-wiki 产物，随插件更新）；机器人自己的状态写
   `data/FGOUID/fgouid.db`（可读写）。
 - 活动/卡池数据只认**官网公告**，不再使用 Atlas/Mooncell 的预估/日服数据。

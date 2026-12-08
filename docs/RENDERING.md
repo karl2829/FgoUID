@@ -2,7 +2,7 @@
 type: infra
 title: 渲染 / 素材 / 缓存
 status: stable
-updated: 2026-12-08
+updated: 2026-12-09
 code: [core/render.py, card/build.py, card/fetch.py, card/cardkit/, templates/, core/hot_assets.py, core/prewarm.py, core/store.py]
 tests: [tests/test_templates.py, tests/test_fonts.py, tests/test_card_np_size.py, tests/test_ce_card.py, tests/test_servant_card.py, tests/test_hot_assets.py]
 depends: []
@@ -99,7 +99,7 @@ depends: []
 | 从者卡 | `card/templates/servant_card_data.html` | `core/card.py`、`card/build.py` | 名字按宽度 42→27px；NP 三套色；羁绊礼装运行时补；多灵基属性行；指令卡 36px；玛修 3 形态 |
 | 礼装卡 | `templates/ce_card.html` | `core/ce_card.py` | 同 ID 单行；图标 64px；固定等级礼装效果标满破；日文名 `name_jp` |
 | 御主衣服 | `templates/mystic_card.html` | `core/mystic_card.py` | 衣服图 + 技能词条逐级数值 |
-| 活动/卡池 | `templates/list_card.html`、`gacha_card.html` | `core/event_card.py`、`gacha_card.py` | 档期/UP/横幅，见 gacha-event |
+| 活动/卡池 | `templates/calendar_card.html`、`gacha_card.html` | `core/calendar_card.py`、`core/gacha_card.py` | 官网公告；`fgo活动`=`fgo日历`，旧活动列表卡已删除 |
 | 待强化 | `templates/strengthen_card.html` | `core/strengthen_card.py` | 数据来自 `svt_strengthening`；`fgo待强化` / `fgo强化 <从者>` |
 | 图鉴/档案/总结等 | 各自模板 | 对应模块 | 见 modules 索引 |
 
@@ -133,4 +133,5 @@ depends: []
 | 日期 | 变更 | 提交 |
 |---|---|---|
 | 2026-12-08 | 礼装图标 64px/object-fit；从者卡名字缩字号/指令卡 36px | de51ac8 / e68d24b |
+| 2026-12-09 | 日历/卡池/设置卡统一基础模板（金属框/四角/页眉字号/页脚居中）| a5c91ee / dd973f1 / 4e7046f / b87f468 |
 | 2026-12-08 | 建立模块文档（P1）| 本次 |

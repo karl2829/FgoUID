@@ -4,7 +4,7 @@ title: 卡池与活动
 status: stable
 updated: 2026-12-09
 code: [core/gacha_card.py, core/calendar_card.py, core/db.py, core/poolname.py]
-tests: [tests/test_year_pools.py, tests/test_pool_window.py]
+tests: [tests/test_official.py, tests/test_year_pools.py, tests/test_pool_window.py]
 depends: [wiki-data]
 ---
 
@@ -17,7 +17,7 @@ depends: [wiki-data]
 
 - 是什么：查官网公告里的活动、卡池、日历（活动 + 维护时间轴）。
 - 给谁用：`fgo活动`（= `fgo日历`，同一张官网公告日历）、`fgo卡池`。
-- 关键文件：`core/event_card.py`、`core/gacha_card.py`、`core/calendar_card.py`、`core/db.py`。
+- 关键文件：`core/gacha_card.py`、`core/calendar_card.py`、`core/db.py`。
 - **不要做**：用 Atlas/Mooncell 的预估/日服数据；运行期写 `fgo.db`；在卡片路径实时抓官网。
 
 ## 1. 需求背景与目标
@@ -46,14 +46,14 @@ depends: [wiki-data]
 |---|---|---|
 | 活动数据 | `fgo.db::official_events` | wiki 清洗后的官网活动公告，最近一年 |
 | 卡池数据 | `fgo.db::official_gacha` | wiki 清洗后的官网卡池公告，最近一年 |
-| 指令参数 | 用户 | `fgo活动 [词]`、`fgo卡池 [词]`、`fgo日历` |
+| 指令 | 用户 | `fgo活动` = `fgo日历`（同一张卡）；`fgo卡池 [词]` |
 
 ## 4. 输出
 
 | 输出 | 形式 | 说明 |
 |---|---|---|
+| 日历 | PNG/文字 | 官网活动 + 维护时间轴；`fgo活动` / `fgo日历` 共用 |
 | 卡池列表 | PNG/文字 | 官网卡池（当前+未来），标题/时间/横幅 |
-| 日历 | PNG/文字 | 活动 + 维护时间轴（只读 `fgo.db`）|
 
 ## 5. 核心规则
 
@@ -80,7 +80,7 @@ depends: [wiki-data]
 ```text
 fgo-wiki 官网公告清洗 → official_*.json → FGOUID sync_official → fgo.db
                                                               ↓ 只读
-fgo活动 / fgo卡池 / fgo日历 ← event_card / gacha_card / calendar_card
+fgo活动 / fgo日历 ← calendar_card；fgo卡池 ← gacha_card
 ```
 
 ## 7. 配置与开关
@@ -92,7 +92,7 @@ fgo活动 / fgo卡池 / fgo日历 ← event_card / gacha_card / calendar_card
 
 ## 8. 验证
 
-- 测试：`tests/test_year_pools.py`、`tests/test_pool_window.py`，以及官网公告清洗用例。
+- 测试：`tests/test_official.py`（清洗/排除/日期）、`tests/test_year_pools.py`、`tests/test_pool_window.py`。
 - 手工：
   - `fgo卡池` → 只出现官网卡池，不出现“介绍…推荐召唤内容”
   - `fgo活动` → 官网活动，标题/时间与官网一致
@@ -110,4 +110,6 @@ fgo活动 / fgo卡池 / fgo日历 ← event_card / gacha_card / calendar_card
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
-| 2026-12-09 | 重构：数据源改为官网公告（`official_*`），只读 `fgo.db`，订阅只推维护 | 本次 |
+| 2026-12-09 | `fgo活动` 直接指向 `fgo日历`，删除旧活动列表卡 | d45cec3 |
+| 2026-12-09 | 日历/卡池卡统一基础模板，页脚居中 | a5c91ee / dd973f1 |
+| 2026-12-09 | 重构：数据源改为官网公告（`official_*`），只读 `fgo.db`，订阅只推维护 | a327d8c |

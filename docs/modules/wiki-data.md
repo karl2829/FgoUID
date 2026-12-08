@@ -4,7 +4,7 @@ title: wiki 数据与卡片
 status: stable
 updated: 2026-12-09
 code: [tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_ce.py, tools/daily_sync.py, data/manual_servant_cards.json, core/card.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py]
-tests: [tests/test_sync_all.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_ce_card.py]
+tests: [tests/test_sync_all.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_ce_card.py, tests/test_official.py]
 depends: []
 ---
 
@@ -59,6 +59,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 |---|---|---|
 | canonical MD | `<wiki>/entities/{servants,craft-essences,events,gacha}/*.md` | 人类可读 + 机器解析 |
 | 机器契约 JSON | `<wiki>/data/*.json` | 优先于 MD 解析（schema_version 校验）|
+| 官网公告数据 | `<wiki>/data/official_announcements.json` | 活动/卡池；导出时合并旧数据、保留 365 天 |
 | raw 抓取 | `<wiki>/raw/**` | 卡面/图标/详情兜底（如 `ce_details`）|
 | 环境 | `FGO_WIKI` | wiki 仓库路径，默认 `~/fgo-wiki` |
 
@@ -77,7 +78,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 
 ## 5. 核心规则
 
-1. **wiki 是唯一机器数据源**：构建期脚本只读 wiki 产物；`tests/test_data_contract.py` 禁止直连 Atlas/Mooncell。
+1. **wiki 是唯一机器数据源**：构建期从 wiki 产物构建；活动/卡池额外抓官网公告清洗，不直连 Atlas/Mooncell 取展示数据（`tests/test_data_contract.py` 门禁）。
 2. **单文件、无区服**：同一实体一份 MD；中文/日文是字段，国服实装是 `cn_released`。
 3. **契约优先**：有 `data/*.json` 的（从者卡/图鉴编号/强化/关卡/商店/卡池 ID/羁绊）只读契约并校验 `schema_version`。
 4. **顺序有依赖**：基础表（从者/礼装/卡池）先落，派生表（别名/羁绊/关卡）后算；见 `sync_all.STEPS`。
