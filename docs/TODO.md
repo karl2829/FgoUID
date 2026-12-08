@@ -2,6 +2,36 @@
 
 > 最后更新：2026-12-02（晚）
 
+## 文档驱动开发（2026-12-08）
+
+P0 已完成：`ARCHITECTURE.md`、`GLOSSARY.md`、`modules/README.md` + 13 份模块骨架、`_TEMPLATE.md`、`adr/README.md`；
+AGENTS 已加“文档驱动开发”入口与“文档同步”硬规则。
+
+### P1 模块文档迁移（待办）
+
+- [ ] wiki 数据与同步：`modules/wiki-data.md`（源：DATA-SOURCES / WIKI-FIRST / FEATURES §2）
+- [ ] 别名系统：`modules/alias.md`（源：FEATURES 别名段 / GLOSSARY 编号规则）
+- [ ] 礼装羁绊加成：`modules/bond-bonus.md`（源：FEATURES 羁绊加成礼装段）
+- [ ] 卡池与活动：`modules/gacha-event.md`
+- [ ] Chaldea 阵容：`modules/chaldea.md`
+- [ ] 登录 / 导入：`modules/login-import.md`（源：DATA-RULES 前半）
+- [ ] 抽卡记录：`modules/gacha-history.md`
+- [ ] 档案数据：`modules/profile.md`（含“我的羁绊/硬币/图鉴”）
+- [ ] 趣味模块：`modules/fun.md`
+- [ ] 年终总结：`modules/summary.md`
+- [ ] 设置相关：`modules/settings.md`
+- [ ] 渲染 / 素材 / 缓存：`modules/rendering.md`（源：CARD-STYLE / ASSETS-HOT）
+- [ ] 检索与指令路由：`modules/search-routing.md`
+- [ ] 每份填完：`status: stable`、补「变更记录」、旧文档对应段改成“已迁移 → 模块文档”链接
+- [ ] `FEATURES.md` 缩成「指令 → 模块」索引（内容已迁走）
+
+### P2 防漂移（待办）
+
+- [ ] `tests/test_docs.py`：模块索引完整、每份文档有必需章节、内部链接存在、`code:` 路径存在
+- [ ] ADR 回填 0001–0006（去区服、数据进度、灵基、编号查询、玛修手工卡、渲染缓存）
+- [ ] 文档巡检：`updated` 超过 N 天且代码有变更时提示（先人工，后脚本）
+- [ ] 把“改代码必须同提交改文档”写进提交模板/检查清单
+
 ## 抽卡记录 / 时间轴（2026-12-02 定版）
 
 ### 数据口径（已实测确认）
