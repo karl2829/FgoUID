@@ -140,22 +140,33 @@ def _entity_rows(con, sql, params):
     return out
 
 
-def _search_rows(con, query: str, limit: int = 12):
-    """先图鉴编号，再精确别名，最后前缀/包含匹配（单行存储）。"""
+def _search_rows(con, query: str, limit: int = 12, allow_cno: bool = True):
+    """查询顺序：图鉴编号 → 名称完全一致 → 别名 → 前缀/包含。
+
+    ``allow_cno=False`` 用于自由查询 ``fgo215``：只认名称/别名，不把数字当编号。
+    """
     q = (query or "").strip()
     if not q:
         return []
-    cno = parse_cno(q)
-    if cno is not None:
-        rows = _entity_rows(
-            con,
-            "SELECT s.* FROM servant_cno c JOIN servant_entities s ON s.id = c.id"
-            " WHERE c.cno = ? ORDER BY s.cn_released DESC", (cno,))
-        if not rows:
+    if allow_cno:
+        cno = parse_cno(q)
+        if cno is not None:
             rows = _entity_rows(
-                con, "SELECT * FROM servant_entities WHERE id = ?", (cno,))
-        if rows:
-            return rows
+                con,
+                "SELECT s.* FROM servant_cno c JOIN servant_entities s ON s.id = c.id"
+                " WHERE c.cno = ? ORDER BY s.cn_released DESC", (cno,))
+            if not rows:
+                rows = _entity_rows(
+                    con, "SELECT * FROM servant_entities WHERE id = ?", (cno,))
+            if rows:
+                return rows
+    rows = _entity_rows(
+        con,
+        "SELECT * FROM servant_entities WHERE name_cn = ? OR name_jp = ?"
+        " ORDER BY cn_released DESC LIMIT ?",
+        (q, q, limit))
+    if rows:
+        return rows
     rows = _entity_rows(
         con,
         "SELECT * FROM servant_entities WHERE id IN"
@@ -163,7 +174,7 @@ def _search_rows(con, query: str, limit: int = 12):
         (q,))
     if rows:
         return rows
-    for pattern in (q, f"{q}%", f"%{q}%"):
+    for pattern in (f"{q}%", f"%{q}%"):
         rows = _entity_rows(
             con,
             "SELECT * FROM servant_entities WHERE name_cn LIKE ? OR name_jp LIKE ?"
@@ -185,18 +196,18 @@ def _dedupe(rows) -> list:
     return out
 
 
-def find_servants(query: str) -> list:
+def find_servants(query: str, allow_cno: bool = True) -> list:
     """从者查询：支持「职阶 + 名称」「名称 + 星级」，返回全部候选（重名不吃掉）。"""
     q = _resolve(query)
     con = _conn()
     try:
-        rows = _dedupe(_search_rows(con, q))
+        rows = _dedupe(_search_rows(con, q, allow_cno=allow_cno))
         if rows:
             return rows
         name, cls, star = _parse_servant_query(q)
         if not name or (cls is None and star is None):
             return []
-        rows = _dedupe(_search_rows(con, name))
+        rows = _dedupe(_search_rows(con, name, allow_cno=allow_cno))
         if cls:
             rows = [r for r in rows if (r["servant_class"] or "").lower() == cls]
         if star:
@@ -535,24 +546,31 @@ def format_gacha(rows) -> str:
 
 
 # ---------------------------------------------------------------- 礼装 / 御主衣服
-def find_ces(query: str, limit: int = 12) -> list:
-    """礼装查询：返回全部候选（同名礼装不再只取第一条）。"""
+def find_ces(query: str, limit: int = 12, allow_cno: bool = True) -> list:
+    """礼装查询：图鉴编号 → 名称完全一致 → 前缀/包含 → 别名（同名不合并）。"""
     q = _resolve(query).strip()
     if not q:
         return []
     con = _conn()
     try:
+        if allow_cno:
+            cno = parse_cno(q)
+            if cno is not None:
+                rows = con.execute(
+                    """SELECT c.* FROM ce_details d JOIN craft_essences c ON c.id = d.id
+                        WHERE d.collection_no = ?
+                     ORDER BY c.cn_released DESC, c.name LIMIT ?""",
+                    (cno, limit)).fetchall()
+                if rows:
+                    return _dedupe(rows)
         rows = con.execute(
-            """SELECT DISTINCT t.* FROM craft_essences t
-                WHERE t.id IN (SELECT entity_id FROM aliases
-                                WHERE alias = ? AND entity_type = 'ce')
-             ORDER BY t.cn_released DESC, t.name""",
-            (q,),
-        ).fetchall()
+            """SELECT * FROM craft_essences WHERE name = ? OR name_jp = ?
+             ORDER BY cn_released DESC, name LIMIT ?""",
+            (q, q, limit)).fetchall()
         if rows:
             return _dedupe(rows)
         seen, out = set(), []
-        for pattern in (q, f"{q}%", f"%{q}%"):
+        for pattern in (f"{q}%", f"%{q}%"):
             rows = con.execute(
                 """SELECT * FROM craft_essences WHERE name LIKE ? OR name_jp LIKE ?
                  ORDER BY cn_released DESC, name LIMIT ?""",
@@ -565,7 +583,15 @@ def find_ces(query: str, limit: int = 12) -> list:
                 out.append(r)
             if len(out) >= limit:
                 break
-        return out[:limit]
+        if out:
+            return out[:limit]
+        rows = con.execute(
+            """SELECT DISTINCT t.* FROM craft_essences t
+                WHERE t.id IN (SELECT entity_id FROM aliases
+                                WHERE alias = ? AND entity_type = 'ce')
+             ORDER BY t.cn_released DESC, t.name LIMIT ?""",
+            (q, limit)).fetchall()
+        return _dedupe(rows)[:limit]
     finally:
         con.close()
 
@@ -653,9 +679,24 @@ def builtin_aliases(etype: str, eid: str | int) -> list[str]:
             con.close()
     except sqlite3.Error:
         return []
+    cno = None
+    if etype == "servant":
+        try:
+            con = _conn()
+            try:
+                r = con.execute("SELECT cno FROM servant_cno WHERE id = ?",
+                                (str(eid),)).fetchone()
+                cno = int(r["cno"]) if r and r["cno"] else None
+            finally:
+                con.close()
+        except (sqlite3.Error, TypeError, ValueError):
+            cno = None
     for r in rows:
         a = str(r[0] or "").strip()
-        if not a or a.isdigit() or a in seen:   # 纯数字是图鉴编号，卡上已有
+        if not a or a in seen:
+            continue
+        # 纯数字别名：等于图鉴编号的已在卡面单独显示，不重复列；别的数字照常显示
+        if a.isdigit() and cno is not None and int(a) == cno:
             continue
         seen.add(a)
         out.append(a)

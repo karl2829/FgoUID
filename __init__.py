@@ -1662,7 +1662,8 @@ async def fgo_any(bot: Bot, ev: Event):
         if _cls and _nm:
             cls_filter, query = _cls, _nm
     scope = scope_of(ev)
-    matches = searcher.resolve(query, scope)
+    # 自由查询 fgo<词>：只认名称/别名，数字不当图鉴编号（fgo215 不查 No.215）
+    matches = searcher.resolve(query, scope, allow_cno=False)
     # 「名字 + 职阶」的职阶过滤要在别名捷径之前做，否则 fgo玉藻前 术
     # 会被别名捷径直接放行成两条候选
     if cls_filter:
