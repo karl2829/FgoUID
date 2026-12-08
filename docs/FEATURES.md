@@ -18,7 +18,8 @@
 | 档案数据 | [modules/profile.md](modules/profile.md) | `fgo档案`、`fgo图鉴`、`fgo我的羁绊`、`fgo硬币`、`fgo日常` |
 | 趣味模块 | [modules/fun.md](modules/fun.md) | `fgo今日老婆/老公` |
 | 年终总结 | [modules/summary.md](modules/summary.md) | `fgo年终总结` |
-| 设置相关 | [modules/settings.md](modules/settings.md) | `fgo设置`、黑名单、`fgo问题`、`fgo帮助`、`fgo诊断`、`fgo公告测试` |
+| 设置相关 | [modules/settings.md](modules/settings.md) | `fgo设置`、`fgo设置抽卡记录`、`fgo公告测试` |
+| 运维与自检 | [modules/ops.md](modules/ops.md) | `fgo帮助`、`fgo测试`、`fgo诊断`、`fgo问题`、`fgo问题列表`、`fgo拉黑/解黑/黑名单` |
 | 渲染 / 素材 / 缓存（基础设施）| [RENDERING.md](RENDERING.md) | 所有卡片共用；不是业务模块 |
 | 检索与指令路由 | [modules/search-routing.md](modules/search-routing.md) | `fgo<词>`、`fgo从者`、`fgo礼装`、`fgo御主衣服` |
 
@@ -26,8 +27,8 @@
 
 | 指令 | 别名 | 模块 |
 |---|---|---|
-| `fgo测试` | — | settings（链路自检）|
-| `fgo帮助` | — | settings |
+| `fgo测试` | — | ops（链路自检）|
+| `fgo帮助` | — | ops |
 | `fgo从者 <名/编号>` | — | wiki-data（从者卡；检索见 search-routing）|
 | `fgo礼装 <名/编号>` | — | wiki-data（礼装卡；检索见 search-routing）|
 | `fgo御主衣服 <名>` | — | wiki-data（御主衣服卡；检索见 search-routing）|
@@ -48,14 +49,15 @@
 | `fgo日常` | 状态/待办/周常/月常 | profile |
 | `fgo别名` | — | alias |
 | `fgo设置` | — | settings |
+| `fgo拉黑/解黑/黑名单` | 屏蔽/解除屏蔽/拉黑列表 | ops |
 | `fgo下载资源` | — | 基础设施（[RENDERING.md](RENDERING.md)）|
 | `fgo待强化` / `fgo强化 <名>` | 强化列表/强化待办/强化详情 | wiki-data |
 | `fgo登录` / `fgo确认` | 登陆/绑定/授权 | login-import |
 | `fgo刷新` | 增量 | login-import |
 | `fgo导入` | 导入数据 | login-import |
 | `fgo登出` | 解绑 | login-import |
-| `fgo问题` / `fgo问题列表` | 反馈/bug | settings |
-| `fgo诊断` | 自检 | settings |
+| `fgo问题` / `fgo问题列表` | 反馈/bug | ops |
+| `fgo诊断` | 自检 | ops |
 | `fgo公告测试` | 推送测试 | settings |
 | `fgo<任意词>` | — | search-routing |
 | `fgo <指令> …`（带空格）| — | search-routing（空格分发）|

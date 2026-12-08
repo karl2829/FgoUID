@@ -1,4 +1,5 @@
 ---
+type: cross-cutting
 module: search-routing
 title: 检索与指令路由
 status: stable
@@ -8,7 +9,10 @@ tests: [tests/test_search_resolve.py, tests/test_command_merge.py, tests/test_qu
 depends: [alias, wiki-data]
 ---
 
-# 检索与指令路由
+# 检索与指令路由（横切模块）
+
+> **横切模块**：所有指令共用这一层，但它拥有用户可见规则（编号/别名优先级、候选、静默），
+> 不是纯基础设施。改这里会影响所有查询，改前先读本页。
 
 ## 0. 30 秒摘要
 
