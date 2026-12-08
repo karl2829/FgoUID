@@ -605,17 +605,6 @@ def official_calendar(limit: int = 60) -> list[dict]:
     return items
 
 
-def format_events(rows) -> str:
-    if not rows:
-        return "没有找到活动"
-    out = []
-    for r in rows:
-        span = f"{r['start_time']} ~ {r['end_time']}" if r["start_time"] else ""
-        status = f"｜{r['status']}" if r["status"] else ""
-        out.append(f"· {r['name']}（{r['region']}）\n  {span}{status}")
-    return "\n".join(out)
-
-
 def list_gacha(query: str = "", limit: int = 5):
     con = _conn()
     today = date.today().isoformat()
