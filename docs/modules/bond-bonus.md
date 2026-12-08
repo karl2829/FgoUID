@@ -2,7 +2,7 @@
 module: bond-bonus
 title: 礼装羁绊加成
 status: stable
-updated: 2026-12-08
+updated: 2026-12-09
 code: [core/bond_rank.py, core/bond_rank_card.py, core/bond_card.py, core/db.py, tools/sync_bond_bonus.py, tools/sync_bond_bonus_svt.py, tools/verify_bond_bonus.py]
 tests: [tests/test_bond_cond.py, tests/test_bond_card.py, tests/test_bond_card_pages.py]
 depends: [wiki-data]
@@ -114,3 +114,4 @@ bond_rank.build（条件 + 特性 + 灵基）→ 卡片
 | 日期 | 变更 | 提交 |
 |---|---|---|
 | 2026-12-08 | 模块边界：羁绊礼装移 wiki-data，删除 `fgo羁绊` 旧指令 | 本次 |
+| 2026-12-09 | 随活动/卡池官网公告重构核对（规则未变）| 本次 |

@@ -2,7 +2,7 @@
 module: ops
 title: 运维与自检
 status: stable
-updated: 2026-12-08
+updated: 2026-12-09
 code: [core/diag.py, core/help_card.py, core/feedback.py, core/blacklist.py, __init__.py]
 tests: [tests/test_diag.py, tests/test_help_card.py, tests/test_feedback.py, tests/test_admin.py]
 depends: []
@@ -103,3 +103,4 @@ depends: []
 | 日期 | 变更 | 提交 |
 |---|---|---|
 | 2026-12-08 | 从「设置相关」拆出独立运维模块（帮助/测试/诊断/反馈/黑名单）| 本次 |
+| 2026-12-09 | 随活动/卡池官网公告重构核对（规则未变）| 本次 |
