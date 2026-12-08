@@ -15,7 +15,7 @@ from .settings import CHOICES, LABELS, all_of, scope_of
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "settings_card.html"
-WIDTH, BLEED, MARGIN = 840, 24, 8
+WIDTH, BLEED, MARGIN = 1080, 24, 8
 
 CMDS = [
     ("fgo设置出图 开/关", "关掉后所有卡片命令只回文字"),
