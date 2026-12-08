@@ -1,21 +1,115 @@
 ---
 module: login-import
 title: 登录 / 导入
-status: draft
+status: stable
 updated: 2026-12-08
-code: [core/login.py, core/import_json.py, core/snapshot.py, core/userprofile.py]
-tests: [tests/test_snapshot.py, tests/test_userprofile_archive.py]
+code: [core/login.py, core/import_json.py, core/snapshot.py, core/userprofile.py, __init__.py]
+tests: [tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py]
 depends: []
 ---
 
 # 登录 / 导入
 
-> 状态：**P1 待迁移**（骨架已建，内容未填）。
-> 迁移来源：docs/DATA-RULES.md 前半、docs/FEATURES.md 登录/导入段
-> 填完后把 `status` 改为 `stable`，并在「变更记录」写日期与提交。
+## 0. 30 秒摘要
 
-## 待办
+- 是什么：把游戏账号数据（扫码登录或抓包导入）落成本地快照，供后续所有个人卡片使用。
+- 给谁用：`fgo登录`、`fgo确认`、`fgo刷新`、`fgo导入`、`fgo登出`。
+- 关键文件：`core/login.py`（扫码/游戏登录/topLogin）、`core/import_json.py`（抓包解码）、
+  `core/snapshot.py`（快照模型）、`core/userprofile.py`（落盘）。
+- **不要做**：把登录数据写进 `fgo.db`；在同步任务里阻塞事件循环；猜缺失字段。
 
-- [ ] 按 [`_TEMPLATE.md`](_TEMPLATE.md) 的 10 节填需求背景、输入输出、核心规则、实现方案、验证、坑。
-- [ ] 校对 `code:` / `tests:` 元数据，删掉已退役文件。
-- [ ] 旧文档对应段落改成“已迁移 → 本页”链接。
+## 1. 需求背景与目标
+
+- 问题：FGO 没有公开个人数据 API，只能通过扫码授权或抓包拿到 `topLogin` 快照。
+- 目标：
+  1. 扫码/导入两条路产出同一种模型。
+  2. 首次登录完整同步，之后只补新增池，刷新可中断重跑。
+  3. 会话过期、平台选错、导入格式异常都有明确提示。
+- 非目标：保存密码/access_key 明文给用户看；跨账号合并。
+
+## 2. 前置知识
+
+- 数据字段语义（`userSvt` / `userSvtCollection` / `userGacha` / `gachadrawhistory`）见
+  [`../DATA-RULES.md`](../DATA-RULES.md) 第一、二节；**逐抽记录只保留约 60 天**。
+- 平台：`ios` / `android` / `uo`（应用宝渠道）；同账号双区数据不同，必须选对。
+- 存储：`data/FGOUID/users/<uid>.json.gz`（gzip JSON：`model` + `meta`）。
+
+## 3. 输入
+
+| 输入 | 来源 | 说明 |
+|---|---|---|
+| `fgo登录` | 用户 | 生成二维码，等待扫码 |
+| `fgo确认 [苹果/安卓/渠道]` | 用户 | 扫码后确认平台并开始同步 |
+| `fgo导入 [文件]` | 用户 | Reqable/Charles 抓包原文（可多层 base64/gzip/zlib）|
+| `fgo刷新` | 用户 | 只拉抽数变化的池子 |
+| 游戏 `topLogin` | B站 SDK / 导入包 | 从者/图鉴/礼装/御主礼装/抽卡/羁绊 |
+
+## 4. 输出
+
+| 输出 | 位置 | 说明 |
+|---|---|---|
+| 账号模型 | `users/<uid>.json.gz` | `model` + `meta`（含 bonds、monthly、sync）|
+| 绑定关系 | `meta.uid` + 机器人绑定表 | QQ ↔ UID |
+| 默认回复 | 消息 | 登录成功默认发「全部抽卡记录」卡 |
+| 归档 | `meta.prev_model` / 归档文件 | 年终总结跨年用 |
+
+## 5. 核心规则
+
+1. **首次同步全量**：遍历所有抽过的池（几百个，1–3 分钟）；之后只补 `changed_pools`。
+2. **同一 QQ 同时只允许一个登录任务**（`_LOGIN_LOCK` 冷却）；同步跑在后台任务，断线不取消。
+3. **会话过期**（`SessionExpired` / `resCode 88`）→ 丢弃会话，提示重新登录。
+4. **平台必须匹配**：扫码后默认自动探测；失败提示 `fgo确认 苹果` / `fgo确认 安卓` / `fgo确认 渠道`。
+5. **刷新可重跑**：对比 `meta.sync.nums` 与当前抽数，只拉变化的池；中断后重跑不重复计。
+6. **导入与扫码同构**：`import_json.decode_payload` 层层解 base64/gzip/zlib，最终交给同一套 `snapshot` 逻辑。
+7. **数据不猜**：快照缺字段就留空，卡片显示「未知」；不根据名字反推 ID。
+
+## 6. 实现方案
+
+| 层 | 文件 / 函数 | 说明 |
+|---|---|---|
+| 扫码 | `core/login.py` | 二维码生成、轮询、B站 SDK、access_key、游戏登录 |
+| 指令 | `__init__.py::fgo_login/fgo_login_confirm/fgo_refresh/fgo_import/fgo_logout` | 入口、锁、后台任务 |
+| 抓包解码 | `core/import_json.py::decode_payload/to_replaced/parse` | 多层解码，输出统一结构 |
+| 快照 | `core/snapshot.py` | `topLogin` → 模型（从者/图鉴/礼装/抽卡/羁绊）|
+| 落盘 | `core/userprofile.py::save/load/load_meta/update_meta` | gzip JSON；`prev_model` 归档 |
+| 绑定 | `core/userprofile.py` + `__init__.py` | QQ ↔ UID；登出解绑 |
+
+数据流：
+
+```text
+扫码/抓包 → access_key/topLogin → snapshot 模型
+          → userprofile.save(uid, model, meta)
+          → 卡片按需 load(uid)
+```
+
+## 7. 配置与开关
+
+| 配置 | 默认 | 影响 |
+|---|---|---|
+| 登录锁 | 内置 | 同 QQ 并发登录 |
+| 代理 | cron/环境变量 | 拉取游戏接口 |
+| 平台 | 自动探测 | `fgo确认 苹果/安卓/渠道` 覆盖 |
+| 会话有效期 | 游戏侧 | 过期需重登 |
+
+## 8. 验证
+
+- 测试：`tests/test_snapshot.py`、`tests/test_userprofile_archive.py`、`tests/test_command_merge.py`
+- 手工：
+  - `fgo登录` → 扫码 → `fgo确认` → 收到「全部抽卡记录」
+  - `fgo刷新` → 只补新池；重复跑不重复
+  - `fgo导入`（Reqable 原文）→ 与扫码同结构
+  - `fgo登出` → 解绑并删除本地数据
+
+## 9. 已知限制与坑
+
+- 逐抽记录只有 60 天，过期补不回来；年度统计靠 `totalGetNum` + 快照。
+- 同账号 iOS/安卓数据不同，平台选错会得到另一套数据。
+- 登录同步耗时较长，重启容器会打断；部署前先看同步日志。
+- 导入包可能是多层 base64（最多 5 层）+ gzip/zlib 混合，解码失败先看原始响应是不是登录接口。
+- `userSvt.createdAt` 是单只副本时间，不是首次获得（详见 DATA-RULES）。
+
+## 10. 变更记录
+
+| 日期 | 变更 | 提交 |
+|---|---|---|
+| 2026-12-08 | 建立模块文档（P1）| 本次 |
