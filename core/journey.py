@@ -59,11 +59,13 @@ def _quest_rows(ids: list[int]) -> dict[int, dict]:
             chunk = ids[i:i + 400]
             marks = ",".join("?" * len(chunk))
             for r in con.execute(
-                    f"SELECT id, name, type, war FROM quest_names WHERE id IN ({marks})", chunk):
+                    f"SELECT id, name, type, war, war_id FROM quest_names "
+                    f"WHERE id IN ({marks})", chunk):
                 out[int(r["id"])] = {
                     "name": r["name"] or "",
                     "type": r["type"] or "",
                     "war": (r["war"] or "").replace("\n", " ").strip(),
+                    "war_id": _int(r["war_id"]),
                 }
     finally:
         con.close()
@@ -81,17 +83,14 @@ def _main_story(rep: dict) -> tuple[dict, list[dict]]:
             cleared.append(qid)
     cleared = sorted(set(cleared), reverse=True)
     rows = _quest_rows(cleared)
-    main: dict = {}
-    top: list[dict] = []
-    for qid in cleared:
-        ent = rows.get(qid)
-        if not ent or ent["type"] != "main":
-            continue
-        item = {"quest_id": qid, "name": ent["name"], "war": ent["war"]}
-        if not main:
-            main = item
-        if len(top) < 3:
-            top.append(item)
+    cands = [(rows[qid]["war_id"], qid, rows[qid]) for qid in cleared
+             if qid in rows and rows[qid]["type"] == "main"]
+    # 按章节顺序（war_id）排，而不是 questId：4000600「终章_序」的 id 更大，
+    # 但它的 war_id 还是 Ordeal Call（401），官方页仍显示奏章Ⅳ（405）。
+    cands.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    top = [{"quest_id": qid, "name": ent["name"], "war": ent["war"]}
+           for _, qid, ent in cands[:3]]
+    main = top[0] if top else {}
     return main, top
 
 
@@ -99,7 +98,16 @@ def _push(rep: dict, model: dict, meta: dict, real: dict[int, tuple[int, str]],
           all_np: dict[int, int], all_lv: dict[int, int]) -> dict:
     ug = (rep.get("userGame") or [{}])[0] or {}
     old = model.get("push") or {}
-    sid = _int(ug.get("pushUserSvtId") or ug.get("favoriteUserSvtId") or old.get("svt_id"))
+    # card_model 已经把 pushUserSvtId（userSvt.id）解析成 svtId；优先用它。
+    sid = _int(old.get("svt_id"))
+    if not sid:
+        raw_id = str(ug.get("pushUserSvtId") or ug.get("favoriteUserSvtId") or "")
+        for r in (rep.get("userSvt") or []):
+            if str(r.get("id") or "") == raw_id:
+                sid = _int(r.get("svtId"))
+                break
+    if not sid:
+        sid = _int(ug.get("pushUserSvtId") or ug.get("favoriteUserSvtId"))
     if not sid:
         return {}
     rows = [r for r in (rep.get("userSvt") or []) if _int(r.get("svtId")) == sid]
