@@ -89,6 +89,28 @@ def test_main_story_picks_latest_real_chapter_and_skips_events():
     assert "奏章Ⅳ" in j["main"]["war"]
 
 
+def test_main_story_prefers_chapter_order_over_larger_quest_id():
+    """4000600「终章_序」id 更大，但 war_id 还是 Ordeal Call，不能盖过奏章Ⅳ。"""
+    rep = _rep(userQuest=[
+        {"questId": 4000577, "clearNum": 1},
+        {"questId": 4000600, "clearNum": 1},
+    ])
+    j = build(rep, _model(), _meta())
+    assert j["main"]["quest_id"] == 4000577
+    assert "奏章Ⅳ" in j["main"]["war"]
+
+
+def test_push_resolves_user_svt_id_when_model_push_missing():
+    rep = _rep(userGame=[{"userId": 1, "name": "测试", "lv": 160,
+                          "pushUserSvtId": 1639626, "friendCode": "100100996323"}],
+               userSvt=[{"id": 1639626, "svtId": 100100, "lv": 120,
+                         "treasureDeviceLv1": 5}])
+    m = _model(push={})
+    j = build(rep, m, _meta())
+    assert j["push"]["svt_id"] == 100100
+    assert j["push"]["np"] == 5
+
+
 def test_main_story_empty_when_only_event_main():
     rep = _rep(userQuest=[{"questId": 94000501, "clearNum": 1}])
     j = build(rep, _model(), _meta())
