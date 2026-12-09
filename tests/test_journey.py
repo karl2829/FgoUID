@@ -141,6 +141,13 @@ def test_journey_card_no_push_no_grand_placeholders():
     assert 'src=""' not in html
 
 
+def test_footer_sources_match_used_data():
+    html = journey_html(_model())
+    assert "游戏登录快照 · fgo-wiki · Atlas Academy API" in html
+    html2 = journey_html(_model(push={}, grand=[]))
+    assert "数据来源　游戏登录快照　｜" in html2
+
+
 def test_text_fallback_works():
     rep = _rep(userSvt=[{"svtId": 100100, "lv": 120, "treasureDeviceLv1": 5}],
                userQuest=[{"questId": 4000577, "clearNum": 1}])

@@ -20,6 +20,8 @@ from pathlib import Path
 
 from . import render, store
 from .db import DB_PATH
+from . import grand_view
+from .nickname import plain as _nick_plain, to_html as _nick_html
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "account_card.html"
@@ -1563,7 +1565,7 @@ def _stamp(model: dict) -> tuple[str, str, bool]:
 
 def _name_size(name: str) -> int:
     """昵称越长字号越小，保证单行不换行。"""
-    n = len(re.sub(r"^\[[a-zA-Z]\]", "", name or ""))
+    n = len(_nick_plain(name))
     if n <= 8:
         return 42
     if n <= 11:
@@ -1572,33 +1574,6 @@ def _name_size(name: str) -> int:
         return 28
     return 24
 
-
-def _nick_html(name: str) -> str:
-    """游戏昵称里的颜色标记 → HTML。
-
-    支持两种写法（官方客户端都用）：
-    * ``[FFC0CB]露娜``  —— 六位十六进制 RGB，之后文字用这个颜色
-    * ``[g]名字``       —— 单字母旧式标记，直接去掉
-    颜色可以出现多次，按顺序切换。
-    """
-    esc = _html.escape
-    raw = str(name or "")
-    out, pos, color = [], 0, ""
-    for m in re.finditer(r"\[([0-9A-Fa-f]{6})\]|\[([A-Za-z])\]", raw):
-        seg = raw[pos:m.start()]
-        if seg:
-            out.append(f'<span style="color:#{color}">{esc(seg)}</span>'
-                       if color else esc(seg))
-        color = ("#" + m.group(1)) if m.group(1) else ""
-        if m.group(1):
-            color = m.group(1)
-        pos = m.end()
-    tail = raw[pos:]
-    if tail:
-        out.append(f'<span style="color:#{color}">{esc(tail)}</span>'
-                   if color else esc(tail))
-    html = "".join(out)
-    return html or ""
 
 def year_five_total(year: int) -> int:
     """国服「year」年度新增的可获得五星总数（全服口径，与玩家无关）。
@@ -2203,19 +2178,7 @@ def profile_html(model: dict) -> str:
                      if specials else '')
                   + '</div>')
 
-    def gslot(g: dict) -> str:
-        np_ = int(g.get("np") or 0)
-        ce_icons = "".join(
-            f'<div class="c"><img src="../assets/{c["face"]}"><div class="cn">{esc(c["name"][:7])}</div></div>'
-            for c in (g.get("ces") or [])[:3])
-        np_html = f'<div class="np">宝具{np_}</div>' if np_ else ""
-        return (f'<div class="gslot"><div class="pic"><img src="../assets/{g["face"]}">'
-                f'<div class="cic"><img src="../assets/{g["icon"]}"></div>{np_html}'
-                f'<div class="lvbar">Lv.{g["lv"]}</div></div>'
-                f'<div class="tx"><div class="nm">{esc(g["name"][:10])}</div>'
-                f'<div class="ces">{ce_icons}</div></div></div>')
-
-    grand = "".join(gslot(g) for g in (model.get("grand") or []))
+    grand = grand_view.cards_html(model.get("grand"))
 
     quests = "".join(
         f'<div class="q"><div class="rk">{i}</div><div class="nm">{esc(q["name"][:22])}</div>'
@@ -2256,7 +2219,7 @@ def profile_html(model: dict) -> str:
         "FIVE": str(model.get("five_owned", 0)),
         "FIVE_ALL": str(model.get("five", 0)),
         "CLASS_ROWS": class_rows or '<div class="hint">暂无职阶数据</div>',
-        "GRAND": grand or '<div class="hint">暂无冠位助战数据</div>',
+        "GRAND": grand,
         "QUESTS": quests or '<div class="hint">暂无通关数据</div>',
     }.items():
         html = html.replace("{{%s}}" % key, val)

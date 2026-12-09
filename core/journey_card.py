@@ -12,8 +12,8 @@ import html as _html
 from datetime import datetime
 from pathlib import Path
 
-from . import render, store
-from .db import CLASS_CN
+from . import grand_view, render, store
+from .nickname import to_html as _nick_html
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "journey_card.html"
@@ -59,29 +59,7 @@ def _push_block(p: dict) -> str:
 
 
 def _grand_block(grand: list[dict]) -> str:
-    if not grand:
-        return '<div class="gempty">未设置冠位编队（在游戏内编队后会显示）</div>'
-    cards = []
-    for g in grand:
-        face = _esc(g.get("face") or "")
-        icon = _esc(g.get("icon") or "")
-        pic = (f'<div class="face"><img src="../assets/{face}"></div>'
-               if face else '<div class="face"><div class="noimg"></div></div>')
-        ico = (f'<div class="ico"><img src="../assets/{icon}"></div>'
-               if icon else '<div class="ico"></div>')
-        ce_n = len(g.get("ces") or [])
-        raw_cls = str(g.get("cls") or "")
-        cls = CLASS_CN.get(raw_cls.lower(), raw_cls)
-        cards.append(
-            f'<div class="gcard">{pic}<div class="row">{ico}'
-            f'<div class="cls">{_esc(cls)}</div></div>'
-            f'<div class="nm">{_esc(_name(g.get("name"), 8))}</div>'
-            f'<div class="meta">Lv.{_esc(g.get("lv") or "?")} · 宝具 {_esc(g.get("np") or "?")}'
-            + (f'<br>礼装 {ce_n}' if ce_n else '') + '</div></div>')
-    rows = ["".join(cards[i:i + 5]) for i in range(0, len(cards), 5)]
-    return "".join(f'<div class="grow">{r}</div>' for r in rows)
-
-
+    return grand_view.cards_html(grand)
 def journey_html(model: dict, fallback: dict | None = None) -> str:
     model = model or {}
     j = model.get("journey") or {}
@@ -106,6 +84,13 @@ def journey_html(model: dict, fallback: dict | None = None) -> str:
         stale = '<div class="stale">部分数据未能计算（本地从者库不可用），发 fgo刷新 重试。</div>'
 
     main = j.get("main") or {}
+    push = j.get("push") or model.get("push") or {}
+    grand = model.get("grand") or []
+    sources = ["游戏登录快照"]
+    if main or push or grand:
+        sources.append("fgo-wiki")
+    if (push.get("face_url") or any(g.get("face_url") or g.get("icon_url") for g in grand)):
+        sources.append("Atlas Academy API")
     if main.get("war"):
         main_war = _esc(main["war"])
         main_note = f'主线任务 #{main.get("quest_id")}'
@@ -116,7 +101,7 @@ def journey_html(model: dict, fallback: dict | None = None) -> str:
 
     html = TEMPLATE.read_text(encoding="utf-8")
     for key, val in {
-        "NAME": _esc(model.get("name") or "未知御主"),
+        "NAME": _nick_html(model.get("name") or "未知御主"),
         "LV": _esc(model.get("lv") or "?"),
         "FRIEND_CODE": _esc(model.get("friend_code") or "未知"),
         "STONE": _num(base.get("stone")),
@@ -132,7 +117,8 @@ def journey_html(model: dict, fallback: dict | None = None) -> str:
         "PUSH": _push_block(j.get("push") or model.get("push") or {}),
         "MAIN_WAR": main_war,
         "MAIN_NOTE": _esc(main_note),
-        "GRAND": _grand_block(model.get("grand") or []),
+        "GRAND": _grand_block(grand),
+        "SOURCES": _esc(" · ".join(sources)),
         "STALE": stale,
         "TODAY": _esc(today),
         "AS_OF": _esc(as_of or "上次同步"),
