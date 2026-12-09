@@ -13,6 +13,8 @@
 |---|---|
 | `account_card.html` | 抽卡记录（五星网格 + 近期卡池 + 汇总行）|
 | `profile_card.html` | 御主档案 |
+| `summary_card.html` | 年终总结 |
+| `journey_card.html` | 旅程记录（起点/从者/主线/冠位）|
 | `collection_card.html` | 从者图鉴（5★/4★ × 职阶）|
 | `timeline_card.html` | 抽卡时间轴（双柱）|
 | `daily_card.html` | 日常周常 |

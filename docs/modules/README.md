@@ -17,7 +17,7 @@
 | 业务 | 抽卡记录 | [gacha-history.md](gacha-history.md) | `core/timeline.py`、`core/timeline_card.py`、`core/hist_store.py` | `test_hist_store.py`、`test_timeline.py` | login-import、gacha-event | **stable** |
 | 业务 | 档案数据 | [profile.md](profile.md) | `core/account_card.py`、`core/collection_card.py`、`core/bond_list.py`、`core/coins_card.py`、`core/daily.py` | `test_account_model.py`、`test_bond_list.py` | login-import、wiki-data | **stable** |
 | 业务 | 趣味模块 | [fun.md](fun.md) | `core/fun.py`、`core/waifu_card.py` | `test_fun_waifu.py` | login-import | **stable** |
-| 业务 | 数据汇总 | [summary.md](summary.md) | `core/summary.py`、`core/summary_card.py` | `test_summary.py` | login-import、gacha-history、profile | **stable** |
+| 业务 | 数据汇总 | [summary.md](summary.md) | `core/summary.py`、`core/summary_card.py`、`core/journey.py`、`core/journey_card.py` | `test_summary.py`、`test_journey.py` | login-import、gacha-history、profile、wiki-data | **stable** |
 | 业务 | 设置相关 | [settings.md](settings.md) | `core/settings.py`、`core/settings_card.py`、`core/news.py` | `test_settings.py`、`test_news.py` | — | **stable** |
 | 业务 | 运维与自检 | [ops.md](ops.md) | `core/diag.py`、`core/help_card.py`、`core/feedback.py`、`core/blacklist.py` | `test_diag.py`、`test_help_card.py`、`test_feedback.py`、`test_admin.py` | — | **stable** |
 | 横切 | 检索与指令路由 | [search-routing.md](search-routing.md) | `core/search.py`、`core/parsing.py`、`__init__.py` | `test_search_resolve.py`、`test_command_merge.py` | alias、wiki-data | **stable** |
