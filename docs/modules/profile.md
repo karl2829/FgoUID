@@ -1,6 +1,6 @@
 ---
 module: profile
-title: 档案数据
+title: 个人数据
 status: stable
 updated: 2026-12-09
 code: [core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/nickname.py]
@@ -8,15 +8,36 @@ tests: [tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_ca
 depends: [login-import, wiki-data]
 ---
 
-# 档案数据
+# 个人数据
 
 ## 0. 30 秒摘要
 
-- 是什么：个人账号的「档案 / 图鉴 / 我的羁绊 / 硬币 / 日常」卡片。
-- 给谁用：`fgo档案`、`fgo图鉴`、`fgo我的羁绊`、`fgo硬币`、`fgo日常`。
-- 关键文件：`core/account_card.py`（档案）、`core/collection_card.py`（图鉴）、
-  `core/bond_list.py` + `bond_list_card.py`（我的羁绊）、`core/coins_card.py`（硬币）。
-- **不要做**：把「我的羁绊等级」和「羁绊加成礼装」混在一起（后者是 bond-bonus 模块）。
+- 是什么：个人账号的「档案 / 周常 / 硬币 / 图鉴 / 我的羁绊」卡片。
+- 给谁用：
+  - `fgo档案`（别名 `fgo我的`、`fgo御主档案`）
+  - `fgo周常`（别名 日常 / 状态 / 待办 / 月常）
+  - `fgo硬币`
+  - `fgo图鉴`
+  - `fgo我的羁绊`
+- 关键文件：`core/account_card.py`（档案）、`core/daily.py` + `daily_card.py`（周常）、
+  `core/coins_card.py`（硬币）、`core/collection_card.py`（图鉴）、
+  `core/bond_list.py` + `bond_list_card.py`（我的羁绊）。
+- **不要做**：把「我的羁绊等级」和「羁绊加成礼装」混在一起（后者是 bond-bonus 模块）；
+  把 `fgo羁绊户口`、`fgo待强化`、`fgo阵容` 算进本模块（前两个是公共 wiki，最后一个是 Chaldea）。
+
+## 0.1 数据来源边界（本模块 = 个人数据）
+
+本模块与 [抽卡记录](gacha-history.md)、[数据汇总](summary.md) 是全插件**仅有的 3 个读登录快照的模块**。
+本模块 5 条功能全部来自 `users/<uid>.json.gz` 的 `model` / `meta` + `fgo.db` 索引，
+不读 Chaldea，也不读 `bond_bonus` 的条件判定。
+
+| 功能 | 读什么 | 不读什么 |
+|---|---|---|
+| `fgo档案` | 快照基础字段 + 抽卡统计 + 冠位 | Chaldea |
+| `fgo周常` | `meta.daily` / 快照任务字段 | 公共 wiki 活动结构（仅做名称映射）|
+| `fgo硬币` | 快照硬币字段 | Chaldea |
+| `fgo图鉴` | `meta.coll_raw` / `usv_raw` + `servant_entities` | `bond_bonus` |
+| `fgo我的羁绊` | `meta.bonds` | `bond_bonus` / `bond_bonus_svt` |
 
 ## 1. 需求背景与目标
 
@@ -47,7 +68,7 @@ depends: [login-import, wiki-data]
 | 图鉴卡 | PNG/文字 | 5★/4★ 头像网格，已获得/未获得/不可获得 |
 | 我的羁绊 | PNG/文字 | 按羁绊等级分行，默认 ≥10 |
 | 硬币卡 | PNG/文字 | 从者币排行或单个从者 |
-| 日常卡 | PNG/文字 | 圣杯铸造/礼物箱/职阶星图/连续登录 |
+| 周常卡 | PNG/文字 | 圣杯铸造/礼物箱/职阶星图/连续登录 |
 
 ## 5. 核心规则
 
@@ -82,9 +103,9 @@ depends: [login-import, wiki-data]
 - `fgo硬币`：从者币排行或单个从者详情（`core/coins_card.py`）。
 - 数据来自快照硬币字段，缺就显示未知。
 
-### 5.5 日常
+### 5.5 周常
 
-- `fgo日常`（别名 状态/待办/周常/月常）：圣杯铸造、礼物箱、职阶星图、连续登录。
+- `fgo周常`（别名 日常/状态/待办/月常）：圣杯铸造、礼物箱、职阶星图、连续登录。
 - 数据来自登录快照；缺字段显示「未知」，不猜。
 - 只读，不写库。
 
@@ -103,7 +124,7 @@ depends: [login-import, wiki-data]
 | 图鉴 | `core/collection_card.py::collect/get_png` | 分母/持有/排序 |
 | 我的羁绊 | `core/bond_list.py::build` + `bond_list_card.py` | 分行/分页 |
 | 硬币 | `core/coins_card.py` | 排行/单查 |
-| 日常 | `core/daily.py` + `daily_card.py` | 圣杯/礼物箱/星图/登录 |
+| 周常 | `core/daily.py` + `daily_card.py` | 圣杯/礼物箱/星图/登录 |
 | 指令 | `__init__.py::fgo_profile/fgo_collection/fgo_my_bonds/fgo_coins/fgo_daily` | 入口 |
 
 ## 7. 配置与开关
@@ -118,21 +139,23 @@ depends: [login-import, wiki-data]
 
 - 测试：`tests/test_account_model.py`、`tests/test_bond_list.py`、`tests/test_bond_card_pages.py`、
   `tests/test_grand_view.py`、`tests/test_nickname.py`
-- 手工：`fgo档案`、`fgo图鉴`、`fgo我的羁绊`、`fgo硬币`、`fgo日常`；图鉴分母与游戏内对照。
+- 手工：`fgo档案`、`fgo周常`、`fgo硬币`、`fgo图鉴`、`fgo我的羁绊`；图鉴分母与游戏内对照。
 
 ## 9. 已知限制与坑
 
 - **图鉴分母 ≠ 档案五星分母**：图鉴含不可获得 NPC，档案只算可获得；别混用。
 - 玛修 800100 / 赠送从者的持有数按 1 兜底，不要用 `totalGetNum` 判 0。
 - 我的羁绊与羁绊加成礼装是两套数据，不要互相引用。
-- `fgo日常` 从趣味模块移入（2026-12-08）；不要再放回 fun。
+- `fgo周常`（旧称 `fgo日常`）从趣味模块移入（2026-12-08）；不要再放回 fun。
+- **2026-12-09 纠偏**：本模块只覆盖 `fgo档案`/`fgo周常`/`fgo硬币`/`fgo图鉴`/`fgo我的羁绊`；
+  `fgo羁绊户口`/`fgo待强化` 是公共 wiki，`fgo阵容` 是 Chaldea，不要再混进来。
 - 大图 base64 有截断风险，超过阈值必须转 WebP。
 
 ## 10. 变更记录
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
-| 2026-12-08 | 接收 `fgo日常`（从趣味模块移入）| 本次 |
+| 2026-12-08 | 接收 `fgo周常`（旧称 `fgo日常`，从趣味模块移入）| 本次 |
 | 2026-12-09 | 随立绘/头像改日服原版核对（展示口径未变）| 本次 |
 | 2026-12-09 | 昵称颜色解析（`[g]` 金色）；冠位助战改 7 席一行、冠位职阶图标、32px 礼装图标；与旅程记录共用 `grand_view.py` | 本次 |
 | 2026-12-09 | 冠位等级移入头像底部（金色居中），昵称居中 | 本次 |

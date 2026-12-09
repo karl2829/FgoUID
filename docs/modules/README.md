@@ -6,6 +6,27 @@
 > 模板见 [`_TEMPLATE.md`](_TEMPLATE.md)，全局规则见 [`../ARCHITECTURE.md`](../ARCHITECTURE.md)。
 > 状态：`draft` 在写 / `stable` 与代码一致 / `deprecated` 仅保留索引。
 
+## 模块 ↔ 功能 ↔ 数据来源（硬边界）
+
+**只有 3 个模块读登录快照**；其他模块不要因为“看起来像个人数据”就把它们算进来。
+
+| 数据模块 | 对应功能 | 数据来源 |
+|---|---|---|
+| **个人数据** [profile.md](profile.md) | `fgo档案`（别名 `fgo我的`/`fgo御主档案`）、`fgo周常`（别名 日常/状态/待办/月常）、`fgo硬币`、`fgo图鉴`、`fgo我的羁绊` | 登录快照（`users/<uid>.json.gz`）|
+| **抽卡记录** [gacha-history.md](gacha-history.md) | `fgo抽卡记录`、`fgo全部抽卡记录`、`fgo时间轴`（别名 `fgo抽卡时间轴`/`fgo抽卡曲线`） | 登录快照 + 逐抽历史 |
+| **数据汇总** [summary.md](summary.md) | `fgo旅程记录`（别名 `fgo旅程`）、`fgo年终总结` | 登录快照 + 抽卡记录 + 个人数据 |
+
+**公共 wiki / Chaldea（不读登录快照）**
+
+| 模块 | 对应功能 | 数据来源 |
+|---|---|---|
+| 礼装羁绊加成 [bond-bonus.md](bond-bonus.md) | `fgo羁绊加成`、`fgo羁绊户口` | 公共 wiki：`bond_bonus` / `bond_bonus_svt` / `servant_entities` |
+| wiki 数据与卡片 [wiki-data.md](wiki-data.md) | `fgo从者`、`fgo礼装`、`fgo御主衣服`、`fgo待强化`、`fgo强化`、`fgo羁绊礼装` | 公共 wiki / Atlas CDN；不读登录快照 |
+| Chaldea 阵容 [chaldea.md](chaldea.md) | `fgo阵容`（别名 `fgo配队`/`fgo队伍`） | Chaldea 社区接口 |
+
+> `fgo羁绊户口` 和 `fgo待强化` **不是个人数据**；`fgo阵容` **不是登录快照**。
+> 以后新增指令先在这张表登记模块归属，再写实现。
+
 | 类型 | 模块 | 文档 | 主要代码 | 测试 | 依赖 | 状态 |
 |---|---|---|---|---|---|---|
 | 业务 | wiki 数据与卡片 | [wiki-data.md](wiki-data.md) | `tools/sync_*.py`、`core/card.py`、`core/ce_card.py`、`core/mystic_card.py`、`core/strengthen_card.py` | `test_sync_all.py`、`test_data_contract.py`、`test_servant_card.py`、`test_official.py` | — | **stable** |
@@ -15,7 +36,7 @@
 | 业务 | Chaldea 阵容 | [chaldea.md](chaldea.md) | `core/chaldea.py`、`core/teams_ui.py` | `test_chaldea_pure.py` | — | **stable** |
 | 业务 | 登录 / 导入 | [login-import.md](login-import.md) | `core/login.py`、`core/import_json.py`、`core/snapshot.py`、`core/userprofile.py` | `test_snapshot.py`、`test_userprofile_archive.py` | — | **stable** |
 | 业务 | 抽卡记录 | [gacha-history.md](gacha-history.md) | `core/timeline.py`、`core/timeline_card.py`、`core/hist_store.py` | `test_hist_store.py`、`test_timeline.py` | login-import、gacha-event | **stable** |
-| 业务 | 档案数据 | [profile.md](profile.md) | `core/account_card.py`、`core/collection_card.py`、`core/bond_list.py`、`core/coins_card.py`、`core/daily.py`、`core/grand_view.py`、`core/nickname.py` | `test_account_model.py`、`test_bond_list.py`、`test_grand_view.py`、`test_nickname.py` | login-import、wiki-data | **stable** |
+| 业务 | 个人数据 | [profile.md](profile.md) | `core/account_card.py`、`core/collection_card.py`、`core/bond_list.py`、`core/coins_card.py`、`core/daily.py`、`core/grand_view.py`、`core/nickname.py` | `test_account_model.py`、`test_bond_list.py`、`test_grand_view.py`、`test_nickname.py` | login-import、wiki-data | **stable** |
 | 业务 | 趣味模块 | [fun.md](fun.md) | `core/fun.py`、`core/waifu_card.py` | `test_fun_waifu.py` | login-import | **stable** |
 | 业务 | 数据汇总 | [summary.md](summary.md) | `core/summary.py`、`core/summary_card.py`、`core/journey.py`、`core/journey_card.py`、`core/grand_view.py`、`core/nickname.py` | `test_summary.py`、`test_journey.py`、`test_grand_view.py`、`test_nickname.py` | login-import、gacha-history、profile、wiki-data | **stable** |
 | 业务 | 设置相关 | [settings.md](settings.md) | `core/settings.py`、`core/settings_card.py`、`core/news.py` | `test_settings.py`、`test_news.py` | — | **stable** |
@@ -25,8 +46,11 @@
 ## 模块边界速记
 
 - **wiki 数据**：把 wiki 变成 fgo.db，并提供所有 wiki 实体卡（从者/礼装/御主衣服/待强化/强化/羁绊礼装）；不碰用户数据。
+- **礼装羁绊加成**：公共 wiki 判定（羁绊加成/户口），不读登录快照；不要把 `fgo羁绊户口` 当个人数据。
+- **Chaldea 阵容**：只读 Chaldea 社区接口，不读登录快照；不要把 `fgo阵容` 当个人数据。
 - **登录/导入**：把抓包变成用户目录，不查 wiki 数据。
-- **档案/抽卡/汇总/日常**：只读用户数据 + fgo.db，产出模型，不写库；档案=快照直读，抽卡=抽卡相关汇总，汇总=跨维度汇总。
+- **个人数据 / 抽卡记录 / 数据汇总**：只有这 3 个模块读登录快照，产出模型，不写库；
+  个人数据=快照直读（档案/周常/硬币/图鉴/我的羁绊），抽卡记录=抽卡相关汇总，汇总=跨维度汇总。
 - **设置**：只管偏好开关（含公告测试）；帮助/诊断/反馈/黑名单在 **运维**。
 - **运维**：帮助、测试、诊断、反馈、黑名单；只读或写独立文件，不碰业务数据。
 - **检索路由（横切）**：只负责“这句话指向哪个实体/哪张卡”，不实现卡片内容。

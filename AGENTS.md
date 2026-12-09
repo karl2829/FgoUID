@@ -15,6 +15,10 @@ FGOUID 是 **GsCore（早柚核心）** 的 FGO 国服查询插件：**只做指
 **硬规则：代码/规则变了，对应模块文档必须同提交更新**（`updated` + 变更记录）。文档与代码不一致视为 bug。
 重要设计取舍写 [`docs/adr/`](docs/adr/README.md)，不要只在聊天里定。
 
+**模块归属以 [`docs/modules/README.md`](docs/modules/README.md) 的「模块 ↔ 功能 ↔ 数据来源」表为准**：
+只有**个人数据**、**抽卡记录**、**数据汇总** 3 个模块读登录快照；
+`fgo羁绊户口` / `fgo待强化` 是公共 wiki，`fgo阵容` 是 Chaldea。不要按“看起来像个人数据”归类。
+
 旧文档仍可查：`FEATURES.md`（指令总表，逐步拆进模块）、`DATA-SOURCES.md`（数据来源）、
 `DATA-RULES.md`（账号口径）、`WIKI-FIRST.md`（数据收口路线）、`HANDOFF.md`（近况与待办）。
 

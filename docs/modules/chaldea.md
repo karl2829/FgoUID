@@ -15,7 +15,13 @@ depends: []
 - 是什么：查 Chaldea 玩家共享的周回阵容，按关卡/难度给前几队。
 - 给谁用：`fgo阵容`、`fgo配队`、`fgo队伍`。
 - 关键文件：`core/chaldea.py`（取数/解析）、`core/teams_ui.py`（卡片模型）、`templates/teams_card2.html`。
-- **不要做**：把 Chaldea 数据写进 `fgo.db`；把接口失败伪装成“没有阵容”。
+- **不要做**：把 Chaldea 数据写进 `fgo.db`；把接口失败伪装成“没有阵容”；
+  把 `fgo阵容` 算成个人数据（它不读登录快照）。
+
+## 0.1 数据来源边界（本模块 = Chaldea 社区数据）
+
+**不读** `users/<uid>.json.gz`；阵容来自 Chaldea 共享库/关卡接口。
+如果卡片要显示时间，只能标「Chaldea 数据时间」，不要标「数据截至」冒充个人快照。
 
 ## 1. 需求背景与目标
 

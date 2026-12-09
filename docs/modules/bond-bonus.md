@@ -17,6 +17,18 @@ depends: [wiki-data]
 - 关键文件：`core/bond_rank.py`（构建/缓存）、`core/bond_rank_card.py`、`core/bond_card.py`、
   `core/db.py::cond_matches/svt_trait_set`、`tools/sync_bond_bonus*.py`。
 - **不要做**：把「我的羁绊等级」放进来（profile）；把 `fgo羁绊礼装` 放进来（wiki-data）；只看条件不看名单（或反过来）。
+  把 `fgo羁绊户口` 当个人数据（它是公共 wiki 判定，不读登录快照）。
+
+## 0.1 数据来源边界（本模块 = 公共 wiki）
+
+**不读** `users/<uid>.json.gz`，也不显示“个人数据截至时间”。
+
+| 功能 | 读什么 | 不读什么 |
+|---|---|---|
+| `fgo羁绊加成 <礼装>` | `bond_bonus` / `bond_bonus_svt` / `servant_entities` / `svt_ascension` | 用户快照 |
+| `fgo羁绊户口 [职阶]` | 同上 + 特性/灵基判定 | 用户快照、`meta.bonds` |
+
+`fgo我的羁绊` 读 `meta.bonds`，属于个人数据，不在本模块。
 
 ## 1. 需求背景与目标
 
