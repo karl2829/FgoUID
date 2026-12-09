@@ -28,7 +28,7 @@ depends: []
 
 ## 2. 前置知识
 
-- `fgo.db` 只读；素材在 `data/FGOUID/art/`、`cards/`；渲染可用性见 `core/render.py::available`。
+- `fgo.db` 只读；素材在 `data/FGOUID/art_v2/`、`cards/`；渲染可用性见 `core/render.py::available`。
 - 黑名单：GsCore SV 配置 `black_list`，由框架在分发阶段拦截。
 - 术语见 [`../GLOSSARY.md`](../GLOSSARY.md)。
 
