@@ -54,8 +54,8 @@ def _push_block(p: dict) -> str:
             f'<div class="body">{pic}<div class="info">'
             f'<div class="nm">{_esc(p.get("name") or "未知")}</div>'
             f'<div class="meta">游戏内「中意从者」</div>'
-            f'<div class="chips">{chips}</div>'
-            f'</div></div></div>')
+            f'</div></div>'
+            f'<div class="chips">{chips}</div></div>')
 
 
 def _grand_block(grand: list[dict]) -> str:
