@@ -55,7 +55,7 @@ depends: [login-import, wiki-data]
 
 - 内容：御主名/等级/御主礼装/连续登录/总抽数/福袋次数/五星数/图鉴进度/欧非评级。
 - 昵称颜色标记（`[g]` 金色 / `[FFC0CB]` 十六进制）解析成颜色，标记本身不显示（`core/nickname.py`）。
-- 冠位助战 7 席一行：左上角 Atlas 冠位职阶图标（`grandcls_{id}.png`）、右上角宝具数、
+- 冠位助战 7 席一行、无外框：左上角 Atlas 冠位职阶图标（`grandcls_{id}.png`）、右上角宝具数、
   下方等级、昵称单行省略、携带礼装图标（32px，不写「礼装」二字）；
   与旅程记录共用 `core/grand_view.py`，两处版式必须一致。
 - 五星图鉴分母：CN 可获得 5★（剔除「不可获得」和 enemyCollectionDetail）；2026-12 为 185。
