@@ -3,8 +3,8 @@ module: summary
 title: 数据汇总
 status: stable
 updated: 2026-12-09
-code: [core/summary.py, core/summary_card.py, core/journey.py, core/journey_card.py]
-tests: [tests/test_summary.py, tests/test_journey.py]
+code: [core/summary.py, core/summary_card.py, core/journey.py, core/journey_card.py, core/grand_view.py, core/nickname.py]
+tests: [tests/test_summary.py, tests/test_journey.py, tests/test_grand_view.py, tests/test_nickname.py]
 depends: [login-import, gacha-history, profile, wiki-data]
 ---
 
@@ -55,7 +55,7 @@ depends: [login-import, gacha-history, profile, wiki-data]
 | 启程日（加入迦勒底） | `userGame.createdAt` | ✅ 已有 |
 | 累计登录 | `userLogin.totalLoginCount` | ✅ 已有 |
 | 连续登录 | `userLogin.seqLoginCount` | ✅ 已有（官方页未展示，本卡补上） |
-| 御主名 / 等级 | `userGame.name` / `lv` | ✅ 已有 |
+| 御主名 / 等级 | `userGame.name` / `lv`；昵称颜色标记解析成颜色 | ✅ 已有 |
 | 好友 ID | `userGame.friendCode` | ✅ 已有 |
 | 圣晶石 | `userGame.stone`（总）/ `freeStone` / `chargeStone` | ✅ 已有 |
 | 五星从者总数 | `userSvt` 去重后的 5★ | ✅ 实测 144 |
@@ -84,7 +84,7 @@ depends: [login-import, gacha-history, profile, wiki-data]
 | 输出 | 形式 | 说明 |
 |---|---|---|
 | 年终总结卡 | PNG/文字 | 总抽/福袋/五星/出货率/欧非/最欧最非/年度最佳等 |
-| 旅程记录卡 | PNG | 起点/从者/主线/冠位；暗蓝星空 + 金色标题；1080 宽纵向单图 |
+| 旅程记录卡 | PNG | 起点/从者/主线/冠位；1080 宽纵向单图；冠位 7 席一行，带冠位图标/宝具/等级/礼装 |
 
 ## 5. 核心规则
 
@@ -100,8 +100,8 @@ depends: [login-import, gacha-history, profile, wiki-data]
 
 ### 5.2 旅程记录字段口径
 
-1. **数据截至**：卡片脚注写 `saved_at`（上次同步时间），并提示 `fgo刷新` 可更新；
-   不把快照数据说成“实时”。
+1. **数据截至**：页眉右上写「日期 + 数据时间」（暂定；页脚只放来源/版权），
+   并提示 `fgo刷新` 可更新；不把快照数据说成“实时”。
 2. **启程日** = `userGame.createdAt` → `YYYY-MM-DD`。
 3. **累计登录 / 连续登录** = `userLogin.totalLoginCount` / `seqLoginCount`。
 4. **持有从者总数** = `userSvt` 中 `svtId` 去重后的**真实从者**数量（含 0★ 小安）：
@@ -124,10 +124,17 @@ depends: [login-import, gacha-history, profile, wiki-data]
      `4000600 终章_序`（`war_id=401` 的 Ordeal Call），而官方页显示的是奏章Ⅳ（405）。
    - 显示其 `war`（章节名，换行改空格）；查不到名称就退到次新的，全查不到显示「未知」。
    - 只显示“当前通关至哪一章”，不显示百分比：主线总任务数会受未实装/活动影响，算百分比会误导。
-10. **冠位编队** = `model.grand`（`userSvtGrand`）；按职阶排序，显示头像/Lv/宝具/礼装数；
-    未编队显示「未设置」。
+10. **冠位编队** = `model.grand`（`userSvtGrand`）；按职阶排序，**7 席一行**：
+    - 头像左上角冠位图标、右上角宝具数量；
+    - 头像下方依次是等级、昵称（单行，超出省略）、携带礼装图标（最多 3 个，无则「无」）；
+    - 与 `fgo档案` 共用 `core/grand_view.py`，两处版式一致；未编队显示「未设置」。
 11. **圣晶石** = `userGame.stone` 总数；可拆 `freeStone`（免费）/ `chargeStone`（付费）显示。
-12. **不猜**：任何字段缺失显示「未知」或「未设置」，不用其他字段推算。
+12. **昵称颜色**：`[g]karl` / `[FFC0CB]露娜` 等标记解析成颜色，标记本身不显示；
+    用 `core/nickname.py`，档案/旅程共用；未知单字母标记直接去掉。
+13. **不猜**：任何字段缺失显示「未知」或「未设置」，不用其他字段推算。
+14. **页脚来源动态**：只写实际用到的来源——账号数据写 `游戏登录快照`；
+    用了章节/从者库写 `fgo-wiki`；用了头像/职阶图标写 `Atlas Academy API`。
+    没有对应数据就不写，不要固定抄三行。
 
 ### 5.3 数据落盘与旧快照
 
@@ -154,6 +161,8 @@ depends: [login-import, gacha-history, profile, wiki-data]
 | 年度卡片 | `core/summary_card.py` | 模板 `summary_card.html` |
 | 旅程模型 | `core/journey.py::build(rep, model, meta)` | 同步时算 `model["journey"]` |
 | 旅程卡片 | `core/journey_card.py` | 模板 `journey_card.html` |
+| 冠位卡片 | `core/grand_view.py` | 档案/旅程共用：7 席一行、图标/宝具/等级/礼装 |
+| 昵称颜色 | `core/nickname.py` | `[g]` / `[FFC0CB]` → 颜色 |
 | 入口 | `__init__.py::fgo_year_summary` / `fgo_journey` | 窗口/年份解析、数据新鲜度提示 |
 | 同步挂载 | `__init__.py::_sync_account` | `model` + `meta` 算完后调用 `journey.build` 再 `save` |
 
@@ -207,6 +216,8 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
     - 推荐从者取最大宝具等级（`test_push_uses_max_np_and_bond`）；
     - 主线取 `clearNum>0` 且排除活动 main（`test_main_story_*`）；
     - 无中意从者/无冠位时不崩、显示未设置（`test_journey_card_no_push_no_grand_placeholders`）；
+    - 冠位 7 席一行、礼装图标、单行省略（`test_grand_view.py`）；
+    - `[g]` / 六位十六进制昵称颜色（`test_nickname.py`）；
     - 旧模型无 `journey` 时给出刷新提示（`test_journey_card_old_snapshot_has_refresh_hint_and_no_empty_src`）。
 - 手工（截图账号 100100996323）：
   - 启程日 2016-10-15；累计登录/连续登录；Lv；
@@ -246,3 +257,4 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
 | 2026-12-09 | 新增「旅程记录」：字段口径、官方页数据可用性、卡片与指令规划（先文档后代码） | 本次 |
 | 2026-12-09 | 实现 `core/journey.py` / `journey_card.py` / `fgo旅程记录`，同步时写 `model["journey"]`，补测试 | 本次 |
 | 2026-12-09 | 登录实测：主线改按 `war_id` 选章（避开终章_序）；推荐从者按 `userSvt.id → svtId` 解析；持有改为 box 口径（保管室不重复计）；435/396 差 39 待确认 | 本次 |
+| 2026-12-09 | 昵称颜色解析；冠位助战改 7 席一行（图标/宝具/等级/昵称省略/礼装）；档案同步；页脚来源按实际数据动态 | 本次 |

@@ -109,8 +109,9 @@
 ### 2.3 页眉
 
 ```
-eyebrow   12px，letter-spacing .22em，金色系，左「F G O U I D」，右「模块名」
-标题      34px，#F5E3AE，letter-spacing .06–.14em
+eyebrow   15px，letter-spacing .20em，金色系，左「F G O U I D」，右「模块名」
+标题      52px，#F5E3AE，letter-spacing .06–.14em（2026-12-09 起新卡统一；旧卡 34px 逐步迁移）
+副标题    17px，弱色
 右侧      一行日期（13px）+ 一行数据时间（12px，弱色）
 ```
 
@@ -124,7 +125,7 @@ eyebrow   12px，letter-spacing .22em，金色系，左「F G O U I D」，右�
 
 ### 2.5 页脚
 
-12.5px 居中灰字：`数据来源 … ｜ 版权所有 TYPE-MOON / FGO PROJECT`。
+13.5px 居中灰字：`数据来源 … ｜ 版权所有 TYPE-MOON / FGO PROJECT`。
 来源名严格按第〇节写（例如共享阵容写 `Chaldea`，**不要**写「Chaldea 玩家共享」）。
 
 ### 2.6 硬性约束（pytakumi 不支持）
@@ -132,6 +133,7 @@ eyebrow   12px，letter-spacing .22em，金色系，左「F G O U I D」，右�
 `::before/::after`、`clip-path`、`filter:blur`、`backdrop-filter`、CSS `calc()`
 —— 版式里一律不用；需要图形就用真元素 + `background-image`。
 flex 子元素**禁止用百分比高度**，一律算 px。
+正式卡正文字号 ≥12px，微标签 ≥11px，页脚 13.5px；低于此不用于正式卡。
 
 ---
 
@@ -157,16 +159,23 @@ flex 子元素**禁止用百分比高度**，一律算 px。
 | 指令 | 出图 | 模板 | 版式要点 |
 |---|---|---|---|
 | `fgo登录` → `fgo确认` | 二维码（**PIL/qrcode**，非模板） | — | `core/qr.py`，box=8，border=2 |
-| `fgo档案` | 御主档案卡 | `profile_card.html` | 页眉信息块 + 资源格 + 图鉴柱状图（ALL + 7+7 职阶）+ 冠位助战 + 通关 TOP5 |
+| `fgo档案` | 御主档案卡 | `profile_card.html` | 页眉信息块 + 资源格 + 图鉴柱状图（ALL + 7+7 职阶）+ 冠位助战（7 席一行）+ 通关 TOP5 |
 | `fgo抽卡记录` / `fgo全部抽卡记录` | 召唤记录卡 | `account_card.html` | 总记录（评级/出货率/平均） + 年度五星网格 + 卡池明细 |
 | `fgo周常` | 周常卡 | `daily_card.html` | 御主 7 chips + 本周步进方块 + 本月 3 格 |
 | `fgo硬币` | 从者币卡 | `coins_card.html` | 统计条 + 排行条（头像/进度条/现存/累计）或单从者大图 |
-| `fgo旅程记录` | 旅程记录卡 | `journey_card.html` | 页眉 52px + 日期/数据时间；起点/从者/主线/冠位四段；冠位 5 列两行（第二行居中）；页脚居中 |
+| `fgo旅程记录` | 旅程记录卡 | `journey_card.html` | 页眉 52px + 日期/数据时间；起点/从者/主线/冠位四段；冠位 7 席一行（余数行居中）；页脚居中 |
 
 规则：
 - 这三张个人卡右上角固定「今天日期 + 数据同步时间」，让用户知道数字是哪次的
 - 数据来自 `<data>/FGOUID/users/<uid>.json.gz`（只存解析后的模型，不存逐抽）
 - 读的时候过一遍 `reconcile()`，把「口径类」字段（图鉴分母、无记名灵基折算）按当前标准重算，**老档案不用重新同步**
+
+### B·补：冠位助战统一版式（档案 / 旅程共用）
+
+- 一行 **7 席**，余数行居中；卡片宽 132px、头像 116px。
+- 头像**左上角**冠位职阶图标，**右上角**宝具数量；头像下方依次是等级、昵称（单行，超出省略）、
+  携带礼装图标（最多 3 个，无则「无」）。
+- 实现：`core/grand_view.py::cards_html`；`fgo档案` 与 `fgo旅程记录` 必须共用，避免两套版式。
 
 ### C. 设置（一张窄卡）
 

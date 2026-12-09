@@ -3,8 +3,8 @@ module: profile
 title: 档案数据
 status: stable
 updated: 2026-12-09
-code: [core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/coins_card.py, core/daily.py, core/daily_card.py]
-tests: [tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py]
+code: [core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/nickname.py]
+tests: [tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_grand_view.py, tests/test_nickname.py]
 depends: [login-import, wiki-data]
 ---
 
@@ -54,6 +54,9 @@ depends: [login-import, wiki-data]
 ### 5.1 档案
 
 - 内容：御主名/等级/御主礼装/连续登录/总抽数/福袋次数/五星数/图鉴进度/欧非评级。
+- 昵称颜色标记（`[g]` / `[FFC0CB]`）解析成颜色，标记本身不显示（`core/nickname.py`）。
+- 冠位助战 7 席一行：左上角冠位图标、右上角宝具数、下方等级、昵称单行省略、携带礼装图标；
+  与旅程记录共用 `core/grand_view.py`，两处版式必须一致。
 - 五星图鉴分母：CN 可获得 5★（剔除「不可获得」和 enemyCollectionDetail）；2026-12 为 185。
 - 评级：出货率 ÷ 1% → S/A/B/C（`core/rating.py`）。
 - 纯抽卡口径：分子扣福袋五星和自选/赠送（历史修正 `NON_GACHA_FIVE=4`）。
@@ -92,7 +95,9 @@ depends: [login-import, wiki-data]
 
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
-| 档案 | `core/account_card.py::card_model`（profile 部分）| 统计 + 评级 |
+| 档案 | `core/account_card.py::card_model`（profile 部分）| 统计 + 评级；昵称颜色 |
+| 冠位助战 | `core/grand_view.py` | 7 席一行，档案/旅程共用 |
+| 昵称颜色 | `core/nickname.py` | `[g]` / 十六进制 → HTML 颜色 |
 | 图鉴 | `core/collection_card.py::collect/get_png` | 分母/持有/排序 |
 | 我的羁绊 | `core/bond_list.py::build` + `bond_list_card.py` | 分行/分页 |
 | 硬币 | `core/coins_card.py` | 排行/单查 |
@@ -109,7 +114,8 @@ depends: [login-import, wiki-data]
 
 ## 8. 验证
 
-- 测试：`tests/test_account_model.py`、`tests/test_bond_list.py`、`tests/test_bond_card_pages.py`
+- 测试：`tests/test_account_model.py`、`tests/test_bond_list.py`、`tests/test_bond_card_pages.py`、
+  `tests/test_grand_view.py`、`tests/test_nickname.py`
 - 手工：`fgo档案`、`fgo图鉴`、`fgo我的羁绊`、`fgo硬币`、`fgo日常`；图鉴分母与游戏内对照。
 
 ## 9. 已知限制与坑
@@ -126,3 +132,4 @@ depends: [login-import, wiki-data]
 |---|---|---|
 | 2026-12-08 | 接收 `fgo日常`（从趣味模块移入）| 本次 |
 | 2026-12-09 | 随立绘/头像改日服原版核对（展示口径未变）| 本次 |
+| 2026-12-09 | 昵称颜色解析；冠位助战改 7 席一行并展示礼装；与旅程记录共用 `grand_view.py` | 本次 |
