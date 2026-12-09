@@ -2,7 +2,7 @@
 module: profile
 title: 档案数据
 status: stable
-updated: 2026-12-08
+updated: 2026-12-09
 code: [core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/coins_card.py, core/daily.py, core/daily_card.py]
 tests: [tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py]
 depends: [login-import, wiki-data]
@@ -125,3 +125,4 @@ depends: [login-import, wiki-data]
 | 日期 | 变更 | 提交 |
 |---|---|---|
 | 2026-12-08 | 接收 `fgo日常`（从趣味模块移入）| 本次 |
+| 2026-12-09 | 随立绘/头像改日服原版核对（展示口径未变）| 本次 |

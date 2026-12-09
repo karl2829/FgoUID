@@ -2,7 +2,7 @@
 module: gacha-history
 title: 抽卡记录
 status: stable
-updated: 2026-12-08
+updated: 2026-12-09
 code: [core/timeline.py, core/timeline_card.py, core/hist_store.py, core/rating.py, core/poolname.py, core/account_card.py]
 tests: [tests/test_hist_store.py, tests/test_timeline.py, tests/test_year_pools.py, tests/test_pool_window.py]
 depends: [login-import, gacha-event]
@@ -164,3 +164,4 @@ depends: [login-import, gacha-event]
 | 日期 | 变更 | 提交 |
 |---|---|---|
 | 2026-12-08 | 明确只做抽卡相关汇总；记录命令路线（最近/按年份）| 本次 |
+| 2026-12-09 | 随立绘/头像改日服原版核对（展示口径未变）| 本次 |

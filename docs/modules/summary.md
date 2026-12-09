@@ -2,7 +2,7 @@
 module: summary
 title: 数据汇总
 status: stable
-updated: 2026-12-08
+updated: 2026-12-09
 code: [core/summary.py, core/summary_card.py, core/account_card.py]
 tests: [tests/test_summary.py]
 depends: [login-import, gacha-history, profile]
@@ -91,3 +91,4 @@ depends: [login-import, gacha-history, profile]
 | 日期 | 变更 | 提交 |
 |---|---|---|
 | 2026-12-08 | 模块改名「数据汇总」：从“年终总结”扩为跨维度汇总；明确与档案/抽卡记录的边界 | 本次 |
+| 2026-12-09 | 随立绘/头像改日服原版核对（展示口径未变）| 本次 |

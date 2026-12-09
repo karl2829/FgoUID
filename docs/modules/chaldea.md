@@ -2,7 +2,7 @@
 module: chaldea
 title: Chaldea 阵容
 status: stable
-updated: 2026-12-08
+updated: 2026-12-09
 code: [core/chaldea.py, core/teams_ui.py]
 tests: [tests/test_chaldea_pure.py]
 depends: []
@@ -88,3 +88,4 @@ depends: []
 | 日期 | 变更 | 提交 |
 |---|---|---|
 | 2026-12-08 | 建立模块文档（P1）| 本次 |
+| 2026-12-09 | 随立绘/头像改日服原版核对（展示口径未变）| 本次 |
