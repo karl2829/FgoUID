@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 from .db import _conn
+from .nickname import plain as _nick_plain
 
 FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 MAIN_MAX_ID = 10_000_000          # 主线任务 id < 1000 万；94xxxxxx 是活动 main
@@ -199,7 +200,7 @@ def text(model: dict, meta: dict | None = None) -> str:
     model = model or {}
     j = model.get("journey") or {}
     meta = meta or {}
-    name = model.get("name") or "未知御主"
+    name = _nick_plain(model.get("name") or "未知御主")
     lines = ["【FGO 旅程记录】", f"{name}　Lv.{model.get('lv', '?')}　"
              f"ID {model.get('friend_code') or '未知'}"]
     login = _int(model.get("login_days"))
