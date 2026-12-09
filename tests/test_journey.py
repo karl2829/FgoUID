@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""旅程记录：并集、百级、十绊、主线与旧快照降级。"""
+"""旅程记录：box 口径、百级、十绊、主线与旧快照降级。"""
 from core.journey import build, text
 from core.journey_card import journey_html
 
@@ -37,7 +37,7 @@ def _meta(**kw):
     return base
 
 
-def test_journey_uses_box_plus_storage_and_skips_enemies():
+def test_journey_counts_box_only_and_skips_enemies():
     rep = _rep(
         userSvt=[
             {"svtId": 100100, "lv": 120, "treasureDeviceLv1": 5},
@@ -55,13 +55,13 @@ def test_journey_uses_box_plus_storage_and_skips_enemies():
         ],
     )
     j = build(rep, _model(), _meta())
-    assert j["owned"] == 7          # 5 box + 2 保管室，敌方/礼装不算
-    assert j["five_owned"] == 4     # 100100 / 102900 / 202000 / 900900
-    assert j["lv100"] == 4          # 100100(120) / 102900 / 301900 / 900900
+    assert j["owned"] == 5          # 只数 box；保管室不重复计，敌方/礼装不算
+    assert j["five_owned"] == 3     # 100100 / 102900 / 202000（900900 在保管室，不计）
+    assert j["lv100"] == 3          # 100100(120) / 102900 / 301900
     assert j["bond10"] == 3         # 100100 / 102900 / 301900；敌人 9300010 不算
     assert j["diag"]["box_real"] == 5
     assert j["diag"]["storage_real"] == 2
-    assert j["diag"]["union_real"] == 7
+    assert j["diag"]["union_real"] == 7   # 诊断参考：并集
     assert j["diag"]["lv100_box"] == 3
     assert j["diag"]["five_box"] == 3
 

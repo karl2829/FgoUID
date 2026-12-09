@@ -130,7 +130,7 @@ fgo<功能>
 | 数据 | 来源 |
 |---|---|
 | 启程日 / 累计登录 / 连续登录 / 等级 / 圣晶石 / 中意从者 | 游戏快照 `userGame` + `userLogin` |
-| 持有 / 百级 / 五星 | `userSvt` + `userSvtStorage` 去重（`servant_entities` 判真实从者）|
+| 持有 / 百级 / 五星 | `userSvt` 去重（`servant_entities` 判真实从者；保管室不重复计）|
 | 十牵绊 | `meta.bonds`（`friendshipRank >= 10`）|
 | 主线「当前通关至」 | `userQuest.clearNum` + `quest_names`（同步时算）|
 | 冠位编队 | `userSvtGrand`（模型 `grand`）|

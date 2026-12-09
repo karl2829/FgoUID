@@ -2,7 +2,7 @@
 """旅程记录：把登录快照压成一张「个人旅程」卡所需的数据。
 
 官方小程序「旅程记录」页的数据都来自 ``topLogin``，但有两类字段不能直接搬：
-  * 持有/百级要算 `userSvt` + `userSvtStorage`（灵基保管室）的并集；
+  * 持有/百级只数 `userSvt`（box）里的真实从者，灵基保管室不重复计；
   * 主线要拿 `userQuest` 的 clearNum 去 `quest_names` 里找最新章节。
 
 所以本模块在同步时算一次，结果写进 ``model["journey"]``；渲染只读模型，不再碰原始 rep。
@@ -151,7 +151,7 @@ def build(rep: dict, model: dict | None = None, meta: dict | None = None) -> dic
         five_union = sum(1 for sid in union if real[sid][0] == 5)
         lv100_box = sum(1 for lv in box.values() if lv >= 100)
         lv100_union = sum(1 for lv in union.values() if lv >= 100)
-        owned = len(union)
+        owned = len(box)
         bond10 = sum(1 for k, v in (meta.get("bonds") or {}).items()
                      if _int(k) in real and _int(v) >= 10)
     else:
@@ -168,9 +168,9 @@ def build(rep: dict, model: dict | None = None, meta: dict | None = None) -> dic
     return {
         "v": 1,
         "owned": owned,
-        "lv100": lv100_union,
+        "lv100": lv100_box,
         "bond10": bond10,
-        "five_owned": five_union,
+        "five_owned": five_box,
         "main": main,
         "push": push,
         "grand_n": len(model.get("grand") or []),

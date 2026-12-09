@@ -47,8 +47,8 @@ depends: [login-import, gacha-history, profile, wiki-data]
 
 ### 3.1 官方页字段与本地数据源
 
-> 结论：官方「旅程记录」页的所有数据都能拿到；其中「持有/百级」需要把
-> `userSvtStorage`（灵基保管室）一起算，「主线」需要在同步时从 `userQuest` 算好落盘。
+> 结论：官方「旅程记录」页的字段都有来源；「持有/百级」只数 `userSvt`（box）里的
+> 真实从者，灵基保管室不重复计；「主线」需要在同步时从 `userQuest` 算好落盘。
 
 | 官方页字段 | 本地来源 | 现状 |
 |---|---|---|
@@ -58,10 +58,10 @@ depends: [login-import, gacha-history, profile, wiki-data]
 | 御主名 / 等级 | `userGame.name` / `lv` | ✅ 已有 |
 | 好友 ID | `userGame.friendCode` | ✅ 已有 |
 | 圣晶石 | `userGame.stone`（总）/ `freeStone` / `chargeStone` | ✅ 已有 |
-| 五星从者总数 | `userSvt` ∪ `userSvtStorage` 去重后的 5★ | ⚠️ 需并集；box 144 已对上 |
-| 百级从者总数 | 同上，`lv >= 100`（含 120） | ⚠️ 需并集；box 30、官方 31，差 1 应在保管室 |
-| 持有从者总数 | 同上，全部真实从者 | ⚠️ 需并集；截图 435 与 box 396 的差额应在保管室，实现后核对 |
-| 十牵绊从者总数 | `meta.bonds` 中 `friendshipRank >= 10` | ✅ 截图账号 84 已对上 |
+| 五星从者总数 | `userSvt` 去重后的 5★ | ✅ 实测 144 |
+| 百级从者总数 | 同上，`lv >= 100`（含 120） | ✅ 实测 31 |
+| 持有从者总数 | 同上，全部真实从者（含 0★ 小安） | ⚠️ 实测 396，官方页 435，差 39 待确认 |
+| 十牵绊从者总数 | `meta.bonds` 中 `friendshipRank >= 10` | ✅ 实测 84 |
 | 推荐从者 | `userGame.pushUserSvtId` / `favoriteUserSvtId` → `userSvt`；羁绊 `meta.bonds`；宝具取该 `svtId` 的最大 `treasureDeviceLv1` | ✅ 已有 |
 | 主线「当前通关至」 | `userQuest` 中 `clearNum > 0` 的主线任务 + `quest_names` | ⚠️ 同步时算；旧快照缺 |
 | 冠位编队 | `userSvtGrand`（模型里的 `grand`） | ✅ 已有；未编队则「未设置」 |
@@ -73,7 +73,7 @@ depends: [login-import, gacha-history, profile, wiki-data]
 | 当前/往年模型 | `userprofile` + `meta.prev_model` | 账号快照 |
 | 抽卡记录模型 | `core/account_card.py` | 当年/全部记录（年终总结用） |
 | 档案数据 | `core/account_card.py`（profile）/ `collection_card.py` | 图鉴/进度 |
-| 从者原始行 | `rep.userSvt` / `rep.userSvtStorage` | 当前 box + 灵基保管室 |
+| 从者原始行 | `rep.userSvt` | 当前 box；`rep.userSvtStorage` 只做诊断参考，不重复计 |
 | 图鉴/羁绊 | `rep.userSvtCollection` → `meta.bonds` | `friendshipRank` |
 | 主线任务 | `rep.userQuest` + `fgo.db::quest_names` | `clearNum` / `type` / `war` |
 | 冠位助战 | `rep.userSvtGrand` | 模型 `grand` |
@@ -104,11 +104,13 @@ depends: [login-import, gacha-history, profile, wiki-data]
    不把快照数据说成“实时”。
 2. **启程日** = `userGame.createdAt` → `YYYY-MM-DD`。
 3. **累计登录 / 连续登录** = `userLogin.totalLoginCount` / `seqLoginCount`。
-4. **持有从者总数** = `userSvt` ∪ `userSvtStorage` 中 `svtId` 去重后的**真实从者**数量：
-   - 只统计能在 `fgo.db::servant_entities` 里查到的 ID；查不到的敌方/NPC ID 不计。
+4. **持有从者总数** = `userSvt` 中 `svtId` 去重后的**真实从者**数量（含 0★ 小安）：
+   - 只统计能在 `fgo.db::servant_entities` 里查到的 ID；CE/指令纹章等 ID 不计。
+   - 灵基保管室不重复计：`userSvtStorage` 里的从者即使不在 box，也不加进这个数；
+     只在 `diag.storage_real` 里留作核对。
    - 玛修（800100）等主线赠送从者按实际持有计入。
-5. **五星从者总数** = 上述并集中 `rarity = 5` 的去重数量。
-6. **百级从者总数** = 上述并集中 `lv >= 100` 的去重数量；120 级也算，不是“刚好 100 级”。
+5. **五星从者总数** = 上述 box 中 `rarity = 5` 的去重数量。
+6. **百级从者总数** = 上述 box 中 `lv >= 100` 的去重数量；120 级也算，不是“刚好 100 级”。
 7. **十牵绊从者总数** = `meta.bonds` 中 `friendshipRank >= 10` 的数量；
    这是图鉴级数据（含保管室/已卖），与官方页 84 的口径一致。
 8. **推荐从者** = 游戏内「中意从者」（`pushUserSvtId` / `favoriteUserSvtId`），不是官方另算的推荐算法：
@@ -118,8 +120,9 @@ depends: [login-import, gacha-history, profile, wiki-data]
 9. **主线进度**：
    - 只取 `userQuest` 中 `clearNum > 0` 且 `quest_names.type = 'main'`、`id < 10000000` 的任务；
      排除 94xxxxxx 的活动 main。
-   - 取 `questId` 最大的一条，显示其 `war`（章节名，换行改空格）；查不到名称就退到次新的，
-     全查不到显示「未知」。
+   - 按章节顺序 `war_id` 倒序、同章节内 `questId` 倒序取第一条；只按 `questId` 会误选
+     `4000600 终章_序`（`war_id=401` 的 Ordeal Call），而官方页显示的是奏章Ⅳ（405）。
+   - 显示其 `war`（章节名，换行改空格）；查不到名称就退到次新的，全查不到显示「未知」。
    - 只显示“当前通关至哪一章”，不显示百分比：主线总任务数会受未实装/活动影响，算百分比会误导。
 10. **冠位编队** = `model.grand`（`userSvtGrand`）；按职阶排序，显示头像/Lv/宝具/礼装数；
     未编队显示「未设置」。
@@ -132,8 +135,8 @@ depends: [login-import, gacha-history, profile, wiki-data]
 2. 旧快照没有 `model["journey"]` 时：
    - 启程日/登录天数/等级/圣晶石/五星/十绊/推荐从者等已有字段照常显示；
    - 持有总数、百级、主线显示「需刷新」；
-   - 卡片提示：`数据是旧版快照，发 fgo刷新 后可查看保管室/主线进度`。
-3. `fgo刷新` 会重新拉 `topLogin`，因此能补 `userSvtStorage` / `userQuest`；
+   - 卡片提示：`数据是旧版快照，发 fgo刷新 后可查看持有总数 / 百级 / 主线进度`。
+3. `fgo刷新` 会重新拉 `topLogin`，因此能补 `userQuest`（以及诊断用的 `userSvtStorage`）；
    会话过期则按登录流程重新扫码。
 
 ### 5.4 指令与边界
@@ -162,28 +165,29 @@ topLogin(rep) → card_model + _extra_meta → journey.build(rep, model, meta)
 fgo旅程记录 → userprofile.load → journey_card.get_png(model)
 ```
 
-`model["journey"]` 只放新算的汇总字段；其中 `five_owned` 是 box + 保管室的并集口径，
-和模型原有的 `five_owned`（仅 box）可能不同，不要混用：
+`model["journey"]` 只放新算的汇总字段；`five_owned`/`owned`/`lv100` 都是 **box 口径**
+（不含保管室），和模型原有的 `five_owned` 一致：
 
 ```json
 {
   "v": 1,
-  "owned": 435,
+  "owned": 396,
   "lv100": 31,
   "bond10": 84,
   "five_owned": 144,
-  "main": {"war": "奏章Ⅳ 人类裁决法庭 三位一体·梅塔特洛尼俄斯", "quest_id": 4000577},
+  "main": {"war": "奏章Ⅳ 人类裁决法庭 三位一体·梅塔特洛尼俄斯", "quest_id": 4000552},
   "push": {"svt_id": 100100, "lv": 120, "bond": 14, "np": 5},
-  "grand_n": 8,
-  "diag": {"box_real": 396, "storage_real": 39, "union_real": 435,
-            "lv100_box": 30, "lv100_union": 31, "bond10": 84,
+  "grand_n": 9,
+  "diag": {"box_real": 396, "storage_real": 33, "union_real": 396,
+            "lv100_box": 31, "lv100_union": 31, "bond10": 84,
             "five_box": 144, "five_union": 144, "main_top": []}
 }
 ```
 
 `diag` 只放计数，不存原始 ID；和官方页对不上时先看它：
-`box_real`（当前 box）/ `storage_real`（保管室）/ `union_real`（并集）/
+`box_real`（当前 box）/ `storage_real`（保管室，仅参考）/ `union_real`（并集，仅参考）/
 `five_box`/`five_union`、`lv100_box`/`lv100_union`、`bond10`、`main_top`、`push_bond`/`push_np`。
+截图账号实测 `box_real=396`、`storage_real=33`（33 个全在 box）、`union_real=396`。
 
 ## 7. 配置与开关
 
@@ -197,7 +201,8 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
 - 测试：
   - `tests/test_summary.py`（年度总结，保持）
   - `tests/test_journey.py`（新增）：
-    - box + 保管室并集、敌方 ID 剔除（`test_journey_uses_box_plus_storage_and_skips_enemies`）；
+    - box 口径、保管室不重复计、CE/敌方 ID 剔除
+      （`test_journey_counts_box_only_and_skips_enemies`）；
     - 百级含 120、多副本去重（同上）；
     - 推荐从者取最大宝具等级（`test_push_uses_max_np_and_bond`）；
     - 主线取 `clearNum>0` 且排除活动 main（`test_main_story_*`）；
@@ -205,20 +210,22 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
     - 旧模型无 `journey` 时给出刷新提示（`test_journey_card_old_snapshot_has_refresh_hint_and_no_empty_src`）。
 - 手工（截图账号 100100996323）：
   - 启程日 2016-10-15；累计登录/连续登录；Lv；
-  - 五星 144、百级 31、持有 435、十绊 84；
+  - 五星 144、百级 31、十绊 84；持有实测 396（官方页 435，差 39 待确认）；
   - 推荐从者 Lv120 / 羁绊 14 / 宝具 5；
   - 主线「奏章Ⅳ 人类裁决法庭」；
-  - 冠位编队 8 席；
+  - 冠位编队 9 席（以账号实际为准）；
   - 与 `fgo档案`、`fgo我的羁绊` 对账，差异必须能解释。
 - 回归：改模板后 `rm -f data/FGOUID/cards/*.img`，再走一次 `ws_test`。
 
 ## 9. 已知限制与坑
 
 - **快照不是实时**：等级/登录天数/圣晶石/主线只在登录或刷新时更新；不要写“今天”。
-- **持有/百级必须并集**：只读 `userSvt` 会少算灵基保管室里的从者；旧快照没存保管室，
-  要 `fgo刷新` 一次。截图账号 435 与 box 396 的差额应在保管室，实现后核对。
+- **持有/百级只数 box**：`userSvtStorage`（灵基保管室）不重复计；截图账号实测保管室
+  33 个真实从者全部也在 box，并入也不会改变 396。
+- **官方页 435 与 box 396 的 39 差额未定位**：box 分布是 0★1 / 1★12 / 2★15 / 3★49 /
+  4★175 / 5★144。不要为了凑 435 改公式；先确认官方页是否把保管室/已卖/0★特殊灵基算进“持有”。
 - **`usv_raw` 的 `lv` 不能直接用来算百级**：同一 `svtId` 多副本行合并时只保留了最后一行的等级，
-  不是最高等级；百级必须在同步时从原始 `userSvt` / `userSvtStorage` 取 `max(lv)` 算。
+  不是最高等级；百级必须在同步时从原始 `userSvt` 取 `max(lv)` 算。
 - **推荐从者 = 中意从者**，不是官方推荐算法；用户没设置就显示未设置。
 - **主线只到章节**：不显示百分比；`quest_names` 未同步到的新章节会显示「未知」。
 - **冠位编队不是每个号都有**；没有就显示未设置，不要用普通助战顶替。
@@ -228,7 +235,7 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
   `box_real`/`storage_real`/`union_real` 判断是不是保管室口径；
   `lv100_box`/`lv100_union` 判断百级差在 box 还是保管室；
   `main_top` 判断主线选章是否正确；`push_bond`/`push_np` 判断推荐从者。
-  只有确认是规则问题才改代码；官方口径本身不同（如把已卖算进持有）就记录差异，不硬凑数字。
+  只有确认是规则问题才改代码；官方口径本身不同（如把已卖/图鉴算进持有）就记录差异，不硬凑数字。
 
 ## 10. 变更记录
 
@@ -238,3 +245,4 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
 | 2026-12-09 | 随立绘/头像改日服原版核对（展示口径未变） | 本次 |
 | 2026-12-09 | 新增「旅程记录」：字段口径、官方页数据可用性、卡片与指令规划（先文档后代码） | 本次 |
 | 2026-12-09 | 实现 `core/journey.py` / `journey_card.py` / `fgo旅程记录`，同步时写 `model["journey"]`，补测试 | 本次 |
+| 2026-12-09 | 登录实测：主线改按 `war_id` 选章（避开终章_序）；推荐从者按 `userSvt.id → svtId` 解析；持有改为 box 口径（保管室不重复计）；435/396 差 39 待确认 | 本次 |
