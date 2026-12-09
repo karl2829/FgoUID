@@ -11,7 +11,7 @@ import hashlib
 import html as _html
 from pathlib import Path
 
-from . import render, store
+from . import card_time, render, store
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "bond_list_card.html"
@@ -97,10 +97,14 @@ def bond_list_html(model: dict) -> str:
         note_top = f'共 {model["total"]} 位'
     html = TEMPLATE.read_text(encoding="utf-8")
     scope = esc(model.get("cls_cn") or "") if model else ""
+    today, data_at, stale = card_time.labels((model or {}).get("saved_at"))
     for key, val in {
         "SCOPE": f" · {scope}" if scope else "",
         "SPAN": esc(_span(model or {})),
         "NOTE_TOP": esc(note_top),
+        "TODAY": today,
+        "DATA_AT": data_at,
+        "DATA_CLS": "warn" if stale else "",
         "CHIPS": _chips(model or {}),
         "BODY": _body(model),
         "NOTE": esc(_note(model)),

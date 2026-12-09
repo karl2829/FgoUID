@@ -18,7 +18,7 @@ from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
 
-from . import render, store
+from . import card_time, render, store
 from .db import DB_PATH
 from . import grand_view
 from .nickname import plain as _nick_plain, to_html as _nick_html
@@ -1552,15 +1552,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
 
 
 def _stamp(model: dict) -> tuple[str, str, bool]:
-    """返回 (日期, 数据时间, 是否过期)。"""
-    now = datetime.now()
-    ts = int(model.get("_saved_at") or 0)
-    if not ts:
-        ts = int(time.time())
-    d = datetime.fromtimestamp(ts)
-    label = d.strftime("%Y-%m-%d %H:%M")
-    stale = (now - d).total_seconds() > 7200
-    return now.strftime("%Y-%m-%d") + "　周" + "一二三四五六日"[now.weekday()], label, stale
+    """返回 (日期, 数据截至, 是否超过 24 小时)。"""
+    return card_time.labels(model.get("_saved_at"))
 
 
 def _name_size(name: str) -> int:
@@ -2216,6 +2209,7 @@ def profile_html(model: dict) -> str:
         "RES_PCT": res_html or '<div class="box"><div class="lb">暂无</div></div>',
         "TODAY": _stamp(model)[0],
         "DATA_AT": _stamp(model)[1],
+        "DATA_CLS": "warn" if _stamp(model)[2] else "",
         "FIVE": str(model.get("five_owned", 0)),
         "FIVE_ALL": str(model.get("five", 0)),
         "CLASS_ROWS": class_rows or '<div class="hint">暂无职阶数据</div>',
@@ -2520,6 +2514,7 @@ def card_html(model: dict) -> str:
         "TITLE_YEAR": model.get("title_year", str(model["year"])),
         "TODAY": _stamp(model)[0],
         "DATA_AT": _stamp(model)[1],
+        "DATA_CLS": "warn" if _stamp(model)[2] else "",
         "GRID_CLASS": "compact" if model.get("mode") == "all" else "",
         "POOL_TITLE": pool_title,
         "POOL_SUB": pool_sub,
