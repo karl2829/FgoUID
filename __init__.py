@@ -2883,7 +2883,7 @@ async def fgo_year_summary(bot: Bot, ev: Event):
     """年度抽卡回顾：只在新年窗口开放；可带年份查往年。"""
     if _rate_limited(bot, ev):
         return
-    from .core import profile_store, summary as summary_mod
+    from .core import profile_store, userprofile, summary as summary_mod
     from .core.account_card import reconcile
 
     uid = profile_store.uid_of(ev.user_id)
@@ -2917,6 +2917,9 @@ async def fgo_year_summary(bot: Bot, ev: Event):
     data = summary_mod.build(model)
     if not data:
         return await bot.send(f"{year} 年没有可回顾的抽卡记录（或者这一年还没开始记录）。")
+    data["_saved_at"] = int(model.get("_saved_at") or 0)
+    if not data["_saved_at"]:
+        data["_saved_at"] = int((userprofile.load_meta(uid) or {}).get("prev_saved_at") or 0)
     if image_on(ev):
         try:
             from .core.summary_card import get_summary_png
@@ -3153,7 +3156,8 @@ async def fgo_bond_level_list(bot: Bot, ev: Event):
             "· 职阶：剑 / 弓 / 枪 / 骑 / 术 / 杀 / 狂 / 盾 / 额外\n"
             "· 全部：看所有有羁绊记录的从者（最多前 150 位）\n"
             "例：fgo我的羁绊 术　／　fgo我的羁绊 狂 全部")
-    model = bond_list.build(meta, cls_key, show_all)
+    saved_at = int((userprofile.info(uid) or {}).get("saved_at") or 0)
+    model = bond_list.build(meta, cls_key, show_all, saved_at=saved_at)
     if not model.get("groups"):
         scope = f"{model.get('cls_cn')}职阶" if cls_key else ""
         if cls_key:

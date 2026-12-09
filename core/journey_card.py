@@ -9,10 +9,9 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import html as _html
-from datetime import datetime
 from pathlib import Path
 
-from . import grand_view, render, store
+from . import card_time, grand_view, render, store
 from .nickname import to_html as _nick_html
 
 PKG = Path(__file__).resolve().parent.parent
@@ -62,17 +61,7 @@ def journey_html(model: dict, fallback: dict | None = None) -> str:
     j = model.get("journey") or {}
     fallback = fallback or {}
     base = model.get("base") or {}
-    as_of = ""
-    try:
-        ts = int(model.get("_saved_at") or 0)
-        if ts:
-            dt = datetime.fromtimestamp(ts)
-            as_of = (dt.strftime("%H:%M") if dt.date() == datetime.now().date()
-                     else dt.strftime("%Y-%m-%d %H:%M"))
-    except (TypeError, ValueError):
-        pass
-
-    today = datetime.now().strftime("%Y-%m-%d")
+    today, as_of, old = card_time.labels(model.get("_saved_at"))
     stale = ""
     if not j:
         stale = ('<div class="stale">旅程数据是旧版快照：发 fgo刷新 后可查看'
@@ -116,6 +105,7 @@ def journey_html(model: dict, fallback: dict | None = None) -> str:
         "STALE": stale,
         "TODAY": _esc(today),
         "AS_OF": _esc(as_of or "上次同步"),
+        "DATA_CLS": "warn" if old else "",
     }.items():
         html = html.replace("{{%s}}" % key, val)
     left = [m for m in html.split("{{") if "}}" in m and m.split("}}")[0].isupper()]

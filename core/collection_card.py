@@ -13,7 +13,7 @@ import hashlib
 import html as _html
 from pathlib import Path
 
-from . import render, store
+from . import card_time, render, store
 from .account_card import _nick_html
 
 PKG = Path(__file__).resolve().parent.parent
@@ -71,12 +71,14 @@ def collect(user_id: str | None, mode: str = "5", cls: str = "") -> dict:
 
     owned: dict[int, int] = {}
     uid = None
+    saved_at = 0
     try:
         from . import profile_store
 
         uid = profile_store.uid_of(user_id) if user_id else None
         if uid:
             meta = userprofile.load_meta(uid) or {}
+            saved_at = int((userprofile.info(uid) or {}).get("saved_at") or 0)
             # 玛修这类「主线赠送」不进 userSvtCollection，要从 userSvt 补进来
             for k, v in (meta.get("usv_raw") or {}).items():
                 try:
@@ -127,6 +129,7 @@ def collect(user_id: str | None, mode: str = "5", cls: str = "") -> dict:
         "got": sum(1 for x in items if x["owned"]),
         "got_all": sum(1 for x in items if x["owned"]),  # 兼容
         "uid": uid,
+        "saved_at": saved_at,
         "title": ("五星" if rarities == [5] else "四星")
                  + (f" · {CLS_CN.get(cls, cls)}" if cls else ""),
         "cls": cls,
@@ -165,8 +168,12 @@ def html(model: dict) -> str:
     esc = _html.escape
     tpl = TEMPLATE.read_text(encoding="utf-8")
     pct = (model["got"] / model["total"] * 100) if model["total"] else 0
+    today, data_at, stale = card_time.labels(model.get("saved_at"))
     for key, val in {
         "TITLE": esc(model["title"]),
+        "TODAY": today,
+        "DATA_AT": data_at,
+        "DATA_CLS": "warn" if stale else "",
         "MASTER": _nick_html(model.get("master") or ""),
         "COUNT": f'{model["got"]} / {model["total"]}',
         "PCT": f"{pct:.1f}%",

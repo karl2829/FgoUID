@@ -5,7 +5,7 @@ import asyncio
 import hashlib
 import html as _html
 
-from . import render, store
+from . import card_time, render, store
 from .account_card import TEMPLATE, _nick_html
 
 ITEM_ICON = "https://static.atlasacademy.io/JP/Items/{}.png"
@@ -22,21 +22,9 @@ def _tile(label: str, icon_id: int, got: int, cap: int, unit: str, warn_text: st
             f'<div class="st">{status}</div></div>')
 
 
-def _today_label() -> str:
-    import datetime as _dt
-    now = _dt.datetime.now()
-    week = "一二三四五六日"[now.weekday()]
-    return f"{now.year}-{now.month:02d}-{now.day:02d}　周{week}"
-
-
 def daily_html(d: dict, name: str = "", uid: str = "", data_at: int = 0) -> str:
     esc = _html.escape
-    today_label = _today_label()
-    import datetime as _dt
-
-    ts = int(data_at or 0) or int(__import__("time").time())
-    dd = _dt.datetime.fromtimestamp(ts)
-    data_label = dd.strftime("%Y-%m-%d %H:%M")
+    today_label, data_label, stale = card_time.labels(data_at)
     model_uid = uid
     st = d.get("stats") or {}
     bd = d.get("board") or {}
@@ -109,6 +97,7 @@ def daily_html(d: dict, name: str = "", uid: str = "", data_at: int = 0) -> str:
         "W_TOTAL": str(total),
         "DATE": today_label,
         "DATA_AT": data_label,
+        "DATA_CLS": "warn" if stale else "",
         "W_TODO": todo,
         "W_STEPS": steps,
         "FRAG_GOT": str(frag_got),

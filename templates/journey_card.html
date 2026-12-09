@@ -52,6 +52,7 @@ h1{font-size:52px;line-height:1.18;color:var(--gold-hi);letter-spacing:.08em;
 .hero-r{position:relative;width:360px;flex:0 0 360px;text-align:right}
 .stamp{font-size:11px;color:var(--gold);letter-spacing:.12em}
 .stamp .t{font-size:10px;color:var(--text-3);margin-top:2px}
+.stamp .t.warn{color:#E8C877}
 .halo{position:absolute;right:-18px;top:30px;width:330px;height:330px;border-radius:50%;
   border:1px solid rgba(227,195,107,.16);box-shadow:inset 0 0 70px rgba(227,195,107,.05)}
 .fav{position:relative;margin-top:16px;display:flex;flex-direction:column;align-items:flex-end}
@@ -158,7 +159,7 @@ h1{font-size:52px;line-height:1.18;color:var(--gold-hi);letter-spacing:.08em;
     </div>
   </div>
   <div class="hero-r">
-    <div class="stamp">{{TODAY}}<div class="t">数据截至 {{AS_OF}}</div></div>
+    <div class="stamp">{{TODAY}}<div class="t {{DATA_CLS}}">数据截至 {{AS_OF}}</div></div>
     <div class="halo"></div>
     {{PUSH}}
   </div>

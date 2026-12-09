@@ -66,7 +66,7 @@ def _servant_rows(ids: list[int]) -> dict[int, dict]:
 
 
 def build(meta: dict | None, cls_key: str = "", show_all: bool = False,
-          limit: int = MAX_ROWS) -> dict:
+          limit: int = MAX_ROWS, saved_at: int = 0) -> dict:
     """汇总档 → 羁绊一览模型；``meta`` 里没有 bonds 时返回 {"missing": True}。"""
     meta = meta or {}
     bonds = meta.get("bonds")
@@ -128,6 +128,7 @@ def build(meta: dict | None, cls_key: str = "", show_all: bool = False,
         "cls_cn": ("额外职阶" if cls_key == "extra"
                    else CLS_CN.get(cls_key, cls_key or "")),
         "show_all": show_all,
+        "saved_at": int(saved_at or 0),
     }
 
 

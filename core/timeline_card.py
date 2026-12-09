@@ -10,7 +10,7 @@ import hashlib
 import html as _html
 from pathlib import Path
 
-from . import render, store
+from . import card_time, render, store
 from .timeline import build
 
 PKG = Path(__file__).resolve().parent.parent
@@ -105,9 +105,13 @@ def timeline_html(model: dict) -> str:
     esc = _html.escape
     bars, axis = _bars(model)
     note = f'共 {model["active_months"]} 个月有五星记录' if model.get("active_months") else ""
+    today, data_at, stale = card_time.labels(model.get("_saved_at"))
     html = TEMPLATE.read_text(encoding="utf-8")
     for key, val in {
         "SPAN": esc(model["span"]),
+        "TODAY": today,
+        "DATA_AT": data_at,
+        "DATA_CLS": "warn" if stale else "",
         "TOTAL_FIVE": f'{model["cumulative"]["five"]:,}',
         "NOTE": esc(note),
         "NOTE2": esc("分月抽数无法统计——游戏只保留约 60 天的逐抽记录，"
@@ -129,6 +133,7 @@ async def get_timeline_png(model: dict, meta: dict | None = None,
     data = build(model, meta)
     if not data:
         return None
+    data["_saved_at"] = int(model.get("_saved_at") or 0)
     html = timeline_html(data)
     key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]
     folder = store.file("cards")
