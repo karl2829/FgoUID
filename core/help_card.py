@@ -280,7 +280,7 @@ HERO_NAME = "help_hero.png"
 
 HERO_W, HERO_H = 1080, 400        # 满宽横幅
 HERO_TAG = "gen1"          # 改横幅设计时改这个版本号，渲染缓存会自动失效
-HERO_ART_URL = "https://static.atlasacademy.io/CN/CharaGraph/9408990/9408990a.png"   # 礼装「迦勒底之人」
+HERO_ART_URL = "https://static.atlasacademy.io/JP/CharaGraph/9408990/9408990a.png"   # 礼装「迦勒底之人」
 HERO_CACHE = f"help_banner_{HERO_TAG}.png"
 
 

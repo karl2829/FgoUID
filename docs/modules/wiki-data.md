@@ -70,7 +70,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | 从者主数据 | `servant_entities`（487，单行 + `cn_released`）| 名称/职阶/星级/属性/特性/卡池/进度 |
 | **官网活动** | `official_events` | 官网公告清洗后的活动（title/start/end/kind/url）|
 | **官网卡池** | `official_gacha` | 官网公告清洗后的卡池（title/start/end/banner）|
-| 从者卡模型 | `servant_card_entities`（487，`current_data`/`latest_data`）| zlib JSON，玛修手工注入 |
+| 从者卡模型 | `servant_card_entities`（487，`current_data`/`latest_data`）| zlib JSON；含 `art_urls`（四再临+灵衣，来自 raw），玛修手工注入 |
 | 礼装 | `craft_essences`（2723，单行 `name`/`name_jp`/`cn_released`）| 同 ID 一行 |
 | 礼装详情 | `ce_details`（2733，单行）| 卡面/效果/解说，国服优先、日服补空 |
 | 活动/卡池（旧）| `events` / `gacha` / `gacha_names` | 保留给抽卡记录/历史归属，**不再用于活动/卡池展示** |
@@ -125,6 +125,8 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 
 - 从者：解析 canonical MD → `servant_entities`；别名写 `aliases`（正式名不写、纯数字等于自身 cno 的跳过）。
 - 礼装：单行 `craft_essences`；效果取「中文（未实装取日文）」；日文名优先 `data/ce_names_jp.json`（canonical 已回填）。
+- 立绘：`sync_cards_all` 从 wiki raw 的 `extraAssets.charaGraph` 读 `art_urls`；
+  礼装 `ce_details.art_url` 写日服原版路径，运行期下载失败回退国服。
 - 活动/卡池：按 ID 各存一份（ID 本身不同，不跨区合并）；活动档期分国服/最新两列。
 - 同时重建 `aliases` 表：只写 `alias_map.json` 里真正的别名（不含正式名），
   清理规则见 `<wiki>/scripts/clean_aliases.py`（正式名/拼音/歧义 → 删除或指向本体）。

@@ -21,6 +21,26 @@ SCHEMA_VERSION = 1
 MANUAL_SERVANTS = {"800100"}
 
 
+def _art_urls(wiki: Path, region: str, sid: str) -> list[str]:
+    """从 wiki raw 取该区服的立绘池：四张再临 + 全部灵衣。"""
+    p = wiki / "raw" / "servants" / region / f"{sid}.json"
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    cg = ((data.get("extraAssets") or {}).get("charaGraph") or {})
+    out: list[str] = []
+    asc = cg.get("ascension") or {}
+    for k in sorted(asc, key=lambda x: int(x) if str(x).isdigit() else 99):
+        u = asc.get(k)
+        if isinstance(u, str) and u:
+            out.append(u)
+    for u in (cg.get("costume") or {}).values():
+        if isinstance(u, str) and u:
+            out.append(u)
+    return list(dict.fromkeys(out))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--wiki", type=Path, default=DEFAULT_WIKI)
@@ -47,6 +67,10 @@ def main() -> int:
         regions = it.get("regions") or {}
         if not regions:
             continue
+        for region in ("CN", "JP"):
+            if regions.get(region):
+                regions[region] = dict(regions[region])
+                regions[region]["art_urls"] = _art_urls(a.wiki, region, sid)
         rows[sid] = (zlib.compress(json.dumps(regions.get("CN"), ensure_ascii=False).encode(), 9)
                      if regions.get("CN") else None,
                      zlib.compress(json.dumps(regions.get("JP"), ensure_ascii=False).encode(), 9)

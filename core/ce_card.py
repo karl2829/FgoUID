@@ -22,7 +22,7 @@ TEMPLATE = PKG / "templates" / "ce_card.html"
 
 TITLE = "概念礼装"
 EYEBROW_LEFT = "F G O U I D"
-CE_FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"   # 礼装方脸小图（头像）
+CE_FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"   # 礼装方脸小图（头像）
 EYEBROW_RIGHT = "C R A F T　E S S E N C E"
 FOOTER = {
     "l1": "数据来源　fgo-wiki · Atlas Academy API",

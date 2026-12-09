@@ -19,8 +19,8 @@ import zlib
 
 from .db import DB_PATH
 
-FACE_URL = "https://static.atlasacademy.io/CN/Faces/f_{sid}0.png"
-SKILL_URL = "https://static.atlasacademy.io/CN/SkillIcons/{name}"
+FACE_URL = "https://static.atlasacademy.io/JP/Faces/f_{sid}0.png"
+SKILL_URL = "https://static.atlasacademy.io/JP/SkillIcons/{name}"
 
 TIERS: list[tuple[int, str]] = [
     (0, "头像"),

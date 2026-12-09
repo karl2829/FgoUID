@@ -18,7 +18,7 @@ from .account_card import _nick_html
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "collection_card.html"
-FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 WIDTH, BLEED, MARGIN = 1080, 28, 8
 PER_ROW = 10
 
