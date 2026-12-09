@@ -56,8 +56,8 @@ def _card(g: dict) -> str:
     np_html = f'<div class="gnp">宝具{np_}</div>' if np_ else ""
     return (
         f'<div class="gcard"><div class="gface">{pic}'
-        f'<div class="gic">{ico}</div>{np_html}</div>'
-        f'<div class="glv">Lv.{_esc(lv if lv is not None else "—")}</div>'
+        f'<div class="gic">{ico}</div>{np_html}'
+        f'<div class="glv">Lv.{_esc(lv if lv is not None else "—")}</div></div>'
         f'<div class="gnm">{_esc(_name(g.get("name")))}</div>'
         f'<div class="gces">{_ce_icons(g.get("ces"))}</div>'
         f'</div>'

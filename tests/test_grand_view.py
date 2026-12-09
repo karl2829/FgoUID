@@ -21,6 +21,7 @@ def test_card_shows_icon_np_level_name_and_ce():
     assert "grandcls_10001.png" in html
     assert "宝具5" in html
     assert "Lv.120" in html
+    assert '<div class="glv">Lv.120</div></div><div class="gnm">' in html
     assert "阿尔托莉雅·潘德…" in html
     assert "礼装" not in html          # 去掉“礼装”二字，只留图标
     assert "ce_1.png" in html
