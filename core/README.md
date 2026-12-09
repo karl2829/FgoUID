@@ -39,6 +39,8 @@
 | `feedback.py` | 问题反馈：``fgo问题 <模块> <问题描述>`` |
 | `fun.py` | 趣味互动：今日老婆等不需要账号数据的小玩法 |
 | `gacha_card.py` | 卡池日历卡：gacha 行 → 模型 → HTML 投影 → pytakumi 渲染 → 磁盘缓存 |
+| `grand_view.py` | 冠位助战公共版式：7 席一行，图标/宝具/等级/昵称/礼装 |
+| `nickname.py` | 昵称颜色标记解析（`[g]` / 十六进制）→ HTML |
 | `help_card.py` | 帮助卡：数据模型 → HTML 投影 →（将来可换）PIL 投影 |
 | `hist_store.py` | 详细抽卡记录的累积保留与整理 |
 | `import_json.py` | 导入外部抓包/导出数据（A 路线）：不扫码也能出卡 |
