@@ -25,3 +25,13 @@ def test_missing_saved_at_is_unknown_and_warn():
     assert today.startswith("2026-12-09")
     assert data_at == "上次同步"
     assert stale is True
+
+
+def test_journey_adds_warn_class_when_stale():
+    import time
+
+    from core.journey_card import journey_html
+
+    html = journey_html({"_saved_at": int(time.time()) - 25 * 3600})
+    assert 'class="t warn"' in html
+    assert "数据截至 " in html
