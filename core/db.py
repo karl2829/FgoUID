@@ -1195,6 +1195,29 @@ def bond_ce_owner(ce_id: str | int) -> str:
     return str(row[0]) if row else ""
 
 
+def entity_name_exists(word: str) -> bool:
+    """这个词是不是某个条目的正式名（从者/礼装/御主衣服）。
+
+    正式名不能当别名：别名的口径是「一个叫法只命中一个条目」，名称查询另行处理。
+    """
+    q = (word or "").strip()
+    if not q:
+        return False
+    con = _conn()
+    try:
+        for table, cols in (
+                ("servant_entities", ("name_cn", "name_jp")),
+                ("craft_essences", ("name", "name_jp")),
+                ("mystic_codes", ("name", "name_jp"))):
+            where = " OR ".join(f"{c} = ? COLLATE NOCASE" for c in cols)
+            if con.execute(f"SELECT 1 FROM {table} WHERE {where} LIMIT 1",
+                           tuple([q] * len(cols))).fetchone():
+                return True
+    finally:
+        con.close()
+    return False
+
+
 def alias_targets(alias: str) -> list[tuple[str, str]]:
     """内置别名表里某条叫法指向哪些条目（用于添加时判重/判冲突）。"""
     q = _resolve((alias or "").strip())

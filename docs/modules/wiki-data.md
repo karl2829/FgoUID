@@ -74,7 +74,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | 礼装 | `craft_essences`（2723，单行 `name`/`name_jp`/`cn_released`）| 同 ID 一行 |
 | 礼装详情 | `ce_details`（2733，单行）| 卡面/效果/解说，国服优先、日服补空 |
 | 活动/卡池（旧）| `events` / `gacha` / `gacha_names` | 保留给抽卡记录/历史归属，**不再用于活动/卡池展示** |
-| 别名/派生 | `aliases`、`servant_cno`、`bond_ce`、`bond_bonus*`、`svt_ascension`、`svt_strengthening`、`quest_names`、`shop_names`、`mystic_codes`、`craft_essences`… | 由各 sync 脚本写入 |
+| 别名/派生 | `aliases`（仅真实别名，一别名一条目）、`servant_cno`、`bond_ce`、`bond_bonus*`、`svt_ascension`、`svt_strengthening`、`quest_names`、`shop_names`、`mystic_codes`、`craft_essences`… | 由各 sync 脚本写入 |
 
 ## 5. 核心规则
 
@@ -123,10 +123,11 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 
 ### 6.2 `sync_from_wiki.py`
 
-- 从者：解析 canonical MD → `servant_entities`；别名写 `aliases`（纯数字等于自身 cno 的跳过）。
+- 从者：解析 canonical MD → `servant_entities`；别名写 `aliases`（正式名不写、纯数字等于自身 cno 的跳过）。
 - 礼装：单行 `craft_essences`；效果取「中文（未实装取日文）」；日文名优先 `data/ce_names_jp.json`（canonical 已回填）。
 - 活动/卡池：按 ID 各存一份（ID 本身不同，不跨区合并）；活动档期分国服/最新两列。
-- 同时重建 `aliases` 表（`alias_map.json` + 名称/日文名 + 手工别名）。
+- 同时重建 `aliases` 表：只写 `alias_map.json` 里真正的别名（不含正式名），
+  清理规则见 `<wiki>/scripts/clean_aliases.py`（正式名/拼音/歧义 → 删除或指向本体）。
 
 ### 6.3 `sync_cards_all.py`
 

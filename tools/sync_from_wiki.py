@@ -201,7 +201,8 @@ def build(wiki: Path, out_db: Path) -> dict:
         )
         cno_m = re.search(r"图鉴编号\*\*:\s*(\d+)", text)
         cno = int(cno_m.group(1)) if cno_m else None
-        for alias in set([cn_name, jp_name] + al):
+        # 正式名不算别名：名称走 name_cn/name_jp 查询，别名表只放真正的叫法
+        for alias in set(al):
             if not alias:
                 continue
             # 纯数字且等于自己的图鉴编号 = NO.id，不算别名：
@@ -260,12 +261,7 @@ def build(wiki: Path, out_db: Path) -> dict:
                     "INSERT OR REPLACE INTO craft_essences VALUES (?,?,?,?,?,?,?,?,?)",
                     (cid, cn_name, jp_name, rarity, cost, base.get("类型", ""), eff,
                      1 if released else 0, str(f)))
-                if cn_name:
-                    db.execute("INSERT INTO aliases VALUES (?,?,?,?)",
-                               (cn_name, "ce", cid, "CN" if released else "JP"))
-                if jp_name and jp_name != cn_name:
-                    db.execute("INSERT INTO aliases VALUES (?,?,?,?)",
-                               (jp_name, "ce", cid, "JP"))
+                # 正式名不写别名表（名称走 craft_essences.name/name_jp）
                 n["ce"] += 1
 
         if region == "CN":
@@ -307,7 +303,7 @@ def build(wiki: Path, out_db: Path) -> dict:
                          norm_date(st[0] if rg == "CN" else st[1]),
                          norm_date(et[0] if rg == "CN" else et[1]),
                          "", str(f)))
-                    db.execute("INSERT INTO aliases VALUES (?,?,?,?)", (nm, "event", eid, rg))
+                    # 活动正式名不写别名表
                     n["events"] += 1
 
         if region == "CN":
@@ -336,7 +332,7 @@ def build(wiki: Path, out_db: Path) -> dict:
                         (meta.get("ID") or f.stem, rg, title, meta.get("类型", ""),
                          meta.get("状态", ""), norm_date(times.get("开始", "")),
                          norm_date(times.get("结束", "")), "", str(f)))
-                    db.execute("INSERT INTO aliases VALUES (?,?,?,?)", (title, "gacha", f.stem, rg))
+                    # 卡池正式名不写别名表
                     n["gacha"] += 1
 
     db.executescript("""
