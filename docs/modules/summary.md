@@ -122,7 +122,9 @@ depends: [login-import, gacha-history, profile, wiki-data]
      排除 94xxxxxx 的活动 main。
    - 按章节顺序 `war_id` 倒序、同章节内 `questId` 倒序取第一条；只按 `questId` 会误选
      `4000600 终章_序`（`war_id=401` 的 Ordeal Call），而官方页显示的是奏章Ⅳ（405）。
-   - 显示其 `war`（章节名，换行改空格）；查不到名称就退到次新的，全查不到显示「未知」。
+   - 显示其 `war`（章节名，换行改空格）和 `quest_names.name`（当前任务中文名）；
+    **不显示裸 `questId`**（`#4000552` 这种编号对用户没有意义）；查不到名称就退到次新的，
+    全查不到显示「未知」。
    - 只显示“当前通关至哪一章”，不显示百分比：主线总任务数会受未实装/活动影响，算百分比会误导。
 10. **冠位编队** = `model.grand`（`userSvtGrand`）；按职阶排序，**7 席一行**：
     - 头像左上角冠位职阶图标（Atlas `ClassIcons/class1_{id}.png`，`grandcls_{id}.png`），
@@ -189,7 +191,8 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
   "lv100": 31,
   "bond10": 84,
   "five_owned": 144,
-  "main": {"war": "奏章Ⅳ 人类裁决法庭 三位一体·梅塔特洛尼俄斯", "quest_id": 4000552},
+  "main": {"war": "奏章Ⅳ 人类裁决法庭 三位一体·梅塔特洛尼俄斯",
+            "quest_id": 4000552, "name": "天草四郎的委托"},
   "push": {"svt_id": 100100, "lv": 120, "bond": 14, "np": 5},
   "grand_n": 9,
   "diag": {"box_real": 396, "storage_real": 33, "union_real": 396,
