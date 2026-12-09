@@ -186,10 +186,11 @@ def build(rep: dict, model: dict | None = None, meta: dict | None = None) -> dic
     }
 
 
-def text(model: dict) -> str:
+def text(model: dict, meta: dict | None = None) -> str:
     """渲染器不可用时的文字降级。"""
     model = model or {}
     j = model.get("journey") or {}
+    meta = meta or {}
     name = model.get("name") or "未知御主"
     lines = ["【FGO 旅程记录】", f"{name}　Lv.{model.get('lv', '?')}　"
              f"ID {model.get('friend_code') or '未知'}"]
@@ -204,6 +205,11 @@ def text(model: dict) -> str:
     lv100 = j.get("lv100")
     five = j.get("five_owned", model.get("five_owned"))
     bond10 = j.get("bond10")
+    if bond10 is None:
+        try:
+            bond10 = sum(1 for v in (meta.get("bonds") or {}).values() if _int(v) >= 10)
+        except Exception:
+            bond10 = None
     lines.append(f"从者　五星 {five if five is not None else '—'}　"
                  f"百级 {lv100 if lv100 is not None else '—'}　"
                  f"持有 {owned if owned is not None else '—'}　"

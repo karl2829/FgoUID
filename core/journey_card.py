@@ -82,9 +82,10 @@ def _grand_block(grand: list[dict]) -> str:
     return "".join(f'<div class="grow">{r}</div>' for r in rows)
 
 
-def journey_html(model: dict) -> str:
+def journey_html(model: dict, fallback: dict | None = None) -> str:
     model = model or {}
     j = model.get("journey") or {}
+    fallback = fallback or {}
     base = model.get("base") or {}
     as_of = ""
     try:
@@ -124,7 +125,7 @@ def journey_html(model: dict) -> str:
         "FIVE": _num(j.get("five_owned", model.get("five_owned"))),
         "LV100": _num(j.get("lv100")),
         "OWNED": _num(j.get("owned")),
-        "BOND10": _num(j.get("bond10")),
+        "BOND10": _num(j.get("bond10", fallback.get("bond10"))),
         "PUSH": _push_block(j.get("push") or model.get("push") or {}),
         "MAIN_WAR": main_war,
         "MAIN_NOTE": _esc(main_note),
@@ -139,10 +140,11 @@ def journey_html(model: dict) -> str:
     return html
 
 
-async def get_journey_png(model: dict, quality: str = "std") -> bytes | None:
+async def get_journey_png(model: dict, quality: str = "std",
+                         fallback: dict | None = None) -> bytes | None:
     if not model:
         return None
-    html = journey_html(model)
+    html = journey_html(model, fallback)
     key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]
     folder = store.file("cards")
     folder.mkdir(parents=True, exist_ok=True)
