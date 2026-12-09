@@ -3,6 +3,22 @@
 > 目的：把「这张卡上的每个数字/每张图从哪来」讲清楚，避免出现「同一数据两个来源、改一个忘一个」。
 > 与 `DATA-RULES.md`（字段口径）、`FEATURES.md`（功能规格）配合看。
 
+## 〇、模块 ↔ 功能 ↔ 数据来源（权威）
+
+**只有 3 个模块读登录快照**；其他功能不要因为“看起来像个人数据”就算进来。
+
+| 模块 | 对应功能 | 数据来源 |
+|---|---|---|
+| 个人数据 `profile` | `fgo档案`（`fgo我的`）、`fgo周常`（`fgo日常`）、`fgo硬币`、`fgo图鉴`、`fgo我的羁绊` | 登录快照 + `fgo.db` 索引 |
+| 抽卡记录 `gacha-history` | `fgo抽卡记录`、`fgo全部抽卡记录`、`fgo时间轴`（`fgo抽卡时间轴`） | 登录快照 + 逐抽历史 + 卡池表 |
+| 数据汇总 `summary` | `fgo旅程记录`、`fgo年终总结` | 登录快照 + 抽卡记录 + 个人数据 |
+| 礼装羁绊加成 `bond-bonus` | `fgo羁绊加成`、`fgo羁绊户口` | **公共 wiki**，不读快照 |
+| wiki 数据 `wiki-data` | `fgo从者`、`fgo礼装`、`fgo御主衣服`、`fgo待强化`、`fgo强化`、`fgo羁绊礼装` | **公共 wiki/Atlas CDN**，不读快照 |
+| Chaldea 阵容 `chaldea` | `fgo阵容`（`fgo配队`/`fgo队伍`） | **Chaldea 社区接口**，不读快照 |
+
+> 记忆点：`fgo羁绊户口`、`fgo待强化` 是公共 wiki；`fgo阵容` 是 Chaldea。
+> 只有个人数据、抽卡记录、数据汇总这 3 个模块需要“数据截至”。
+
 ## 一、来源总览（9 类）
 
 | 代号 | 来源 | 提供什么 | 什么时候连 |
@@ -61,14 +77,16 @@ fgo<功能>
 | 持有数量 | 用户档 `meta.coll_raw` / `meta.usv_raw`（游戏快照）|
 | 头像 | Atlas CDN `Faces/f_{id}0.png` |
 
-### 3.5 档案 `fgo档案`
+### 3.5 个人数据：档案 / 周常 / 硬币 `fgo档案` / `fgo周常` / `fgo硬币`
 | 数据 | 来源 |
 |---|---|
 | 御主名/等级/ID/连续登录/御主礼装 | 游戏快照（`model` 基础字段）|
 | 总抽数/福袋次数/五星数/出货率/评级 | 快照 + `gacha_names`（类型/开池时间）+ 年度快照 |
 | 五星图鉴分母 | `servant_entities`（口径见 FEATURES 第 8 节）|
+| 周常/月常/礼物箱/圣杯铸造/职阶星图 | 游戏快照 `meta.daily`（`fgo周常`）|
+| 从者币 | 游戏快照硬币字段（`fgo硬币`）|
 
-### 3.6 抽卡记录（当年 / 全部 / 时间轴 / 年终总结）
+### 3.6 抽卡记录（当年 / 全部 / 时间轴）
 | 数据 | 来源 |
 |---|---|
 | 每只五星的获得时间/数量/宝具等级 | 用户档 `meta.coll_raw`（首次）+ `meta.usv_raw`（副本）+ `hist`（60 天逐抽）|
@@ -78,16 +96,28 @@ fgo<功能>
 | 人工修正 | `overrides/year_record.json` |
 | 头像 | Atlas CDN Faces |
 
-### 3.7 羁绊户口 / 我的羁绊 / 羁绊加成 / 羁绊礼装
+### 3.6A 数据汇总：旅程 / 年终总结
+| 数据 | 来源 |
+|---|---|
+| 旅程：启程/登录/从者数/持有/主线/冠位 | 登录快照 `model` / `meta`（由 `journey.py` 同步时算）|
+| 年终：年度抽数/五星/福袋/自选/最欧最非 | 登录快照 + 抽卡记录 + `meta.prev_model` |
+| 头像/章节/职阶图标 | Atlas CDN + `quest_names`/`servant_entities` |
+
+### 3.7 我的羁绊 `fgo我的羁绊`（个人数据）
+| 数据 | 来源 |
+|---|---|
+| 我的羁绊等级 | 用户档 `meta.bonds`（游戏快照）|
+| 头像/职阶图标 | Atlas CDN Faces / 本地职阶图标 |
+
+### 3.7A 羁绊户口 / 羁绊加成 / 羁绊礼装（公共 wiki，不读个人快照）
 | 数据 | 来源 |
 |---|---|
 | 从者特性/阵营/属性/性别/职阶 | `servant_entities`（wiki）+ `svt_ascension`（Atlas 按灵基）|
 | 礼装条件文本/服务器/达标名单 | `bond_bonus`（wiki 羁绊礼装 MD）+ `bond_bonus_svt`（Mooncell 特性页 + Atlas CN 校验）|
 | 从者↔羁绊礼装 | `bond_ce`（wiki）|
-| 我的羁绊等级 | 用户档 `meta.bonds`（游戏快照）|
 | 头像（日服从者）| Atlas JP Faces `Faces/f_{id}0.png` |
 
-### 3.8 阵容 `fgo阵容`
+### 3.8 阵容 `fgo阵容`（Chaldea，不读个人快照）
 | 数据 | 来源 |
 |---|---|
 | 关卡/活动结构 | Atlas Chaldea：`api.atlas.chaldea.center` |
