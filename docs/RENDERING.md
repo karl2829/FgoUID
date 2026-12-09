@@ -106,6 +106,7 @@ depends: []
 | 活动/卡池 | `templates/calendar_card.html`、`gacha_card.html` | `core/calendar_card.py`、`core/gacha_card.py` | 官网公告；`fgo活动`=`fgo日历`，旧活动列表卡已删除 |
 | 待强化 | `templates/strengthen_card.html` | `core/strengthen_card.py` | 数据来自 `svt_strengthening`；`fgo待强化` / `fgo强化 <从者>` |
 | 图鉴/档案/总结等 | 各自模板 | 对应模块 | 见 modules 索引 |
+| 旅程记录 | `templates/journey_card.html` | `core/journey_card.py` | 页眉 52px；分节 22px；冠位 5 列两行；页脚居中；数据时间放页眉 |
 
 > 卡种规则改动时，同步更新本表与对应模块文档；模板改动后清 `cards/*.img`。
 
@@ -139,4 +140,5 @@ depends: []
 | 2026-12-08 | 礼装图标 64px/object-fit；从者卡名字缩字号/指令卡 36px | de51ac8 / e68d24b |
 | 2026-12-09 | 立绘/头像/图标改日服原版优先；从者立绘随机（含灵衣）；缓存 `art_v2` | 本次 |
 | 2026-12-09 | 日历/卡池/设置卡统一基础模板（金属框/四角/页眉字号/页脚居中）| a5c91ee / dd973f1 / 4e7046f / b87f468 |
+| 2026-12-09 | 旅程记录卡按基础模板重排（52px 页眉 / 22px 分节 / 居中页脚 / 5 列冠位）| c80076b |
 | 2026-12-08 | 建立模块文档（P1）| 本次 |
