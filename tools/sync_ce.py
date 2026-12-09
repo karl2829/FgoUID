@@ -152,8 +152,12 @@ def sync(wiki: Path, con: sqlite3.Connection) -> dict:
                 continue
             effects = _effects(raw)
             art = _art_url(raw.get("extraAssets") or {})
+            if art:
+                art = art.replace("/CN/", "/JP/")      # 优先日服原版，下载失败由 fetch 回退 CN
             skills = raw.get("skills") or []
             icon = (skills[0].get("icon") or "") if skills else ""
+            if icon:
+                icon = icon.replace("/CN/", "/JP/")
             if not art and not effects:
                 continue
             cid = str(raw.get("id") or f.stem)

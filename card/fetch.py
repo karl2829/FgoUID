@@ -3,7 +3,7 @@
 
 分层：
   - ``card/assets/``  随插件分发的小素材（职阶图标、星级、徽标、指令卡，约 800KB）
-  - ``<数据目录>/FGOUID/art/``  运行时下载并缓存的立绘/羁绊礼装/技能图标
+  - ``<数据目录>/FGOUID/art_v2/``  运行时下载并缓存的立绘/羁绊礼装/技能图标（JP 优先，CN 兜底）
 
 立绘约 500KB、羁绊礼装约 600KB、技能图标约 20KB；945 个从者全量约 1GB，热点集（头像+4/5★立绘+技能）约 230MB，
 所以只在渲染某张卡时才拉，并做容量上限 + LRU 淘汰。
@@ -21,7 +21,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 BUNDLED = HERE / "assets"
 
-SKILL_HOSTS = ("CN", "JP")
+SKILL_HOSTS = ("JP", "CN")
 
 # 模板里会出现、但素材库里没有的名字 → 退到最接近的现成图标
 ALIASES = {
@@ -71,9 +71,9 @@ def cache_dir() -> Path:
     try:
         from gsuid_core.data_store import get_res_path
 
-        p = get_res_path("FGOUID/art")
+        p = get_res_path("FGOUID/art_v2")
     except Exception:
-        p = Path(tempfile.gettempdir()) / "FGOUID" / "art"
+        p = Path(tempfile.gettempdir()) / "FGOUID" / "art_v2"
         p.mkdir(parents=True, exist_ok=True)
     return p
 
@@ -95,6 +95,20 @@ def _url_for(name: str, data: dict) -> str:
 def _quote_url(url: str) -> str:
     """Atlas/jsdelivr 的路径里有中文和全角符号，urllib 只吃 ASCII。"""
     return urllib.parse.quote(url, safe=":/?=@&%~+,;[]!$&'()*")
+
+
+def _fallback_url(url: str) -> str:
+    """日服资源优先；国服特供/日服缺图时回退 CN。"""
+    if "/JP/" in url:
+        return url.replace("/JP/", "/CN/", 1)
+    return ""
+
+
+def _download_any(url: str, dest: Path, timeout: int = 20) -> bool:
+    if _download(url, dest, timeout=timeout):
+        return True
+    fb = _fallback_url(url)
+    return bool(fb) and _download(fb, dest, timeout=timeout)
 
 
 def _download(url: str, dest: Path, timeout: int = 20) -> bool:
@@ -180,7 +194,7 @@ def ensure(name: str, data: dict) -> bytes | None:
                 return cached.read_bytes()
         return None
 
-    if _download(url, cached):
+    if _download_any(url, cached):
         _evict_if_needed()
         return cached.read_bytes()
     return None
@@ -221,7 +235,7 @@ def ensure_remote(name: str, url: str, timeout: int = 25) -> bytes | None:
     cached = cache_dir() / name
     if cached.is_file():
         return cached.read_bytes()
-    if _download(url, cached, timeout=timeout):
+    if _download_any(url, cached, timeout=timeout):
         _evict_if_needed()
         return cached.read_bytes()
     return None

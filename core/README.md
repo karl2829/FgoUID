@@ -47,7 +47,7 @@
 | `news.py` | B 站 FGO 官网公告：抓取 / 分类 / 入库 / 日历 / 维护推送 |
 | `news_card.py` | 官网公告卡（白底黑字）：维护公告推送用 |
 | `parsing.py` | 指令参数解析（纯函数，不依赖 gsuid_core，方便单元测试） |
-| `prewarm.py` | 素材预热：提前把立绘/羁绊礼装/技能图标拉到 ``data/FGOUID/art`` |
+| `prewarm.py` | 素材预热：提前把立绘/羁绊礼装/技能图标拉到 ``data/FGOUID/art_v2`` |
 | `profile_store.py` | QQ ↔ FGO UID 绑定与汇总档读取 |
 | `qr.py` | 二维码生成：优先 qrcode，其次 segno，都没有就返回 None |
 | `rating.py` | 欧非评级：出货率 ÷ 官方 1% → 评级 + 一句话说明 |

@@ -33,6 +33,8 @@ depends: []
 - 字体：随包开源子集（`assets/fonts/`）+ 用户自备（`fonts_local/`，gitignore）；中文必须显式注入。
 - 画质：`hd`（PNG, dpr2）、`std`（WebP, dpr2）、`lite`（WebP, dpr1.5）。
 - 缓存：`<data>/FGOUID/cards/*.img`；key = HTML 哈希 + 画质 + 模板指纹。
+- 素材：立绘/灵衣/头像/图标优先 **日服原版**（`static.atlasacademy.io/JP`），
+  下载失败回退国服（`/CN/`）；国服和谐不影响原版立绘。
 - 术语见 [`GLOSSARY.md`](GLOSSARY.md)。
 
 ## 3. 输入
@@ -50,7 +52,7 @@ depends: []
 |---|---|---|
 | 卡片图 | `data/FGOUID/cards/` | 按卡种前缀命名（如 `set_`、`ce_`）|
 | 图片 bytes | 消息 | PNG/WebP |
-| 素材缓存 | `data/FGOUID/art/` | LRU（约 300MB）|
+| 素材缓存 | `data/FGOUID/art_v2/` | LRU（约 300MB）；JP 优先，CN 兜底 |
 
 ## 5. 核心规则
 
@@ -60,6 +62,8 @@ depends: []
 4. **大图保护**：头像 >40 张、队伍 ≥6、图鉴 ≥100 项等自动 WebP，避免 base64 截断。
 5. **素材命名约定**：`art_<id>.png`、`face_<id>.png`、`bond_ce_<id>.png`、`skill_*.png`、`ce_<id>.png`。
 6. **随包素材优先**：`assets/` 命中就不下载；下载走 `card/fetch.py`，有 429/403 退避与并发限制。
+7. **立绘原版优先**：从者四张再临 + 全部灵衣随机抽一张；CE/头像/图标同样 JP 优先、CN 兜底。
+8. **立绘缓存按 URL 哈希**：随机立绘文件名 `art_<id>_<hash>.png`，避免旧图串缓存。
 
 ## 5.1 卡片基础模板（页眉 / 页脚 / 外框）
 
@@ -96,7 +100,7 @@ depends: []
 
 | 卡种 | 模板 | 模型/代码 | 关键规则 |
 |---|---|---|---|
-| 从者卡 | `card/templates/servant_card_data.html` | `core/card.py`、`card/build.py` | 名字按宽度 42→27px；NP 三套色；羁绊礼装运行时补；多灵基属性行；指令卡 36px；玛修 3 形态 |
+| 从者卡 | `card/templates/servant_card_data.html` | `core/card.py`、`card/build.py` | 名字按宽度 42→27px；NP 三套色；羁绊礼装运行时补；多灵基属性行；指令卡 36px；玛修 3 形态；**立绘从再临+灵衣池随机** |
 | 礼装卡 | `templates/ce_card.html` | `core/ce_card.py` | 同 ID 单行；图标 64px；固定等级礼装效果标满破；日文名 `name_jp` |
 | 御主衣服 | `templates/mystic_card.html` | `core/mystic_card.py` | 衣服图 + 技能词条逐级数值 |
 | 活动/卡池 | `templates/calendar_card.html`、`gacha_card.html` | `core/calendar_card.py`、`core/gacha_card.py` | 官网公告；`fgo活动`=`fgo日历`，旧活动列表卡已删除 |
@@ -133,5 +137,6 @@ depends: []
 | 日期 | 变更 | 提交 |
 |---|---|---|
 | 2026-12-08 | 礼装图标 64px/object-fit；从者卡名字缩字号/指令卡 36px | de51ac8 / e68d24b |
+| 2026-12-09 | 立绘/头像/图标改日服原版优先；从者立绘随机（含灵衣）；缓存 `art_v2` | 本次 |
 | 2026-12-09 | 日历/卡池/设置卡统一基础模板（金属框/四角/页眉字号/页脚居中）| a5c91ee / dd973f1 / 4e7046f / b87f468 |
 | 2026-12-08 | 建立模块文档（P1）| 本次 |
