@@ -13,10 +13,11 @@ depends: [wiki-data, search-routing]
 ## 0. 30 秒摘要
 
 - 是什么：把「玩家叫法」映射到从者/礼装/御主衣服实体；分**内置**与**自定义**两类。
+  内置别名的硬规则：**一个别名只命中一个条目**；命中不了唯一目标的别名直接删掉。
 - 给谁用：自由查询 `fgo<词>`、`fgo别名`、别名添加/删除、卡片显示。
 - 关键文件：`core/aliases.py`（自定义别名存储）、`core/alias_card.py`（别名卡）、
   `core/db.py`（内置别名查询）、`tools/sync_from_wiki.py`（内置别名落库）。
-- **不要做**：把图鉴编号当别名；按群/人隔离（现在全机器人共用）；让内置别名可删。
+- **不要做**：把图鉴编号当别名；把正式名当别名；保留拼音缩写；让内置别名可删。
 
 ## 1. 需求背景与目标
 
@@ -25,13 +26,16 @@ depends: [wiki-data, search-routing]
   1. 一条查询词能命中名称、日文名、内置别名、自定义别名。
   2. 别名指向明确，冲突时列候选而不是乱选。
   3. 内置别名来自 wiki（可追溯），自定义别名可增删。
-- 非目标：不做模糊语义/拼音自动生成（拼音缩写已在 wiki 别名表里）。
+- 非目标：不做模糊语义；拼音缩写已从内置别名表清除（2026-12-09）。
 
 ## 2. 前置知识
 
 - 实体类型：`servant` / `ce` / `mystic`。
 - 内置别名来源：`<wiki>/data/alias_map.json`（人工维护 + Mooncell 昵称整理），
-  经 `sync_from_wiki.py` 写入 `aliases(alias, entity_type, entity_id, region)`。
+  先跑 `<wiki>/scripts/clean_aliases.py` 清理，再经 `sync_from_wiki.py` 写入
+  `aliases(alias, entity_type, entity_id, region)`。
+- **正式名不写别名表**：从者/礼装/御主衣服/活动的正式名走各自 `name` 字段查询，
+  别名表只放真正的叫法。
 - 自定义别名：`<data>/FGOUID/user_aliases.json`，全局 `bot` 桶（老的 `g:`/`u:` 分桶会自动并入）。
 - 编号规则见 [`../GLOSSARY.md`](../GLOSSARY.md) 第三节。
 
@@ -70,11 +74,26 @@ depends: [wiki-data, search-routing]
 ### 5.3 添加/删除
 
 - 添加：`fgo别名 添加 <名称/叫法> <叫法>`；目标必须唯一命中，多候选要求写清职阶/星级。
+- 正式名拒绝：`fgo别名 添加 摩根 摩根` 这类会提示“这是正式名”，直接发名字即可。
 - 冲突：同名已指向别的条目 → 提示先删；指向同条目 → 提示已存在。
 - 内置别名不可删；保留词（`从者`/`礼装`/`图鉴`…）不能当别名。
 - 别名长度 ≤ 20 字，空值拒绝。
 
-### 5.4 显示
+### 5.4 唯一性规则（2026-12-09 定）
+
+| 情况 | 处理 |
+|---|---|
+| 别名等于任何实体正式名（从者/礼装/御主衣服）| 删除别名 |
+| 拼音简写/缩写（纯小写 ASCII，官方英文名除外）| 删除 |
+| 指向多个从者、但基础名相同（同角色多形态）| 改指向「本体」（图鉴编号最小）|
+| 跨角色歧义（`威廉`、`玛丽`、`Lily` 等）| 删除，不猜 |
+| 数字别名（`215`、`1001`）| 保留；别名系统不再按编号查询 |
+| 单目标别名 | 保留 |
+
+清理脚本：`<wiki>/scripts/clean_aliases.py`（`--dry-run` / `--report`）。
+同步后 `tests/test_alias_clean.py` 会检查：无多目标别名、别名不等于正式名、拼音缩写已清。
+
+### 5.5 显示
 
 - 别名卡两栏：**默认别名**（内置，排除等于自身图鉴编号的数字）+ **自定义别名**（不显示作者 QQ）。
 - 内置别名只从 `aliases` 表取；`overrides/aliases.json` 的额外叫法合并进默认别名。
@@ -83,7 +102,9 @@ depends: [wiki-data, search-routing]
 
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
-| 内置写入 | `tools/sync_from_wiki.py::load_aliases` | 读 `alias_map.json`；跳过等于自身 cno 的纯数字 |
+| 内置写入 | `tools/sync_from_wiki.py::load_aliases` | 读 `alias_map.json`；只写别名，不写正式名；跳过等于自身 cno 的纯数字 |
+| 清理 | `<wiki>/scripts/clean_aliases.py` | 正式名/拼音/歧义清理，同角色指向本体 |
+| 正式名校验 | `core/db.py::entity_name_exists` | 添加别名时拒绝正式名 |
 | 内置修正 | `tools/fix_default_aliases.py` | 同名从者的别名按职阶/编号归位 |
 | 查询 | `core/db.py::alias_targets` / `alias_types` / `builtin_aliases` | 别名 → 实体；卡面显示 |
 | 自定义 | `core/aliases.py::add/remove/list_of/for_target` | `user_aliases.json`，`bot` 桶，线程锁 |
@@ -108,7 +129,7 @@ wiki alias_map.json → sync_from_wiki → aliases 表 → alias_targets/alias_t
 
 ## 8. 验证
 
-- 测试：`tests/test_aliases.py`、`tests/test_alias_card.py`、`tests/test_query_rules.py`
+- 测试：`tests/test_aliases.py`、`tests/test_alias_card.py`、`tests/test_query_rules.py`、`tests/test_alias_clean.py`
 - 手工：
   - `fgoC呆` → 阿尔托莉雅·卡斯特
   - `fgo215` → 剑式（别名）；`fgo从者 215` → 斯卡蒂（No.215）
@@ -117,11 +138,11 @@ wiki alias_map.json → sync_from_wiki → aliases 表 → alias_targets/alias_t
 
 ## 9. 已知限制与坑
 
-- `alias_map.json` 是人工维护，可能出现挂错目标（如 `215` 曾被挂到杀式、`グレイ` 挂到格蕾·Lily）；
-  修数据后必须重跑 `sync_from_wiki` + `fix_default_aliases`。
-- 一个别名指向多个同名变体是正常的（阿尔托莉雅 Alter 三职阶），查询会列候选。
+- `alias_map.json` 是人工维护；改完必须跑 `clean_aliases.py` → `sync_from_wiki`。
+- 同名变体的正式名查询仍可能命中多个（这是名称不是别名）；别名已强制唯一。
 - `aliases` 表有 CN/JP 两行重复，查询用 `DISTINCT` 去重；不要按行数统计“别名个数”。
 - 自由查询不查编号后，`fgo34` 这类纯数字不会命中；需要编号请用 `fgo从者 34`。
+- 自定义别名（`user_aliases.json`）是用户数据，不做批量清理；新增时按正式名/冲突规则拦截。
 
 ## 10. 变更记录
 
@@ -129,4 +150,4 @@ wiki alias_map.json → sync_from_wiki → aliases 表 → alias_targets/alias_t
 |---|---|---|
 | 2026-12-08 | 编号查询规则；215 归剑式；`グレイ` 归格蕾；数字别名显示规则 | 95eab31 / 4d7e279 / eb56976 |
 | 2026-12-08 | 建立模块文档（P1）| 本次 |
-| 2026-12-09 | 随活动/卡池官网公告重构核对（规则未变）| 本次 |
+| 2026-12-09 | 别名唯一化：清理正式名/拼音/跨角色歧义；同角色指向本体；正式名拒绝添加 | 本次 |

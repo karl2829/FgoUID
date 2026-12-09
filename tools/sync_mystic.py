@@ -175,12 +175,7 @@ def sync(wiki: Path, con: sqlite3.Connection) -> dict:
         def _clean(x: str) -> str:
             return re.sub(r"\s+", "", x or "")
 
-        names = {_clean(x) for x in (info["name"], info["name_jp"], r.get("shortName", ""))} - {""}
-        for nm in names:
-            con.execute(
-                "INSERT INTO aliases (alias, entity_type, entity_id, region) VALUES (?,?,?,?)",
-                (nm, "mystic", info["id"], "CN"),
-            )
+        # 正式名不写别名表（名称走 mystic_codes.name/name_jp）
         total += 1
     return {"stored": total, "raw": len(raw)}
 
