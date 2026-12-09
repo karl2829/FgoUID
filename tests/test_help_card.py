@@ -36,7 +36,7 @@ def test_banner_is_full_width_and_has_text_overlay():
 
 def test_still_lists_key_commands():
     html = help_card.help_html(help_card.help_model())
-    for key in ("fgo导入", "fgo刷新", "fgo档案", "fgo抽卡记录", "fgo今日老婆"):
+    for key in ("fgo导入", "fgo刷新", "fgo档案", "fgo旅程记录", "fgo抽卡记录", "fgo今日老婆"):
         assert key in html
 
 
@@ -49,14 +49,14 @@ def test_wiki_and_teams_are_two_per_row():
 
 
 def test_account_layout_rows_of_three():
-    """个人数据：3 个一行，共 12 条。"""
+    """个人数据：3 个一行，共 13 条。"""
     sec = {s["title"]: s for s in help_card.help_model()["sections"]}["个人数据"]
     assert sec["cols"] == 3
     keys = [i["k"] for i in sec["items"]]
     assert keys[:3] == ["fgo导入", "fgo抽卡记录", "fgo抽卡时间轴"]
-    assert keys[3:6] == ["fgo档案", "fgo图鉴", "fgo我的羁绊 [职阶] [全部]"]
-    assert keys[6:9] == ["fgo羁绊户口 [职阶]", "fgo硬币", "fgo登录"]
-    assert keys[9:] == ["fgo刷新", "fgo登出", "fgo周常"]
+    assert keys[3:6] == ["fgo档案", "fgo旅程记录", "fgo图鉴"]
+    assert keys[6:9] == ["fgo我的羁绊 [职阶] [全部]", "fgo羁绊户口 [职阶]", "fgo硬币"]
+    assert keys[9:] == ["fgo登录", "fgo刷新", "fgo登出", "fgo周常"]
 
 
 def test_fun_has_yearend():
