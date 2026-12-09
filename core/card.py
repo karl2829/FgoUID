@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import random
 import re
 import json
 import tempfile
@@ -332,9 +333,21 @@ async def render_cards(servant_id: str, lang: str = "zh", quality: str = "hd",
     _attach_bond(model, servant_id)
     _attach_ascension(model, servant_id)
     variant, _idx, _total = apply_set(model, set_no)
+    _pick_art(variant, servant_id)
     one = await render_card_from_model(servant_id, variant, suffix=f"_s{_idx}" if _total > 1 else "",
                                        lang=lang, quality=quality, skill=skill)
     return [one] if one else []
+
+
+def _pick_art(model: dict, servant_id: str) -> None:
+    """从四张再临 + 全部灵衣里随机抽一张；文件名带 URL 哈希，避免旧缓存串图。"""
+    urls = [u for u in (model.get("art_urls") or []) if u]
+    if not urls:
+        return
+    url = random.choice(urls)
+    model["art_url"] = url
+    model["art_name"] = "art_%s_%s.png" % (
+        servant_id, hashlib.sha1(url.encode("utf-8")).hexdigest()[:10])
 
 
 def _attach_ascension(model: dict, servant_id: str) -> None:

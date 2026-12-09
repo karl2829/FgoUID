@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """羁绊加成礼装卡：一张礼装 → 达标从者（按职阶分组，5★/4★ 默认，``全部`` 看全）。
 
-从者头像走 ``static.atlasacademy.io/CN/Faces``，和档案卡同一套缓存。
+从者头像走 ``static.atlasacademy.io/JP/Faces``，和档案卡同一套缓存。
 放不下就分页：每页最多 ``PER_PAGE`` 个头像，且尽量在「职阶」之间断开。
 """
 from __future__ import annotations
@@ -16,9 +16,9 @@ from .db import bond_bonus_servants, bond_bonus_one
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "bond_card.html"
-FACE_URL = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+FACE_URL = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 # 官方小图：礼装的方脸图（128×128），比从 512×875 大图里硬裁靠谱得多
-CE_FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+CE_FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 CE_FACE_JP = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 
 FACE_URL_JP = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"   # 日服限定从者国服图库里没有

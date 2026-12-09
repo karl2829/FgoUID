@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "built_at": "2026-12-09T13:50:13+08:00",
+  "built_at": "2026-12-09T14:16:08+08:00",
   "source_wiki": "/home/mila/fgo-wiki",
-  "source_commit": "6eae77ccb1ec80cec1d3b8a077e3fd6fddc20286",
+  "source_commit": "6f436dbc5d3263152a54a089fd7870b1d865de36",
   "counts": {
     "servants": 487,
     "ce": 2723,

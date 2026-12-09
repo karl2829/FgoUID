@@ -24,8 +24,8 @@ TEMPLATE = PKG / "templates" / "teams_card2.html"
 CARD_ASSETS = PKG / "card" / "assets"
 TEAM_ASSETS = CARD_ASSETS / "teams"
 
-FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
-CE_ART = "https://static.atlasacademy.io/CN/CharaGraph/{0}/{0}a.png"
+FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
+CE_ART = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a.png"
 _bond_ids: set[int] | None = None
 
 
@@ -44,8 +44,8 @@ def _is_bond_ce(ce_id: int, svt_id: int = 0) -> bool:
         except Exception:
             _bond_ids = set()
     return int(ce_id) in _bond_ids
-CE_FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
-CE_ART = "https://static.atlasacademy.io/CN/CharaGraph/{0}/{0}a.png"
+CE_FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
+CE_ART = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a.png"
 _bond_ids: set[int] | None = None
 
 
@@ -64,8 +64,8 @@ def _is_bond_ce(ce_id: int, svt_id: int = 0) -> bool:
         except Exception:
             _bond_ids = set()
     return int(ce_id) in _bond_ids
-GRAND_ICON = "https://static.atlasacademy.io/CN/ClassIcons/class1_{}.png"
-MC_ICON = "https://static.atlasacademy.io/CN/MysticCode/{}.png"
+GRAND_ICON = "https://static.atlasacademy.io/JP/ClassIcons/class1_{}.png"
+MC_ICON = "https://static.atlasacademy.io/JP/MysticCode/{}.png"
 
 SEAT_W = 126
 AVATAR = 112

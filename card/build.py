@@ -357,7 +357,7 @@ def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str
         "GENDER": data.get("gender") or "—",
         "ARTIST": data.get("artist", ""),
         "CV": data.get("cv", ""),
-        "ART": f"art_{sid}.png",
+        "ART": data.get("art_name") or f"art_{sid}.png",
         "BOND_IMG": f"bond_ce_{sid}.png",
         "BOND_NAME": bond_name,
         "BOND_EFFECT": _html.escape(str(bond.get("effect") or "")),

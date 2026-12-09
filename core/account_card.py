@@ -23,7 +23,7 @@ from .db import DB_PATH
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "account_card.html"
-FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 
 CLASS_CN = {
     "saber": "剑士", "archer": "弓兵", "lancer": "枪兵", "rider": "骑兵",
@@ -40,8 +40,8 @@ CLASS_ICON_KEY = {
     "moonCancer": "mooncancer", "foreigner": "foreigner", "pretender": "pretender",
     "beast": "beast",
 }
-CE_FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
-ITEM_ICON = "https://static.atlasacademy.io/CN/Items/{}.png"
+CE_FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
+ITEM_ICON = "https://static.atlasacademy.io/JP/Items/{}.png"
 RES_ICON = {"圣杯": 7999, "传承结晶": 6999, "迦勒底梦火": 1000, "无记名灵基": 17}
 
 CLASS_ORDER = {"saber": 1, "archer": 2, "lancer": 3, "rider": 4, "caster": 5,

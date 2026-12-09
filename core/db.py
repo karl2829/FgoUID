@@ -393,14 +393,26 @@ def load_card_model(servant_id: str, region: str | None = None) -> dict | None:
             (servant_id,)).fetchone()
         if row is None:
             return None
-        blob = row[1] if want_latest else row[0]
-        used = "JP" if want_latest else "CN"
-        if blob is None:
-            blob = row[0] if want_latest else row[1]
-            used = "CN" if want_latest else "JP"
-        if blob is None:
+        def _load(blob):
+            return json.loads(zlib.decompress(blob)) if blob is not None else None
+
+        cn, jp = _load(row[0]), _load(row[1])
+        model = (jp if want_latest else cn) or cn or jp
+        if model is None:
             return None
-        model = json.loads(zlib.decompress(blob))
+        used = "JP" if (want_latest and jp is not None) else "CN"
+        if (want_latest and jp is None) or (not want_latest and cn is None):
+            used = "CN" if used == "JP" else "JP"
+        # 立绘/灵衣：国服和谐过，展示优先用日服原版（数据技能仍按进度走）
+        art_src = jp if (jp and jp.get("art_urls")) else (cn if (cn and cn.get("art_urls")) else None)
+        if art_src:
+            if art_src.get("art_urls"):
+                model["art_urls"] = art_src["art_urls"]
+            if art_src.get("art_url"):
+                model["art_url"] = art_src["art_url"]
+        if model.get("art_url"):
+            # 没有 art_urls 的老模型/手工卡也优先日服原版；404 时 fetch 回退 CN
+            model["art_url"] = model["art_url"].replace("/CN/", "/JP/")
         model["_region"] = used
         return model
     except Exception:

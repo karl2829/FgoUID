@@ -13,9 +13,9 @@ from . import render, store
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "bond_rank.html"
-FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 FACE_JP = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
-CE_FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+CE_FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 FACE_JP = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 
 AV = 58            # 从者头像（比礼装小，能放下灵基角标）

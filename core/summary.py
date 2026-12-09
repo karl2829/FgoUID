@@ -19,7 +19,7 @@ from .rating import rating as _rating
 # 要比较「最欧 / 最非」的池，至少抽这么多才参与
 MIN_POOL_DRAWS = 30
 
-FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 
 
 def window_year(now: datetime | None = None) -> int:
