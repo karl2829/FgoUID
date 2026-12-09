@@ -51,7 +51,63 @@ h1{font-size:52px;line-height:1.18;color:var(--gold-hi);letter-spacing:.08em;
 .stone .v{font-size:36px;color:var(--num);margin-top:4px;letter-spacing:.02em}
 .stone .d{font-size:12px;color:var(--text-3);margin-top:4px}
 
-/* ---------- 分节头 ---------- */
+/* ---------- 面板通用 ---------- */
+.ph{display:flex;align-items:baseline;gap:10px}
+.ph .t{font-size:18px;color:var(--gold-hi);letter-spacing:.18em}
+.ph .e{font-size:11px;color:var(--text-3);letter-spacing:.18em}
+
+/* ---------- 从者：推荐 + 统计 ---------- */
+.feature{display:flex;gap:var(--sp-2);margin:var(--sp-4) var(--pad-x) 0}
+.push-big{width:480px;flex:0 0 480px;padding:20px;border-radius:16px;
+  background:linear-gradient(135deg,#1D304F,#121F36);
+  box-shadow:inset 0 0 0 1px rgba(227,195,107,.38),0 4px 18px rgba(0,0,0,.24)}
+.push-big .body{display:flex;gap:var(--sp-2);margin-top:var(--sp-2)}
+.push-big .pic{width:210px;height:210px;flex:0 0 210px;border-radius:12px;overflow:hidden;
+  background:var(--slot);box-shadow:0 0 0 1px rgba(227,195,107,.38)}
+.push-big .pic img{display:block;width:210px;height:210px}
+.push-big .info{min-width:0;padding-top:4px}
+.push-big .nm{font-size:21px;color:var(--gold-hi);line-height:1.35}
+.push-big .meta{font-size:12px;color:var(--text-3);margin-top:8px;line-height:1.5}
+.push-big .chips{display:flex;gap:8px;margin-top:14px}
+.chip{font-size:12px;padding:4px 9px;border-radius:6px;color:#1B2740;
+  background:linear-gradient(180deg,#F3D991,#C9A227)}
+.push-big .empty{height:210px;display:flex;align-items:center;justify-content:center;
+  text-align:center;font-size:13px;color:var(--text-3);line-height:1.7}
+
+.stats-panel{width:488px;flex:0 0 488px;padding:20px;border-radius:16px;
+  background:linear-gradient(180deg,#192A46,#12203A);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 4px 18px rgba(0,0,0,.22)}
+.stats-panel .ph{margin-bottom:12px}
+.srow{display:flex;gap:12px;margin-bottom:12px}
+.tile{flex:1;padding:16px 18px;border-radius:12px;
+  background:linear-gradient(180deg,#1C2E4C,#14233C);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.tile .k{font-size:12px;color:var(--text-3);letter-spacing:.12em}
+.tile .v{font-size:38px;color:var(--num);margin-top:6px}
+.tile .v s{font-size:13px;color:var(--text-3);text-decoration:none;margin-left:5px}
+.tile .d{font-size:11px;color:var(--text-3);margin-top:5px}
+
+/* ---------- 起点 / 主线 ---------- */
+.detail{display:flex;gap:var(--sp-2);margin:var(--sp-3) var(--pad-x) 0}
+.start-panel{width:440px;flex:0 0 440px;padding:20px;border-radius:16px;
+  background:linear-gradient(135deg,#1A2C49,#111F37);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 4px 18px rgba(0,0,0,.20)}
+.start-panel .date{font-size:42px;color:var(--num);letter-spacing:.03em;margin-top:10px}
+.start-panel .note{font-size:11px;color:var(--text-3);margin-top:4px}
+.login{display:flex;gap:16px;margin-top:14px}
+.login .b{flex:1;padding-top:10px;border-top:1px solid rgba(227,195,107,.22)}
+.login .k{font-size:12px;color:var(--text-3);letter-spacing:.10em}
+.login .v{font-size:28px;color:var(--num);margin-top:4px}
+.login .v s{font-size:12px;color:var(--text-3);text-decoration:none;margin-left:4px}
+
+.main-panel{width:528px;flex:0 0 528px;padding:20px;border-radius:16px;
+  background:linear-gradient(135deg,#1D304F,#121F36);
+  box-shadow:inset 0 0 0 1px rgba(227,195,107,.30),0 4px 18px rgba(0,0,0,.20)}
+.main-panel .war{font-size:30px;color:var(--gold-hi);line-height:1.4;margin-top:8px;
+  letter-spacing:.02em}
+.main-panel .d{font-size:12px;color:var(--text-3);margin-top:8px}
+
+/* ---------- 冠位 ---------- */
 .sec{display:flex;align-items:center;gap:var(--sp-2);margin:var(--sp-4) var(--pad-x) var(--sp-2)}
 .sec .bar{width:5px;height:24px;border-radius:2px;
   background:linear-gradient(180deg,#F8EDCB,#C9A227 52%,#8A6E1A)}
@@ -59,61 +115,6 @@ h1{font-size:52px;line-height:1.18;color:var(--gold-hi);letter-spacing:.08em;
 .sec .line{flex:1;height:1px;
   background:linear-gradient(90deg,rgba(201,162,39,.42),rgba(201,162,39,0))}
 .sec .n{font-size:12.5px;color:var(--text-3);letter-spacing:.18em}
-
-/* ---------- 起点 ---------- */
-.start{display:flex;gap:var(--sp-2);margin:0 var(--pad-x)}
-.start .date{width:368px;padding:22px 24px;border-radius:14px;
-  background:linear-gradient(135deg,#1C2E4C,#13213A);
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.09),0 2px 12px rgba(0,0,0,.18)}
-.start .date .k{font-size:13px;color:var(--text-3);letter-spacing:.16em}
-.start .date .v{font-size:44px;color:var(--num);letter-spacing:.03em;margin-top:var(--sp-1)}
-.start .date .d{font-size:12px;color:var(--text-3);margin-top:var(--sp-1)}
-.start .stats{flex:1;display:flex;gap:var(--sp-2)}
-.stat{flex:1;padding:22px 24px;border-radius:14px;
-  background:linear-gradient(180deg,#192A46,#12203A);
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 2px 12px rgba(0,0,0,.18)}
-.stat .k{font-size:13px;color:var(--text-3);letter-spacing:.14em}
-.stat .v{font-size:44px;color:var(--num);margin-top:var(--sp-1)}
-.stat .v s{font-size:14px;color:var(--text-3);text-decoration:none;margin-left:6px}
-.stat .d{font-size:12px;color:var(--text-3);margin-top:var(--sp-1);line-height:1.5}
-
-/* ---------- 从者 ---------- */
-.svt{display:flex;gap:var(--sp-2);margin:0 var(--pad-x)}
-.svt .left{width:588px;flex:0 0 588px}
-.trow{display:flex;gap:var(--sp-2);margin-bottom:var(--sp-2)}
-.tile{flex:1;padding:20px 22px;border-radius:14px;
-  background:linear-gradient(180deg,#192A46,#12203A);
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 2px 12px rgba(0,0,0,.18)}
-.tile .k{font-size:13px;color:var(--text-3);letter-spacing:.12em}
-.tile .v{font-size:40px;color:var(--num);margin-top:6px}
-.tile .v s{font-size:14px;color:var(--text-3);text-decoration:none;margin-left:5px}
-.tile .d{font-size:12px;color:var(--text-3);margin-top:6px}
-.push{width:380px;flex:0 0 380px;padding:18px;border-radius:14px;
-  background:linear-gradient(135deg,#1D304F,#121F36);
-  box-shadow:inset 0 0 0 1px rgba(227,195,107,.36),0 2px 14px rgba(0,0,0,.22)}
-.push .k{font-size:13px;color:var(--gold);letter-spacing:.16em}
-.push .body{display:flex;gap:var(--sp-2);margin-top:var(--sp-2)}
-.push .pic{width:150px;height:150px;flex:0 0 150px;border-radius:12px;overflow:hidden;
-  background:var(--slot);box-shadow:0 0 0 1px rgba(227,195,107,.36)}
-.push .pic img{display:block;width:150px;height:150px}
-.push .info{min-width:0;padding-top:4px}
-.push .nm{font-size:17px;color:var(--gold-hi);line-height:1.35}
-.push .meta{font-size:12px;color:var(--text-3);margin-top:8px;line-height:1.5}
-.push .chips{display:flex;gap:8px;margin-top:var(--sp-2)}
-.chip{font-size:12px;padding:4px 9px;border-radius:6px;color:#1B2740;
-  background:linear-gradient(180deg,#F3D991,#C9A227)}
-.push .empty{font-size:13px;color:var(--text-3);margin-top:20px;line-height:1.6}
-
-/* ---------- 主线 ---------- */
-.main{margin:0 var(--pad-x);padding:28px 32px;border-radius:14px;
-  background:linear-gradient(135deg,#1A2C49,#111F37);
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 2px 14px rgba(0,0,0,.20)}
-.main .k{font-size:13px;color:var(--text-3);letter-spacing:.16em}
-.main .war{font-size:34px;color:var(--gold-hi);line-height:1.4;margin-top:var(--sp-1);
-  letter-spacing:.02em}
-.main .d{font-size:12px;color:var(--text-3);margin-top:var(--sp-1)}
-
-/* ---------- 冠位 ---------- */
 .grand{display:block;margin:0 var(--pad-x)}
 .grow{display:flex;justify-content:center;gap:8px;margin-bottom:8px}
 .gcard{width:132px;flex:0 0 132px;padding:8px;border-radius:10px;
@@ -130,15 +131,14 @@ h1{font-size:52px;line-height:1.18;color:var(--gold-hi);letter-spacing:.08em;
 .glv{font-size:12px;color:var(--text-2);margin-top:6px}
 .gnm{font-size:12px;color:var(--gold-hi);margin-top:2px;line-height:1.3;height:17px;
   overflow:hidden;white-space:nowrap}
-.gces{display:flex;align-items:center;gap:3px;margin-top:4px;height:26px}
-.glab{font-size:11px;color:var(--text-3);flex:0 0 auto}
-.gces img{display:block;width:26px;height:26px;border-radius:4px;flex:0 0 26px;
+.gces{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:5px;height:32px}
+.gces img{display:block;width:32px;height:32px;border-radius:5px;flex:0 0 32px;
   box-shadow:inset 0 0 0 1px rgba(201,162,39,.4)}
-.gces .noimg{display:block;width:26px;height:26px;border-radius:4px;flex:0 0 26px}
+.gces .noimg{display:block;width:32px;height:32px;border-radius:5px;flex:0 0 32px}
 .gnone{font-size:11px;color:var(--text-3)}
 .gempty{font-size:13px;color:var(--text-3);padding:16px 0}
 .noimg{background:linear-gradient(135deg,#17263F,#0E1728)}
-.push .pic .noimg{width:150px;height:150px}
+.push-big .pic .noimg{width:210px;height:210px}
 
 /* ---------- 提示 / 页脚 ---------- */
 .stale{margin:var(--sp-2) var(--pad-x) 0;padding:10px 14px;border-radius:8px;font-size:13px;
@@ -167,45 +167,40 @@ h1{font-size:52px;line-height:1.18;color:var(--gold-hi);letter-spacing:.08em;
   </div>
 </div>
 
-<div class="sec"><div class="bar"></div><div class="t">起 点</div>
-  <div class="line"></div><div class="n">T H E · B E G I N N I N G</div></div>
-<div class="start">
-  <div class="date"><div class="k">启 程 日</div><div class="v">{{START}}</div>
-    <div class="d">从这一天开始，旅程就没有停过</div></div>
-  <div class="stats">
-    <div class="stat"><div class="k">累 计 登 录</div><div class="v">{{LOGIN_DAYS}}<s>天</s></div>
-      <div class="d">所有登录过的日子</div></div>
-    <div class="stat"><div class="k">连 续 登 录</div><div class="v">{{SEQ_DAYS}}<s>天</s></div>
-      <div class="d">当前连续签到</div></div>
-  </div>
-</div>
-
-<div class="sec"><div class="bar"></div><div class="t">从 者</div>
-  <div class="line"></div><div class="n">S E R V A N T S</div></div>
-<div class="svt">
-  <div class="left">
-    <div class="trow">
+<div class="feature">
+  {{PUSH}}
+  <div class="stats-panel">
+    <div class="ph"><span class="t">从 者</span><span class="e">SERVANTS</span></div>
+    <div class="srow">
       <div class="tile"><div class="k">五 星 从 者</div><div class="v">{{FIVE}}<s>位</s></div>
         <div class="d">当前持有</div></div>
       <div class="tile"><div class="k">百 级 从 者</div><div class="v">{{LV100}}<s>位</s></div>
         <div class="d">Lv.100 及以上</div></div>
     </div>
-    <div class="trow">
+    <div class="srow">
       <div class="tile"><div class="k">持 有 从 者</div><div class="v">{{OWNED}}<s>位</s></div>
         <div class="d">全部从者灵基</div></div>
       <div class="tile"><div class="k">十 绊 从 者</div><div class="v">{{BOND10}}<s>位</s></div>
         <div class="d">羁绊 Lv.10 及以上</div></div>
     </div>
   </div>
-  {{PUSH}}
 </div>
 
-<div class="sec"><div class="bar"></div><div class="t">主 线</div>
-  <div class="line"></div><div class="n">M A I N · S T O R Y</div></div>
-<div class="main">
-  <div class="k">当 前 通 关 至</div>
-  <div class="war">{{MAIN_WAR}}</div>
-  <div class="d">{{MAIN_NOTE}}</div>
+<div class="detail">
+  <div class="start-panel">
+    <div class="ph"><span class="t">起 点</span><span class="e">THE BEGINNING</span></div>
+    <div class="date">{{START}}</div>
+    <div class="note">从这一天开始，旅程就没有停过</div>
+    <div class="login">
+      <div class="b"><div class="k">累 计 登 录</div><div class="v">{{LOGIN_DAYS}}<s>天</s></div></div>
+      <div class="b"><div class="k">连 续 登 录</div><div class="v">{{SEQ_DAYS}}<s>天</s></div></div>
+    </div>
+  </div>
+  <div class="main-panel">
+    <div class="ph"><span class="t">主 线</span><span class="e">MAIN STORY</span></div>
+    <div class="war">{{MAIN_WAR}}</div>
+    <div class="d">{{MAIN_NOTE}}</div>
+  </div>
 </div>
 
 <div class="sec"><div class="bar"></div><div class="t">冠 位</div>

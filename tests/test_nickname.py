@@ -3,7 +3,7 @@ from core.nickname import plain, to_html
 
 
 def test_single_letter_color_is_parsed_and_stripped():
-    assert to_html("[g]karl") == '<span style="color:#7ED957">karl</span>'
+    assert to_html("[g]karl") == '<span style="color:#E3C36B">karl</span>'
     assert plain("[g]karl") == "karl"
 
 
