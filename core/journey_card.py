@@ -39,25 +39,20 @@ def _name(v, n: int = 7) -> str:
 
 
 def _push_block(p: dict) -> str:
-    head = '<div class="ph"><span class="t">推 荐 从 者</span><span class="e">FAVORITE</span></div>'
     if not p:
-        return (f'<div class="push-big">{head}'
-                '<div class="empty">未设置中意从者<br>在游戏内设置后，这里会显示 TA</div></div>')
+        return ('<div class="fav"><div class="fav-pic empty">未设置中意从者</div>'
+                '<div class="fav-nm">未设置</div>'
+                '<div class="fav-meta">在游戏内设置后显示</div></div>')
     face = _esc(p.get("face") or "")
-    pic = (f'<div class="pic"><img src="../assets/{face}"></div>'
-           if face else '<div class="pic"><div class="noimg"></div></div>')
+    pic = (f'<div class="fav-pic"><img src="../assets/{face}"></div>'
+           if face else '<div class="fav-pic"><div class="noimg"></div></div>')
     bond = p.get("bond")
     np = p.get("np")
-    return (f'<div class="push-big">{head}'
-            f'<div class="body">{pic}<div class="info">'
-            f'<div class="nm">{_esc(p.get("name") or "未知")}</div>'
-            f'<div class="meta">游戏内「中意从者」</div>'
-            f'</div></div>'
-            f'<div class="push-stats">'
-            f'<div class="s"><div class="k">等 级</div><div class="v">{_esc(p.get("lv") or "—")}</div></div>'
-            f'<div class="s"><div class="k">羁 绊</div><div class="v">{_esc(bond if bond is not None else "—")}</div></div>'
-            f'<div class="s"><div class="k">宝 具</div><div class="v">{_esc(np if np else "—")}</div></div>'
-            f'</div></div>')
+    meta = (f'Lv.{_esc(p.get("lv") or "—")}　·　羁绊 {_esc(bond if bond is not None else "—")}'
+            f'　·　宝具 {_esc(np if np else "—")}')
+    return (f'<div class="fav">{pic}'
+            f'<div class="fav-nm">{_esc(p.get("name") or "未知")}</div>'
+            f'<div class="fav-meta">{meta}</div></div>')
 
 
 def _grand_block(grand: list[dict]) -> str:
