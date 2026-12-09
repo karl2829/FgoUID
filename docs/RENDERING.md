@@ -61,6 +61,7 @@ depends: []
 3. **失败降级**：渲染不可用/超时 → 返回文字，不报错刷屏。
 4. **大图保护**：头像 >40 张、队伍 ≥6、图鉴 ≥100 项等自动 WebP，避免 base64 截断。
 5. **素材命名约定**：`art_<id>.png`、`face_<id>.png`、`bond_ce_<id>.png`、`skill_*.png`、`ce_<id>.png`。
+5.1 **体积保护**：单卡高度 >3600px 或 hd PNG >2MB 时，默认降为 `std` WebP；旅程记录当前约 3366px / 1.3MB，仍在阈值内。
 6. **随包素材优先**：`assets/` 命中就不下载；下载走 `card/fetch.py`，有 429/403 退避与并发限制。
 7. **立绘原版优先**：从者四张再临 + 全部灵衣随机抽一张；CE/头像/图标同样 JP 优先、CN 兜底。
 8. **立绘缓存按 URL 哈希**：随机立绘文件名 `art_<id>_<hash>.png`，避免旧图串缓存。
@@ -106,7 +107,8 @@ depends: []
 | 活动/卡池 | `templates/calendar_card.html`、`gacha_card.html` | `core/calendar_card.py`、`core/gacha_card.py` | 官网公告；`fgo活动`=`fgo日历`，旧活动列表卡已删除 |
 | 待强化 | `templates/strengthen_card.html` | `core/strengthen_card.py` | 数据来自 `svt_strengthening`；`fgo待强化` / `fgo强化 <从者>` |
 | 图鉴/档案/总结等 | 各自模板 | 对应模块 | 见 modules 索引 |
-| 旅程记录 | `templates/journey_card.html` | `core/journey_card.py` | 页眉 52px；分节 22px；冠位 5 列两行；页脚居中；数据时间放页眉 |
+| 旅程记录 | `templates/journey_card.html` | `core/journey_card.py` | 页眉 52px；分节 22px；冠位 7 席一行（余数居中）；页脚居中；数据时间放页眉 |
+| 御主档案 | `templates/profile_card.html` | `core/account_card.py` | 冠位助战 7 席一行，与旅程共用 `core/grand_view.py` |
 
 > 卡种规则改动时，同步更新本表与对应模块文档；模板改动后清 `cards/*.img`。
 
@@ -141,4 +143,5 @@ depends: []
 | 2026-12-09 | 立绘/头像/图标改日服原版优先；从者立绘随机（含灵衣）；缓存 `art_v2` | 本次 |
 | 2026-12-09 | 日历/卡池/设置卡统一基础模板（金属框/四角/页眉字号/页脚居中）| a5c91ee / dd973f1 / 4e7046f / b87f468 |
 | 2026-12-09 | 旅程记录卡按基础模板重排（52px 页眉 / 22px 分节 / 居中页脚 / 5 列冠位）| c80076b |
+| 2026-12-09 | 昵称颜色解析；冠位助战统一 7 席一行（档案/旅程共用）| 017c60e |
 | 2026-12-08 | 建立模块文档（P1）| 本次 |
