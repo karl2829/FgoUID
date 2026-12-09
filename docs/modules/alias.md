@@ -4,7 +4,7 @@ title: 别名系统
 status: stable
 updated: 2026-12-09
 code: [core/aliases.py, core/alias_card.py, core/db.py, tools/fix_default_aliases.py, tools/sync_from_wiki.py]
-tests: [tests/test_aliases.py, tests/test_alias_card.py, tests/test_query_rules.py]
+tests: [tests/test_aliases.py, tests/test_alias_card.py, tests/test_query_rules.py, tests/test_alias_clean.py]
 depends: [wiki-data, search-routing]
 ---
 
@@ -45,7 +45,7 @@ depends: [wiki-data, search-routing]
 |---|---|---|
 | 查询词 | 用户 | `fgoC呆`、`fgo215`、`fgo别名 剑 5星 两仪式` |
 | 添加/删除 | 用户 | `fgo别名 添加 摩根 蛾子王`、`fgo别名 删除 蛾子王` |
-| 内置别名 | wiki `alias_map.json` + canonical 名称/日文名 | 每次 `sync_from_wiki` 重建 |
+| 内置别名 | wiki `alias_map.json`（已清理） | 只含真实别名；正式名不入库 |
 | 手工修正 | `overrides/aliases.json` | 指向某名字的额外叫法 |
 
 ## 4. 输出
