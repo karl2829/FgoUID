@@ -45,6 +45,10 @@ h1{font-size:52px;line-height:1.18;color:var(--gold-hi);letter-spacing:.08em;
 .quartz .k{font-size:14px;color:var(--text-3);letter-spacing:.16em}
 .quartz .v{font-size:36px;color:var(--num);letter-spacing:.02em}
 .quartz .d{font-size:12px;color:var(--text-3);letter-spacing:.03em}
+.hero-login{display:flex;gap:28px;margin-top:22px}
+.hero-login .k{font-size:11px;color:var(--text-3);letter-spacing:.12em}
+.hero-login .v{font-size:30px;color:var(--num);margin-top:2px}
+.hero-login .v s{font-size:12px;color:var(--text-3);text-decoration:none;margin-left:4px}
 .hero-r{position:relative;width:360px;flex:0 0 360px;text-align:right}
 .stamp{font-size:11px;color:var(--gold);letter-spacing:.12em}
 .stamp .t{font-size:10px;color:var(--text-3);margin-top:2px}
@@ -144,6 +148,10 @@ h1{font-size:52px;line-height:1.18;color:var(--gold-hi);letter-spacing:.08em;
     <div class="sub">Lv.{{LV}}　·　ID {{FRIEND_CODE}}</div>
     <div class="quartz"><span class="k">圣 晶 石</span><span class="v">{{STONE}}</span>
       <span class="d">免费 {{FREE_STONE}}　·　付费 {{CHARGE_STONE}}</span></div>
+    <div class="hero-login">
+      <div><div class="k">累 计 登 录</div><div class="v">{{LOGIN_DAYS}}<s>天</s></div></div>
+      <div><div class="k">连 续 登 录</div><div class="v">{{SEQ_DAYS}}<s>天</s></div></div>
+    </div>
   </div>
   <div class="hero-r">
     <div class="stamp">{{TODAY}}<div class="t">数据截至 {{AS_OF}}</div></div>
@@ -171,8 +179,7 @@ h1{font-size:52px;line-height:1.18;color:var(--gold-hi);letter-spacing:.08em;
     <div class="jnow"><div class="lab">现 在</div><div class="war">{{MAIN_TITLE}}</div>
       <div class="sub">{{MAIN_SUB}}</div></div>
   </div>
-  <div class="jmeta">累计登录 <b>{{LOGIN_DAYS}}</b> 天　·　连续登录 <b>{{SEQ_DAYS}}</b> 天
-    　·　{{MAIN_NOTE}}</div>
+  <div class="jmeta">{{MAIN_NOTE}}</div>
 </div>
 
 <div class="sec"><div class="bar"></div><div class="t">冠 位</div>
