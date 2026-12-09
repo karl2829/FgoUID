@@ -112,7 +112,7 @@
 eyebrow   15px，letter-spacing .20em，金色系，左「F G O U I D」，右「模块名」
 标题      52px，#F5E3AE，letter-spacing .06–.14em（2026-12-09 起新卡统一；旧卡 34px 逐步迁移）
 副标题    17px，弱色
-右侧      一行日期（12.5px）+ 一行「数据截至 YYYY-MM-DD HH:MM」（11px，弱色）
+右侧      一行日期（12.5–13px）+ 一行「数据截至 YYYY-MM-DD HH:MM」（11–12px，弱色）
           超过 24 小时：`at` 加 `warn` 类，颜色 #E8C877（琥珀）
           只用于 3 个读登录快照的模块；公共 wiki / Chaldea 不加个人数据时间
 ```
