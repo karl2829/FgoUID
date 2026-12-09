@@ -3,9 +3,9 @@ module: summary
 title: 数据汇总
 status: stable
 updated: 2026-12-09
-code: [core/summary.py, core/summary_card.py, core/account_card.py]
-tests: [tests/test_summary.py]
-depends: [login-import, gacha-history, profile]
+code: [core/summary.py, core/summary_card.py, core/journey.py, core/journey_card.py]
+tests: [tests/test_summary.py, tests/test_journey.py]
+depends: [login-import, gacha-history, profile, wiki-data]
 ---
 
 # 数据汇总
@@ -13,36 +13,70 @@ depends: [login-import, gacha-history, profile]
 ## 0. 30 秒摘要
 
 - 是什么：在登录快照 + 抽卡记录之上做**跨维度汇总**，给玩家更直观的年度/阶段结论。
-- 给谁用：`fgo年终总结`（当前唯一指令）。
-- 关键文件：`core/summary.py`（模型）、`core/summary_card.py`（卡片）。
-- **不要做**：把只和抽卡有关的统计放进来（那是[抽卡记录](gacha-history.md)）；把快照原样字段搬进来（那是[档案数据](profile.md)）。
+- 给谁用：`fgo年终总结`、`fgo旅程记录`（别名 `fgo旅程`）。
+- 关键文件：`core/summary.py`（年度模型）、`core/summary_card.py`（年度卡）、
+  `core/journey.py`（旅程模型）、`core/journey_card.py`（旅程卡）。
+- **不要做**：把只和抽卡有关的统计放进来（那是[抽卡记录](gacha-history.md)）；
+  把快照原样字段搬进来（那是[档案数据](profile.md)）；把旅程做成实时刷新。
 
 ## 1. 需求背景与目标
 
-- 问题：玩家不想看一堆原始记录，想要“这一年怎么样”的结论。
+- 问题：
+  1. 玩家不想看一堆原始记录，想要“这一年怎么样”的结论。
+  2. 官方小程序新增「旅程记录」页，字段全但排版一般；玩家想要一张更适合保存/转发的版本。
 - 目标：
   1. 汇总范围**不止抽卡**：抽卡、账号进度、图鉴、福袋/自选、最欧最非等。
   2. 数据可解释：每个数字能追溯到快照/抽卡记录/档案。
   3. 跨年可查往年（`meta.prev_model`）。
-- 非目标：替代抽卡明细；替代档案的实时查询。
+  4. 旅程记录复刻官方页的**全部可获取字段**，并明确标注数据截至时间。
+- 非目标：替代抽卡明细；替代档案的实时查询；做官方页的分享/跳转按钮；还原历史旅程。
 
 ## 2. 前置知识
 
 - 数据分层：
   - **档案数据**：快照字段直接映射（档案/图鉴/我的羁绊/硬币/日常）。
   - **抽卡记录**：只做抽卡相关（当年/全部记录、抽卡时间轴）。
-  - **数据汇总**：在以上数据上做跨维度分析（年终总结）。
+  - **数据汇总**：在以上数据上做跨维度分析（年终总结、旅程记录）。
 - 年度窗口以「新年卡池开池」为界（见 [gacha-history](gacha-history.md)）。
 - 跨年：`userprofile.save` 把上一年模型存 `meta.prev_model`。
 - 统计口径见 [`../DATA-RULES.md`](../DATA-RULES.md) 第二节。
+- **旅程记录是快照仪表盘**：不是新的追踪系统，所有数字来自最近一次 `fgo登录` /
+  `fgo刷新` 的 `topLogin` 快照；不实时刷新，卡片必须显示“截至 …”。
 
 ## 3. 输入
+
+### 3.1 官方页字段与本地数据源
+
+> 结论：官方「旅程记录」页的所有数据都能拿到；其中「持有/百级」需要把
+> `userSvtStorage`（灵基保管室）一起算，「主线」需要在同步时从 `userQuest` 算好落盘。
+
+| 官方页字段 | 本地来源 | 现状 |
+|---|---|---|
+| 启程日（加入迦勒底） | `userGame.createdAt` | ✅ 已有 |
+| 累计登录 | `userLogin.totalLoginCount` | ✅ 已有 |
+| 连续登录 | `userLogin.seqLoginCount` | ✅ 已有（官方页未展示，本卡补上） |
+| 御主名 / 等级 | `userGame.name` / `lv` | ✅ 已有 |
+| 好友 ID | `userGame.friendCode` | ✅ 已有 |
+| 圣晶石 | `userGame.stone`（总）/ `freeStone` / `chargeStone` | ✅ 已有 |
+| 五星从者总数 | `userSvt` ∪ `userSvtStorage` 去重后的 5★ | ⚠️ 需并集；box 144 已对上 |
+| 百级从者总数 | 同上，`lv >= 100`（含 120） | ⚠️ 需并集；box 30、官方 31，差 1 应在保管室 |
+| 持有从者总数 | 同上，全部真实从者 | ⚠️ 需并集；截图 435 与 box 396 的差额应在保管室，实现后核对 |
+| 十牵绊从者总数 | `meta.bonds` 中 `friendshipRank >= 10` | ✅ 截图账号 84 已对上 |
+| 推荐从者 | `userGame.pushUserSvtId` / `favoriteUserSvtId` → `userSvt`；羁绊 `meta.bonds`；宝具取该 `svtId` 的最大 `treasureDeviceLv1` | ✅ 已有 |
+| 主线「当前通关至」 | `userQuest` 中 `clearNum > 0` 的主线任务 + `quest_names` | ⚠️ 同步时算；旧快照缺 |
+| 冠位编队 | `userSvtGrand`（模型里的 `grand`） | ✅ 已有；未编队则「未设置」 |
+
+### 3.2 输入表
 
 | 输入 | 来源 | 说明 |
 |---|---|---|
 | 当前/往年模型 | `userprofile` + `meta.prev_model` | 账号快照 |
-| 抽卡记录模型 | `core/account_card.py` | 当年/全部记录 |
+| 抽卡记录模型 | `core/account_card.py` | 当年/全部记录（年终总结用） |
 | 档案数据 | `core/account_card.py`（profile）/ `collection_card.py` | 图鉴/进度 |
+| 从者原始行 | `rep.userSvt` / `rep.userSvtStorage` | 当前 box + 灵基保管室 |
+| 图鉴/羁绊 | `rep.userSvtCollection` → `meta.bonds` | `friendshipRank` |
+| 主线任务 | `rep.userQuest` + `fgo.db::quest_names` | `clearNum` / `type` / `war` |
+| 冠位助战 | `rep.userSvtGrand` | 模型 `grand` |
 | 年份参数 | 用户 | `fgo年终总结 2025` |
 
 ## 4. 输出
@@ -50,45 +84,157 @@ depends: [login-import, gacha-history, profile]
 | 输出 | 形式 | 说明 |
 |---|---|---|
 | 年终总结卡 | PNG/文字 | 总抽/福袋/五星/出货率/欧非/最欧最非/年度最佳等 |
+| 旅程记录卡 | PNG | 起点/从者/主线/冠位；暗蓝星空 + 金色标题；1080 宽纵向单图 |
 
 ## 5. 核心规则
 
-1. 开放窗口：12-15 ~ 次年 1-15；窗口外可查往年但需年份参数。
+### 5.1 通用
+
+1. 开放窗口：年终总结 12-15 ~ 次年 1-15；窗口外可查往年但需年份参数。
+   旅程记录**不设窗口**，任何时候都可查。
 2. 跨年数据取 `meta.prev_model`，不把上一年算进今年。
 3. 福袋/自选/赠送按抽卡记录口径扣除或单列。
-4. 汇总维度可以跨模块取数，但**不重复实现**：抽卡明细用 gacha-history 的模型，档案用 profile 的模型。
-5. 当前只有 `fgo年终总结`；以后新增的“跨维度汇总”指令都放本模块。
+4. 汇总维度可以跨模块取数，但**不重复实现**：抽卡明细用 gacha-history 的模型，
+   档案用 profile 的模型。
+5. 当前只有 `fgo年终总结` 和 `fgo旅程记录`；以后新增的“跨维度汇总”指令都放本模块。
+
+### 5.2 旅程记录字段口径
+
+1. **数据截至**：卡片脚注写 `saved_at`（上次同步时间），并提示 `fgo刷新` 可更新；
+   不把快照数据说成“实时”。
+2. **启程日** = `userGame.createdAt` → `YYYY-MM-DD`。
+3. **累计登录 / 连续登录** = `userLogin.totalLoginCount` / `seqLoginCount`。
+4. **持有从者总数** = `userSvt` ∪ `userSvtStorage` 中 `svtId` 去重后的**真实从者**数量：
+   - 只统计能在 `fgo.db::servant_entities` 里查到的 ID；查不到的敌方/NPC ID 不计。
+   - 玛修（800100）等主线赠送从者按实际持有计入。
+5. **五星从者总数** = 上述并集中 `rarity = 5` 的去重数量。
+6. **百级从者总数** = 上述并集中 `lv >= 100` 的去重数量；120 级也算，不是“刚好 100 级”。
+7. **十牵绊从者总数** = `meta.bonds` 中 `friendshipRank >= 10` 的数量；
+   这是图鉴级数据（含保管室/已卖），与官方页 84 的口径一致。
+8. **推荐从者** = 游戏内「中意从者」（`pushUserSvtId` / `favoriteUserSvtId`），不是官方另算的推荐算法：
+   - 头像/Lv 取 `userSvt` 当前行；羁绊取 `meta.bonds`；宝具等级取该 `svtId` 所有副本的**最大**
+     `treasureDeviceLv1`（不是副本数之和）。
+   - 未设置中意从者时显示「未设置」，不要拿最高等级从者顶替。
+9. **主线进度**：
+   - 只取 `userQuest` 中 `clearNum > 0` 且 `quest_names.type = 'main'`、`id < 10000000` 的任务；
+     排除 94xxxxxx 的活动 main。
+   - 取 `questId` 最大的一条，显示其 `war`（章节名，换行改空格）；查不到名称就退到次新的，
+     全查不到显示「未知」。
+   - 只显示“当前通关至哪一章”，不显示百分比：主线总任务数会受未实装/活动影响，算百分比会误导。
+10. **冠位编队** = `model.grand`（`userSvtGrand`）；按职阶排序，显示头像/Lv/宝具/礼装数；
+    未编队显示「未设置」。
+11. **圣晶石** = `userGame.stone` 总数；可拆 `freeStone`（免费）/ `chargeStone`（付费）显示。
+12. **不猜**：任何字段缺失显示「未知」或「未设置」，不用其他字段推算。
+
+### 5.3 数据落盘与旧快照
+
+1. 旅程字段在**同步时**计算一次，写进 `model["journey"]`，渲染时只读模型，不再解析原始 `rep`。
+2. 旧快照没有 `model["journey"]` 时：
+   - 启程日/登录天数/等级/圣晶石/五星/十绊/推荐从者等已有字段照常显示；
+   - 持有总数、百级、主线显示「需刷新」；
+   - 卡片提示：`数据是旧版快照，发 fgo刷新 后可查看保管室/主线进度`。
+3. `fgo刷新` 会重新拉 `topLogin`，因此能补 `userSvtStorage` / `userQuest`；
+   会话过期则按登录流程重新扫码。
+
+### 5.4 指令与边界
+
+- 指令：`fgo旅程记录`，别名 `fgo旅程`；长期保留。
+- 与 `fgo档案` 的边界：档案是原始字段/评级，旅程是**展示型跨维度汇总**；
+  旅程复用档案/模型的数，不重复实现评级、图鉴分母、抽卡统计。
+- 不照搬官方页的「前往分享 / 前往灵基一览 / 去查看」按钮；不做可点击元素。
 
 ## 6. 实现方案
 
-| 层 | 文件 | 说明 |
+| 层 | 文件 / 函数 | 说明 |
 |---|---|---|
-| 模型 | `core/summary.py::build` | 年度统计（跨抽卡/档案）|
-| 卡片 | `core/summary_card.py` | 模板 `summary_card.html` |
-| 入口 | `__init__.py::fgo_year_summary` | 窗口/年份解析 |
+| 年度模型 | `core/summary.py::build` | 年度统计（跨抽卡/档案） |
+| 年度卡片 | `core/summary_card.py` | 模板 `summary_card.html` |
+| 旅程模型 | `core/journey.py::build(rep, model, meta)` | 同步时算 `model["journey"]` |
+| 旅程卡片 | `core/journey_card.py` | 模板 `journey_card.html` |
+| 入口 | `__init__.py::fgo_year_summary` / `fgo_journey` | 窗口/年份解析、数据新鲜度提示 |
+| 同步挂载 | `__init__.py::_sync_account` | `model` + `meta` 算完后调用 `journey.build` 再 `save` |
+
+数据流：
+
+```text
+topLogin(rep) → card_model + _extra_meta → journey.build(rep, model, meta)
+             → model["journey"] → userprofile.save
+fgo旅程记录 → userprofile.load → journey_card.get_png(model)
+```
+
+`model["journey"]` 只放新算的汇总字段；其中 `five_owned` 是 box + 保管室的并集口径，
+和模型原有的 `five_owned`（仅 box）可能不同，不要混用：
+
+```json
+{
+  "v": 1,
+  "owned": 435,
+  "lv100": 31,
+  "bond10": 84,
+  "five_owned": 144,
+  "main": {"war": "奏章Ⅳ 人类裁决法庭 三位一体·梅塔特洛尼俄斯", "quest_id": 4000577},
+  "push": {"svt_id": 100100, "lv": 120, "bond": 14, "np": 5},
+  "grand_n": 8,
+  "diag": {"box_real": 396, "storage_real": 39, "union_real": 435,
+            "lv100_box": 30, "lv100_union": 31, "bond10": 84,
+            "five_box": 144, "five_union": 144, "main_top": []}
+}
+```
+
+`diag` 只放计数，不存原始 ID；和官方页对不上时先看它：
+`box_real`（当前 box）/ `storage_real`（保管室）/ `union_real`（并集）/
+`five_box`/`five_union`、`lv100_box`/`lv100_union`、`bond10`、`main_top`、`push_bond`/`push_np`。
 
 ## 7. 配置与开关
 
 | 配置 | 默认 | 影响 |
 |---|---|---|
-| 开放窗口 | 12-15 ~ 1-15 | 是否可查当年 |
-| 数据进度 | 国服 | 分母/评级 |
+| 开放窗口 | 12-15 ~ 1-15 | 年终总结是否可查当年（旅程不受影响） |
+| 数据进度 | 国服 | 分母/评级；旅程章节名跟随 `quest_names` |
 
 ## 8. 验证
 
-- 测试：`tests/test_summary.py`
-- 手工：`fgo年终总结`、`fgo年终总结 2025`；与抽卡记录总数、档案五星数对账。
+- 测试：
+  - `tests/test_summary.py`（年度总结，保持）
+  - `tests/test_journey.py`（新增）：
+    - box + 保管室并集、敌方 ID 剔除（`test_journey_uses_box_plus_storage_and_skips_enemies`）；
+    - 百级含 120、多副本去重（同上）；
+    - 推荐从者取最大宝具等级（`test_push_uses_max_np_and_bond`）；
+    - 主线取 `clearNum>0` 且排除活动 main（`test_main_story_*`）；
+    - 无中意从者/无冠位时不崩、显示未设置（`test_journey_card_no_push_no_grand_placeholders`）；
+    - 旧模型无 `journey` 时给出刷新提示（`test_journey_card_old_snapshot_has_refresh_hint_and_no_empty_src`）。
+- 手工（截图账号 100100996323）：
+  - 启程日 2016-10-15；累计登录/连续登录；Lv；
+  - 五星 144、百级 31、持有 435、十绊 84；
+  - 推荐从者 Lv120 / 羁绊 14 / 宝具 5；
+  - 主线「奏章Ⅳ 人类裁决法庭」；
+  - 冠位编队 8 席；
+  - 与 `fgo档案`、`fgo我的羁绊` 对账，差异必须能解释。
+- 回归：改模板后 `rm -f data/FGOUID/cards/*.img`，再走一次 `ws_test`。
 
 ## 9. 已知限制与坑
 
-- 逐抽过期后，年度汇总只能靠累计次数 + 快照；不要承诺“精确到池”。
-- 跨年窗口以新年池为界，1 月 1 日不是分界。
-- 往年数据依赖 `meta.prev_model`；用户清档/换号后无法补。
-- 档案里的欧非评级/五星出货率已经实现，留在档案展示，本模块复用口径、不重复造。
+- **快照不是实时**：等级/登录天数/圣晶石/主线只在登录或刷新时更新；不要写“今天”。
+- **持有/百级必须并集**：只读 `userSvt` 会少算灵基保管室里的从者；旧快照没存保管室，
+  要 `fgo刷新` 一次。截图账号 435 与 box 396 的差额应在保管室，实现后核对。
+- **`usv_raw` 的 `lv` 不能直接用来算百级**：同一 `svtId` 多副本行合并时只保留了最后一行的等级，
+  不是最高等级；百级必须在同步时从原始 `userSvt` / `userSvtStorage` 取 `max(lv)` 算。
+- **推荐从者 = 中意从者**，不是官方推荐算法；用户没设置就显示未设置。
+- **主线只到章节**：不显示百分比；`quest_names` 未同步到的新章节会显示「未知」。
+- **冠位编队不是每个号都有**；没有就显示未设置，不要用普通助战顶替。
+- **不做历史旅程**：只保留当前快照，没有“去年今天的旅程”这种回放。
+- 官方页的圣晶石可能是“免费/付费”两格；我们总数 + 拆分都有，排版按两格展示。
+- **和官方页对不上时**：先看 `model["journey"]["diag"]`：
+  `box_real`/`storage_real`/`union_real` 判断是不是保管室口径；
+  `lv100_box`/`lv100_union` 判断百级差在 box 还是保管室；
+  `main_top` 判断主线选章是否正确；`push_bond`/`push_np` 判断推荐从者。
+  只有确认是规则问题才改代码；官方口径本身不同（如把已卖算进持有）就记录差异，不硬凑数字。
 
 ## 10. 变更记录
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
 | 2026-12-08 | 模块改名「数据汇总」：从“年终总结”扩为跨维度汇总；明确与档案/抽卡记录的边界 | 本次 |
-| 2026-12-09 | 随立绘/头像改日服原版核对（展示口径未变）| 本次 |
+| 2026-12-09 | 随立绘/头像改日服原版核对（展示口径未变） | 本次 |
+| 2026-12-09 | 新增「旅程记录」：字段口径、官方页数据可用性、卡片与指令规划（先文档后代码） | 本次 |
+| 2026-12-09 | 实现 `core/journey.py` / `journey_card.py` / `fgo旅程记录`，同步时写 `model["journey"]`，补测试 | 本次 |

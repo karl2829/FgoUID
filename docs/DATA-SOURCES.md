@@ -126,6 +126,16 @@ fgo<功能>
 | 帮助文案 | `core/help_card.py` 写死 + 本地素材 |
 | 诊断 | `data/fgo.db` 版本、`data/FGOUID/art_v2` 缓存、渲染可用性、当前绑定（不联网）|
 
+### 3.13 旅程记录 `fgo旅程记录`
+| 数据 | 来源 |
+|---|---|
+| 启程日 / 累计登录 / 连续登录 / 等级 / 圣晶石 / 中意从者 | 游戏快照 `userGame` + `userLogin` |
+| 持有 / 百级 / 五星 | `userSvt` + `userSvtStorage` 去重（`servant_entities` 判真实从者）|
+| 十牵绊 | `meta.bonds`（`friendshipRank >= 10`）|
+| 主线「当前通关至」 | `userQuest.clearNum` + `quest_names`（同步时算）|
+| 冠位编队 | `userSvtGrand`（模型 `grand`）|
+| 头像 / 职阶图标 | Atlas CDN Faces / 本地 `cls_*.png` |
+
 ## 四、图片素材清单
 
 | 素材 | URL 模板 | 使用方 | 缓存 |

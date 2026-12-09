@@ -1,6 +1,6 @@
 # FGOUID 待办与现状
 
-> 最后更新：2026-12-02（晚）
+> 最后更新：2026-12-09（旅程记录）
 
 ## 文档驱动开发（2026-12-08）
 
@@ -32,6 +32,14 @@ AGENTS 已加“文档驱动开发”入口与“文档同步”硬规则。
 - [x] ADR 回填 0001–0006（去区服、数据进度、灵基、编号查询、玛修手工卡、渲染缓存）
 - [x] 文档巡检：`tools/check_docs.py`（代码提交日期晚于 `updated` 时警告，`--strict` 可卡 CI）
 - [x] 提交检查：AGENTS 第 4 条硬规则已覆盖（无 PR 流程，不单独建模板）
+
+## 旅程记录（2026-12-09）
+
+- [x] 模块文档：`docs/modules/summary.md`（字段口径/旧快照/卡片）
+- [x] 实现：`core/journey.py`、`core/journey_card.py`、`templates/journey_card.html`、`fgo旅程记录`
+- [ ] 部署后让截图账号 `fgo刷新`，核对官方页 144/31/435/84 与主线；
+      差异先看 `model["journey"]["diag"]`（box_real / storage_real / union_real / lv100_*）
+- [ ] 若官方把“已卖/已合”算进持有，记录口径差异，不硬凑数字
 
 ## 抽卡记录 / 时间轴（2026-12-02 定版）
 

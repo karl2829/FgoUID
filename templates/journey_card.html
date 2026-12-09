@@ -1,0 +1,187 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<style>
+:root{
+  --bg-top:#162944; --bg-mid:#0F1D33; --bg-low:#0A1424;
+  --gold-hi:#F7E7B8; --gold:#E3C36B; --gold-deep:#A8862F;
+  --num:#FFE9AE; --text:#DCE6F5; --muted:#8FA1BA; --line:rgba(227,195,107,.26);
+  --pad:44px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{padding:34px;background:#060B13;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-serif;
+  -webkit-font-smoothing:antialiased;color:var(--text)}
+.card{width:1080px;padding:1.5px;border-radius:24px;
+  background:linear-gradient(135deg,#6E5620 0%,#C9A227 12%,#F8EDCB 24%,#A8862F 42%,
+              #C9A227 58%,#F5E3AE 72%,#8A6E1A 88%,#C9A227 100%);
+  box-shadow:0 0 0 1px rgba(227,195,107,.16),0 28px 74px rgba(0,0,0,.66)}
+.inner{position:relative;border-radius:22.5px;overflow:hidden;
+  background:linear-gradient(180deg,var(--bg-top) 0%,var(--bg-mid) 44%,var(--bg-low) 100%);
+  padding-bottom:16px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.08)}
+.orb{position:absolute;right:-130px;top:-170px;width:440px;height:440px;border-radius:50%;
+  border:1px solid rgba(227,195,107,.16);box-shadow:inset 0 0 90px rgba(227,195,107,.05)}
+.orb2{position:absolute;right:-40px;top:-40px;width:230px;height:230px;border-radius:50%;
+  border:1px solid rgba(227,195,107,.10)}
+.gloss{position:absolute;left:0;right:0;top:0;height:1.5px;
+  background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55) 20%,
+              rgba(255,255,255,.14) 48%,rgba(255,255,255,0) 74%)}
+
+.head{position:relative;display:flex;justify-content:space-between;align-items:flex-start;
+  padding:34px var(--pad) 0}
+.eyebrow{font-size:11.5px;letter-spacing:.24em;color:var(--gold)}
+.name{font-size:38px;color:var(--gold-hi);letter-spacing:.04em;margin-top:9px;line-height:1.2}
+.sub{font-size:12px;color:var(--muted);letter-spacing:.05em;margin-top:9px}
+.stone{width:250px;padding:14px 18px;border-radius:14px;
+  background:linear-gradient(180deg,rgba(201,162,39,.18),rgba(201,162,39,.05));
+  box-shadow:inset 0 0 0 1px rgba(227,195,107,.32)}
+.stone .k{font-size:11px;color:var(--muted);letter-spacing:.14em;text-align:right}
+.stone .v{font-size:34px;color:var(--num);text-align:right;margin-top:4px}
+.stone .d{font-size:10.5px;color:var(--muted);text-align:right;margin-top:5px;letter-spacing:.02em}
+
+.sec{display:flex;align-items:center;gap:12px;margin:30px var(--pad) 14px}
+.sec .bar{width:5px;height:22px;border-radius:2px;
+  background:linear-gradient(180deg,#F8EDCB,#C9A227 52%,#8A6E1A)}
+.sec .t{font-size:20px;color:var(--gold-hi);letter-spacing:.20em}
+.sec .line{flex:1;height:1px;background:linear-gradient(90deg,rgba(201,162,39,.42),rgba(201,162,39,0))}
+.sec .n{font-size:11px;color:var(--muted);letter-spacing:.08em}
+
+.start{display:flex;gap:12px;margin:0 var(--pad)}
+.start .date{width:360px;padding:20px 24px;border-radius:16px;
+  background:linear-gradient(135deg,#1C2E4C,#13213A);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)}
+.start .date .k{font-size:11px;color:var(--muted);letter-spacing:.14em}
+.start .date .v{font-size:44px;color:var(--num);letter-spacing:.03em;margin-top:7px}
+.start .date .d{font-size:10.5px;color:var(--muted);margin-top:6px}
+.start .stats{flex:1;display:flex;gap:12px}
+.stat{flex:1;padding:20px 22px;border-radius:16px;
+  background:linear-gradient(180deg,#192A46,#12203A);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.stat .k{font-size:11px;color:var(--muted);letter-spacing:.12em}
+.stat .v{font-size:38px;color:var(--num);margin-top:8px}
+.stat .v s{font-size:13px;color:var(--muted);text-decoration:none;margin-left:6px}
+.stat .d{font-size:10.5px;color:var(--muted);margin-top:7px;line-height:1.4}
+
+.svt{display:flex;gap:12px;margin:0 var(--pad)}
+.svt .left{width:642px}
+.trow{display:flex;gap:10px;margin-bottom:10px}
+.tile{flex:1;padding:16px 18px;border-radius:14px;
+  background:linear-gradient(180deg,#192A46,#12203A);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.tile .k{font-size:11px;color:var(--muted);letter-spacing:.10em}
+.tile .v{font-size:38px;color:var(--num);margin-top:7px}
+.tile .v s{font-size:12px;color:var(--muted);text-decoration:none;margin-left:5px}
+.tile .d{font-size:10px;color:var(--muted);margin-top:6px}
+.push{width:326px;padding:16px;border-radius:16px;
+  background:linear-gradient(135deg,#1D304F,#121F36);box-shadow:inset 0 0 0 1px rgba(227,195,107,.34)}
+.push .k{font-size:10.5px;color:var(--gold);letter-spacing:.14em}
+.push .body{display:flex;gap:14px;margin-top:12px}
+.push .pic{width:132px;height:132px;border-radius:12px;overflow:hidden;background:#0E1728;
+  box-shadow:0 0 0 1px rgba(227,195,107,.34)}
+.push .pic img{display:block;width:132px;height:132px}
+.push .info{flex:1;min-width:0;padding-top:2px}
+.push .nm{font-size:18px;color:var(--gold-hi);line-height:1.35}
+.push .meta{font-size:11px;color:var(--muted);margin-top:7px;line-height:1.6}
+.push .chips{display:flex;gap:6px;margin-top:10px}
+.chip{font-size:10px;padding:3px 7px;border-radius:6px;color:#1B2740;
+  background:linear-gradient(180deg,#F3D991,#C9A227)}
+.push .empty{font-size:12px;color:var(--muted);margin-top:18px;line-height:1.6}
+
+.main{margin:0 var(--pad);padding:24px 28px;border-radius:16px;
+  background:linear-gradient(135deg,#1A2C49,#111F37);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.main .k{font-size:11px;color:var(--muted);letter-spacing:.14em}
+.main .war{font-size:33px;color:var(--gold-hi);line-height:1.35;margin-top:9px;letter-spacing:.02em}
+.main .d{font-size:10.5px;color:var(--muted);margin-top:8px}
+.path{display:flex;align-items:center;gap:9px;margin-top:16px}
+.path .dot{width:8px;height:8px;border-radius:50%;background:rgba(227,195,107,.22)}
+.path .dot.on{background:var(--gold);box-shadow:0 0 9px rgba(227,195,107,.65)}
+.path .ln{flex:1;height:1px;background:linear-gradient(90deg,rgba(227,195,107,.28),rgba(227,195,107,.06))}
+
+.grand{display:block;margin:0 var(--pad)}
+.grow{display:flex;gap:9px;margin-bottom:9px}
+.gcard{width:100px;padding:9px 7px 8px;border-radius:11px;
+  background:linear-gradient(180deg,#182944,#101D33);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.gcard .face{width:86px;height:86px;border-radius:8px;overflow:hidden;background:#0D1627;
+  box-shadow:0 0 0 1px rgba(227,195,107,.28)}
+.gcard .face img{display:block;width:86px;height:86px}
+.gcard .row{display:flex;align-items:center;gap:4px;margin-top:6px}
+.gcard .ico{width:15px;height:15px;border-radius:50%;overflow:hidden}
+.gcard .ico img{display:block;width:15px;height:15px}
+.gcard .cls{font-size:9.5px;color:var(--muted)}
+.gcard .nm{font-size:10px;color:var(--gold-hi);margin-top:5px;line-height:1.3}
+.gcard .meta{font-size:9px;color:var(--muted);margin-top:3px;line-height:1.35}
+.gempty{font-size:12px;color:var(--muted);padding:14px 0}
+.noimg{background:linear-gradient(135deg,#17263F,#0E1728)}
+.push .pic .noimg{width:132px;height:132px}
+.gcard .face .noimg{width:86px;height:86px}
+
+.foot{display:flex;justify-content:space-between;align-items:flex-end;
+  margin:24px var(--pad) 0;padding-top:13px;border-top:1px solid rgba(255,255,255,.06)}
+.foot .l{font-size:10px;color:#7C8AA0;line-height:1.6}
+.foot .r{font-size:9.5px;color:#3C4657;text-align:right;line-height:1.5}
+.stale{margin:14px var(--pad) 0;padding:9px 13px;border-radius:8px;font-size:10.5px;
+  color:#E8C877;background:rgba(201,162,39,.10);box-shadow:inset 0 0 0 1px rgba(201,162,39,.26)}
+</style></head><body>
+<div class="card"><div class="inner">
+<div class="gloss"></div><div class="orb"></div><div class="orb2"></div>
+
+<div class="head">
+  <div>
+    <div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;旅 程 记 录</div>
+    <div class="name">{{NAME}}</div>
+    <div class="sub">Lv.{{LV}}　·　ID {{FRIEND_CODE}}</div>
+  </div>
+  <div class="stone"><div class="k">圣 晶 石</div><div class="v">{{STONE}}</div>
+    <div class="d">免费 {{FREE_STONE}}　·　付费 {{CHARGE_STONE}}</div></div>
+</div>
+
+<div class="sec"><div class="bar"></div><div class="t">起 点</div>
+  <div class="line"></div><div class="n">加入迦勒底</div></div>
+<div class="start">
+  <div class="date"><div class="k">启 程 日</div><div class="v">{{START}}</div>
+    <div class="d">从这一天开始，旅程就没有停过</div></div>
+  <div class="stats">
+    <div class="stat"><div class="k">累 计 登 录</div><div class="v">{{LOGIN_DAYS}}<s>天</s></div>
+      <div class="d">所有登录过的日子</div></div>
+    <div class="stat"><div class="k">连 续 登 录</div><div class="v">{{SEQ_DAYS}}<s>天</s></div>
+      <div class="d">当前连续签到</div></div>
+  </div>
+</div>
+
+<div class="sec"><div class="bar"></div><div class="t">从 者</div>
+  <div class="line"></div><div class="n">与她们/他们相遇</div></div>
+<div class="svt">
+  <div class="left">
+    <div class="trow">
+      <div class="tile"><div class="k">五 星 从 者</div><div class="v">{{FIVE}}<s>位</s></div>
+        <div class="d">当前持有</div></div>
+      <div class="tile"><div class="k">百 级 从 者</div><div class="v">{{LV100}}<s>位</s></div>
+        <div class="d">Lv.100 及以上</div></div>
+    </div>
+    <div class="trow">
+      <div class="tile"><div class="k">持 有 从 者</div><div class="v">{{OWNED}}<s>位</s></div>
+        <div class="d">含灵基保管室</div></div>
+      <div class="tile"><div class="k">十 绊 从 者</div><div class="v">{{BOND10}}<s>位</s></div>
+        <div class="d">羁绊 Lv.10 及以上</div></div>
+    </div>
+  </div>
+  {{PUSH}}
+</div>
+
+<div class="sec"><div class="bar"></div><div class="t">主 线</div>
+  <div class="line"></div><div class="n">已经走到这里</div></div>
+<div class="main">
+  <div class="k">当 前 通 关 至</div>
+  <div class="war">{{MAIN_WAR}}</div>
+  <div class="d">{{MAIN_NOTE}}</div>
+  <div class="path"><div class="dot on"></div><div class="ln"></div>
+    <div class="dot on"></div><div class="ln"></div><div class="dot on"></div>
+    <div class="ln"></div><div class="dot on"></div><div class="ln"></div>
+    <div class="dot"></div></div>
+</div>
+
+<div class="sec"><div class="bar"></div><div class="t">冠 位</div>
+  <div class="line"></div><div class="n">冠位编队</div></div>
+<div class="grand">{{GRAND}}</div>
+
+{{STALE}}
+<div class="foot">
+  <div class="l">数据截至 {{AS_OF}} 的登录快照　·　fgo刷新 可更新<br>
+    数据来源　游戏登录快照 / fgo-wiki　｜　FGO 国服</div>
+  <div class="r">TYPE-MOON / FGO PROJECT<br>FGOUID 旅程记录</div>
+</div>
+</div></div></body></html>

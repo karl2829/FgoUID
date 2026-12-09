@@ -2122,6 +2122,13 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
     nums = {str(int(r["gachaId"])): int(r.get("num") or 0)
             for r in (rep.get("userGacha") or [])}
     meta = _extra_meta(rep, len(merged))
+    # 旅程记录：持有/百级要把灵基保管室并进来，主线要 userQuest；统一在同步时算好。
+    try:
+        from .core import journey as journey_mod
+
+        model["journey"] = journey_mod.build(rep, model, meta)
+    except Exception as e:
+        logger.warning(f"[FGOUID] 旅程数据计算失败：{e}")
     # 留一份 userGacha 原始行（字段少、体积小）：卡池 id 没映射时，
     # 只能靠这里的字段（开池时间/类型）判断它是不是福袋
     gacha_raw = []
@@ -2839,6 +2846,34 @@ async def fgo_summon_record_all(bot: Bot, ev: Event):
     await _send_summon_card(bot, ev, mode="all")
 
 
+@sv.on_fullmatch(("旅程记录", "旅程"), block=True)
+async def fgo_journey(bot: Bot, ev: Event):
+    """个人旅程：起点 / 从者 / 主线 / 冠位，数据来自上次登录快照。"""
+    if _rate_limited(bot, ev):
+        return
+    from .core import profile_store, userprofile
+    from .core.journey import text as journey_text
+
+    uid = profile_store.uid_of(ev.user_id)
+    if not uid:
+        return await bot.send(
+            "还没有你的账号数据。\n"
+            "使用 fgo登录 扫码授权后即可生成旅程记录。")
+    model = userprofile.load(uid)
+    if not model:
+        return await bot.send("账号数据读取失败，请重新 fgo登录。")
+    if image_on(ev):
+        try:
+            from .core.journey_card import get_journey_png
+
+            png = await asyncio.wait_for(get_journey_png(model, quality_of(ev)), timeout=60)
+            if png:
+                return await bot.send(MessageSegment.image(png))
+        except Exception as e:
+            logger.warning(f"[FGOUID] 旅程记录渲染失败，降级文字：{e}")
+    await bot.send(journey_text(model))
+
+
 @sv.on_command(("年终总结", "年度总结"), block=True)
 async def fgo_year_summary(bot: Bot, ev: Event):
     """年度抽卡回顾：只在新年窗口开放；可带年份查往年。"""
@@ -3175,6 +3210,7 @@ _SPACE_CMD = {
     "抽卡时间轴": "fgo_timeline", "时间轴": "fgo_timeline", "抽卡曲线": "fgo_timeline",
     "全部抽卡记录": "fgo_summon_record_all", "全部召唤记录": "fgo_summon_record_all",
     "年终总结": "fgo_year_summary", "年度总结": "fgo_year_summary",
+    "旅程记录": "fgo_journey", "旅程": "fgo_journey",
     "日历": "fgo_calendar", "活动日历": "fgo_calendar",
     "公告测试": "fgo_notice_test", "推送测试": "fgo_notice_test",
     "我的羁绊": "fgo_bond_level_list", "羁绊一览": "fgo_bond_level_list",

@@ -1,0 +1,123 @@
+# -*- coding: utf-8 -*-
+"""旅程记录：并集、百级、十绊、主线与旧快照降级。"""
+from core.journey import build, text
+from core.journey_card import journey_html
+
+
+def _rep(**kw):
+    base = {
+        "userGame": [{"userId": 1, "name": "测试", "lv": 160,
+                      "pushUserSvtId": 100100, "friendCode": "100100996323"}],
+        "userSvt": [], "userSvtStorage": [], "userSvtCollection": [],
+        "userQuest": [], "userSvtGrand": [],
+    }
+    base.update(kw)
+    return base
+
+
+def _model(**kw):
+    base = {
+        "name": "测试", "lv": "160", "start": "2016-10-15",
+        "login_days": 3600, "seq_days": 1200, "friend_code": "100100996323",
+        "five_owned": 3,
+        "push": {"svt_id": 100100, "name": "阿尔托莉雅·潘德拉贡", "lv": 120,
+                 "face": "face_100100.png",
+                 "face_url": "https://static.atlasacademy.io/JP/Faces/f_1001000.png"},
+        "grand": [{"cls": "saber", "name": "阿尔托莉雅·潘德拉贡", "lv": 120, "np": 5,
+                   "face": "face_100100.png", "icon": "cls_saber.png", "ces": []}],
+    }
+    base.update(kw)
+    return base
+
+
+def _meta(**kw):
+    base = {"bonds": {"100100": 14, "102900": 10, "202000": 9, "301900": 10,
+                      "800100": 5, "9300010": 10}}
+    base.update(kw)
+    return base
+
+
+def test_journey_uses_box_plus_storage_and_skips_enemies():
+    rep = _rep(
+        userSvt=[
+            {"svtId": 100100, "lv": 120, "treasureDeviceLv1": 5},
+            {"svtId": 100100, "lv": 90, "treasureDeviceLv1": 1},   # 多副本：不能取 90
+            {"svtId": 102900, "lv": 100, "treasureDeviceLv1": 1},
+            {"svtId": 202000, "lv": 90, "treasureDeviceLv1": 2},
+            {"svtId": 301900, "lv": 100, "treasureDeviceLv1": 1},
+            {"svtId": 800100, "lv": 90, "treasureDeviceLv1": 1},
+            {"svtId": 9300010, "lv": 100, "treasureDeviceLv1": 1},  # 敌方，不在 DB
+        ],
+        userSvtStorage=[
+            {"svtId": 900900, "lv": 100, "treasureDeviceLv1": 1},
+            {"svtId": 103000, "lv": 50, "treasureDeviceLv1": 1},
+            {"svtId": 9400001, "lv": 1},                            # 礼装，不是从者
+        ],
+    )
+    j = build(rep, _model(), _meta())
+    assert j["owned"] == 7          # 5 box + 2 保管室，敌方/礼装不算
+    assert j["five_owned"] == 4     # 100100 / 102900 / 202000 / 900900
+    assert j["lv100"] == 4          # 100100(120) / 102900 / 301900 / 900900
+    assert j["bond10"] == 3         # 100100 / 102900 / 301900；敌人 9300010 不算
+    assert j["diag"]["box_real"] == 5
+    assert j["diag"]["storage_real"] == 2
+    assert j["diag"]["union_real"] == 7
+    assert j["diag"]["lv100_box"] == 3
+    assert j["diag"]["five_box"] == 3
+
+
+def test_push_uses_max_np_and_bond():
+    rep = _rep(userSvt=[
+        {"svtId": 100100, "lv": 120, "treasureDeviceLv1": 5},
+        {"svtId": 100100, "lv": 1, "treasureDeviceLv1": 1},
+    ])
+    j = build(rep, _model(), _meta())
+    assert j["push"]["np"] == 5
+    assert j["push"]["bond"] == 14
+    assert j["push"]["lv"] == 120
+
+
+def test_main_story_picks_latest_real_chapter_and_skips_events():
+    rep = _rep(userQuest=[
+        {"questId": 4000500, "clearNum": 1},
+        {"questId": 4000577, "clearNum": 1},
+        {"questId": 94000501, "clearNum": 1},   # 活动 main，id >= 1000 万
+        {"questId": 4000600, "clearNum": 0},    # 没通关
+    ])
+    j = build(rep, _model(), _meta())
+    assert j["main"]["quest_id"] == 4000577
+    assert "奏章Ⅳ" in j["main"]["war"]
+
+
+def test_main_story_empty_when_only_event_main():
+    rep = _rep(userQuest=[{"questId": 94000501, "clearNum": 1}])
+    j = build(rep, _model(), _meta())
+    assert j["main"] == {}
+
+
+def test_journey_card_old_snapshot_has_refresh_hint_and_no_empty_src():
+    m = _model()
+    html = journey_html(m)
+    assert "旅程数据是旧版快照" in html
+    assert "fgo刷新" in html
+    assert 'src=""' not in html
+    assert "未设置冠位编队" not in html   # 有 grand
+
+
+def test_journey_card_no_push_no_grand_placeholders():
+    m = _model(push={}, grand=[])
+    html = journey_html(m)
+    assert "未设置中意从者" in html
+    assert "未设置冠位编队" in html
+    assert 'src=""' not in html
+
+
+def test_text_fallback_works():
+    rep = _rep(userSvt=[{"svtId": 100100, "lv": 120, "treasureDeviceLv1": 5}],
+               userQuest=[{"questId": 4000577, "clearNum": 1}])
+    m = _model()
+    m["journey"] = build(rep, m, _meta())
+    out = text(m)
+    assert "旅程记录" in out
+    assert "奏章Ⅳ" in out
+    assert "Lv.120" in out
