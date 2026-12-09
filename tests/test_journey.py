@@ -148,6 +148,15 @@ def test_footer_sources_match_used_data():
     assert "数据来源　游戏登录快照　｜" in html2
 
 
+def test_main_note_uses_chinese_quest_name():
+    rep = _rep(userQuest=[{"questId": 4000577, "clearNum": 1}])
+    m = _model()
+    m["journey"] = build(rep, m, _meta())
+    html = journey_html(m)
+    assert "当前任务「欢迎来到地狱，玛修·基列莱特」" in html
+    assert "#4000577" not in html
+
+
 def test_text_fallback_works():
     rep = _rep(userSvt=[{"svtId": 100100, "lv": 120, "treasureDeviceLv1": 5}],
                userQuest=[{"questId": 4000577, "clearNum": 1}])

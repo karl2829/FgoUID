@@ -95,7 +95,9 @@ def journey_html(model: dict, fallback: dict | None = None) -> str:
         parts = war.split()
         main_title = " ".join(parts[:2]) if len(parts) >= 3 else war
         main_sub = " ".join(parts[2:]) if len(parts) >= 3 else ""
-        main_note = f'主线任务 #{main.get("quest_id")}'
+        qname = str(main.get("name") or "").strip()
+        main_note = (f'当前任务「{qname}」' if qname
+                     else f'主线任务 #{main.get("quest_id")}')
     else:
         main_note = ("发 fgo刷新 后更新（旧快照没有主线进度）" if not j
                      else "还没有通关主线任务")
