@@ -93,11 +93,15 @@ def journey_html(model: dict, fallback: dict | None = None) -> str:
         sources.append("fgo-wiki")
     if (push.get("face_url") or any(g.get("face_url") or g.get("icon_url") for g in grand)):
         sources.append("Atlas Academy API")
+    main_title = "未知"
+    main_sub = ""
     if main.get("war"):
-        main_war = _esc(main["war"])
+        war = str(main["war"])
+        parts = war.split()
+        main_title = " ".join(parts[:2]) if len(parts) >= 3 else war
+        main_sub = " ".join(parts[2:]) if len(parts) >= 3 else ""
         main_note = f'主线任务 #{main.get("quest_id")}'
     else:
-        main_war = "未知"
         main_note = ("发 fgo刷新 后更新（旧快照没有主线进度）" if not j
                      else "还没有通关主线任务")
 
@@ -117,7 +121,8 @@ def journey_html(model: dict, fallback: dict | None = None) -> str:
         "OWNED": _num(j.get("owned")),
         "BOND10": _num(j.get("bond10", fallback.get("bond10"))),
         "PUSH": _push_block(j.get("push") or model.get("push") or {}),
-        "MAIN_WAR": main_war,
+        "MAIN_TITLE": _esc(main_title),
+        "MAIN_SUB": _esc(main_sub),
         "MAIN_NOTE": _esc(main_note),
         "GRAND": _grand_block(grand),
         "SOURCES": _esc(" · ".join(sources)),
