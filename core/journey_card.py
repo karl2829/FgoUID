@@ -154,6 +154,9 @@ async def get_journey_png(model: dict, quality: str = "std",
             mapping[g["face"]] = g["face_url"]
         if g.get("icon") and g.get("icon_url"):
             mapping[g["icon"]] = g["icon_url"]
+        for c in (g.get("ces") or []):
+            if isinstance(c, dict) and c.get("face"):
+                mapping[c["face"]] = c.get("face_url") or ""
     from ..card import fetch
 
     images = await asyncio.to_thread(fetch.remote_images, mapping, 4) if mapping else None
