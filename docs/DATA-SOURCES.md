@@ -37,7 +37,7 @@ fgo<功能>
 |---|---|---|
 | 名称/职阶/星级/COST/属性/阵营/性别/特性/ATK/HP | wiki 从者 MD（Atlas CN/JP）| `servant_entities` |
 | 技能/宝具/充能/升级数值/灵基形态/多套 | wiki 从者 MD（card-render 解析，Atlas CN）| `servant_card_entities`（zlib JSON）|
-| 立绘 / 宝具卡面 / 技能图标 | Atlas CDN：`CharaGraph/{id}/…`、`Servants/Commands/{id}/…`、`SkillIcons/…` | `data/FGOUID/art/`（LRU 300MB）|
+| 立绘 / 宝具卡面 / 技能图标 | Atlas CDN（**JP 原版优先，CN 兜底**）：`CharaGraph/{id}/…`、`Servants/Commands/{id}/…`、`SkillIcons/…` | `data/FGOUID/art_v2/`（LRU 800MB）|
 | 指令卡/星级/职阶小图标 | 本地 `card/assets/`（随包）| 无 |
 | 别名命中 | `aliases`（wiki alias_map + 内置例外）| DB |
 
@@ -45,8 +45,8 @@ fgo<功能>
 | 数据 | 来源 | 落点 |
 |---|---|---|
 | 名称/星级/COST/类型/一行效果 | wiki 礼装 MD | `craft_essences` |
-| 立绘/图标/等级/效果明细/解说/获取途径 | wiki raw（Atlas nice_equip）+ Mooncell 获取途径快照 `raw/acquisition/ces.json` | `ce_details` |
-| 方脸头像 | Atlas CDN `Faces/f_{id}0.png` | `art/` 缓存 |
+| 立绘/图标/等级/效果明细/解说/获取途径 | wiki raw（Atlas nice_equip，**卡面存 JP 原版路径**）+ Mooncell 获取途径快照 `raw/acquisition/ces.json` | `ce_details` |
+| 方脸头像 | Atlas CDN `Faces/f_{id}0.png`（JP 优先，CN 兜底）| `art_v2/` 缓存 |
 
 ### 3.3 御主礼装 `fgo御主衣服`
 | 数据 | 来源 | 落点 |
@@ -124,7 +124,7 @@ fgo<功能>
 | 数据 | 来源 |
 |---|---|
 | 帮助文案 | `core/help_card.py` 写死 + 本地素材 |
-| 诊断 | `data/fgo.db` 版本、`data/FGOUID/art` 缓存、渲染可用性、当前绑定（不联网）|
+| 诊断 | `data/fgo.db` 版本、`data/FGOUID/art_v2` 缓存、渲染可用性、当前绑定（不联网）|
 
 ## 四、图片素材清单
 
@@ -146,7 +146,7 @@ fgo<功能>
 | 星星/徽标/指令卡 | 本地 `card/assets/` | 多张卡 | 随包 |
 | 公告图 | 官网返回图片 | 公告卡 | 直接 URL |
 
-**缓存**：大图在 `data/FGOUID/art/`（LRU，默认 300MB，`FGOUID_ART_CACHE_MB` 可调）；
+**缓存**：大图在 `data/FGOUID/art_v2/`（LRU，默认 800MB，`FGOUID_ART_CACHE_MB` 可调）；JP 优先、CN 兜底。
 卡片图在 `data/FGOUID/cards/*.img`（HTML 哈希）。
 
 ## 五、数据库表来源清单（`data/fgo.db`，20 张）
