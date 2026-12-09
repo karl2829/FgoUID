@@ -39,8 +39,9 @@ def _name(v, n: int = 7) -> str:
 
 
 def _push_block(p: dict) -> str:
+    head = '<div class="ph"><span class="t">推 荐 从 者</span><span class="e">FAVORITE</span></div>'
     if not p:
-        return ('<div class="push"><div class="k">推 荐 从 者</div>'
+        return (f'<div class="push-big">{head}'
                 '<div class="empty">未设置中意从者<br>在游戏内设置后，这里会显示 TA</div></div>')
     face = _esc(p.get("face") or "")
     pic = (f'<div class="pic"><img src="../assets/{face}"></div>'
@@ -50,12 +51,12 @@ def _push_block(p: dict) -> str:
     chips = f'<div class="chip">Lv.{_esc(p.get("lv") or "?")}</div>'
     chips += f'<div class="chip">羁绊 {_esc(bond if bond is not None else "—")}</div>'
     chips += f'<div class="chip">宝具 {_esc(np if np else "—")}</div>'
-    return (f'<div class="push"><div class="k">推 荐 从 者</div>'
+    return (f'<div class="push-big">{head}'
             f'<div class="body">{pic}<div class="info">'
             f'<div class="nm">{_esc(p.get("name") or "未知")}</div>'
             f'<div class="meta">游戏内「中意从者」</div>'
-            f'</div></div>'
-            f'<div class="chips">{chips}</div></div>')
+            f'<div class="chips">{chips}</div>'
+            f'</div></div></div>')
 
 
 def _grand_block(grand: list[dict]) -> str:
@@ -152,8 +153,9 @@ async def get_journey_png(model: dict, quality: str = "std",
     for g in (model.get("grand") or []):
         if g.get("face") and g.get("face_url"):
             mapping[g["face"]] = g["face_url"]
-        if g.get("icon") and g.get("icon_url"):
-            mapping[g["icon"]] = g["icon_url"]
+        gname, gurl = grand_view.icon_for(g)
+        if gname and gurl:
+            mapping[gname] = gurl
         for c in (g.get("ces") or []):
             if isinstance(c, dict) and c.get("face"):
                 mapping[c["face"]] = c.get("face_url") or ""
