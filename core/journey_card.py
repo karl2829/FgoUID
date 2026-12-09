@@ -75,10 +75,10 @@ def _grand_block(grand: list[dict]) -> str:
         cards.append(
             f'<div class="gcard">{pic}<div class="row">{ico}'
             f'<div class="cls">{_esc(cls)}</div></div>'
-            f'<div class="nm">{_esc(_name(g.get("name"), 6))}</div>'
+            f'<div class="nm">{_esc(_name(g.get("name"), 8))}</div>'
             f'<div class="meta">Lv.{_esc(g.get("lv") or "?")} · 宝具 {_esc(g.get("np") or "?")}'
             + (f'<br>礼装 {ce_n}' if ce_n else '') + '</div></div>')
-    rows = ["".join(cards[i:i + 9]) for i in range(0, len(cards), 9)]
+    rows = ["".join(cards[i:i + 5]) for i in range(0, len(cards), 5)]
     return "".join(f'<div class="grow">{r}</div>' for r in rows)
 
 
@@ -91,10 +91,13 @@ def journey_html(model: dict, fallback: dict | None = None) -> str:
     try:
         ts = int(model.get("_saved_at") or 0)
         if ts:
-            as_of = datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M")
+            dt = datetime.fromtimestamp(ts)
+            as_of = (dt.strftime("%H:%M") if dt.date() == datetime.now().date()
+                     else dt.strftime("%Y-%m-%d %H:%M"))
     except (TypeError, ValueError):
         pass
 
+    today = datetime.now().strftime("%Y-%m-%d")
     stale = ""
     if not j:
         stale = ('<div class="stale">旅程数据是旧版快照：发 fgo刷新 后可查看'
@@ -131,6 +134,7 @@ def journey_html(model: dict, fallback: dict | None = None) -> str:
         "MAIN_NOTE": _esc(main_note),
         "GRAND": _grand_block(model.get("grand") or []),
         "STALE": stale,
+        "TODAY": _esc(today),
         "AS_OF": _esc(as_of or "上次同步"),
     }.items():
         html = html.replace("{{%s}}" % key, val)
