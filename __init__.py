@@ -1672,7 +1672,7 @@ async def fgo_any(bot: Bot, ev: Event):
 async def fgo_alias(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
-    from .core.db import alias_targets, alias_total
+    from .core.db import alias_targets, alias_total, entity_name_exists
 
     scope = scope_of(ev)
     action, rest = _alias_parse(ev.text or "")
@@ -1747,6 +1747,9 @@ async def fgo_alias(bot: Bot, ev: Event):
             return bool(a and b and a.get("name") and a.get("name") == b.get("name"))
         except Exception:
             return False
+
+    if entity_name_exists(alias):
+        return await bot.send(f"「{alias}」是正式名，不能作为别名；直接发这个名字即可")
 
     builtin = alias_targets(alias)
     if builtin:
