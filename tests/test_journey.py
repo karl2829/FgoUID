@@ -104,6 +104,13 @@ def test_journey_card_old_snapshot_has_refresh_hint_and_no_empty_src():
     assert "未设置冠位编队" not in html   # 有 grand
 
 
+def test_journey_card_old_snapshot_bond10_fallback():
+    m = _model()
+    html = journey_html(m, {"bond10": 84})
+    assert "84" in html
+    assert "旅程数据是旧版快照" in html
+
+
 def test_journey_card_no_push_no_grand_placeholders():
     m = _model(push={}, grand=[])
     html = journey_html(m)

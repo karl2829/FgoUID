@@ -2862,16 +2862,20 @@ async def fgo_journey(bot: Bot, ev: Event):
     model = userprofile.load(uid)
     if not model:
         return await bot.send("账号数据读取失败，请重新 fgo登录。")
+    meta = userprofile.load_meta(uid) or {}
+    fallback = {"bond10": sum(1 for v in (meta.get("bonds") or {}).values()
+                              if str(v).isdigit() and int(v) >= 10)}
     if image_on(ev):
         try:
             from .core.journey_card import get_journey_png
 
-            png = await asyncio.wait_for(get_journey_png(model, quality_of(ev)), timeout=60)
+            png = await asyncio.wait_for(
+                get_journey_png(model, quality_of(ev), fallback=fallback), timeout=60)
             if png:
                 return await bot.send(MessageSegment.image(png))
         except Exception as e:
             logger.warning(f"[FGOUID] 旅程记录渲染失败，降级文字：{e}")
-    await bot.send(journey_text(model))
+    await bot.send(journey_text(model, meta))
 
 
 @sv.on_command(("年终总结", "年度总结"), block=True)
