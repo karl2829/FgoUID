@@ -39,6 +39,14 @@ def test_alias_is_not_formal_name():
     assert not bad, f"正式名仍被当别名：{bad[:10]}"
 
 
+def test_altria_alter_aliases():
+    """黑无毛 = Saber Alter（No.3）；骑无毛 = Rider Alter（No.179）。"""
+    assert alias_targets("黑无毛") == [("servant", "100200")]
+    assert alias_targets("骑无毛") == [("servant", "402700")]
+    assert alias_targets("黑呆") == [("servant", "100200")]
+    assert alias_targets("黑saber") == [("servant", "100200")]
+
+
 def test_pinyin_abbreviations_removed_but_numbers_kept():
     for word in ("aetly", "abby", "kql", "lys", "gl"):   # 拼音简写
         assert alias_targets(word) == [], word
