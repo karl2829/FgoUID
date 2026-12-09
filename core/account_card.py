@@ -2244,10 +2244,15 @@ async def get_profile_png(model: dict, quality: str = "std") -> bytes | None:
     mapping = {}
     if model.get("push"):
         mapping[model["push"]["face"]] = model["push"]["face_url"]
-    for d2 in (model.get("deck") or []) + (model.get("grand") or []):
+    for d2 in (model.get("deck") or []):
         mapping[d2["face"]] = d2["face_url"]
         if d2.get("icon"):
             mapping[d2["icon"]] = d2.get("icon_url") or ""
+    for d2 in (model.get("grand") or []):
+        mapping[d2["face"]] = d2["face_url"]
+        gname, gurl = grand_view.icon_for(d2)
+        if gname and gurl:
+            mapping[gname] = gurl
         for c in (d2.get("ces") or []):
             if isinstance(c, dict) and c.get("face"):
                 mapping[c["face"]] = c.get("face_url") or ""
