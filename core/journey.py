@@ -228,7 +228,10 @@ def text(model: dict, meta: dict | None = None) -> str:
         lines.append(f"推荐从者　{p.get('name') or '未知'}　Lv.{p.get('lv') or '?'}　"
                      f"羁绊 {p.get('bond', 0)}　宝具 {p.get('np') or '—'}")
     main = j.get("main") or {}
-    lines.append("主线　当前通关至 " + (main.get("war") or "未知"))
+    _main = "主线　当前通关至 " + (main.get("war") or "未知")
+    if main.get("name"):
+        _main += f"（{main['name']}）"
+    lines.append(_main)
     lines.append(f"冠位编队　{j.get('grand_n', 0)} 席")
     lines.append("数据截至上次同步；发 fgo刷新 可更新。")
     return "\n".join(lines)
