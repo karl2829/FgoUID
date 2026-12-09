@@ -11,7 +11,7 @@ import hashlib
 import html as _html
 from pathlib import Path
 
-from . import render, store
+from . import card_time, render, store
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "summary_card.html"
@@ -111,8 +111,16 @@ def summary_html(model: dict) -> str:
     bars, axis = _bars(model)
     wall, wall_note = _wall(model)
     html = TEMPLATE.read_text(encoding="utf-8")
+    if model.get("_saved_at"):
+        today, data_at, stale = card_time.labels(model.get("_saved_at"))
+    else:
+        today, _, stale = card_time.labels(0)
+        data_at = "历史存档"
     for key, val in {
         "TITLE": esc(model["title"]),
+        "TODAY": today,
+        "DATA_AT": data_at,
+        "DATA_CLS": "warn" if stale else "",
         "SPAN": esc(model["span"]),
         "TIER": esc(model.get("tier") or ""),
         "TIER_DESC": esc(model.get("tier_desc") or ""),

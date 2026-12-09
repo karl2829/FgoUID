@@ -34,6 +34,7 @@ def save(uid: int | str, model: dict, raw_meta: dict | None = None) -> Path:
         oy = int(old_model.get("year") or 0)
         if ny and oy and oy < ny:
             old_model.pop("_saved_at", None)
+            raw_meta["prev_saved_at"] = int((info(uid) or {}).get("saved_at") or 0)
             raw_meta["prev_model"] = old_model
         elif "prev_model" not in raw_meta:
             prev = (load_meta(uid) or {}).get("prev_model")
