@@ -17,7 +17,20 @@ depends: [login-import, gacha-history, profile, wiki-data]
 - 关键文件：`core/summary.py`（年度模型）、`core/summary_card.py`（年度卡）、
   `core/journey.py`（旅程模型）、`core/journey_card.py`（旅程卡）。
 - **不要做**：把只和抽卡有关的统计放进来（那是[抽卡记录](gacha-history.md)）；
-  把快照原样字段搬进来（那是[档案数据](profile.md)）；把旅程做成实时刷新。
+  把快照原样字段搬进来（那是[个人数据](profile.md)）；把旅程做成实时刷新；
+  把 `fgo羁绊户口` / `fgo待强化` / `fgo阵容` 算进来（公共 wiki / Chaldea）。
+
+## 0.1 数据来源边界（本模块 = 数据汇总）
+
+本模块只有两条功能，和 [个人数据](profile.md)、[抽卡记录](gacha-history.md) 并列为
+**仅有的 3 个读登录快照的模块**。
+
+| 功能 | 读什么 | 不读什么 |
+|---|---|---|
+| `fgo旅程记录` | 登录快照 `model` / `meta` + 档案/抽卡模型 | 实时游戏接口 |
+| `fgo年终总结` | `model` 年度模型 + 抽卡记录 + `meta.prev_model` | 个人数据卡原样字段 |
+
+`fgo抽卡时间轴` 属于抽卡记录；`fgo图鉴` 属于个人数据；`fgo羁绊户口` 属于公共 wiki。
 
 ## 1. 需求背景与目标
 
@@ -34,7 +47,7 @@ depends: [login-import, gacha-history, profile, wiki-data]
 ## 2. 前置知识
 
 - 数据分层：
-  - **档案数据**：快照字段直接映射（档案/图鉴/我的羁绊/硬币/日常）。
+  - **个人数据**：快照字段直接映射（档案/周常/硬币/图鉴/我的羁绊）。
   - **抽卡记录**：只做抽卡相关（当年/全部记录、抽卡时间轴）。
   - **数据汇总**：在以上数据上做跨维度分析（年终总结、旅程记录）。
 - 年度窗口以「新年卡池开池」为界（见 [gacha-history](gacha-history.md)）。
@@ -72,7 +85,7 @@ depends: [login-import, gacha-history, profile, wiki-data]
 |---|---|---|
 | 当前/往年模型 | `userprofile` + `meta.prev_model` | 账号快照 |
 | 抽卡记录模型 | `core/account_card.py` | 当年/全部记录（年终总结用） |
-| 档案数据 | `core/account_card.py`（profile）/ `collection_card.py` | 图鉴/进度 |
+| 个人数据 | `core/account_card.py`（profile）/ `collection_card.py` | 图鉴/进度 |
 | 从者原始行 | `rep.userSvt` | 当前 box；`rep.userSvtStorage` 只做诊断参考，不重复计 |
 | 图鉴/羁绊 | `rep.userSvtCollection` → `meta.bonds` | `friendshipRank` |
 | 主线任务 | `rep.userQuest` + `fgo.db::quest_names` | `clearNum` / `type` / `war` |

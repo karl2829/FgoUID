@@ -13,10 +13,23 @@ depends: [login-import, gacha-event]
 ## 0. 30 秒摘要
 
 - 是什么：把账号快照 + 逐抽记录还原成「当年抽到了谁、来自哪个池、多少抽、出货率」；只做**抽卡相关**的汇总（含时间轴）。
-- 给谁用：`fgo抽卡记录`、`fgo全部抽卡记录`、`fgo抽卡时间轴`。
+- 给谁用：`fgo抽卡记录`、`fgo全部抽卡记录`、`fgo时间轴`（别名 `fgo抽卡时间轴` / `fgo抽卡曲线`）。
 - 关键文件：`core/account_card.py`（当年/全部记录模型）、`core/timeline.py` + `timeline_card.py`（月度）、
   `core/hist_store.py`（历史快照/逐抽存储）、`core/rating.py`（欧非）、`core/poolname.py`（池名短名）。
 - **不要做**：把常驻池单独成框；把福袋双黄拆开；用过期记录猜归属。
+  把 `fgo图鉴` 算进来（个人数据）；把 `fgo年终总结` 算进来（数据汇总）。
+
+## 0.1 数据来源边界（本模块 = 抽卡记录）
+
+本模块与 [个人数据](profile.md)、[数据汇总](summary.md) 是仅有的 3 个读登录快照的模块。
+
+| 功能 | 读什么 | 不读什么 |
+|---|---|---|
+| `fgo抽卡记录` | `model` 当年记录 + `meta.hist` + `gacha_names` | 个人数据卡 |
+| `fgo全部抽卡记录` | 历史 `grid` + 卡池表 | 档案/图鉴 |
+| `fgo时间轴` | 月度抽数/五星 + `meta.hist` | 年终总结逻辑 |
+
+`fgo图鉴` 是个人数据；`fgo年终总结` 是数据汇总；`fgo羁绊户口` 是公共 wiki。
 
 ## 1. 需求背景与目标
 
@@ -139,14 +152,14 @@ depends: [login-import, gacha-event]
 ## 8. 验证
 
 - 测试：`tests/test_year_pools.py`、`tests/test_pool_window.py`、`tests/test_timeline.py`、`tests/test_hist_store.py`
-- 手工：`fgo抽卡记录`、`fgo全部抽卡记录`、`fgo抽卡时间轴`；与 Chaldea 对账（DATA-RULES 第五节）。
+- 手工：`fgo抽卡记录`、`fgo全部抽卡记录`、`fgo时间轴`（别名 `fgo抽卡时间轴`）；与 Chaldea 对账（DATA-RULES 第五节）。
 
 ## 8.1 边界与命令路线
 
 - 本模块**只做抽卡相关**：明细记录 + 抽卡时间轴 + 抽卡口径的汇总。
 - 非抽卡的跨维度汇总（年度综合、账号/图鉴里程碑）归[数据汇总](summary.md)。
 - 命令路线（已定）：
-  - 当前：`fgo抽卡记录`（当年）、`fgo全部抽卡记录`、`fgo抽卡时间轴`。
+  - 当前：`fgo抽卡记录`（当年）、`fgo全部抽卡记录`、`fgo时间轴`（`fgo抽卡时间轴`）。
   - 以后：新增 `fgo最近抽卡记录` 顶替现在的 `fgo抽卡记录`；
     现在的 `fgo抽卡记录` 改为按年份的 `fgo2026抽卡记录`、`fgo2027抽卡记录`。
   - 改命令名时保留旧名做别名/指路，避免用户旧习惯失效。
