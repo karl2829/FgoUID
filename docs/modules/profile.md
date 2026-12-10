@@ -3,8 +3,8 @@ module: profile
 title: 个人数据
 status: stable
 updated: 2026-12-09
-code: [core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/nickname.py]
-tests: [tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_grand_view.py, tests/test_nickname.py]
+code: [core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/nickname.py]
+tests: [tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_grand_view.py, tests/test_nickname.py]
 depends: [login-import, wiki-data]
 ---
 
@@ -12,13 +12,14 @@ depends: [login-import, wiki-data]
 
 ## 0. 30 秒摘要
 
-- 是什么：个人账号的「档案 / 周常 / 硬币 / 图鉴 / 我的羁绊」卡片。
+- 是什么：个人账号的「档案 / 周常 / 硬币 / 图鉴 / 我的羁绊」卡片；V1 新增「我的从者 / 我的百级从者」。
 - 给谁用：
   - `fgo档案`（别名 `fgo我的`、`fgo御主档案`）
   - `fgo周常`（别名 日常 / 状态 / 待办 / 月常）
   - `fgo硬币`
   - `fgo图鉴`
   - `fgo我的羁绊`
+- V1：`fgo我的从者` / `fgo我的百级从者`，见 5.7。
 - 关键文件：`core/account_card.py`（档案）、`core/daily.py` + `daily_card.py`（周常）、
   `core/coins_card.py`（硬币）、`core/collection_card.py`（图鉴）、
   `core/bond_list.py` + `bond_list_card.py`（我的羁绊）。
@@ -28,7 +29,7 @@ depends: [login-import, wiki-data]
 ## 0.1 数据来源边界（本模块 = 个人数据）
 
 本模块与 [抽卡记录](gacha-history.md)、[数据汇总](summary.md) 是全插件**仅有的 3 个读登录快照的模块**。
-本模块 5 条功能全部来自 `users/<uid>.json.gz` 的 `model` / `meta` + `fgo.db` 索引，
+本模块 5 条已上线功能 + 2 条 V1 功能，全部来自 `users/<uid>.json.gz` 的 `model` / `meta` + `fgo.db` 索引，
 不读 Chaldea，也不读 `bond_bonus` 的条件判定。
 
 | 功能 | 读什么 | 不读什么 |
@@ -38,6 +39,7 @@ depends: [login-import, wiki-data]
 | `fgo硬币` | 快照硬币字段 | Chaldea |
 | `fgo图鉴` | `meta.coll_raw` / `usv_raw` + `servant_entities` | `bond_bonus` |
 | `fgo我的羁绊` | `meta.bonds` | `bond_bonus` / `bond_bonus_svt` |
+| `fgo我的从者` / `fgo我的百级从者`（V1）| `meta.usv_raw` 的 `lv` + `servant_entities` | Chaldea / `bond_bonus` / 灵基保管室 |
 
 ## 1. 需求背景与目标
 
@@ -58,6 +60,7 @@ depends: [login-import, wiki-data]
 | 账号模型 | `userprofile.load(uid)` | 从者/图鉴/羁绊/硬币 |
 | 从者主数据 | `servant_entities`（`cn_released=1`）| 星级/职阶/卡池类别 |
 | 图鉴编号 | `servant_cno` | 排序与展示 |
+| 从者等级 | `meta["usv_raw"][sid]["lv"]` | 当前 box 的 `userSvt`；不含灵基保管室 |
 | 设置 | 数据进度 / 画质 | 分母与图片质量 |
 
 ## 4. 输出
@@ -67,6 +70,7 @@ depends: [login-import, wiki-data]
 | 档案卡 | PNG/文字 | 御主信息 + 抽卡统计 + 图鉴进度 + 评级 |
 | 图鉴卡 | PNG/文字 | 5★/4★ 头像网格，已获得/未获得/不可获得；右上角数据时间 |
 | 我的羁绊 | PNG/文字 | 按羁绊等级分行，默认 ≥10；右上角数据时间 |
+| 我的从者 / 我的百级从者（V1 设计稿）| PNG/文字 | 按 120 / 101–119 / 100 分节，默认只展示 100+；右上角数据时间 |
 | 硬币卡 | PNG/文字 | 从者币排行或单个从者 |
 | 周常卡 | PNG/文字 | 圣杯铸造/礼物箱/职阶星图/连续登录 |
 
@@ -111,10 +115,85 @@ depends: [login-import, wiki-data]
 - 所有 PNG 右上角显示「生成日期 + 数据截至 YYYY-MM-DD HH:MM」；超过 24 小时变琥珀色
   （`core/card_time.py`）。
 
-## 5.6 用户数据位置
+### 5.6 用户数据位置
 
 本模块只读 `data/FGOUID/users/<uid>.json.gz`（`model` + `meta`），不写 `fgo.db`；
 详细抽卡记录在同文件 `meta.sync.hist`。公共数据在只读的 `data/fgo.db`。
+
+### 5.7 我的从者 / 我的百级从者
+
+> 已实现：两条指令同输出；只查 100+；最多 100 位；只读当前 box。
+
+**指令**
+
+- `fgo我的从者`
+- `fgo我的百级从者`
+- V1 两条指令输出相同：**只展示 100–120 级**；`我的百级从者` 是显式别名。
+- V1 不接受参数；多余文字回用法提示，不静默忽略。
+- 注册为比 `fgo我的`（档案）更长的精确命令，避免被档案别名抢走。
+
+**数据**
+
+- 只读 `meta["usv_raw"]`：`userSvt` 当前 box 的 `svtId` / `lv` / `limitCount`。
+- **不读** `userSvtStorage`（灵基保管室）；同一 `svtId` 多行时取最高 `lv` 合并。
+- 名称/职阶/星级/图鉴号来自 `servant_entities`（`cn_released=1`）+ `servant_cno`。
+- `lv` 缺失/0 → 跳过；`lv < 100` → 默认不展示；`lv > 120` 按 120 处理。
+- 库里查不到的 `svtId`（新从者未同步）跳过，并在模型里记 `unmatched` 数。
+- `meta["usv_raw"]` 不存在 → 提示「从者数据还没同步，发一次 fgo刷新」。
+
+**分节与排序**
+
+| 节 | 条件 | 节内排序 |
+|---|---|---|
+| `120 级` | `lv == 120` | 职阶顺序 → 稀有度降序 → 图鉴号/名字 |
+| `101–119 级` | `101 <= lv <= 119` | 等级降序 → 职阶顺序 → 稀有度降序 → 图鉴号/名字 |
+| `100 级` | `lv == 100` | 职阶顺序 → 稀有度降序 → 图鉴号/名字 |
+
+- 空节不显示。
+- 职阶顺序沿用 `bond_list.CLS_ORDER`：剑→弓→枪→骑→术→杀→狂→盾→裁定→复仇→月癌→他人格→降临→伪装→兽。
+- 默认最多 100 位；超过时按上述排序取前 100，并记 `capped`，卡上提示「只展示前 100 位」。
+- 计数仍按全量 `100+` 统计，不因截断变小。
+
+**卡片**
+
+- 复用 `templates/bond_list_card.html` 的视觉语言，新建 `templates/servant_levels_card.html`；不改羁绊卡。
+- 页眉：`F G O U I D ／ 我 的 从 者` + 标题 `从者等级`；右侧 `数据截至 YYYY-MM-DD HH:MM`（`card_time.labels`，超 24h 琥珀色）。
+- chips：`持有 N 位`、`百级 N 位`、`120 N 位`、`101–119 N 位`、`100 N 位`、`最高 Lv.120`。
+- 节标题：`120 级` / `101–119 级` / `100 级` + 该节人数；9 个头像一行手工切行（不用 `flex-wrap`）。
+- 每个头像 100×100：左上角职阶图标（按星级配色），右上角 `Lv.120` 等级徽章，底部名字；名字超宽单行省略。
+- 页脚：`数据来源　游戏登录快照 · fgo-wiki　｜　版权所有　TYPE-MOON / FGO PROJECT`。
+- 无 100+ 从者：文字提示「还没有 100 级及以上的从者」；不强行出空卡。
+- 头像 >40 张时 hd 改 `std` WebP（同羁绊卡）。
+
+**文字降级**
+
+```
+我的从者（百级及以上）12 位
+120 级｜A、B
+101–119 级｜C（Lv.119）、D（Lv.105）
+100 级｜E、F
+```
+
+**边界（已确认）**
+
+1. `fgo我的从者` 与 `fgo我的百级从者` 同输出，两条都保留。
+2. V1 不提供 `全部` / 职阶筛选 / 等级筛选；只查百级及以上。
+3. 只读当前 box，不读灵基保管室；同一从者多副本取最高等级。
+4. `lv > 120` 按 120 处理；`lv` 缺失/0 跳过。
+5. 最多 100 位，超出截断并提示；不自动分页。
+6. 查不到的 `svtId` 跳过并计数，不猜名字/职阶。
+7. 同等级按职阶顺序；职阶内按稀有度降序、图鉴号/名字。
+8. 大图 >40 头像自动 `std` WebP；不另做分页。
+
+**验收（实现后必须全过）**
+
+- 模型 fixture：`120 / 119 / 105 / 100 / 99 / 0 / 重复 svtId` → 只出 3 节，重复取最高，99/0 不出现。
+- 排序 fixture：同等级不同职阶按 `CLS_ORDER`；101–119 内先按等级降序。
+- 指令：`fgo我的从者`、`fgo我的百级从者` 都出图；无快照/无 `usv_raw`/无 100+ 分别给对应提示；多余参数给用法。
+- 卡片：3 节标题、等级徽章、数据截至、页脚；9 个一行；无占位符残留。
+- 文字降级：不出图时内容与图片同源。
+- 测试：新增 `tests/test_servant_levels.py`、`tests/test_servant_levels_card.py`；`bash tools/test.sh` 全绿；`python3 tools/check_docs.py` 通过。
+- 手工：清 `cards/*.img` 后跑两条指令，核对 120/101–119/100 分节和同等级职阶顺序。
 
 ## 6. 实现方案
 
@@ -125,9 +204,11 @@ depends: [login-import, wiki-data]
 | 昵称颜色 | `core/nickname.py` | `[g]` / 十六进制 → HTML 颜色 |
 | 图鉴 | `core/collection_card.py::collect/get_png` | 分母/持有/排序 |
 | 我的羁绊 | `core/bond_list.py::build` + `bond_list_card.py` | 分行/分页 |
+| 我的从者 | `core/servant_levels.py::build` + `servant_levels_card.py` | 等级分组/排序/100 上限 |
 | 硬币 | `core/coins_card.py` | 排行/单查 |
 | 周常 | `core/daily.py` + `daily_card.py` | 圣杯/礼物箱/星图/登录 |
 | 指令 | `__init__.py::fgo_profile/fgo_collection/fgo_my_bonds/fgo_coins/fgo_daily` | 入口 |
+| 指令 | `__init__.py::fgo_my_servants` | `我的从者` / `我的百级从者` |
 
 ## 7. 配置与开关
 
@@ -136,12 +217,16 @@ depends: [login-import, wiki-data]
 | 数据进度 | 国服 | 图鉴/档案分母 |
 | 画质 | 高清 | 大图自动 WebP |
 | 羁绊显示下限 | 10 | 我的羁绊默认行 |
+| 从者等级下限 | 100 | 我的从者默认只显示 100+ |
+| 我的从者上限 | 100 | 超出截断并提示 |
 
 ## 8. 验证
 
 - 测试：`tests/test_account_model.py`、`tests/test_bond_list.py`、`tests/test_bond_card_pages.py`、
   `tests/test_grand_view.py`、`tests/test_nickname.py`
+- 新增：`tests/test_servant_levels.py`、`tests/test_servant_levels_card.py`
 - 手工：`fgo档案`、`fgo周常`、`fgo硬币`、`fgo图鉴`、`fgo我的羁绊`；图鉴分母与游戏内对照。
+- 手工：`fgo我的从者`、`fgo我的百级从者`；核对 120 / 101–119 / 100 分节与同等级职阶顺序。
 
 ## 9. 已知限制与坑
 
@@ -152,6 +237,8 @@ depends: [login-import, wiki-data]
 - **2026-12-09 纠偏**：本模块只覆盖 `fgo档案`/`fgo周常`/`fgo硬币`/`fgo图鉴`/`fgo我的羁绊`；
   `fgo羁绊户口`/`fgo待强化` 是公共 wiki，`fgo阵容` 是 Chaldea，不要再混进来。
 - 大图 base64 有截断风险，超过阈值必须转 WebP。
+- 我的从者 V1 只读当前 box 的 `usv_raw`，不含灵基保管室；`lv > 120` 按 120 处理，`lv < 100` 默认不展示。
+- 我的从者最多 100 位，超出截断；V1 不提供全部/筛选/分页。
 
 ## 10. 变更记录
 
@@ -164,3 +251,4 @@ depends: [login-import, wiki-data]
 | 2026-12-09 | 去掉等级上方横线；礼装 36px，三行同宽 116px | 本次 |
 | 2026-12-09 | 头像/昵称/礼装三行同轴左对齐，修正右侧偏移 | 本次 |
 | 2026-12-09 | 图鉴/我的羁绊补右上角数据截至；全模块 24h 琥珀提示 | 本次 |
+| 2026-12-10 | 新增 `fgo我的从者` / `fgo我的百级从者`（100+，最多 100 位，等级卡）| 本次 |

@@ -108,6 +108,7 @@ HELP_TEXT = (
     "— 个人数据 —\n"
     "fgo登录 → fgo确认 ／ fgo刷新 ／ fgo导入 ／ fgo登出\n"
     "fgo档案 ／ fgo抽卡记录 ／ fgo周常 ／ fgo硬币\n"
+    "fgo我的从者 ／ fgo我的百级从者 — 百级从者等级（120 / 101–119 / 100）\n"
     "— 趣味 / 设置 —\n"
     "fgo今日老婆 ／ fgo今日老公\n"
     "fgo图鉴 ／ fgo图鉴 四星 ／ fgo图鉴 五星 弓\n"
@@ -1549,7 +1550,7 @@ KNOWN_SUBCOMMANDS = (
     "确认", "继续", "登录确认", "登出", "解绑", "刷新", "增量", "登陆", "登陆确认",
     "从者", "礼装", "活动", "卡池", "御主衣服", "测试", "帮助", "今日老婆", "老婆",
     "每日一抽", "一抽", "抽卡", "图鉴", "下载资源", "设置", "别名", "羁绊",
-    "我的羁绊", "羁绊户口",
+    "我的羁绊", "羁绊户口", "我的从者", "我的百级从者",
 )
 
 
@@ -3244,6 +3245,47 @@ async def fgo_bond_level_list(bot: Bot, ev: Event):
     await bot.send(bond_list.text(model))
 
 
+@sv.on_command(("我的从者", "我的百级从者"), block=True)
+async def fgo_my_servants(bot: Bot, ev: Event):
+    """我的从者 / 我的百级从者：百级从者等级卡（两条指令同输出）。"""
+    if _rate_limited(bot, ev):
+        return
+    from .core import profile_store, servant_levels, userprofile
+
+    uid = profile_store.uid_of(ev.user_id)
+    if not uid:
+        return await bot.send(
+            "还没有你的账号数据。\n"
+            "使用 fgo登录 扫码授权后即可查看从者等级。")
+    arg = (ev.text or "").strip()
+    if arg:
+        return await bot.send(
+            "用法：fgo我的从者 ／ fgo我的百级从者\n"
+            "两条指令同输出，只展示 100 级及以上的从者。")
+    meta = userprofile.load_meta(uid) or {}
+    if meta.get("usv_raw") is None:
+        return await bot.send(
+            "从者数据还没同步（这是新加的字段）。\n"
+            "发一次 fgo刷新 就有了（增量同步，几秒到几十秒）。")
+    saved_at = int((userprofile.info(uid) or {}).get("saved_at") or 0)
+    model = servant_levels.build(meta, saved_at=saved_at)
+    if not model.get("groups"):
+        return await bot.send("还没有 100 级及以上的从者。")
+    if image_on(ev):
+        try:
+            from .core.servant_levels_card import get_servant_levels_png
+
+            q = quality_of(ev)
+            if q == "hd" and model["shown"] > 40:
+                q = "std"
+            png = await asyncio.wait_for(get_servant_levels_png(model, q), timeout=60)
+            if png:
+                return await bot.send(MessageSegment.image(png))
+        except Exception as e:
+            logger.warning(f"[FGOUID] 从者等级卡渲染失败，降级文字：{e}")
+    await bot.send(servant_levels.text(model))
+
+
 # 「fgo 阵容 1001 6」这种前缀和指令之间多打一个空格的写法，GsCore 的指令匹配不认
 # （它要求 fgo阵容 连着写），会落到通用检索然后静默。这里兜一层：按第一个词分发回
 # 各自的处理函数，空格式写法也能用。
@@ -3284,6 +3326,7 @@ _SPACE_CMD = {
     "公告测试": "fgo_notice_test", "推送测试": "fgo_notice_test",
     "我的羁绊": "fgo_bond_level_list", "羁绊一览": "fgo_bond_level_list",
     "羁绊查询": "fgo_bond_level_list",
+    "我的从者": "fgo_my_servants", "我的百级从者": "fgo_my_servants",
     "拉黑": "fgo_block", "屏蔽": "fgo_block",
     "解黑": "fgo_unblock", "解除屏蔽": "fgo_unblock",
     "黑名单": "fgo_block_list", "拉黑列表": "fgo_block_list",

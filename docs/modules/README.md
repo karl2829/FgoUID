@@ -12,7 +12,7 @@
 
 | 数据模块 | 对应功能 | 数据来源 |
 |---|---|---|
-| **个人数据** [profile.md](profile.md) | `fgo档案`（别名 `fgo我的`/`fgo御主档案`）、`fgo周常`（别名 日常/状态/待办/月常）、`fgo硬币`、`fgo图鉴`、`fgo我的羁绊` | 登录快照（`users/<uid>.json.gz`）|
+| **个人数据** [profile.md](profile.md) | `fgo档案`（别名 `fgo我的`/`fgo御主档案`）、`fgo周常`（别名 日常/状态/待办/月常）、`fgo硬币`、`fgo图鉴`、`fgo我的羁绊`、`fgo我的从者`/`fgo我的百级从者`| 登录快照（`users/<uid>.json.gz`）|
 | **抽卡记录** [gacha-history.md](gacha-history.md) | `fgo抽卡记录`、`fgo全部抽卡记录`、`fgo时间轴`（别名 `fgo抽卡时间轴`/`fgo抽卡曲线`） | 登录快照 + 逐抽历史 |
 | **数据汇总** [summary.md](summary.md) | `fgo旅程记录`（别名 `fgo旅程`）、`fgo年终总结` | 登录快照 + 抽卡记录 + 个人数据 |
 
@@ -36,7 +36,7 @@
 | 业务 | Chaldea 阵容 | [chaldea.md](chaldea.md) | `core/chaldea.py`、`core/teams_ui.py` | `test_chaldea_pure.py` | — | **stable** |
 | 业务 | 登录 / 导入 | [login-import.md](login-import.md) | `core/login.py`、`core/import_json.py`、`core/snapshot.py`、`core/userprofile.py` | `test_snapshot.py`、`test_userprofile_archive.py` | — | **stable** |
 | 业务 | 抽卡记录 | [gacha-history.md](gacha-history.md) | `core/timeline.py`、`core/timeline_card.py`、`core/hist_store.py` | `test_hist_store.py`、`test_timeline.py` | login-import、gacha-event | **stable** |
-| 业务 | 个人数据 | [profile.md](profile.md) | `core/account_card.py`、`core/collection_card.py`、`core/bond_list.py`、`core/coins_card.py`、`core/daily.py`、`core/grand_view.py`、`core/nickname.py` | `test_account_model.py`、`test_bond_list.py`、`test_grand_view.py`、`test_nickname.py` | login-import、wiki-data | **stable** |
+| 业务 | 个人数据 | [profile.md](profile.md) | `core/account_card.py`、`core/collection_card.py`、`core/bond_list.py`、`core/servant_levels.py`、`core/coins_card.py`、`core/daily.py`、`core/grand_view.py`、`core/nickname.py` | `test_account_model.py`、`test_bond_list.py`、`test_servant_levels.py`、`test_servant_levels_card.py`、`test_grand_view.py`、`test_nickname.py` | login-import、wiki-data | **stable** |
 | 业务 | 趣味模块 | [fun.md](fun.md) | `core/fun.py`、`core/waifu_card.py` | `test_fun_waifu.py` | login-import | **stable** |
 | 业务 | 数据汇总 | [summary.md](summary.md) | `core/summary.py`、`core/summary_card.py`、`core/journey.py`、`core/journey_card.py`、`core/grand_view.py`、`core/nickname.py` | `test_summary.py`、`test_journey.py`、`test_grand_view.py`、`test_nickname.py` | login-import、gacha-history、profile、wiki-data | **stable** |
 | 业务 | 设置相关 | [settings.md](settings.md) | `core/settings.py`、`core/settings_card.py`、`core/news.py` | `test_settings.py`、`test_news.py` | — | **stable** |
