@@ -71,7 +71,6 @@ def _brief_html(b: dict, title: str) -> str:
         cls_chip = f'<span class="mchip">{_html.escape(b.get("class_cn") or b.get("class") or "")}</span>'
     stars = f'<span class="stars">★{b["rarity"]}</span>' if b.get("rarity") else ""
     camp = str(b.get("camp") or "")
-    camp_chip = (f'<span class="mchip">阵营 {_html.escape(camp)}</span>' if camp else "")
     set_chip = (f'<span class="mchip set">{_html.escape(str(b["set_label"]))}</span>'
                 if b.get("set_label") else "")
     traits = [str(t) for t in (b.get("traits") or []) if str(t).strip()]
@@ -112,7 +111,7 @@ def _brief_html(b: dict, title: str) -> str:
         '<div class="meta">'
         f'{cls_chip}{stars}'
         f'<span class="mchip">No.{_html.escape(str(b.get("no") or "—"))}</span>'
-        f'{camp_chip}{set_chip}'
+        f'{set_chip}'
         '</div></div></div>'
         f'{right}</div>'
     )
