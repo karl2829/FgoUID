@@ -1,0 +1,101 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<style>
+:root{
+  --bg-top:#17243D; --bg-base:#131E33; --bg-bottom:#0C1524; --slot:#0F1729;
+  --gold-hi:#F5E3AE; --gold:#E3C36B; --gold-mid:#C9A227; --num:#FFE9AE;
+  --text-2:#A9B8CC; --text-3:#8E9CB0;
+  --metal-ring:linear-gradient(128deg,#6E5620 0%,#C9A227 9%,#F8EDCB 19%,#E8C877 31%,
+               #A8862F 47%,#C9A227 63%,#F5E3AE 79%,#8A6E1A 93%,#C9A227 100%);
+  --pad-x:38px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-serif;
+  -webkit-font-smoothing:antialiased;color:#FFFFFF}
+.card{width:1080px;padding:1.5px;border-radius:24px;background:var(--metal-ring);
+  box-shadow:0 0 0 1px rgba(227,195,107,.16), 0 28px 74px rgba(0,0,0,.66)}
+.inner{position:relative;border-radius:22.5px;overflow:hidden;
+  background:linear-gradient(180deg,var(--bg-top) 0%,var(--bg-base) 46%,var(--bg-bottom) 100%);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.08);
+  padding-bottom:16px}
+.top-gloss{position:absolute;left:0;right:0;top:0;height:1.5px;
+  background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55) 20%,rgba(255,255,255,.14) 48%,rgba(255,255,255,0) 74%)}
+
+/* ── 身份头（三条指令完全一致）── */
+.brief{display:flex;align-items:center;gap:18px;padding:26px var(--pad-x) 18px;
+  border-bottom:1px solid rgba(227,195,107,.18)}
+.face{width:92px;height:92px;border-radius:16px;overflow:hidden;flex:0 0 92px;
+  background:var(--slot);box-shadow:inset 0 0 0 1px rgba(255,255,255,.10), 0 6px 18px rgba(0,0,0,.35)}
+.face img{display:block;width:92px;height:92px;object-fit:cover}
+.who{flex:1;min-width:0}
+.eyebrow{font-size:11px;letter-spacing:.22em;color:var(--gold);margin-bottom:6px}
+.name{font-size:30px;color:var(--gold-hi);letter-spacing:.03em;line-height:1.2}
+.jp{font-size:12px;color:var(--text-3);margin-top:4px;letter-spacing:.03em}
+.meta{display:flex;align-items:center;gap:9px;margin-top:9px}
+.chip{font-size:11.5px;color:var(--text-2);letter-spacing:.03em;padding:5px 10px;border-radius:999px;
+  background:linear-gradient(180deg,#1B2A45,#16223A);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.chip.hot{color:var(--gold-hi);box-shadow:inset 0 0 0 1px rgba(227,195,107,.45)}
+.stars{font-size:15px;color:var(--num);letter-spacing:1px}
+.set{flex:0 0 auto;text-align:right}
+.set .tag{font-size:12px;color:var(--gold-hi);letter-spacing:.08em}
+.set .cmd{font-size:10.5px;color:var(--text-3);margin-top:5px}
+
+/* ── 详情标题 ── */
+.sec{display:flex;align-items:center;gap:12px;margin:20px var(--pad-x) 10px}
+.sec .bar{width:5px;height:20px;border-radius:2px;
+  background:linear-gradient(180deg,#F8EDCB,#C9A227 52%,#8A6E1A)}
+.sec .t{font-size:19px;color:var(--gold-hi);letter-spacing:.14em}
+.sec .line{flex:1;height:1px;background:linear-gradient(90deg,rgba(201,162,39,.42),rgba(201,162,39,0))}
+.sec .n{font-size:12px;color:var(--text-3);letter-spacing:.08em}
+
+/* ── 技能 / 追加技能 ── */
+.list{margin:0 var(--pad-x)}
+.item{display:flex;gap:14px;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.item:last-child{border-bottom:0}
+.ico{width:58px;height:58px;flex:0 0 58px;border-radius:12px;overflow:hidden;background:var(--slot);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)}
+.ico img{display:block;width:58px;height:58px;object-fit:contain}
+.ico .none{width:58px;height:58px;display:flex;align-items:center;justify-content:center;
+  color:var(--gold);font-size:13px}
+.body{flex:1;min-width:0}
+.sk-head{display:flex;align-items:baseline;gap:9px}
+.sk-name{font-size:19px;color:var(--gold-hi);letter-spacing:.03em}
+.sk-rank{font-size:12px;color:var(--num);padding:2px 7px;border-radius:6px;background:rgba(201,162,39,.14)}
+.sk-cd{font-size:11.5px;color:var(--text-3)}
+.sk-jp{font-size:10.5px;color:#7C8AA0;margin-top:3px}
+.eff{margin-top:7px}
+.eff-row{margin-top:4px}
+.eff-desc{font-size:13px;color:#D7E1EE;line-height:1.55}
+.eff-hint{font-size:10.5px;color:var(--gold);margin-left:4px}
+.vals{display:flex;gap:4px;margin-top:5px}
+.val{font-size:9.5px;color:var(--text-2);background:#101A2C;border-radius:4px;padding:3px 4px;
+  min-width:42px;text-align:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.fixed{font-size:11px;color:var(--num);margin-top:4px}
+.plain{font-size:13px;color:#D7E1EE;line-height:1.65;margin-top:6px}
+.label{font-size:10px;color:var(--text-3);letter-spacing:.08em;margin-top:6px}
+
+/* ── 宝具 ── */
+.np{margin:0 var(--pad-x);padding:18px;border-radius:16px;
+  background:linear-gradient(180deg,rgba(31,46,72,.72),rgba(14,23,40,.72));
+  box-shadow:inset 0 0 0 1px rgba(227,195,107,.18)}
+.np-name{font-size:24px;color:var(--gold-hi);letter-spacing:.03em}
+.np-sub{font-size:12px;color:var(--text-3);margin-top:4px}
+.np-chips{display:flex;gap:7px;margin-top:10px}
+.np .eff-row{margin-top:9px}
+
+.hintline{margin:16px var(--pad-x) 0;padding:9px 12px;border-radius:8px;
+  font-size:11.5px;color:var(--gold-hi);background:rgba(201,162,39,.10);
+  box-shadow:inset 0 0 0 1px rgba(227,195,107,.30)}
+.empty{margin:0 var(--pad-x);padding:18px;font-size:13px;color:var(--text-3);
+  background:rgba(255,255,255,.03);border-radius:10px}
+.foot{display:flex;justify-content:center;margin-top:18px}
+.foot div{font-size:10px;color:#3C4657}
+</style></head><body>
+<div class="card"><div class="inner">
+<div class="top-gloss"></div>
+{{BRIEF}}
+<div class="sec"><div class="bar"></div><div class="t">{{DETAIL_TITLE}}</div>
+  <div class="line"></div><div class="n">{{DETAIL_COUNT}}</div></div>
+{{DETAIL}}
+{{HINT}}
+<footer class="foot"><div>{{FOOT}}</div></footer>
+</div></div></body></html>
