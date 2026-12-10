@@ -73,6 +73,14 @@ def _brief_html(b: dict, command: str) -> str:
     camp = str(b.get("camp") or "")
     camp_line = (f'<div class="camp-line"><span class="lb">阵营</span>'
                  f'<b>{_html.escape(camp)}</b></div>' if camp else "")
+    sub_bits = []
+    if b.get("artist"):
+        sub_bits.append(f'<span><i>画师</i>{_html.escape(str(b["artist"]))}</span>')
+    if b.get("cv"):
+        sub_bits.append(f'<span><i>声优</i>{_html.escape(str(b["cv"]))}</span>')
+    if b.get("limited"):
+        sub_bits.append(f'<span><i>获取</i>{_html.escape(str(b["limited"]))}</span>')
+    subinfo = f'<div class="subinfo">{"".join(sub_bits)}</div>' if sub_bits else ""
     traits = [str(t) for t in (b.get("traits") or []) if str(t).strip()]
     traits_box = ""
     if traits:
@@ -95,7 +103,7 @@ def _brief_html(b: dict, command: str) -> str:
         '<div class="meta">'
         f'{cls_chip}{stars}'
         f'<span class="mchip">No.{_html.escape(str(b.get("no") or "—"))}</span>'
-        '</div></div>'
+        f'</div>{subinfo}</div>'
         '<div class="hd-r"><div class="hd-r-top"><div class="pill"><i></i>'
         f'{_html.escape(str(pill_text))}</div></div>'
         f'<div class="cmd">{_html.escape(command)}</div>'
