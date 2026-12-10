@@ -59,7 +59,7 @@ def _effects(effects) -> str:
     return "".join(out)
 
 
-def _brief_html(b: dict, title: str) -> str:
+def _brief_html(b: dict) -> str:
     face_name = b.get("face_name") or f"face_CN_{b.get('servant_id') or '0'}.png"
     face = (f'<img src="../assets/{_html.escape(str(face_name))}">' if b.get("face_url")
             else f'<img src="../assets/cls_{_html.escape(b.get("class") or "beast")}.png">')
@@ -99,7 +99,7 @@ def _brief_html(b: dict, title: str) -> str:
         '<header class="hd"><div class="hd-l">'
         '<div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>从 者 资 料</b></div>'
         '<h1>从者资料</h1>'
-        f'<div class="sub">{_html.escape(title)}</div>'
+        '<div class="sub">技能 / 宝具 / 追加技能</div>'
         '</div>'
         f'<div class="pill"><i></i>{_html.escape(str(b.get("acquisition") or "FGO"))}</div>'
         '</header>'
@@ -195,7 +195,7 @@ def build_html(built: dict) -> str:
         "append": f'{len(d.get("items") or [])} 条',
     }[d["kind"]]
     values = {
-        "BRIEF": _brief_html(built["brief"], built.get("title") or ""),
+        "BRIEF": _brief_html(built["brief"]),
         "DETAIL_TITLE": _html.escape(built.get("title") or ""),
         "DETAIL_COUNT": _html.escape(count),
         "DETAIL": detail,
