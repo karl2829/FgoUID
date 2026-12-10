@@ -71,27 +71,26 @@ def _brief_html(b: dict, command: str) -> str:
         cls_chip = f'<span class="mchip">{_html.escape(b.get("class_cn") or b.get("class") or "")}</span>'
     stars = f'<span class="stars">★{b["rarity"]}</span>' if b.get("rarity") else ""
     camp = str(b.get("camp") or "")
-    camp_line = (f'<div class="camp-line"><span class="lb">阵营</span>'
-                 f'<b>{_html.escape(camp)}</b></div>' if camp else "")
-    sub_bits = []
-    if b.get("artist"):
-        sub_bits.append(f'<span><i>画师</i>{_html.escape(str(b["artist"]))}</span>')
-    if b.get("cv"):
-        sub_bits.append(f'<span><i>声优</i>{_html.escape(str(b["cv"]))}</span>')
-    if b.get("limited"):
-        sub_bits.append(f'<span><i>获取</i>{_html.escape(str(b["limited"]))}</span>')
-    subinfo = f'<div class="subinfo">{"".join(sub_bits)}</div>' if sub_bits else ""
+    camp_chip = (f'<span class="mchip">阵营 {_html.escape(camp)}</span>' if camp else "")
+    set_chip = (f'<span class="mchip set">{_html.escape(str(b["set_label"]))}</span>'
+                if b.get("set_label") else "")
     traits = [str(t) for t in (b.get("traits") or []) if str(t).strip()]
-    traits_box = ""
+    traits_html = ""
     if traits:
-        chips = "".join(f'<div class="tchip{" hot" if i < 3 else ""}">'
-                        f'{_html.escape(t)}</div>' for i, t in enumerate(traits))
-        traits_box = (f'<div class="traits-box"><span class="lb">特性</span>'
-                      f'<div class="tgrid">{chips}</div></div>')
-    pill_text = b.get("set_label") or (command[3:] if command.startswith("fgo") else command)
-    info = ""
-    if camp_line or traits_box:
-        info = f'<div class="info-panel">{camp_line}{traits_box}</div>'
+        try:
+            from ..card import build as card_build
+            traits_html = card_build.build_traits({
+                "traits": traits,
+                "gender": b.get("gender") or "",
+                "collection_no": b.get("collection_no") or 0,
+                "class": b.get("class") or "",
+                "_bond_terms": b.get("_bond_terms") or [],
+            }, budget=88.0)
+        except Exception:
+            traits_html = "<i>·</i>".join(_html.escape(t) for t in traits)
+    traits_line = (f'<div class="traits-inline"><span class="lb">特性</span>{traits_html}</div>'
+                   if traits_html else "")
+    pill_text = str(b.get("acquisition") or "FGO")
     return (
         '<div class="hd"><div class="hd-l">'
         '<div class="hr-top">'
@@ -103,11 +102,12 @@ def _brief_html(b: dict, command: str) -> str:
         '<div class="meta">'
         f'{cls_chip}{stars}'
         f'<span class="mchip">No.{_html.escape(str(b.get("no") or "—"))}</span>'
-        f'</div>{subinfo}</div>'
-        '<div class="hd-r"><div class="hd-r-top"><div class="pill"><i></i>'
-        f'{_html.escape(str(pill_text))}</div></div>'
-        f'<div class="cmd">{_html.escape(command)}</div>'
-        f'{info}</div></div>'
+        f'{camp_chip}{set_chip}'
+        '</div>'
+        f'{traits_line}'
+        '</div>'
+        f'<div class="pill"><i></i>{_html.escape(pill_text)}</div>'
+        '</div>'
     )
 
 def _skill_card(sk: dict) -> str:
