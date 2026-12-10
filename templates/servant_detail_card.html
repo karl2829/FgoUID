@@ -11,8 +11,10 @@
   --gold-hi:#F5E3AE; --gold:#E3C36B; --gold-mid:#C9A227;
   --metal-ring:linear-gradient(128deg,#6E5620 0%,#C9A227 9%,#F8EDCB 19%,#E8C877 31%,
                #A8862F 47%,#C9A227 63%,#F5E3AE 79%,#8A6E1A 93%,#C9A227 100%);
+  --rule:linear-gradient(90deg,rgba(201,162,39,0) 0%,var(--g32) 10%,
+         rgba(245,227,174,.42) 50%,var(--g32) 90%,rgba(201,162,39,0) 100%);
   --g10:rgba(201,162,39,.10); --g12:rgba(201,162,39,.12); --g16:rgba(201,162,39,.16);
-  --g24:rgba(201,162,39,.24); --g48:rgba(201,162,39,.48); --g60:rgba(201,162,39,.60);
+  --g24:rgba(201,162,39,.24); --g32:rgba(201,162,39,.32); --g48:rgba(201,162,39,.48); --g60:rgba(201,162,39,.60);
   --sp-1:8px; --sp-2:16px; --sp-3:24px; --sp-4:32px;
   --pad-x:48px;
 }
@@ -69,6 +71,7 @@ body{padding:40px;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-ser
 .traits-inline .g{color:var(--gold-hi)}
 .traits-inline .more{color:#5A677D;margin-left:2px}
 .setline{padding:10px var(--pad-x) 0;font-size:12px;color:var(--gold-hi);letter-spacing:.06em}
+.rule{height:1px;background:var(--rule);margin:var(--sp-3) var(--pad-x) 0}
 
 /* ── 技能 / 追加技能 ── */
 .list{margin:14px var(--pad-x) 0}
@@ -150,9 +153,12 @@ body{padding:40px;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-ser
   border:1px solid rgba(201,162,39,.38);padding:1px 7px;border-radius:5px;margin-left:2px}
 .empty{margin:var(--sp-2) var(--pad-x) 0;padding:18px;font-size:13px;color:var(--text-3);
   background:rgba(255,255,255,.03);border-radius:10px}
-.endmark{display:flex;justify-content:center;padding:18px 0 10px}
-.endmark i{width:8px;height:8px;display:block;transform:rotate(45deg);background:var(--gold);
-  box-shadow:0 0 0 3px #131E33, 0 0 0 4px var(--g60), 0 0 12px rgba(227,195,107,.45)}
+.orn{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:var(--sp-1);
+  margin:var(--sp-3) var(--pad-x) var(--sp-1)}
+.orn i{flex:1;height:1px;background:linear-gradient(90deg,rgba(201,162,39,0),var(--g60))}
+.orn i:last-child{background:linear-gradient(90deg,var(--g60),rgba(201,162,39,0))}
+.orn b{width:7px;height:7px;transform:rotate(45deg);background:var(--gold);
+  box-shadow:0 0 0 3px #131E33, 0 0 0 4px var(--g48), 0 0 12px rgba(227,195,107,.45)}
 .foot{position:relative;z-index:1;display:flex;justify-content:center;
   padding:var(--sp-1) var(--pad-x) var(--sp-3)}
 .foot .l1{font-size:13.5px;color:#6C7A90;letter-spacing:.02em}
@@ -163,7 +169,8 @@ body{padding:40px;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-ser
 <div class="corner bl"></div><div class="corner br"></div>
 <div class="sheen"></div>
 {{BRIEF}}
+<div class="rule"></div>
 {{DETAIL}}
-<div class="endmark"><i></i></div>
+<div class="orn"><i></i><b></b><i></i></div>
 <footer class="foot"><div class="l1">{{FOOT}}</div></footer>
 </div></div></body></html>

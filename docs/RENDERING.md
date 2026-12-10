@@ -75,6 +75,7 @@ depends: []
 |---|---|
 | 外框 | `.card` 金属环 `padding:1.5px` + `border-radius:22px`；`.inner` 20.5px、暗蓝渐变、顶部高光 |
 | 装饰 | 必须有 `.top-gloss`、`.sheen`、四角 `.corner tl/tr/bl/br` |
+| 分隔/结束 | 页眉与正文之间必须有 `.rule` 金线；正文结束必须有 `.orn`（两侧渐隐金线 + 中央 7px 金色菱形）；页脚前不要省 |
 | 页眉 | `.hd` 左右布局，左：eyebrow（15px，`.20em`，`F G O U I D ／ 模块`）+ h1（52px）+ sub（17px）；右：pill 或统计 |
 | 数据时间 | 仅 3 个个人数据模块；右上角两行：日期 12.5–13px + `数据截至 YYYY-MM-DD HH:MM` 11–12px；超过 24 小时加 `warn`，色 `#E8C877`；页脚不放时间 |
 | 页脚 | **居中**：`display:flex; justify-content:center;`，字号 13.5px、色 `#6C7A90`，一行写「数据来源…｜版权所有…」 |

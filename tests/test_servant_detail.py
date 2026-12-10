@@ -142,5 +142,6 @@ def test_card_title_matches_mode():
 def test_set_line_and_end_mark():
     html = sc.build_html(sd.build("100100", "skills"))
     assert '<div class="setline">共 1 套技能</div>' in html
-    assert '<div class="endmark"><i></i></div>' in html
+    assert '<div class="rule"></div>' in html
+    assert '<div class="orn"><i></i><b></b><i></i></div>' in html
     assert html.rstrip().endswith("</html>")
