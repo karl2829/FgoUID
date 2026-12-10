@@ -124,3 +124,12 @@ def test_header_has_card_title_and_no_acquisition():
     assert "圣晶石" not in head
     assert "fgo从者技能" not in head
     assert "画师" not in head and "声优" not in head
+
+
+def test_card_title_matches_mode():
+    assert sd.build("100100", "skills")["card_title"] == "从者技能"
+    assert sd.build("100100", "np")["card_title"] == "从者宝具"
+    assert sd.build("100100", "append")["card_title"] == "从者追加技能"
+    html = sc.build_html(sd.build("100100", "np"))
+    head = html.split('<header', 1)[1].split('</header>', 1)[0]
+    assert "从者宝具" in head and "从者资料" not in head
