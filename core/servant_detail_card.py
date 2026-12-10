@@ -70,29 +70,12 @@ def _brief_html(b: dict, card_title: str) -> str:
     else:
         cls_chip = f'<span class="cls">{_html.escape(b.get("class_cn") or b.get("class") or "")}</span>'
     stars = f'<span class="stars">★{b["rarity"]}</span>' if b.get("rarity") else ""
-    camp = str(b.get("camp") or "")
-    traits = [str(t) for t in (b.get("traits") or []) if str(t).strip()]
-    traits_html = ""
-    if traits:
-        try:
-            from ..card import build as card_build
-            traits_html = card_build.build_traits({
-                "traits": traits,
-                "gender": b.get("gender") or "",
-                "collection_no": b.get("collection_no") or 0,
-                "class": b.get("class") or "",
-                "_bond_terms": b.get("_bond_terms") or [],
-            }, budget=60.0)
-        except Exception:
-            traits_html = "<i>·</i>".join(_html.escape(t) for t in traits)
-    info = ""
-    if camp or traits_html:
-        camp_line = (f'<div class="camp-line"><span class="lb">阵营</span>'
-                     f'<b>{_html.escape(camp)}</b></div>' if camp else "")
-        traits_line = (f'<div class="traits-inline"><span class="lb">特性</span>{traits_html}</div>'
-                       if traits_html else "")
-        info = camp_line + traits_line
-    right = f'<div class="info-right">{info}</div>' if info else ""
+    values = []
+    for v in [str(b.get("camp") or "")] + [str(t) for t in (b.get("traits") or [])]:
+        v = v.strip()
+        if v and v not in values:
+            values.append(v)
+    traits_text = " · ".join(values)
     return (
         '<div class="top">'
         f'<div class="topline">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>{_html.escape(card_title)}</b></div>'
@@ -101,9 +84,9 @@ def _brief_html(b: dict, card_title: str) -> str:
         '<div class="info"><div class="info-left">'
         f'<div class="who"><div class="face">{face}</div>'
         f'<div class="name">{_html.escape(b.get("name") or "")}</div></div>'
-        f'<div class="classline">{cls_chip}{stars}</div>'
-        '</div>'
-        f'{right}</div>'
+        f'<div class="classline">{cls_chip}{stars}'
+        f'<span class="traits-text">{_html.escape(traits_text)}</span></div>'
+        '</div></div>'
     )
 
 def _skill_card(sk: dict) -> str:
