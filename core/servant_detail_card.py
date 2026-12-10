@@ -93,9 +93,11 @@ def _brief_html(b: dict, card_title: str) -> str:
         '</div>'
         '<div class="info"><div class="info-left">'
         f'<div class="who"><div class="face">{face}</div>'
-        f'<div class="name">{_html.escape(b.get("name") or "")}</div></div>'
-        f'<div class="classline">{cls_chip}{stars}'
-        f'<span class="traits-text">{_html.escape(traits_text)}</span></div>'
+        '<div class="who-tx">'
+        f'<div class="classline">{cls_chip}{stars}</div>'
+        f'<div class="name">{_html.escape(b.get("name") or "")}</div>'
+        f'<div class="traits-text">{_html.escape(traits_text)}</div>'
+        '</div></div>'
         '</div></div>'
     )
 
