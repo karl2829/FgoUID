@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 from . import db
 from .card import apply_set, fgo_name_hint, np_variants, skill_phase_blocks, skill_sets
@@ -20,6 +21,8 @@ MODES = {
     "np": "宝具详情",
     "append": "追加技能",
 }
+ASSETS = Path(__file__).resolve().parent.parent / "assets"
+
 MODE_CMD = {
     "skills": "fgo从者技能",
     "np": "fgo从者宝具",
@@ -113,6 +116,10 @@ def _brief(model: dict, sid: str, idx: int, total: int) -> dict:
         "name_jp": str(model.get("name_jp") or ""),
         "class": klass,
         "class_cn": db.CLASS_CN.get(klass, klass),
+        "class_icon": (f"cls_{klass}.png" if (ASSETS / f"cls_{klass}.png").is_file()
+                       else "cls_13.png"),
+        "camp": str(model.get("camp") or ""),
+        "traits": [str(t) for t in (model.get("traits") or []) if str(t).strip()],
         "rarity": int(model.get("rarity") or 0),
         "no": no,
         "set_label": label,
