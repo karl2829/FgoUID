@@ -167,9 +167,9 @@ def test_traits_wrap_max_two_lines_with_ellipsis():
     assert lines[1].endswith("…")
 
 
-def test_append_detail_has_no_level1_duplicate():
+def test_append_detail_keeps_game_text_without_level_label():
     html = sc.build_html(sd.build("100100", "append"))
-    assert "〔数值〕" in html
-    assert "宝具值已达10%" not in html
-    assert "Lv.1 → Lv.10" in html
+    assert "宝具值已达10%" in html
+    assert "〔数值〕" not in html
+    assert "Lv.1 → Lv.10" not in html
     assert "宝具值增加" not in html
