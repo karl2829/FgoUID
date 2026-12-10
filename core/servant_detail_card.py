@@ -59,7 +59,7 @@ def _effects(effects) -> str:
     return "".join(out)
 
 
-def _brief_html(b: dict) -> str:
+def _brief_html(b: dict, card_title: str) -> str:
     face_name = b.get("face_name") or f"face_CN_{b.get('servant_id') or '0'}.png"
     face = (f'<img src="../assets/{_html.escape(str(face_name))}">' if b.get("face_url")
             else f'<img src="../assets/cls_{_html.escape(b.get("class") or "beast")}.png">')
@@ -97,11 +97,9 @@ def _brief_html(b: dict) -> str:
     right = f'<div class="who-r">{info}</div>' if info else ""
     return (
         '<header class="hd"><div class="hd-l">'
-        '<div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>从 者 资 料</b></div>'
-        '<h1>从者资料</h1>'
-        '<div class="sub">技能 / 宝具 / 追加技能</div>'
+        '<div class="eyebrow">F G O U I D</div>'
+        f'<h1>{_html.escape(card_title)}</h1>'
         '</div>'
-        f'<div class="pill"><i></i>{_html.escape(str(b.get("acquisition") or "FGO"))}</div>'
         '</header>'
         '<div class="who"><div class="who-l">'
         f'<div class="face">{face}</div>'
@@ -189,15 +187,8 @@ def build_html(built: dict) -> str:
               "np": _np_html}[d["kind"]](d)
     if d.get("missing"):
         detail = f'<div class="empty">{_html.escape(d["missing"])}</div>'
-    count = {
-        "skills": f'{len(d.get("items") or [])} 条',
-        "np": "1 条" if (d.get("np") or {}).get("name") else "",
-        "append": f'{len(d.get("items") or [])} 条',
-    }[d["kind"]]
     values = {
-        "BRIEF": _brief_html(built["brief"]),
-        "DETAIL_TITLE": _html.escape(built.get("title") or ""),
-        "DETAIL_COUNT": _html.escape(count),
+        "BRIEF": _brief_html(built["brief"], built.get("card_title") or built.get("title") or ""),
         "DETAIL": detail,
         "HINT": (f'<div class="hintline">{_html.escape(built["hint"])}</div>'
                  if built.get("hint") else ""),
