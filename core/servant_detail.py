@@ -184,6 +184,8 @@ def build(servant_id: str, mode: str, set_no: int = 1, region: str | None = None
     set_line = f"共 {total} 套技能"
     if total > 1:
         set_line += f"　·　当前第 {idx} 套"
+    if mode == "append":
+        set_line = ""
 
     return {
         "missing": False,
