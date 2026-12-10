@@ -2,7 +2,7 @@
 module: profile
 title: 个人数据
 status: stable
-updated: 2026-12-09
+updated: 2026-12-10
 code: [core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/nickname.py]
 tests: [tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_grand_view.py, tests/test_nickname.py]
 depends: [login-import, wiki-data]
@@ -185,7 +185,7 @@ depends: [login-import, wiki-data]
 7. 同等级按职阶顺序；职阶内按稀有度降序、图鉴号/名字。
 8. 大图 >40 头像自动 `std` WebP；不另做分页。
 
-**验收（实现后必须全过）**
+**验收**
 
 - 模型 fixture：`120 / 119 / 105 / 100 / 99 / 0 / 重复 svtId` → 只出 3 节，重复取最高，99/0 不出现。
 - 排序 fixture：同等级不同职阶按 `CLS_ORDER`；101–119 内先按等级降序。
@@ -251,4 +251,4 @@ depends: [login-import, wiki-data]
 | 2026-12-09 | 去掉等级上方横线；礼装 36px，三行同宽 116px | 本次 |
 | 2026-12-09 | 头像/昵称/礼装三行同轴左对齐，修正右侧偏移 | 本次 |
 | 2026-12-09 | 图鉴/我的羁绊补右上角数据截至；全模块 24h 琥珀提示 | 本次 |
-| 2026-12-10 | 新增 `fgo我的从者` / `fgo我的百级从者`（100+，最多 100 位，等级卡）| 本次 |
+| 2026-12-10 | 新增 `fgo我的从者` / `fgo我的百级从者`（100+，最多 100 位，等级卡；两条同输出）| 本次 |
