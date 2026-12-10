@@ -168,7 +168,7 @@ def _append_card(sk: dict) -> str:
         f'<div class="sk-nm"><div class="nm">{_html.escape(str(sk.get("name") or ""))}</div></div>'
         '</div>'
         f'<div class="eff"><div class="ap-d">{_html.escape(detail)}</div>'
-        f'{_vals(values)}</div></div>'
+        f'{_vals(values) if values else ""}</div></div>'
     )
 
 
