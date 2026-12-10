@@ -24,12 +24,6 @@ MODES = {
 }
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 
-SUBTITLES = {
-    "skills": "持有技能详情",
-    "np": "宝具详情",
-    "append": "追加技能详情",
-}
-
 CARD_TITLES = {
     "skills": "从者技能",
     "np": "从者宝具",
@@ -185,20 +179,14 @@ def build(servant_id: str, mode: str, set_no: int = 1, region: str | None = None
             msg = f"只找到 {len(items)} 个追加技能，缺的按「未知」处理"
         detail = {"kind": "append", "items": items, "missing": msg}
 
-    if mode == "skills":
-        brief["stat_label"], brief["stat_value"] = "技能", str(len(detail["items"]))
-    elif mode == "np":
-        brief["stat_label"], brief["stat_value"] = "宝具", "1"
-    else:
-        brief["stat_label"], brief["stat_value"] = "追加技能", str(len(detail["items"]))
-    brief["set_ratio"] = f"{idx}/{total}" if total > 1 else ""
+    brief["set_total"] = total
+    brief["set_index"] = idx
 
     return {
         "missing": False,
         "mode": mode,
         "title": MODES[mode],
         "card_title": CARD_TITLES[mode],
-        "subtitle": SUBTITLES[mode],
         "command": MODE_CMD[mode],
         "brief": brief,
         "detail": detail,
