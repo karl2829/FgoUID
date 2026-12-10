@@ -39,17 +39,32 @@ body{padding:40px;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-ser
 .corner.br{right:14px;bottom:14px;border-right:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);border-radius:0 0 4px 0}
 
 /* ── 公共头部（base_card.html 的 .hd 结构）── */
+/* ── 公共页眉：眉题 + 标题 + 副标题 + 右上获取方式（不放头像）── */
 .hd{position:relative;z-index:1;display:flex;align-items:flex-start;justify-content:space-between;
   gap:var(--sp-3);padding:var(--pad-x) var(--pad-x) 0}
-.hd-l{display:flex;flex-direction:column;flex:1;min-width:0}
-.hr-top{display:flex;align-items:center;gap:16px}
-.face{width:88px;height:88px;border-radius:50%;flex:0 0 88px;overflow:hidden;position:relative;
-  background:radial-gradient(70% 70% at 50% 45%,rgba(201,162,39,.18),rgba(201,162,39,.02) 78%);
-  box-shadow:inset 0 0 0 1px var(--g48), inset 0 1px 0 rgba(255,255,255,.10), 0 0 22px var(--g12)}
-.face img{display:block;width:88px;height:88px;object-fit:cover}
+.hd-l{display:flex;flex-direction:column;min-width:0}
 .eyebrow{font-size:15px;color:var(--text-3);letter-spacing:.20em}
 .eyebrow b{color:var(--gold-mid);font-weight:400}
-.name{font-size:42px;line-height:1.30;color:var(--text-1);margin-top:12px;letter-spacing:.01em;
+h1{font-size:52px;line-height:1.18;color:var(--text-1);margin-top:var(--sp-2);letter-spacing:.10em;
+  text-shadow:0 2px 10px rgba(0,0,0,.55)}
+.sub{font-size:17px;color:var(--text-3);margin-top:var(--sp-1);letter-spacing:.03em}
+.pill{display:flex;align-items:center;gap:8px;flex:0 0 auto;margin-top:6px;
+  padding:9px 15px 10px;border-radius:9px;font-size:14px;letter-spacing:.14em;
+  color:var(--gold-hi);background:var(--g10);border:1px solid var(--g48);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10)}
+.pill i{width:7px;height:7px;border-radius:50%;background:var(--gold-hi);
+  box-shadow:0 0 8px rgba(245,227,174,.8)}
+
+/* ── 从者信息：左头像/名字，右阵营+特性 ── */
+.who{position:relative;z-index:1;display:flex;align-items:stretch;gap:var(--sp-4);
+  padding:var(--sp-3) var(--pad-x) 0}
+.who-l{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:18px}
+.face{width:96px;height:96px;border-radius:50%;flex:0 0 96px;overflow:hidden;position:relative;
+  background:radial-gradient(70% 70% at 50% 45%,rgba(201,162,39,.18),rgba(201,162,39,.02) 78%);
+  box-shadow:inset 0 0 0 1px var(--g48), inset 0 1px 0 rgba(255,255,255,.10), 0 0 22px var(--g12)}
+.face img{display:block;width:96px;height:96px;object-fit:cover}
+.who-tx{flex:1 1 auto;min-width:0}
+.name{font-size:42px;line-height:1.30;color:var(--text-1);letter-spacing:.01em;
   text-shadow:0 2px 10px rgba(0,0,0,.55)}
 .jp{font-size:18px;color:var(--text-2);margin-top:5px;letter-spacing:.06em}
 .meta{display:flex;align-items:center;gap:9px;margin-top:10px}
@@ -59,18 +74,21 @@ body{padding:40px;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-ser
 .cls-ico{width:26px;height:26px;display:block;object-fit:contain}
 .stars{font-size:15px;color:var(--num);letter-spacing:1px}
 .mchip.set{color:var(--gold-hi);box-shadow:inset 0 0 0 1px var(--g48)}
-.pill{display:flex;align-items:center;gap:8px;flex:0 0 auto;margin-top:6px;
-  padding:9px 15px 10px;border-radius:9px;font-size:14px;letter-spacing:.14em;
-  color:var(--gold-hi);background:var(--g10);border:1px solid var(--g48);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.10)}
-.pill i{width:7px;height:7px;border-radius:50%;background:var(--gold-hi);
-  box-shadow:0 0 8px rgba(245,227,174,.8)}
 
-/* ── 特性：复用从者卡 .traits-inline（· 分隔、条件词金色、两行截断）── */
-.traits-inline{margin-top:12px;font-size:12.8px;line-height:1.7;color:var(--text-2)}
-.traits-inline .lb{font-size:11px;color:#6C7A90;letter-spacing:.14em;margin-right:8px}
+.who-r{flex:0 0 430px;display:flex;min-width:0}
+.info-panel{flex:1;padding:14px 16px;border-radius:12px;
+  border:1px solid rgba(255,255,255,.07);
+  background:linear-gradient(180deg,rgba(30,47,77,.72),rgba(24,39,66,.72));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06), 0 2px 10px rgba(0,0,0,.22)}
+.camp-line{display:flex;align-items:baseline;gap:8px;font-size:12.5px;color:var(--text-2)}
+.camp-line .lb{font-size:10.5px;color:#6C7A90;letter-spacing:.14em}
+.camp-line b{color:var(--gold-hi);font-weight:400;font-size:13px}
+
+/* 特性复用从者卡 .traits-inline：· 分隔、条件词金色、两行截断 */
+.traits-inline{margin-top:8px;font-size:12.5px;line-height:1.65;color:var(--text-2)}
+.traits-inline .lb{font-size:10.5px;color:#6C7A90;letter-spacing:.14em;margin-right:7px}
 .traits-inline span{padding:3px 0}
-.traits-inline i{font-style:normal;color:var(--g48);margin:0 8px;font-size:12px}
+.traits-inline i{font-style:normal;color:var(--g48);margin:0 6px;font-size:11.5px}
 .traits-inline .g{color:var(--gold-hi)}
 .traits-inline .more{color:#5A677D;margin-left:2px}
 
