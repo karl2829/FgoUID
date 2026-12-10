@@ -59,7 +59,7 @@ def _effects(effects) -> str:
     return "".join(out)
 
 
-def _brief_html(b: dict, command: str) -> str:
+def _brief_html(b: dict, title: str) -> str:
     face_name = b.get("face_name") or f"face_CN_{b.get('servant_id') or '0'}.png"
     face = (f'<img src="../assets/{_html.escape(str(face_name))}">' if b.get("face_url")
             else f'<img src="../assets/cls_{_html.escape(b.get("class") or "beast")}.png">')
@@ -85,29 +85,36 @@ def _brief_html(b: dict, command: str) -> str:
                 "collection_no": b.get("collection_no") or 0,
                 "class": b.get("class") or "",
                 "_bond_terms": b.get("_bond_terms") or [],
-            }, budget=88.0)
+            }, budget=60.0)
         except Exception:
             traits_html = "<i>·</i>".join(_html.escape(t) for t in traits)
-    traits_line = (f'<div class="traits-inline"><span class="lb">特性</span>{traits_html}</div>'
-                   if traits_html else "")
-    pill_text = str(b.get("acquisition") or "FGO")
+    info = ""
+    if camp or traits_html:
+        camp_line = (f'<div class="camp-line"><span class="lb">阵营</span>'
+                     f'<b>{_html.escape(camp)}</b></div>' if camp else "")
+        traits_line = (f'<div class="traits-inline"><span class="lb">特性</span>{traits_html}</div>'
+                       if traits_html else "")
+        info = f'<div class="info-panel">{camp_line}{traits_line}</div>'
+    right = f'<div class="who-r">{info}</div>' if info else ""
     return (
-        '<div class="hd"><div class="hd-l">'
-        '<div class="hr-top">'
-        f'<div class="face">{face}</div>'
+        '<header class="hd"><div class="hd-l">'
         '<div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>从 者 资 料</b></div>'
+        '<h1>从者资料</h1>'
+        f'<div class="sub">{_html.escape(title)}</div>'
         '</div>'
+        f'<div class="pill"><i></i>{_html.escape(str(b.get("acquisition") or "FGO"))}</div>'
+        '</header>'
+        '<div class="who"><div class="who-l">'
+        f'<div class="face">{face}</div>'
+        '<div class="who-tx">'
         f'<div class="name">{_html.escape(b.get("name") or "")}</div>'
         + (f'<div class="jp">{_html.escape(b["name_jp"])}</div>' if b.get("name_jp") else "") +
         '<div class="meta">'
         f'{cls_chip}{stars}'
         f'<span class="mchip">No.{_html.escape(str(b.get("no") or "—"))}</span>'
         f'{camp_chip}{set_chip}'
-        '</div>'
-        f'{traits_line}'
-        '</div>'
-        f'<div class="pill"><i></i>{_html.escape(pill_text)}</div>'
-        '</div>'
+        '</div></div></div>'
+        f'{right}</div>'
     )
 
 def _skill_card(sk: dict) -> str:
@@ -189,7 +196,7 @@ def build_html(built: dict) -> str:
         "append": f'{len(d.get("items") or [])} 条',
     }[d["kind"]]
     values = {
-        "BRIEF": _brief_html(built["brief"], built.get("command") or ""),
+        "BRIEF": _brief_html(built["brief"], built.get("title") or ""),
         "DETAIL_TITLE": _html.escape(built.get("title") or ""),
         "DETAIL_COUNT": _html.escape(count),
         "DETAIL": detail,
