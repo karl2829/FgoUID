@@ -114,6 +114,7 @@ def _brief(model: dict, sid: str, idx: int, total: int) -> dict:
         "no": no,
         "set_label": label,
         "region": str(model.get("_region") or "CN"),
+        "face_name": f"face_{str(model.get('_region') or 'CN')}_{sid}.png",
         "face_url": f"https://static.atlasacademy.io/{str(model.get('_region') or 'CN')}/"
                     f"Faces/f_{sid}0.png",
     }
