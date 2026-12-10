@@ -90,12 +90,12 @@ def _brief_html(b: dict, command: str) -> str:
 def _skill_card(sk: dict) -> str:
     rank = f'<div class="rk">{_html.escape(str(sk.get("rank") or ""))}</div>' if sk.get("rank") else ""
     cd = f'<div class="cd">CD <b>{_html.escape(str(sk.get("cd") or ""))}</b></div>' if sk.get("cd") else ""
-    sep = '<div class="sep"></div>' if rank and cd else ""
     jp = f'<div class="nm-jp">{_html.escape(str(sk.get("name_jp") or ""))}</div>' if sk.get("name_jp") else ""
     return (
         '<div class="sk"><div class="sk-h">' + _icon(str(sk.get("icon") or "")) +
-        f'<div class="sk-nm"><div class="nm">{_html.escape(str(sk.get("name") or ""))}</div>{jp}</div>'
-        f'{rank}{sep}{cd}</div>'
+        f'<div class="sk-nm"><div class="nm-row"><div class="nm">{_html.escape(str(sk.get("name") or ""))}</div>'
+        f'{rank}</div>{jp}</div>'
+        f'{cd}</div>'
         f'<div class="eff">{_effects(sk.get("effects"))}</div></div>'
     )
 
