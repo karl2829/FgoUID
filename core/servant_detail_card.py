@@ -71,16 +71,19 @@ def _brief_html(b: dict, command: str) -> str:
         cls_chip = f'<span class="mchip">{_html.escape(b.get("class_cn") or b.get("class") or "")}</span>'
     stars = f'<span class="stars">★{b["rarity"]}</span>' if b.get("rarity") else ""
     camp = str(b.get("camp") or "")
-    camp_chip = (f'<span class="mchip camp">阵营 <b>{_html.escape(camp)}</b></span>'
-                 if camp else "")
+    camp_line = (f'<div class="camp-line"><span class="lb">阵营</span>'
+                 f'<b>{_html.escape(camp)}</b></div>' if camp else "")
     traits = [str(t) for t in (b.get("traits") or []) if str(t).strip()]
     traits_box = ""
     if traits:
         chips = "".join(f'<div class="tchip{" hot" if i < 3 else ""}">'
                         f'{_html.escape(t)}</div>' for i, t in enumerate(traits))
-        traits_box = (f'<div class="traits-box"><span class="lb">特 性</span>'
+        traits_box = (f'<div class="traits-box"><span class="lb">特性</span>'
                       f'<div class="tgrid">{chips}</div></div>')
     pill_text = b.get("set_label") or (command[3:] if command.startswith("fgo") else command)
+    info = ""
+    if camp_line or traits_box:
+        info = f'<div class="info-panel">{camp_line}{traits_box}</div>'
     return (
         '<div class="hd"><div class="hd-l">'
         '<div class="hr-top">'
@@ -92,13 +95,11 @@ def _brief_html(b: dict, command: str) -> str:
         '<div class="meta">'
         f'{cls_chip}{stars}'
         f'<span class="mchip">No.{_html.escape(str(b.get("no") or "—"))}</span>'
-        f'{camp_chip}'
-        '</div>'
-        f'{traits_box}'
-        '</div>'
-        f'<div class="hd-r"><div class="pill"><i></i>{_html.escape(str(pill_text))}</div>'
-        f'<div class="cmd">{_html.escape(command)}</div></div>'
-        '</div>'
+        '</div></div>'
+        '<div class="hd-r"><div class="hd-r-top"><div class="pill"><i></i>'
+        f'{_html.escape(str(pill_text))}</div></div>'
+        f'<div class="cmd">{_html.escape(command)}</div>'
+        f'{info}</div></div>'
     )
 
 def _skill_card(sk: dict) -> str:
