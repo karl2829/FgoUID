@@ -197,7 +197,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 |---|---|---|
 | 入口 | `__init__.py::fgo_servant` / `_send_detail_arg`（精确式）+ `fgo_any`（简略式后缀） | 精确式挂 `从者` 命令的 `技能/宝具/追加技能` 前缀，并处理 `技能2` 编号；简略式在 `fgo<名>技能` 末尾拆 `技能/宝具/追加技能`；两条入口都复用套号/区服解析 |
 | 模型 | `core/servant_detail.py::build(servant_id, mode, set_no)` | `load_card_model` → `apply_set` 选套 → 组 `BRIEF` / `DETAIL` / `HINT`；不查库、不联网 |
-| 模板 | `templates/servant_detail_card.html` | 1080 暗金；`{{BRIEF}}` + `{{DETAIL_TITLE}}` + `{{DETAIL}}` + `{{HINT}}`；三指令共用 |
+| 模板 | `templates/servant_detail_card.html` | 1080 暗金；外框/头部/页脚沿用 `templates/base_card.html`；`{{BRIEF}}` + `{{DETAIL_TITLE}}` + `{{DETAIL}}` + `{{HINT}}`；三指令共用 |
 | 渲染 | `core/servant_detail_card.py::get_png` | 按 HTML 哈希缓存到 `cards/detail_*.img`；渲染失败返回 `None`，入口降级文字 |
 | 数据 | wiki `card-render/build_data.py::parse_append_skills` | 从 `<wiki>/raw/servants/{CN,JP}/{id}.json` 的 `appendPassive` 生成 `append_skills`（名称/描述/图标/Lv.1~10 主数值）；CN/JP 各自一份 |
 | 数据 | wiki `scripts/gen_servant_cards.py` | 重新生成 `data/servant_cards.json`，契约新增 `append_skills`；FGOUID 不需要再解析 raw |
@@ -297,3 +297,4 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 | 2026-12-10 | 技能/宝具无数值词条补 ∅ / 固定值占位；取消 Lv.10 数值高亮 | 本次 |
 | 2026-12-10 | 固定值词条取消高亮；技能等级移到技能名称后 | 本次 |
 | 2026-12-10 | 资料卡信息头补阵营/特性，职阶改图标 | 本次 |
+| 2026-12-10 | 资料卡改用 `base_card.html` 公共骨架；特性 4 列排布 | 本次 |
