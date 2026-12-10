@@ -111,13 +111,15 @@ def test_header_uses_class_icon_and_shows_camp_traits():
     html = sc.build_html(b)
     assert "cls_saber.png" in html
     assert '<div class="classline">' in html
-    assert '<span class="traits-text">' in html
+    assert '<div class="traits-text">' in html
     body = html.split("<body>", 1)[1]
     assert "阵营" not in body and "特性" not in body
     assert "剑" not in body.split('<div class="info">')[1].split('<div class="sec-h">')[0]
-    text = html.split('<span class="traits-text">', 1)[1].split("</span>", 1)[0]
+    text = html.split('<div class="traits-text">', 1)[1].split("</div>", 1)[0]
     assert text.split(" · ")[0] == "地"
     assert text.count("地") == 1
+    body = html.split("<body>", 1)[1]
+    assert body.find('class="classline"') < body.find('class="name"') < body.find('class="traits-text"')
 
 
 def test_info_module_has_no_extra_chrome():
