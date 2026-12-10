@@ -81,7 +81,7 @@ def _note(model: dict) -> str:
     if model.get("capped"):
         parts.append(f"只展示前 {model['limit']} 位")
     if model.get("unmatched"):
-        parts.append(f"{model['unmatched']} 位未匹配图鉴，已跳过")
+        parts.append(f"{model['unmatched']} 位未匹配图鉴（NPC/未同步），已跳过")
     return "　·　".join(parts)
 
 
@@ -89,7 +89,7 @@ def card_html(model: dict) -> str:
     esc = _html.escape
     note_top = ""
     if model and not model.get("missing"):
-        note_top = f'百级 {model["total"]} 位'
+        note_top = "100–120 级"
     today, data_at, stale = card_time.labels((model or {}).get("saved_at"))
     html = TEMPLATE.read_text(encoding="utf-8")
     for key, val in {
