@@ -14,7 +14,8 @@ import re
 from pathlib import Path
 
 from . import db
-from .card import apply_set, fgo_name_hint, np_variants, skill_phase_blocks, skill_sets
+from .card import (apply_set, bond_terms, fgo_name_hint, np_variants,
+                   skill_phase_blocks, skill_sets)
 
 MODES = {
     "skills": "持有技能",
@@ -120,9 +121,10 @@ def _brief(model: dict, sid: str, idx: int, total: int) -> dict:
                        else "cls_13.png"),
         "camp": str(model.get("camp") or ""),
         "traits": [str(t) for t in (model.get("traits") or []) if str(t).strip()],
-        "artist": str(model.get("artist") or ""),
-        "cv": str(model.get("cv") or ""),
-        "limited": str(model.get("limited") or ""),
+        "gender": str(model.get("gender") or ""),
+        "collection_no": int(model.get("collection_no") or 0),
+        "acquisition": str(model.get("limited") or "FGO"),
+        "_bond_terms": sorted(bond_terms(str(sid))),
         "rarity": int(model.get("rarity") or 0),
         "no": no,
         "set_label": label,
