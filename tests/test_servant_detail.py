@@ -112,3 +112,13 @@ def test_header_uses_class_icon_and_shows_camp_traits():
     assert "cls_saber.png" in html
     assert "阵营" in html and "特性" in html
     assert "剑" not in html.split('class="meta"')[1].split("</div>")[0]
+
+
+def test_header_right_is_acquisition_not_command():
+    b = sd.build("100100", "skills")
+    assert b["brief"]["acquisition"]
+    html = sc.build_html(b)
+    head = html.split('class="rule"')[0]
+    assert b["brief"]["acquisition"] in head
+    assert "画师" not in head and "声优" not in head
+    assert "fgo从者技能" not in head
