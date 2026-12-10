@@ -59,16 +59,16 @@ def _effects(effects) -> str:
     return "".join(out)
 
 
-def _brief_html(b: dict, card_title: str, subtitle: str) -> str:
+def _brief_html(b: dict, card_title: str) -> str:
     face_name = b.get("face_name") or f"face_CN_{b.get('servant_id') or '0'}.png"
     face = (f'<img src="../assets/{_html.escape(str(face_name))}">' if b.get("face_url")
             else f'<img src="../assets/cls_{_html.escape(b.get("class") or "beast")}.png">')
     cls_icon = str(b.get("class_icon") or "")
     if cls_icon:
-        cls_chip = (f'<span class="mchip cls"><img class="cls-ico" '
+        cls_chip = (f'<span class="cls"><img class="cls-ico" '
                     f'src="../assets/{_html.escape(cls_icon)}"></span>')
     else:
-        cls_chip = f'<span class="mchip">{_html.escape(b.get("class_cn") or b.get("class") or "")}</span>'
+        cls_chip = f'<span class="cls">{_html.escape(b.get("class_cn") or b.get("class") or "")}</span>'
     stars = f'<span class="stars">★{b["rarity"]}</span>' if b.get("rarity") else ""
     camp = str(b.get("camp") or "")
     traits = [str(t) for t in (b.get("traits") or []) if str(t).strip()]
@@ -92,32 +92,25 @@ def _brief_html(b: dict, card_title: str, subtitle: str) -> str:
         traits_line = (f'<div class="traits-inline"><span class="lb">特性</span>{traits_html}</div>'
                        if traits_html else "")
         info = camp_line + traits_line
-    right = f'<div class="who-r">{info}</div>' if info else ""
-    stats = (f'<div class="stat"><div class="s"><i>{_html.escape(str(b.get("stat_label") or ""))}</i>'
-             f'<b>{_html.escape(str(b.get("stat_value") or ""))}</b></div>')
-    if b.get("set_ratio"):
-        stats += f'<div class="s"><i>套数</i><b>{_html.escape(str(b["set_ratio"]))}</b></div>'
-    stats += "</div>"
+    right = f'<div class="info-right">{info}</div>' if info else ""
+    total = int(b.get("set_total") or 1)
+    idx = int(b.get("set_index") or 1)
+    setline = f"共 {total} 套技能"
+    if total > 1:
+        setline += f"　·　当前第 {idx} 套"
     return (
-        '<header class="hd"><div class="hd-l">'
-        '<div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>公 共 W I K I</b></div>'
-        f'<h1>{_html.escape(card_title)}</h1>'
-        f'<div class="sub">{_html.escape(subtitle)}</div>'
+        '<div class="top">'
+        f'<div class="topline">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>{_html.escape(card_title)}</b></div>'
+        f'<div class="no">No.{_html.escape(str(b.get("no") or "—"))}</div>'
         '</div>'
-        f'{stats}'
-        '</header>'
-        '<div class="who"><div class="who-l">'
-        f'<div class="face">{face}</div>'
-        '<div class="who-tx">'
-        f'<div class="name">{_html.escape(b.get("name") or "")}</div>'
-        + (f'<div class="jp">{_html.escape(b["name_jp"])}</div>' if b.get("name_jp") else "") +
-        '<div class="meta">'
-        f'{cls_chip}{stars}'
-        f'<span class="mchip">No.{_html.escape(str(b.get("no") or "—"))}</span>'
-        '</div></div></div>'
+        '<div class="info"><div class="info-left">'
+        f'<div class="who"><div class="face">{face}</div>'
+        f'<div class="name">{_html.escape(b.get("name") or "")}</div></div>'
+        f'<div class="classline">{cls_chip}{stars}</div>'
+        '</div>'
         f'{right}</div>'
+        f'<div class="setline">{_html.escape(setline)}</div>'
     )
-
 
 def _skill_card(sk: dict) -> str:
     rank = f'<div class="rk">{_html.escape(str(sk.get("rank") or ""))}</div>' if sk.get("rank") else ""
@@ -193,10 +186,8 @@ def build_html(built: dict) -> str:
     if d.get("missing"):
         detail = f'<div class="empty">{_html.escape(d["missing"])}</div>'
     values = {
-        "BRIEF": _brief_html(built["brief"], built.get("card_title") or "", built.get("subtitle") or ""),
+        "BRIEF": _brief_html(built["brief"], built.get("card_title") or ""),
         "DETAIL": detail,
-        "HINT": (f'<div class="hintline">{_html.escape(built["hint"])}</div>'
-                 if built.get("hint") else ""),
         "FOOT": FOOT,
     }
     html = TEMPLATE.read_text(encoding="utf-8")
