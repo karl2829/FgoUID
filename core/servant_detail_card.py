@@ -92,7 +92,7 @@ def _brief_html(b: dict, card_title: str) -> str:
         return sum(1.0 if ord(c) > 0x2E80 else 0.55 for c in t)
     name_lines = max(1, math.ceil(_cw(name) * 30 / 840))
     traits_lines = max(1, math.ceil(_cw(traits_text) * 12 / 840))
-    face_h = int(round(22 + 8 + name_lines * 37.5 + 8 + traits_lines * 19.8))
+    face_h = int(round(22 + 8 + name_lines * 30 + 8 + traits_lines * 15))
     return (
         '<div class="top">'
         f'<div class="topline">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>{_html.escape(card_title)}</b></div>'
