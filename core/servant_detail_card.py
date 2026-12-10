@@ -161,14 +161,18 @@ def _skill_card(sk: dict) -> str:
 
 
 def _append_card(sk: dict) -> str:
-    label = (f'<div class="ap-lb">{_html.escape(str(sk.get("values_label") or ""))}</div>'
-             if sk.get("values_label") else "")
+    values = sk.get("values") or []
+    detail = str(sk.get("detail") or "")
+    if values:
+        # wiki 的 detail 自带 Lv.1 数值；数值格已经逐级列出，词条里改成占位符避免重复
+        detail = detail.replace(str(values[0]), "〔数值〕", 1)
+    label = '<div class="ap-lb">Lv.1 → Lv.10</div>' if values else ""
     return (
         '<div class="sk"><div class="sk-h">' + _icon(str(sk.get("icon") or "")) +
         f'<div class="sk-nm"><div class="nm">{_html.escape(str(sk.get("name") or ""))}</div></div>'
         '</div>'
-        f'<div class="eff"><div class="ap-d">{_html.escape(str(sk.get("detail") or ""))}</div>'
-        f'{label}{_vals(sk.get("values"))}</div></div>'
+        f'<div class="eff"><div class="ap-d">{_html.escape(detail)}</div>'
+        f'{label}{_vals(values)}</div></div>'
     )
 
 

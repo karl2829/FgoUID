@@ -165,3 +165,11 @@ def test_traits_wrap_max_two_lines_with_ellipsis():
     lines = sc._wrap_traits(values)
     assert len(lines) == 2
     assert lines[1].endswith("…")
+
+
+def test_append_detail_has_no_level1_duplicate():
+    html = sc.build_html(sd.build("100100", "append"))
+    assert "〔数值〕" in html
+    assert "宝具值已达10%" not in html
+    assert "Lv.1 → Lv.10" in html
+    assert "宝具值增加" not in html
