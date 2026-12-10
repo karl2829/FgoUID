@@ -84,3 +84,20 @@ def test_text_fallback_has_three_skills():
     text = sd.format_text(sd.build("100100", "skills"))
     assert "1." in text and "2." in text and "3." in text
     assert "领袖气质" in text
+
+
+def test_face_cache_name_is_per_servant():
+    a = sd.build("100100", "skills")["brief"]
+    b = sd.build("800100", "skills")["brief"]
+    assert a["face_name"] != b["face_name"]
+    assert a["face_name"].startswith("face_")
+
+
+def test_melusine_first_np_is_damage_not_buff():
+    b = sd.build("304800", "np", 1)
+    np = b["detail"]["np"]
+    assert np["name"] == "尚未知晓的无垢湖光"
+    descs = [e.get("desc") for e in np.get("effects") or []]
+    assert "对敌方单体发动超强大的攻击" in descs
+    dmg = next(e for e in np["effects"] if e.get("desc") == "对敌方单体发动超强大的攻击")
+    assert dmg["values"][0] == "900%"

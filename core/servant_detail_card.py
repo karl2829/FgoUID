@@ -3,6 +3,7 @@
 
 三条指令共用 ``templates/servant_detail_card.html``：
 身份头完全一样，详情由 ``servant_detail.build`` 按 mode 生成。
+样式沿用从者卡的技能/宝具卡片语言（圆角面板、圆形图标、独立数值格）。
 """
 from __future__ import annotations
 
@@ -20,18 +21,24 @@ WIDTH, BLEED, MARGIN = 1080, 30, 8
 FOOT = "数据来源　fgo-wiki · Atlas　｜　版权所有　TYPE-MOON / FGO PROJECT"
 
 
-def _icon(name: str, cls: str = "") -> str:
+def _icon(name: str) -> str:
     if name:
-        return f'<div class="ico"><img src="../assets/{_html.escape(name)}"></div>'
-    tag = _html.escape((cls or "")[:1] or "—")
-    return f'<div class="ico"><div class="none">{tag}</div></div>'
+        return f'<div class="sk-ico"><img src="../assets/{_html.escape(name)}"></div>'
+    return '<div class="sk-ico"><div class="none">—</div></div>'
 
 
 def _vals(values) -> str:
     if not values:
         return ""
-    cells = "".join(f'<div class="val">{_html.escape(str(v))}</div>' for v in values)
-    return f'<div class="vals">{cells}</div>'
+    if len(values) == 1:
+        return f'<div class="vals v1"><div class="vc">{_html.escape(str(values[0]))}</div></div>'
+    cls = "v10" if len(values) > 5 else "v5"
+    cells = []
+    last = len(values) - 1
+    for i, v in enumerate(values):
+        edge = " edge" if i == last else ""
+        cells.append(f'<div class="vc{edge}">{_html.escape(str(v))}</div>')
+    return f'<div class="vals {cls}">' + "".join(cells) + "</div>"
 
 
 def _effects(effects) -> str:
@@ -44,10 +51,10 @@ def _effects(effects) -> str:
         if not desc and not hint:
             continue
         out.append(
-            '<div class="eff-row"><div class="eff-desc">' + desc +
-            (f'<span class="eff-hint">{hint}</span>' if hint else "") +
+            '<div class="eb"><div class="eb-d"><div class="n">' + desc + "</div>" +
+            (f'<div class="h">{hint}</div>' if hint else "") +
             "</div>" + _vals(e.get("values")) +
-            (f'<div class="fixed">{_html.escape(str(e.get("fixed")))}</div>'
+            (f'<div class="fix">固定值 {_html.escape(str(e.get("fixed")))}</div>'
              if e.get("fixed") else "") +
             "</div>"
         )
@@ -55,14 +62,15 @@ def _effects(effects) -> str:
 
 
 def _brief_html(b: dict, command: str) -> str:
-    face = (f'<img src="../assets/face.png">' if b.get("face_url")
+    face_name = b.get("face_name") or f"face_CN_{b.get('servant_id') or '0'}.png"
+    face = (f'<img src="../assets/{_html.escape(str(face_name))}">' if b.get("face_url")
             else f'<img src="../assets/cls_{_html.escape(b.get("class") or "beast")}.png">')
     set_html = ""
     if b.get("set_label"):
-        set_html = (f'<div class="set"><div class="tag">{_html.escape(b["set_label"])}</div>'
+        set_html = (f'<div class="setbox"><div class="tag">{_html.escape(b["set_label"])}</div>'
                     f'<div class="cmd">{_html.escape(command)}</div></div>')
     else:
-        set_html = f'<div class="set"><div class="cmd">{_html.escape(command)}</div></div>'
+        set_html = f'<div class="setbox"><div class="cmd">{_html.escape(command)}</div></div>'
     stars = f'<span class="stars">★{b["rarity"]}</span>' if b.get("rarity") else ""
     return (
         '<div class="brief">'
@@ -72,73 +80,88 @@ def _brief_html(b: dict, command: str) -> str:
         f'<div class="name">{_html.escape(b.get("name") or "")}</div>'
         + (f'<div class="jp">{_html.escape(b["name_jp"])}</div>' if b.get("name_jp") else "") +
         '<div class="meta">'
-        f'<div class="chip">{_html.escape(b.get("class_cn") or b.get("class") or "")}</div>'
+        f'<span class="mchip">{_html.escape(b.get("class_cn") or b.get("class") or "")}</span>'
         f'{stars}'
-        f'<div class="chip">No.{_html.escape(str(b.get("no") or "—"))}</div>'
+        f'<span class="mchip">No.{_html.escape(str(b.get("no") or "—"))}</span>'
         '</div></div>'
         f'{set_html}'
         '</div>'
     )
 
 
-def _skills_html(d: dict) -> str:
-    if d.get("missing"):
-        return f'<div class="empty">{_html.escape(d["missing"])}</div>'
-    out = []
-    for sk in d.get("items") or []:
-        rank = f'<span class="sk-rank">{_html.escape(str(sk.get("rank") or ""))}</span>' if sk.get("rank") else ""
-        cd = f'<span class="sk-cd">CD {_html.escape(str(sk.get("cd") or ""))}</span>' if sk.get("cd") else ""
-        jp = f'<div class="sk-jp">{_html.escape(str(sk.get("name_jp") or ""))}</div>' if sk.get("name_jp") else ""
-        out.append(
-            '<div class="item">' + _icon(str(sk.get("icon") or "")) +
-            '<div class="body"><div class="sk-head">'
-            f'<div class="sk-name">{_html.escape(str(sk.get("name") or ""))}</div>{rank}{cd}'
-            f'</div>{jp}<div class="eff">{_effects(sk.get("effects"))}</div></div></div>'
-        )
-    return '<div class="list">' + "".join(out) + "</div>"
+def _skill_card(sk: dict) -> str:
+    rank = f'<div class="rk">{_html.escape(str(sk.get("rank") or ""))}</div>' if sk.get("rank") else ""
+    cd = f'<div class="cd">CD <b>{_html.escape(str(sk.get("cd") or ""))}</b></div>' if sk.get("cd") else ""
+    sep = '<div class="sep"></div>' if rank and cd else ""
+    jp = f'<div class="nm-jp">{_html.escape(str(sk.get("name_jp") or ""))}</div>' if sk.get("name_jp") else ""
+    return (
+        '<div class="sk"><div class="sk-h">' + _icon(str(sk.get("icon") or "")) +
+        f'<div class="sk-nm"><div class="nm">{_html.escape(str(sk.get("name") or ""))}</div>{jp}</div>'
+        f'{rank}{sep}{cd}</div>'
+        f'<div class="eff">{_effects(sk.get("effects"))}</div></div>'
+    )
+
+
+def _append_card(sk: dict) -> str:
+    label = (f'<div class="ap-lb">{_html.escape(str(sk.get("values_label") or ""))}</div>'
+             if sk.get("values_label") else "")
+    return (
+        '<div class="sk"><div class="sk-h">' + _icon(str(sk.get("icon") or "")) +
+        f'<div class="sk-nm"><div class="nm">{_html.escape(str(sk.get("name") or ""))}</div></div>'
+        '</div>'
+        f'<div class="eff"><div class="ap-d">{_html.escape(str(sk.get("detail") or ""))}</div>'
+        f'{label}{_vals(sk.get("values"))}</div></div>'
+    )
+
+
+def _chip_cls(text: str, idx: int) -> str:
+    t = str(text or "")
+    if idx == 0:
+        for key, cls in (("Buster", "c-buster"), ("Arts", "c-arts"),
+                         ("Quick", "c-quick"), ("Extra", "c-type")):
+            if key.lower() in t.lower():
+                return cls
+        return "c-type"
+    if "全体" in t:
+        return "c-aoe"
+    if "单体" in t:
+        return "c-single"
+    if "辅助" in t:
+        return "c-support"
+    return "c-type"
 
 
 def _np_html(d: dict) -> str:
     if d.get("missing"):
         return f'<div class="empty">{_html.escape(d["missing"])}</div>'
     np = d.get("np") or {}
-    chips = "".join(
-        f'<div class="chip {"hot" if i == 0 else ""}">{_html.escape(str(c[0] if isinstance(c, (list, tuple)) else c))}</div>'
-        for i, c in enumerate(np.get("chips") or [])
-    )
-    note = f'<div class="label">{_html.escape(str(np.get("note")))}</div>' if np.get("note") else ""
+    chips = []
+    for i, c in enumerate(np.get("chips") or []):
+        text = str(c[0] if isinstance(c, (list, tuple)) else c)
+        chips.append(f'<div class="chip {_chip_cls(text, i)}">{_html.escape(text)}</div>')
+    rank = f'<div class="np-rank">{_html.escape(str(np.get("rank") or ""))}</div>' if np.get("rank") else ""
+    note = f'<div class="np-sub">{_html.escape(str(np.get("note")))}</div>' if np.get("note") else ""
     return (
-        '<div class="np">'
-        f'<div class="np-name">{_html.escape(str(np.get("name") or ""))}</div>'
+        '<div class="np"><div class="np-head"><div class="goldbar"></div>'
+        '<div class="np-label">宝具</div><div class="spacer"></div>'
+        f'{rank}</div>'
+        f'<div class="np-name-row"><div class="np-name">{_html.escape(str(np.get("name") or ""))}</div>'
         + (f'<div class="np-sub">{_html.escape(str(np.get("sub") or ""))}</div>' if np.get("sub") else "") +
-        f'<div class="np-chips">{chips}</div>'
-        f'{note}<div class="eff">{_effects(np.get("effects"))}</div>'
-        '</div>'
+        f'{note}</div>'
+        f'<div class="chips">{"".join(chips)}</div>'
+        f'<div class="np-e">{_effects(np.get("effects"))}</div></div>'
     )
-
-
-def _append_html(d: dict) -> str:
-    if d.get("missing"):
-        return f'<div class="empty">{_html.escape(d["missing"])}</div>'
-    out = []
-    for sk in d.get("items") or []:
-        label = f'<div class="label">{_html.escape(str(sk.get("values_label") or ""))}</div>' if sk.get("values_label") else ""
-        out.append(
-            '<div class="item">' + _icon(str(sk.get("icon") or "")) +
-            '<div class="body">'
-            f'<div class="sk-name">{_html.escape(str(sk.get("name") or ""))}</div>'
-            f'<div class="plain">{_html.escape(str(sk.get("detail") or ""))}</div>'
-            f'{label}{_vals(sk.get("values"))}'
-            '</div></div>'
-        )
-    return '<div class="list">' + "".join(out) + "</div>"
 
 
 def build_html(built: dict) -> str:
     if not built or built.get("missing"):
         raise ValueError("资料卡模型为空")
     d = built["detail"]
-    detail = {"skills": _skills_html, "np": _np_html, "append": _append_html}[d["kind"]](d)
+    detail = {"skills": lambda x: '<div class="list">' + "".join(_skill_card(sk) for sk in x.get("items") or []) + "</div>",
+              "append": lambda x: '<div class="list">' + "".join(_append_card(sk) for sk in x.get("items") or []) + "</div>",
+              "np": _np_html}[d["kind"]](d)
+    if d.get("missing"):
+        detail = f'<div class="empty">{_html.escape(d["missing"])}</div>'
     count = {
         "skills": f'{len(d.get("items") or [])} 条',
         "np": "1 条" if (d.get("np") or {}).get("name") else "",
@@ -178,8 +201,9 @@ async def get_png(built: dict, quality: str = "hd") -> bytes | None:
     names: list[str] = []
     mapping: dict[str, str] = {}
     face_url = (built.get("brief") or {}).get("face_url")
-    if face_url:
-        mapping["face.png"] = face_url
+    face_name = (built.get("brief") or {}).get("face_name")
+    if face_url and face_name:
+        mapping[str(face_name)] = face_url
     d = built.get("detail") or {}
     items = d.get("items") or []
     if d.get("kind") == "np":
