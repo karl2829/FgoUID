@@ -70,7 +70,12 @@ body{padding:40px;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-ser
 .traits-inline i{font-style:normal;color:var(--g48);margin:0 5px;font-size:10.5px}
 .traits-inline .g{color:var(--gold-hi)}
 .traits-inline .more{color:#5A677D;margin-left:2px}
-.setline{padding:10px var(--pad-x) 0;font-size:12px;color:var(--gold-hi);letter-spacing:.06em}
+.sec-h{display:flex;align-items:center;gap:12px;margin:18px var(--pad-x) 0}
+.sec-h .bar{width:5px;height:24px;border-radius:2px;
+  background:linear-gradient(180deg,#F8EDCB,#C9A227 52%,#8A6E1A)}
+.sec-h .t{font-size:22px;color:var(--gold-hi);letter-spacing:.22em;white-space:nowrap}
+.sec-h .set{font-size:12px;color:var(--gold-hi);letter-spacing:.04em;white-space:nowrap}
+.sec-h .line{flex:1;height:1px;background:linear-gradient(90deg,var(--g60),rgba(201,162,39,0))}
 .rule{height:1px;margin:var(--sp-3) var(--pad-x) 0;
   background:linear-gradient(90deg,rgba(201,162,39,0) 0%,var(--g60) 12%,
     rgba(245,227,174,.78) 50%,var(--g60) 88%,rgba(201,162,39,0) 100%)}
@@ -172,6 +177,8 @@ body{padding:40px;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-ser
 <div class="sheen"></div>
 {{BRIEF}}
 <div class="rule"></div>
+<div class="sec-h"><div class="bar"></div><div class="t">{{SECTION_TITLE}}</div>
+  <div class="set">{{SET_LINE}}</div><div class="line"></div></div>
 {{DETAIL}}
 <div class="orn"><i></i><b></b><i></i></div>
 <footer class="foot"><div class="l1">{{FOOT}}</div></footer>

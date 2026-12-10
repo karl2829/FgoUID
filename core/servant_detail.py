@@ -181,6 +181,9 @@ def build(servant_id: str, mode: str, set_no: int = 1, region: str | None = None
 
     brief["set_total"] = total
     brief["set_index"] = idx
+    set_line = f"共 {total} 套技能"
+    if total > 1:
+        set_line += f"　·　当前第 {idx} 套"
 
     return {
         "missing": False,
@@ -188,6 +191,7 @@ def build(servant_id: str, mode: str, set_no: int = 1, region: str | None = None
         "title": MODES[mode],
         "card_title": CARD_TITLES[mode],
         "command": MODE_CMD[mode],
+        "set_line": set_line,
         "brief": brief,
         "detail": detail,
         "index": idx,

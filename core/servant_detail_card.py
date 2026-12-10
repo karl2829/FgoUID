@@ -93,11 +93,6 @@ def _brief_html(b: dict, card_title: str) -> str:
                        if traits_html else "")
         info = camp_line + traits_line
     right = f'<div class="info-right">{info}</div>' if info else ""
-    total = int(b.get("set_total") or 1)
-    idx = int(b.get("set_index") or 1)
-    setline = f"共 {total} 套技能"
-    if total > 1:
-        setline += f"　·　当前第 {idx} 套"
     return (
         '<div class="top">'
         f'<div class="topline">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>{_html.escape(card_title)}</b></div>'
@@ -109,7 +104,6 @@ def _brief_html(b: dict, card_title: str) -> str:
         f'<div class="classline">{cls_chip}{stars}</div>'
         '</div>'
         f'{right}</div>'
-        f'<div class="setline">{_html.escape(setline)}</div>'
     )
 
 def _skill_card(sk: dict) -> str:
@@ -187,6 +181,8 @@ def build_html(built: dict) -> str:
         detail = f'<div class="empty">{_html.escape(d["missing"])}</div>'
     values = {
         "BRIEF": _brief_html(built["brief"], built.get("card_title") or ""),
+        "SECTION_TITLE": _html.escape(built.get("title") or ""),
+        "SET_LINE": _html.escape(built.get("set_line") or ""),
         "DETAIL": detail,
         "FOOT": FOOT,
     }
