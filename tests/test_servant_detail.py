@@ -2,6 +2,7 @@
 """从者资料细分卡：条数、套号、双入口、缺失数据与模板占位符。"""
 from __future__ import annotations
 
+import re
 import sys
 import types
 
@@ -115,9 +116,11 @@ def test_header_uses_class_icon_and_shows_camp_traits():
     body = html.split("<body>", 1)[1]
     assert "阵营" not in body and "特性" not in body
     assert "剑" not in body.split('<div class="info">')[1].split('<div class="sec-h">')[0]
-    text = html.split('<div class="traits-text">', 1)[1].split("</div>", 1)[0]
+    block = html.split('<div class="traits-text">', 1)[1].split('<div class="sec-h">', 1)[0]
+    text = re.sub(r"<[^>]+>", "", block)
     assert text.split(" · ")[0] == "地"
     assert text.count("地") == 1
+    assert 1 <= block.count('class="tline"') <= 2
     body = html.split("<body>", 1)[1]
     assert body.find('class="classline"') < body.find('class="name"') < body.find('class="traits-text"')
 
@@ -155,3 +158,10 @@ def test_set_line_and_end_mark():
     assert '<div class="rule"></div>' in html
     assert '<div class="orn"><i></i><b></b><i></i></div>' in html
     assert html.rstrip().endswith("</html>")
+
+
+def test_traits_wrap_max_two_lines_with_ellipsis():
+    values = [f"特性{i}" for i in range(30)]
+    lines = sc._wrap_traits(values)
+    assert len(lines) == 2
+    assert lines[1].endswith("…")

@@ -22,6 +22,11 @@ WIDTH, BLEED, MARGIN = 1080, 30, 8
 FOOT = "数据来源　fgo-wiki · Atlas　｜　版权所有　TYPE-MOON / FGO PROJECT"
 
 
+def _cw(t: str) -> float:
+    """字宽估算：中日文字符 1，其余 0.55。"""
+    return sum(1.0 if ord(c) > 0x2E80 else 0.55 for c in t)
+
+
 def _icon(name: str) -> str:
     if name:
         return f'<div class="sk-ico"><img src="../assets/{_html.escape(name)}"></div>'
@@ -60,10 +65,48 @@ def _effects(effects) -> str:
     return "".join(out)
 
 
+def _wrap_traits(values: list[str], max_units: float = 68.0,
+                 max_lines: int = 2) -> list[str]:
+    """特性值最多两行；超过一行时按总宽度对半分，第二行再超宽用 … 收尾。"""
+    full = " · ".join(values)
+    if not full:
+        return []
+    if len(values) <= 1 or _cw(full) <= max_units:
+        return [full]
+    target = _cw(full) / 2
+    line1: list[str] = []
+    w1 = 0.0
+    for v in values:
+        add = _cw(v) + (2.7 if line1 else 0)
+        if line1 and w1 + add > target:
+            break
+        line1.append(v)
+        w1 += add
+    rest = values[len(line1):]
+    if not line1:
+        return [full]
+    line2: list[str] = []
+    w2 = 0.0
+    truncated = False
+    for v in rest:
+        add = _cw(v) + (2.7 if line2 else 0)
+        if line2 and w2 + add > max_units - 1:
+            truncated = True
+            break
+        line2.append(v)
+        w2 += add
+    if not line2:
+        line2 = [rest[0]] if rest else []
+        rest = rest[1:]
+        truncated = bool(rest)
+    text2 = " · ".join(line2)
+    if truncated or rest[len(line2):]:
+        text2 += "…"
+    return [" · ".join(line1), text2]
+
+
 def _brief_html(b: dict, card_title: str) -> str:
     face_name = b.get("face_name") or f"face_CN_{b.get('servant_id') or '0'}.png"
-    face = (f'<img src="../assets/{_html.escape(str(face_name))}">' if b.get("face_url")
-            else f'<img src="../assets/cls_{_html.escape(b.get("class") or "beast")}.png">')
     cls_icon = str(b.get("class_icon") or "")
     if cls_icon:
         cls_chip = (f'<span class="cls"><img class="cls-ico" '
@@ -86,13 +129,16 @@ def _brief_html(b: dict, card_title: str) -> str:
                 values.append(v)
     except Exception:
         pass
-    traits_text = " · ".join(values)
     name = str(b.get("name") or "")
-    def _cw(t: str) -> float:
-        return sum(1.0 if ord(c) > 0x2E80 else 0.55 for c in t)
+    lines = _wrap_traits(values)
+    traits_html = "".join(f'<div class="tline">{_html.escape(line)}</div>' for line in lines)
     name_lines = max(1, math.ceil(_cw(name) * 30 / 840))
-    traits_lines = max(1, math.ceil(_cw(traits_text) * 12 / 840))
+    traits_lines = max(1, len(lines))
     face_h = int(round(22 + 8 + name_lines * 30 + 8 + traits_lines * 15))
+    face_offset = int(round((face_h - 128) / 2))
+    face = (f'<img src="../assets/{_html.escape(str(face_name))}" style="margin-top:{face_offset}px">'
+            if b.get("face_url")
+            else f'<img src="../assets/cls_{_html.escape(b.get("class") or "beast")}.png">')
     return (
         '<div class="top">'
         f'<div class="topline">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>{_html.escape(card_title)}</b></div>'
@@ -103,7 +149,7 @@ def _brief_html(b: dict, card_title: str) -> str:
         '<div class="who-tx">'
         f'<div class="classline">{cls_chip}{stars}</div>'
         f'<div class="name">{_html.escape(b.get("name") or "")}</div>'
-        f'<div class="traits-text">{_html.escape(traits_text)}</div>'
+        f'<div class="traits-text">{traits_html}</div>'
         '</div></div>'
         '</div></div>'
     )
