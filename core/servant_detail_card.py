@@ -59,7 +59,7 @@ def _effects(effects) -> str:
     return "".join(out)
 
 
-def _brief_html(b: dict, card_title: str) -> str:
+def _brief_html(b: dict, card_title: str, subtitle: str) -> str:
     face_name = b.get("face_name") or f"face_CN_{b.get('servant_id') or '0'}.png"
     face = (f'<img src="../assets/{_html.escape(str(face_name))}">' if b.get("face_url")
             else f'<img src="../assets/cls_{_html.escape(b.get("class") or "beast")}.png">')
@@ -91,7 +91,7 @@ def _brief_html(b: dict, card_title: str) -> str:
                      f'<b>{_html.escape(camp)}</b></div>' if camp else "")
         traits_line = (f'<div class="traits-inline"><span class="lb">特性</span>{traits_html}</div>'
                        if traits_html else "")
-        info = f'<div class="info-panel">{camp_line}{traits_line}</div>'
+        info = camp_line + traits_line
     right = f'<div class="who-r">{info}</div>' if info else ""
     stats = (f'<div class="stat"><div class="s"><i>{_html.escape(str(b.get("stat_label") or ""))}</i>'
              f'<b>{_html.escape(str(b.get("stat_value") or ""))}</b></div>')
@@ -100,8 +100,9 @@ def _brief_html(b: dict, card_title: str) -> str:
     stats += "</div>"
     return (
         '<header class="hd"><div class="hd-l">'
-        '<div class="eyebrow">F G O U I D</div>'
+        '<div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>公 共 W I K I</b></div>'
         f'<h1>{_html.escape(card_title)}</h1>'
+        f'<div class="sub">{_html.escape(subtitle)}</div>'
         '</div>'
         f'{stats}'
         '</header>'
@@ -192,7 +193,7 @@ def build_html(built: dict) -> str:
     if d.get("missing"):
         detail = f'<div class="empty">{_html.escape(d["missing"])}</div>'
     values = {
-        "BRIEF": _brief_html(built["brief"], built.get("card_title") or built.get("title") or ""),
+        "BRIEF": _brief_html(built["brief"], built.get("card_title") or "", built.get("subtitle") or ""),
         "DETAIL": detail,
         "HINT": (f'<div class="hintline">{_html.escape(built["hint"])}</div>'
                  if built.get("hint") else ""),

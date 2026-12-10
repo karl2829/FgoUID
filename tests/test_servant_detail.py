@@ -133,3 +133,14 @@ def test_card_title_matches_mode():
     html = sc.build_html(sd.build("100100", "np"))
     head = html.split('<header', 1)[1].split('</header>', 1)[0]
     assert "从者宝具" in head and "从者资料" not in head
+
+
+def test_header_follows_base_card_rule():
+    b = sd.build("100100", "skills")
+    html = sc.build_html(b)
+    head = html.split('<header', 1)[1].split('</header>', 1)[0]
+    assert "公 共 W I K I" in head
+    assert "<h1>从者技能</h1>" in head
+    assert "持有技能详情" in head
+    assert '<div class="stat">' in head
+    assert "info-panel" not in html
