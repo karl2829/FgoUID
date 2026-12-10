@@ -63,43 +63,41 @@ def _brief_html(b: dict, command: str) -> str:
     face_name = b.get("face_name") or f"face_CN_{b.get('servant_id') or '0'}.png"
     face = (f'<img src="../assets/{_html.escape(str(face_name))}">' if b.get("face_url")
             else f'<img src="../assets/cls_{_html.escape(b.get("class") or "beast")}.png">')
-    set_html = ""
-    if b.get("set_label"):
-        set_html = (f'<div class="setbox"><div class="tag">{_html.escape(b["set_label"])}</div>'
-                    f'<div class="cmd">{_html.escape(command)}</div></div>')
-    else:
-        set_html = f'<div class="setbox"><div class="cmd">{_html.escape(command)}</div></div>'
-    stars = f'<span class="stars">★{b["rarity"]}</span>' if b.get("rarity") else ""
     cls_icon = str(b.get("class_icon") or "")
     if cls_icon:
         cls_chip = (f'<span class="mchip cls"><img class="cls-ico" '
                     f'src="../assets/{_html.escape(cls_icon)}"></span>')
     else:
         cls_chip = f'<span class="mchip">{_html.escape(b.get("class_cn") or b.get("class") or "")}</span>'
-    extra_bits = []
-    if b.get("camp"):
-        extra_bits.append(f'<div class="camp"><span class="lb">阵营</span>'
-                          f'<b>{_html.escape(str(b["camp"]))}</b></div>')
+    stars = f'<span class="stars">★{b["rarity"]}</span>' if b.get("rarity") else ""
+    camp = str(b.get("camp") or "")
+    camp_chip = (f'<span class="mchip camp">阵营 <b>{_html.escape(camp)}</b></span>'
+                 if camp else "")
     traits = [str(t) for t in (b.get("traits") or []) if str(t).strip()]
+    traits_box = ""
     if traits:
-        extra_bits.append(f'<div class="traits"><span class="lb">特性</span>'
-                          f'{_html.escape(" · ".join(traits))}</div>')
-    extra = f'<div class="extra">{"".join(extra_bits)}</div>' if extra_bits else ""
+        chips = "".join(f'<div class="tchip{" hot" if i < 3 else ""}">'
+                        f'{_html.escape(t)}</div>' for i, t in enumerate(traits))
+        traits_box = (f'<div class="traits-box"><span class="lb">特 性</span>'
+                      f'<div class="tgrid">{chips}</div></div>')
+    pill_text = b.get("set_label") or (command[3:] if command.startswith("fgo") else command)
     return (
-        '<div class="brief"><div class="brief-main">'
+        '<div class="hd"><div class="hd-l">'
+        '<div class="hr-top">'
         f'<div class="face">{face}</div>'
-        '<div class="who">'
-        '<div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;从 者 资 料</div>'
+        '<div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>从 者 资 料</b></div>'
+        '</div>'
         f'<div class="name">{_html.escape(b.get("name") or "")}</div>'
         + (f'<div class="jp">{_html.escape(b["name_jp"])}</div>' if b.get("name_jp") else "") +
         '<div class="meta">'
-        f'{cls_chip}'
-        f'{stars}'
+        f'{cls_chip}{stars}'
         f'<span class="mchip">No.{_html.escape(str(b.get("no") or "—"))}</span>'
-        '</div></div>'
-        f'{set_html}'
+        f'{camp_chip}'
         '</div>'
-        f'{extra}'
+        f'{traits_box}'
+        '</div>'
+        f'<div class="hd-r"><div class="pill"><i></i>{_html.escape(str(pill_text))}</div>'
+        f'<div class="cmd">{_html.escape(command)}</div></div>'
         '</div>'
     )
 
