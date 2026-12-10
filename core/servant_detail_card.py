@@ -76,9 +76,12 @@ def _brief_html(b: dict, card_title: str) -> str:
         if v and v not in values:
             values.append(v)
     try:
-        from card.build import EXTRA_BOND_WORDS
+        try:
+            from ..card import build as card_build
+        except ImportError:
+            from card import build as card_build
         for v in b.get("_bond_terms") or []:
-            if v in EXTRA_BOND_WORDS and v not in values:
+            if v in card_build.EXTRA_BOND_WORDS and v not in values:
                 values.append(v)
     except Exception:
         pass
