@@ -187,12 +187,18 @@ def format_text(built: dict) -> str:
         for i, sk in enumerate(d.get("items") or [], 1):
             lines.append(f"{i}. {sk.get('name', '')}　{sk.get('rank', '')}　CD {sk.get('cd', '')}".rstrip())
             for e in sk.get("effects") or []:
-                lines.append("　· " + str(e.get("desc") or "") + ("：" + " / ".join(e.get("values") or []) if e.get("values") else ""))
+                desc = str(e.get("desc") or "")
+                if desc.strip() in ("", "-", "—", "---"):
+                    continue
+                lines.append("　· " + desc + ("：" + " / ".join(e.get("values") or []) if e.get("values") else ""))
     elif d["kind"] == "np":
         np = d.get("np") or {}
         lines.append(f"{np.get('name', '')}　{np.get('rank', '')}　{np.get('sub', '')}".rstrip())
         for e in np.get("effects") or []:
-            lines.append("　· " + str(e.get("desc") or "") + ("：" + " / ".join(e.get("values") or []) if e.get("values") else ""))
+            desc = str(e.get("desc") or "")
+            if desc.strip() in ("", "-", "—", "---"):
+                continue
+            lines.append("　· " + desc + ("：" + " / ".join(e.get("values") or []) if e.get("values") else ""))
     else:
         for i, sk in enumerate(d.get("items") or [], 1):
             lines.append(f"{i}. {sk.get('name', '')}")

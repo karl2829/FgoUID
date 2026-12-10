@@ -3,7 +3,7 @@ type: cross-cutting
 module: search-routing
 title: 检索与指令路由
 status: stable
-updated: 2026-12-09
+updated: 2026-12-10
 code: [__init__.py, core/search.py, core/parsing.py, core/db.py]
 tests: [tests/test_search_resolve.py, tests/test_command_merge.py, tests/test_query_rules.py]
 depends: [alias, wiki-data]
@@ -45,6 +45,7 @@ depends: [alias, wiki-data]
 | 显式指令 | 用户 | `fgo从者 剑 5星 两仪式` | `parse_servant_query`（名字/职阶/星级）|
 | 自由查询 | 用户 | `fgoC呆`、`fgo215` | 名称/别名，不查编号 |
 | 套号 | 用户 | `fgo玛修 2` | 末尾数字 = 第几套技能/宝具（1–9）|
+| 资料细分 | 用户 | `fgo从者技能2`、`fgo从者技能 蓝呆 2`、`fgo蓝呆技能` | 精确式编号/套号；简略式只名称/别名 |
 | 进度后缀 | 用户 | `fgo摩根 最新` | 末尾「日/国/最新」= 本次数据进度 |
 | 别名指令 | 用户 | `fgo别名 添加 …` | 添加/删除/查询 |
 
@@ -68,11 +69,21 @@ depends: [alias, wiki-data]
 5. `fgo<名称>别名` → 别名卡；否则 `search.resolve(..., allow_cno=False)`。
 6. 别名精确命中直接出卡；否则只保留「名称完全一致 / 以查询词开头」的结果；仍无 → 静默。
 
+**从者资料细分卡（2026-12-10）**：`fgo从者技能/宝具/追加技能` 是 `fgo从者` 的子路由，
+在通用「末尾数字 = 套号」之前先拆：
+- `fgo从者技能2` / `fgo从者技能 2` / `fgo从者技能 No.2` → 图鉴编号；
+- `fgo从者技能 蓝呆 2` → 名字 + 第 2 套；
+- `fgo从者技能蓝呆`（无空格接名字）→ 明确不响应；
+- `fgo蓝呆技能` 走 `fgo_any`，只认名称/别名（不查编号）；`fgo蓝呆技能 2` 末尾数字仍当套号。
+
 ### 5.2 编号与别名
 
 - `fgo从者 215`：图鉴编号 → 名称完全一致 → 别名 → 前缀/包含。
 - `fgo礼装 34`：礼装图鉴编号 → 名称完全一致 → 前缀/包含 → 别名。
 - `fgo215` / `fgo34`：只认名称/别名，不查编号。
+- `fgo从者技能2` / `fgo从者技能 2`：编号；`fgo从者技能 蓝呆 2`：套号。
+- `fgo蓝呆技能`：简略式，只认名称/别名，不查编号；`fgo蓝呆技能 2` 末尾数字是套号。
+- `fgo从者技能蓝呆`：命令后无空格接名字，不响应（`fgo从者技能2` 的纯数字是唯一无空格例外）。
 - `fgo别名 <词>`：只认名称/别名。
 
 ### 5.3 候选与静默
@@ -86,7 +97,8 @@ depends: [alias, wiki-data]
 
 - 职阶词：剑/弓/枪/骑/术/杀/狂/裁/仇/月/降/伪/盾（中英文都认）。
 - 星级：`5星`、`五星`、`5★`。
-- 套号：`fgo玛修 2`（只影响从者卡）。
+- 套号：`fgo玛修 2`（只影响从者卡）；资料细分同样支持 `fgo从者技能 玛修 2`。
+- 资料细分：精确式 `fgo从者技能|宝具|追加技能` 支持编号/套号；简略式 `fgo<名>技能` 只名称/别名。
 - 进度：`fgo摩根 最新` 只影响这一次；默认用设置里的数据进度。
 
 ## 6. 实现方案
@@ -94,7 +106,8 @@ depends: [alias, wiki-data]
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
 | 注册 | `__init__.py` 各 `@sv.on_command` | 指令入口 |
-| 自由查询 | `__init__.py::fgo_any` | `on_prefix("")`；套号/进度/别名/静默 |
+| 自由查询 | `__init__.py::fgo_any` | `on_prefix("")`；套号/进度/别名/静默；`fgo<名>技能` 后缀分流 |
+| 资料细分 | `__init__.py::fgo_servant/_send_detail_arg`、`core/servant_detail.py::parse_query` | 精确式编号/套号；无空格名字不响应 |
 | 跨类型检索 | `core/search.py::resolve` | 自定义别名 → 内置别名 → 三类检索；`allow_cno` |
 | 名称/编号 | `core/db.py::find_servants/find_ces` | 编号/名称/别名顺序 |
 | 查询解析 | `core/db.py::parse_servant_query`、`parse_cno` | 名字/职阶/星级；`No.2` 等格式 |
@@ -141,3 +154,4 @@ depends: [alias, wiki-data]
 | 2026-12-08 | 编号只允许显式指令；别名查询不查编号 | 95eab31 / 4d7e279 |
 | 2026-12-08 | 建立模块文档（P1）| 本次 |
 | 2026-12-09 | 随活动/卡池官网公告重构核对（规则未变）| 本次 |
+| 2026-12-10 | 从者技能/宝具/追加技能：精确式支持编号/套号，简略式只名称/别名，无空格名字不响应 | 75ce317 |

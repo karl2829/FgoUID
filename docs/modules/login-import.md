@@ -2,7 +2,7 @@
 module: login-import
 title: 登录 / 导入
 status: stable
-updated: 2026-12-09
+updated: 2026-12-10
 code: [core/login.py, core/import_json.py, core/snapshot.py, core/userprofile.py, __init__.py]
 tests: [tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py]
 depends: []
@@ -130,3 +130,4 @@ depends: []
 | 2026-12-08 | 建立模块文档（P1）| 本次 |
 | 2026-12-09 | 随活动/卡池官网公告重构核对（规则未变）| 本次 |
 | 2026-12-09 | 同步时生成 `model.journey`，供 `fgo旅程记录` 使用 | 本次 |
+| 2026-12-10 | `__init__.py` 接入从者资料细分卡入口，未改登录/同步流程 | 75ce317 |
