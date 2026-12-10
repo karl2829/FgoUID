@@ -178,3 +178,41 @@ def test_append_detail_keeps_game_text_without_level_label():
 def test_append_has_no_set_count():
     html = sc.build_html(sd.build("100100", "append"))
     assert "共 1 套技能" not in html
+
+
+def test_traits_uses_left_rule_not_marker():
+    html = sc.build_html(sd.build("100100", "skills"))
+    assert "traits-mark" not in html
+    assert 'class="tlines"' in html
+    css = sc.TEMPLATE.read_text(encoding="utf-8")
+    assert "border-left:2px solid var(--g48)" in css
+
+
+def test_avatar_is_centered_square():
+    html = sc.build_html(sd.build("100100", "skills"))
+    face = html.split('<div class="face">', 1)[1].split("</div>", 1)[0]
+    assert "<img" in face and "style=" not in face
+    css = sc.TEMPLATE.read_text(encoding="utf-8")
+    assert "width:96px;height:96px" in css
+    assert ".who{display:flex;align-items:center" in css
+
+
+def test_long_name_shrinks_then_ellipsis():
+    name, size = sc._fit_name("阿" * 40)
+    assert size == 22
+    assert name.endswith("…")
+    assert sc._cw(name) * size <= 840
+
+
+def test_png_height_reader():
+    png = (b"\x89PNG\r\n\x1a\n" + (13).to_bytes(4, "big") + b"IHDR"
+           + (100).to_bytes(4, "big") + (3904).to_bytes(4, "big"))
+    assert sc._png_height(png) == 3904
+
+
+def test_rule_orn_and_footer_order():
+    html = sc.build_html(sd.build("100100", "skills"))
+    assert '<div class="rule"></div>' in html
+    assert '<div class="orn"><i></i><b></b><i></i></div>' in html
+    assert html.rindex('class="orn"') < html.index("<footer")
+    assert "hintline" not in html.split("<body>", 1)[1]

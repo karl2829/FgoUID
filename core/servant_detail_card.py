@@ -104,6 +104,32 @@ def _wrap_traits(values: list[str], max_units: float = 68.0,
     return [" · ".join(line1), text2]
 
 
+def _fit_name(name: str, max_width: float = 840.0, base: int = 30,
+              min_size: int = 22) -> tuple[str, int]:
+    """名字按宽度缩字号；缩到下限还放不下则截断加 …。"""
+    if not name:
+        return "", base
+    size = base
+    if _cw(name) * base > max_width:
+        size = max(min_size, int(max_width / _cw(name)))
+    max_units = max_width / size
+    if _cw(name) > max_units:
+        out = ""
+        for ch in name:
+            if _cw(out + ch + "…") > max_units:
+                break
+            out += ch
+        name = out + "…"
+    return name, size
+
+
+def _png_height(png: bytes) -> int:
+    """读 PNG IHDR 高度；非 PNG 返回 0。"""
+    if len(png) >= 24 and png[:8] == b"\x89PNG\r\n\x1a\n" and png[12:16] == b"IHDR":
+        return int.from_bytes(png[20:24], "big")
+    return 0
+
+
 def _brief_html(b: dict, card_title: str) -> str:
     face_name = b.get("face_name") or f"face_CN_{b.get('servant_id') or '0'}.png"
     cls_icon = str(b.get("class_icon") or "")
@@ -128,8 +154,9 @@ def _brief_html(b: dict, card_title: str) -> str:
                 values.append(v)
     except Exception:
         pass
+    name, name_size = _fit_name(str(b.get("name") or ""))
     lines = _wrap_traits(values, max_units=64.0)
-    traits_html = ('<span class="traits-mark">◇</span><div class="tlines">'
+    traits_html = ('<div class="tlines">'
                    + "".join(f'<div class="tline">{_html.escape(line)}</div>' for line in lines)
                    + '</div>')
     face = (f'<img src="../assets/{_html.escape(str(face_name))}">' if b.get("face_url")
@@ -143,7 +170,7 @@ def _brief_html(b: dict, card_title: str) -> str:
         f'<div class="who"><div class="face">{face}</div>'
         '<div class="who-tx">'
         f'<div class="classline">{cls_chip}{stars}</div>'
-        f'<div class="name">{_html.escape(b.get("name") or "")}</div>'
+        f'<div class="name" style="font-size:{name_size}px">{_html.escape(name)}</div>'
         f'<div class="traits-text">{traits_html}</div>'
         '</div></div>'
         '</div></div>'
@@ -271,6 +298,13 @@ async def get_png(built: dict, quality: str = "hd") -> bytes | None:
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
                                   extra_images=images or None, width=WIDTH,
                                   bleed=BLEED, margin=MARGIN)
+    if quality == "hd" and (_png_height(png) > 3600 or len(png) > 2 * 1024 * 1024):
+        try:
+            png = await render.render_png(html, TEMPLATE.parent, quality="std",
+                                          extra_images=images or None, width=WIDTH,
+                                          bleed=BLEED, margin=MARGIN)
+        except Exception:
+            pass
     try:
         path.write_bytes(png)
         for stale in folder.glob("detail_*.img"):

@@ -127,6 +127,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 16. **共用一个模板**：三条指令共用 `templates/servant_detail_card.html`；身份头 `BRIEF` 相同，详情 `DETAIL` 由 Python 按 mode 生成；模板占位符必须全部填充（`tests/test_templates.py` 门禁）。
 17. **多套判定**：优先 `forms`（玛修形态）→ `skill_modules` / `skills > 3`（技能多套）→ `np_variants`（宝具多套），与 `fgo从者` 的 `apply_set` 同一口径。
 18. **追加技能数据来源**：wiki raw 的 `appendPassive` 已有 5 条，缺的是契约解析；本次在 wiki `card-render/build_data.py` 把它写入 `servant_cards.json`，FGOUID 只读契约。11 位可玩 NPC/Beast/所罗门 raw 无 `appendPassive` → 显示「无/未知」，不拿通用模板冒充。
+19. **V1 视觉骨架**：信息模块 = `FGOUID / 卡片名` + 右上 `No.` → 96×96 圆形头像（与右侧三行垂直居中）→ 职阶+★ / 名称（30→22px 自适应，超宽加 …）/ 阵营+特性（左侧 2px 竖线、最多两行、超出 …）；追加技能不显示套数。信息模块与正文之间 `.rule` 金线，正文结束 `.orn` 金线+菱形，页脚只留数据来源/版权。超高卡（>3600px 或 hd PNG >2MB）自动降 `std` WebP。
 
 ## 6. 实现方案
 
@@ -196,9 +197,9 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
 | 入口 | `__init__.py::fgo_servant` / `_send_detail_arg`（精确式）+ `fgo_any`（简略式后缀） | 精确式挂 `从者` 命令的 `技能/宝具/追加技能` 前缀，并处理 `技能2` 编号；简略式在 `fgo<名>技能` 末尾拆 `技能/宝具/追加技能`；两条入口都复用套号/区服解析 |
-| 模型 | `core/servant_detail.py::build(servant_id, mode, set_no)` | `load_card_model` → `apply_set` 选套 → 组 `BRIEF` / `DETAIL` / `HINT`；不查库、不联网 |
-| 模板 | `templates/servant_detail_card.html` | 1080 暗金；外框/头部/页脚沿用 `templates/base_card.html`；`{{BRIEF}}` + `{{DETAIL_TITLE}}` + `{{DETAIL}}` + `{{HINT}}`；三指令共用 |
-| 渲染 | `core/servant_detail_card.py::get_png` | 按 HTML 哈希缓存到 `cards/detail_*.img`；渲染失败返回 `None`，入口降级文字 |
+| 模型 | `core/servant_detail.py::build(servant_id, mode, set_no)` | `load_card_model` → `apply_set` 选套 → 组 `BRIEF` / `DETAIL` / `set_line`；不查库、不联网 |
+| 模板 | `templates/servant_detail_card.html` | 1080 暗金；外框/页脚沿用 `templates/base_card.html`；`{{BRIEF}}` + `.rule` + `{{SECTION_TITLE}}` + `{{SET_LINE}}` + `{{DETAIL}}` + `.orn` + `{{FOOT}}`；三指令共用 |
+| 渲染 | `core/servant_detail_card.py::get_png` | 按 HTML 哈希缓存到 `cards/detail_*.img`；超高卡（>3600px 或 hd >2MB）自动降 `std` WebP；渲染失败返回 `None`，入口降级文字 |
 | 数据 | wiki `card-render/build_data.py::parse_append_skills` | 从 `<wiki>/raw/servants/{CN,JP}/{id}.json` 的 `appendPassive` 生成 `append_skills`（名称/描述/图标/Lv.1~10 主数值）；CN/JP 各自一份 |
 | 数据 | wiki `scripts/gen_servant_cards.py` | 重新生成 `data/servant_cards.json`，契约新增 `append_skills`；FGOUID 不需要再解析 raw |
 | 数据 | `tools/sync_cards_all.py` | 重跑即把 `np.modules`（卫宫/太空伊什塔尔/玉兔等）与 `append_skills` 落库；当前 DB 是旧契约 |
@@ -216,9 +217,9 @@ fgo从者技能 摩根 / fgo从者技能2 / fgo摩根技能
 
 | 模式 | 详情内容 | 多套时的提示 |
 |---|---|---|
-| 技能 | 3 条：图标、名称、日文名、等级、CD、效果（desc + 数值） | `共 2 套　当前第 1 套　查第 2 套：fgo从者技能 摩根 2` |
-| 宝具 | 1 条：名称、读音、等级、卡色/类型/范围、效果（desc + 数值/fixed） | `共 2 套　当前第 1 套　查第 2 套：fgo从者宝具 摩根 2` |
-| 追加技能 | 5 条：图标、名称、效果描述；有 Lv1~10 数值就显示，没有只显示描述 | 无套号；固定 5 条 |
+| 技能 | 3 条：图标、名称、日文名、等级、CD、效果（desc + 数值） | `.sec-h` 标题「持有技能」后紧跟 `共 N 套技能 · 当前第 X 套`；不在页脚重复指令 |
+| 宝具 | 1 条：名称、读音、等级、卡色/类型/范围、效果（desc + 数值/fixed） | `.sec-h` 标题「宝具详情」后紧跟 `共 N 套技能 · 当前第 X 套` |
+| 追加技能 | 5 条：图标、名称、效果描述（游戏原文）；有 Lv1~10 数值就显示，没有只显示描述 | 固定 5 条；不显示套数 |
 
 ## 7. 配置与开关
 
@@ -269,6 +270,19 @@ SELECT COUNT(*) FROM official_events;         -- 16（活动+维护）
 SELECT COUNT(*) FROM official_gacha;          -- 12
 ```
 
+### 8.1 V1 验收清单（出图前逐项勾）
+
+- [ ] 页眉是 `FGOUID / 从者技能|从者宝具|从者追加技能`，右上 `No.xxx`，不是「从者资料」。
+- [ ] 96×96 圆形头像与右侧三行垂直居中；不是被拉伸的矩形。
+- [ ] 右侧三行顺序：职阶图标+★ → 名称 → 阵营+特性。
+- [ ] 长名字已缩字号（30→22），仍超宽有 `…`，没有换行/溢出。
+- [ ] 特性无「阵营/特性」标签、无金色、无背景块；左侧 2px 竖线；最多两行，超出 `…`。
+- [ ] 追加技能词条按游戏原文（含 Lv.1 数值），不显示套数，无数值不出现空 `∅`。
+- [ ] 信息模块与正文之间有 `.rule` 金线；正文结束有 `.orn` 金线+菱形。
+- [ ] 页脚只显示「数据来源…｜版权所有…」，没有提示行/套数/指令。
+- [ ] 超高卡（>3600px 或 hd PNG >2MB）自动降 `std` WebP。
+- [ ] `bash tools/test.sh` 全绿；`python3 tools/check_docs.py` 通过；改模板后已清 `cards/*.img` 并实际出图核对。
+
 ## 9. 已知限制与坑
 
 - **官网公告只保留一年**：更早的活动/卡池只在旧 `events`/`gacha` 历史表里，不用于展示。
@@ -314,3 +328,4 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 | 2026-12-10 | 追加技能 detail 的 Lv.1 数值改占位符，数值格标题改 Lv.1→Lv.10，去掉重复词条 | 本次 |
 | 2026-12-10 | 追加技能 detail 恢复游戏原文（含 Lv.1 数值），去掉 Lv.1→Lv.10 标题 | 本次 |
 | 2026-12-10 | 追加技能不显示套数；特性前导 ◇、行高 1.8、最多两行 | 本次 |
+| 2026-12-10 | V1 收尾：特性改左侧竖线分组；长名字自适应；超高卡降 std；补视觉回归测试与验收清单 | 本次 |
