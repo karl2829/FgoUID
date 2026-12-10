@@ -17,7 +17,7 @@ from .card import apply_set, fgo_name_hint, np_variants, skill_phase_blocks, ski
 
 MODES = {
     "skills": "持有技能",
-    "np": "宝具",
+    "np": "宝具详情",
     "append": "追加技能",
 }
 MODE_CMD = {
@@ -103,7 +103,10 @@ def _brief(model: dict, sid: str, idx: int, total: int) -> dict:
             no = ""
     label = ""
     if total > 1:
-        label = f"{model.get('_form_label') or f'第 {idx} 套'}　{idx}/{total}"
+        form = str(model.get("_form_label") or "").strip()
+        if form.startswith("宝具") or form.startswith("第 "):
+            form = ""
+        label = f"{form}　{idx}/{total}".strip() if form else f"第 {idx}/{total} 套"
     return {
         "servant_id": str(sid),
         "name": str(model.get("name") or ""),
