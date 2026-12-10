@@ -27,18 +27,18 @@ def _icon(name: str) -> str:
     return '<div class="sk-ico"><div class="none">—</div></div>'
 
 
-def _vals(values) -> str:
-    if not values:
-        return ""
-    if len(values) == 1:
-        return f'<div class="vals v1"><div class="vc">{_html.escape(str(values[0]))}</div></div>'
-    cls = "v10" if len(values) > 5 else "v5"
-    cells = []
-    last = len(values) - 1
-    for i, v in enumerate(values):
-        edge = " edge" if i == last else ""
-        cells.append(f'<div class="vc{edge}">{_html.escape(str(v))}</div>')
-    return f'<div class="vals {cls}">' + "".join(cells) + "</div>"
+def _vals(values, fixed: str = "") -> str:
+    """数值格；没有数值时也要占一个整宽占位（固定值或 ∅），不要留空行。"""
+    if values:
+        if len(values) == 1:
+            return f'<div class="vals v1"><div class="vc">{_html.escape(str(values[0]))}</div></div>'
+        cls = "v10" if len(values) > 5 else "v5"
+        cells = [f'<div class="vc">{_html.escape(str(v))}</div>' for v in values]
+        return f'<div class="vals {cls}">' + "".join(cells) + "</div>"
+    if fixed:
+        return (f'<div class="vals v1"><div class="vc fixcell">固定值 '
+                f'{_html.escape(str(fixed))}</div></div>')
+    return '<div class="vals v1"><div class="vc nonecell">∅</div></div>'
 
 
 def _effects(effects) -> str:
@@ -53,9 +53,7 @@ def _effects(effects) -> str:
         out.append(
             '<div class="eb"><div class="eb-d"><div class="n">' + desc + "</div>" +
             (f'<div class="h">{hint}</div>' if hint else "") +
-            "</div>" + _vals(e.get("values")) +
-            (f'<div class="fix">固定值 {_html.escape(str(e.get("fixed")))}</div>'
-             if e.get("fixed") else "") +
+            "</div>" + _vals(e.get("values"), e.get("fixed")) +
             "</div>"
         )
     return "".join(out)
