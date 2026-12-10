@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import html as _html
+import math
 from pathlib import Path
 
 from . import render, store
@@ -86,13 +87,19 @@ def _brief_html(b: dict, card_title: str) -> str:
     except Exception:
         pass
     traits_text = " · ".join(values)
+    name = str(b.get("name") or "")
+    def _cw(t: str) -> float:
+        return sum(1.0 if ord(c) > 0x2E80 else 0.55 for c in t)
+    name_lines = max(1, math.ceil(_cw(name) * 30 / 840))
+    traits_lines = max(1, math.ceil(_cw(traits_text) * 12 / 840))
+    face_h = int(round(22 + 8 + name_lines * 37.5 + 8 + traits_lines * 19.8))
     return (
         '<div class="top">'
         f'<div class="topline">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>{_html.escape(card_title)}</b></div>'
         f'<div class="no">No.{_html.escape(str(b.get("no") or "—"))}</div>'
         '</div>'
         '<div class="info"><div class="info-left">'
-        f'<div class="who"><div class="face">{face}</div>'
+        f'<div class="who"><div class="face" style="height:{face_h}px">{face}</div>'
         '<div class="who-tx">'
         f'<div class="classline">{cls_chip}{stars}</div>'
         f'<div class="name">{_html.escape(b.get("name") or "")}</div>'
