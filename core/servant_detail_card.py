@@ -100,20 +100,23 @@ def _brief_html(b: dict, card_title: str) -> str:
     stats += "</div>"
     return (
         '<header class="hd"><div class="hd-l">'
-        f'<div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>{_html.escape(card_title)}</b></div>'
-        f'<h1>{_html.escape(b.get("name") or "")}</h1>'
-        + (f'<div class="sub">{_html.escape(b["name_jp"])}</div>' if b.get("name_jp") else "") +
+        '<div class="eyebrow">F G O U I D</div>'
+        f'<h1>{_html.escape(card_title)}</h1>'
         '</div>'
         f'{stats}'
         '</header>'
         '<div class="who"><div class="who-l">'
         f'<div class="face">{face}</div>'
-        '<div class="who-tx"><div class="meta">'
+        '<div class="who-tx">'
+        f'<div class="name">{_html.escape(b.get("name") or "")}</div>'
+        + (f'<div class="jp">{_html.escape(b["name_jp"])}</div>' if b.get("name_jp") else "") +
+        '<div class="meta">'
         f'{cls_chip}{stars}'
         f'<span class="mchip">No.{_html.escape(str(b.get("no") or "—"))}</span>'
         '</div></div></div>'
         f'{right}</div>'
     )
+
 
 def _skill_card(sk: dict) -> str:
     rank = f'<div class="rk">{_html.escape(str(sk.get("rank") or ""))}</div>' if sk.get("rank") else ""
