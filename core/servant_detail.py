@@ -24,6 +24,12 @@ MODES = {
 }
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 
+SUBTITLES = {
+    "skills": "持有技能详情",
+    "np": "宝具详情",
+    "append": "追加技能详情",
+}
+
 CARD_TITLES = {
     "skills": "从者技能",
     "np": "从者宝具",
@@ -192,6 +198,7 @@ def build(servant_id: str, mode: str, set_no: int = 1, region: str | None = None
         "mode": mode,
         "title": MODES[mode],
         "card_title": CARD_TITLES[mode],
+        "subtitle": SUBTITLES[mode],
         "command": MODE_CMD[mode],
         "brief": brief,
         "detail": detail,
