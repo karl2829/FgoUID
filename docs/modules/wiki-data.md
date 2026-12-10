@@ -1,10 +1,10 @@
 ---
 module: wiki-data
 title: wiki 数据与卡片
-status: stable
-updated: 2026-12-09
-code: [tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_ce.py, tools/daily_sync.py, data/manual_servant_cards.json, core/card.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py]
-tests: [tests/test_sync_all.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_ce_card.py, tests/test_official.py]
+status: draft
+updated: 2026-12-10
+code: [tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_ce.py, tools/daily_sync.py, data/manual_servant_cards.json, core/card.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py]
+tests: [tests/test_sync_all.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py]
 depends: []
 ---
 
@@ -14,6 +14,7 @@ depends: []
 
 - 是什么：把 **fgo-wiki（唯一机器数据基准）** 同步成 FGOUID 的 `data/fgo.db`（**只读**，随插件更新）。
 - 给谁用：所有卡片/查询的底座；用户不直接看到。
+  2026-12-10 起新增三条从者资料卡：`fgo从者技能`、`fgo从者宝具`、`fgo从者追加技能`（见 6.6，draft）。
 - 关键文件：`tools/sync_all.py`（编排）、`tools/sync_from_wiki.py`（从者/礼装/活动/卡池/别名）、
   `tools/sync_cards_all.py`（从者卡模型）、`tools/sync_ce.py`（礼装详情）、`tools/daily_sync.py`（每日自动同步）。
 - **不要做**：运行期写 `data/fgo.db`；构建期直连 Atlas/Mooncell；让 CN/JP 目录复活。
@@ -32,6 +33,9 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | 指令 | 别名 | 说明 | 代码 |
 |---|---|---|---|
 | `fgo从者 <名/编号>` | — | 从者卡（技能/宝具/灵基/多套）| `core/card.py`、`card/` |
+| `fgo从者技能 <名/编号> [套号]` / `fgo<名>技能 [套号]` | — | 只出 3 个持有技能详情（精确式认编号，简略式只认名称/别名）| `core/servant_detail.py`、`core/servant_detail_card.py` |
+| `fgo从者宝具 <名/编号> [套号]` / `fgo<名>宝具 [套号]` | — | 只出 1 个宝具详情（多宝具可查第 N 套）| 同上 |
+| `fgo从者追加技能 <名/编号>` / `fgo<名>追加技能` | — | 只出 5 个追加技能 | 同上 |
 | `fgo礼装 <名/编号>` | — | 概念礼装卡 | `core/ce_card.py` |
 | `fgo御主衣服 <名>` | — | 御主礼装卡 | `core/mystic_card.py` |
 | `fgo待强化` | 强化列表、强化待办 | 国服未开的强化清单 | `core/strengthen_card.py` |
@@ -48,6 +52,11 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
   1. 运行期零 wiki、零外网依赖，只读本地 `fgo.db`。
   2. 每日自动跟进新从者/礼装/活动/卡池，失败可回滚、不部署半截数据。
   3. 同一实体只存一份（无区服副本），进度单独标。
+- **2026-12-10 新需求（从者资料细分卡）**：
+  1. 现有 `fgo从者` 一张卡同时塞技能/宝具/灵基/羁绊，手机端技能与宝具文字过小；需要按资料维度拆成三条精确指令。
+  2. 三条指令只读公共 wiki（`data/fgo.db`），不读登录快照、不掺个人数据。
+  3. 身份头（这是谁）保持一致；详情只出单一维度：3 技能 / 1 宝具 / 5 追加技能。
+  4. 多宝具/多套技能的从者不能硬塞一张；先出第 1 套并提示，用户可用套号看第 2 套。
 - 非目标：在 FGOUID 里解析 MD/爬 Mooncell（都在 wiki 仓完成）。
 
 ## 2. 前置知识
@@ -64,6 +73,11 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 
 | 输入 | 来源 | 说明 |
 |---|---|---|
+| 简略式 | 用户 | `fgo蓝呆技能` / `fgo蓝呆宝具` / `fgo蓝呆追加技能`；只认名称/别名，不认编号；可带套号 `fgo蓝呆技能 2` |
+| 精确式 | 用户 | `fgo从者技能 蓝呆` / `fgo从者技能2`（No.2）/ `fgo从者技能 玛修 2`（第 2 套）；编号形式按 `find_servants` |
+| 从者名/编号 | 用户 | 正式名、别名、`2` / `No.2` / `#2` / `002` / `图鉴2`；精确式允许编号，简略式不允许 |
+| 套号 | 用户 | 仅技能/宝具支持末尾数字；`fgo从者技能 玛修 2`、`fgo蓝呆技能 2`；追加技能无套号 |
+| 数据 | `fgo.db` | `servant_card_entities`（技能/宝具/形态/追加技能）；数据来源见 6.6 |
 | canonical MD | `<wiki>/entities/{servants,craft-essences,events,gacha}/*.md` | 人类可读 + 机器解析 |
 | 机器契约 JSON | `<wiki>/data/*.json` | 优先于 MD 解析（schema_version 校验）|
 | 官网公告数据 | `<wiki>/data/official_announcements.json` | 活动/卡池；导出时合并旧数据、保留 365 天 |
@@ -74,6 +88,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 
 | 输出 | 位置 | 说明 |
 |---|---|---|
+| 从者资料细分卡 | `data/FGOUID/cards/*.img`、PNG 1080 宽 | 上图：身份头（头像/名称/职阶/星级/编号/套号）；下图：单一维度详情（3 技能 / 1 宝具 / 5 追加技能）。失败降级文字。 |
 | 从者主数据 | `servant_entities`（487，单行 + `cn_released`）| 名称/职阶/星级/属性/特性/卡池/进度 |
 | **官网活动** | `official_events` | 官网公告清洗后的活动（title/start/end/kind/url）|
 | **官网卡池** | `official_gacha` | 官网公告清洗后的卡池（title/start/end/banner）|
@@ -95,6 +110,23 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 8. **活动/卡池只认官网公告**：`official_events` / `official_gacha` 由 wiki 清洗后的公告数据生成，
    只保留最近一年；不写 Atlas/Mooncell 的预估/日服数据。
 9. **`fgo.db` 运行期只读**：机器人自己的状态写 `data/FGOUID/fgouid.db`，不写 `fgo.db`。
+
+### 5.1 从者资料细分卡规则（2026-12-10，draft）
+
+10. **只读公共 wiki**：三条指令只读 `data/fgo.db` + 本地素材，不读登录快照；卡片不加「数据截至」个人时间。
+11. **精确式**：`fgo从者技能 ...` / `fgo从者宝具 ...` / `fgo从者追加技能 ...`，指令名完全匹配；不写 `fgo` 前缀，不做模糊联想/自然语言。
+    - `fgo从者技能 蓝呆` → 按名称/别名查。
+    - `fgo从者技能2`（命令后直接跟数字）→ 图鉴编号 No.2；`No.2` / `#2` / `002` / `图鉴2` 按 `find_servants` 既有规则。
+    - `fgo从者技能 玛修 2` → 第 2 套（末尾空格 + 套号）。
+    - `fgo从者技能 2`（有空格、只给数字）→ 按 No.2；`fgo从者技能蓝呆`（无空格接名字）→ 不响应。
+12. **简略式**：`fgo蓝呆技能` / `fgo蓝呆宝具` / `fgo蓝呆追加技能`，只认名称/别名，**不认图鉴编号**（与 `fgo蓝呆` 一致）。
+    - `fgo蓝呆技能 2` → 第 2 套；`fgo蓝呆技能2` → 不按编号解析，按未命中处理。
+13. **从者解析**：精确式复用 `find_servants`（允许编号）；简略式复用 `searcher.resolve(..., allow_cno=False)`；多候选列候选让用户收窄，不替用户猜。
+14. **一套一张**：普通从者（单宝具、单套技能）只出 1 张图；多套从者先出第 1 套并在图上提示总套数与「查第 2 套：fgo从者技能 名字 2」；用户给套号才出对应套，**不一次拼多张**。
+15. **数量固定**：技能固定 3 条（当前套）、宝具固定 1 条、追加技能固定 5 条；缺失/未实装显示「未知」或「无」，**不补位、不编造**。
+16. **共用一个模板**：三条指令共用 `templates/servant_detail_card.html`；身份头 `BRIEF` 相同，详情 `DETAIL` 由 Python 按 mode 生成；模板占位符必须全部填充（`tests/test_templates.py` 门禁）。
+17. **多套判定**：优先 `forms`（玛修形态）→ `skill_modules` / `skills > 3`（技能多套）→ `np_variants`（宝具多套），与 `fgo从者` 的 `apply_set` 同一口径。
+18. **追加技能数据来源**：wiki raw 的 `appendPassive` 已有 5 条，缺的是契约解析；本次在 wiki `card-render/build_data.py` 把它写入 `servant_cards.json`，FGOUID 只读契约。11 位可玩 NPC/Beast/所罗门 raw 无 `appendPassive` → 显示「无/未知」，不拿通用模板冒充。
 
 ## 6. 实现方案
 
@@ -159,6 +191,35 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 4. 校验（从者/五星/卡片/玛修/官网活动与卡池非空）→ 提交两仓 → push origin+server → 服务器 reset（**不重启容器**）
 - cron 无代理变量：脚本内补 `HTTP(S)_PROXY=127.0.0.1:7890`。
 
+### 6.6 从者资料细分卡（2026-12-10，draft）
+
+| 层 | 文件 / 函数 | 说明 |
+|---|---|---|
+| 入口 | `__init__.py::fgo_servant` / `_send_detail_arg`（精确式）+ `fgo_any`（简略式后缀） | 精确式挂 `从者` 命令的 `技能/宝具/追加技能` 前缀，并处理 `技能2` 编号；简略式在 `fgo<名>技能` 末尾拆 `技能/宝具/追加技能`；两条入口都复用套号/区服解析 |
+| 模型 | `core/servant_detail.py::build(servant_id, mode, set_no)` | `load_card_model` → `apply_set` 选套 → 组 `BRIEF` / `DETAIL` / `HINT`；不查库、不联网 |
+| 模板 | `templates/servant_detail_card.html` | 1080 暗金；`{{BRIEF}}` + `{{DETAIL_TITLE}}` + `{{DETAIL}}` + `{{HINT}}`；三指令共用 |
+| 渲染 | `core/servant_detail_card.py::get_png` | 按 HTML 哈希缓存到 `cards/detail_*.img`；渲染失败返回 `None`，入口降级文字 |
+| 数据 | wiki `card-render/build_data.py::parse_append_skills` | 从 `<wiki>/raw/servants/{CN,JP}/{id}.json` 的 `appendPassive` 生成 `append_skills`（名称/描述/图标/Lv.1~10 主数值）；CN/JP 各自一份 |
+| 数据 | wiki `scripts/gen_servant_cards.py` | 重新生成 `data/servant_cards.json`，契约新增 `append_skills`；FGOUID 不需要再解析 raw |
+| 数据 | `tools/sync_cards_all.py` | 重跑即把 `np.modules`（卫宫/太空伊什塔尔/玉兔等）与 `append_skills` 落库；当前 DB 是旧契约 |
+
+数据流：
+
+```text
+fgo从者技能 摩根 / fgo从者技能2 / fgo摩根技能
+  → 精确式 find_servants / 简略式 searcher.resolve(allow_cno=False)
+  → load_card_model(id) → apply_set(model, 套号) → build(mode=skills)
+  → 模板 BRIEF + DETAIL → render_png → cards/detail_*.img
+```
+
+详情内容口径：
+
+| 模式 | 详情内容 | 多套时的提示 |
+|---|---|---|
+| 技能 | 3 条：图标、名称、日文名、等级、CD、效果（desc + 数值） | `共 2 套　当前第 1 套　查第 2 套：fgo从者技能 摩根 2` |
+| 宝具 | 1 条：名称、读音、等级、卡色/类型/范围、效果（desc + 数值/fixed） | `共 2 套　当前第 1 套　查第 2 套：fgo从者宝具 摩根 2` |
+| 追加技能 | 5 条：图标、名称、效果描述；有 Lv1~10 数值就显示，没有只显示描述 | 无套号；固定 5 条 |
+
 ## 7. 配置与开关
 
 | 配置 | 默认 | 影响 |
@@ -175,6 +236,26 @@ cd /home/dsh/fgo/FGOUID
 FGO_WIKI=/home/mila/fgo-wiki python3 tools/sync_all.py          # 19/19
 FGO_WIKI=/home/mila/fgo-wiki python3 tools/sync_all.py --check  # 只读对比
 bash tools/test.sh                                              # 含契约门禁
+```
+
+新增资料细分卡验证：
+
+```bash
+# 0) wiki 契约补 append_skills 后，重新生成 + 落库（数据存在，只是契约没解析）
+cd /home/mila/fgo-wiki && FGO_DEPS=/home/dsh/fgo/.deps \
+  python3 scripts/gen_servant_cards.py
+cd /home/dsh/fgo/FGOUID && FGO_WIKI=/home/mila/fgo-wiki \
+  python3 tools/sync_cards_all.py
+
+# 1) 模型/条数/套号/占位符（不依赖渲染器）
+../.venv/bin/python -m pytest -c tests/pytest.ini tests/test_servant_detail.py
+
+# 2) 出图实测（先清缓存）
+rm -f data/FGOUID/cards/*.img
+SAVE_IMG=1 bash tools/ws_test.sh 'fgo从者技能 玛修' 30
+SAVE_IMG=1 bash tools/ws_test.sh 'fgo从者技能 玛修 2' 30
+SAVE_IMG=1 bash tools/ws_test.sh 'fgo从者宝具 卫宫' 30
+SAVE_IMG=1 bash tools/ws_test.sh 'fgo从者追加技能 玛修' 30
 ```
 
 手工核对：
@@ -200,6 +281,9 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 - 不要手工跑 `sync_from_wiki + sync_cards_all` 补单个新从者：玛修手工卡/礼装详情会被重算，走定向流程（见 HANDOFF）。
 - 礼装 `effect` 解析依赖 `- **效果**：` 行；新格式变化要同步改 `sync_from_wiki.py`。
 - 卡池 ID 含日期+名称，国服/最新 ID 不同，不能按名称跨区合并。
+- **当前 DB 是旧契约**：`data/fgo.db` 的 `np` 还没有 `modules`、也没有 `append_skills`；wiki `data/servant_cards.json` 里卫宫/太空伊什塔尔/玉兔的 `np.modules` 已存在。重跑 `sync_cards_all.py` 即可，不是代码 bug。
+- **追加技能契约缺口**：wiki raw 的 `appendPassive` 已有数据，但 `card-render/build_data.py` 未解析进契约；本次在 wiki 侧补 `append_skills` 后重新生成。11 位可玩 NPC/Beast/所罗门 raw 无 `appendPassive` → 显示「无/未知」。
+- 多套提示只在数据确实有多套时出现；数据缺失时按单套出图并在页脚说明，不假装有第 2 套。
 
 ## 10. 变更记录
 
@@ -208,3 +292,4 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 | 2026-12-08 | 建立模块文档（P0 骨架 → P1 填充）| f10fd0e |
 | 2026-12-07 | 礼装单行化、日文名回填、无区服收尾 | 0f3a4c7 / a1704a8 |
 | 2026-12-09 | 随活动/卡池官网公告重构核对（规则未变）| 本次 |
+| 2026-12-10 | 新增从者资料细分卡（技能/宝具/追加技能）规格；wiki 契约补 `append_skills`，重跑 `sync_cards_all` 落库 | 待提交 |

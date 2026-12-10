@@ -21,7 +21,7 @@
 | 模块 | 对应功能 | 数据来源 |
 |---|---|---|
 | 礼装羁绊加成 [bond-bonus.md](bond-bonus.md) | `fgo羁绊加成`、`fgo羁绊户口` | 公共 wiki：`bond_bonus` / `bond_bonus_svt` / `servant_entities` |
-| wiki 数据与卡片 [wiki-data.md](wiki-data.md) | `fgo从者`、`fgo礼装`、`fgo御主衣服`、`fgo待强化`、`fgo强化`、`fgo羁绊礼装` | 公共 wiki / Atlas CDN；不读登录快照 |
+| wiki 数据与卡片 [wiki-data.md](wiki-data.md) | `fgo从者`、`fgo从者技能`、`fgo从者宝具`、`fgo从者追加技能`、`fgo礼装`、`fgo御主衣服`、`fgo待强化`、`fgo强化`、`fgo羁绊礼装` | 公共 wiki / Atlas CDN；不读登录快照 |
 | Chaldea 阵容 [chaldea.md](chaldea.md) | `fgo阵容`（别名 `fgo配队`/`fgo队伍`） | Chaldea 社区接口 |
 
 > `fgo羁绊户口` 和 `fgo待强化` **不是个人数据**；`fgo阵容` **不是登录快照**。

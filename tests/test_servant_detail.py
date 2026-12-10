@@ -1,0 +1,86 @@
+# -*- coding: utf-8 -*-
+"""从者资料细分卡：条数、套号、双入口、缺失数据与模板占位符。"""
+from __future__ import annotations
+
+import sys
+import types
+
+if "pytakumi" not in sys.modules:
+    sys.modules["pytakumi"] = types.SimpleNamespace(html_to_pic=lambda *a, **k: b"")
+
+from core import servant_detail as sd  # noqa: E402
+from core import servant_detail_card as sc  # noqa: E402
+
+
+def test_parse_precise_digit_is_cno_not_set():
+    assert sd.parse_query("技能2") == ("skills", "2", 1, True)
+    assert sd.parse_query("技能 2") == ("skills", "2", 1, True)
+    assert sd.parse_query("技能 No.2") == ("skills", "No.2", 1, True)
+    assert sd.parse_query("技能 #2") == ("skills", "#2", 1, True)
+
+
+def test_parse_name_with_set():
+    assert sd.parse_query("技能 蓝呆 2") == ("skills", "蓝呆", 2, True)
+    assert sd.parse_query("宝具 玛修 3") == ("np", "玛修", 3, True)
+
+
+def test_parse_no_space_name_is_invalid():
+    assert sd.parse_query("技能蓝呆") == ("skills", "", 1, False)
+    assert sd.parse_query("追加技能蓝呆") == ("append", "", 1, False)
+
+
+def test_parse_append_has_no_set_but_accepts_number_arg():
+    assert sd.parse_query("追加技能2") == ("append", "2", 1, True)
+    assert sd.parse_query("追加技能 蓝呆") == ("append", "蓝呆", 1, True)
+
+
+def test_single_servant_counts():
+    for mode, n in (("skills", 3), ("np", 1), ("append", 5)):
+        built = sd.build("100100", mode)
+        assert built["missing"] is False
+        if mode == "np":
+            assert built["detail"]["np"]["name"]
+        else:
+            assert len(built["detail"]["items"]) == n
+
+
+def test_multi_form_skills_and_np():
+    b1 = sd.build("800100", "skills", 1)
+    b2 = sd.build("800100", "skills", 2)
+    assert b1["total"] == 3 and b2["index"] == 2
+    assert b1["detail"]["items"][0]["name"] != b2["detail"]["items"][0]["name"]
+    assert "fgo从者技能" in b1["hint"] and "2" in b1["hint"]
+
+    np2 = sd.build("800100", "np", 2)
+    assert np2["total"] == 3 and np2["detail"]["np"]["name"]
+
+
+def test_multi_np_variants():
+    b = sd.build("200100", "np", 2)
+    assert b["total"] >= 2
+    assert "fgo从者宝具" in b["hint"]
+
+
+def test_missing_append_data_is_unknown_not_filled():
+    b = sd.build("1700100", "append")
+    assert b["missing"] is False
+    assert b["detail"]["items"] == []
+    assert "追加技能" in b["detail"]["missing"]
+
+
+def test_missing_servant():
+    assert sd.build("999999", "skills")["missing"] is True
+
+
+def test_html_has_no_placeholders_and_no_personal_timestamp():
+    for mode in ("skills", "np", "append"):
+        html = sc.build_html(sd.build("100100", mode))
+        assert "{{" not in html
+        assert "数据截至" not in html
+        assert "TYPE-MOON" in html
+
+
+def test_text_fallback_has_three_skills():
+    text = sd.format_text(sd.build("100100", "skills"))
+    assert "1." in text and "2." in text and "3." in text
+    assert "领袖气质" in text

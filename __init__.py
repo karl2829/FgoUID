@@ -88,6 +88,7 @@ Plugins(name="FGOUID", force_prefix=["fgo"], allow_empty_prefix=False)
 sv = SV("FGO查询")
 
 from .core import blacklist as blacklist_mod  # noqa: E402
+from .core import servant_detail  # noqa: E402
 
 blacklist_mod.bind(sv)   # 黑名单直接写进 GsCore 的 SV 配置
 
@@ -99,6 +100,7 @@ HELP_TEXT = (
     "— 查询 —\n"
     "fgo<名称> — 从者/礼装/御主衣服（别名直接打）\n"
     "fgo从者 剑 伊吹童子 — 从者卡（重名加职阶）\n"
+    "fgo从者技能 ／ fgo从者宝具 ／ fgo从者追加技能 — 资料细分（No./套号）\n"
     "fgo礼装 黑杯 ／ fgo御主衣服 决战用迦勒底制服\n"
     "fgo活动 ／ fgo卡池 ／ fgo日历 — 活动、卡池、公告\n"
     "fgo阵容 弓冠 — Chaldea 共享阵容（下一页 翻页）\n"
@@ -189,6 +191,42 @@ async def send_servant_card(bot: Bot, ev: Event, row, set_no: int = 1,
         _maybe_tip_prewarm(bot, row["id"])
         return
     await bot.send(format_servant(row))
+
+
+async def _send_servant_detail(bot: Bot, ev: Event, row, mode: str,
+                               set_no: int = 1, region: str | None = None) -> None:
+    """发一张资料细分卡；出图关闭/失败回落文字。"""
+    from .core import servant_detail, servant_detail_card
+
+    built = servant_detail.build(str(row["id"]), mode, set_no, region)
+    if built.get("missing"):
+        return await bot.send(f"没有找到「{row['name']}」的{servant_detail.MODES.get(mode, '资料')}。")
+    if image_on(ev):
+        try:
+            png = await servant_detail_card.get_png(built, quality_of(ev))
+        except Exception as e:
+            logger.warning(f"[FGOUID] 从者资料卡渲染失败，降级文字：{e}")
+            png = None
+        if png:
+            return await bot.send(MessageSegment.image(png))
+    await bot.send(servant_detail.format_text(built))
+
+
+async def _send_detail_arg(bot: Bot, ev: Event, arg: str, mode: str,
+                           set_no: int = 1, region: str | None = None,
+                           silent: bool = False) -> None:
+    if not arg:
+        cmd = {"skills": "fgo从者技能", "np": "fgo从者宝具",
+               "append": "fgo从者追加技能"}[mode]
+        return await bot.send(f"用法：{cmd} <从者名/编号>　例如 {cmd} 摩根")
+    rows = find_servants(arg)
+    if not rows:
+        if silent:
+            return
+        return await bot.send(f"未找到从者：{arg}（可用「职阶 + 名称」区分重名）")
+    if len(rows) > 1:
+        return await bot.send(candidate_text(rows, parse_servant_query(arg)[0] or arg))
+    await _send_servant_detail(bot, ev, rows[0], mode, set_no, region)
 
 
 async def send_mystic_card(bot: Bot, ev: Event, row) -> None:
@@ -353,6 +391,13 @@ async def fgo_servant(bot: Bot, ev: Event):
         return
     name = (ev.text or "").strip()
     name, region = _split_region(name)
+    # 从者资料细分卡：fgo从者技能 / fgo从者宝具 / fgo从者追加技能
+    detail = servant_detail.parse_query(name)
+    if detail is not None:
+        mode, arg, dset, ok = detail
+        if not ok:
+            return
+        return await _send_detail_arg(bot, ev, arg, mode, dset, region)
     # 末尾数字 = 第几套技能/宝具：fgo从者 所长 2
     set_no = 1
     m_set = re.search(r"\s(\d{1,2})$", name)
@@ -1622,6 +1667,14 @@ async def fgo_any(bot: Bot, ev: Event):
     # fgoC呆别名 / fgo奥伯龙别名：查这个条目在机器人里的全部叫法
     if query.endswith("别名") and len(query) > 2:
         return await _alias_query(bot, ev, query[:-2])
+    # fgo蓝呆技能 / fgo蓝呆宝具 / fgo蓝呆追加技能：简略式只认名称/别名
+    detail_mode = ""
+    for token, mode in servant_detail.DETAIL_MODES:
+        if query.endswith(token) and len(query) > len(token):
+            base = query[:-len(token)].strip(" 　·・,，。")
+            if base:
+                query, detail_mode = base, mode
+                break
     # 「名字 + 职阶」也认（fgo玉藻前 术）：拆出职阶后按职阶过滤
     cls_filter = ""
     m_cls = re.search(r"\s+([^\s]{1,4})$", query)
@@ -1642,6 +1695,14 @@ async def fgo_any(bot: Bot, ev: Event):
                     if et == "servant" else rows)
                    for et, rows in matches]
         matches = [(et, rows) for et, rows in matches if rows]
+    if detail_mode:
+        matches = [(et, rows) for et, rows in matches if et == "servant"]
+        if not matches:
+            return
+        rows = matches[0][1]
+        if len(rows) > 1:
+            return await bot.send(candidate_text(rows, parse_servant_query(query)[0] or query))
+        return await _send_servant_detail(bot, ev, rows[0], detail_mode, set_no, region)
     # 别名命中（「C呆」→ 阿尔托莉雅·卡斯特、「黑杯」→ 黑之圣杯）直接放行，
     # 自定义别名和内置别名表都算
     from .core.db import alias_targets
