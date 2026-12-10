@@ -10,7 +10,6 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import html as _html
-import math
 from pathlib import Path
 
 from . import render, store
@@ -129,15 +128,9 @@ def _brief_html(b: dict, card_title: str) -> str:
                 values.append(v)
     except Exception:
         pass
-    name = str(b.get("name") or "")
     lines = _wrap_traits(values)
     traits_html = "".join(f'<div class="tline">{_html.escape(line)}</div>' for line in lines)
-    name_lines = max(1, math.ceil(_cw(name) * 30 / 840))
-    traits_lines = max(1, len(lines))
-    face_h = int(round(22 + 8 + name_lines * 30 + 8 + traits_lines * 15))
-    face_offset = int(round((face_h - 128) / 2))
-    face = (f'<img src="../assets/{_html.escape(str(face_name))}" style="margin-top:{face_offset}px">'
-            if b.get("face_url")
+    face = (f'<img src="../assets/{_html.escape(str(face_name))}">' if b.get("face_url")
             else f'<img src="../assets/cls_{_html.escape(b.get("class") or "beast")}.png">')
     return (
         '<div class="top">'
@@ -145,7 +138,7 @@ def _brief_html(b: dict, card_title: str) -> str:
         f'<div class="no">No.{_html.escape(str(b.get("no") or "—"))}</div>'
         '</div>'
         '<div class="info"><div class="info-left">'
-        f'<div class="who"><div class="face" style="height:{face_h}px">{face}</div>'
+        f'<div class="who"><div class="face">{face}</div>'
         '<div class="who-tx">'
         f'<div class="classline">{cls_chip}{stars}</div>'
         f'<div class="name">{_html.escape(b.get("name") or "")}</div>'
