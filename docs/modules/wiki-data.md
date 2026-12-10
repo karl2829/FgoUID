@@ -1,7 +1,7 @@
 ---
 module: wiki-data
 title: wiki 数据与卡片
-status: draft
+status: stable
 updated: 2026-12-10
 code: [tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_ce.py, tools/daily_sync.py, data/manual_servant_cards.json, core/card.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py]
 tests: [tests/test_sync_all.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py]
@@ -14,7 +14,7 @@ depends: []
 
 - 是什么：把 **fgo-wiki（唯一机器数据基准）** 同步成 FGOUID 的 `data/fgo.db`（**只读**，随插件更新）。
 - 给谁用：所有卡片/查询的底座；用户不直接看到。
-  2026-12-10 起新增三条从者资料卡：`fgo从者技能`、`fgo从者宝具`、`fgo从者追加技能`（见 6.6，draft）。
+  2026-12-10 起新增三条从者资料卡：`fgo从者技能`、`fgo从者宝具`、`fgo从者追加技能`（见 6.6）。
 - 关键文件：`tools/sync_all.py`（编排）、`tools/sync_from_wiki.py`（从者/礼装/活动/卡池/别名）、
   `tools/sync_cards_all.py`（从者卡模型）、`tools/sync_ce.py`（礼装详情）、`tools/daily_sync.py`（每日自动同步）。
 - **不要做**：运行期写 `data/fgo.db`；构建期直连 Atlas/Mooncell；让 CN/JP 目录复活。
@@ -111,7 +111,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
    只保留最近一年；不写 Atlas/Mooncell 的预估/日服数据。
 9. **`fgo.db` 运行期只读**：机器人自己的状态写 `data/FGOUID/fgouid.db`，不写 `fgo.db`。
 
-### 5.1 从者资料细分卡规则（2026-12-10，draft）
+### 5.1 从者资料细分卡规则（2026-12-10）
 
 10. **只读公共 wiki**：三条指令只读 `data/fgo.db` + 本地素材，不读登录快照；卡片不加「数据截至」个人时间。
 11. **精确式**：`fgo从者技能 ...` / `fgo从者宝具 ...` / `fgo从者追加技能 ...`，指令名完全匹配；不写 `fgo` 前缀，不做模糊联想/自然语言。
@@ -191,7 +191,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 4. 校验（从者/五星/卡片/玛修/官网活动与卡池非空）→ 提交两仓 → push origin+server → 服务器 reset（**不重启容器**）
 - cron 无代理变量：脚本内补 `HTTP(S)_PROXY=127.0.0.1:7890`。
 
-### 6.6 从者资料细分卡（2026-12-10，draft）
+### 6.6 从者资料细分卡（2026-12-10）
 
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
@@ -292,4 +292,4 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 | 2026-12-08 | 建立模块文档（P0 骨架 → P1 填充）| f10fd0e |
 | 2026-12-07 | 礼装单行化、日文名回填、无区服收尾 | 0f3a4c7 / a1704a8 |
 | 2026-12-09 | 随活动/卡池官网公告重构核对（规则未变）| 本次 |
-| 2026-12-10 | 新增从者资料细分卡（技能/宝具/追加技能）规格；wiki 契约补 `append_skills`，重跑 `sync_cards_all` 落库 | 待提交 |
+| 2026-12-10 | 新增从者资料细分卡（技能/宝具/追加技能）；wiki 契约补 `append_skills`，重跑 `sync_cards_all` 落库；已实测出图 | 75ce317 / f7799ed |
