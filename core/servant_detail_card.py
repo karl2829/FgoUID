@@ -70,22 +70,38 @@ def _brief_html(b: dict, command: str) -> str:
     else:
         set_html = f'<div class="setbox"><div class="cmd">{_html.escape(command)}</div></div>'
     stars = f'<span class="stars">★{b["rarity"]}</span>' if b.get("rarity") else ""
+    cls_icon = str(b.get("class_icon") or "")
+    if cls_icon:
+        cls_chip = (f'<span class="mchip cls"><img class="cls-ico" '
+                    f'src="../assets/{_html.escape(cls_icon)}"></span>')
+    else:
+        cls_chip = f'<span class="mchip">{_html.escape(b.get("class_cn") or b.get("class") or "")}</span>'
+    extra_bits = []
+    if b.get("camp"):
+        extra_bits.append(f'<div class="camp"><span class="lb">阵营</span>'
+                          f'<b>{_html.escape(str(b["camp"]))}</b></div>')
+    traits = [str(t) for t in (b.get("traits") or []) if str(t).strip()]
+    if traits:
+        extra_bits.append(f'<div class="traits"><span class="lb">特性</span>'
+                          f'{_html.escape(" · ".join(traits))}</div>')
+    extra = f'<div class="extra">{"".join(extra_bits)}</div>' if extra_bits else ""
     return (
-        '<div class="brief">'
+        '<div class="brief"><div class="brief-main">'
         f'<div class="face">{face}</div>'
         '<div class="who">'
         '<div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;从 者 资 料</div>'
         f'<div class="name">{_html.escape(b.get("name") or "")}</div>'
         + (f'<div class="jp">{_html.escape(b["name_jp"])}</div>' if b.get("name_jp") else "") +
         '<div class="meta">'
-        f'<span class="mchip">{_html.escape(b.get("class_cn") or b.get("class") or "")}</span>'
+        f'{cls_chip}'
         f'{stars}'
         f'<span class="mchip">No.{_html.escape(str(b.get("no") or "—"))}</span>'
         '</div></div>'
         f'{set_html}'
         '</div>'
+        f'{extra}'
+        '</div>'
     )
-
 
 def _skill_card(sk: dict) -> str:
     rank = f'<div class="rk">{_html.escape(str(sk.get("rank") or ""))}</div>' if sk.get("rank") else ""

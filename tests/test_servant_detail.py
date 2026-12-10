@@ -101,3 +101,14 @@ def test_melusine_first_np_is_damage_not_buff():
     assert "对敌方单体发动超强大的攻击" in descs
     dmg = next(e for e in np["effects"] if e.get("desc") == "对敌方单体发动超强大的攻击")
     assert dmg["values"][0] == "900%"
+
+
+def test_header_uses_class_icon_and_shows_camp_traits():
+    b = sd.build("100100", "skills")
+    assert b["brief"]["class_icon"] == "cls_saber.png"
+    assert b["brief"]["camp"] == "地"
+    assert "龙" in b["brief"]["traits"]
+    html = sc.build_html(b)
+    assert "cls_saber.png" in html
+    assert "阵营" in html and "特性" in html
+    assert "剑" not in html.split('class="meta"')[1].split("</div>")[0]
