@@ -39,6 +39,8 @@ def _effects(effects) -> str:
     for e in effects or []:
         desc = _html.escape(str(e.get("desc") or ""))
         hint = _html.escape(str(e.get("hint") or ""))
+        if desc.strip() in ("", "-", "—", "---"):
+            continue
         if not desc and not hint:
             continue
         out.append(
