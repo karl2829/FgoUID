@@ -128,8 +128,10 @@ def _brief_html(b: dict, card_title: str) -> str:
                 values.append(v)
     except Exception:
         pass
-    lines = _wrap_traits(values)
-    traits_html = "".join(f'<div class="tline">{_html.escape(line)}</div>' for line in lines)
+    lines = _wrap_traits(values, max_units=64.0)
+    traits_html = ('<span class="traits-mark">◇</span><div class="tlines">'
+                   + "".join(f'<div class="tline">{_html.escape(line)}</div>' for line in lines)
+                   + '</div>')
     face = (f'<img src="../assets/{_html.escape(str(face_name))}">' if b.get("face_url")
             else f'<img src="../assets/cls_{_html.escape(b.get("class") or "beast")}.png">')
     return (

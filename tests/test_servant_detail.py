@@ -117,7 +117,7 @@ def test_header_uses_class_icon_and_shows_camp_traits():
     assert "阵营" not in body and "特性" not in body
     assert "剑" not in body.split('<div class="info">')[1].split('<div class="sec-h">')[0]
     block = html.split('<div class="traits-text">', 1)[1].split('<div class="sec-h">', 1)[0]
-    text = re.sub(r"<[^>]+>", "", block)
+    text = re.sub(r"<[^>]+>", "", block).replace("◇", "", 1).strip()
     assert text.split(" · ")[0] == "地"
     assert text.count("地") == 1
     assert 1 <= block.count('class="tline"') <= 2
@@ -173,3 +173,8 @@ def test_append_detail_keeps_game_text_without_level_label():
     assert "〔数值〕" not in html
     assert "Lv.1 → Lv.10" not in html
     assert "宝具值增加" not in html
+
+
+def test_append_has_no_set_count():
+    html = sc.build_html(sd.build("100100", "append"))
+    assert "共 1 套技能" not in html
