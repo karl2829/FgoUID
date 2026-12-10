@@ -102,7 +102,7 @@ depends: []
 
 | 卡种 | 模板 | 模型/代码 | 关键规则 |
 |---|---|---|---|
-| 从者资料细分卡 | `templates/servant_detail_card.html` | `core/servant_detail.py`、`core/servant_detail_card.py` | 外框/头部/页脚沿用 `base_card.html`；职阶图标 + 阵营 + 特性 4 列；技能 10 列 / 宝具 5 列；固定值/∅ 占位 |
+| 从者资料细分卡 | `templates/servant_detail_card.html` | `core/servant_detail.py`、`core/servant_detail_card.py` | 外框/头部/页脚沿用 `base_card.html`；职阶图标 + 阵营 + 获取方式胶囊；特性复用从者卡 `.traits-inline`；技能 10 列 / 宝具 5 列；固定值/∅ 占位 |
 | 从者卡 | `card/templates/servant_card_data.html` | `core/card.py`、`card/build.py` | 名字按宽度 42→27px；NP 三套色；羁绊礼装运行时补；多灵基属性行；指令卡 36px；玛修 3 形态；**立绘从再临+灵衣池随机** |
 | 礼装卡 | `templates/ce_card.html` | `core/ce_card.py` | 同 ID 单行；图标 64px；固定等级礼装效果标满破；日文名 `name_jp` |
 | 御主衣服 | `templates/mystic_card.html` | `core/mystic_card.py` | 衣服图 + 技能词条逐级数值 |
