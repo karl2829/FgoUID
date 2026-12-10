@@ -71,8 +71,6 @@ def _brief_html(b: dict, card_title: str) -> str:
         cls_chip = f'<span class="mchip">{_html.escape(b.get("class_cn") or b.get("class") or "")}</span>'
     stars = f'<span class="stars">★{b["rarity"]}</span>' if b.get("rarity") else ""
     camp = str(b.get("camp") or "")
-    set_chip = (f'<span class="mchip set">{_html.escape(str(b["set_label"]))}</span>'
-                if b.get("set_label") else "")
     traits = [str(t) for t in (b.get("traits") or []) if str(t).strip()]
     traits_html = ""
     if traits:
@@ -95,21 +93,24 @@ def _brief_html(b: dict, card_title: str) -> str:
                        if traits_html else "")
         info = f'<div class="info-panel">{camp_line}{traits_line}</div>'
     right = f'<div class="who-r">{info}</div>' if info else ""
+    stats = (f'<div class="stat"><div class="s"><i>{_html.escape(str(b.get("stat_label") or ""))}</i>'
+             f'<b>{_html.escape(str(b.get("stat_value") or ""))}</b></div>')
+    if b.get("set_ratio"):
+        stats += f'<div class="s"><i>套数</i><b>{_html.escape(str(b["set_ratio"]))}</b></div>'
+    stats += "</div>"
     return (
         '<header class="hd"><div class="hd-l">'
-        '<div class="eyebrow">F G O U I D</div>'
-        f'<h1>{_html.escape(card_title)}</h1>'
+        f'<div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>{_html.escape(card_title)}</b></div>'
+        f'<h1>{_html.escape(b.get("name") or "")}</h1>'
+        + (f'<div class="sub">{_html.escape(b["name_jp"])}</div>' if b.get("name_jp") else "") +
         '</div>'
+        f'{stats}'
         '</header>'
         '<div class="who"><div class="who-l">'
         f'<div class="face">{face}</div>'
-        '<div class="who-tx">'
-        f'<div class="name">{_html.escape(b.get("name") or "")}</div>'
-        + (f'<div class="jp">{_html.escape(b["name_jp"])}</div>' if b.get("name_jp") else "") +
-        '<div class="meta">'
+        '<div class="who-tx"><div class="meta">'
         f'{cls_chip}{stars}'
         f'<span class="mchip">No.{_html.escape(str(b.get("no") or "—"))}</span>'
-        f'{set_chip}'
         '</div></div></div>'
         f'{right}</div>'
     )

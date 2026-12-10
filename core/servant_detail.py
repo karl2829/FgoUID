@@ -179,6 +179,14 @@ def build(servant_id: str, mode: str, set_no: int = 1, region: str | None = None
             msg = f"只找到 {len(items)} 个追加技能，缺的按「未知」处理"
         detail = {"kind": "append", "items": items, "missing": msg}
 
+    if mode == "skills":
+        brief["stat_label"], brief["stat_value"] = "技能", str(len(detail["items"]))
+    elif mode == "np":
+        brief["stat_label"], brief["stat_value"] = "宝具", "1"
+    else:
+        brief["stat_label"], brief["stat_value"] = "追加技能", str(len(detail["items"]))
+    brief["set_ratio"] = f"{idx}/{total}" if total > 1 else ""
+
     return {
         "missing": False,
         "mode": mode,
