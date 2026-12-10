@@ -111,19 +111,22 @@ def test_header_uses_class_icon_and_shows_camp_traits():
     html = sc.build_html(b)
     assert "cls_saber.png" in html
     assert "阵营" in html and "特性" in html
-    assert "剑" not in html.split('class="meta"')[1].split("</div>")[0]
+    assert '<div class="classline">' in html
+    assert "剑" not in html.split('<div class="info">')[1].split('<div class="setline">')[0]
 
 
-def test_header_has_card_title_and_no_acquisition():
-    b = sd.build("100100", "skills")
-    assert b["card_title"] == "从者技能"
-    html = sc.build_html(b)
-    head = html.split('<header', 1)[1].split('</header>', 1)[0]
-    assert "从者技能" in head
-    assert "从者资料" not in head
-    assert "圣晶石" not in head
-    assert "fgo从者技能" not in head
-    assert "画师" not in head and "声优" not in head
+def test_info_module_has_no_extra_chrome():
+    html = sc.build_html(sd.build("100100", "skills"))
+    body = html.split("<body>", 1)[1]
+    top = body.split('<div class="info">', 1)[0]
+    assert "F G O U I D" in top and "从者技能" in top
+    assert "No.002" in top
+    assert "从者资料" not in body
+    assert "圣晶石" not in body
+    assert "fgo从者技能" not in body
+    assert "画师" not in body and "声优" not in body
+    assert "info-panel" not in body
+    assert "hintline" not in body
 
 
 def test_card_title_matches_mode():
@@ -131,16 +134,13 @@ def test_card_title_matches_mode():
     assert sd.build("100100", "np")["card_title"] == "从者宝具"
     assert sd.build("100100", "append")["card_title"] == "从者追加技能"
     html = sc.build_html(sd.build("100100", "np"))
-    head = html.split('<header', 1)[1].split('</header>', 1)[0]
-    assert "从者宝具" in head and "从者资料" not in head
+    body = html.split("<body>", 1)[1]
+    top = body.split('<div class="info">', 1)[0]
+    assert "从者宝具" in top and "从者资料" not in top
 
 
-def test_header_follows_base_card_rule():
-    b = sd.build("100100", "skills")
-    html = sc.build_html(b)
-    head = html.split('<header', 1)[1].split('</header>', 1)[0]
-    assert "公 共 W I K I" in head
-    assert "<h1>从者技能</h1>" in head
-    assert "持有技能详情" in head
-    assert '<div class="stat">' in head
-    assert "info-panel" not in html
+def test_set_line_and_end_mark():
+    html = sc.build_html(sd.build("100100", "skills"))
+    assert '<div class="setline">共 1 套技能</div>' in html
+    assert '<div class="endmark"><i></i></div>' in html
+    assert html.rstrip().endswith("</html>")
