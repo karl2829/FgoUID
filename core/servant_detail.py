@@ -24,6 +24,12 @@ MODES = {
 }
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 
+CARD_TITLES = {
+    "skills": "从者技能",
+    "np": "从者宝具",
+    "append": "从者追加技能",
+}
+
 MODE_CMD = {
     "skills": "fgo从者技能",
     "np": "fgo从者宝具",
@@ -123,7 +129,6 @@ def _brief(model: dict, sid: str, idx: int, total: int) -> dict:
         "traits": [str(t) for t in (model.get("traits") or []) if str(t).strip()],
         "gender": str(model.get("gender") or ""),
         "collection_no": int(model.get("collection_no") or 0),
-        "acquisition": str(model.get("limited") or "FGO"),
         "_bond_terms": sorted(bond_terms(str(sid))),
         "rarity": int(model.get("rarity") or 0),
         "no": no,
@@ -178,6 +183,7 @@ def build(servant_id: str, mode: str, set_no: int = 1, region: str | None = None
         "missing": False,
         "mode": mode,
         "title": MODES[mode],
+        "card_title": CARD_TITLES[mode],
         "command": MODE_CMD[mode],
         "brief": brief,
         "detail": detail,
