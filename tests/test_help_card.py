@@ -54,9 +54,9 @@ def test_account_layout_rows_of_three():
     assert sec["cols"] == 3
     keys = [i["k"] for i in sec["items"]]
     assert keys[:3] == ["fgo导入", "fgo抽卡记录", "fgo抽卡时间轴"]
-    assert keys[3:6] == ["fgo档案", "fgo旅程记录", "fgo图鉴"]
+    assert keys[3:6] == ["fgo档案", "fgo旅程记录", "fgo我的图鉴"]
     assert keys[6:9] == ["fgo我的羁绊 [职阶] [全部]", "fgo我的从者", "fgo我的百级从者"]
-    assert keys[9:12] == ["fgo羁绊户口 [职阶]", "fgo硬币", "fgo登录"]
+    assert keys[9:12] == ["fgo羁绊户口 [职阶]", "fgo我的硬币", "fgo登录"]
     assert keys[12:] == ["fgo刷新", "fgo登出", "fgo周常"]
 
 

@@ -4,7 +4,7 @@ title: 个人数据
 status: stable
 updated: 2026-12-11
 code: [core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/nickname.py]
-tests: [tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_grand_view.py, tests/test_nickname.py]
+tests: [tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_nickname.py]
 depends: [login-import, wiki-data]
 ---
 
@@ -16,8 +16,8 @@ depends: [login-import, wiki-data]
 - 给谁用：
   - `fgo档案`（别名 `fgo我的`、`fgo御主档案`）
   - `fgo周常`（别名 日常 / 状态 / 待办 / 月常）
-  - `fgo硬币`
-  - `fgo图鉴`
+  - `fgo我的硬币`（旧别名 `fgo硬币`）
+  - `fgo我的图鉴`（旧别名 `fgo图鉴`）
   - `fgo我的羁绊`
 - V1：`fgo我的从者` / `fgo我的百级从者`，见 5.7。
 - 关键文件：`core/account_card.py`（档案）、`core/daily.py` + `daily_card.py`（周常）、
@@ -36,8 +36,8 @@ depends: [login-import, wiki-data]
 |---|---|---|
 | `fgo档案` | 快照基础字段 + 抽卡统计 + 冠位 | Chaldea |
 | `fgo周常` | `meta.daily` / 快照任务字段 | 公共 wiki 活动结构（仅做名称映射）|
-| `fgo硬币` | 快照硬币字段 | Chaldea |
-| `fgo图鉴` | `meta.coll_raw` / `usv_raw` + `servant_entities` | `bond_bonus` |
+| `fgo我的硬币` | 快照硬币字段 | Chaldea |
+| `fgo我的图鉴` | `meta.coll_raw` / `usv_raw` + `servant_entities` | `bond_bonus` |
 | `fgo我的羁绊` | `meta.bonds` | `bond_bonus` / `bond_bonus_svt` |
 | `fgo我的从者` / `fgo我的百级从者`（V1）| `meta.usv_raw` 的 `lv` + `servant_entities` | Chaldea / `bond_bonus` / 灵基保管室 |
 
@@ -94,18 +94,22 @@ depends: [login-import, wiki-data]
   **包含**「不可获得」NPC（显示灰格）。
 - 持有数 = `coll_raw`/`usv_raw` 的 `max(totalGetNum, getNum)`；玛修/赠送从者按 1 兜底。
 - 排序：`servant_cno.cno` 倒序（新实装在前）。
+- 顶部身份条：96px 中意从者头像 + 27px 御主名 + 18px UID；和 `fgo我的图鉴` 的账号明确对应。
 - 100 项以上 hd PNG 会到 8MB+ → 自动 WebP。
 
 ### 5.3 我的羁绊
 
 - 数据：`meta["bonds"]`（同步时存的羁绊等级）。
 - 版式：按羁绊等级分行（15→1），默认只看 ≥10；9 个一行手工切行。
-- 卡片顶部身份条：御主名（走 `core/nickname.py` 解析颜色标记）+ 游戏 UID（`userGame.userId`）+ 中意从者头像；无中意从者时用 `?` 占位并写「中意从者 · 未设置」。
+- 身份条与「我的从者」一致：96px 中意从者头像 + 27px 御主名（`core/nickname.py` 解析颜色）+ 18px 游戏 UID；不显示中意从者名。
+- chips 与身份条同一行右对齐；身份条下留 26px 再进羁绊分节。
+- 通用装饰：外框/内框、top-gloss、sheen、四角 `.corner`；内容结束 `.orn` 金线+菱形后接页脚。
 - 头像 >40 张 hd 改 WebP。
 
 ### 5.4 硬币
 
-- `fgo硬币`：从者币排行或单个从者详情（`core/coins_card.py`）。
+- `fgo我的硬币`（旧别名 `fgo硬币`）：从者币排行或单个从者详情（`core/coins_card.py`）。
+- 顶部身份条：96px 中意从者头像 + 27px 御主名 + 18px UID；不显示中意从者名。
 - 数据来自快照硬币字段，缺就显示未知。
 
 ### 5.5 周常
@@ -209,10 +213,10 @@ depends: [login-import, wiki-data]
 | 图鉴 | `core/collection_card.py::collect/get_png` | 分母/持有/排序 |
 | 我的羁绊 | `core/bond_list.py::build` + `bond_list_card.py` | 分行/分页 |
 | 我的从者 | `core/servant_levels.py::build` + `servant_levels_card.py` | 等级分组/排序/100 上限 |
-| 身份条 | `core/player_identity.py` | 御主名/UID/中意从者头像，羁绊与等级卡共用 |
+| 身份条 | `core/player_identity.py` | 御主名/UID/中意从者头像，个人数据卡共用 |
 | 硬币 | `core/coins_card.py` | 排行/单查 |
 | 周常 | `core/daily.py` + `daily_card.py` | 圣杯/礼物箱/星图/登录 |
-| 指令 | `__init__.py::fgo_profile/fgo_collection/fgo_my_bonds/fgo_coins/fgo_daily` | 入口 |
+| 指令 | `__init__.py::fgo_profile/fgo_collection/fgo_my_bonds/fgo_coins/fgo_daily` | 入口；新命令 `我的图鉴`/`我的硬币` |
 | 指令 | `__init__.py::fgo_my_servants` | `我的从者` / `我的百级从者` |
 
 ## 7. 配置与开关
@@ -230,8 +234,8 @@ depends: [login-import, wiki-data]
 - 测试：`tests/test_account_model.py`、`tests/test_bond_list.py`、`tests/test_bond_card_pages.py`、
   `tests/test_grand_view.py`、`tests/test_nickname.py`
 - 新增：`tests/test_servant_levels.py`、`tests/test_servant_levels_card.py`
-- 身份条：`tests/test_bond_list.py`、`tests/test_servant_levels_card.py` 覆盖有/无中意从者
-- 手工：`fgo档案`、`fgo周常`、`fgo硬币`、`fgo图鉴`、`fgo我的羁绊`；图鉴分母与游戏内对照。
+- 身份条：`tests/test_bond_list.py`、`tests/test_servant_levels_card.py`、`tests/test_personal_identity_cards.py` 覆盖有/无中意从者
+- 手工：`fgo档案`、`fgo周常`、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊`；图鉴分母与游戏内对照。
 - 手工：`fgo我的从者`、`fgo我的百级从者`；核对 120 / 101–119 / 100 分节与同等级职阶顺序。
 
 ## 9. 已知限制与坑
@@ -240,7 +244,7 @@ depends: [login-import, wiki-data]
 - 玛修 800100 / 赠送从者的持有数按 1 兜底，不要用 `totalGetNum` 判 0。
 - 我的羁绊与羁绊加成礼装是两套数据，不要互相引用。
 - `fgo周常`（旧称 `fgo日常`）从趣味模块移入（2026-12-08）；不要再放回 fun。
-- **2026-12-09 纠偏**：本模块只覆盖 `fgo档案`/`fgo周常`/`fgo硬币`/`fgo图鉴`/`fgo我的羁绊`；
+- **2026-12-09 纠偏**：本模块只覆盖 `fgo档案`/`fgo周常`/`fgo我的硬币`/`fgo我的图鉴`/`fgo我的羁绊`；
   `fgo羁绊户口`/`fgo待强化` 是公共 wiki，`fgo阵容` 是 Chaldea，不要再混进来。
 - 大图 base64 有截断风险，超过阈值必须转 WebP。
 - 我的从者 V1 只读当前 box 的 `usv_raw`，不含灵基保管室；`lv > 120` 按 120 处理，`lv < 100` 默认不展示。
@@ -264,3 +268,4 @@ depends: [login-import, wiki-data]
 | 2026-12-11 | 我的从者身份条放大到 64px 头像/18px 名字，chips 同行右对齐 | 本次 |
 | 2026-12-11 | 身份条再放大到 96px 头像/27px 名字/18px UID（+50%）| 本次 |
 | 2026-12-11 | 我的从者补通用装饰 top-gloss/sheen/四角与 `.orn` 金线+菱形 | 本次 |
+| 2026-12-11 | 硬币/图鉴改名我的硬币/我的图鉴；硬币、图鉴、羁绊补 96px 身份条与通用装饰 | 本次 |
