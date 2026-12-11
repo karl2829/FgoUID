@@ -82,3 +82,14 @@ def test_first_obtain_uses_earliest_copy():
     m = card_model(rep, {}, "year")
     g = next(x for x in m["grid"] if int(x["svt_id"]) == sid)
     assert int(g["ts"]) == 1600000000
+
+
+def test_year_card_shows_incomplete_warning():
+    """断档标记要出现在年记录卡上，提醒统计不准确。"""
+    from core.account_card import card_html, card_model
+
+    m = card_model(_rep(), {}, "year")
+    m["_incomplete"] = True
+    m["_gap_days"] = 90
+    html = card_html(m)
+    assert "抽卡记录不完整" in html and "90 天" in html
