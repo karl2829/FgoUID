@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 
 from core.hist_store import (GAP_DAYS, describe, merge_hist, merge_rows,
-                             pool_cards, pool_health, tidy)
+                             missing_draws, pool_cards, pool_health, tidy)
 
 
 def _rows(*ts):
@@ -23,27 +23,48 @@ def test_merge_keeps_history_when_continuous():
     assert info["start"] == now - 30 * 86400
 
 
-def test_merge_marks_gap_but_keeps_old_data():
-    """登录间隔超过保留期：只标记断档，旧池（含旧行）不能丢。"""
+def test_merge_never_drops_old_pools():
+    """并集合并：无论隔多久，旧池（含旧行）都不能丢。"""
     now = int(time.time())
     old = {"1": _rows(now - 200 * 86400)}
     fresh = {"2": _rows(now - 86400)}
-    merged, info = merge_hist(old, fresh, last_sync_at=now - (GAP_DAYS + 1) * 86400,
-                              now=now)
-    assert info["action"] == "gap"
-    assert info["gap_days"] == GAP_DAYS + 1
+    merged, info = merge_hist(old, fresh)
+    assert info["action"] == "append"
     assert set(merged) == {"1", "2"}
     assert merged["1"] == old["1"]
 
 
-def test_merge_does_not_flag_gap_when_logins_are_regular():
-    """登录很勤、只是很久没抽卡：不是断档，必须续接。"""
+def test_missing_draws_detects_expired_draws_after_long_absence():
+    """60 天没登录、期间抽过且记录已过期：增量对不上 → 记缺口。"""
     now = int(time.time())
-    old = {"1": _rows(now - 200 * 86400)}
-    fresh = {"2": _rows(now - 86400)}
-    merged, info = merge_hist(old, fresh, last_sync_at=now - 2 * 86400, now=now)
-    assert info["action"] == "append"
-    assert set(merged) == {"1", "2"}
+    last = now - 90 * 86400
+    # 上次 5 抽，这次 7 抽；本次一条卡行都拉不到（全过期）
+    miss = missing_draws({"1": 5}, {"1": 7}, {}, last)
+    assert miss == {"1": 2}
+
+
+def test_missing_draws_is_empty_when_only_new_draws_are_captured():
+    """隔了 60 天但期间没抽、今天才抽：拉到的行数正好等于增量 → 不算缺口。"""
+    now = int(time.time())
+    last = now - 90 * 86400
+    fresh = {"1": [[1, 100, now - 3600]]}
+    assert missing_draws({"1": 5}, {"1": 6}, fresh, last) == {}
+
+
+def test_missing_draws_counts_only_cards_after_last_sync():
+    """只数上次同步之后的卡行；更早的旧行不能拿来充数。"""
+    now = int(time.time())
+    last = now - 10 * 86400
+    fresh = {"1": [[1, 100, last - 3600], [1, 101, now - 60]]}
+    # 增量 3 抽，只有 1 条是同步之后的新行 → 缺 2
+    assert missing_draws({"1": 2}, {"1": 5}, fresh, last) == {"1": 2}
+
+
+def test_missing_draws_no_change_or_no_baseline():
+    now = int(time.time())
+    last = now - 90 * 86400
+    assert missing_draws({"1": 5}, {"1": 5}, {}, last) == {}
+    assert missing_draws({}, {"2": 3}, {}, last) == {}
 
 
 def test_merge_rows_keeps_max_duplicate_count():

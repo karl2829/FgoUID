@@ -2224,9 +2224,22 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
         gaps = list(sync_old.get("hist_gaps") or [])
         base = dict(sync_old.get("hist_base") or {})
         seen = dict(known_seen)
+        last_sync_at = int(sync_old.get("at") or 0)
+        gap_days = max(0, (now - last_sync_at) // 86400) if last_sync_at else 0
+        missing: dict[str, int] = {}
         if keep_hist:
-            merged, hist_info = hist_store.merge_hist(
-                old_full, fresh, last_sync_at=int(sync_old.get("at") or 0), now=now)
+            merged, hist_info = hist_store.merge_hist(old_full, fresh)
+            missing = hist_store.missing_draws(known_seen, nums, fresh, last_sync_at)
+            # 上次没见过、这次拉不到任何卡行的池：如果又隔了超过保留期，
+            # 说明期间抽过但记录已经过期，按缺口计。
+            if last_sync_at and gap_days > hist_store.GAP_DAYS:
+                for pid in handled:
+                    if pid in missing or known_seen.get(pid) is not None:
+                        continue
+                    if int(nums.get(pid) or 0) <= 0:
+                        continue
+                    if hist_store.pool_cards(fresh.get(pid) or []) == 0:
+                        missing[pid] = int(nums.get(pid) or 0)
             for pid in handled:
                 seen[pid] = nums.get(pid, 0)
             for pid, rows in merged.items():
@@ -2235,12 +2248,12 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
                     cards_n = hist_store.pool_cards(rows)
                     base[pid] = {"num": nums.get(pid, 0), "cards": cards_n,
                                  "partial": cards_n < int(nums.get(pid) or 0)}
-            if hist_info["action"] == "gap":
-                gaps.append({"from": int(sync_old.get("at") or 0), "to": now,
-                             "days": hist_info["gap_days"]})
+            if missing:
+                gaps.append({"from": last_sync_at, "to": now, "days": gap_days,
+                             "missing": sum(missing.values()), "pools": len(missing)})
                 gaps = gaps[-12:]
-                logger.info(f"[FGOUID] 抽卡记录断档 {hist_info['gap_days']} 天："
-                            "旧记录保留，已标记不完整")
+                logger.info(f"[FGOUID] 抽卡记录缺口：{len(missing)} 个池、"
+                            f"约 {sum(missing.values())} 抽没有记录（登录间隔 {gap_days} 天）")
             # 防御：并集合并绝不该让池子变少；真变少就取并集并告警
             if len(merged) < len(old_full):
                 logger.warning(
@@ -2296,7 +2309,8 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
             # 只读模式不覆盖已存的区间统计
             "hist_range": ({"start": hist_info["start"], "end": hist_info["end"],
                             "pools": hist_info["pools"], "rows": hist_info["rows"],
-                            "action": hist_info["action"], "gap_days": hist_info["gap_days"],
+                            "action": hist_info["action"],
+                        "gap_days": int((gaps[-1] or {}).get("days") or 0) if gaps else 0,
                             "incomplete": bool(gaps),
                             "at": int(time.time())}
                            if keep_hist else (sync_old.get("hist_range") or {})),

@@ -14,6 +14,7 @@ depends: [login-import, gacha-event]
 
 - 是什么：把账号快照 + 逐抽记录还原成「当年抽到了谁、来自哪个池、多少抽、出货率」；只做**抽卡相关**的汇总（含时间轴）。
 - 给谁用：`fgo最近抽卡记录`（新，`fgo抽卡记录` 指向它）、`fgo年抽卡记录` / `fgo2026抽卡记录`（原 `fgo抽卡记录`）、`fgo全部抽卡记录`、`fgo时间轴`（别名 `fgo抽卡时间轴` / `fgo抽卡曲线`）。
+- 断档判定：`core/hist_store.py::missing_draws`（卡行增量 vs `userGacha.num` 增量）。
 - 关键文件：`core/account_card.py`（当年/全部记录模型）、`core/recent_record.py` + `recent_record_card.py`（最近记录）、
   `core/timeline.py` + `timeline_card.py`（月度）、`core/hist_store.py`（历史快照/逐抽存储）、
   `core/rating.py`（欧非）、`core/poolname.py`（池名短名）。
@@ -134,10 +135,15 @@ depends: [login-import, gacha-event]
 
 - 游戏端只留约 60 天逐抽；每次登录把新拉到的那段并进 `meta.sync.hist` 永久累积。
 - **保留期**：`KEEP_DAYS=400`（一年 + 余量）。不能取 365：年度窗口从上年 12-30 起算，年末需要约 366 天，取 365 会丢掉窗口第一天。定时整理每天 `HIST_TIDY_HOUR=4` 点跑（APScheduler），按天数裁剪、总量超 `MAX_ROWS=200_000` 时从最老的丢、只留最近 3 个年度快照。
-- **断档判定按登录间隔，不按两次抽卡间隔**：`now − meta.sync.at > GAP_DAYS=60`（游戏保留期）→ 期间可能缺记录。旧实现比较「新数据最早一抽 − 旧数据最晚一抽」，会把「天天登录但三个月没抽卡、之后新池抽一发」误判成断档并清空历史，本轮废弃。
+- **断档判定 = 抽数增量核对，不是登录间隔、也不是最后抽卡时间**（`hist_store.missing_draws`）：
+  - 用「上次同步之后拉到的卡行数」对比「`userGacha.num` 的增量」；对得上 → 连续；少了 → 记缺口。
+  - **玩家 60 天没抽卡**：`num` 没变 → 不拉记录、不标记（没抽卡就没有数据可丢，不能误报）。
+  - **隔 60 天没抽、今天才抽**：本次增量 1 抽、拉到 1 条卡行 → 不标记（没有丢数据）。
+  - **60 天没登录、期间抽过且记录已全部过期**：本次拉不到卡行、但 `num` 增量 >0 → 标记缺口（旧实现会漏报）。
+  - `GAP_DAYS=60` 只用于辅助判断「上次没见过的池、本次零卡行但 num>0」是否算缺口（覆盖期间新开池抽完又过期）。
 - **不再整段作废**（本轮 B 方案）：
   - 旧记录永久保留；新数据按池**并集去重**合并（同池按 `(giftType, objectId, createdAt)` 做多重集合取最大值，顺带修掉历史重复行）。
-  - 断档只写标记：`meta.sync.hist_gaps` 追加 `{from, to, days}`，并置 `hist_incomplete=True`。
+  - 缺口只写标记：`meta.sync.hist_gaps` 追加 `{from, to, days, missing, pools}`，并置 `hist_incomplete=True`。
   - 精确统计只从「连续区间」起算；年记录保留全部旧数据，缺行处照旧标「未确定」。
 - **完整性判定按池**（不再看全局极值）：
   - 短池（池子整个生命周期都在记录内）：`giftType=1` 的行数 == `userGacha.num` → 完整。
