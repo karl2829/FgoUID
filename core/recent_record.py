@@ -164,6 +164,7 @@ def _pool_stats(pid: str, rows: list, num: int, base: dict | None,
     last_ts = max((c["ts"] for c in cards), default=0)
     return {
         "gid": pid,
+        "num": num,
         "name": ginfo.get("name") or f"卡池 {pid}",
         "kind": kind,
         "started_at": int(ginfo.get("started_at") or 0),
@@ -244,8 +245,7 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
     coverage_start = min(starts) if starts else 0
     coverage_end = max(ends) if ends else 0
 
-    verified: list[dict] = []
-    excluded: list[dict] = []
+    all_stats: list[dict] = []
     for pid, rows in hist.items():
         ginfo = gacha.get(int(pid)) or {}
         num = int(nums.get(pid) or 0)
@@ -257,23 +257,38 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
         ok, reason = _verify(stats, cards, num, coverage_start)
         stats["verified"] = ok
         stats["reason"] = reason
-        if ok:
-            verified.append(stats)
-        else:
-            excluded.append({"gid": pid, "name": stats["name"],
-                             "kind": stats["kind"], "draws": cards,
-                             "num": num, "missing": max(0, num - cards),
-                             "reason": reason})
+        all_stats.append(stats)
 
-    # 统计范围只覆盖已核实的池
-    v_starts = [min((c["ts"] for c in _cards(hist.get(p["gid"]) or [])), default=0)
-                for p in verified]
-    v_ends = [max((c["ts"] for c in _cards(hist.get(p["gid"]) or [])), default=0)
-              for p in verified]
-    v_starts = [t for t in v_starts if t]
-    v_ends = [t for t in v_ends if t]
-    start = min(v_starts) if v_starts else 0
-    end = max(v_ends) if v_ends else 0
+    verified = [p for p in all_stats if p["verified"]]
+    # 有效统计起点 = 最早一个「覆盖开池首日且卡行==num」的卡池开池日。
+    # 起点之前的卡池整体不计入（不算总抽、不算断档）。
+    eff_start = min((int(p["started_at"] or 0) for p in verified), default=0)
+    excluded: list[dict] = []
+    before: list[dict] = []
+    for st in all_stats:
+        if st["verified"]:
+            continue
+        started = int(st.get("started_at") or 0)
+        item = {"gid": st["gid"], "name": st["name"], "kind": st["kind"],
+                "draws": st["draws"], "num": st["num"],
+                "missing": max(0, int(st["num"] or 0) - int(st["draws"] or 0))}
+        if not eff_start:
+            item["reason"] = "暂无有效统计起点"
+            before.append(item)
+        elif not started or _day_key(started) < _day_key(eff_start):
+            item["reason"] = "早于有效统计起点"
+            before.append(item)
+        else:
+            item["reason"] = st["reason"]
+            excluded.append(item)
+
+    # 统计周期：有效起点 ~ 统计范围内最后一条记录
+    start = eff_start
+    scope_ids = [p["gid"] for p in verified] + [x["gid"] for x in excluded]
+    ends = [max((c["ts"] for c in _cards(hist.get(gid) or [])), default=0)
+            for gid in scope_ids]
+    ends = [t for t in ends if t]
+    end = max(ends) if ends else 0
 
     draws = sum(p["draws"] for p in verified)
     five_n = sum(len(p["five"]) for p in verified)
@@ -350,7 +365,8 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
         "gaps": gaps,
         "coverage": {"start": start, "end": end,
                      "days": max(0, (end - start) // 86400) if start and end else 0,
-                     "record_start": coverage_start, "record_end": coverage_end},
+                     "record_start": start, "record_end": end,
+                     "hist_start": coverage_start, "hist_end": coverage_end},
         "summary": {"pools": len(verified), "draws": draws, "five": five_n,
                     "four": four_n, "ce5": ce5_n, "ce4": ce4_n,
                     "bag_draws": bag_draws, "bag_five": bag_five,
@@ -358,12 +374,14 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
                     "rate": rate, "avg": avg,
                     "total_draws": total_draws, "gap_draws": gap_draws,
                     "unverified_draws": unverified_draws,
-                    "record_start": coverage_start, "record_end": coverage_end,
+                    "record_start": start, "record_end": end,
                     "verified_pools": len(verified),
                     "excluded_pools": len(excluded),
+                    "before_pools": len(before),
                     "excluded_draws": missing_draws},
         "rating": {"tier": tier, "desc": desc, "color": color},
         "five_grid": five_grid,
+        "before": before,
         "pools": detail,
         "more_limited": max(0, more),
         "quiet": {"pools": len(quiet),
