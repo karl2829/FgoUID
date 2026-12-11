@@ -369,33 +369,27 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
             bag_four += sum(int(x.get("count") or 0) for x in p.get("four") or [])
         if not p.get("five"):
             continue
-        cards: dict[int, dict] = {}
+        cards: list[dict] = []
         for f in p["five"]:
             sid = int(f["id"])
             src = _src(p["kind"], ginfo, sid)
             sum_stat[src] += 1
-            slot = cards.get(sid)
-            if slot is None:
-                cards[sid] = {"svt_id": sid, "name": f["name"], "face": f["face"],
-                              "face_url": f["face_url"], "src": src, "count": 1,
-                              "ts": int(f.get("ts") or 0)}
-            else:
-                slot["count"] += 1
-                slot["ts"] = max(int(slot["ts"]), int(f.get("ts") or 0))
-        up_name = next((c["name"] for c in cards.values() if c["src"] == "up"), "")
+            # 每抽到一只就一个头像，不做同角色合并
+            cards.append({"svt_id": sid, "name": f["name"], "face": f["face"],
+                          "face_url": f["face_url"], "src": src,
+                          "ts": int(f.get("ts") or 0)})
+        up_name = next((c["name"] for c in cards if c["src"] == "up"), "")
+        cards.sort(key=lambda c: -int(c["ts"] or 0))
         sum_pools.append({
             "gid": p["gid"], "kind": p["kind"],
             "name": _short(p["name"], up_name, int(p["gid"]) or None),
             "full_name": p["name"],
             "draws": int(p["draws"] or 0),
-            "ts": max((int(c["ts"] or 0) for c in cards.values()), default=0),
-            "cards": sorted(cards.values(),
-                            key=lambda c: ({"up": 0, "bag": 1, "off": 2,
-                                            "normal": 3, "unknown": 4}.get(c["src"], 9),
-                                           -int(c["svt_id"]))),
+            "ts": max((int(c["ts"] or 0) for c in cards), default=0),
+            "cards": cards,
         })
     sum_pools.sort(key=lambda e: -int(e["ts"] or 0))
-    sum_stat["total"] = sum(int(c["count"]) for e in sum_pools for c in e["cards"])
+    sum_stat["total"] = sum(len(e["cards"]) for e in sum_pools)
     _den = sum_stat["up"] + sum_stat["off"]
     sum_stat["up_rate"] = (sum_stat["up"] / _den * 100) if _den else 0.0
 
