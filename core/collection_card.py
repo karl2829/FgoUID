@@ -13,8 +13,7 @@ import hashlib
 import html as _html
 from pathlib import Path
 
-from . import card_time, render, store
-from .account_card import _nick_html
+from . import card_time, player_identity, render, store
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "collection_card.html"
@@ -112,18 +111,16 @@ def collect(user_id: str | None, mode: str = "5", cls: str = "") -> dict:
             "face": f"fig_{sid}.png", "face_url": FACE.format(sid),
         })
     items.sort(key=lambda x: -x["cno"])
-    # 图鉴只有一张图，必须标清是谁的：带御主名 + UID
-    master = ""
+    # 图鉴只有一张图，必须标清是谁的：身份条（御主名/游戏 UID/中意从者头像）
+    owner = {}
     try:
         if uid:
             prof = userprofile.load(uid) or {}
-            nm = str(prof.get("name") or "").strip()
-            code = str(prof.get("friend_code") or uid)
-            master = f"{nm}　UID {code}" if nm else f"UID {code}"
+            owner = player_identity.build(prof, uid)
     except Exception:
-        master = ""
+        owner = {}
     return {
-        "mode": mode, "items": items, "master": master,
+        "mode": mode, "items": items, "owner": owner,
         "rarities": rarities,
         "total": len(items),
         "got": sum(1 for x in items if x["owned"]),
@@ -174,7 +171,7 @@ def html(model: dict) -> str:
         "TODAY": today,
         "DATA_AT": data_at,
         "DATA_CLS": "warn" if stale else "",
-        "MASTER": _nick_html(model.get("master") or ""),
+        "OWNER": player_identity.block(model.get("owner"), show_push=False),
         "COUNT": f'{model["got"]} / {model["total"]}',
         "PCT": f"{pct:.1f}%",
         "GRID": _grid(model["items"]),
@@ -202,6 +199,9 @@ async def get_png(model: dict, quality: str = "hd") -> bytes | None:
     from ..card import fetch as card_fetch
 
     mapping = {it["face"]: it["face_url"] for it in model["items"]}
+    owner = model.get("owner") or {}
+    if owner.get("face") and owner.get("face_url"):
+        mapping[owner["face"]] = owner["face_url"]
     images = await asyncio.to_thread(card_fetch.remote_images, mapping, 8)
     png = await render.render_png(h, TEMPLATE.parent, quality=quality,
                                   extra_images=images, width=WIDTH,

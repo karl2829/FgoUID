@@ -107,7 +107,7 @@ def bond_list_html(model: dict) -> str:
         "DATA_CLS": "warn" if stale else "",
         "CHIPS": _chips(model or {}),
         "BODY": _body(model),
-        "OWNER": player_identity.block((model or {}).get("owner")),
+        "OWNER": player_identity.block((model or {}).get("owner"), show_push=False),
         "NOTE": esc(_note(model)),
     }.items():
         html = html.replace("{{%s}}" % key, val)

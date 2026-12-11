@@ -5,7 +5,7 @@ import asyncio
 import hashlib
 import html as _html
 
-from . import card_time, render, store
+from . import card_time, player_identity, render, store
 from . import stars as _stars
 from .account_card import CLASS_CN, FACE, TEMPLATE
 
@@ -17,7 +17,8 @@ def _stamp(model_saved_at: int = 0) -> tuple[str, str, bool]:
 
 
 def coins_html(rows: list[dict], rarity: int, saved_at: int = 0,
-               single: dict | None = None, all_rows: list[dict] | None = None) -> str:
+               single: dict | None = None, all_rows: list[dict] | None = None,
+               owner: dict | None = None) -> str:
     esc = _html.escape
     today, data_at, stale = _stamp(saved_at)
     full = all_rows if all_rows is not None else rows
@@ -67,6 +68,7 @@ def coins_html(rows: list[dict], rarity: int, saved_at: int = 0,
     html = TEMPLATE_FILE.read_text(encoding="utf-8")
     for key, val in {"TITLE": title, "TODAY": today, "DATA_AT": data_at,
                      "DATA_CLS": "warn" if stale else "",
+                     "OWNER": player_identity.block(owner, show_push=False),
                      "SUMMARY": summary, "BODY": body}.items():
         html = html.replace("{{%s}}" % key, val)
     left = [m for m in html.split("{{") if "}}" in m and m.split("}}")[0].isupper()]
@@ -77,10 +79,11 @@ def coins_html(rows: list[dict], rarity: int, saved_at: int = 0,
 
 async def get_coins_png(rows: list[dict], rarity: int, quality: str = "std",
                         saved_at: int = 0, single: dict | None = None,
-                        all_rows: list[dict] | None = None) -> bytes | None:
+                        all_rows: list[dict] | None = None,
+                        owner: dict | None = None) -> bytes | None:
     if not render.available() or not rows:
         return None
-    html = coins_html(rows, rarity, saved_at, single, all_rows)
+    html = coins_html(rows, rarity, saved_at, single, all_rows, owner)
     key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]
     folder = store.file("cards")
     folder.mkdir(parents=True, exist_ok=True)
@@ -90,6 +93,8 @@ async def get_coins_png(rows: list[dict], rarity: int, quality: str = "std",
     from ..card import fetch as card_fetch
 
     mapping = {}
+    if owner and owner.get("face") and owner.get("face_url"):
+        mapping[owner["face"]] = owner["face_url"]
     for r in rows:
         sid = int(r["svt_id"])
         mapping[f"face_{sid}.png"] = FACE.format(sid)
