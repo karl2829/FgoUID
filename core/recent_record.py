@@ -16,7 +16,7 @@ from collections import Counter
 from . import db as _db
 from . import hist_store
 
-LIMITED_SLOTS = 9
+DETAIL_SLOTS = 9
 NORMAL_SLOTS = 1
 FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 
@@ -171,37 +171,6 @@ def _tally(items: list[dict]) -> list[dict]:
             sorted(cnt.items(), key=lambda kv: (-kv[1], kv[0]))]
 
 
-def _merge_normal(entries: list[dict]) -> dict | None:
-    """把多个常驻/剧情池并成 1 条。"""
-    entries = [e for e in entries if e]
-    if not entries:
-        return None
-    five: list[dict] = []
-    for e in entries:
-        for f in e["five"]:
-            f = dict(f)
-            f["cost"] = 0
-            f["unknown"] = False
-            five.append(f)
-    five.sort(key=lambda x: -int(x.get("id") or 0))
-    return {
-        "gid": "normal",
-        "name": "常驻 / 剧情召唤",
-        "kind": KIND_NORMAL,
-        "started_at": min(e["started_at"] for e in entries) or 0,
-        "last_ts": max(e["last_ts"] for e in entries),
-        "draws": sum(e["draws"] for e in entries),
-        "five": five,
-        "four": _tally([{"name": x["name"]} for e in entries for x in e["four"]]),
-        "ce5": _tally([{"name": x["name"]} for e in entries for x in e["ce5"]]),
-        "ce4": _tally([{"name": x["name"]} for e in entries for x in e["ce4"]]),
-        "incomplete": any(e["incomplete"] for e in entries),
-        "missing": sum(e["missing"] for e in entries),
-        "partial": True,
-        "unresolved": sum(e["unresolved"] for e in entries),
-    }
-
-
 def _day_key(ts: int) -> tuple:
     try:
         lt = time.localtime(int(ts))
@@ -294,15 +263,16 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
     rate = (stone_five / stone_draws * 100) if stone_draws else 0.0
     avg = (stone_draws / stone_five) if stone_five else 0.0
 
-    # 最近明细：已核实的 9 限定 + 1 常驻 + 福袋（福袋不列出来源就对不上汇总）
-    limited = [p for p in verified if p["kind"] in (KIND_LIMITED, KIND_UNKNOWN)]
-    limited.sort(key=lambda p: -int(p["last_ts"] or 0))
-    normal = _merge_normal([p for p in verified if p["kind"] == KIND_NORMAL])
-    bags = [p for p in verified if p["kind"] == KIND_BAG]
-    shown_limited = limited[:LIMITED_SLOTS]
-    detail = shown_limited + ([normal] if normal else []) + bags
-    detail.sort(key=lambda p: -int(p["last_ts"] or 0))
-    more = len(limited) - len(shown_limited)
+    # 最近明细：按最近抽卡时间，取前 9 个「有有效输出」的已核实卡池。
+    # 有效输出 = 四星/五星从者、四星/五星礼装；只有 3★ 或道具的池不占名额。
+    def _has_output(p: dict) -> bool:
+        return bool(p.get("five") or p.get("four")
+                    or p.get("ce5") or p.get("ce4"))
+
+    output_pools = [p for p in verified if _has_output(p)]
+    output_pools.sort(key=lambda p: -int(p["last_ts"] or 0))
+    detail = output_pools[:DETAIL_SLOTS]
+    more = len(output_pools) - len(detail)
 
     missing_draws = sum(int(x["draws"] or 0) for x in excluded)
     excluded.sort(key=lambda x: -int(x["draws"] or 0))
