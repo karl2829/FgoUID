@@ -294,12 +294,13 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
     rate = (stone_five / stone_draws * 100) if stone_draws else 0.0
     avg = (stone_draws / stone_five) if stone_five else 0.0
 
-    # 最近明细：已核实的 9 限定 + 1 常驻
+    # 最近明细：已核实的 9 限定 + 1 常驻 + 福袋（福袋不列出来源就对不上汇总）
     limited = [p for p in verified if p["kind"] in (KIND_LIMITED, KIND_UNKNOWN)]
     limited.sort(key=lambda p: -int(p["last_ts"] or 0))
     normal = _merge_normal([p for p in verified if p["kind"] == KIND_NORMAL])
+    bags = [p for p in verified if p["kind"] == KIND_BAG]
     shown_limited = limited[:LIMITED_SLOTS]
-    detail = shown_limited + ([normal] if normal else [])
+    detail = shown_limited + ([normal] if normal else []) + bags
     detail.sort(key=lambda p: -int(p["last_ts"] or 0))
     more = len(limited) - len(shown_limited)
 
