@@ -201,6 +201,16 @@ def _append_card(sk: dict) -> str:
     )
 
 
+def _class_card(sk: dict) -> str:
+    """职阶技能：只有图标/名称/官方描述；无等级、无数值格。"""
+    return (
+        '<div class="sk"><div class="sk-h">' + _icon(str(sk.get("icon") or "")) +
+        f'<div class="sk-nm"><div class="nm">{_html.escape(str(sk.get("name") or ""))}</div></div>'
+        '</div>'
+        f'<div class="eff"><div class="ap-d">{_html.escape(str(sk.get("detail") or ""))}</div></div></div>'
+    )
+
+
 def _chip_cls(text: str, idx: int) -> str:
     t = str(text or "")
     if idx == 0:
@@ -246,6 +256,7 @@ def build_html(built: dict) -> str:
     d = built["detail"]
     detail = {"skills": lambda x: '<div class="list">' + "".join(_skill_card(sk) for sk in x.get("items") or []) + "</div>",
               "append": lambda x: '<div class="list">' + "".join(_append_card(sk) for sk in x.get("items") or []) + "</div>",
+              "class": lambda x: '<div class="list">' + "".join(_class_card(sk) for sk in x.get("items") or []) + "</div>",
               "np": _np_html}[d["kind"]](d)
     if d.get("missing"):
         detail = f'<div class="empty">{_html.escape(d["missing"])}</div>'

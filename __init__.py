@@ -100,7 +100,7 @@ HELP_TEXT = (
     "— 查询 —\n"
     "fgo<名称> — 从者/礼装/御主衣服（别名直接打）\n"
     "fgo从者 剑 伊吹童子 — 从者卡（重名加职阶）\n"
-    "fgo从者技能 ／ fgo从者宝具 ／ fgo从者追加技能 — 资料细分（No./套号）\n"
+    "fgo从者技能 ／ fgo从者宝具 ／ fgo从者追加技能 ／ fgo从者职阶技能 — 资料细分（No./套号）\n"
     "fgo礼装 黑杯 ／ fgo御主衣服 决战用迦勒底制服\n"
     "fgo活动 ／ fgo卡池 ／ fgo日历 — 活动、卡池、公告\n"
     "fgo阵容 弓冠 — Chaldea 共享阵容（下一页 翻页）\n"
@@ -218,7 +218,7 @@ async def _send_detail_arg(bot: Bot, ev: Event, arg: str, mode: str,
                            silent: bool = False) -> None:
     if not arg:
         cmd = {"skills": "fgo从者技能", "np": "fgo从者宝具",
-               "append": "fgo从者追加技能"}[mode]
+               "append": "fgo从者追加技能", "class": "fgo从者职阶技能"}[mode]
         return await bot.send(f"用法：{cmd} <从者名/编号>　例如 {cmd} 摩根")
     rows = find_servants(arg)
     if not rows:
@@ -227,6 +227,8 @@ async def _send_detail_arg(bot: Bot, ev: Event, arg: str, mode: str,
         return await bot.send(f"未找到从者：{arg}（可用「职阶 + 名称」区分重名）")
     if len(rows) > 1:
         return await bot.send(candidate_text(rows, parse_servant_query(arg)[0] or arg))
+    if mode == "class" and int(set_no or 1) != 1:
+        return await bot.send("职阶技能没有套号。\n用法：fgo从者职阶技能 <从者名/编号>")
     await _send_servant_detail(bot, ev, rows[0], mode, set_no, region)
 
 
@@ -397,6 +399,9 @@ async def fgo_servant(bot: Bot, ev: Event):
     if detail is not None:
         mode, arg, dset, ok = detail
         if not ok:
+            if mode == "class":
+                return await bot.send(
+                    "职阶技能没有套号。\n用法：fgo从者职阶技能 <从者名/编号>")
             return
         return await _send_detail_arg(bot, ev, arg, mode, dset, region)
     # 末尾数字 = 第几套技能/宝具：fgo从者 所长 2
