@@ -29,7 +29,7 @@ CE = {900: {"name": "五星礼装E", "rarity": 5},
 def test_cost_pulls_and_drop_counts(monkeypatch):
     now = int(time.time())
     # 锚点池：提供更早的记录起点，自身因未覆盖开池首日被排除
-    gacha = {0: {"name": "旧池", "gtype": "stone", "started_at": now - 40000},
+    gacha = {0: {"name": "旧池", "gtype": "stone", "started_at": now - 200000},
              1: {"name": "限定池", "gtype": "stone", "started_at": now - 5000}}
     rows = [
         [1, 200, now - 40],      # 四星
@@ -58,6 +58,9 @@ def test_cost_pulls_and_drop_counts(monkeypatch):
     grid = {g["name"]: g for g in data["five_grid"]}
     assert grid["五星从者A"]["count"] == 1 and grid["五星从者A"]["cost_text"] == "2"
     assert grid["五星从者B"]["cost_text"] == "3"
+    # 起点之前的池整体不计入（不摊进总抽/断档）
+    assert data["before"][0]["name"] == "旧池"
+    assert s["total_draws"] == s["draws"]
 
 
 def test_pool_not_covering_opening_day_is_excluded(monkeypatch):
@@ -68,22 +71,25 @@ def test_pool_not_covering_opening_day_is_excluded(monkeypatch):
     _patch(monkeypatch, gacha, SVT, CE)
     data = rr.build(_meta({"1": rows}, {"1": 30}), {})
     assert data["pools"] == []
-    assert data["excluded"][0]["reason"] == "未覆盖开池首日"
+    assert data["before"][0]["reason"] == "暂无有效统计起点"
     assert data["summary"]["verified_pools"] == 0
+    assert data["summary"]["total_draws"] == 0
 
 
 def test_pool_with_missing_draws_is_excluded(monkeypatch):
     """卡行数和 num 对不上 → 记录有缺口，不纳入。"""
     now = int(time.time())
-    gacha = {0: {"name": "旧池", "gtype": "stone", "started_at": now - 200000},
-             1: {"name": "限定池", "gtype": "stone", "started_at": now - 5000}}
+    gacha = {0: {"name": "起点池", "gtype": "stone", "started_at": now - 8000},
+             1: {"name": "缺记录池", "gtype": "stone", "started_at": now - 5000}}
     _patch(monkeypatch, gacha, SVT, CE)
-    data = rr.build(_meta({"0": [[1, 300, now - 20000]],
+    data = rr.build(_meta({"0": [[1, 300, now - 7000]],
                            "1": [[1, 100, now - 100]]},
                           {"0": 1, "1": 5}), {})
     reasons = [x["reason"] for x in data["excluded"]]
     assert "记录有缺口" in reasons
-    assert data["summary"]["draws"] == 0
+    assert data["summary"]["draws"] == 1
+    assert data["summary"]["gap_draws"] == 4
+    assert data["summary"]["total_draws"] == 6
 
 
 def test_top9_output_pools(monkeypatch):
@@ -111,7 +117,7 @@ def test_top9_output_pools(monkeypatch):
 def test_pool_with_only_three_star_output_is_hidden(monkeypatch):
     """只有三星/道具的池不算有效输出，不占明细名额。"""
     now = int(time.time())
-    gacha = {0: {"name": "旧池", "gtype": "stone", "started_at": now - 90000},
+    gacha = {0: {"name": "旧池", "gtype": "stone", "started_at": now - 200000},
              1: {"name": "有三星池", "gtype": "stone", "started_at": now - 500},
              2: {"name": "有五星池", "gtype": "stone", "started_at": now - 400}}
     hist = {"0": [[1, 300, now - 50000]],
@@ -127,7 +133,7 @@ def test_pool_with_only_three_star_output_is_hidden(monkeypatch):
 def test_output_pool_with_normal_kind_is_not_merged(monkeypatch):
     """有输出的常驻池按卡池单独展示，不再强行合并成一条。"""
     now = int(time.time())
-    gacha = {0: {"name": "旧池", "gtype": "stone", "started_at": now - 90000},
+    gacha = {0: {"name": "旧池", "gtype": "stone", "started_at": now - 200000},
              1: {"name": "剧情召唤", "gtype": "stone", "started_at": now - 500},
              2: {"name": "剧情召唤（复刻）", "gtype": "stone", "started_at": now - 400}}
     hist = {"0": [[1, 300, now - 50000]],
@@ -140,7 +146,7 @@ def test_output_pool_with_normal_kind_is_not_merged(monkeypatch):
 
 def test_gap_marks_incomplete(monkeypatch):
     now = int(time.time())
-    gacha = {0: {"name": "旧池", "gtype": "stone", "started_at": now - 500},
+    gacha = {0: {"name": "旧池", "gtype": "stone", "started_at": now - 200000},
              1: {"name": "限定池", "gtype": "stone", "started_at": now - 10}}
     _patch(monkeypatch, gacha, SVT, CE)
     meta = _meta({"0": [[1, 300, now - 400]], "1": [[1, 100, now - 5]]},
@@ -153,7 +159,7 @@ def test_gap_marks_incomplete(monkeypatch):
 
 def test_summary_excludes_bag_from_rate(monkeypatch):
     now = int(time.time())
-    gacha = {0: {"name": "旧池", "gtype": "stone", "started_at": now - 90000},
+    gacha = {0: {"name": "旧池", "gtype": "stone", "started_at": now - 200000},
              1: {"name": "限定池", "gtype": "stone", "started_at": now - 100},
              2: {"name": "福袋召唤", "gtype": "chargeStone", "started_at": now - 100}}
     hist = {"0": [[1, 300, now - 5000]],
@@ -200,7 +206,7 @@ def test_html_marks_incomplete_and_escapes(monkeypatch):
     from core.recent_record_card import html
 
     now = int(time.time())
-    gacha = {0: {"name": "旧池", "gtype": "stone", "started_at": now - 500},
+    gacha = {0: {"name": "旧池", "gtype": "stone", "started_at": now - 200000},
              1: {"name": "限定池", "gtype": "stone", "started_at": now - 100}}
     _patch(monkeypatch, gacha, SVT, CE)
     meta = _meta({"0": [[1, 300, now - 400]], "1": [[1, 100, now - 5]]},
@@ -225,7 +231,7 @@ def test_html_empty_state_has_no_sections(monkeypatch):
 def test_verified_bag_pool_is_shown_in_detail(monkeypatch):
     """福袋的五星计入合计，就必须能在明细里找到来源。"""
     now = int(time.time())
-    gacha = {0: {"name": "旧池", "gtype": "stone", "started_at": now - 90000},
+    gacha = {0: {"name": "旧池", "gtype": "stone", "started_at": now - 200000},
              2: {"name": "福袋召唤", "gtype": "chargeStone", "started_at": now - 100}}
     hist = {"0": [[1, 300, now - 5000]], "2": [[1, 101, now - 7]]}
     _patch(monkeypatch, gacha, SVT, CE)
