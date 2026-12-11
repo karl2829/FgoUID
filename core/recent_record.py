@@ -132,8 +132,7 @@ def _pool_stats(pid: str, rows: list, num: int, base: dict | None,
             five.append({"name": info["name"], "id": info["id"],
                          "face": f"face_{info['id']}.png",
                          "face_url": FACE.format(info["id"]),
-                         "cost": cost,
-                         "unknown": bool(partial and len(five) == 0)})
+                         "cost": cost})
         elif info["kind"] == "servant" and rarity == 4:
             four.append({"name": info["name"]})
         elif info["kind"] == "ce" and rarity == 5:
@@ -203,9 +202,37 @@ def _merge_normal(entries: list[dict]) -> dict | None:
     }
 
 
+def _day_key(ts: int) -> tuple:
+    try:
+        lt = time.localtime(int(ts))
+        return lt.tm_year, lt.tm_mon, lt.tm_mday
+    except (TypeError, ValueError, OSError):
+        return (0, 0, 0)
+
+
+def _verify(stats: dict, cards: int, num: int, coverage_start: int) -> tuple[bool, str]:
+    """是否「明确记录」：覆盖开池第一天 + 该池每一抽都能核实。
+
+    - 开池时间未知 → 无法核实；
+    - 开池日期早于记录起点 → 没覆盖开池第一天；
+    - 卡行数 != userGacha.num → 有抽缺记录（含道具行已剔除）；
+    - 池级基线对不上 → 有缺口。
+    """
+    started = int(stats.get("started_at") or 0)
+    if not started:
+        return False, "开池时间未知"
+    if coverage_start and _day_key(started) < _day_key(coverage_start):
+        return False, "未覆盖开池首日"
+    if not num or cards != num:
+        return False, "记录有缺口"
+    if stats.get("incomplete"):
+        return False, "记录有缺口"
+    return True, "已核实"
+
+
 def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
           now: int | None = None) -> dict:
-    """构造最近抽卡记录数据。``meta`` 是 ``userprofile.load_meta`` 的结果。"""
+    """构造最近抽卡记录数据（只统计每一抽都能核实的卡池）。"""
     sync = (meta or {}).get("sync") or {}
     hist = sync.get("hist") or {}
     nums = sync.get("nums") or {}
@@ -215,78 +242,88 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
     gacha = _gacha_table()
     svt, ce = _card_tables()
 
-    # 记录窗口（所有池）：先算，供池级完整性判断「记录起点」用
+    # 记录窗口（所有池）：先算，供「是否覆盖开池第一天」判断
     starts, ends = [], []
     for rows in hist.values():
         cards = _cards(rows)
         if cards:
             starts.append(cards[0]["ts"])
             ends.append(cards[-1]["ts"])
-    start = min(starts) if starts else 0
-    end = max(ends) if ends else 0
+    coverage_start = min(starts) if starts else 0
+    coverage_end = max(ends) if ends else 0
 
-    pools: list[dict] = []
+    verified: list[dict] = []
+    excluded: list[dict] = []
     for pid, rows in hist.items():
         ginfo = gacha.get(int(pid)) or {}
-        stats = _pool_stats(pid, rows, int(nums.get(pid) or 0),
-                            bases.get(pid), ginfo, svt, ce, start)
+        num = int(nums.get(pid) or 0)
+        stats = _pool_stats(pid, rows, num, bases.get(pid), ginfo, svt, ce,
+                            coverage_start)
         if stats["kind"] == "友情":
             continue
-        pools.append(stats)
+        cards = stats["draws"]
+        ok, reason = _verify(stats, cards, num, coverage_start)
+        stats["verified"] = ok
+        stats["reason"] = reason
+        if ok:
+            verified.append(stats)
+        else:
+            excluded.append({"gid": pid, "name": stats["name"],
+                             "kind": stats["kind"], "draws": cards,
+                             "reason": reason})
 
-    draws = sum(p["draws"] for p in pools)
-    five_n = sum(len(p["five"]) for p in pools)
-    four_n = sum(x["count"] for p in pools for x in p["four"])
-    ce5_n = sum(x["count"] for p in pools for x in p["ce5"])
-    ce4_n = sum(x["count"] for p in pools for x in p["ce4"])
-    bag_draws = sum(p["draws"] for p in pools if p["kind"] == KIND_BAG)
-    bag_five = sum(len(p["five"]) for p in pools if p["kind"] == KIND_BAG)
+    # 统计范围只覆盖已核实的池
+    v_starts = [min((c["ts"] for c in _cards(hist.get(p["gid"]) or [])), default=0)
+                for p in verified]
+    v_ends = [max((c["ts"] for c in _cards(hist.get(p["gid"]) or [])), default=0)
+              for p in verified]
+    v_starts = [t for t in v_starts if t]
+    v_ends = [t for t in v_ends if t]
+    start = min(v_starts) if v_starts else 0
+    end = max(v_ends) if v_ends else 0
+
+    draws = sum(p["draws"] for p in verified)
+    five_n = sum(len(p["five"]) for p in verified)
+    four_n = sum(x["count"] for p in verified for x in p["four"])
+    ce5_n = sum(x["count"] for p in verified for x in p["ce5"])
+    ce4_n = sum(x["count"] for p in verified for x in p["ce4"])
+    bag_draws = sum(p["draws"] for p in verified if p["kind"] == KIND_BAG)
+    bag_five = sum(len(p["five"]) for p in verified if p["kind"] == KIND_BAG)
     stone_draws = draws - bag_draws
     stone_five = five_n - bag_five
     rate = (stone_five / stone_draws * 100) if stone_draws else 0.0
     avg = (stone_draws / stone_five) if stone_five else 0.0
 
-    # 最近明细：9 限定 + 1 常驻
-    limited = [p for p in pools if p["kind"] in (KIND_LIMITED, KIND_UNKNOWN)]
+    # 最近明细：已核实的 9 限定 + 1 常驻
+    limited = [p for p in verified if p["kind"] in (KIND_LIMITED, KIND_UNKNOWN)]
     limited.sort(key=lambda p: -int(p["last_ts"] or 0))
-    normal = _merge_normal([p for p in pools if p["kind"] == KIND_NORMAL])
+    normal = _merge_normal([p for p in verified if p["kind"] == KIND_NORMAL])
     shown_limited = limited[:LIMITED_SLOTS]
     detail = shown_limited + ([normal] if normal else [])
     detail.sort(key=lambda p: -int(p["last_ts"] or 0))
     more = len(limited) - len(shown_limited)
 
-    alltime = _alltime(model)
+    missing_draws = sum(int(x["draws"] or 0) for x in excluded)
+    excluded.sort(key=lambda x: -int(x["draws"] or 0))
     return {
         "uid": str(uid or ""),
         "has_hist": bool(hist),
         "incomplete": incomplete,
         "gaps": gaps,
         "coverage": {"start": start, "end": end,
-                     "days": max(0, (end - start) // 86400) if start and end else 0},
-        "summary": {"pools": len(pools), "draws": draws, "five": five_n,
+                     "days": max(0, (end - start) // 86400) if start and end else 0,
+                     "record_start": coverage_start, "record_end": coverage_end},
+        "summary": {"pools": len(verified), "draws": draws, "five": five_n,
                     "four": four_n, "ce5": ce5_n, "ce4": ce4_n,
                     "bag_draws": bag_draws, "bag_five": bag_five,
                     "stone_draws": stone_draws, "stone_five": stone_five,
-                    "rate": rate, "avg": avg},
+                    "rate": rate, "avg": avg,
+                    "verified_pools": len(verified),
+                    "excluded_pools": len(excluded),
+                    "excluded_draws": missing_draws},
         "pools": detail,
         "more_limited": max(0, more),
-        "alltime": alltime,
-    }
-
-
-def _alltime(model: dict | None) -> dict:
-    """账号累计口径（登录快照），与年记录卡的「总记录」一致。"""
-    m = model or {}
-    return {
-        "draws": int(m.get("draws") or 0),
-        "bag_times": int(m.get("bag_times") or 0),
-        "five_owned": int(m.get("five_owned") or 0),
-        "five_kind": int(m.get("five") or 0),
-        "coll_five": int(m.get("coll_five") or 0),
-        "rate": float(m.get("rate") or 0),
-        "avg": float(m.get("avg") or 0),
-        "tier": str(m.get("tier") or ""),
-        "year": str(m.get("year") or time.strftime("%Y")),
+        "excluded": excluded,
     }
 
 
@@ -297,22 +334,24 @@ def text(data: dict) -> str:
                 "暂无逐抽记录：游戏端只保留约 60 天，登录后会开始累积。")
     s = data["summary"]
     cov = data["coverage"]
-    head = (f"最近抽卡记录 · 记录内 {s['draws']:,} 抽\n"
-            f"记录区间 {_day(cov['start'])} ~ {_day(cov['end'])}"
-            f"（{s['pools']} 个卡池）\n"
+    head = (f"最近抽卡记录（只统计可核实数据）\n"
+            f"统计范围 {_day(cov['start'])} ~ {_day(cov['end'])}\n"
+            f"核实 {s['pools']} 个卡池 / {s['draws']:,} 抽；"
+            f"未纳入 {s['excluded_pools']} 个 / {s['excluded_draws']:,} 抽\n"
             f"五星从者 {s['five']} · 四星从者 {s['four']} · "
             f"五星礼装 {s['ce5']} · 四星礼装 {s['ce4']}\n"
-            f"记录内出货率 {s['rate']:.2f}% · 平均 {s['avg']:.1f} 抽/五星")
+            f"出货率 {s['rate']:.2f}% · 平均 {s['avg']:.1f} 抽/五星")
     if data.get("incomplete"):
         head += "\n⚠ 抽卡记录不完整，统计仅供参考"
     lines = [head]
     for p in data["pools"]:
         names = "、".join(
             f"{f['name']}" + (f"（花费 {f['cost']} 抽）"
-                             if p["kind"] == KIND_LIMITED and not f.get("unknown")
-                             else "")
+                             if p["kind"] == KIND_LIMITED else "")
             for f in p["five"][:3]) or "无五星"
-        lines.append(f"· {p['name']}　{p['draws']} 抽　{names}")
+        lines.append(f"· {p['name']}　{p['draws']} 抽（已核实）　{names}")
+    for x in data.get("excluded") or []:
+        lines.append(f"✗ {x['name']}　{x['draws']} 抽　{x['reason']}（未纳入）")
     return "\n".join(lines)
 
 

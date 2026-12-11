@@ -29,19 +29,14 @@ def _pool_html(p: dict) -> str:
     esc = _html.escape
     tag_cls = {"福袋": "bag", "常驻": "normal", "未分类": "normal"}.get(p["kind"], "")
     tag = esc(p["kind"])
-    flags = []
-    if p.get("incomplete"):
-        flags.append('<span class="flag">记录有缺口</span>')
-    if p.get("partial") and p["kind"] not in ("常驻", "福袋"):
-        flags.append('<span class="flag">记录起点晚于开池</span>')
+    flags = ['<span class="flag">已核实</span>']
     five = p.get("five") or []
     shown5 = five[:4]
     parts = []
     for f in shown5:
         cost = ""
         if p["kind"] == "限定":
-            cost = ('<div class="cost">花费未知</div>' if f.get("unknown")
-                    else f'<div class="cost">花费 <i>{int(f["cost"])}</i> 抽</div>')
+            cost = f'<div class="cost">花费 <i>{int(f["cost"])}</i> 抽</div>'
         parts.append(
             f'<div class="drop5"><div class="face"><img src="../assets/{esc(f["face"])}"></div>'
             f'<div class="tx"><div class="nm">{esc(f["name"])}</div>{cost}</div></div>')
@@ -55,7 +50,7 @@ def _pool_html(p: dict) -> str:
         '<div class="pool">'
         f'<div class="top"><div class="nm">{esc(p["name"])}</div>'
         f'<span class="tag {tag_cls}">{tag}</span>'
-        f'<span class="draws">记录内 {int(p["draws"])} 抽</span>'
+        f'<span class="draws">{int(p["draws"])} 抽（全核实）</span>'
         f'{"".join(flags)}</div>'
         f'<div class="drops">{drops}</div>'
         '</div>'
@@ -67,7 +62,6 @@ def html(data: dict, owner: dict | None = None, saved_at: int = 0) -> str:
     today, data_at, stale = card_time.labels(saved_at)
     tpl = TEMPLATE_FILE.read_text(encoding="utf-8")
     s = data.get("summary") or {}
-    alltime = data.get("alltime") or {}
     cov = data.get("coverage") or {}
     if data.get("has_hist"):
         warn = ""
@@ -78,39 +72,43 @@ def html(data: dict, owner: dict | None = None, saved_at: int = 0) -> str:
                     + (f'（断档约 {days} 天）' if days else "")
                     + '，以下统计仅供参考。</div>')
         range_txt = (f"{_day(cov.get('start'))} ~ {_day(cov.get('end'))}"
-                     if cov.get("start") else "无记录")
-        flag = ('<span class="flag">记录不完整</span>'
-                if data.get("incomplete") else "")
+                     if cov.get("start") else "暂无")
         pools = "".join(_pool_html(p) for p in data.get("pools") or [])
         pools = (f'<div class="pools">{pools}</div>' if pools
-                 else f'<div class="empty">{EMPTY}</div>')
-        more = (f'<div class="more">还有 {data["more_limited"]} 个限定池未展示</div>'
+                 else '<div class="empty">没有满足核实条件的卡池'
+                      '（需覆盖开池首日且每一抽都能核实）</div>')
+        more = (f'<div class="more">还有 {data["more_limited"]} 个已核实限定池未展示</div>'
                 if data.get("more_limited") else "")
+        ex = data.get("excluded") or []
+        if ex:
+            shown = "".join(
+                f'<span class="ex">{esc(x["name"])}（{esc(x["reason"])}·{int(x["draws"])} 抽）</span>'
+                for x in ex[:6])
+            if len(ex) > 6:
+                shown += f'<span class="ex">等 {len(ex)} 个</span>'
+            ex_list = f'<div class="exlist"><b>未纳入：</b>{shown}</div>'
+        else:
+            ex_list = ""
         repl = {
             "WARN": warn,
-            "ALL_TIER": esc(alltime.get("tier") or "—"),
-            "ALL_RATE": f"{float(alltime.get('rate') or 0):.2f}",
-            "ALL_AVG": f"{float(alltime.get('avg') or 0):.1f}",
-            "ALL_DRAWS": f"{int(alltime.get('draws') or 0):,}",
-            "ALL_BAG": str(int(alltime.get("bag_times") or 0)),
-            "ALL_FIVE": str(int(alltime.get("five_owned") or 0)),
-            "ALL_FIVE_TOTAL": str(int(alltime.get("five_kind") or 0)),
-            "ALL_COLL_FIVE": str(int(alltime.get("coll_five") or 0)),
-            "SUM_RANGE": esc(range_txt),
-            "SUM_POOLS": str(int(s.get("pools") or 0)),
-            "SUM_FLAG": flag,
-            "SUM_DRAWS": f"{int(s.get('draws') or 0):,}",
+            "SCOPE_RANGE": esc(range_txt),
+            "VER_POOLS": str(int(s.get("verified_pools") or 0)),
+            "VER_DRAWS": f"{int(s.get('draws') or 0):,}",
+            "EX_POOLS": str(int(s.get("excluded_pools") or 0)),
+            "EX_DRAWS": f"{int(s.get('excluded_draws') or 0):,}",
+            "EX_LIST": ex_list,
             "SUM_FIVE": str(int(s.get("five") or 0)),
             "SUM_FOUR": str(int(s.get("four") or 0)),
             "SUM_CE5": str(int(s.get("ce5") or 0)),
             "SUM_CE4": str(int(s.get("ce4") or 0)),
             "SUM_RATE": f"{float(s.get('rate') or 0):.2f}",
+            "SUM_AVG": f"{float(s.get('avg') or 0):.1f}",
             "POOLS": pools,
             "MORE": more,
         }
     else:
         # 没有逐抽记录：只出御主信息 + 提示，不画空框
-        a = tpl.index('<div class="sec-h"><div class="bar"></div><div class="t">抽卡数据汇总</div>')
+        a = tpl.index('<div class="sec-h"><div class="bar"></div><div class="t">数据核实</div>')
         b = tpl.index('<div class="orn end">')
         tpl = tpl[:a] + f'<div class="empty">{EMPTY}</div>\n\n' + tpl[b:]
         repl = {"WARN": "", "POOLS": "", "MORE": ""}
