@@ -66,7 +66,8 @@ def _servant_rows(ids: list[int]) -> dict[int, dict]:
 
 
 def build(meta: dict | None, cls_key: str = "", show_all: bool = False,
-          limit: int = MAX_ROWS, saved_at: int = 0) -> dict:
+          limit: int = MAX_ROWS, saved_at: int = 0,
+          owner: dict | None = None) -> dict:
     """汇总档 → 羁绊一览模型；``meta`` 里没有 bonds 时返回 {"missing": True}。"""
     meta = meta or {}
     bonds = meta.get("bonds")
@@ -129,6 +130,7 @@ def build(meta: dict | None, cls_key: str = "", show_all: bool = False,
                    else CLS_CN.get(cls_key, cls_key or "")),
         "show_all": show_all,
         "saved_at": int(saved_at or 0),
+        "owner": owner or {},
     }
 
 
@@ -139,9 +141,13 @@ def text(model: dict) -> str:
     if not model["groups"]:
         return ("还没有羁绊 10 及以上的从者。\n"
                 "发 fgo我的羁绊 全部 看所有有羁绊记录的从者。")
-    lines = [f"从者羁绊（{'全部' if model['show_all'] else '羁绊 10+'}）"
-             f"{model['cls_cn'] + '　' if model['cls_cn'] else ''}"
-             f"{model['shown']}/{model['total']} 位"]
+    who = model.get("owner") or {}
+    head = (f"{who.get('name') or '未知御主'}　UID {who.get('uid') or '未知'}"
+            if who else "")
+    lines = [head] if head else []
+    lines.append(f"从者羁绊（{'全部' if model['show_all'] else '羁绊 10+'}）"
+                 f"{model['cls_cn'] + '　' if model['cls_cn'] else ''}"
+                 f"{model['shown']}/{model['total']} 位")
     for g in model["groups"]:
         names = "、".join(x["name"] for x in g["items"][:10])
         more = f" 等 {len(g['items'])} 位" if len(g["items"]) > 10 else ""

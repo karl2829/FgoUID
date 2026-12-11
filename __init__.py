@@ -3197,7 +3197,7 @@ async def fgo_bond_level_list(bot: Bot, ev: Event):
     """
     if _rate_limited(bot, ev):
         return
-    from .core import bond_list, profile_store, userprofile
+    from .core import bond_list, player_identity, profile_store, userprofile
 
     uid = profile_store.uid_of(ev.user_id)
     if not uid:
@@ -3219,7 +3219,9 @@ async def fgo_bond_level_list(bot: Bot, ev: Event):
             "· 全部：看所有有羁绊记录的从者（最多前 150 位）\n"
             "例：fgo我的羁绊 术　／　fgo我的羁绊 狂 全部")
     saved_at = int((userprofile.info(uid) or {}).get("saved_at") or 0)
-    model = bond_list.build(meta, cls_key, show_all, saved_at=saved_at)
+    prof = userprofile.load(uid) or {}
+    owner = player_identity.build(prof, uid)
+    model = bond_list.build(meta, cls_key, show_all, saved_at=saved_at, owner=owner)
     if not model.get("groups"):
         scope = f"{model.get('cls_cn')}职阶" if cls_key else ""
         if cls_key:
@@ -3250,7 +3252,7 @@ async def fgo_my_servants(bot: Bot, ev: Event):
     """我的从者 / 我的百级从者：百级从者等级卡（两条指令同输出）。"""
     if _rate_limited(bot, ev):
         return
-    from .core import profile_store, servant_levels, userprofile
+    from .core import player_identity, profile_store, servant_levels, userprofile
 
     uid = profile_store.uid_of(ev.user_id)
     if not uid:
@@ -3268,7 +3270,9 @@ async def fgo_my_servants(bot: Bot, ev: Event):
             "从者数据还没同步（这是新加的字段）。\n"
             "发一次 fgo刷新 就有了（增量同步，几秒到几十秒）。")
     saved_at = int((userprofile.info(uid) or {}).get("saved_at") or 0)
-    model = servant_levels.build(meta, saved_at=saved_at)
+    prof = userprofile.load(uid) or {}
+    owner = player_identity.build(prof, uid)
+    model = servant_levels.build(meta, saved_at=saved_at, owner=owner)
     if not model.get("groups"):
         return await bot.send("还没有 100 级及以上的从者。")
     if image_on(ev):

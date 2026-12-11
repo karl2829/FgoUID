@@ -11,7 +11,7 @@ import hashlib
 import html as _html
 from pathlib import Path
 
-from . import card_time, render, store
+from . import card_time, player_identity, render, store
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "servant_levels_card.html"
@@ -100,6 +100,7 @@ def card_html(model: dict) -> str:
         "NOTE_TOP": esc(note_top),
         "CHIPS": _chips(model or {}),
         "BODY": _body(model),
+        "OWNER": player_identity.block((model or {}).get("owner")),
         "NOTE": esc(_note(model or {})),
     }.items():
         html = html.replace("{{%s}}" % key, val)
@@ -125,6 +126,9 @@ async def get_servant_levels_png(model: dict, quality: str = "std") -> bytes | N
     from ..card import fetch
 
     mapping = {}
+    owner = model.get("owner") or {}
+    if owner.get("face") and owner.get("face_url"):
+        mapping[owner["face"]] = owner["face_url"]
     for g in model["groups"]:
         for it in g["items"]:
             mapping[it["face"]] = it["face_url"]

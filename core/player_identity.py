@@ -1,0 +1,42 @@
+# -*- coding: utf-8 -*-
+"""玩家身份块：御主名 + 游戏 UID + 中意从者头像。
+
+「我的羁绊」「我的从者」共用；数据来自汇总档 model（``name`` / ``push``），
+UID 用登录快照的 ``userId``，不是好友码。
+"""
+from __future__ import annotations
+
+import html as _html
+
+
+def build(profile: dict | None, uid: int | str = "") -> dict:
+    profile = profile or {}
+    push = profile.get("push") or {}
+    return {
+        "name": str(profile.get("name") or "未知御主"),
+        "uid": str(uid or "未知"),
+        "face": str(push.get("face") or ""),
+        "face_url": str(push.get("face_url") or ""),
+        "push_name": str(push.get("name") or ""),
+    }
+
+
+def block(owner: dict | None) -> str:
+    o = owner or {}
+    name = _html.escape(str(o.get("name") or "未知御主"))
+    uid = _html.escape(str(o.get("uid") or "未知"))
+    face = str(o.get("face") or "")
+    img = (f'<img src="../assets/{_html.escape(face)}">' if face
+           else '<div class="owner-no">?</div>')
+    push = (_html.escape(str(o.get("push_name"))) if o.get("push_name")
+            else "未设置")
+    return (
+        '<div class="owner">'
+        f'<div class="owner-face">{img}</div>'
+        '<div class="owner-tx">'
+        f'<div class="owner-name">{name}</div>'
+        f'<div class="owner-uid">UID {uid}</div>'
+        '</div>'
+        f'<div class="owner-push">中意从者 · {push}</div>'
+        '</div>'
+    )

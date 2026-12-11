@@ -39,3 +39,23 @@ def test_missing_model_does_not_crash():
     html = sc.card_html({"missing": True})
     assert "从者数据还没同步" in html
     assert "{{" not in html
+
+
+def test_owner_block_on_level_card():
+    def info(ids):
+        return {int(i): {"svt_id": int(i), "name": f"从者{i}", "cls": "saber",
+                         "rarity": 5, "cno": int(i)} for i in ids}
+    old = sl._servant_rows
+    sl._servant_rows = info
+    try:
+        model = sl.build({"usv_raw": {"1": {"lv": 120}}}, owner={
+            "name": "卡尔", "uid": "100100996323",
+            "face": "face_100100.png", "face_url": "https://example/face.png",
+            "push_name": "阿尔托莉雅",
+        })
+    finally:
+        sl._servant_rows = old
+    html = sc.card_html(model)
+    assert "卡尔" in html and "UID 100100996323" in html
+    assert "中意从者 · 阿尔托莉雅" in html
+    assert "face_100100.png" in html

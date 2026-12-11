@@ -54,7 +54,8 @@ def _sort_key(row: dict) -> tuple:
             -int(row["rarity"]), int(row.get("cno") or 9999), row["name"])
 
 
-def build(meta: dict | None, saved_at: int = 0, limit: int = MAX_ROWS) -> dict:
+def build(meta: dict | None, saved_at: int = 0, limit: int = MAX_ROWS,
+          owner: dict | None = None) -> dict:
     """汇总档 → 百级从者等级模型；没有 ``usv_raw`` 时返回 ``{"missing": True}``。"""
     meta = meta or {}
     usv = meta.get("usv_raw")
@@ -121,6 +122,7 @@ def build(meta: dict | None, saved_at: int = 0, limit: int = MAX_ROWS) -> dict:
         "max_level": max_level,
         "unmatched": max(0, unmatched),
         "saved_at": int(saved_at or 0),
+        "owner": owner or {},
     }
 
 
@@ -130,7 +132,11 @@ def text(model: dict) -> str:
         return "从者数据还没同步，发一次 fgo刷新 就有了。"
     if not model.get("groups"):
         return "还没有 100 级及以上的从者。"
-    lines = [f"我的从者（百级及以上）{model['total']} 位"]
+    who = model.get("owner") or {}
+    head = (f"{who.get('name') or '未知御主'}　UID {who.get('uid') or '未知'}"
+            if who else "")
+    lines = [head] if head else []
+    lines.append(f"我的从者（百级及以上）{model['total']} 位")
     for g in model["groups"]:
         names = "、".join(
             f"{x['name']}（Lv.{x['lv']}）" for x in g["items"][:12])
