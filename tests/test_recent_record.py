@@ -78,7 +78,8 @@ def test_pool_with_missing_draws_is_excluded(monkeypatch):
     assert data["summary"]["draws"] == 0
 
 
-def test_nine_limited_plus_one_normal(monkeypatch):
+def test_top9_output_pools(monkeypatch):
+    """最近明细 = 最近 9 个有有效输出（四星及以上）的卡池。"""
     now = int(time.time())
     gacha, hist, nums = {}, {}, {}
     gacha[0] = {"name": "旧池", "gtype": "stone", "started_at": now - 200000}
@@ -87,26 +88,45 @@ def test_nine_limited_plus_one_normal(monkeypatch):
     for i in range(1, 13):
         gid = str(i)
         gacha[i] = {"name": f"限定池{i}", "gtype": "stone",
-                    "started_at": now - (20 - i) * 1000}
-        hist[gid] = [[1, 100, now - (20 - i) * 1000 + 10]]
-        nums[gid] = 1
-    for i, gid in enumerate(("90", "91")):
-        gacha[int(gid)] = {"name": f"剧情召唤{i}", "gtype": "stone",
-                           "started_at": now - 15000 + i}
-        hist[gid] = [[1, 101, now - 100000 + i + 5]]
+                    "started_at": now - (30 - i) * 1000}
+        # 每池都出五星（有效输出）
+        hist[gid] = [[1, 100, now - (30 - i) * 1000 + 10]]
         nums[gid] = 1
     _patch(monkeypatch, gacha, SVT, CE)
     data = rr.build(_meta(hist, nums), {})
-    limited = [p for p in data["pools"] if p["kind"] == "限定"]
-    normal = [p for p in data["pools"] if p["kind"] == "常驻"]
-    assert len(limited) == 9
-    assert len(normal) == 1
-    assert normal[0]["draws"] == 2
-    assert normal[0]["name"] == "常驻 / 剧情召唤"
-    # 最新的限定池必须入选，最老的 3 个被裁掉
-    names = {p["name"] for p in limited}
-    assert "限定池12" in names and "限定池1" not in names
+    assert len(data["pools"]) == 9
+    names = {p["name"] for p in data["pools"]}
+    assert "限定池12" in names and "限定池3" not in names
     assert data["more_limited"] == 3
+
+
+def test_pool_with_only_three_star_output_is_hidden(monkeypatch):
+    """只有三星/道具的池不算有效输出，不占明细名额。"""
+    now = int(time.time())
+    gacha = {0: {"name": "旧池", "gtype": "stone", "started_at": now - 90000},
+             1: {"name": "有三星池", "gtype": "stone", "started_at": now - 500},
+             2: {"name": "有五星池", "gtype": "stone", "started_at": now - 400}}
+    hist = {"0": [[1, 300, now - 50000]],
+            "1": [[1, 300, now - 300]],
+            "2": [[1, 100, now - 200]]}
+    _patch(monkeypatch, gacha, SVT, CE)
+    data = rr.build(_meta(hist, {"0": 1, "1": 1, "2": 1}), {})
+    assert [p["name"] for p in data["pools"]] == ["有五星池"]
+    assert data["summary"]["verified_pools"] == 2
+
+
+def test_output_pool_with_normal_kind_is_not_merged(monkeypatch):
+    """有输出的常驻池按卡池单独展示，不再强行合并成一条。"""
+    now = int(time.time())
+    gacha = {0: {"name": "旧池", "gtype": "stone", "started_at": now - 90000},
+             1: {"name": "剧情召唤", "gtype": "stone", "started_at": now - 500},
+             2: {"name": "剧情召唤（复刻）", "gtype": "stone", "started_at": now - 400}}
+    hist = {"0": [[1, 300, now - 50000]],
+            "1": [[1, 100, now - 300]],
+            "2": [[1, 101, now - 200]]}
+    _patch(monkeypatch, gacha, SVT, CE)
+    data = rr.build(_meta(hist, {"0": 1, "1": 1, "2": 1}), {})
+    assert len([p for p in data["pools"] if p["kind"] == "常驻"]) == 2
 
 
 def test_gap_marks_incomplete(monkeypatch):
