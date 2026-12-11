@@ -75,9 +75,9 @@ def html(data: dict, owner: dict | None = None, saved_at: int = 0) -> str:
                      if cov.get("start") else "暂无")
         pools = "".join(_pool_html(p) for p in data.get("pools") or [])
         pools = (f'<div class="pools">{pools}</div>' if pools
-                 else '<div class="empty">没有满足核实条件的卡池'
-                      '（需覆盖开池首日且每一抽都能核实）</div>')
-        more = (f'<div class="more">还有 {data["more_limited"]} 个已核实限定池未展示</div>'
+                 else '<div class="empty">核实范围内没有可展示的有效输出'
+                      '（需覆盖开池首日、每一抽可核实，且出过四星及以上）</div>')
+        more = (f'<div class="more">还有 {data["more_limited"]} 个有有效输出的卡池未展示</div>'
                 if data.get("more_limited") else "")
         ex = data.get("excluded") or []
         if ex:
