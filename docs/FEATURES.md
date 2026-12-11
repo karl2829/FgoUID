@@ -46,10 +46,11 @@
 | `fgo御主衣服 <名>` | — | wiki-data（御主衣服卡；检索见 search-routing）|
 | `fgo活动` / `fgo卡池` / `fgo日历` | 活动日历 | gacha-event |
 | `fgo阵容 <关卡> [N]` | 配队/队伍 | chaldea |
-| `fgo我的图鉴 [四星] [职阶]` | 从者图鉴 | profile |
+| `fgo我的图鉴 [四星] [职阶]` | 从者图鉴/图鉴 | profile |
 | `fgo档案` | 我的/御主档案 | profile |
 | `fgo我的羁绊` | 羁绊一览/羁绊查询 | profile |
-| `fgo我的硬币 [从者]` | 币/金币 | profile |
+| `fgo我的从者` / `fgo我的百级从者` | —（两条同输出）| profile |
+| `fgo我的硬币 [从者]` | 硬币/币/金币 | profile |
 | `fgo羁绊户口` | 户口 | bond-bonus |
 | `fgo羁绊加成 <礼装>` | 羁绊加成礼装 | bond-bonus |
 | `fgo羁绊礼装` | 羁绊礼装从者 | wiki-data |

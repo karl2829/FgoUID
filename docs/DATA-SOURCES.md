@@ -77,6 +77,7 @@ fgo<功能>
 | 五星/四星全量 + 图鉴编号 + 获取类别 | `servant_entities` + `servant_cno`（wiki/Atlas basic_servant）|
 | 持有数量 | 用户档 `meta.coll_raw` / `meta.usv_raw`（游戏快照）|
 | 头像 | Atlas CDN `Faces/f_{id}0.png` |
+| 身份条 | `model.name` / `userGame.userId` / `model.push`（中意从者头像）|
 
 ### 3.5 个人数据：档案 / 周常 / 硬币 `fgo档案` / `fgo周常` / `fgo我的硬币`
 | 数据 | 来源 |
@@ -86,6 +87,7 @@ fgo<功能>
 | 五星图鉴分母 | `servant_entities`（口径见 FEATURES 第 8 节）|
 | 周常/月常/礼物箱/圣杯铸造/职阶星图 | 游戏快照 `meta.daily`（`fgo周常`）|
 | 从者币 | 游戏快照硬币字段（`fgo我的硬币`）|
+| 身份条 | `model.name` / `userGame.userId` / `model.push`（中意从者头像）|
 
 ### 3.6 抽卡记录（当年 / 全部 / 时间轴）
 | 数据 | 来源 |
