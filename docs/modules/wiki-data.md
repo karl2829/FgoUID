@@ -208,7 +208,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | 模型 | `core/servant_detail.py::build(servant_id, mode, set_no)` | `load_card_model` → `apply_set` 选套 → 组 `BRIEF` / `DETAIL` / `set_line`；不查库、不联网 |
 | 模板 | `templates/servant_detail_card.html` | 1080 暗金；外框/页脚沿用 `templates/base_card.html`；`{{BRIEF}}` + `.rule` + `{{SECTION_TITLE}}` + `{{SET_LINE}}` + `{{DETAIL}}` + `.orn` + `{{FOOT}}`；四条指令共用 |
 | 渲染 | `core/servant_detail_card.py::get_png` | 按 HTML 哈希缓存到 `cards/detail_*.img`；超高卡（>3600px 或 hd >2MB）自动降 `std` WebP；渲染失败返回 `None`，入口降级文字 |
-| 数据 | wiki `card-render/build_data.py::parse_append_skills` | 从 `<wiki>/raw/servants/{CN,JP}/{id}.json` 的 `appendPassive` 生成 `append_skills`（名称/描述/图标/Lv.1~10 主数值）；CN/JP 各自一份 |
+| 数据 | wiki `card-render/build_data.py::parse_append_skills` | 从 `<wiki>/raw/servants/{CN,JP}/{id}.json` 的 `appendPassive` 生成 `append_skills`（中文名/日文名/描述/图标/Lv.1~10 主数值）；CN 日文名按 appendPassive 顺序取 JP raw |
 | 数据 | wiki `scripts/gen_servant_cards.py` | 重新生成 `data/servant_cards.json`，契约新增 `append_skills`；FGOUID 不需要再解析 raw |
 | 数据 | `tools/sync_cards_all.py` | 重跑即把 `np.modules`（卫宫/太空伊什塔尔/玉兔等）与 `append_skills` 落库；当前 DB 是旧契约 |
 
@@ -254,7 +254,7 @@ fgo-wiki raw/servants/{CN,JP}/{id}.json
 ```
 
 - 契约 `schema_version` 仍为 1；`class_skills` 是新增字段，读取层缺字段时按「无数据」处理。
-- 每条字段：`name` / `detail` / `icon` / `funcs`（`type`/`label`/`value`）。`funcs` 是**固定效果值**，不是等级数值；只显示可确认的百分比/固定值，未知/扁平值不强行转百分比。
+- 每条字段：`id` / `name` / `name_jp` / `detail` / `icon` / `funcs`（`type`/`label`/`value`）。`funcs` 是**固定效果值**，不是等级数值；只显示可确认的百分比/固定值，未知/扁平值不强行转百分比。
 - **隐藏 function**：raw `classPassive.functions` 可能比 `detail` 多（如诺克娜蕾「融化之心」多出暴击率）；只显示 `detail` 真正提到的效果。
 - **子技能 ID**：部分 `Value` 是子技能 ID（如所长「逆光」970733）；生成契约时从 `raw/skills/<region>/<id>.json` 展开为 20%/10%/1000，缓存缺失时显示「数值暂缺（源数据未拆分）」。
 - 只取当前数据进度（默认 CN）；不把 CN/JP 两份混排。
@@ -275,7 +275,7 @@ fgo-wiki raw/servants/{CN,JP}/{id}.json
 
 - 页眉、身份头、`.rule`、`.orn`、页脚与现有资料卡完全一致。
 - 标题：`从者职阶技能`；分节标题：`职阶技能` + `共 N 个`（N 为实际条数，不是固定 5）。
-- 每条：图标 + 名称 + 官方描述；固定效果值嵌在句内（如「弱化耐性提升(20%)」「迅指令卡性能提升(8%)」）；**不显示** Lv./CD/rank/10 格/∅。
+- 每条：图标 + 中文名 + 日文名 + 官方描述；固定效果值嵌在句内（如「弱化耐性提升(20%)」「迅指令卡性能提升(8%)」）；**不显示** Lv./CD/rank/10 格/∅。
 - 数量不固定：2 条就 2 条，0 条显示缺失提示；不补位。
 - 不加套数、不加「当前第 N 套」、不加查套号提示。
 
@@ -410,4 +410,4 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 | 2026-12-10 | 追加技能 detail 恢复游戏原文（含 Lv.1 数值），去掉 Lv.1→Lv.10 标题 | 本次 |
 | 2026-12-10 | 追加技能不显示套数；特性前导 ◇、行高 1.8、最多两行 | 本次 |
 | 2026-12-10 | V1 收尾：特性改左侧竖线分组；长名字自适应；超高卡降 std；补视觉回归测试与验收清单 | 本次 |
-| 2026-12-11 | 新增职阶技能：`classPassive` 解析进契约、`mode=class`、固定效果值嵌回描述句；过滤 detail 未提到的隐藏 function，展开子技能 ID（逆光 20%/10%/1000）；补测试与实测 | 本次 |
+| 2026-12-11 | 新增职阶技能：`classPassive` 解析进契约、`mode=class`、固定效果值嵌回描述句；过滤隐藏 function，展开子技能 ID；追加/职阶技能补日文名 | 本次 |
