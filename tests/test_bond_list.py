@@ -114,3 +114,11 @@ def test_owner_block_placeholder_without_favorite():
     assert "UID 未知" in html
     assert "中意从者 · 未设置" in html
     assert "?" in html
+
+
+def test_owner_nickname_color_is_parsed():
+    from core import player_identity
+    o = player_identity.build({"name": "[g]卡尔"}, "100100")
+    html = player_identity.block(o)
+    assert "[g]" not in html
+    assert "卡尔" in html

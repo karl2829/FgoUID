@@ -8,12 +8,16 @@ from __future__ import annotations
 
 import html as _html
 
+from . import nickname
+
 
 def build(profile: dict | None, uid: int | str = "") -> dict:
     profile = profile or {}
     push = profile.get("push") or {}
+    raw_name = str(profile.get("name") or "未知御主")
     return {
-        "name": str(profile.get("name") or "未知御主"),
+        "name": nickname.plain(raw_name),
+        "name_html": nickname.to_html(raw_name),
         "uid": str(uid or "未知"),
         "face": str(push.get("face") or ""),
         "face_url": str(push.get("face_url") or ""),
@@ -23,7 +27,7 @@ def build(profile: dict | None, uid: int | str = "") -> dict:
 
 def block(owner: dict | None) -> str:
     o = owner or {}
-    name = _html.escape(str(o.get("name") or "未知御主"))
+    name = o.get("name_html") or _html.escape(str(o.get("name") or "未知御主"))
     uid = _html.escape(str(o.get("uid") or "未知"))
     face = str(o.get("face") or "")
     img = (f'<img src="../assets/{_html.escape(face)}">' if face
