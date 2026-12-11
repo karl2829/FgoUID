@@ -87,9 +87,6 @@ def _note(model: dict) -> str:
 
 def card_html(model: dict) -> str:
     esc = _html.escape
-    note_top = ""
-    if model and not model.get("missing"):
-        note_top = "100–120 级"
     today, data_at, stale = card_time.labels((model or {}).get("saved_at"))
     html = TEMPLATE.read_text(encoding="utf-8")
     for key, val in {
@@ -97,11 +94,9 @@ def card_html(model: dict) -> str:
         "TODAY": today,
         "DATA_AT": data_at,
         "DATA_CLS": "warn" if stale else "",
-        "NOTE_TOP": esc(note_top),
         "CHIPS": _chips(model or {}),
         "BODY": _body(model),
-        "OWNER": player_identity.block((model or {}).get("owner")),
-        "NOTE": esc(_note(model or {})),
+        "OWNER": player_identity.block((model or {}).get("owner"), show_push=False),
     }.items():
         html = html.replace("{{%s}}" % key, val)
     left = [m for m in html.split("{{") if "}}" in m and m.split("}}")[0].isupper()]
