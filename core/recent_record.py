@@ -273,6 +273,7 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
     output_pools.sort(key=lambda p: -int(p["last_ts"] or 0))
     detail = output_pools[:DETAIL_SLOTS]
     more = len(output_pools) - len(detail)
+    quiet = [p for p in verified if not _has_output(p)]
 
     missing_draws = sum(int(x["draws"] or 0) for x in excluded)
     excluded.sort(key=lambda x: -int(x["draws"] or 0))
@@ -294,6 +295,8 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
                     "excluded_draws": missing_draws},
         "pools": detail,
         "more_limited": max(0, more),
+        "quiet": {"pools": len(quiet),
+                  "draws": sum(int(p["draws"] or 0) for p in quiet)},
         "excluded": excluded,
     }
 
