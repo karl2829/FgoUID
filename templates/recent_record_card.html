@@ -1,0 +1,184 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<style>
+:root{
+  --bg-top:#17243D; --bg-base:#131E33; --bg-bottom:#0C1524;
+  --gold-hi:#F5E3AE; --gold:#E3C36B; --gold-mid:#C9A227; --num:#FFE9AE;
+  --g48:rgba(201,162,39,.48); --g60:rgba(201,162,39,.60);
+  --text-2:#A9B8CC; --text-3:#8E9CB0;
+  --metal-ring:linear-gradient(128deg,#6E5620 0%,#C9A227 9%,#F8EDCB 19%,#E8C877 31%,
+               #A8862F 47%,#C9A227 63%,#F5E3AE 79%,#8A6E1A 93%,#C9A227 100%);
+  --pad-x:40px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-serif;
+  -webkit-font-smoothing:antialiased;color:#FFFFFF}
+.card{width:1080px;padding:1.5px;border-radius:24px;background:var(--metal-ring);
+  box-shadow:0 0 0 1px rgba(227,195,107,.16), 0 28px 74px rgba(0,0,0,.66)}
+.inner{position:relative;border-radius:22.5px;overflow:hidden;
+  background:linear-gradient(180deg,var(--bg-top) 0%,var(--bg-base) 46%,var(--bg-bottom) 100%);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.08);
+  padding-bottom:16px}
+.top-gloss{position:absolute;left:0;right:0;top:0;height:1.5px;
+  background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55) 20%,rgba(255,255,255,.14) 48%,rgba(255,255,255,0) 74%)}
+.sheen{position:absolute;left:-10%;right:-10%;top:-14%;height:40%;pointer-events:none;
+  background:radial-gradient(112% 70% at 26% -8%,rgba(201,162,39,.15),rgba(201,162,39,0) 62%)}
+.corner{position:absolute;width:34px;height:34px;z-index:6;pointer-events:none;opacity:.45}
+.corner.tl{left:14px;top:14px;border-left:1.5px solid var(--gold);border-top:1.5px solid var(--gold);border-radius:4px 0 0 0}
+.corner.tr{right:14px;top:14px;border-right:1.5px solid var(--gold);border-top:1.5px solid var(--gold);border-radius:0 4px 0 0}
+.corner.bl{left:14px;bottom:14px;border-left:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);border-radius:0 0 0 4px}
+.corner.br{right:14px;bottom:14px;border-right:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);border-radius:0 0 4px 0}
+.orn{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:8px;
+  margin:24px var(--pad-x) 8px}
+.orn i{flex:1;height:1px;background:linear-gradient(90deg,rgba(201,162,39,0),var(--g60))}
+.orn i:last-child{background:linear-gradient(90deg,var(--g60),rgba(201,162,39,0))}
+.orn b{width:7px;height:7px;display:block;transform:rotate(45deg);background:var(--gold);
+  box-shadow:0 0 0 3px #131E33, 0 0 0 4px var(--g48), 0 0 12px rgba(227,195,107,.45)}
+
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;padding:28px var(--pad-x) 0;min-height:104px}
+.eyebrow{font-size:12px;letter-spacing:.22em;color:var(--gold);margin-bottom:8px}
+.eyebrow b{color:var(--gold-hi);font-weight:400;letter-spacing:.14em}
+.title{font-size:30px;color:var(--gold-hi);letter-spacing:.06em}
+.stamp{display:flex;flex-direction:column;align-items:flex-end;gap:5px;text-align:right;flex:0 0 auto;padding-top:2px}
+.stamp .when{font-size:12.5px;color:var(--gold);letter-spacing:.08em}
+.stamp .at{font-size:11px;color:var(--text-3)}
+.stamp .at.warn{color:#E8C877}
+
+.owner-row{display:flex;align-items:center;gap:14px;margin:16px var(--pad-x) 0}
+.owner{display:flex;align-items:center;gap:14px;margin:0;flex:0 1 auto}
+.owner-face{width:96px;height:96px;border-radius:50%;overflow:hidden;flex:0 0 96px;
+  background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(227,195,107,.45),0 2px 8px rgba(0,0,0,.35)}
+.owner-face img{display:block;width:96px;height:96px;object-fit:cover}
+.owner-no{width:96px;height:96px;display:flex;align-items:center;justify-content:center;
+  font-size:30px;color:var(--text-3);border-radius:50%;background:rgba(255,255,255,.05);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.owner-tx{min-width:0;flex:0 1 auto}
+.owner-name{font-size:27px;color:#EAEFF7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.owner-uid{font-size:18px;color:var(--text-3);margin-top:4px;letter-spacing:.04em}
+
+.warnbar{margin:16px var(--pad-x) 0;padding:10px 14px;border-radius:8px;
+  border:1px solid rgba(232,200,119,.55);background:rgba(232,200,119,.10);
+  color:#F0D89A;font-size:14px;letter-spacing:.03em}
+.warnbar b{font-weight:400;color:#FFE9AE}
+
+.rule{height:2px;margin:16px var(--pad-x) 0;border-radius:1px;background:rgba(201,162,39,.58);box-shadow:0 0 8px rgba(227,195,107,.16)}
+
+.sec-h{display:flex;align-items:center;gap:12px;margin:26px var(--pad-x) 0}
+.sec-h .bar{width:4px;height:18px;border-radius:2px;background:linear-gradient(180deg,var(--gold-hi),var(--gold-mid))}
+.sec-h .t{font-size:21px;color:var(--gold-hi);letter-spacing:.08em;white-space:nowrap}
+.sec-h .line{flex:1;height:1px;background:linear-gradient(90deg,var(--g48),rgba(201,162,39,0))}
+.sec-h .n{font-size:11px;color:var(--text-3);letter-spacing:.18em;white-space:nowrap}
+
+.statwrap{display:flex;gap:26px;margin:18px var(--pad-x) 0;align-items:stretch}
+.verdict{flex:0 0 300px;padding:18px 22px;border-radius:12px;background:rgba(255,255,255,.035);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.verdict .t{font-size:15px;color:var(--gold);letter-spacing:.16em}
+.verdict .rate{font-size:56px;line-height:1.08;color:var(--num);margin-top:6px}
+.verdict .rate s{font-size:22px;text-decoration:none;color:var(--gold);margin-left:2px}
+.verdict .avg{font-size:14px;color:var(--text-2);margin-top:8px}
+.kvlist{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:10px 26px;align-content:center}
+.kv{display:flex;align-items:baseline;gap:10px;font-size:15px;color:var(--text-2)}
+.kv .k{white-space:nowrap}
+.kv .dots{flex:1;border-bottom:1px dotted rgba(255,255,255,.16);transform:translateY(-3px)}
+.kv .v{color:#FFF3D0;font-size:23px;white-space:nowrap}
+.kv .v s{font-size:12px;color:var(--text-3);text-decoration:none;margin-left:3px}
+
+.recsum{margin:16px var(--pad-x) 0;padding:16px 20px;border-radius:12px;
+  background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.recsum .range{font-size:14px;color:var(--text-2);letter-spacing:.03em}
+.recsum .range b{color:#F0D89A;font-weight:400}
+.cells{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.cell{flex:1 1 0;min-width:120px;padding:10px 6px;text-align:center;border-radius:9px;
+  background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.cell .n{font-size:26px;color:#FFF3D0}
+.cell .k{font-size:12px;color:var(--text-3);margin-top:2px;letter-spacing:.06em}
+
+.pools{margin:14px var(--pad-x) 0;display:flex;flex-direction:column;gap:12px}
+.pool{padding:14px 18px;border-radius:12px;background:rgba(255,255,255,.03);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.pool .top{display:flex;align-items:baseline;gap:10px}
+.pool .nm{font-size:18px;color:#EAEFF7;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pool .tag{font-size:11px;padding:2px 8px;border-radius:10px;color:#131E33;
+  background:linear-gradient(180deg,#F8EDCB,#C9A227);white-space:nowrap}
+.pool .tag.bag{background:linear-gradient(180deg,#C9CED8,#8C97A8)}
+.pool .tag.normal{background:linear-gradient(180deg,#CBD5E2,#8C97A8)}
+.pool .draws{font-size:15px;color:var(--gold);white-space:nowrap}
+.pool .flag{font-size:11px;color:#E8C877;margin-left:2px;white-space:nowrap}
+.drops{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:10px;align-items:center}
+.drop5{display:flex;align-items:center;gap:8px}
+.drop5 .face{width:52px;height:52px;border-radius:50%;overflow:hidden;flex:0 0 52px;
+  box-shadow:inset 0 0 0 1px rgba(227,195,107,.55)}
+.drop5 .face img{display:block;width:52px;height:52px;object-fit:cover}
+.drop5 .tx{display:flex;flex-direction:column;gap:2px}
+.drop5 .nm{font-size:16px;color:#FFE9AE}
+.drop5 .cost{font-size:12px;color:var(--gold)}
+.drop5 .cost i{font-style:normal;color:var(--text-3)}
+.chip{font-size:13px;color:#C9D3E2;background:rgba(255,255,255,.05);border-radius:6px;padding:3px 8px;white-space:nowrap}
+.chip .lb{color:#8E9CB0;margin-right:6px}
+.chip.more{color:#8E9CB0;background:none;padding-left:0}
+.chip b{font-weight:400;color:#FFE9AE;margin-left:3px}
+.chip.ce{color:#B9C6D8}
+.more{margin:10px var(--pad-x) 0;font-size:12px;color:var(--text-3)}
+.empty{margin:18px var(--pad-x) 4px;font-size:14px;color:var(--text-2)}
+
+.orn.end{margin-top:22px}
+.foot{display:flex;justify-content:center;margin-top:8px}
+.foot div{font-size:10.5px;color:#3C4657}
+</style></head><body>
+<div class="card"><div class="inner">
+<div class="top-gloss"></div>
+<div class="corner tl"></div><div class="corner tr"></div>
+<div class="corner bl"></div><div class="corner br"></div>
+<div class="sheen"></div>
+
+<div class="head">
+  <div>
+    <div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>最 近 抽 卡</b></div>
+    <div class="title">最近抽卡记录</div>
+  </div>
+  <div class="stamp"><div class="when">{{TODAY}}</div>
+    <div class="at {{DATA_CLS}}">数据截至 {{DATA_AT}}</div></div>
+</div>
+
+<div class="owner-row">{{OWNER}}</div>
+{{WARN}}
+<div class="rule"></div>
+
+<div class="sec-h"><div class="bar"></div><div class="t">抽卡数据汇总</div>
+  <div class="line"></div><div class="n">ALL TIME</div></div>
+<div class="statwrap">
+  <div class="verdict">
+    <div class="t">{{ALL_TIER}}</div>
+    <div class="rate">{{ALL_RATE}}<s>%</s></div>
+    <div class="avg">平均 {{ALL_AVG}} 抽 / 五星</div>
+  </div>
+  <div class="kvlist">
+    <div class="kv"><span class="k">总抽数</span><span class="dots"></span><span class="v">{{ALL_DRAWS}}<s>抽</s></span></div>
+    <div class="kv"><span class="k">福袋</span><span class="dots"></span><span class="v">{{ALL_BAG}}<s>次</s></span></div>
+    <div class="kv"><span class="k">五星 / 图鉴</span><span class="dots"></span><span class="v">{{ALL_FIVE}}<s>/ {{ALL_FIVE_TOTAL}}</s></span></div>
+    <div class="kv"><span class="k">五星总数</span><span class="dots"></span><span class="v">{{ALL_COLL_FIVE}}<s>个</s></span></div>
+  </div>
+</div>
+
+<div class="sec-h"><div class="bar"></div><div class="t">抽卡汇总</div>
+  <div class="line"></div><div class="n">RECORD</div></div>
+<div class="recsum">
+  <div class="range">记录区间 <b>{{SUM_RANGE}}</b>　·　<b>{{SUM_POOLS}}</b> 个卡池
+    {{SUM_FLAG}}</div>
+  <div class="cells">
+    <div class="cell"><div class="n">{{SUM_DRAWS}}</div><div class="k">记录内抽数</div></div>
+    <div class="cell"><div class="n">{{SUM_FIVE}}</div><div class="k">五星从者</div></div>
+    <div class="cell"><div class="n">{{SUM_FOUR}}</div><div class="k">四星从者</div></div>
+    <div class="cell"><div class="n">{{SUM_CE5}}</div><div class="k">五星礼装</div></div>
+    <div class="cell"><div class="n">{{SUM_CE4}}</div><div class="k">四星礼装</div></div>
+    <div class="cell"><div class="n">{{SUM_RATE}}%</div><div class="k">记录内出货率</div></div>
+  </div>
+</div>
+
+<div class="sec-h"><div class="bar"></div><div class="t">最近抽卡明细</div>
+  <div class="line"></div><div class="n">RECENT</div></div>
+{{POOLS}}
+{{MORE}}
+
+<div class="orn end"><i></i><b></b><i></i></div>
+<footer class="foot"><div>数据来源　游戏登录快照 · fgo-wiki · Atlas Academy API　｜　版权所有　TYPE-MOON / FGO PROJECT</div></footer>
+</div></div></body></html>
