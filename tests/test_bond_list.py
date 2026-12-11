@@ -95,7 +95,7 @@ def test_template_class_scope_shown():
     assert "剑士" in html
 
 
-def test_owner_block_shows_master_uid_and_favorite():
+def test_owner_block_shows_master_and_uid():
     m = bond_list.build(_meta(s100100=14), owner={
         "name": "卡尔", "uid": "100100996323",
         "face": "face_100100.png", "face_url": "https://example/face.png",
@@ -104,7 +104,7 @@ def test_owner_block_shows_master_uid_and_favorite():
     html = bond_list_html(m)
     assert "卡尔" in html
     assert "UID 100100996323" in html
-    assert "中意从者 · 阿尔托莉雅" in html
+    assert "中意从者" not in html
     assert "face_100100.png" in html
 
 
@@ -112,7 +112,7 @@ def test_owner_block_placeholder_without_favorite():
     html = bond_list_html(bond_list.build(_meta(s100100=14)))
     assert "未知御主" in html
     assert "UID 未知" in html
-    assert "中意从者 · 未设置" in html
+    assert "中意从者" not in html
     assert "?" in html
 
 

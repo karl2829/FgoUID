@@ -12,7 +12,7 @@
 
 | 数据模块 | 对应功能 | 数据来源 |
 |---|---|---|
-| **个人数据** [profile.md](profile.md) | `fgo档案`（别名 `fgo我的`/`fgo御主档案`）、`fgo周常`（别名 日常/状态/待办/月常）、`fgo硬币`、`fgo图鉴`、`fgo我的羁绊`、`fgo我的从者`/`fgo我的百级从者`| 登录快照（`users/<uid>.json.gz`）|
+| **个人数据** [profile.md](profile.md) | `fgo档案`（别名 `fgo我的`/`fgo御主档案`）、`fgo周常`（别名 日常/状态/待办/月常）、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊`、`fgo我的从者`/`fgo我的百级从者`| 登录快照（`users/<uid>.json.gz`）|
 | **抽卡记录** [gacha-history.md](gacha-history.md) | `fgo抽卡记录`、`fgo全部抽卡记录`、`fgo时间轴`（别名 `fgo抽卡时间轴`/`fgo抽卡曲线`） | 登录快照 + 逐抽历史 |
 | **数据汇总** [summary.md](summary.md) | `fgo旅程记录`（别名 `fgo旅程`）、`fgo年终总结` | 登录快照 + 抽卡记录 + 个人数据 |
 

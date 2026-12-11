@@ -107,11 +107,11 @@ HELP_TEXT = (
     "fgoC呆别名 — 反查叫法；fgo别名 添加 <名称> <叫法>\n"
     "— 个人数据 —\n"
     "fgo登录 → fgo确认 ／ fgo刷新 ／ fgo导入 ／ fgo登出\n"
-    "fgo档案 ／ fgo抽卡记录 ／ fgo周常 ／ fgo硬币\n"
+    "fgo档案 ／ fgo抽卡记录 ／ fgo周常 ／ fgo我的硬币\n"
     "fgo我的从者 ／ fgo我的百级从者 — 百级从者等级（120 / 101–119 / 100）\n"
     "— 趣味 / 设置 —\n"
     "fgo今日老婆 ／ fgo今日老公\n"
-    "fgo图鉴 ／ fgo图鉴 四星 ／ fgo图鉴 五星 弓\n"
+    "fgo我的图鉴 ／ fgo我的图鉴 四星 ／ fgo我的图鉴 五星 弓\n"
     "fgo设置 ／ fgo下载资源\n"
     "— 其他 —\n"
     "fgo测试 ／ fgo帮助"
@@ -943,7 +943,7 @@ async def fgo_set_skill(bot: Bot, ev: Event):
     await bot.send(f"技能数值已切换为{tip} ✅")
 
 
-@sv.on_command(("图鉴", "从者图鉴"), block=True)
+@sv.on_command(("图鉴", "从者图鉴", "我的图鉴"), block=True)
 async def fgo_collection(bot: Bot, ev: Event):
     """从者图鉴：默认五星，可加 4星 / 全部；按图鉴编号倒序（实装时间从新到旧）。"""
     if _rate_limited(bot, ev):
@@ -954,7 +954,7 @@ async def fgo_collection(bot: Bot, ev: Event):
     if any(k in arg for k in ("全部", "所有", "all")):
         return await bot.send(
             "图鉴不支持「全部」——数据量太大，太长没法看。\n"
-            "用法：fgo图鉴（五星）／fgo图鉴 四星／fgo图鉴 五星 弓／fgo图鉴 四星 术")
+            "用法：fgo我的图鉴（五星）／fgo我的图鉴 四星／fgo我的图鉴 五星 弓／fgo我的图鉴 四星 术")
     mode = "4" if any(k in arg for k in ("4星", "四星", "4★", "四")) else "5"
     cls = ""
     for word, key in CLS_WORDS.items():
@@ -969,7 +969,7 @@ async def fgo_collection(bot: Bot, ev: Event):
         rest = rest.replace(word, "")
     if rest.strip():
         return await bot.send(
-            "用法：fgo图鉴（五星）／fgo图鉴 四星／fgo图鉴 五星 弓／fgo图鉴 四星 术\n"
+            "用法：fgo我的图鉴（五星）／fgo我的图鉴 四星／fgo我的图鉴 五星 弓／fgo我的图鉴 四星 术\n"
             "职阶可写：剑 弓 枪 骑 术 杀 狂 裁 仇 月癌 AE 降临 伪装 盾 兽")
 
     model = await asyncio.to_thread(collect, ev.user_id, mode, cls)
@@ -1550,7 +1550,7 @@ KNOWN_SUBCOMMANDS = (
     "确认", "继续", "登录确认", "登出", "解绑", "刷新", "增量", "登陆", "登陆确认",
     "从者", "礼装", "活动", "卡池", "御主衣服", "测试", "帮助", "今日老婆", "老婆",
     "每日一抽", "一抽", "抽卡", "图鉴", "下载资源", "设置", "别名", "羁绊",
-    "我的羁绊", "羁绊户口", "我的从者", "我的百级从者",
+    "我的羁绊", "羁绊户口", "我的从者", "我的百级从者", "我的硬币", "我的图鉴",
 )
 
 
@@ -2701,7 +2701,7 @@ async def fgo_daily(bot: Bot, ev: Event):
 
 
 async def _coins_impl(bot: Bot, ev: Event, arg: str | None):
-    from .core import profile_store, userprofile
+    from .core import player_identity, profile_store, userprofile
     from .core.account_card import CLASS_CN
     from .core.coins_card import get_coins_png
 
@@ -2724,6 +2724,8 @@ async def _coins_impl(bot: Bot, ev: Event, arg: str | None):
     if "rarity" not in rows[0]:
         return await bot.send("从者币数据是旧格式，发一次 fgo刷新 就能更新。")
     saved_at = int((meta.get("sync") or {}).get("at") or 0)
+    prof = userprofile.load(uid) or {}
+    owner = player_identity.build(prof, uid)
 
     arg = arg if arg is not None else (ev.text or "").strip()
     alias = {"4": 4, "四星": 4, "4星": 4, "四": 4, "5": 5, "五星": 5, "5星": 5, "五": 5}
@@ -2735,7 +2737,7 @@ async def _coins_impl(bot: Bot, ev: Event, arg: str | None):
         if not pool:
             return await bot.send(f"没有 {want}★ 的从者币记录。")
         if image_on(ev):
-            png = await get_coins_png(pool[:20], want, quality_of(ev), saved_at, all_rows=pool)
+            png = await get_coins_png(pool[:20], want, quality_of(ev), saved_at, all_rows=pool, owner=owner)
             if png:
                 return await bot.send(MessageSegment.image(png))
         body = "\n".join(f"{i:>2}. {r['name']}　{r['num']:,}"
@@ -2754,7 +2756,7 @@ async def _coins_impl(bot: Bot, ev: Event, arg: str | None):
         if not svt_rows and not hit:
             return await bot.send(
                 f"没有找到「{arg}」的从者币记录。\n"
-                "用法：fgo硬币 ／ fgo硬币 四星 ／ fgo从者币 <职阶> <从者名>")
+                "用法：fgo我的硬币 ／ fgo我的硬币 四星 ／ fgo从者币 <职阶> <从者名>")
         if len(hit) > 1:
             lines = [f"「{arg}」命中 {len(hit)} 位，加职阶或星级区分："]
             for r in hit[:8]:
@@ -2772,7 +2774,7 @@ async def _coins_impl(bot: Bot, ev: Event, arg: str | None):
         target["rank_text"] = f"{target.get('rarity', 0)}★ 中第 {rank} / {len(same)} 名"
         if image_on(ev):
             png = await get_coins_png([target], target.get("rarity", 0),
-                                      quality_of(ev), saved_at, single=target)
+                                      quality_of(ev), saved_at, single=target, owner=owner)
             if png:
                 return await bot.send(MessageSegment.image(png))
         return await bot.send(
@@ -2784,14 +2786,14 @@ async def _coins_impl(bot: Bot, ev: Event, arg: str | None):
     if not five:
         return await bot.send("还没有五星从者币记录。")
     if image_on(ev):
-        png = await get_coins_png(five[:20], 5, quality_of(ev), saved_at, all_rows=five)
+        png = await get_coins_png(five[:20], 5, quality_of(ev), saved_at, all_rows=five, owner=owner)
         if png:
             return await bot.send(MessageSegment.image(png))
     body = "\n".join(f"{i:>2}. {r['name']}　{r['num']:,}" for i, r in enumerate(five[:30], 1))
     await bot.send(f"从者币 · 五星（{len(five)} 骑）\n──────\n{body}")
 
 
-@sv.on_command(("硬币", "币", "金币"), block=True)
+@sv.on_command(("硬币", "币", "金币", "我的硬币"), block=True)
 async def fgo_coins(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -3331,6 +3333,7 @@ _SPACE_CMD = {
     "我的羁绊": "fgo_bond_level_list", "羁绊一览": "fgo_bond_level_list",
     "羁绊查询": "fgo_bond_level_list",
     "我的从者": "fgo_my_servants", "我的百级从者": "fgo_my_servants",
+    "我的硬币": "fgo_coins", "我的图鉴": "fgo_collection",
     "拉黑": "fgo_block", "屏蔽": "fgo_block",
     "解黑": "fgo_unblock", "解除屏蔽": "fgo_unblock",
     "黑名单": "fgo_block_list", "拉黑列表": "fgo_block_list",

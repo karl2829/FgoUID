@@ -17,7 +17,7 @@ depends: [login-import, gacha-event]
 - 关键文件：`core/account_card.py`（当年/全部记录模型）、`core/timeline.py` + `timeline_card.py`（月度）、
   `core/hist_store.py`（历史快照/逐抽存储）、`core/rating.py`（欧非）、`core/poolname.py`（池名短名）。
 - **不要做**：把常驻池单独成框；把福袋双黄拆开；用过期记录猜归属。
-  把 `fgo图鉴` 算进来（个人数据）；把 `fgo年终总结` 算进来（数据汇总）。
+  把 `fgo我的图鉴` 算进来（个人数据）；把 `fgo年终总结` 算进来（数据汇总）。
 
 ## 0.1 数据来源边界（本模块 = 抽卡记录）
 
@@ -29,7 +29,7 @@ depends: [login-import, gacha-event]
 | `fgo全部抽卡记录` | 历史 `grid` + 卡池表 | 档案/图鉴 |
 | `fgo时间轴` | 月度抽数/五星 + `meta.hist` | 年终总结逻辑 |
 
-`fgo图鉴` 是个人数据；`fgo年终总结` 是数据汇总；`fgo羁绊户口` 是公共 wiki。
+`fgo我的图鉴` 是个人数据；`fgo年终总结` 是数据汇总；`fgo羁绊户口` 是公共 wiki。
 
 ## 1. 需求背景与目标
 

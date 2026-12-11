@@ -3,6 +3,7 @@
 :root{
   --bg-top:#17243D; --bg-base:#131E33; --bg-bottom:#0C1524;
   --gold-hi:#F5E3AE; --gold:#E3C36B; --gold-mid:#C9A227; --num:#FFE9AE;
+  --g48:rgba(201,162,39,.48); --g60:rgba(201,162,39,.60);
   --text-2:#A9B8CC; --text-3:#8E9CB0;
   --metal-ring:linear-gradient(128deg,#6E5620 0%,#C9A227 9%,#F8EDCB 19%,#E8C877 31%,
                #A8862F 47%,#C9A227 63%,#F5E3AE 79%,#8A6E1A 93%,#C9A227 100%);
@@ -20,11 +21,34 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .top-gloss{position:absolute;left:0;right:0;top:0;height:1.5px;
   background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55) 20%,rgba(255,255,255,.14) 48%,rgba(255,255,255,0) 74%)}
 
+.sheen{position:absolute;left:-10%;right:-10%;top:-14%;height:40%;pointer-events:none;
+  background:radial-gradient(112% 70% at 26% -8%,rgba(201,162,39,.15),rgba(201,162,39,0) 62%)}
+.corner{position:absolute;width:34px;height:34px;z-index:6;pointer-events:none;opacity:.45}
+.corner.tl{left:14px;top:14px;border-left:1.5px solid var(--gold);border-top:1.5px solid var(--gold);border-radius:4px 0 0 0}
+.corner.tr{right:14px;top:14px;border-right:1.5px solid var(--gold);border-top:1.5px solid var(--gold);border-radius:0 4px 0 0}
+.corner.bl{left:14px;bottom:14px;border-left:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);border-radius:0 0 0 4px}
+.corner.br{right:14px;bottom:14px;border-right:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);border-radius:0 0 4px 0}
+.orn{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:8px;
+  margin:24px var(--pad-x) 8px}
+.orn i{flex:1;height:1px;background:linear-gradient(90deg,rgba(201,162,39,0),var(--g60))}
+.orn i:last-child{background:linear-gradient(90deg,var(--g60),rgba(201,162,39,0))}
+.orn b{width:7px;height:7px;display:block;transform:rotate(45deg);background:var(--gold);
+  box-shadow:0 0 0 3px #131E33, 0 0 0 4px var(--g48), 0 0 12px rgba(227,195,107,.45)}
+.owner-row{display:flex;align-items:center;gap:14px;margin:16px var(--pad-x) 0}
+.owner-face{width:96px;height:96px;border-radius:50%;overflow:hidden;flex:0 0 96px;
+  background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(227,195,107,.45),0 2px 8px rgba(0,0,0,.35)}
+.owner-face img{display:block;width:96px;height:96px;object-fit:cover}
+.owner-no{width:96px;height:96px;display:flex;align-items:center;justify-content:center;
+  font-size:30px;color:var(--text-3);border-radius:50%;background:rgba(255,255,255,.05);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.owner-tx{min-width:0;flex:0 1 auto}
+.owner-name{font-size:27px;color:#EAEFF7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.owner-uid{font-size:18px;color:var(--text-3);margin-top:4px;letter-spacing:.04em}
+
 .head{position:relative;display:flex;justify-content:space-between;align-items:flex-start;gap:24px;padding:28px var(--pad-x) 0;min-height:104px}
 .eyebrow{font-size:12px;letter-spacing:.22em;color:var(--gold);margin-bottom:8px}
 .eyebrow b{color:var(--gold-hi);font-weight:400;letter-spacing:.14em}
 .title{font-size:30px;color:var(--gold-hi);letter-spacing:.06em}
-.master{margin-top:10px;font-size:13px;color:#9FB0C6;letter-spacing:.03em}
 .stamp{display:flex;flex-direction:column;align-items:flex-end;gap:5px;text-align:right;flex:0 0 auto;padding-top:2px}
 .stamp .when{font-size:12.5px;color:var(--gold);letter-spacing:.08em}
 .stamp .at{font-size:11px;color:var(--text-3)}
@@ -50,24 +74,28 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .st.x{color:#9DB4CE}
 .cnt.na{background:linear-gradient(180deg,#CBD5E2,#8C97A8);color:#1A2233;font-size:10px}
 
-.foot{display:flex;justify-content:center;margin-top:18px}
+.foot{display:flex;justify-content:center;margin-top:8px}
 .foot div{font-size:10.5px;color:#3C4657}
 </style></head><body>
 <div class="card"><div class="inner">
 <div class="top-gloss"></div>
+<div class="corner tl"></div><div class="corner tr"></div>
+<div class="corner bl"></div><div class="corner br"></div>
+<div class="sheen"></div>
 
 <div class="head">
   <div>
     <div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>从 者 图 鉴</b></div>
     <div class="title">{{TITLE}}图鉴</div>
-    <div class="master">{{MASTER}}</div>
     <div class="stats"><b>{{COUNT}}</b><span class="sep"></span>收集率 {{PCT}}</div>
   </div>
   <div class="stamp"><div class="when">{{TODAY}}</div>
     <div class="at {{DATA_CLS}}">数据截至 {{DATA_AT}}</div></div>
 </div>
 
-<div class="grid">{{GRID}}</div>
+<div class="owner-row">{{OWNER}}</div>
 
+<div class="grid">{{GRID}}</div>
+<div class="orn"><i></i><b></b><i></i></div>
 <footer class="foot"><div>数据来源　游戏登录快照 · fgo-wiki · Atlas Academy API　｜　版权所有　TYPE-MOON / FGO PROJECT</div></footer>
 </div></div></body></html>

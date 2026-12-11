@@ -9,7 +9,7 @@
 
 | 模块 | 对应功能 | 数据来源 |
 |---|---|---|
-| 个人数据 `profile` | `fgo档案`（`fgo我的`）、`fgo周常`（`fgo日常`）、`fgo硬币`、`fgo图鉴`、`fgo我的羁绊` | 登录快照 + `fgo.db` 索引 |
+| 个人数据 `profile` | `fgo档案`（`fgo我的`）、`fgo周常`（`fgo日常`）、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊` | 登录快照 + `fgo.db` 索引 |
 | 抽卡记录 `gacha-history` | `fgo抽卡记录`、`fgo全部抽卡记录`、`fgo时间轴`（`fgo抽卡时间轴`） | 登录快照 + 逐抽历史 + 卡池表 |
 | 数据汇总 `summary` | `fgo旅程记录`、`fgo年终总结` | 登录快照 + 抽卡记录 + 个人数据 |
 | 礼装羁绊加成 `bond-bonus` | `fgo羁绊加成`、`fgo羁绊户口` | **公共 wiki**，不读快照 |
@@ -71,21 +71,21 @@ fgo<功能>
 | 名称/技能/冷却/解说 | wiki 御主礼装 MD（Atlas `nice/CN/MC/{id}`）| `mystic_codes` |
 | 衣服图/模型图 | `extraAssets` 里的 URL（Atlas CDN）| `art/` 缓存 |
 
-### 3.4 图鉴 `fgo图鉴`
+### 3.4 图鉴 `fgo我的图鉴`
 | 数据 | 来源 |
 |---|---|
 | 五星/四星全量 + 图鉴编号 + 获取类别 | `servant_entities` + `servant_cno`（wiki/Atlas basic_servant）|
 | 持有数量 | 用户档 `meta.coll_raw` / `meta.usv_raw`（游戏快照）|
 | 头像 | Atlas CDN `Faces/f_{id}0.png` |
 
-### 3.5 个人数据：档案 / 周常 / 硬币 `fgo档案` / `fgo周常` / `fgo硬币`
+### 3.5 个人数据：档案 / 周常 / 硬币 `fgo档案` / `fgo周常` / `fgo我的硬币`
 | 数据 | 来源 |
 |---|---|
 | 御主名/等级/ID/连续登录/御主礼装 | 游戏快照（`model` 基础字段）|
 | 总抽数/福袋次数/五星数/出货率/评级 | 快照 + `gacha_names`（类型/开池时间）+ 年度快照 |
 | 五星图鉴分母 | `servant_entities`（口径见 FEATURES 第 8 节）|
 | 周常/月常/礼物箱/圣杯铸造/职阶星图 | 游戏快照 `meta.daily`（`fgo周常`）|
-| 从者币 | 游戏快照硬币字段（`fgo硬币`）|
+| 从者币 | 游戏快照硬币字段（`fgo我的硬币`）|
 
 ### 3.6 抽卡记录（当年 / 全部 / 时间轴）
 | 数据 | 来源 |

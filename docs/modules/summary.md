@@ -30,7 +30,7 @@ depends: [login-import, gacha-history, profile, wiki-data]
 | `fgo旅程记录` | 登录快照 `model` / `meta` + 档案/抽卡模型 | 实时游戏接口 |
 | `fgo年终总结` | `model` 年度模型 + 抽卡记录 + `meta.prev_model` | 个人数据卡原样字段 |
 
-`fgo抽卡时间轴` 属于抽卡记录；`fgo图鉴` 属于个人数据；`fgo羁绊户口` 属于公共 wiki。
+`fgo抽卡时间轴` 属于抽卡记录；`fgo我的图鉴` 属于个人数据；`fgo羁绊户口` 属于公共 wiki。
 
 ## 1. 需求背景与目标
 
