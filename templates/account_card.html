@@ -100,6 +100,8 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   letter-spacing:-.2px;background:rgba(9,18,33,.72)}
 .cell .got{position:absolute;left:0;right:0;bottom:0;font-size:13px;text-align:center;
   color:var(--gold-hi);background:rgba(8,13,21,.78);line-height:1.7;letter-spacing:.02em}
+.warnline{margin:12px var(--pad-x) 0;font-size:13px;color:#E8C877;line-height:1.6}
+.warnline:empty{display:none}
 .hint{margin:6px var(--pad-x) 0;font-size:12.5px;color:#9FAEC2}
 .hint b{color:var(--gold);font-weight:400}
 
@@ -221,6 +223,8 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
     <div class="kv"><i>连续登录</i><b>{{SEQ_LOGIN}} 天</b></div>
   </div>
 </div>
+
+<div class="warnline">{{WARN}}</div>
 
 <div class="sec-h"><div class="bar"></div><div class="t">总记录</div>
   <div class="line"></div><div class="n">ALL TIME</div></div>
