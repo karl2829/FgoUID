@@ -114,6 +114,16 @@ def html(data: dict, saved_at: int = 0) -> str:
             ex_list = f'<div class="exlist"><b>未纳入：</b>{shown}</div>'
         else:
             ex_list = ""
+        before = data.get("before") or []
+        if before:
+            if int(s.get("verified_pools") or 0):
+                before_note = (f'<div class="beforenote">有效统计起点前的 '
+                               f'{len(before)} 个卡池未计入（不参与总抽/断档统计）</div>')
+            else:
+                before_note = (f'<div class="beforenote">暂无可核实的统计起点，'
+                               f'{len(before)} 个卡池未计入</div>')
+        else:
+            before_note = ""
         repl = {
             "WARN": warn,
             "TIER": esc(rating.get("tier") or "—"),
@@ -132,6 +142,7 @@ def html(data: dict, saved_at: int = 0) -> str:
             "EX_POOLS": str(int(s.get("excluded_pools") or 0)),
             "EX_DRAWS": f"{int(s.get('unverified_draws') or 0):,}",
             "EX_LIST": ex_list,
+            "BEFORE": before_note,
             "FIVE_GRID": _five_grid(data),
             "POOLS": pools,
             "MORE": more,
