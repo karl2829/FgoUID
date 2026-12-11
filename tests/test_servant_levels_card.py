@@ -59,4 +59,4 @@ def test_owner_block_on_level_card():
     assert "卡尔" in html and "UID 100100996323" in html
     assert "中意从者" not in html
     assert "face_100100.png" in html
-    assert html.find("从者等级") < html.find('class="owner"') < html.find('class="scope"') < html.find('class="chips"')
+    assert html.find("从者等级") < html.find('class="owner-row"') < html.find('class="chips"') < html.find('class="scope"')
