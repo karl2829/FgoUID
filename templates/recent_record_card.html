@@ -81,6 +81,7 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   box-shadow:inset 0 0 0 1px rgba(201,162,39,.28)}
 .periodbar .lb{font-size:12px;color:var(--gold);letter-spacing:.2em}
 .periodbar b{font-size:21px;color:#FFE9AE;font-weight:400;letter-spacing:.04em}
+.periodbar .pc{font-size:13px;color:#C9D3E2}
 .ratenote{margin:10px var(--pad-x) 0;font-size:12px;color:var(--text-3);line-height:1.7}
 .verline{margin:6px var(--pad-x) 0;font-size:13px;color:#C9D3E2}
 .verline b{font-weight:400;color:#FFE9AE}
@@ -182,9 +183,13 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .ypbox{border-radius:14px;padding:6px;display:inline-flex;flex-wrap:wrap;gap:4px;
   background:linear-gradient(180deg,rgba(28,44,72,.85),rgba(16,26,42,.85));
   box-shadow:inset 0 0 0 2px rgba(201,162,39,.55), 0 3px 14px rgba(0,0,0,.35)}
-.ycell{position:relative;width:108px;height:108px;border-radius:10px;overflow:hidden;
+.ycell{position:relative;border-radius:10px;overflow:hidden;
   background:var(--slot);box-shadow:0 0 0 1px rgba(201,162,39,.4)}
-.ycell img{display:block;width:108px;height:108px}
+.ycell img{display:block;width:100%;height:100%}
+.yps.sz1 .ycell{width:108px;height:108px}
+.yps.sz2 .ycell{width:86px;height:86px}
+.yps.sz3 .ycell{width:74px;height:74px}
+.yps.sz4 .ycell{width:64px;height:64px}
 .ycell .tg{position:absolute;left:2px;top:2px;font-size:12px;line-height:1.45;padding:0 5px;
   border-radius:4px;color:#131E33;letter-spacing:.02em}
 .ycell .tg.up{background:linear-gradient(180deg,#F8EDCB,#C9A227)}
@@ -231,8 +236,8 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 
 <div class="head">
   <div>
-    <div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>最 近 抽 卡</b></div>
-    <div class="title">最近抽卡记录</div>
+    <div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>抽 卡 记 录</b></div>
+    <div class="title">抽卡记录</div>
   </div>
   <div class="stamp"><div class="when">{{TODAY}}</div>
     <div class="at {{DATA_CLS}}">数据截至 {{DATA_AT}}</div></div>
@@ -260,7 +265,8 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 
 <div class="sec-h"><div class="bar"></div><div class="t">数据汇总</div>
   <div class="line"></div><div class="n">SUMMARY</div></div>
-<div class="periodbar"><span class="lb">统计周期</span><b>{{PERIOD}}</b></div>
+<div class="periodbar"><span class="lb">统计周期</span><b>{{PERIOD}}</b>
+  <span class="pc">· 核实 {{VER_POOLS}} 个卡池</span></div>
 <div class="statwrap">
   <div class="verdict">
     <div class="t">{{TIER}}</div>
@@ -271,17 +277,14 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
     <div class="kv"><span class="k">总抽数</span><span class="dots"></span><span class="v">{{TOTAL_DRAWS}}<s>抽</s></span></div>
     <div class="kv"><span class="k">核实抽数</span><span class="dots"></span><span class="v">{{VER_DRAWS}}<s>抽</s></span></div>
     <div class="kv"><span class="k">断档抽数</span><span class="dots"></span><span class="v">{{GAP_DRAWS}}<s>抽</s></span></div>
-    <div class="kv"><span class="k">未核实记录</span><span class="dots"></span><span class="v">{{UNVER_DRAWS}}<s>抽</s></span></div>
+    <div class="kv"><span class="k">未核实抽数</span><span class="dots"></span><span class="v">{{UNVER_DRAWS}}<s>抽</s></span></div>
     <div class="kv"><span class="k">五星从者</span><span class="dots"></span><span class="v">{{SUM_FIVE}}<s>骑</s></span></div>
     <div class="kv"><span class="k">四星从者</span><span class="dots"></span><span class="v">{{SUM_FOUR}}<s>骑</s></span></div>
     <div class="kv"><span class="k">福袋次数</span><span class="dots"></span><span class="v">{{BAG_TIMES}}<s>次</s></span></div>
     <div class="kv"><span class="k">福袋</span><span class="dots"></span><span class="v sm">{{BAG_TEXT}}</span></div>
   </div>
 </div>
-<div class="ratenote">出货率 =（核实五星 − 福袋五星）/（核实抽数 − 福袋抽数）；总抽数 = 核实抽数 + 未核实记录 + 断档抽数。</div>
-<div class="verline">核实 <b>{{VER_POOLS}}</b> 个卡池 · 未纳入 <b>{{EX_POOLS}}</b> 个卡池（{{EX_DRAWS}} 抽）</div>
 {{EX_LIST}}
-{{BEFORE}}
 
 <div class="sec-h"><div class="bar"></div><div class="t">抽卡总结</div>
   <div class="line"></div><div class="n">FIVE-STAR</div></div>

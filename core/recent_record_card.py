@@ -38,10 +38,6 @@ def _pool_html(p: dict) -> str:
             cost = f'<span class="cst">{int(f.get("cost") or 0)}</span>'
         faces.append(f'<div class="fc" title="{esc(f["name"])}">'
                      f'<img src="../assets/{esc(f["face"])}">{cost}</div>')
-    ces = ""
-    ce_chips = _chips("五星礼装", p.get("ce5") or []) + _chips("四星礼装", p.get("ce4") or [])
-    if ce_chips:
-        ces = f'<div class="ces">{ce_chips}</div>'
     return (
         '<div class="pb">'
         '<div class="ph">'
@@ -52,8 +48,7 @@ def _pool_html(p: dict) -> str:
         f'<span class="pt">{esc(p.get("time") or "")}</span>'
         '</div>'
         + (f'<div class="pf">{"".join(faces)}</div>' if faces else "")
-        + ces +
-        '</div>'
+        + '</div>'
     )
 
 
@@ -66,6 +61,9 @@ def _sum_grid(data: dict) -> str:
     pools = data.get("sum_pools") or []
     if not pools:
         return '<div class="empty">核实范围内没有五星从者</div>'
+    total = int((data.get("sum_stat") or {}).get("total") or 0)
+    size_cls = ("sz1" if total < 50 else "sz2" if total < 100
+                else "sz3" if total < 200 else "sz4")
     parts = []
     for e in pools:
         cells = []
@@ -75,14 +73,11 @@ def _sum_grid(data: dict) -> str:
             cells.append(
                 f'<div class="ycell"><img src="../assets/{esc(c["face"])}">'
                 f'<span class="tg {cls}">{label}</span>'
-                f'<span class="cnt">×{int(c["count"])}</span>'
                 f'<span class="cd">{esc(date)}</span></div>')
-        date = _day(e.get("ts"))[5:] if e.get("ts") else ""
         parts.append(
             f'<div class="yp"><div class="ypname">{esc(e.get("name") or "")}</div>'
             f'<div class="ypbox">{"".join(cells)}</div>'
-            f'<div class="ypdraw">{int(e.get("draws") or 0)} 抽'
-            f'<span class="ypwhen">{esc(date)}</span></div></div>')
+            f'<div class="ypdraw">{int(e.get("draws") or 0)} 抽</div></div>')
     st = data.get("sum_stat") or {}
     def _tag(k: str, label: str) -> str:
         return f'<span class="tg {k}">{label}</span>'
@@ -95,7 +90,7 @@ def _sum_grid(data: dict) -> str:
         f'<span class="sep"></span>{_tag("normal", "常驻")} {int(st.get("normal") or 0)}'
         f'<span class="sep"></span><span class="rate">UP 命中率 '
         f'{float(st.get("up_rate") or 0):.1f}%</span></div>')
-    return f'<div class="yps">{"".join(parts)}</div>{total_html}'
+    return f'<div class="yps {size_cls}">{"".join(parts)}</div>{total_html}'
 
 
 def _five_grid(data: dict) -> str:
