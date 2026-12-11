@@ -3152,6 +3152,12 @@ async def _send_summon_card(bot: Bot, ev: Event, mode: str = "year",
             model["_gap_days"] = int((_gaps[-1] or {}).get("days") or 0) if _gaps else 0
     except Exception:
         pass
+    if year and str(model.get("year") or "") != str(year):
+        # 老账号只存了当前年度模型，没有原始快照就无法还原指定年份
+        return await bot.send(
+            f"{year} 年没有可用的详细抽卡记录。\n"
+            "· 当前年度：fgo年抽卡记录\n"
+            "· 历史五星：fgo全部抽卡记录")
     if not image_on(ev):
         return await bot.send(_summon_text(model, mode))
     png = await get_card_png(model, quality_of(ev))
