@@ -76,6 +76,18 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .who .kv i{font-style:normal;font-size:12px;color:#93A2B6;letter-spacing:.12em;display:block}
 .who .kv b{font-weight:400;font-size:17px;color:#FFFFFF;display:block;margin-top:4px}
 
+.ratenote{margin:10px var(--pad-x) 0;font-size:12px;color:var(--text-3);line-height:1.7}
+.verline{margin:6px var(--pad-x) 0;font-size:13px;color:#C9D3E2}
+.verline b{font-weight:400;color:#FFE9AE}
+.fgrid{display:flex;flex-wrap:wrap;gap:10px;margin:14px var(--pad-x) 0}
+.fcell{position:relative;width:88px;height:88px;border-radius:10px;overflow:hidden;
+  background:#0F1729;box-shadow:0 0 0 1px rgba(201,162,39,.42)}
+.fcell img{display:block;width:88px;height:88px}
+.fcnt{position:absolute;right:2px;top:2px;font-size:11px;line-height:1.45;padding:0 4px;
+  border-radius:4px;color:#131E33;background:linear-gradient(180deg,#F8EDCB,#C9A227)}
+.fget{position:absolute;left:0;right:0;bottom:0;font-size:10px;text-align:center;
+  line-height:1.5;letter-spacing:.02em;background:rgba(9,18,33,.78);color:#FFE9AE}
+.kv .v.sm{font-size:16px;color:#F0D89A}
 .warnbar{margin:16px var(--pad-x) 0;padding:10px 14px;border-radius:8px;
   border:1px solid rgba(232,200,119,.55);background:rgba(232,200,119,.10);
   color:#F0D89A;font-size:14px;letter-spacing:.03em}
@@ -202,32 +214,30 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 {{WARN}}
 <div class="rule"></div>
 
-<div class="sec-h"><div class="bar"></div><div class="t">数据核实</div>
-  <div class="line"></div><div class="n">VERIFIED</div></div>
-<div class="recsum">
-  <div class="range">核实范围 <b>{{SCOPE_RANGE}}</b>　·　覆盖开池首日且每一抽可查</div>
-  <div class="cells">
-    <div class="cell"><div class="n">{{VER_POOLS}}</div><div class="k">核实卡池</div></div>
-    <div class="cell"><div class="n">{{VER_DRAWS}}</div><div class="k">核实抽数</div></div>
-    <div class="cell"><div class="n">{{EX_POOLS}}</div><div class="k">未纳入卡池</div></div>
-    <div class="cell"><div class="n">{{EX_DRAWS}}</div><div class="k">未纳入抽数</div></div>
+<div class="sec-h"><div class="bar"></div><div class="t">数据汇总</div>
+  <div class="line"></div><div class="n">SUMMARY</div></div>
+<div class="statwrap">
+  <div class="verdict">
+    <div class="t">{{TIER}}</div>
+    <div class="rate">{{RATE}}<s>%</s></div>
+    <div class="avg">平均 {{AVG}} 抽 / 五星</div>
   </div>
-  {{EX_LIST}}
+  <div class="kvlist">
+    <div class="kv"><span class="k">统计周期</span><span class="dots"></span><span class="v sm">{{PERIOD}}</span></div>
+    <div class="kv"><span class="k">总抽数</span><span class="dots"></span><span class="v">{{TOTAL_DRAWS}}<s>抽</s></span></div>
+    <div class="kv"><span class="k">核实抽数</span><span class="dots"></span><span class="v">{{VER_DRAWS}}<s>抽</s></span></div>
+    <div class="kv"><span class="k">断档抽数</span><span class="dots"></span><span class="v">{{GAP_DRAWS}}<s>抽</s></span></div>
+    <div class="kv"><span class="k">未核实记录</span><span class="dots"></span><span class="v">{{UNVER_DRAWS}}<s>抽</s></span></div>
+    <div class="kv"><span class="k">福袋</span><span class="dots"></span><span class="v">{{BAG_DRAWS}}<s>抽 / {{BAG_FIVE}} 五星</s></span></div>
+  </div>
 </div>
+<div class="ratenote">出货率 =（核实五星 − 福袋五星）/（核实抽数 − 福袋抽数）；总抽数 = 核实抽数 + 未核实记录 + 断档抽数。</div>
+<div class="verline">核实 <b>{{VER_POOLS}}</b> 个卡池 · 未纳入 <b>{{EX_POOLS}}</b> 个卡池（{{EX_DRAWS}} 抽）</div>
+{{EX_LIST}}
 
-<div class="sec-h"><div class="bar"></div><div class="t">抽卡汇总</div>
-  <div class="line"></div><div class="n">VERIFIED ONLY</div></div>
-<div class="recsum">
-  <div class="cells">
-    <div class="cell"><div class="n">{{SUM_FIVE}}</div><div class="k">五星从者</div></div>
-    <div class="cell"><div class="n">{{SUM_FOUR}}</div><div class="k">四星从者</div></div>
-    <div class="cell"><div class="n">{{SUM_CE5}}</div><div class="k">五星礼装</div></div>
-    <div class="cell"><div class="n">{{SUM_CE4}}</div><div class="k">四星礼装</div></div>
-    <div class="cell"><div class="n">{{SUM_RATE}}%</div><div class="k">出货率</div></div>
-    <div class="cell"><div class="n">{{SUM_AVG}}</div><div class="k">平均抽 / 五星</div></div>
-  </div>
-  <div class="range" style="margin-top:10px">{{SUM_HINT}}</div>
-</div>
+<div class="sec-h"><div class="bar"></div><div class="t">五星记录</div>
+  <div class="line"></div><div class="n">FIVE-STAR</div></div>
+{{FIVE_GRID}}
 
 <div class="sec-h"><div class="bar"></div><div class="t">最近抽卡明细</div>
   <div class="line"></div><div class="n">RECENT</div></div>

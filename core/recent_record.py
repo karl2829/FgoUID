@@ -132,6 +132,7 @@ def _pool_stats(pid: str, rows: list, num: int, base: dict | None,
             cost = i - last_five
             last_five = i
             item = {"name": info["name"], "id": info["id"], "type": "servant",
+                    "ts": c["ts"],
                     "face": f"face_{info['id']}.png",
                     "face_url": FACE.format(info["id"]),
                     "cost": cost, "rarity": 5}
@@ -261,6 +262,7 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
         else:
             excluded.append({"gid": pid, "name": stats["name"],
                              "kind": stats["kind"], "draws": cards,
+                             "num": num, "missing": max(0, num - cards),
                              "reason": reason})
 
     # 统计范围只覆盖已核实的池
@@ -297,6 +299,34 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
     more = len(output_pools) - len(detail)
     quiet = [p for p in verified if not _has_output(p)]
 
+    # 对账口径：这些卡池在游戏端的累计抽数 = 核实 + 未核实记录 + 断档
+    gap_draws = sum(max(0, int(x.get("num") or 0) - int(x.get("draws") or 0))
+                    for x in excluded)
+    unverified_draws = sum(int(x["draws"] or 0) for x in excluded)
+    total_draws = draws + unverified_draws + gap_draws
+
+    # 五星记录：按从者合并，数量 + 每次花费抽数（福袋只标福袋）
+    five_map: dict[int, dict] = {}
+    for p in verified:
+        for f in p.get("five") or []:
+            key = int(f.get("id") or 0)
+            g = five_map.setdefault(key, {"name": f["name"], "face": f["face"],
+                                          "face_url": f["face_url"],
+                                          "count": 0, "costs": [], "bag": True,
+                                          "last_ts": 0})
+            g["count"] += 1
+            g["costs"].append(int(f.get("cost") or 0))
+            g["bag"] = g["bag"] and p["kind"] == KIND_BAG
+            g["last_ts"] = max(int(g["last_ts"]), int(f.get("ts") or 0))
+    five_grid = sorted(five_map.values(), key=lambda x: -x["last_ts"])
+    for g in five_grid:
+        g["cost_text"] = "福袋" if g["bag"] else "/".join(str(c) for c in g["costs"])
+        g.pop("costs", None)
+        g.pop("bag", None)
+
+    from . import rating as _rating
+
+    tier, desc, color = _rating.rating(rate)
     m = model or {}
     push = m.get("push") or {}
     master = {
@@ -326,9 +356,14 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
                     "bag_draws": bag_draws, "bag_five": bag_five,
                     "stone_draws": stone_draws, "stone_five": stone_five,
                     "rate": rate, "avg": avg,
+                    "total_draws": total_draws, "gap_draws": gap_draws,
+                    "unverified_draws": unverified_draws,
+                    "record_start": coverage_start, "record_end": coverage_end,
                     "verified_pools": len(verified),
                     "excluded_pools": len(excluded),
                     "excluded_draws": missing_draws},
+        "rating": {"tier": tier, "desc": desc, "color": color},
+        "five_grid": five_grid,
         "pools": detail,
         "more_limited": max(0, more),
         "quiet": {"pools": len(quiet),
