@@ -275,3 +275,14 @@ def test_class_composite_skill_resolves_nested_values():
     assert "最大生命值减少(3回合)(1000)" in block
     assert "97073" not in html and "97073.3%" not in html
     assert "道具作成 B" in html and "8%" in html
+
+
+def test_append_skills_have_japanese_names():
+    html = sc.build_html(sd.build("100100", "append"))
+    assert "追撃技巧向上" in html
+    assert "対ライダー攻撃適性" in html
+
+
+def test_class_skills_have_japanese_names():
+    html = sc.build_html(sd.build("100100", "class"))
+    assert "対魔力 A" in html and "騎乗 B" in html

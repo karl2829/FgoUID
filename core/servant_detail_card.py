@@ -193,9 +193,11 @@ def _skill_card(sk: dict) -> str:
 def _append_card(sk: dict) -> str:
     values = sk.get("values") or []
     detail = str(sk.get("detail") or "")
+    jp = (f'<div class="nm-jp">{_html.escape(str(sk.get("name_jp")))}</div>'
+          if sk.get("name_jp") else "")
     return (
         '<div class="sk"><div class="sk-h">' + _icon(str(sk.get("icon") or "")) +
-        f'<div class="sk-nm"><div class="nm">{_html.escape(str(sk.get("name") or ""))}</div></div>'
+        f'<div class="sk-nm"><div class="nm">{_html.escape(str(sk.get("name") or ""))}</div>{jp}</div>'
         '</div>'
         f'<div class="eff"><div class="ap-d">{_html.escape(detail)}</div>'
         f'{_vals(values) if values else ""}</div></div>'
@@ -339,9 +341,11 @@ def _inline_detail(sk: dict) -> str:
 def _class_card(sk: dict) -> str:
     """职阶技能：图标/名称/官方描述（数值已嵌回句内）；无 Lv.1–10。"""
     detail = _inline_detail(sk)
+    jp = (f'<div class="nm-jp">{_html.escape(str(sk.get("name_jp")))}</div>'
+          if sk.get("name_jp") else "")
     return (
         '<div class="sk"><div class="sk-h">' + _icon(str(sk.get("icon") or "")) +
-        f'<div class="sk-nm"><div class="nm">{_html.escape(str(sk.get("name") or ""))}</div></div>'
+        f'<div class="sk-nm"><div class="nm">{_html.escape(str(sk.get("name") or ""))}</div>{jp}</div>'
         '</div>'
         f'<div class="eff"><div class="ap-d">{_html.escape(detail)}</div></div></div>'
     )
