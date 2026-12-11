@@ -119,7 +119,10 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .pc-range{display:flex;align-items:center;justify-content:center;gap:16px;
   font-size:26px;color:#FFE9AE;letter-spacing:.05em}
 .pc-range b{font-weight:400}
-.pc-range .arr{color:var(--gold);font-size:18px}
+.pc-range .arr{color:var(--gold);font-size:18px;opacity:.8}
+.pc-range .ptag{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;font-size:11px;color:var(--gold);letter-spacing:0;
+  border:1px solid rgba(227,195,107,.55);box-shadow:0 0 10px rgba(227,195,107,.12)}
 .pc-stats{display:flex;margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08)}
 .pc-stats div{flex:1;text-align:center;position:relative}
 .pc-stats div + div:before{content:"";position:absolute;left:0;top:12%;bottom:12%;width:1px;
@@ -127,10 +130,14 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .pc-stats i{font-style:normal;display:block;font-size:11px;color:var(--text-3);letter-spacing:.14em}
 .pc-stats b{display:block;margin-top:5px;font-size:24px;color:#FFF3D0;font-weight:400}
 .pc-stats s{font-size:11px;color:var(--text-3);text-decoration:none;margin-left:2px}
-.statwrap{padding:18px 20px;border-radius:16px;background:linear-gradient(180deg,#1E2F4D,#172540);
+.statwrap{padding:22px 24px;border-radius:16px;gap:30px;
+  background:linear-gradient(180deg,#1E2F4D,#172540);
   box-shadow:inset 0 0 0 1px rgba(201,162,39,.22)}
-.verdict{background:rgba(0,0,0,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
-.kvlist.single{grid-template-columns:1fr;gap:9px}
+.verdict{background:rgba(0,0,0,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);
+  padding:20px 22px}
+.verdict .rate{font-size:54px}
+.kvlist.single{grid-template-columns:1fr;gap:13px;padding-left:26px;
+  border-left:1px solid rgba(255,255,255,.10)}
 .scopeband{margin:12px var(--pad-x) 0;display:flex;border-radius:14px;overflow:hidden;
   background:linear-gradient(180deg,rgba(30,47,77,.72),rgba(16,26,42,.72));
   box-shadow:inset 0 0 0 1px rgba(201,162,39,.24)}
@@ -202,7 +209,7 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .verdict .rate s{font-size:22px;text-decoration:none;color:var(--gold);margin-left:2px}
 .verdict .avg{font-size:14px;color:var(--text-2);margin-top:8px}
 .kvlist{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:10px 26px;align-content:center}
-.kv{display:flex;align-items:baseline;gap:10px;font-size:15px;color:var(--text-2)}
+.kv{display:flex;align-items:baseline;gap:10px;font-size:15px;color:#AEBACB}
 .kv .k{white-space:nowrap}
 .kv .dots{flex:1;border-bottom:1px dotted rgba(255,255,255,.16);transform:translateY(-3px)}
 .kv .v{color:#FFF3D0;font-size:23px;white-space:nowrap}
@@ -353,7 +360,8 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 <div class="sec-h"><div class="bar"></div><div class="t">统计周期</div>
   <div class="line"></div><div class="n">PERIOD</div></div>
 <div class="period-card">
-  <div class="pc-range"><b>{{PERIOD_START}}</b><span class="arr">→</span><b>{{PERIOD_END}}</b></div>
+  <div class="pc-range"><span class="ptag">起</span><b>{{PERIOD_START}}</b>
+    <span class="arr">→</span><b>{{PERIOD_END}}</b><span class="ptag">止</span></div>
   <div class="pc-stats">
     <div><i>统计卡池</i><b>{{VER_POOLS}}<s>个</s></b></div>
     <div><i>核实抽数</i><b>{{VER_DRAWS}}<s>抽</s></b></div>
