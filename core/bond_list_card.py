@@ -16,7 +16,18 @@ from . import card_time, player_identity, render, store
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "bond_list_card.html"
 WIDTH, BLEED, MARGIN = 1080, 30, 8
-COLS = 9
+
+
+def _layout(n: int) -> tuple[int, int]:
+    """按展示人数决定头像边长与每行个数。"""
+    n = int(n or 0)
+    if n < 50:
+        return 100, 9
+    if n < 100:
+        return 86, 10
+    if n < 200:
+        return 74, 12
+    return 64, 13
 
 
 def _tier(rarity: int) -> str:
@@ -25,19 +36,22 @@ def _tier(rarity: int) -> str:
     return "gold" if r >= 4 else ("silver" if r == 3 else "bronze")
 
 
-def _cells(items: list) -> str:
+def _cells(items: list, size: int, cols: int) -> str:
     esc = _html.escape
+    icon_size = max(18, round(size * 0.24))
+    font = 10.5 if size >= 86 else 9.5
     out = []
     for it in items:
         cls = str(it.get("cls") or "").lower()
         tier = _tier(it.get("rarity"))
         suffix = "" if tier == "gold" else f"_{tier}"      # 金档直接复用 cls_{class}.png
-        icon = (f'<div class="cic"><img src="../assets/cls_{cls}{suffix}.png">'
-                f'</div>') if cls else ""
+        icon = (f'<div class="cic" style="width:{icon_size}px;height:{icon_size}px">'
+                f'<img src="../assets/cls_{cls}{suffix}.png"></div>') if cls else ""
         out.append(
-            f'<div class="cell"><img src="../assets/{it["face"]}">{icon}'
-            f'<div class="nm">{esc(it["name"])}</div></div>')
-    rows = ["".join(out[i:i + COLS]) for i in range(0, len(out), COLS)]
+            f'<div class="cell" style="width:{size}px;height:{size}px">'
+            f'<img style="width:{size}px;height:{size}px" src="../assets/{it["face"]}">{icon}'
+            f'<div class="nm" style="font-size:{font}px">{esc(it["name"])}</div></div>')
+    rows = ["".join(out[i:i + cols]) for i in range(0, len(out), cols)]
     return "".join(f'<div class="wrow">{r}</div>' for r in rows)
 
 
@@ -48,13 +62,14 @@ def _body(model: dict) -> str:
     if not model["groups"]:
         return ('<div class="grid"><div class="empty">'
                 '还没有羁绊 10 及以上的从者</div></div>')
+    size, cols = _layout(model.get("shown") or 0)
     out = []
     for g in model["groups"]:
         out.append(
             f'<div class="sec"><div class="bar"></div>'
             f'<div class="t">羁绊 {g["rank"]}</div><div class="line"></div>'
             f'<div class="n">{len(g["items"])} 位</div></div>'
-            f'<div class="grid">{_cells(g["items"])}</div>')
+            f'<div class="grid">{_cells(g["items"], size, cols)}</div>')
     return "".join(out)
 
 
@@ -79,36 +94,29 @@ def _span(model: dict) -> str:
 
 
 def _note(model: dict) -> str:
-    if not model or model.get("missing"):
-        return "羁绊数据来自登录快照；发一次 fgo刷新 后就有了。"
-    parts = ["羁绊 10 = 解锁羁绊礼装，11~15 为羁绊上限突破"]
-    if model.get("capped"):
-        parts.append(f"只展示前 {model['limit']} 位，可按职阶缩小范围")
-    parts.append("按职阶：fgo我的羁绊 术 / 狂 / 额外")
-    if not model.get("show_all"):
-        parts.append("看全部羁绊：fgo我的羁绊 全部")
-    return "　·　".join(parts)
+    """只保留「超过上限被省略」的提示；不再输出操作说明。"""
+    if not model or model.get("missing") or not model.get("capped"):
+        return ""
+    omitted = max(0, int(model.get("total") or 0) - int(model.get("shown") or 0))
+    return f"另有 {omitted} 骑未展示（仅展示前 {model['limit']} 骑）"
 
 
 def bond_list_html(model: dict) -> str:
     esc = _html.escape
-    note_top = ""
-    if model and not model.get("missing"):
-        note_top = f'共 {model["total"]} 位'
     html = TEMPLATE.read_text(encoding="utf-8")
     scope = esc(model.get("cls_cn") or "") if model else ""
     today, data_at, stale = card_time.labels((model or {}).get("saved_at"))
     for key, val in {
         "SCOPE": f" · {scope}" if scope else "",
         "SPAN": esc(_span(model or {})),
-        "NOTE_TOP": esc(note_top),
         "TODAY": today,
         "DATA_AT": data_at,
         "DATA_CLS": "warn" if stale else "",
         "CHIPS": _chips(model or {}),
         "BODY": _body(model),
         "OWNER": player_identity.block((model or {}).get("owner"), show_push=False),
-        "NOTE": esc(_note(model)),
+        "NOTE_BLOCK": (f'<div class="note">{esc(_note(model))}</div>'
+                       if _note(model) else ""),
     }.items():
         html = html.replace("{{%s}}" % key, val)
     left = [m for m in html.split("{{") if "}}" in m and m.split("}}")[0].isupper()]

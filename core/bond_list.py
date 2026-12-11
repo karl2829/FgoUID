@@ -13,7 +13,7 @@ from __future__ import annotations
 from .db import _conn
 
 MIN_RANK = 10          # 默认展示门槛（羁绊礼装）
-MAX_ROWS = 150         # 全部模式最多展示多少位
+MAX_ROWS = 200         # 全部模式最多展示多少位；超出提示省略
 FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 
 EXTRA_CLS = {"ruler", "avenger", "alterego", "mooncancer", "foreigner",
