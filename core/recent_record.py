@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import json
 import time
 from collections import Counter
 
@@ -32,12 +33,17 @@ def _gacha_table() -> dict[int, dict]:
         con = _db._conn()
         try:
             for r in con.execute(
-                    "SELECT id, name, gacha_type, started_at, ended_at FROM gacha_names"
-                    " WHERE COALESCE(region, 'CN') = 'CN'"):
+                    "SELECT id, name, gacha_type, started_at, ended_at, featured"
+                    " FROM gacha_names WHERE COALESCE(region, 'CN') = 'CN'"):
+                try:
+                    featured = {int(x) for x in (json.loads(r[5] or "[]") or [])}
+                except (TypeError, ValueError):
+                    featured = set()
                 out[int(r[0])] = {"name": str(r[1] or "").replace("\n", " ").strip(),
                                   "gtype": str(r[2] or ""),
                                   "started_at": int(r[3] or 0),
-                                  "ended_at": int(r[4] or 0)}
+                                  "ended_at": int(r[4] or 0),
+                                  "featured": featured}
         finally:
             con.close()
     except Exception:
@@ -339,6 +345,60 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
         g.pop("costs", None)
         g.pop("bag", None)
 
+    # 抽卡总结：核实池的五星按卡池分组（短名 + UP/歪/福袋/常驻 + 抽数 + 日期）
+    from .poolname import short as _short
+
+    def _src(kind: str, ginfo: dict, sid: int) -> str:
+        if kind == KIND_BAG:
+            return "bag"
+        featured = ginfo.get("featured") or set()
+        if sid in featured:
+            return "up"
+        if kind == KIND_NORMAL:
+            return "normal"
+        return "off" if featured else "unknown"
+
+    sum_pools = []
+    sum_stat = Counter()
+    bag_times = 0
+    bag_four = 0
+    for p in verified:
+        ginfo = gacha.get(int(p["gid"])) or {}
+        if p["kind"] == KIND_BAG:
+            bag_times += max(1, int(p["draws"] or 0) // 11)
+            bag_four += sum(int(x.get("count") or 0) for x in p.get("four") or [])
+        if not p.get("five"):
+            continue
+        cards: dict[int, dict] = {}
+        for f in p["five"]:
+            sid = int(f["id"])
+            src = _src(p["kind"], ginfo, sid)
+            sum_stat[src] += 1
+            slot = cards.get(sid)
+            if slot is None:
+                cards[sid] = {"svt_id": sid, "name": f["name"], "face": f["face"],
+                              "face_url": f["face_url"], "src": src, "count": 1,
+                              "ts": int(f.get("ts") or 0)}
+            else:
+                slot["count"] += 1
+                slot["ts"] = max(int(slot["ts"]), int(f.get("ts") or 0))
+        up_name = next((c["name"] for c in cards.values() if c["src"] == "up"), "")
+        sum_pools.append({
+            "gid": p["gid"], "kind": p["kind"],
+            "name": _short(p["name"], up_name, int(p["gid"]) or None),
+            "full_name": p["name"],
+            "draws": int(p["draws"] or 0),
+            "ts": max((int(c["ts"] or 0) for c in cards.values()), default=0),
+            "cards": sorted(cards.values(),
+                            key=lambda c: ({"up": 0, "bag": 1, "off": 2,
+                                            "normal": 3, "unknown": 4}.get(c["src"], 9),
+                                           -int(c["svt_id"]))),
+        })
+    sum_pools.sort(key=lambda e: -int(e["ts"] or 0))
+    sum_stat["total"] = sum(int(c["count"]) for e in sum_pools for c in e["cards"])
+    _den = sum_stat["up"] + sum_stat["off"]
+    sum_stat["up_rate"] = (sum_stat["up"] / _den * 100) if _den else 0.0
+
     from . import rating as _rating
 
     tier, desc, color = _rating.rating(rate)
@@ -378,9 +438,17 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
                     "verified_pools": len(verified),
                     "excluded_pools": len(excluded),
                     "before_pools": len(before),
+                    "bag_times": bag_times, "bag_four": bag_four,
                     "excluded_draws": missing_draws},
         "rating": {"tier": tier, "desc": desc, "color": color},
         "five_grid": five_grid,
+        "sum_pools": sum_pools,
+        "sum_stat": {"total": int(sum_stat["total"]), "up": int(sum_stat["up"]),
+                     "off": int(sum_stat["off"]), "bag": int(sum_stat["bag"]),
+                     "normal": int(sum_stat["normal"]),
+                     "unknown": int(sum_stat["unknown"]),
+                     "up_rate": sum_stat["up_rate"]},
+        "bag_times": bag_times, "bag_four": bag_four,
         "before": before,
         "pools": detail,
         "more_limited": max(0, more),
