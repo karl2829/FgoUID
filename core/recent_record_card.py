@@ -77,8 +77,14 @@ def html(data: dict, owner: dict | None = None, saved_at: int = 0) -> str:
         pools = (f'<div class="pools">{pools}</div>' if pools
                  else '<div class="empty">核实范围内没有可展示的有效输出'
                       '（需覆盖开池首日、每一抽可核实，且出过四星及以上）</div>')
-        more = (f'<div class="more">还有 {data["more_limited"]} 个有有效输出的卡池未展示</div>'
-                if data.get("more_limited") else "")
+        notes = []
+        if data.get("more_limited"):
+            notes.append(f'还有 {data["more_limited"]} 个有有效输出的卡池未展示')
+        quiet = data.get("quiet") or {}
+        if int(quiet.get("pools") or 0):
+            notes.append(f'另有 {int(quiet["pools"])} 个已核实卡池没有四星及以上输出'
+                         f'（{int(quiet.get("draws") or 0)} 抽），未列明细')
+        more = (f'<div class="more">{"；".join(notes)}</div>' if notes else "")
         ex = data.get("excluded") or []
         if ex:
             shown = "".join(
