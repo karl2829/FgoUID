@@ -131,14 +131,14 @@ def _pool_stats(pid: str, rows: list, num: int, base: dict | None,
         if info["kind"] == "servant" and rarity == 5:
             cost = i - last_five
             last_five = i
-            item = {"name": info["name"], "id": info["id"],
+            item = {"name": info["name"], "id": info["id"], "type": "servant",
                     "face": f"face_{info['id']}.png",
                     "face_url": FACE.format(info["id"]),
                     "cost": cost, "rarity": 5}
             five.append(item)
             face_items.append(item)
         elif info["kind"] == "servant" and rarity == 4:
-            item = {"name": info["name"], "id": info["id"],
+            item = {"name": info["name"], "id": info["id"], "type": "servant",
                     "face": f"face_{info['id']}.png",
                     "face_url": FACE.format(info["id"]),
                     "cost": 0, "rarity": 4}
@@ -147,8 +147,16 @@ def _pool_stats(pid: str, rows: list, num: int, base: dict | None,
             face_items.append(item)
         elif info["kind"] == "ce" and rarity == 5:
             ce5.append({"name": info["name"]})
+            face_items.append({"name": info["name"], "id": info["id"], "type": "ce",
+                               "face": f"face_{info['id']}.png",
+                               "face_url": FACE.format(info["id"]),
+                               "cost": 0, "rarity": 5})
         elif info["kind"] == "ce" and rarity == 4:
             ce4.append({"name": info["name"]})
+            face_items.append({"name": info["name"], "id": info["id"], "type": "ce",
+                               "face": f"face_{info['id']}.png",
+                               "face_url": FACE.format(info["id"]),
+                               "cost": 0, "rarity": 4})
 
     kind = _kind(ginfo.get("gtype", ""), ginfo.get("name", ""))
     draws = len(cards)
@@ -163,7 +171,8 @@ def _pool_stats(pid: str, rows: list, num: int, base: dict | None,
         "five": five,
         "four": _tally(four),
         "four_rows": four_rows,
-        "face_items": face_items[:12],
+        # 掉落头像按获得时间倒序（最新的在前）
+        "face_items": face_items[::-1][:12],
         "time": (time.strftime("%m-%d", time.localtime(last_ts)) if last_ts else ""),
         "ce5": _tally(ce5),
         "ce4": _tally(ce4),
