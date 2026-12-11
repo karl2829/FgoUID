@@ -25,7 +25,7 @@ def build(profile: dict | None, uid: int | str = "") -> dict:
     }
 
 
-def block(owner: dict | None) -> str:
+def block(owner: dict | None, show_push: bool = True) -> str:
     o = owner or {}
     name = o.get("name_html") or _html.escape(str(o.get("name") or "未知御主"))
     uid = _html.escape(str(o.get("uid") or "未知"))
@@ -34,6 +34,7 @@ def block(owner: dict | None) -> str:
            else '<div class="owner-no">?</div>')
     push = (_html.escape(str(o.get("push_name"))) if o.get("push_name")
             else "未设置")
+    tail = f'<div class="owner-push">中意从者 · {push}</div>' if show_push else ""
     return (
         '<div class="owner">'
         f'<div class="owner-face">{img}</div>'
@@ -41,6 +42,6 @@ def block(owner: dict | None) -> str:
         f'<div class="owner-name">{name}</div>'
         f'<div class="owner-uid">UID {uid}</div>'
         '</div>'
-        f'<div class="owner-push">中意从者 · {push}</div>'
+        f'{tail}'
         '</div>'
     )

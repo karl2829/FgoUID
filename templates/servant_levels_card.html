@@ -25,6 +25,7 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .eyebrow b{color:var(--gold-hi);font-weight:400;letter-spacing:.14em}
 .title{font-size:32px;color:var(--gold-hi);letter-spacing:.06em}
 .span{font-size:12.5px;color:var(--text-3);margin-top:7px;letter-spacing:.05em}
+.scope{font-size:12.5px;color:var(--text-3);margin:8px var(--pad-x) 0;letter-spacing:.05em}
 .stamp{display:flex;flex-direction:column;align-items:flex-end;gap:5px;text-align:right;flex:0 0 auto}
 .stamp .when{font-size:12.5px;color:var(--gold);letter-spacing:.08em}
 .stamp .at{font-size:11px;color:var(--text-3)}
@@ -84,17 +85,16 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   <div>
     <div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>我 的 从 者</b></div>
     <div class="title">从者等级</div>
-    <div class="span">{{SPAN}}</div>
   </div>
   <div class="stamp"><div class="when">{{TODAY}}</div>
-    <div class="at {{DATA_CLS}}">数据截至 {{DATA_AT}}</div>
-    <div class="cnt">{{NOTE_TOP}}</div></div>
+    <div class="at {{DATA_CLS}}">数据截至 {{DATA_AT}}</div></div>
 </div>
 
 {{OWNER}}
 
+<div class="scope">{{SPAN}}</div>
+
 <div class="chips">{{CHIPS}}</div>
 {{BODY}}
-<div class="note">{{NOTE}}</div>
 <footer class="foot"><div>数据来源　游戏登录快照 · fgo-wiki　｜　版权所有　TYPE-MOON / FGO PROJECT</div></footer>
 </div></div></body></html>
