@@ -227,6 +227,7 @@ def test_class_skills_mode_variable_count():
     html = sc.build_html(b)
     body = html[html.index('<div class="list">'):]
     assert "对魔力 A" in body and "自身的弱化耐性提升" in body
+    assert "20%" in body and "8%" in body
     assert "Lv." not in body and "CD " not in body and "∅" not in body
     assert "第 1 套" not in body
 
