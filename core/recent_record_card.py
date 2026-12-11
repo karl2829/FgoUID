@@ -42,7 +42,7 @@ def _pool_html(p: dict) -> str:
         '<div class="pb">'
         '<div class="ph">'
         f'<span class="tag {tag_cls}">{esc(p["kind"])}</span>'
-        f'<span class="pn">{esc(p["name"])}</span>'
+        f'<span class="pn">{esc(p.get("short") or p["name"])}</span>'
         f'<span class="pd">{int(p["draws"])} 抽</span>'
         f'<span class="stars">五星 {five_n} · 四星 {four_n}</span>'
         f'<span class="pt">{esc(p.get("time") or "")}</span>'
@@ -61,6 +61,7 @@ def _sum_grid(data: dict) -> str:
     pools = data.get("sum_pools") or []
     if not pools:
         return '<div class="empty">核实范围内没有五星从者</div>'
+    center = " center" if len(pools) == 1 else ""
     total = int((data.get("sum_stat") or {}).get("total") or 0)
     size_cls = ("sz1" if total < 50 else "sz2" if total < 100
                 else "sz3" if total < 200 else "sz4")
@@ -90,7 +91,7 @@ def _sum_grid(data: dict) -> str:
         f'<span class="sep"></span>{_tag("normal", "常驻")} {int(st.get("normal") or 0)}'
         f'<span class="sep"></span><span class="rate">UP 命中率 '
         f'{float(st.get("up_rate") or 0):.1f}%</span></div>')
-    return f'<div class="yps {size_cls}">{"".join(parts)}</div>{total_html}'
+    return f'<div class="yps {size_cls}{center}">{"".join(parts)}</div>{total_html}'
 
 
 def _five_grid(data: dict) -> str:
