@@ -2,7 +2,7 @@
 module: ops
 title: 运维与自检
 status: stable
-updated: 2026-12-10
+updated: 2026-12-11
 code: [core/diag.py, core/help_card.py, core/feedback.py, core/blacklist.py, __init__.py]
 tests: [tests/test_diag.py, tests/test_help_card.py, tests/test_feedback.py, tests/test_admin.py]
 depends: []
@@ -106,3 +106,4 @@ depends: []
 | 2026-12-09 | 随活动/卡池官网公告重构核对（规则未变）| 本次 |
 | 2026-12-09 | 帮助卡个人数据组新增 `fgo旅程记录` 入口 | 本次 |
 | 2026-12-10 | 帮助文案新增从者技能/宝具/追加技能入口 | 75ce317 |
+| 2026-12-11 | 帮助卡个人数据组新增我的从者/我的百级从者入口 | 本次 |
