@@ -11,7 +11,7 @@ import hashlib
 import html as _html
 from pathlib import Path
 
-from . import card_time, render, store
+from . import card_time, player_identity, render, store
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "bond_list_card.html"
@@ -107,6 +107,7 @@ def bond_list_html(model: dict) -> str:
         "DATA_CLS": "warn" if stale else "",
         "CHIPS": _chips(model or {}),
         "BODY": _body(model),
+        "OWNER": player_identity.block((model or {}).get("owner")),
         "NOTE": esc(_note(model)),
     }.items():
         html = html.replace("{{%s}}" % key, val)
@@ -132,6 +133,9 @@ async def get_bond_list_png(model: dict, quality: str = "std") -> bytes | None:
     from ..card import fetch
 
     mapping = {}
+    owner = model.get("owner") or {}
+    if owner.get("face") and owner.get("face_url"):
+        mapping[owner["face"]] = owner["face_url"]
     for g in model["groups"]:
         for it in g["items"]:
             mapping[it["face"]] = it["face_url"]

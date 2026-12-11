@@ -2,8 +2,8 @@
 module: profile
 title: 个人数据
 status: stable
-updated: 2026-12-10
-code: [core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/nickname.py]
+updated: 2026-12-11
+code: [core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/nickname.py]
 tests: [tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_grand_view.py, tests/test_nickname.py]
 depends: [login-import, wiki-data]
 ---
@@ -100,6 +100,7 @@ depends: [login-import, wiki-data]
 
 - 数据：`meta["bonds"]`（同步时存的羁绊等级）。
 - 版式：按羁绊等级分行（15→1），默认只看 ≥10；9 个一行手工切行。
+- 卡片顶部身份条：御主名 + 游戏 UID（`userGame.userId`）+ 中意从者头像；无中意从者时用 `?` 占位并写「中意从者 · 未设置」。
 - 头像 >40 张 hd 改 WebP。
 
 ### 5.4 硬币
@@ -158,6 +159,7 @@ depends: [login-import, wiki-data]
 
 - 复用 `templates/bond_list_card.html` 的视觉语言，新建 `templates/servant_levels_card.html`；不改羁绊卡。
 - 页眉：`F G O U I D ／ 我 的 从 者` + 标题 `从者等级`；右侧 `数据截至 YYYY-MM-DD HH:MM`（`card_time.labels`，超 24h 琥珀色）。
+- 身份条：御主名 + 游戏 UID + 中意从者头像；无中意从者时 `?` 占位 + 「中意从者 · 未设置」。
 - chips：`持有 N 位`、`百级 N 位`、`120 N 位`、`101–119 N 位`、`100 N 位`、`最高 Lv.120`。
 - 节标题：`120 级` / `101–119 级` / `100 级` + 该节人数；9 个头像一行手工切行（不用 `flex-wrap`）。
 - 每个头像 100×100：左上角职阶图标（按星级配色），右上角 `Lv.120` 等级徽章，底部名字；名字超宽单行省略。
@@ -205,6 +207,7 @@ depends: [login-import, wiki-data]
 | 图鉴 | `core/collection_card.py::collect/get_png` | 分母/持有/排序 |
 | 我的羁绊 | `core/bond_list.py::build` + `bond_list_card.py` | 分行/分页 |
 | 我的从者 | `core/servant_levels.py::build` + `servant_levels_card.py` | 等级分组/排序/100 上限 |
+| 身份条 | `core/player_identity.py` | 御主名/UID/中意从者头像，羁绊与等级卡共用 |
 | 硬币 | `core/coins_card.py` | 排行/单查 |
 | 周常 | `core/daily.py` + `daily_card.py` | 圣杯/礼物箱/星图/登录 |
 | 指令 | `__init__.py::fgo_profile/fgo_collection/fgo_my_bonds/fgo_coins/fgo_daily` | 入口 |
@@ -225,6 +228,7 @@ depends: [login-import, wiki-data]
 - 测试：`tests/test_account_model.py`、`tests/test_bond_list.py`、`tests/test_bond_card_pages.py`、
   `tests/test_grand_view.py`、`tests/test_nickname.py`
 - 新增：`tests/test_servant_levels.py`、`tests/test_servant_levels_card.py`
+- 身份条：`tests/test_bond_list.py`、`tests/test_servant_levels_card.py` 覆盖有/无中意从者
 - 手工：`fgo档案`、`fgo周常`、`fgo硬币`、`fgo图鉴`、`fgo我的羁绊`；图鉴分母与游戏内对照。
 - 手工：`fgo我的从者`、`fgo我的百级从者`；核对 120 / 101–119 / 100 分节与同等级职阶顺序。
 
@@ -239,6 +243,7 @@ depends: [login-import, wiki-data]
 - 大图 base64 有截断风险，超过阈值必须转 WebP。
 - 我的从者 V1 只读当前 box 的 `usv_raw`，不含灵基保管室；`lv > 120` 按 120 处理，`lv < 100` 默认不展示。
 - 我的从者最多 100 位，超出截断；V1 不提供全部/筛选/分页。
+- 身份条 UID 用登录快照的 `userGame.userId`，不是好友码；中意从者为空时只显示 `?`，不猜。
 
 ## 10. 变更记录
 
@@ -252,3 +257,4 @@ depends: [login-import, wiki-data]
 | 2026-12-09 | 头像/昵称/礼装三行同轴左对齐，修正右侧偏移 | 本次 |
 | 2026-12-09 | 图鉴/我的羁绊补右上角数据截至；全模块 24h 琥珀提示 | 本次 |
 | 2026-12-10 | 新增 `fgo我的从者` / `fgo我的百级从者`（100+，最多 100 位，等级卡；两条同输出）| 本次 |
+| 2026-12-11 | 我的羁绊/我的从者加身份条：御主名 + 游戏 UID + 中意从者头像 | 本次 |
