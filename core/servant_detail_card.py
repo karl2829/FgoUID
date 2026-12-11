@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import html as _html
+import re
 from pathlib import Path
 
 from . import render, store
@@ -275,24 +276,74 @@ def _class_fixed(f: dict) -> tuple[str, str] | None:
     return label, f"{v / 10:g}%"
 
 
-def _class_card(sk: dict) -> str:
-    """职阶技能：图标/名称/官方描述 + 固定效果值；无等级、无 Lv.1–10。"""
-    fixes = []
+_CLASS_TARGETS = {
+    "弱化状态耐性提升": "弱化耐性提升",
+    "迅提升": "迅指令卡性能提升",
+    "技提升": "技指令卡性能提升",
+    "力提升": "力指令卡性能提升",
+    "暴击星掉落率提升": "暴击星掉落率提升",
+    "暴击发生率提升": "暴击发生率提升",
+    "暴击率提升": "暴击率提升",
+    "弱化状态付与提升": "弱化状态付与成功率提升",
+    "宝具威力提升": "宝具威力提升",
+    "暴击威力提升": "暴击威力提升",
+    "攻击加成": "伤害附加状态",
+    "每回合获得暴击星": "暴击星",
+    "每回合获取宝具值": "每回合获得宝具值",
+    "每回合回复生命值": "每回合回复",
+    "毅力": "毅力状态",
+    "宝具值增加": "宝具值小幅增加",
+    "最大生命值降低": "最大生命值减少",
+    "额外攻击全体攻击化": "额外攻击全体攻击化",
+    "充能增加": "充能",
+}
+
+
+def _insert_value(detail: str, phrase: str, value: str) -> str:
+    """把数值放到效果短语后；若紧跟 (3回合)/(1次…) 则放在括号后。"""
+    i = detail.find(phrase)
+    if i < 0:
+        return detail
+    end = i + len(phrase)
+    while True:
+        m = re.match(r"[（(][^（）()]*[）)]", detail[end:])
+        if not m:
+            break
+        end += m.end()
+    if value in detail[end:end + 24]:
+        return detail
+    return detail[:end] + f"({value})" + detail[end:]
+
+
+def _inline_detail(sk: dict) -> str:
+    """把固定效果值嵌回官方描述句，贴近 Mooncell 的展示。"""
     detail = str(sk.get("detail") or "")
+    out = detail
     for f in sk.get("funcs") or []:
         got = _class_fixed(f)
-        if got and _class_visible(got[0], detail):
-            fixes.append(f'<span>{_html.escape(got[0])}</span><b>{_html.escape(got[1])}</b>')
-    fixed = f'<div class="ap-fix">{"".join(fixes)}</div>' if fixes else ""
-    if not fixes and any(k in detail for k in ("宝具值小幅增加", "最大生命值减少")):
-        fixed = '<div class="ap-fix missing"><span>数值暂缺（源数据未拆分）</span></div>'
+        if not got or not _class_visible(got[0], detail):
+            continue
+        label, value = got
+        if label == "每回合获得暴击星":
+            m = re.search(r"(\d+)\s*个?\s*暴击星", detail)
+            if m and str(int(m.group(1))) in value:
+                continue
+        target = _CLASS_TARGETS.get(label)
+        if target:
+            out = _insert_value(out, target, value)
+        else:
+            out = out.rstrip("。") + f"（{label}：{value}）"
+    return out
 
+
+def _class_card(sk: dict) -> str:
+    """职阶技能：图标/名称/官方描述（数值已嵌回句内）；无 Lv.1–10。"""
+    detail = _inline_detail(sk)
     return (
         '<div class="sk"><div class="sk-h">' + _icon(str(sk.get("icon") or "")) +
         f'<div class="sk-nm"><div class="nm">{_html.escape(str(sk.get("name") or ""))}</div></div>'
         '</div>'
-        f'<div class="eff"><div class="ap-d">{_html.escape(str(sk.get("detail") or ""))}</div>'
-        f'{fixed}</div></div>'
+        f'<div class="eff"><div class="ap-d">{_html.escape(detail)}</div></div></div>'
     )
 
 
