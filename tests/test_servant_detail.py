@@ -252,3 +252,14 @@ def test_class_text_fallback_has_no_level():
     txt = sd.format_text(sd.build("100100", "class"))
     assert "对魔力 A" in txt and "骑乘 B" in txt
     assert "Lv." not in txt and "CD" not in txt
+
+
+def test_class_fixed_values_cover_common_variants():
+    b = sd.build("2501200", "class")
+    html = sc.build_html(b)
+    body = html[html.index('<div class="list">'):]
+    assert "弱化状态耐性提升" in body and "20%" in body
+    assert "暴击星掉落率提升" in body and "暴击率提升" in body and "10%" in body
+    assert "每回合获得暴击星" in body and "4 个" in body
+    assert "每回合获取宝具值" in body and "4%" in body
+    assert "Lv." not in body and "∅" not in body
