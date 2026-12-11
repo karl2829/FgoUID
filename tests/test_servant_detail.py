@@ -258,11 +258,11 @@ def test_class_fixed_values_cover_common_variants():
     b = sd.build("2501200", "class")
     html = sc.build_html(b)
     body = html[html.index('<div class="list">'):]
-    assert "弱化状态耐性提升" in body and "20%" in body
-    assert "暴击星掉落率提升" in body and "20%" in body
+    assert "弱化耐性提升(20%)" in body
+    assert "暴击星掉落率提升(20%)" in body
     assert "暴击率提升" not in body
-    assert "每回合获得暴击星" in body and "4 个" in body
-    assert "每回合获取宝具值" in body and "4%" in body
+    assert "每回合获得4个暴击星" in body
+    assert "每回合获得宝具值(4%)" in body
     assert "Lv." not in body and "∅" not in body
 
 
@@ -270,8 +270,8 @@ def test_class_composite_skill_resolves_nested_values():
     b = sd.build("4000100", "class")
     html = sc.build_html(b)
     block = html[html.index("逆光 EX"):]
-    assert "力提升" in block and "20%" in block
-    assert "宝具值增加" in block and "10%" in block
-    assert "最大生命值降低" in block and "1000" in block
+    assert "力指令卡性能提升(3回合)(20%)" in block
+    assert "宝具值小幅增加(10%)" in block
+    assert "最大生命值减少(3回合)(1000)" in block
     assert "97073" not in html and "97073.3%" not in html
     assert "道具作成 B" in html and "8%" in html
