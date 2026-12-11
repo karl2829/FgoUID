@@ -2524,6 +2524,9 @@ def card_html(model: dict) -> str:
                      else '<div class="noimg"></div>'),
         "PUSH_NAME": esc(model["push"].get("name", "")) if model.get("push") else "",
         "PUSH_LV": str(model["push"].get("lv", "")) if model.get("push") else "",
+        "WARN": (f'⚠ 抽卡记录不完整（断档约 {int(model.get("_gap_days") or 0)} 天），'
+                 "以下统计仅供参考。"
+                 if model.get("_incomplete") else ""),
         "POOLS": pool_rows,
         "POOL_SECTION": (
             f'<div class="sec-h"><div class="bar"></div><div class="t">{pool_title}</div>'
