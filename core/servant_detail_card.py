@@ -201,25 +201,37 @@ def _append_card(sk: dict) -> str:
     )
 
 
-_CLASS_PCT_LABELS = {
-    "弱化状态耐性提升", "迅提升", "技提升", "力提升", "宝具威力提升",
-    "暴击威力提升", "弱化状态付与提升", "额外攻击提升",
-}
-
-
 def _class_fixed(f: dict) -> tuple[str, str] | None:
-    """职阶技能固定效果：返回 (label, 显示值)；无等级，不生成 10 格。"""
+    """职阶技能固定效果：返回 (label, 显示值)；无等级，不生成 10 格。
+
+    大多数 addState/addStateShort 的数值按 /10 转百分比；少数是固定值：
+    攻击加成（固定伤害）、毅力/回合回血（HP）、每回合暴击星（个）、
+    每回合宝具值/gainNp（/100）、充能（+N）。
+    """
     label = str(f.get("label") or "").strip()
     v = f.get("value")
+    typ = str(f.get("type") or "")
     if not label or not isinstance(v, (int, float)):
         return None
-    if label == "攻击加成":
+    if label in ("攻击加成",):
         return label, f"+{v:g}"
-    if label == "毅力":
-        return label, f"{int(v):,} HP"
-    if label in _CLASS_PCT_LABELS:
-        return label, f"{v / 10:g}%"
-    return None
+    if label in ("毅力", "每回合回复生命值"):
+        return label, f"{v:g} HP"
+    if "每回合获得暴击星" in label:
+        return label, f"{v:g} 个"
+    if "每回合获取宝具值" in label:
+        return label, f"{v / 100:g}%"
+    if typ in ("gainNp", "lossNp"):
+        return label, f"{v / 100:g}%"
+    if typ == "hastenNpturn":
+        return label, f"+{v:g}"
+    if label == "弱化耐性无视":
+        return label, f"{v / 100:g}%"
+    if label in ("付与猛兽特性",) or "发动" in label:
+        return None
+    if v >= 100000:
+        return None
+    return label, f"{v / 10:g}%"
 
 
 def _class_card(sk: dict) -> str:
