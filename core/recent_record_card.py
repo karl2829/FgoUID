@@ -120,6 +120,7 @@ def html(data: dict, saved_at: int = 0) -> str:
             "RATE": f"{float(s.get('rate') or 0):.2f}",
             "AVG": (f"{float(s.get('avg') or 0):.1f}"
                     if float(s.get("avg") or 0) > 0 else "—"),
+            "AVG_UNIT": " 抽 / 五星" if float(s.get("avg") or 0) > 0 else "",
             "PERIOD": esc(range_txt),
             "TOTAL_DRAWS": f"{int(s.get('total_draws') or 0):,}",
             "VER_DRAWS": f"{int(s.get('draws') or 0):,}",
