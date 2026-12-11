@@ -79,11 +79,11 @@ def test_pool_not_covering_opening_day_is_excluded(monkeypatch):
 def test_pool_with_missing_draws_is_excluded(monkeypatch):
     """卡行数和 num 对不上 → 记录有缺口，不纳入。"""
     now = int(time.time())
-    gacha = {0: {"name": "起点池", "gtype": "stone", "started_at": now - 8000},
-             1: {"name": "缺记录池", "gtype": "stone", "started_at": now - 5000}}
+    gacha = {0: {"name": "起点池", "gtype": "stone", "started_at": now - 800},
+             1: {"name": "缺记录池", "gtype": "stone", "started_at": now - 700}}
     _patch(monkeypatch, gacha, SVT, CE)
-    data = rr.build(_meta({"0": [[1, 300, now - 7000]],
-                           "1": [[1, 100, now - 100]]},
+    data = rr.build(_meta({"0": [[1, 300, now - 600]],
+                           "1": [[1, 100, now - 500]]},
                           {"0": 1, "1": 5}), {})
     reasons = [x["reason"] for x in data["excluded"]]
     assert "记录有缺口" in reasons
@@ -224,7 +224,7 @@ def test_html_empty_state_has_no_sections(monkeypatch):
     _patch(monkeypatch, {}, SVT, CE)
     h = html(rr.build({"sync": {}}, {}), 0)
     assert "暂无逐抽记录" in h
-    assert "抽卡数据汇总" not in h and "最近抽卡明细" not in h
+    assert "数据汇总" not in h and "最近抽卡明细" not in h
     assert "{{" not in h
 
 
