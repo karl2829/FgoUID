@@ -29,7 +29,7 @@ def _pool_html(p: dict) -> str:
     esc = _html.escape
     tag_cls = {"福袋": "bag", "常驻": "normal", "未分类": "normal"}.get(p["kind"], "")
     tag = esc(p["kind"])
-    flags = ['<span class="flag">已核实</span>']
+    flags = []
     five = p.get("five") or []
     shown5 = five[:4]
     parts = []
@@ -45,7 +45,7 @@ def _pool_html(p: dict) -> str:
     parts.append(_chips("四星从者", p.get("four") or []))
     parts.append(_chips("五星礼装", p.get("ce5") or []))
     parts.append(_chips("四星礼装", p.get("ce4") or []))
-    drops = "".join(parts) or '<span class="chip more">记录内没有珍稀掉落</span>'
+    drops = "".join(parts) or '<span class="chip more">没有珍稀掉落</span>'
     return (
         '<div class="pool">'
         f'<div class="top"><div class="nm">{esc(p["name"])}</div>'
@@ -102,7 +102,13 @@ def html(data: dict, owner: dict | None = None, saved_at: int = 0) -> str:
             "SUM_CE5": str(int(s.get("ce5") or 0)),
             "SUM_CE4": str(int(s.get("ce4") or 0)),
             "SUM_RATE": f"{float(s.get('rate') or 0):.2f}",
-            "SUM_AVG": f"{float(s.get('avg') or 0):.1f}",
+            "SUM_AVG": (f"{float(s.get('avg') or 0):.1f}"
+                        if float(s.get("avg") or 0) > 0 else "—"),
+            "SUM_HINT": (f'合计含福袋 {int(s.get("bag_draws") or 0)} 抽 / '
+                         f'{int(s.get("bag_five") or 0)} 个五星；'
+                         "出货率与平均只算圣晶石池（不含福袋）。"
+                         if int(s.get("bag_draws") or 0) else
+                         "出货率与平均只算圣晶石池。"),
             "POOLS": pools,
             "MORE": more,
         }

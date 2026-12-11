@@ -149,9 +149,7 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 <div class="sec-h"><div class="bar"></div><div class="t">数据核实</div>
   <div class="line"></div><div class="n">VERIFIED</div></div>
 <div class="recsum">
-  <div class="range">统计范围 <b>{{SCOPE_RANGE}}</b>　·　覆盖开池首日且逐抽可查</div>
-  <div class="range" style="margin-top:6px">核实 <b>{{VER_POOLS}}</b> 个卡池 / <b>{{VER_DRAWS}}</b> 抽
-    　·　未纳入 <b>{{EX_POOLS}}</b> 个卡池 / <b>{{EX_DRAWS}}</b> 抽</div>
+  <div class="range">核实范围 <b>{{SCOPE_RANGE}}</b>　·　覆盖开池首日且每一抽可查</div>
   <div class="cells">
     <div class="cell"><div class="n">{{VER_POOLS}}</div><div class="k">核实卡池</div></div>
     <div class="cell"><div class="n">{{VER_DRAWS}}</div><div class="k">核实抽数</div></div>
@@ -172,6 +170,7 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
     <div class="cell"><div class="n">{{SUM_RATE}}%</div><div class="k">出货率</div></div>
     <div class="cell"><div class="n">{{SUM_AVG}}</div><div class="k">平均抽 / 五星</div></div>
   </div>
+  <div class="range" style="margin-top:10px">{{SUM_HINT}}</div>
 </div>
 
 <div class="sec-h"><div class="bar"></div><div class="t">最近抽卡明细</div>
