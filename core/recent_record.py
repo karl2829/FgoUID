@@ -116,6 +116,8 @@ def _pool_stats(pid: str, rows: list, num: int, base: dict | None,
             incomplete = False
     five: list[dict] = []
     four: list[dict] = []
+    four_rows: list[dict] = []
+    face_items: list[dict] = []
     ce5: list[dict] = []
     ce4: list[dict] = []
     last_five = -1
@@ -129,12 +131,20 @@ def _pool_stats(pid: str, rows: list, num: int, base: dict | None,
         if info["kind"] == "servant" and rarity == 5:
             cost = i - last_five
             last_five = i
-            five.append({"name": info["name"], "id": info["id"],
-                         "face": f"face_{info['id']}.png",
-                         "face_url": FACE.format(info["id"]),
-                         "cost": cost})
+            item = {"name": info["name"], "id": info["id"],
+                    "face": f"face_{info['id']}.png",
+                    "face_url": FACE.format(info["id"]),
+                    "cost": cost, "rarity": 5}
+            five.append(item)
+            face_items.append(item)
         elif info["kind"] == "servant" and rarity == 4:
+            item = {"name": info["name"], "id": info["id"],
+                    "face": f"face_{info['id']}.png",
+                    "face_url": FACE.format(info["id"]),
+                    "cost": 0, "rarity": 4}
             four.append({"name": info["name"]})
+            four_rows.append(item)
+            face_items.append(item)
         elif info["kind"] == "ce" and rarity == 5:
             ce5.append({"name": info["name"]})
         elif info["kind"] == "ce" and rarity == 4:
@@ -152,6 +162,9 @@ def _pool_stats(pid: str, rows: list, num: int, base: dict | None,
         "draws": draws,
         "five": five,
         "four": _tally(four),
+        "four_rows": four_rows,
+        "face_items": face_items[:12],
+        "time": (time.strftime("%m-%d", time.localtime(last_ts)) if last_ts else ""),
         "ce5": _tally(ce5),
         "ce4": _tally(ce4),
         "incomplete": incomplete,
@@ -275,10 +288,24 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
     more = len(output_pools) - len(detail)
     quiet = [p for p in verified if not _has_output(p)]
 
+    m = model or {}
+    push = m.get("push") or {}
+    master = {
+        "name": str(m.get("name") or "未知御主"),
+        "lv": int(m.get("lv") or 0),
+        "uid": str(m.get("friend_code") or uid or ""),
+        "push_name": str(push.get("name") or ""),
+        "face": str(push.get("face") or ""),
+        "face_url": str(push.get("face_url") or ""),
+        "start": str(m.get("start") or "未知"),
+        "login_days": int(m.get("login_days") or 0),
+        "seq_days": int(m.get("seq_days") or 0),
+    }
     missing_draws = sum(int(x["draws"] or 0) for x in excluded)
     excluded.sort(key=lambda x: -int(x["draws"] or 0))
     return {
         "uid": str(uid or ""),
+        "master": master,
         "has_hist": bool(hist),
         "incomplete": incomplete,
         "gaps": gaps,
