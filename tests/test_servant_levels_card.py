@@ -60,3 +60,12 @@ def test_owner_block_on_level_card():
     assert "中意从者" not in html
     assert "face_100100.png" in html
     assert html.find("从者等级") < html.find('class="owner-row"') < html.find('class="chips"') < html.find('class="scope"')
+
+
+def test_common_template_decorations_and_orn():
+    html = sc.card_html(_model())
+    assert 'class="top-gloss"' in html
+    assert 'class="corner tl"' in html and 'class="corner br"' in html
+    assert 'class="sheen"' in html
+    assert '<div class="orn"><i></i><b></b><i></i></div>' in html
+    assert html.rindex('class="orn"') < html.index("<footer")
