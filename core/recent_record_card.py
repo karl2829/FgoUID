@@ -57,6 +57,22 @@ def _pool_html(p: dict) -> str:
     )
 
 
+def _five_grid(data: dict) -> str:
+    esc = _html.escape
+    cells = []
+    for g in data.get("five_grid") or []:
+        cost = str(g.get("cost_text") or "")
+        label = cost if cost == "福袋" else f"{cost} 抽"
+        cells.append(
+            f'<div class="fcell" title="{esc(g["name"])}">'
+            f'<img src="../assets/{esc(g["face"])}">'
+            f'<span class="fcnt">×{int(g["count"])}</span>'
+            f'<span class="fget">{esc(label)}</span></div>')
+    if not cells:
+        return '<div class="empty">核实范围内没有五星从者</div>'
+    return f'<div class="fgrid">{"".join(cells)}</div>'
+
+
 def html(data: dict, saved_at: int = 0) -> str:
     esc = _html.escape
     today, data_at, stale = card_time.labels(saved_at)
@@ -64,6 +80,7 @@ def html(data: dict, saved_at: int = 0) -> str:
     s = data.get("summary") or {}
     cov = data.get("coverage") or {}
     master = data.get("master") or {}
+    rating = data.get("rating") or {}
     if data.get("has_hist"):
         warn = ""
         if data.get("incomplete"):
@@ -72,8 +89,9 @@ def html(data: dict, saved_at: int = 0) -> str:
             warn = ('<div class="warnbar">⚠ <b>抽卡记录不完整</b>'
                     + (f'（断档约 {days} 天）' if days else "")
                     + '，以下统计仅供参考。</div>')
-        range_txt = (f"{_day(cov.get('start'))} ~ {_day(cov.get('end'))}"
-                     if cov.get("start") else "暂无")
+        range_txt = (f"{_day(cov.get('record_start') or cov.get('start'))} ~ "
+                     f"{_day(cov.get('record_end') or cov.get('end'))}"
+                     if (cov.get("record_start") or cov.get("start")) else "暂无")
         pools = "".join(_pool_html(p) for p in data.get("pools") or [])
         pools = (f'<div class="pools">{pools}</div>' if pools
                  else '<div class="empty">核实范围内没有可展示的有效输出'
@@ -98,30 +116,28 @@ def html(data: dict, saved_at: int = 0) -> str:
             ex_list = ""
         repl = {
             "WARN": warn,
-            "SCOPE_RANGE": esc(range_txt),
-            "VER_POOLS": str(int(s.get("verified_pools") or 0)),
+            "TIER": esc(rating.get("tier") or "—"),
+            "RATE": f"{float(s.get('rate') or 0):.2f}",
+            "AVG": (f"{float(s.get('avg') or 0):.1f}"
+                    if float(s.get("avg") or 0) > 0 else "—"),
+            "PERIOD": esc(range_txt),
+            "TOTAL_DRAWS": f"{int(s.get('total_draws') or 0):,}",
             "VER_DRAWS": f"{int(s.get('draws') or 0):,}",
+            "GAP_DRAWS": f"{int(s.get('gap_draws') or 0):,}",
+            "UNVER_DRAWS": f"{int(s.get('unverified_draws') or 0):,}",
+            "BAG_DRAWS": str(int(s.get("bag_draws") or 0)),
+            "BAG_FIVE": str(int(s.get("bag_five") or 0)),
+            "VER_POOLS": str(int(s.get("verified_pools") or 0)),
             "EX_POOLS": str(int(s.get("excluded_pools") or 0)),
-            "EX_DRAWS": f"{int(s.get('excluded_draws') or 0):,}",
+            "EX_DRAWS": f"{int(s.get('unverified_draws') or 0):,}",
             "EX_LIST": ex_list,
-            "SUM_FIVE": str(int(s.get("five") or 0)),
-            "SUM_FOUR": str(int(s.get("four") or 0)),
-            "SUM_CE5": str(int(s.get("ce5") or 0)),
-            "SUM_CE4": str(int(s.get("ce4") or 0)),
-            "SUM_RATE": f"{float(s.get('rate') or 0):.2f}",
-            "SUM_AVG": (f"{float(s.get('avg') or 0):.1f}"
-                        if float(s.get("avg") or 0) > 0 else "—"),
-            "SUM_HINT": (f'合计含福袋 {int(s.get("bag_draws") or 0)} 抽 / '
-                         f'{int(s.get("bag_five") or 0)} 个五星；'
-                         "出货率与平均只算圣晶石池（不含福袋）。"
-                         if int(s.get("bag_draws") or 0) else
-                         "出货率与平均只算圣晶石池。"),
+            "FIVE_GRID": _five_grid(data),
             "POOLS": pools,
             "MORE": more,
         }
     else:
         # 没有逐抽记录：只出御主信息 + 提示，不画空框
-        a = tpl.index('<div class="sec-h"><div class="bar"></div><div class="t">数据核实</div>')
+        a = tpl.index('<div class="sec-h"><div class="bar"></div><div class="t">数据汇总</div>')
         b = tpl.index('<div class="orn end">')
         tpl = tpl[:a] + f'<div class="empty">{EMPTY}</div>\n\n' + tpl[b:]
         repl = {"WARN": "", "POOLS": "", "MORE": ""}
@@ -177,6 +193,9 @@ async def get_png(data: dict, saved_at: int = 0,
     for p in data.get("pools") or []:
         for f in p.get("face_items") or []:
             mapping[f["face"]] = f["face_url"]
+    for g in data.get("five_grid") or []:
+        if g.get("face") and g.get("face_url"):
+            mapping[g["face"]] = g["face_url"]
     master = data.get("master") or {}
     if master.get("face") and master.get("face_url"):
         mapping[master["face"]] = master["face_url"]
