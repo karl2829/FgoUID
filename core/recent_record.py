@@ -16,6 +16,7 @@ from collections import Counter
 
 from . import db as _db
 from . import hist_store
+from .poolname import short as _short
 
 DETAIL_SLOTS = 9
 NORMAL_SLOTS = 1
@@ -263,6 +264,10 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
         ok, reason = _verify(stats, cards, num, coverage_start)
         stats["verified"] = ok
         stats["reason"] = reason
+        featured = ginfo.get("featured") or set()
+        up_name = next((f["name"] for f in stats.get("five") or []
+                        if int(f.get("id") or 0) in featured), "")
+        stats["short"] = _short(stats["name"], up_name, int(pid))
         all_stats.append(stats)
 
     verified = [p for p in all_stats if p["verified"]]
@@ -348,8 +353,6 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
         g.pop("bag", None)
 
     # 抽卡总结：核实池的五星按卡池分组（短名 + UP/歪/福袋/常驻 + 抽数 + 日期）
-    from .poolname import short as _short
-
     def _src(kind: str, ginfo: dict, sid: int) -> str:
         if kind == KIND_BAG:
             return "bag"
