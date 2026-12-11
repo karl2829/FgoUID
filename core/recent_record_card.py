@@ -168,6 +168,8 @@ def html(data: dict, saved_at: int = 0) -> str:
                     if float(s.get("avg") or 0) > 0 else "—"),
             "AVG_UNIT": " 抽 / 五星" if float(s.get("avg") or 0) > 0 else "",
             "PERIOD": esc(range_txt),
+            "PERIOD_START": esc(_period_part(range_txt, 0)),
+            "PERIOD_END": esc(_period_part(range_txt, 1)),
             "TOTAL_DRAWS": f"{int(s.get('total_draws') or 0):,}",
             "VER_DRAWS": f"{int(s.get('draws') or 0):,}",
             "GAP_DRAWS": f"{int(s.get('gap_draws') or 0):,}",
@@ -191,7 +193,7 @@ def html(data: dict, saved_at: int = 0) -> str:
         }
     else:
         # 没有逐抽记录：只出御主信息 + 提示，不画空框
-        a = tpl.index('<div class="sec-h"><div class="bar"></div><div class="t">数据汇总</div>')
+        a = tpl.index('<div class="sec-h"><div class="bar"></div><div class="t">统计周期</div>')
         b = tpl.index('<div class="orn end">')
         tpl = tpl[:a] + f'<div class="empty">{EMPTY}</div>\n\n' + tpl[b:]
         repl = {"WARN": "", "POOLS": "", "MORE": ""}
@@ -218,6 +220,11 @@ def html(data: dict, saved_at: int = 0) -> str:
     if left:
         raise ValueError(f"最近抽卡模板还有未填充占位符：{left[:3]}")
     return tpl
+
+
+def _period_part(text: str, idx: int) -> str:
+    parts = [x.strip() for x in str(text).split("~")]
+    return parts[idx] if len(parts) > idx else str(text)
 
 
 def _day(ts) -> str:
