@@ -50,6 +50,14 @@ def test_cost_pulls_and_drop_counts(monkeypatch):
     assert p["four"] == [{"name": "四星从者C", "count": 1}]
     assert p["ce5"] == [{"name": "五星礼装E", "count": 1}]
     assert p["ce4"] == [{"name": "四星礼装F", "count": 1}]
+    # 对账：总抽 = 核实 + 未核实记录 + 断档
+    s = data["summary"]
+    assert s["total_draws"] == s["draws"] + s["unverified_draws"] + s["gap_draws"]
+    assert data["rating"]["tier"] in ("冠位欧皇", "异闻带欧皇", "迦勒底欧皇",
+                                      "人理守护者", "平稳保底", "迦勒底非酋", "终局非酋")
+    grid = {g["name"]: g for g in data["five_grid"]}
+    assert grid["五星从者A"]["count"] == 1 and grid["五星从者A"]["cost_text"] == "2"
+    assert grid["五星从者B"]["cost_text"] == "3"
 
 
 def test_pool_not_covering_opening_day_is_excluded(monkeypatch):
