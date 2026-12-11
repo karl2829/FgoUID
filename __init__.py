@@ -2200,7 +2200,12 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
         # 抓取成功/明确跳过的池才推进 seen；失败的池不推进，下次登录重试
         known_seen = sync_old.get("hist_seen") or known_nums
         if known_hist:
-            todo = fgo_login_core.changed_pools(rep, known_seen, known_hist)
+            alive = fgo_login_core.pools_in_window(
+                [int(r["gachaId"]) for r in (rep.get("userGacha") or [])
+                 if int(r.get("num") or 0) > 0],
+                int(time.time()) - 75 * 86400)
+            todo = fgo_login_core.changed_pools(rep, known_seen, known_hist,
+                                                eligible=alive)
             if todo:
                 fresh, usk, handled = await fgo_login_core.fetch_histories(
                     sess, rep, usk, only=todo, progress=progress)

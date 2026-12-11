@@ -475,11 +475,13 @@ def expand(rows: list[list]) -> list[dict]:
     return [{"giftType": g, "objectId": o, "createdAt": t} for g, o, t in rows]
 
 
-def changed_pools(rep: dict, known_nums: dict, known_hist: dict) -> set[int]:
+def changed_pools(rep: dict, known_nums: dict, known_hist: dict,
+                  eligible: set[int] | None = None) -> set[int]:
     """算出需要重新拉取的卡池：抽数变了、或上次没同步过。
 
-    known_nums 记录上次所有抽数>0 的池子（含没有记录的池），
-    所以「没记录」不会导致每次重拉。
+    known_nums 记录上次成功问过游戏的池子（``hist_seen``，失败不推进）；
+    ``eligible`` 传「记录窗口内还可能查到数据」的池子，避免为几年前的池
+    白跑几百次请求（未同步过的老池本来也拉不到逐抽）。
     """
     todo = set()
     for r in rep.get("userGacha") or []:
@@ -491,6 +493,10 @@ def changed_pools(rep: dict, known_nums: dict, known_hist: dict) -> set[int]:
         if num <= 0 or is_friend_point(gid):
             continue
         prev = known_nums.get(str(gid))
-        if prev is None or int(prev) != num:
+        if prev is None:
+            if eligible is not None and gid not in eligible:
+                continue          # 太老的池：游戏端已经没有逐抽，不用拉
+            todo.add(gid)
+        elif int(prev) != num:
             todo.add(gid)
     return todo
