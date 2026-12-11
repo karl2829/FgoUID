@@ -88,7 +88,7 @@ def test_pool_with_missing_draws_is_excluded(monkeypatch):
     reasons = [x["reason"] for x in data["excluded"]]
     assert "记录有缺口" in reasons
     assert data["summary"]["draws"] == 1
-    assert data["summary"]["gap_draws"] == 4
+    assert data["summary"]["gap_draws"] == 5   # 未核实 1 + 缺口 4
     assert data["summary"]["total_draws"] == 6
 
 

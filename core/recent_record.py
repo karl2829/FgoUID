@@ -321,10 +321,12 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
     quiet = [p for p in verified if not _has_output(p)]
 
     # 对账口径：这些卡池在游戏端的累计抽数 = 核实 + 未核实记录 + 断档
-    gap_draws = sum(max(0, int(x.get("num") or 0) - int(x.get("draws") or 0))
-                    for x in excluded)
+    missing_gap = sum(max(0, int(x.get("num") or 0) - int(x.get("draws") or 0))
+                      for x in excluded)
     unverified_draws = sum(int(x["draws"] or 0) for x in excluded)
-    total_draws = draws + unverified_draws + gap_draws
+    total_draws = draws + unverified_draws + missing_gap
+    # 页面上不再单列「未核实」：断档 = 总抽 − 核实（含未核实记录 + 真缺口）
+    gap_draws = total_draws - draws
 
     # 五星记录：按从者合并，数量 + 每次花费抽数（福袋只标福袋）
     five_map: dict[int, dict] = {}
