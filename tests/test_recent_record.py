@@ -191,3 +191,16 @@ def test_html_empty_state_has_no_sections(monkeypatch):
     assert "暂无逐抽记录" in h
     assert "抽卡数据汇总" not in h and "最近抽卡明细" not in h
     assert "{{" not in h
+
+
+def test_verified_bag_pool_is_shown_in_detail(monkeypatch):
+    """福袋的五星计入合计，就必须能在明细里找到来源。"""
+    now = int(time.time())
+    gacha = {0: {"name": "旧池", "gtype": "stone", "started_at": now - 90000},
+             2: {"name": "福袋召唤", "gtype": "chargeStone", "started_at": now - 100}}
+    hist = {"0": [[1, 300, now - 5000]], "2": [[1, 101, now - 7]]}
+    _patch(monkeypatch, gacha, SVT, CE)
+    data = rr.build(_meta(hist, {"0": 1, "2": 1}), {})
+    pool = [p for p in data["pools"] if p["kind"] == "福袋"]
+    assert len(pool) == 1 and pool[0]["five"][0]["name"] == "五星从者B"
+    assert data["summary"]["five"] == 1
