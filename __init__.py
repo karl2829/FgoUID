@@ -3142,6 +3142,16 @@ async def _send_summon_card(bot: Bot, ev: Event, mode: str = "year",
     model = reconcile(userprofile_load(uid, mode, year))
     if not model:
         return await bot.send("账号数据读取失败，请重新 fgo登录。")
+    try:
+        from .core import userprofile as _up
+
+        _sync = ((_up.load_meta(uid) or {}).get("sync") or {})
+        _gaps = _sync.get("hist_gaps") or []
+        if _sync.get("hist_incomplete") or _gaps:
+            model["_incomplete"] = True
+            model["_gap_days"] = int((_gaps[-1] or {}).get("days") or 0) if _gaps else 0
+    except Exception:
+        pass
     if not image_on(ev):
         return await bot.send(_summon_text(model, mode))
     png = await get_card_png(model, quality_of(ev))
