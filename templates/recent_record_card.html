@@ -76,6 +76,43 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .who .kv i{font-style:normal;font-size:12px;color:#93A2B6;letter-spacing:.12em;display:block}
 .who .kv b{font-weight:400;font-size:17px;color:#FFFFFF;display:block;margin-top:4px}
 
+.dash{display:flex;gap:14px;margin:14px var(--pad-x) 0;align-items:stretch}
+.dash-left{flex:0 0 300px;padding:16px 22px;border-radius:16px;position:relative;overflow:hidden;
+  background:linear-gradient(160deg,rgba(201,162,39,.16),rgba(255,255,255,.025) 58%);
+  box-shadow:inset 0 0 0 1px rgba(201,162,39,.34), 0 10px 28px rgba(0,0,0,.28)}
+.dash-left:after{content:"";position:absolute;right:-30px;top:-40px;width:150px;height:150px;
+  border-radius:50%;background:radial-gradient(circle,var(--tier) 0%,rgba(0,0,0,0) 68%);opacity:.22}
+.tierline{display:flex;align-items:baseline;gap:8px}
+.dash-left .tier{font-size:16px;color:var(--tier);letter-spacing:.10em}
+.dash-left .tl{font-size:10px;color:var(--text-3);letter-spacing:.18em}
+.bigrate{font-size:60px;line-height:1.06;color:var(--num);margin-top:8px;font-variant-numeric:tabular-nums}
+.bigrate s{font-size:22px;text-decoration:none;color:var(--gold);margin-left:2px}
+.dash-left .avg{font-size:13px;color:var(--text-2);margin-top:6px}
+.dash-right{flex:1;padding:16px 20px;border-radius:16px;background:rgba(255,255,255,.028);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.dhead{display:flex;justify-content:space-between;align-items:baseline}
+.dhead span:first-child{font-size:12px;color:var(--text-3);letter-spacing:.18em}
+.dhead .dt{font-size:22px;color:#FFF3D0}
+.bar{display:flex;height:20px;border-radius:10px;overflow:hidden;margin-top:12px;
+  background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.05)}
+.bar i{display:block;height:100%}
+.bar .ok{background:linear-gradient(90deg,#C9A227,#F5E3AE)}
+.bar .un{background:#6C7F9E}
+.bar .gap{background:#A85B5B}
+.legend{display:flex;gap:22px;margin-top:12px;font-size:13px;color:var(--text-2)}
+.legend b{font-weight:400;color:#FFF3D0;margin-left:3px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.dot.ok{background:#E3C36B}
+.dot.un{background:#6C7F9E}
+.dot.gap{background:#A85B5B}
+.tiles{display:flex;gap:10px;margin:12px var(--pad-x) 0}
+.tile{flex:1;padding:11px 14px;border-radius:12px;background:rgba(255,255,255,.028);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.tile .k{font-size:11px;color:var(--text-3);letter-spacing:.12em}
+.tile .v{font-size:25px;color:#FFF3D0;margin-top:4px}
+.tile .v s{font-size:11px;color:var(--text-3);text-decoration:none;margin-left:2px}
+.tile.wide{flex:1.7}
+.tile.wide .v.sm{font-size:17px;line-height:1.55}
 .periodbar{margin:12px var(--pad-x) 0;display:flex;align-items:baseline;gap:14px;
   padding:10px 16px;border-radius:10px;background:rgba(201,162,39,.08);
   box-shadow:inset 0 0 0 1px rgba(201,162,39,.28)}
@@ -267,22 +304,33 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   <div class="line"></div><div class="n">SUMMARY</div></div>
 <div class="periodbar"><span class="lb">统计周期</span><b>{{PERIOD}}</b>
   <span class="pc">· 核实 {{VER_POOLS}} 个卡池</span></div>
-<div class="statwrap">
-  <div class="verdict">
-    <div class="t">{{TIER}}</div>
-    <div class="rate">{{RATE}}<s>%</s></div>
+
+<div class="dash">
+  <div class="dash-left" style="--tier:{{TIER_COLOR}}">
+    <div class="tierline"><span class="tier">{{TIER}}</span><span class="tl">欧非评价</span></div>
+    <div class="bigrate">{{RATE}}<s>%</s></div>
     <div class="avg">平均 {{AVG}}{{AVG_UNIT}}</div>
   </div>
-  <div class="kvlist">
-    <div class="kv"><span class="k">总抽数</span><span class="dots"></span><span class="v">{{TOTAL_DRAWS}}<s>抽</s></span></div>
-    <div class="kv"><span class="k">核实抽数</span><span class="dots"></span><span class="v">{{VER_DRAWS}}<s>抽</s></span></div>
-    <div class="kv"><span class="k">断档抽数</span><span class="dots"></span><span class="v">{{GAP_DRAWS}}<s>抽</s></span></div>
-    <div class="kv"><span class="k">未核实抽数</span><span class="dots"></span><span class="v">{{UNVER_DRAWS}}<s>抽</s></span></div>
-    <div class="kv"><span class="k">五星从者</span><span class="dots"></span><span class="v">{{SUM_FIVE}}<s>骑</s></span></div>
-    <div class="kv"><span class="k">四星从者</span><span class="dots"></span><span class="v">{{SUM_FOUR}}<s>骑</s></span></div>
-    <div class="kv"><span class="k">福袋次数</span><span class="dots"></span><span class="v">{{BAG_TIMES}}<s>次</s></span></div>
-    <div class="kv"><span class="k">福袋</span><span class="dots"></span><span class="v sm">{{BAG_TEXT}}</span></div>
+  <div class="dash-right">
+    <div class="dhead"><span>抽取构成</span><span class="dt">{{TOTAL_DRAWS}} 抽</span></div>
+    <div class="bar">
+      <i class="ok" style="width:{{PCT_OK}}%"></i>
+      <i class="un" style="width:{{PCT_UN}}%"></i>
+      <i class="gap" style="width:{{PCT_GAP}}%"></i>
+    </div>
+    <div class="legend">
+      <span><i class="dot ok"></i>核实 <b>{{VER_DRAWS}}</b></span>
+      <span><i class="dot un"></i>未核实 <b>{{UNVER_DRAWS}}</b></span>
+      <span><i class="dot gap"></i>断档 <b>{{GAP_DRAWS}}</b></span>
+    </div>
   </div>
+</div>
+
+<div class="tiles">
+  <div class="tile"><div class="k">五星从者</div><div class="v">{{SUM_FIVE}}<s>骑</s></div></div>
+  <div class="tile"><div class="k">四星从者</div><div class="v">{{SUM_FOUR}}<s>骑</s></div></div>
+  <div class="tile"><div class="k">福袋次数</div><div class="v">{{BAG_TIMES}}<s>次</s></div></div>
+  <div class="tile wide"><div class="k">福袋产出</div><div class="v sm">{{BAG_TEXT}}</div></div>
 </div>
 {{EX_LIST}}
 
