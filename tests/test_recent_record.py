@@ -199,7 +199,7 @@ def test_html_marks_incomplete_and_escapes(monkeypatch):
                  {"0": 1, "1": 1},
                  gaps=[{"from": now - 90 * 86400, "to": now, "days": 90}])
     data = rr.build(meta, {"draws": 10, "rate": 1.0, "avg": 100})
-    h = html(data, {}, 0)
+    h = html(data, 0)
     assert "抽卡记录不完整" in h and "仅供参考" in h
     assert "{{" not in h
 
@@ -208,7 +208,7 @@ def test_html_empty_state_has_no_sections(monkeypatch):
     from core.recent_record_card import html
 
     _patch(monkeypatch, {}, SVT, CE)
-    h = html(rr.build({"sync": {}}, {}), {}, 0)
+    h = html(rr.build({"sync": {}}, {}), 0)
     assert "暂无逐抽记录" in h
     assert "抽卡数据汇总" not in h and "最近抽卡明细" not in h
     assert "{{" not in h
