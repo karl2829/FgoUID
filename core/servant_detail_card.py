@@ -201,6 +201,45 @@ def _append_card(sk: dict) -> str:
     )
 
 
+def _class_visible(label: str, detail: str) -> bool:
+    """只显示 detail 真正提到的效果，跳过 raw 里的隐藏/内部 function。
+
+    raw classPassive 有时多带一条 detail 没写的 function（如诺克娜蕾的
+    「暴击率提升」），也有把多个效果合并成一个内部 ID 的（如逆光）。
+    """
+    def _norm(x: str) -> str:
+        for k in ("状态", "成功率", "发生率", "率", "获得", "获取"):
+            x = x.replace(k, "")
+        return x
+
+    l = _norm(label)
+    d = _norm(detail)
+    if l and l in d:
+        return True
+    # 同义/简写（迅提升 vs 迅指令卡性能提升；攻击加成 vs 伤害附加）
+    if label.endswith("提升") and len(label) >= 2:
+        head = label[:-2]
+        if head and head in d and "提升" in d:
+            return True
+    if label == "每回合获得暴击星" and "每回合" in d and "暴击星" in d:
+        return True
+    if label == "每回合获取宝具值" and "每回合" in d and "宝具值" in d:
+        return True
+    if label == "每回合回复生命值" and "每回合" in d and ("回复" in d or "回复" in l):
+        return True
+    if label == "攻击加成" and ("伤害附加" in d or "攻击" in d):
+        return True
+    if label == "毅力" and "毅力" in d:
+        return True
+    if label == "额外攻击全体攻击化" and "额外攻击全体攻击化" in d:
+        return True
+    if "宝具值" in label and ("增加" in label or "获取" in label) and             "宝具值" in d and ("增加" in d or "小幅增加" in d):
+        return True
+    if "最大生命值" in label and "最大生命值" in d:
+        return True
+    return False
+
+
 def _class_fixed(f: dict) -> tuple[str, str] | None:
     """职阶技能固定效果：返回 (label, 显示值)；无等级，不生成 10 格。
 
@@ -227,6 +266,8 @@ def _class_fixed(f: dict) -> tuple[str, str] | None:
         return label, f"+{v:g}"
     if label == "弱化耐性无视":
         return label, f"{v / 100:g}%"
+    if label == "最大生命值降低":
+        return label, f"{v:g}"
     if label in ("付与猛兽特性",) or "发动" in label:
         return None
     if v >= 100000:
@@ -237,11 +278,15 @@ def _class_fixed(f: dict) -> tuple[str, str] | None:
 def _class_card(sk: dict) -> str:
     """职阶技能：图标/名称/官方描述 + 固定效果值；无等级、无 Lv.1–10。"""
     fixes = []
+    detail = str(sk.get("detail") or "")
     for f in sk.get("funcs") or []:
         got = _class_fixed(f)
-        if got:
+        if got and _class_visible(got[0], detail):
             fixes.append(f'<span>{_html.escape(got[0])}</span><b>{_html.escape(got[1])}</b>')
     fixed = f'<div class="ap-fix">{"".join(fixes)}</div>' if fixes else ""
+    if not fixes and any(k in detail for k in ("宝具值小幅增加", "最大生命值减少")):
+        fixed = '<div class="ap-fix missing"><span>数值暂缺（源数据未拆分）</span></div>'
+
     return (
         '<div class="sk"><div class="sk-h">' + _icon(str(sk.get("icon") or "")) +
         f'<div class="sk-nm"><div class="nm">{_html.escape(str(sk.get("name") or ""))}</div></div>'
