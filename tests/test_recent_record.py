@@ -260,3 +260,29 @@ def test_face_items_include_ces_and_are_newest_first(monkeypatch):
     assert ("ce", "五星礼装E") in kinds
     assert [f["name"] for f in p["face_items"]].index("四星礼装F") < \
         [f["name"] for f in p["face_items"]].index("五星从者A")
+
+
+def test_summary_tags_up_off_bag_normal(monkeypatch):
+    """抽卡总结的 UP/歪/福袋/常驻 标签按卡池与 featured 判定。"""
+    now = int(time.time())
+    gacha = {
+        1: {"name": "限定A", "gtype": "stone", "started_at": now - 600,
+            "featured": {100}},
+        2: {"name": "限定B", "gtype": "stone", "started_at": now - 550,
+            "featured": {999}},
+        3: {"name": "福袋召唤", "gtype": "chargeStone", "started_at": now - 500,
+            "featured": set()},
+        4: {"name": "剧情召唤", "gtype": "stone", "started_at": now - 450,
+            "featured": set()},
+    }
+    hist = {"1": [[1, 100, now - 400]], "2": [[1, 101, now - 350]],
+            "3": [[1, 100, now - 300]], "4": [[1, 101, now - 250]]}
+    nums = {"1": 1, "2": 1, "3": 1, "4": 1}
+    _patch(monkeypatch, gacha, SVT, CE)
+    data = rr.build(_meta(hist, nums), {})
+    st = data["sum_stat"]
+    assert st == {"total": 4, "up": 1, "off": 1, "bag": 1, "normal": 1,
+                  "unknown": 0, "up_rate": 50.0}
+    assert len(data["sum_pools"]) == 4
+    assert data["summary"]["bag_times"] == 1
+    assert data["summary"]["bag_four"] == 0

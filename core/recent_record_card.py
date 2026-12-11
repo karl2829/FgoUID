@@ -57,6 +57,47 @@ def _pool_html(p: dict) -> str:
     )
 
 
+_SRC_TAG = {"up": ("UP", "up"), "bag": ("福袋", "bag"), "off": ("歪", "off"),
+            "normal": ("常驻", "normal"), "unknown": ("未定", "unknown")}
+
+
+def _sum_grid(data: dict) -> str:
+    esc = _html.escape
+    pools = data.get("sum_pools") or []
+    if not pools:
+        return '<div class="empty">核实范围内没有五星从者</div>'
+    parts = []
+    for e in pools:
+        cells = []
+        for c in e.get("cards") or []:
+            label, cls = _SRC_TAG.get(c.get("src"), _SRC_TAG["unknown"])
+            date = _day(c.get("ts"))[5:] if c.get("ts") else ""
+            cells.append(
+                f'<div class="ycell"><img src="../assets/{esc(c["face"])}">'
+                f'<span class="tg {cls}">{label}</span>'
+                f'<span class="cnt">×{int(c["count"])}</span>'
+                f'<span class="cd">{esc(date)}</span></div>')
+        date = _day(e.get("ts"))[5:] if e.get("ts") else ""
+        parts.append(
+            f'<div class="yp"><div class="ypname">{esc(e.get("name") or "")}</div>'
+            f'<div class="ypbox">{"".join(cells)}</div>'
+            f'<div class="ypdraw">{int(e.get("draws") or 0)} 抽'
+            f'<span class="ypwhen">{esc(date)}</span></div></div>')
+    st = data.get("sum_stat") or {}
+    def _tag(k: str, label: str) -> str:
+        return f'<span class="tg {k}">{label}</span>'
+    total_html = (
+        '<div class="ysum"><span class="tot">总计</span>'
+        f'<b>{int(st.get("total") or 0)}</b> 骑'
+        f'<span class="sep"></span>{_tag("up", "UP")} {int(st.get("up") or 0)}'
+        f'<span class="sep"></span>{_tag("off", "歪")} {int(st.get("off") or 0)}'
+        f'<span class="sep"></span>{_tag("bag", "福袋")} {int(st.get("bag") or 0)}<s>次</s>'
+        f'<span class="sep"></span>{_tag("normal", "常驻")} {int(st.get("normal") or 0)}'
+        f'<span class="sep"></span><span class="rate">UP 命中率 '
+        f'{float(st.get("up_rate") or 0):.1f}%</span></div>')
+    return f'<div class="yps">{"".join(parts)}</div>{total_html}'
+
+
 def _five_grid(data: dict) -> str:
     esc = _html.escape
     cells = []
@@ -138,12 +179,18 @@ def html(data: dict, saved_at: int = 0) -> str:
             "UNVER_DRAWS": f"{int(s.get('unverified_draws') or 0):,}",
             "BAG_DRAWS": str(int(s.get("bag_draws") or 0)),
             "BAG_FIVE": str(int(s.get("bag_five") or 0)),
+            "BAG_TIMES": str(int(s.get("bag_times") or 0)),
+            "BAG_TEXT": (f'{int(s.get("bag_draws") or 0)} 抽 / '
+                         f'{int(s.get("bag_five") or 0)} 五星 / '
+                         f'{int(s.get("bag_four") or 0)} 四星'),
+            "SUM_FIVE": str(int(s.get("five") or 0)),
+            "SUM_FOUR": str(int(s.get("four") or 0)),
             "VER_POOLS": str(int(s.get("verified_pools") or 0)),
             "EX_POOLS": str(int(s.get("excluded_pools") or 0)),
             "EX_DRAWS": f"{int(s.get('unverified_draws') or 0):,}",
             "EX_LIST": ex_list,
             "BEFORE": before_note,
-            "FIVE_GRID": _five_grid(data),
+            "SUM_GRID": _sum_grid(data),
             "POOLS": pools,
             "MORE": more,
         }
@@ -205,6 +252,10 @@ async def get_png(data: dict, saved_at: int = 0,
     for p in data.get("pools") or []:
         for f in p.get("face_items") or []:
             mapping[f["face"]] = f["face_url"]
+    for e in data.get("sum_pools") or []:
+        for c in e.get("cards") or []:
+            if c.get("face") and c.get("face_url"):
+                mapping[c["face"]] = c["face_url"]
     for g in data.get("five_grid") or []:
         if g.get("face") and g.get("face_url"):
             mapping[g["face"]] = g["face_url"]
