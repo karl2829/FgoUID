@@ -25,24 +25,26 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .eyebrow b{color:var(--gold-hi);font-weight:400;letter-spacing:.14em}
 .title{font-size:32px;color:var(--gold-hi);letter-spacing:.06em}
 .span{font-size:12.5px;color:var(--text-3);margin-top:7px;letter-spacing:.05em}
-.scope{font-size:12.5px;color:var(--text-3);margin:8px var(--pad-x) 0;letter-spacing:.05em}
+.scope{font-size:12.5px;color:var(--text-3);margin:10px var(--pad-x) 0;letter-spacing:.05em}
+.owner-row{display:flex;align-items:center;gap:18px;margin:16px var(--pad-x) 0}
+.owner-row .chips{margin:0;flex:1;display:flex;justify-content:flex-end;gap:8px}
 .stamp{display:flex;flex-direction:column;align-items:flex-end;gap:5px;text-align:right;flex:0 0 auto}
 .stamp .when{font-size:12.5px;color:var(--gold);letter-spacing:.08em}
 .stamp .at{font-size:11px;color:var(--text-3)}
 .stamp .at.warn{color:#E8C877}
 .stamp .cnt{font-size:12.5px;color:var(--text-3);letter-spacing:.05em}
 
-.owner{display:flex;align-items:center;gap:10px;margin:14px var(--pad-x) 0}
-.owner-face{width:44px;height:44px;border-radius:50%;overflow:hidden;flex:0 0 44px;
+.owner{display:flex;align-items:center;gap:12px;margin:0;flex:0 1 auto}
+.owner-face{width:64px;height:64px;border-radius:50%;overflow:hidden;flex:0 0 64px;
   background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(227,195,107,.45),
   0 2px 8px rgba(0,0,0,.35)}
-.owner-face img{display:block;width:44px;height:44px;object-fit:cover}
-.owner-no{width:44px;height:44px;display:flex;align-items:center;justify-content:center;
-  font-size:16px;color:var(--text-3);border-radius:50%;background:rgba(255,255,255,.05);
+.owner-face img{display:block;width:64px;height:64px;object-fit:cover}
+.owner-no{width:64px;height:64px;display:flex;align-items:center;justify-content:center;
+  font-size:22px;color:var(--text-3);border-radius:50%;background:rgba(255,255,255,.05);
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
 .owner-tx{min-width:0;flex:0 1 auto}
-.owner-name{font-size:13px;color:#EAEFF7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.owner-uid{font-size:10.5px;color:var(--text-3);margin-top:2px;letter-spacing:.04em}
+.owner-name{font-size:18px;color:#EAEFF7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.owner-uid{font-size:12px;color:var(--text-3);margin-top:3px;letter-spacing:.04em}
 .owner-push{margin-left:auto;font-size:10.5px;color:var(--text-3);white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis;max-width:320px}
 
@@ -90,11 +92,12 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
     <div class="at {{DATA_CLS}}">数据截至 {{DATA_AT}}</div></div>
 </div>
 
-{{OWNER}}
+<div class="owner-row">
+  {{OWNER}}
+  <div class="chips">{{CHIPS}}</div>
+</div>
 
 <div class="scope">{{SPAN}}</div>
-
-<div class="chips">{{CHIPS}}</div>
 {{BODY}}
 <footer class="foot"><div>数据来源　游戏登录快照 · fgo-wiki　｜　版权所有　TYPE-MOON / FGO PROJECT</div></footer>
 </div></div></body></html>
