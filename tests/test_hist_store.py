@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import time
 
-from core.hist_store import GAP_DAYS, describe, merge_hist, tidy
+from core.hist_store import (GAP_DAYS, describe, merge_hist, merge_rows,
+                             pool_cards, pool_health, tidy)
 
 
 def _rows(*ts):
@@ -22,14 +23,56 @@ def test_merge_keeps_history_when_continuous():
     assert info["start"] == now - 30 * 86400
 
 
-def test_merge_resets_when_gap_too_large():
+def test_merge_marks_gap_but_keeps_old_data():
+    """登录间隔超过保留期：只标记断档，旧池（含旧行）不能丢。"""
     now = int(time.time())
     old = {"1": _rows(now - 200 * 86400)}
     fresh = {"2": _rows(now - 86400)}
-    merged, info = merge_hist(old, fresh)
-    assert info["action"] == "reset"
-    assert set(merged) == {"2"}
-    assert info["gap_days"] >= GAP_DAYS
+    merged, info = merge_hist(old, fresh, last_sync_at=now - (GAP_DAYS + 1) * 86400,
+                              now=now)
+    assert info["action"] == "gap"
+    assert info["gap_days"] == GAP_DAYS + 1
+    assert set(merged) == {"1", "2"}
+    assert merged["1"] == old["1"]
+
+
+def test_merge_does_not_flag_gap_when_logins_are_regular():
+    """登录很勤、只是很久没抽卡：不是断档，必须续接。"""
+    now = int(time.time())
+    old = {"1": _rows(now - 200 * 86400)}
+    fresh = {"2": _rows(now - 86400)}
+    merged, info = merge_hist(old, fresh, last_sync_at=now - 2 * 86400, now=now)
+    assert info["action"] == "append"
+    assert set(merged) == {"1", "2"}
+
+
+def test_merge_rows_keeps_max_duplicate_count():
+    """同一键在旧/新里出现多次：取最大次数，不能重复累加。"""
+    a, b, t = 1, 100, 1700000000
+    old = [[a, b, t], [a, b, t], [1, 200, t + 1]]
+    fresh = [[a, b, t], [1, 300, t + 2]]
+    out = merge_rows(old, fresh)
+    assert len(out) == 4           # 键 (a,b,t) 出现 2 次 + 另外两条
+    assert len({(r[0], r[1], r[2]) for r in out}) == 3
+
+
+def test_pool_cards_ignores_item_rows():
+    """giftType=2 是道具（魔力棱镜等），不能算抽数。"""
+    rows = [[1, 100, 1], [2, 3, 1], [1, 200, 2], [2, 3, 2]]
+    assert pool_cards(rows) == 2
+
+
+def test_pool_health_with_and_without_baseline():
+    rows = [[1, 100, 1], [1, 200, 2]]
+    # 没有基线：卡行 < num 只能说明池子早于记录起点（partial），不能断言丢了数据
+    h = pool_health(rows, 10)
+    assert h["complete"] is True and h["partial"] is True
+    assert pool_health(rows, 2)["complete"] is True and pool_health(rows, 2)["partial"] is False
+    # 有基线：增量对得上才算完整
+    base = {"num": 10, "cards": 2}
+    more = rows + [[1, 300, 3], [1, 400, 4]]
+    assert pool_health(more, 12, base)["complete"] is True
+    assert pool_health(more, 13, base)["complete"] is False
 
 
 def test_merge_keeps_old_when_nothing_fetched():
@@ -46,6 +89,14 @@ def test_tidy_drops_expired_rows():
     out, info = tidy(hist, keep_days=730)
     assert len(out["1"]) == 1
     assert info["rows"] == 1
+
+
+def test_tidy_keeps_same_second_identical_draws():
+    """10 连里出现两张一模一样的卡是合法的，不能按行去重丢掉。"""
+    now = int(time.time())
+    hist = {"1": [[1, 100, now], [1, 100, now], [1, 200, now - 10]]}
+    out, info = tidy(hist, keep_days=730)
+    assert len(out["1"]) == 3 and info["rows"] == 3
 
 
 def test_tidy_caps_row_count():

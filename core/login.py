@@ -371,17 +371,19 @@ async def fetch_histories(st: dict, rep: dict, usk: str,
                           only: set[int] | None = None,
                           delay: float = 0.45, limit: int = 0,
                           since: int = 0,
-                          progress=None) -> tuple[dict[str, list[dict]], str]:
-    """按需拉卡池召唤记录。返回 (histories, usk)。
+                          progress=None) -> tuple[dict[str, list[dict]], str, set[int]]:
+    """按需拉卡池召唤记录。返回 (histories, usk, handled)。
 
-    ``since`` 只有首次全量时才传（时间戳）：只拉在这个时间之后还开着/开过的卡池，
-    请求量能从几百降到一百多，而且不会漏掉窗口内的抽取（没开过的池不可能有记录）。
+    ``handled`` = 本次已经「问过游戏」的卡池：成功拿到（含空结果）或按保留期
+    明确跳过的池。调用方只对 handled 里的池推进 ``hist_seen``；请求失败的池
+    不推进，下次登录会重试（旧实现失败也推进，导致该池永久缺口）。
     """
     pools = [(int(r["gachaId"]), int(r.get("num") or 0))
              for r in (rep.get("userGacha") or []) if int(r.get("num") or 0) > 0]
     pools = [p for p in pools if not is_friend_point(p[0])]
     pools.sort(key=lambda x: -x[1])
     probe: dict[str, list[dict]] = {}
+    handled: set[int] = set()
     if not since and pools and only is None:
         # 没有历史记录可用：先探一个池（抽数最多的），用它的最早记录当保留边界
         pgid = pools[0][0]
@@ -390,6 +392,7 @@ async def fetch_histories(st: dict, rep: dict, usk: str,
                                              {"gachaId": str(pgid)})
             rows = ((r.get("cache") or {}).get("replaced") or {}).get("userGachadrawHistory") \
                 or ((r.get("cache") or {}).get("replaced") or {}).get("userGachaDrawHistory") or []
+            handled.add(pgid)
             if rows:
                 probe[str(pgid)] = rows
                 earliest = min(int(x["createdAt"]) for x in rows if x.get("createdAt"))
@@ -405,6 +408,7 @@ async def fetch_histories(st: dict, rep: dict, usk: str,
             since = int(time.time()) - 75 * 86400
             logger.info("[FGOUID] 探针失败，按 75 天窗口遍历卡池")
         await asyncio.sleep(delay)
+    all_ids = {gid for gid, _n in pools}
     if since:
         keep = pools_in_window([gid for gid, _n in pools], since)
         pools = [p for p in pools if p[0] in keep and not is_stale_long_pool(p[0], since)]
@@ -412,28 +416,35 @@ async def fetch_histories(st: dict, rep: dict, usk: str,
         pools = pools[:limit]
     if only is not None:
         pools = [p for p in pools if p[0] in only]
+    # 被保留期/窗口排除的池：明确「问过了」，不再反复重试
+    handled |= all_ids - {gid for gid, _n in pools}
     histories: dict[str, list[dict]] = dict(probe)
+    fail: set[int] = set()
     for i, (gid, _n) in enumerate(pools, 1):
         try:
             r, usk = await asyncio.to_thread(ac_action, st, "gachadrawhistory", usk,
                                              {"gachaId": str(gid)})
             rows = ((r.get("cache") or {}).get("replaced") or {}).get("userGachaDrawHistory") or []
+            handled.add(gid)
             if rows:
                 histories[str(gid)] = rows
-        except Exception:
-            pass
+        except Exception as e:
+            fail.add(gid)
+            logger.warning(f"[FGOUID] 抽卡记录拉取失败 gacha={gid}：{e}")
         if progress and (i % 25 == 0 or i == len(pools)):
             await progress(i, len(pools), len(histories))
         await asyncio.sleep(delay)
-    return histories, usk
+    if fail:
+        logger.warning(f"[FGOUID] 抽卡记录本次失败 {len(fail)} 个池，下次登录重试")
+    return histories, usk, handled
 
 
 async def fetch_all(st: dict, delay: float = 0.45, limit: int = 0,
                     progress=None) -> tuple[dict, dict]:
     """全量：topLogin + 所有卡池记录。"""
     rep, usk = await top_login(st)
-    histories, _usk = await fetch_histories(st, rep, usk, delay=delay, limit=limit,
-                                            progress=progress)
+    histories, _usk, _handled = await fetch_histories(st, rep, usk, delay=delay, limit=limit,
+                                                    progress=progress)
     return rep, histories
 
 
