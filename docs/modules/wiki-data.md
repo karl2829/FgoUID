@@ -132,7 +132,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 18. **追加技能数据来源**：wiki raw 的 `appendPassive` 已有 5 条，缺的是契约解析；本次在 wiki `card-render/build_data.py` 把它写入 `servant_cards.json`，FGOUID 只读契约。11 位可玩 NPC/Beast/所罗门 raw 无 `appendPassive` → 显示「无/未知」，不拿通用模板冒充。
 19. **V1 视觉骨架**：信息模块 = `FGOUID / 卡片名` + 右上 `No.` → 96×96 圆形头像（与右侧三行垂直居中）→ 职阶+★ / 名称（30→22px 自适应，超宽加 …）/ 阵营+特性（左侧 2px 竖线、最多两行、超出 …）；追加技能不显示套数。信息模块与正文之间 `.rule` 金线，正文结束 `.orn` 金线+菱形，页脚只留数据来源/版权。超高卡（>3600px 或 hd PNG >2MB）自动降 `std` WebP。
 20. **职阶技能只读公共 wiki**：与技能/宝具/追加技能同源，读 `servant_card_entities` 的 `class_skills`，不读登录快照；数量按数据实际条数，**不固定 2/3/5**。
-21. **职阶技能无等级**：raw `classPassive` 没有 Lv.1–10，也没有 CD/技能等级；卡片不显示 Lv./CD/rank/数值格，只保留图标、名称、官方描述。
+21. **职阶技能无等级、有固定值**：raw `classPassive` 没有 Lv.1–10/CD/rank，但 `functions` 里有固定效果值（如对魔力 20%、骑乘 8%、神性 +250）；卡片显示图标/名称/官方描述 + 固定效果值，不显示 Lv.1–10 数值格。
 22. **职阶技能不会变更**：不参与 `forms` / `skill_modules` / `np_variants` 的套数判定，始终取基础模型，不显示「第 N 套」或套数行。
 23. **不补位**：`classPassive` 为空 → 显示「该从者没有职阶技能数据（NPC/未实装从者常见）」；不足数量不补占位、不编造。
 24. **样式调整**：沿用 `templates/servant_detail_card.html` 的 `sk` 面板，但去掉追加技能的数值行；分节标题「职阶技能」后显示「共 N 个」，不是「共 N 套技能」。
@@ -254,7 +254,7 @@ fgo-wiki raw/servants/{CN,JP}/{id}.json
 ```
 
 - 契约 `schema_version` 仍为 1；`class_skills` 是新增字段，读取层缺字段时按「无数据」处理。
-- 每条字段：`name` / `detail` / `icon`；不解析 `functions` 的数值（职阶技能没有等级）。
+- 每条字段：`name` / `detail` / `icon` / `funcs`（`type`/`label`/`value`）。`funcs` 是**固定效果值**，不是等级数值；只显示可确认的百分比/固定值，未知/扁平值不强行转百分比。
 - 只取当前数据进度（默认 CN）；不把 CN/JP 两份混排。
 - `classPassive` 为空 / 契约缺字段 → 详情区提示，不拿追加技能或通用模板冒充。
 
@@ -273,7 +273,7 @@ fgo-wiki raw/servants/{CN,JP}/{id}.json
 
 - 页眉、身份头、`.rule`、`.orn`、页脚与现有资料卡完全一致。
 - 标题：`从者职阶技能`；分节标题：`职阶技能` + `共 N 个`（N 为实际条数，不是固定 5）。
-- 每条：图标 + 名称 + 官方描述；**不显示** Lv./CD/rank/数值格/∅。
+- 每条：图标 + 名称 + 官方描述 + 固定效果值（如「弱化状态耐性提升 20%」「迅提升 8%」）；**不显示** Lv./CD/rank/10 格/∅。
 - 数量不固定：2 条就 2 条，0 条显示缺失提示；不补位。
 - 不加套数、不加「当前第 N 套」、不加查套号提示。
 
@@ -291,7 +291,7 @@ fgo-wiki raw/servants/{CN,JP}/{id}.json
 - 契约 fixture：选 3 位从者（2 条 / 3 条 / 0 条职阶技能），确认 `class_skills` 数量、名称、图标、描述与 raw `classPassive` 一致。
 - 模型：`build(mode="class")` 的 `items` 数量不固定；`set_line == ""`；不读取 `forms` / 套号。
 - 指令：`fgo从者职阶技能 蓝呆`、`fgo从者职阶技能2`、`fgo蓝呆职阶技能`、`fgo蓝呆 职阶技能`、别名查询均命中；无数据/多候选/套号参数分别给对应提示。
-- 卡片：标题/分节「共 N 个」；不出现 `Lv.`、`CD`、`∅`、`第 N 套`；描述完整；`.rule`/`.orn` 保留。
+- 卡片：标题/分节「共 N 个」；固定效果值可见（对魔力 20%、骑乘 8%）；不出现 `Lv.`、`CD`、`∅`、`第 N 套`；描述完整；`.rule`/`.orn` 保留。
 - 文字降级：不出图时内容与图片同源。
 - 测试：扩展 `tests/test_servant_detail.py`；`bash tools/test.sh` 全绿；`python3 tools/check_docs.py` 通过。
 - 手工：wiki 重新生成 `servant_cards.json` → `sync_cards_all.py` → 清 `cards/*.img` → 跑 4 种指令形式核对。
@@ -375,7 +375,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 - **当前 DB 是旧契约**：`data/fgo.db` 的 `np` 还没有 `modules`、也没有 `append_skills`；wiki `data/servant_cards.json` 里卫宫/太空伊什塔尔/玉兔的 `np.modules` 已存在。重跑 `sync_cards_all.py` 即可，不是代码 bug。
 - **追加技能契约缺口**：wiki raw 的 `appendPassive` 已有数据，但 `card-render/build_data.py` 未解析进契约；本次在 wiki 侧补 `append_skills` 后重新生成。11 位可玩 NPC/Beast/所罗门 raw 无 `appendPassive` → 显示「无/未知」。
 - 多套提示只在数据确实有多套时出现；数据缺失时按单套出图并在页脚说明，不假装有第 2 套。
-- 职阶技能只读 `class_skills` 契约；契约缺字段时提示，不回落成追加技能/通用技能。职阶技能没有等级，任何 Lv./CD 文案都是错的。
+- 职阶技能只读 `class_skills` 契约；契约缺字段时提示，不回落成追加技能/通用技能。职阶技能没有等级，任何 Lv./CD 文案都是错的；固定效果值只在能确认语义时显示。
 
 ## 10. 变更记录
 
@@ -407,4 +407,4 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 | 2026-12-10 | 追加技能 detail 恢复游戏原文（含 Lv.1 数值），去掉 Lv.1→Lv.10 标题 | 本次 |
 | 2026-12-10 | 追加技能不显示套数；特性前导 ◇、行高 1.8、最多两行 | 本次 |
 | 2026-12-10 | V1 收尾：特性改左侧竖线分组；长名字自适应；超高卡降 std；补视觉回归测试与验收清单 | 本次 |
-| 2026-12-11 | 新增职阶技能：`classPassive` 解析进契约、`mode=class`、四条卡样式（无等级/无数值格）；补测试与实测 | 本次 |
+| 2026-12-11 | 新增职阶技能：`classPassive` 解析进契约、`mode=class`、四条卡样式（无等级/有固定效果值）；补测试与实测 | 本次 |

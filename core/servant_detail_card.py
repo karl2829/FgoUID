@@ -201,13 +201,41 @@ def _append_card(sk: dict) -> str:
     )
 
 
+_CLASS_PCT_LABELS = {
+    "弱化状态耐性提升", "迅提升", "技提升", "力提升", "宝具威力提升",
+    "暴击威力提升", "弱化状态付与提升", "额外攻击提升",
+}
+
+
+def _class_fixed(f: dict) -> tuple[str, str] | None:
+    """职阶技能固定效果：返回 (label, 显示值)；无等级，不生成 10 格。"""
+    label = str(f.get("label") or "").strip()
+    v = f.get("value")
+    if not label or not isinstance(v, (int, float)):
+        return None
+    if label == "攻击加成":
+        return label, f"+{v:g}"
+    if label == "毅力":
+        return label, f"{int(v):,} HP"
+    if label in _CLASS_PCT_LABELS:
+        return label, f"{v / 10:g}%"
+    return None
+
+
 def _class_card(sk: dict) -> str:
-    """职阶技能：只有图标/名称/官方描述；无等级、无数值格。"""
+    """职阶技能：图标/名称/官方描述 + 固定效果值；无等级、无 Lv.1–10。"""
+    fixes = []
+    for f in sk.get("funcs") or []:
+        got = _class_fixed(f)
+        if got:
+            fixes.append(f'<span>{_html.escape(got[0])}</span><b>{_html.escape(got[1])}</b>')
+    fixed = f'<div class="ap-fix">{"".join(fixes)}</div>' if fixes else ""
     return (
         '<div class="sk"><div class="sk-h">' + _icon(str(sk.get("icon") or "")) +
         f'<div class="sk-nm"><div class="nm">{_html.escape(str(sk.get("name") or ""))}</div></div>'
         '</div>'
-        f'<div class="eff"><div class="ap-d">{_html.escape(str(sk.get("detail") or ""))}</div></div></div>'
+        f'<div class="eff"><div class="ap-d">{_html.escape(str(sk.get("detail") or ""))}</div>'
+        f'{fixed}</div></div>'
     )
 
 
