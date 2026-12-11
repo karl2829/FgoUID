@@ -255,6 +255,8 @@ fgo-wiki raw/servants/{CN,JP}/{id}.json
 
 - 契约 `schema_version` 仍为 1；`class_skills` 是新增字段，读取层缺字段时按「无数据」处理。
 - 每条字段：`name` / `detail` / `icon` / `funcs`（`type`/`label`/`value`）。`funcs` 是**固定效果值**，不是等级数值；只显示可确认的百分比/固定值，未知/扁平值不强行转百分比。
+- **隐藏 function**：raw `classPassive.functions` 可能比 `detail` 多（如诺克娜蕾「融化之心」多出暴击率）；只显示 `detail` 真正提到的效果。
+- **子技能 ID**：部分 `Value` 是子技能 ID（如所长「逆光」970733）；生成契约时从 `raw/skills/<region>/<id>.json` 展开为 20%/10%/1000，缓存缺失时显示「数值暂缺（源数据未拆分）」。
 - 只取当前数据进度（默认 CN）；不把 CN/JP 两份混排。
 - `classPassive` 为空 / 契约缺字段 → 详情区提示，不拿追加技能或通用模板冒充。
 
@@ -291,7 +293,7 @@ fgo-wiki raw/servants/{CN,JP}/{id}.json
 - 契约 fixture：选 3 位从者（2 条 / 3 条 / 0 条职阶技能），确认 `class_skills` 数量、名称、图标、描述与 raw `classPassive` 一致。
 - 模型：`build(mode="class")` 的 `items` 数量不固定；`set_line == ""`；不读取 `forms` / 套号。
 - 指令：`fgo从者职阶技能 蓝呆`、`fgo从者职阶技能2`、`fgo蓝呆职阶技能`、`fgo蓝呆 职阶技能`、别名查询均命中；无数据/多候选/套号参数分别给对应提示。
-- 卡片：标题/分节「共 N 个」；固定效果值可见（对魔力 20%、骑乘 8%）；不出现 `Lv.`、`CD`、`∅`、`第 N 套`；描述完整；`.rule`/`.orn` 保留。
+- 卡片：标题/分节「共 N 个」；固定效果值可见（对魔力 20%、骑乘 8%）；诺克娜蕾「融化之心」只显示暴击星 20%，不显示隐藏的暴击率；所长「逆光」显示 20%/10%/1000，不出现 `97073.3%`；不出现 `Lv.`、`CD`、`∅`、`第 N 套`。
 - 文字降级：不出图时内容与图片同源。
 - 测试：扩展 `tests/test_servant_detail.py`；`bash tools/test.sh` 全绿；`python3 tools/check_docs.py` 通过。
 - 手工：wiki 重新生成 `servant_cards.json` → `sync_cards_all.py` → 清 `cards/*.img` → 跑 4 种指令形式核对。
@@ -376,6 +378,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 - **追加技能契约缺口**：wiki raw 的 `appendPassive` 已有数据，但 `card-render/build_data.py` 未解析进契约；本次在 wiki 侧补 `append_skills` 后重新生成。11 位可玩 NPC/Beast/所罗门 raw 无 `appendPassive` → 显示「无/未知」。
 - 多套提示只在数据确实有多套时出现；数据缺失时按单套出图并在页脚说明，不假装有第 2 套。
 - 职阶技能只读 `class_skills` 契约；契约缺字段时提示，不回落成追加技能/通用技能。职阶技能没有等级，任何 Lv./CD 文案都是错的；固定效果值只在能确认语义时显示。
+- raw `classPassive` 对复合类职阶技能（如逆光）只给子技能 ID，不是数值；必须展开 `raw/skills` 缓存，不能直接把 Value 当百分比。
 
 ## 10. 变更记录
 
@@ -407,4 +410,4 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 | 2026-12-10 | 追加技能 detail 恢复游戏原文（含 Lv.1 数值），去掉 Lv.1→Lv.10 标题 | 本次 |
 | 2026-12-10 | 追加技能不显示套数；特性前导 ◇、行高 1.8、最多两行 | 本次 |
 | 2026-12-10 | V1 收尾：特性改左侧竖线分组；长名字自适应；超高卡降 std；补视觉回归测试与验收清单 | 本次 |
-| 2026-12-11 | 新增职阶技能：`classPassive` 解析进契约、`mode=class`、固定效果值（含暴击星/宝具值/HP 等特殊单位）；补测试与实测 | 本次 |
+| 2026-12-11 | 新增职阶技能：`classPassive` 解析进契约、`mode=class`、固定效果值；过滤 detail 未提到的隐藏 function，展开子技能 ID（逆光 20%/10%/1000）；补测试与实测 | 本次 |
