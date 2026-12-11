@@ -7,7 +7,7 @@ import hashlib
 import html as _html
 from pathlib import Path
 
-from . import card_time, player_identity, render, store
+from . import card_time, nickname, render, store
 
 TEMPLATE_FILE = Path(__file__).resolve().parent.parent / "templates" / "recent_record_card.html"
 EMPTY = "暂无逐抽记录（游戏端只保留 60 天，登录后开始累积）"
@@ -27,42 +27,42 @@ def _chips(label: str, items: list[dict], cap: int = 4) -> str:
 
 def _pool_html(p: dict) -> str:
     esc = _html.escape
-    tag_cls = {"福袋": "bag", "常驻": "normal", "未分类": "normal"}.get(p["kind"], "")
-    tag = esc(p["kind"])
-    flags = []
-    five = p.get("five") or []
-    shown5 = five[:4]
-    parts = []
-    for f in shown5:
+    tag_cls = {"常驻": "c", "福袋": "f"}.get(p["kind"], "")
+    five_n = len(p.get("five") or [])
+    four_n = sum(int(x.get("count") or 0) for x in p.get("four") or [])
+    faces = []
+    for f in (p.get("face_items") or [])[:12]:
         cost = ""
-        if p["kind"] == "限定":
-            cost = f'<div class="cost">花费 <i>{int(f["cost"])}</i> 抽</div>'
-        parts.append(
-            f'<div class="drop5"><div class="face"><img src="../assets/{esc(f["face"])}"></div>'
-            f'<div class="tx"><div class="nm">{esc(f["name"])}</div>{cost}</div></div>')
-    if len(five) > len(shown5):
-        parts.append(f'<span class="chip more">另有 {len(five) - len(shown5)} 只五星</span>')
-    parts.append(_chips("四星从者", p.get("four") or []))
-    parts.append(_chips("五星礼装", p.get("ce5") or []))
-    parts.append(_chips("四星礼装", p.get("ce4") or []))
-    drops = "".join(parts) or '<span class="chip more">没有珍稀掉落</span>'
+        if p["kind"] == "限定" and int(f.get("rarity") or 0) == 5:
+            cost = f'<span class="cst">{int(f.get("cost") or 0)}</span>'
+        faces.append(f'<div class="fc" title="{esc(f["name"])}">'
+                     f'<img src="../assets/{esc(f["face"])}">{cost}</div>')
+    ces = ""
+    ce_chips = _chips("五星礼装", p.get("ce5") or []) + _chips("四星礼装", p.get("ce4") or [])
+    if ce_chips:
+        ces = f'<div class="ces">{ce_chips}</div>'
     return (
-        '<div class="pool">'
-        f'<div class="top"><div class="nm">{esc(p["name"])}</div>'
-        f'<span class="tag {tag_cls}">{tag}</span>'
-        f'<span class="draws">{int(p["draws"])} 抽（全核实）</span>'
-        f'{"".join(flags)}</div>'
-        f'<div class="drops">{drops}</div>'
+        '<div class="pb">'
+        '<div class="ph">'
+        f'<span class="tag {tag_cls}">{esc(p["kind"])}</span>'
+        f'<span class="pn">{esc(p["name"])}</span>'
+        f'<span class="pd">{int(p["draws"])} 抽</span>'
+        f'<span class="stars">五星 {five_n} · 四星 {four_n}</span>'
+        f'<span class="pt">{esc(p.get("time") or "")}</span>'
+        '</div>'
+        + (f'<div class="pf">{"".join(faces)}</div>' if faces else "")
+        + ces +
         '</div>'
     )
 
 
-def html(data: dict, owner: dict | None = None, saved_at: int = 0) -> str:
+def html(data: dict, saved_at: int = 0) -> str:
     esc = _html.escape
     today, data_at, stale = card_time.labels(saved_at)
     tpl = TEMPLATE_FILE.read_text(encoding="utf-8")
     s = data.get("summary") or {}
     cov = data.get("coverage") or {}
+    master = data.get("master") or {}
     if data.get("has_hist"):
         warn = ""
         if data.get("incomplete"):
@@ -125,11 +125,21 @@ def html(data: dict, owner: dict | None = None, saved_at: int = 0) -> str:
         tpl = tpl[:a] + f'<div class="empty">{EMPTY}</div>\n\n' + tpl[b:]
         repl = {"WARN": "", "POOLS": "", "MORE": ""}
 
+    m_face = str(master.get("face") or "")
+    m_img = (f'<img src="../assets/{esc(m_face)}">' if m_face
+             else '<div class="noimg"></div>')
     repl.update({
         "TODAY": today,
         "DATA_AT": data_at,
         "DATA_CLS": "warn" if stale else "",
-        "OWNER": player_identity.block(owner, show_push=False),
+        "MASTER_IMG": m_img,
+        "MASTER_NAME": nickname.to_html(str(master.get("name") or "未知御主")),
+        "MASTER_LV": str(int(master.get("lv") or 0)),
+        "MASTER_UID": esc(str(master.get("uid") or "")),
+        "MASTER_PUSH": esc(str(master.get("push_name") or "未设置")),
+        "MASTER_START": esc(str(master.get("start") or "未知")),
+        "MASTER_LOGIN": f"{int(master.get('login_days') or 0):,}",
+        "MASTER_SEQ": f"{int(master.get('seq_days') or 0):,}",
     })
     for key, val in repl.items():
         tpl = tpl.replace("{{%s}}" % key, val)
@@ -147,11 +157,11 @@ def _day(ts) -> str:
         return "未知"
 
 
-async def get_png(data: dict, owner: dict | None = None, saved_at: int = 0,
+async def get_png(data: dict, saved_at: int = 0,
                   quality: str = "std") -> bytes | None:
     if not render.available():
         return None
-    h = html(data, owner, saved_at)
+    h = html(data, saved_at)
     if quality == "hd" and int((data.get("summary") or {}).get("draws") or 0) > 4000:
         quality = "std"      # 超长记录用同分辨率 WebP，避免 base64 截断
     key = hashlib.sha1((h + quality).encode("utf-8")).hexdigest()[:12]
@@ -164,10 +174,11 @@ async def get_png(data: dict, owner: dict | None = None, saved_at: int = 0,
 
     mapping = {}
     for p in data.get("pools") or []:
-        for f in (p.get("five") or [])[:4]:
+        for f in p.get("face_items") or []:
             mapping[f["face"]] = f["face_url"]
-    if owner and owner.get("face") and owner.get("face_url"):
-        mapping[owner["face"]] = owner["face_url"]
+    master = data.get("master") or {}
+    if master.get("face") and master.get("face_url"):
+        mapping[master["face"]] = master["face_url"]
     images = await asyncio.to_thread(card_fetch.remote_images, mapping, 12)
     png = await render.render_png(h, TEMPLATE_FILE.parent, quality=quality,
                                   extra_images=images, width=1080,

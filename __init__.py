@@ -3117,7 +3117,7 @@ async def fgo_year_summary(bot: Bot, ev: Event):
 
 async def _send_recent_card(bot: Bot, ev: Event):
     """我的最近抽卡记录：只统计有逐抽记录的卡池。"""
-    from .core import player_identity, profile_store, userprofile
+    from .core import profile_store, userprofile
     from .core.recent_record import build, text as recent_text
     from .core.recent_record_card import get_png
 
@@ -3131,13 +3131,8 @@ async def _send_recent_card(bot: Bot, ev: Event):
     data = build(meta, model, uid)
     if not image_on(ev):
         return await bot.send(recent_text(data))
-    owner = {}
-    try:
-        owner = player_identity.build(model, uid)
-    except Exception:
-        owner = {}
     saved_at = int((userprofile.info(uid) or {}).get("saved_at") or 0)
-    png = await get_png(data, owner, saved_at, quality_of(ev))
+    png = await get_png(data, saved_at, quality_of(ev))
     if png:
         return await bot.send(MessageSegment.image(png))
     await bot.send(recent_text(data))
