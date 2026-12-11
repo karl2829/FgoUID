@@ -113,6 +113,7 @@ def test_pool_with_only_three_star_output_is_hidden(monkeypatch):
     data = rr.build(_meta(hist, {"0": 1, "1": 1, "2": 1}), {})
     assert [p["name"] for p in data["pools"]] == ["有五星池"]
     assert data["summary"]["verified_pools"] == 2
+    assert data["quiet"] == {"pools": 1, "draws": 1}
 
 
 def test_output_pool_with_normal_kind_is_not_merged(monkeypatch):
