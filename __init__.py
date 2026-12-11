@@ -107,7 +107,7 @@ HELP_TEXT = (
     "fgoC呆别名 — 反查叫法；fgo别名 添加 <名称> <叫法>\n"
     "— 个人数据 —\n"
     "fgo登录 → fgo确认 ／ fgo刷新 ／ fgo导入 ／ fgo登出\n"
-    "fgo档案 ／ fgo抽卡记录 ／ fgo周常 ／ fgo我的硬币\n"
+    "fgo档案 ／ fgo抽卡记录 ／ fgo年抽卡记录 ／ fgo周常\n"
     "fgo我的从者 ／ fgo我的百级从者 — 百级从者等级（120 / 101–119 / 100）\n"
     "— 趣味 / 设置 —\n"
     "fgo今日老婆 ／ fgo今日老公\n"
@@ -1555,6 +1555,7 @@ KNOWN_SUBCOMMANDS = (
     "确认", "继续", "登录确认", "登出", "解绑", "刷新", "增量", "登陆", "登陆确认",
     "从者", "礼装", "活动", "卡池", "御主衣服", "测试", "帮助", "今日老婆", "老婆",
     "每日一抽", "一抽", "抽卡", "图鉴", "下载资源", "设置", "别名", "羁绊",
+    "最近抽卡记录", "最近召唤记录", "年抽卡记录", "年度抽卡记录", "当年抽卡记录",
     "我的羁绊", "羁绊户口", "我的从者", "我的百级从者", "我的硬币", "我的图鉴",
 )
 
@@ -1654,8 +1655,14 @@ async def fgo_any(bot: Bot, ev: Event):
         return
     # 抽卡记录的各种词序（fgo抽卡全部记录 / fgo记录抽卡…）统一走记录卡
     if ("抽卡" in text or "召唤" in text) and "记录" in text:
-        return await _send_summon_card(bot, ev,
-                                       mode="all" if "全部" in text else "year")
+        if "全部" in text:
+            return await _send_summon_card(bot, ev, mode="all")
+        m_year = re.search(r"(20\d{2})", text)
+        if m_year:
+            return await _send_summon_card(bot, ev, mode="year", year=int(m_year.group(1)))
+        if "最近" not in text and "年" in text:
+            return await _send_summon_card(bot, ev, mode="year")
+        return await _send_recent_card(bot, ev)
     if text.startswith(KNOWN_SUBCOMMANDS):
         return
     # 末尾数字 = 第几套技能/宝具（fgo所长 2）；只有从者卡用得到
@@ -1846,6 +1853,7 @@ async def fgo_alias(bot: Bot, ev: Event):
 NOTICE_TASK = "FGO维护公告"
 NOTICE_HOURS = range(8, 23)          # 白天 8-23 点之间每小时扫一次
 HIST_TIDY_HOUR = 4                   # 每天 4 点整理详细抽卡记录
+_SYNCING_UIDS: set[int] = set()      # 正在同步的用户：整理任务跳过，避免并发覆盖
 
 
 async def _notice_push_once() -> int:
@@ -1935,13 +1943,16 @@ def _register_jobs() -> None:
 
 
 async def _tidy_all_hist() -> None:
-    """整理所有用户的详细抽卡记录（清理过期、更新起止时间、裁掉 3 年以前的快照）。"""
+    """整理所有用户的详细抽卡记录（去重、清理过期、更新起止时间、裁年度快照）。"""
     from .core import hist_store, userprofile
 
     try:
         total = 0
         for item in userprofile.list_all():
             uid = item["uid"]
+            if uid in _SYNCING_UIDS:
+                logger.info(f"[FGOUID] 抽卡记录整理跳过 {uid}：正在同步")
+                continue
             meta = userprofile.load_meta(uid) or {}
             sync = meta.get("sync") or {}
             hist = sync.get("hist") or {}
@@ -1950,8 +1961,42 @@ async def _tidy_all_hist() -> None:
             full = {pid: rows for pid, rows in hist.items()}
             out, info = hist_store.tidy(full)
             sync["hist"] = out
-            sync["hist_range"] = {k: info[k] for k in ("start", "end", "pools", "rows")}
-            sync["hist_range"]["at"] = int(time.time())
+            # 裁剪后卡行可能变少：把完整性基线重设到裁剪后的状态，避免误报缺口
+            base = dict(sync.get("hist_base") or {})
+            nums_now = sync.get("nums") or {}
+            for pid, rows in out.items():
+                b = base.get(pid)
+                if b and hist_store.pool_cards(rows) < int(b.get("cards") or 0):
+                    base[pid] = {"num": int(nums_now.get(pid) or 0),
+                                 "cards": hist_store.pool_cards(rows)}
+            base = {k: v for k, v in base.items() if k in out or k in nums_now}
+            sync["hist_base"] = base
+            sync.pop("hist_range", None)
+            sync["hist_range"] = {"start": info["start"], "end": info["end"],
+                                  "pools": info["pools"], "rows": info["rows"],
+                                  "incomplete": bool(sync.get("hist_gaps")),
+                                  "at": int(time.time())}
+            # 年度聚合：已结束的年份生成一份快照（先生成、后裁剪的顺序见下）
+            from .core import recent_record as _recent
+
+            year_agg = dict(meta.get("year_agg") or {})
+            cur_year = int(time.strftime("%Y"))
+            years = set()
+            for rows in full.values():
+                for r in rows:
+                    y = _recent.year_of(hist_store._row_key(r)[2])
+                    if y:
+                        years.add(y)
+            for y in sorted(years):
+                if 0 < y < cur_year and str(y) not in year_agg:
+                    try:
+                        year_agg[str(y)] = _recent.year_summary(
+                            {"sync": {**sync, "hist": full}}, y)
+                    except Exception as e:
+                        logger.warning(f"[FGOUID] 年度聚合失败 {uid} {y}：{e}")
+            for k in sorted(year_agg)[:-3]:
+                year_agg.pop(k, None)
+            meta["year_agg"] = year_agg
             meta["sync"] = sync
             snap_meta = {"snapshots": meta.get("snapshots") or {},
                          "snapshots_at": meta.get("snapshots_at") or {}}
@@ -1960,7 +2005,7 @@ async def _tidy_all_hist() -> None:
                 for old_year in snaps[:-3]:
                     snap_meta["snapshots"].pop(old_year, None)
                     snap_meta["snapshots_at"].pop(old_year, None)
-            userprofile.update_meta(uid, {"sync": sync, **snap_meta})
+            userprofile.update_meta(uid, {"sync": sync, "year_agg": year_agg, **snap_meta})
             total += info["rows"]
             logger.info(f"[FGOUID] 抽卡记录整理 {uid}：{hist_store.describe(info)}"
                         + (f"（清理 {info['dropped']} 条）" if info.get("dropped") else ""))
@@ -2141,92 +2186,127 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
 
     rep, usk = await fgo_login_core.top_login(sess, usk)
     fgo_uid = int((rep.get("userGame") or [{}])[0].get("userId") or sess.get("sguid") or 0)
-    old = userprofile.load_meta(fgo_uid) if fgo_uid else {}
-    sync_old = old.get("sync") or {}
-    known_nums = sync_old.get("nums") or {}
-    known_hist = sync_old.get("hist") or {}
-
-    fresh: dict[str, list[dict]] = {}
-    keep_hist = hist_on()                   # 关掉只是不落盘，照样拉来渲染「近期卡池」
-    if known_hist:
-        todo = fgo_login_core.changed_pools(rep, known_nums, known_hist)
-        if todo:
-            fresh, usk = await fgo_login_core.fetch_histories(
-                sess, rep, usk, only=todo, progress=progress)
-    else:
-        # 首次：边界由游戏返回的时间戳决定（探针池 / 已存历史），不写死天数
-        cutoff = fgo_login_core.retention_cutoff(known_hist)
-        fresh, usk = await fgo_login_core.fetch_histories(
-            sess, rep, usk, since=cutoff, progress=progress)
-
-    from .core import hist_store
-
-    old_full = {pid: fgo_login_core.expand(rows) for pid, rows in known_hist.items()}
-    if keep_hist:
-        merged, hist_info = hist_store.merge_hist(old_full, fresh)
-        # 防御：keep/append 分支绝不该让池子变少（曾出现 11 池同步后只剩 4 池，
-        # 导致五星归属全丢、被误判成「自选」）。真变少就取并集并告警。
-        if hist_info["action"] in ("keep", "append") and len(merged) < len(old_full):
-            logger.warning(
-                f"[FGOUID] 抽卡记录异常收缩：{len(old_full)} → {len(merged)} 池，已按并集保留")
-            union = dict(old_full)
-            union.update(merged)
-            merged = union
-            hist_info["pools"] = len(merged)
-            hist_info["rows"] = sum(len(v) for v in merged.values())
-        if hist_info["action"] == "reset":
-            logger.info(f"[FGOUID] 抽卡记录断档 {hist_info['gap_days']} 天，旧记录已作废，重新累积")
-    else:
-        # 关掉保留：退回加开关之前的老规则——照常拉、照常合并存盘，
-        # 只是不做断档判断、不起后台整理任务
-        merged = dict(old_full)
-        merged.update(fresh)
-        hist_info = {"action": "keep", "start": 0, "end": 0,
-                     "pools": len(merged), "rows": sum(len(v) for v in merged.values()),
-                     "gap_days": 0}
-
-    model = card_model(rep, merged, "year", snapshots=(old.get("snapshots") or {}))
-    nums = {str(int(r["gachaId"])): int(r.get("num") or 0)
-            for r in (rep.get("userGacha") or [])}
-    meta = _extra_meta(rep, len(merged))
-    # 旅程记录：持有/百级要把灵基保管室并进来，主线要 userQuest；统一在同步时算好。
+    if fgo_uid:
+        _SYNCING_UIDS.add(fgo_uid)
     try:
-        from .core import journey as journey_mod
+        old = userprofile.load_meta(fgo_uid) if fgo_uid else {}
+        sync_old = old.get("sync") or {}
+        known_nums = sync_old.get("nums") or {}
+        known_hist = sync_old.get("hist") or {}
 
-        model["journey"] = journey_mod.build(rep, model, meta)
-    except Exception as e:
-        logger.warning(f"[FGOUID] 旅程数据计算失败：{e}")
-    # 留一份 userGacha 原始行（字段少、体积小）：卡池 id 没映射时，
-    # 只能靠这里的字段（开池时间/类型）判断它是不是福袋
-    gacha_raw = []
-    try:
-        gacha_raw = [
-            {k: v for k, v in r.items() if k in
-             ("gachaId", "num", "openedAt", "closedAt", "gachaType", "type", "isDaily")}
-            for r in (rep.get("userGacha") or [])
-        ]
-    except Exception:
-        pass
-    meta["sync"] = {
-        "at": int(time.time()),
-        "nums": nums,
-        "hist": {pid: fgo_login_core.compact(rows) for pid, rows in merged.items()},
-        "gacha_raw": gacha_raw,
-        # 只读模式不覆盖已存的区间统计
-        "hist_range": ({"start": hist_info["start"], "end": hist_info["end"],
-                        "pools": hist_info["pools"], "rows": hist_info["rows"],
-                        "action": hist_info["action"], "gap_days": hist_info["gap_days"],
-                        "at": int(time.time())}
-                       if keep_hist else (sync_old.get("hist_range") or {})),
-    }
-    if not merged and not known_hist:
-        logger.info("[FGOUID] 首次同步没取到逐抽记录：该账号近期没有抽卡，"
-                    "或记录已超出游戏端 60 天保留期")
-        model["_no_hist"] = True
-    logger.info(f"[FGOUID] 同步完成：卡池 {len(merged)}，本次拉取 {len(fresh)}，"
-                f"记录 {hist_info['rows']} 条"
-                + (f"（{hist_info['action']}，断档自动重置）" if keep_hist else "（未启用断档重置）"))
-    return rep, model, meta, usk
+        fresh: dict[str, list[dict]] = {}
+        handled: set[int] = set()
+        keep_hist = hist_on()                   # 关掉只是不落盘，照样拉来渲染「近期卡池」
+        # 抓取成功/明确跳过的池才推进 seen；失败的池不推进，下次登录重试
+        known_seen = sync_old.get("hist_seen") or known_nums
+        if known_hist:
+            todo = fgo_login_core.changed_pools(rep, known_seen, known_hist)
+            if todo:
+                fresh, usk, handled = await fgo_login_core.fetch_histories(
+                    sess, rep, usk, only=todo, progress=progress)
+        else:
+            # 首次：边界由游戏返回的时间戳决定（探针池 / 已存历史），不写死天数
+            cutoff = fgo_login_core.retention_cutoff(known_hist)
+            fresh, usk, handled = await fgo_login_core.fetch_histories(
+                sess, rep, usk, since=cutoff, progress=progress)
+
+        from .core import hist_store
+
+        nums = {str(int(r["gachaId"])): int(r.get("num") or 0)
+                for r in (rep.get("userGacha") or [])}
+        old_full = {pid: fgo_login_core.expand(rows) for pid, rows in known_hist.items()}
+        now = int(time.time())
+        gaps = list(sync_old.get("hist_gaps") or [])
+        base = dict(sync_old.get("hist_base") or {})
+        seen = dict(known_seen)
+        if keep_hist:
+            merged, hist_info = hist_store.merge_hist(
+                old_full, fresh, last_sync_at=int(sync_old.get("at") or 0), now=now)
+            for pid in handled:
+                seen[pid] = nums.get(pid, 0)
+            for pid, rows in merged.items():
+                if pid not in base:
+                    # 首次抓到这个池：以当时 num/卡行作为完整性基线
+                    cards_n = hist_store.pool_cards(rows)
+                    base[pid] = {"num": nums.get(pid, 0), "cards": cards_n,
+                                 "partial": cards_n < int(nums.get(pid) or 0)}
+            if hist_info["action"] == "gap":
+                gaps.append({"from": int(sync_old.get("at") or 0), "to": now,
+                             "days": hist_info["gap_days"]})
+                gaps = gaps[-12:]
+                logger.info(f"[FGOUID] 抽卡记录断档 {hist_info['gap_days']} 天："
+                            "旧记录保留，已标记不完整")
+            # 防御：并集合并绝不该让池子变少；真变少就取并集并告警
+            if len(merged) < len(old_full):
+                logger.warning(
+                    f"[FGOUID] 抽卡记录异常收缩：{len(old_full)} → {len(merged)} 池，已按并集保留")
+                union = dict(old_full)
+                union.update(merged)
+                merged = union
+                hist_info["pools"] = len(merged)
+                hist_info["rows"] = sum(len(v) for v in merged.values())
+        else:
+            # 关掉保留：退回加开关之前的老规则——照常拉、照常合并存盘，
+            # 只是不做断档判断、不起后台整理任务
+            merged = dict(old_full)
+            merged.update(fresh)
+            hist_info = {"action": "keep", "start": 0, "end": 0,
+                         "pools": len(merged), "rows": sum(len(v) for v in merged.values()),
+                         "gap_days": 0}
+        incomplete = bool(gaps)
+
+        model = card_model(rep, merged, "year", snapshots=(old.get("snapshots") or {}))
+        nums = {str(int(r["gachaId"])): int(r.get("num") or 0)
+                for r in (rep.get("userGacha") or [])}
+        meta = _extra_meta(rep, len(merged))
+        # 旅程记录：持有/百级要把灵基保管室并进来，主线要 userQuest；统一在同步时算好。
+        try:
+            from .core import journey as journey_mod
+
+            model["journey"] = journey_mod.build(rep, model, meta)
+        except Exception as e:
+            logger.warning(f"[FGOUID] 旅程数据计算失败：{e}")
+        # 留一份 userGacha 原始行（字段少、体积小）：卡池 id 没映射时，
+        # 只能靠这里的字段（开池时间/类型）判断它是不是福袋
+        gacha_raw = []
+        try:
+            gacha_raw = [
+                {k: v for k, v in r.items() if k in
+                 ("gachaId", "num", "openedAt", "closedAt", "gachaType", "type", "isDaily")}
+                for r in (rep.get("userGacha") or [])
+            ]
+        except Exception:
+            pass
+        meta["sync"] = {
+            "at": int(time.time()),
+            "nums": nums,
+            "hist": {pid: fgo_login_core.compact(rows) for pid, rows in merged.items()},
+            "gacha_raw": gacha_raw,
+            # 只读模式不覆盖已存的区间统计
+            "hist_seen": seen if keep_hist else (sync_old.get("hist_seen") or {}),
+            "hist_base": base if keep_hist else (sync_old.get("hist_base") or {}),
+            "hist_gaps": gaps if keep_hist else (sync_old.get("hist_gaps") or []),
+            "hist_incomplete": incomplete if keep_hist
+                               else bool(sync_old.get("hist_incomplete")),
+            # 只读模式不覆盖已存的区间统计
+            "hist_range": ({"start": hist_info["start"], "end": hist_info["end"],
+                            "pools": hist_info["pools"], "rows": hist_info["rows"],
+                            "action": hist_info["action"], "gap_days": hist_info["gap_days"],
+                            "incomplete": bool(gaps),
+                            "at": int(time.time())}
+                           if keep_hist else (sync_old.get("hist_range") or {})),
+        }
+        if not merged and not known_hist:
+            logger.info("[FGOUID] 首次同步没取到逐抽记录：该账号近期没有抽卡，"
+                        "或记录已超出游戏端 60 天保留期")
+            model["_no_hist"] = True
+        logger.info(f"[FGOUID] 同步完成：卡池 {len(merged)}，本次拉取 {len(fresh)}，"
+                    f"记录 {hist_info['rows']} 条"
+                    + (f"（{hist_info['action']}，断档只标记不删）" if keep_hist
+                       else "（未启用断档判断）"))
+        return rep, model, meta, usk
+    finally:
+        _SYNCING_UIDS.discard(fgo_uid)
 
 
 @sv.on_fullmatch(("刷新", "增量"), block=True)
@@ -2845,6 +2925,21 @@ async def fgo_profile(bot: Bot, ev: Event):
 
 @sv.on_fullmatch(("抽卡记录", "召唤记录", "记录抽卡"), block=True)
 async def fgo_summon_record(bot: Bot, ev: Event):
+    """默认 = 最近抽卡记录；年记录见 fgo年抽卡记录 / fgo2026抽卡记录。"""
+    if _rate_limited(bot, ev):
+        return
+    await _send_recent_card(bot, ev)
+
+
+@sv.on_fullmatch(("最近抽卡记录", "最近召唤记录"), block=True)
+async def fgo_recent_record(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
+    await _send_recent_card(bot, ev)
+
+
+@sv.on_fullmatch(("年抽卡记录", "年度抽卡记录", "当年抽卡记录"), block=True)
+async def fgo_year_record(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
     await _send_summon_card(bot, ev, mode="year")
@@ -3001,7 +3096,36 @@ async def fgo_year_summary(bot: Bot, ev: Event):
     await bot.send(summary_mod.text(data))
 
 
-async def _send_summon_card(bot: Bot, ev: Event, mode: str = "year"):
+async def _send_recent_card(bot: Bot, ev: Event):
+    """我的最近抽卡记录：只统计有逐抽记录的卡池。"""
+    from .core import player_identity, profile_store, userprofile
+    from .core.recent_record import build, text as recent_text
+    from .core.recent_record_card import get_png
+
+    uid = profile_store.uid_of(ev.user_id)
+    if not uid:
+        return await bot.send(
+            "还没有你的账号数据。\n"
+            "使用 fgo登录 扫码授权后即可生成最近抽卡记录。")
+    meta = userprofile.load_meta(uid) or {}
+    model = userprofile.load(uid) or {}
+    data = build(meta, model, uid)
+    if not image_on(ev):
+        return await bot.send(recent_text(data))
+    owner = {}
+    try:
+        owner = player_identity.build(model, uid)
+    except Exception:
+        owner = {}
+    saved_at = int((userprofile.info(uid) or {}).get("saved_at") or 0)
+    png = await get_png(data, owner, saved_at, quality_of(ev))
+    if png:
+        return await bot.send(MessageSegment.image(png))
+    await bot.send(recent_text(data))
+
+
+async def _send_summon_card(bot: Bot, ev: Event, mode: str = "year",
+                            year: int | None = None):
     from .core import profile_store
     from .core.account_card import get_card_png, model_for, reconcile
 
@@ -3010,7 +3134,7 @@ async def _send_summon_card(bot: Bot, ev: Event, mode: str = "year"):
         return await bot.send(
             "还没有你的账号数据。\n"
             "使用 fgo登录 扫码授权后即可生成抽卡记录卡。")
-    model = reconcile(userprofile_load(uid, mode))
+    model = reconcile(userprofile_load(uid, mode, year))
     if not model:
         return await bot.send("账号数据读取失败，请重新 fgo登录。")
     if not image_on(ev):
@@ -3326,8 +3450,11 @@ _SPACE_CMD = {
     "周常": "fgo_daily", "月常": "fgo_daily",
     "硬币": "fgo_coins", "币": "fgo_coins", "金币": "fgo_coins",
     "档案": "fgo_profile", "我的": "fgo_profile", "御主档案": "fgo_profile",
-    "抽卡记录": "fgo_summon_record", "召唤记录": "fgo_summon_record",
-    "记录抽卡": "fgo_summon_record",
+    "抽卡记录": "fgo_recent_record", "召唤记录": "fgo_recent_record",
+    "记录抽卡": "fgo_recent_record",
+    "最近抽卡记录": "fgo_recent_record", "最近召唤记录": "fgo_recent_record",
+    "年抽卡记录": "fgo_year_record", "年度抽卡记录": "fgo_year_record",
+    "当年抽卡记录": "fgo_year_record",
     "诊断": "fgo_diag", "自检": "fgo_diag",
     "抽卡时间轴": "fgo_timeline", "时间轴": "fgo_timeline", "抽卡曲线": "fgo_timeline",
     "全部抽卡记录": "fgo_summon_record_all", "全部召唤记录": "fgo_summon_record_all",
@@ -3367,3 +3494,12 @@ async def fgo_space_dispatch(bot: Bot, ev: Event):
         except Exception:
             pass
         return await fn(bot, ev)
+    # fgo 2026抽卡记录 / fgo 2027召唤记录：按年份的年记录
+    m_year = re.match(r"^(20\d{2})(抽卡|召唤)记录$", text)
+    if m_year:
+        ev.text = text
+        try:
+            ev.command = text
+        except Exception:
+            pass
+        return await _send_summon_card(bot, ev, mode="year", year=int(m_year.group(1)))
