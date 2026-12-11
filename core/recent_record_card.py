@@ -33,7 +33,8 @@ def _pool_html(p: dict) -> str:
     faces = []
     for f in (p.get("face_items") or [])[:12]:
         cost = ""
-        if p["kind"] == "限定" and int(f.get("rarity") or 0) == 5:
+        if (p["kind"] == "限定" and f.get("type") == "servant"
+                and int(f.get("rarity") or 0) == 5):
             cost = f'<span class="cst">{int(f.get("cost") or 0)}</span>'
         faces.append(f'<div class="fc" title="{esc(f["name"])}">'
                      f'<img src="../assets/{esc(f["face"])}">{cost}</div>')

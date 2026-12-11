@@ -3,7 +3,7 @@ type: cross-cutting
 module: search-routing
 title: 检索与指令路由
 status: stable
-updated: 2026-12-11
+updated: 2026-12-12
 code: [__init__.py, core/search.py, core/parsing.py, core/db.py]
 tests: [tests/test_search_resolve.py, tests/test_command_merge.py, tests/test_query_rules.py]
 depends: [alias, wiki-data]
@@ -159,3 +159,4 @@ depends: [alias, wiki-data]
 | 2026-12-09 | 随活动/卡池官网公告重构核对（规则未变）| 本次 |
 | 2026-12-10 | 从者技能/宝具/追加技能：精确式支持编号/套号，简略式只名称/别名，无空格名字不响应 | 75ce317 |
 | 2026-12-11 | 新增个人数据长指令 `我的硬币` / `我的图鉴` / `我的从者` / `我的百级从者`，并接入空格兜底 | 本次 |
+| 2026-12-12 | 抽卡记录路由：`fgo抽卡记录`→最近，新增 `fgo最近抽卡记录` / `fgo年抽卡记录` / `fgo2026抽卡记录`；`fgo全部抽卡记录` 不变 | 本次 |

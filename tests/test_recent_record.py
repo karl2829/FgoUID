@@ -225,3 +225,24 @@ def test_verified_bag_pool_is_shown_in_detail(monkeypatch):
     pool = [p for p in data["pools"] if p["kind"] == "福袋"]
     assert len(pool) == 1 and pool[0]["five"][0]["name"] == "五星从者B"
     assert data["summary"]["five"] == 1
+
+
+def test_face_items_include_ces_and_are_newest_first(monkeypatch):
+    """掉落头像包含礼装，按获得时间倒序（最新在前）。"""
+    now = int(time.time())
+    gacha = {0: {"name": "旧池", "gtype": "stone", "started_at": now - 200000},
+             1: {"name": "限定池", "gtype": "stone", "started_at": now - 5000}}
+    rows = [
+        [1, 200, now - 40], [2, 3, now - 39], [1, 100, now - 38],
+        [1, 900, now - 37], [1, 300, now - 36], [1, 101, now - 35],
+        [1, 901, now - 34],
+    ]
+    _patch(monkeypatch, gacha, SVT, CE)
+    data = rr.build(_meta({"0": [[1, 300, now - 200000]], "1": rows},
+                          {"0": 1, "1": 6}), {})
+    p = [x for x in data["pools"] if x["name"] == "限定池"][0]
+    kinds = [(f["type"], f["name"]) for f in p["face_items"]]
+    assert kinds[0] == ("ce", "四星礼装F")            # 最新一抽在最前
+    assert ("ce", "五星礼装E") in kinds
+    assert [f["name"] for f in p["face_items"]].index("四星礼装F") < \
+        [f["name"] for f in p["face_items"]].index("五星从者A")
