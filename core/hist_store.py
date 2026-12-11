@@ -80,19 +80,14 @@ def merge_rows(old: list, fresh: list) -> list:
     return out
 
 
-def merge_hist(old_hist: dict, fresh: dict, gap_days: int = GAP_DAYS,
-               last_sync_at: int = 0, now: int | None = None) -> tuple[dict, dict]:
+def merge_hist(old_hist: dict, fresh: dict) -> tuple[dict, dict]:
     """把本次拉到的记录并进历史，返回 (合并结果, 整理信息)。
 
-    断档只看**登录间隔**：``now - last_sync_at > gap_days`` 且本次有新数据时
-    ``action="gap"``；旧数据仍然保留，调用方据此写 ``hist_gaps`` / 不完整标记。
-
-    整理信息：{"action": append|keep|gap, "start": , "end": , "pools": , "rows": ,
-               "gap_days": 本次登录间隔天数}
+    断档/缺口不在这里判断：合并只看数据本身（旧记录保留、按池并集去重），
+    是否缺记录由 ``missing_draws`` 用「卡行数 vs userGacha.num 增量」核对。
     """
     old_hist = old_hist or {}
     fresh = fresh or {}
-    now = int(now or time.time())
 
     merged: dict[str, list] = {}
     for pid, rows in old_hist.items():
@@ -100,21 +95,46 @@ def merge_hist(old_hist: dict, fresh: dict, gap_days: int = GAP_DAYS,
     for pid, rows in fresh.items():
         merged[pid] = merge_rows(merged.get(pid), rows)
 
-    gap = 0
-    if last_sync_at:
-        gap = max(0, (now - int(last_sync_at)) // 86400)
-    if not fresh:
-        action = "keep"
-    elif gap > gap_days:
-        action = "gap"
-    else:
-        action = "append"
-
     start, end, rows = _rows_range(merged)
-    info = {"action": action, "start": start, "end": end,
-            "pools": len(merged), "rows": rows,
-            "gap_days": int(gap) if gap > 0 else 0}
+    info = {"action": "keep" if not fresh else "append",
+            "start": start, "end": end,
+            "pools": len(merged), "rows": rows}
     return merged, info
+
+
+def missing_draws(known_nums: dict, nums: dict, fresh: dict,
+                  last_sync_at: int) -> dict[str, int]:
+    """核对本次新增抽数：返回 {池: 缺失抽数}。
+
+    只看 ``last_sync_at`` 之后、且 ``giftType=1`` 的卡行：本次拉到的这些行
+    至少应等于 ``userGacha.num`` 的增量；少了说明中间有抽卡记录已过期或没抓到。
+    ``num`` 没变或没有上次基线的池无法核对，不计入。
+    """
+    if not last_sync_at:
+        return {}
+    got: dict[str, int] = {}
+    for pid, rows in (fresh or {}).items():
+        n = 0
+        for r in rows or []:
+            g, _o, t = _row_key(r)
+            if g == 1 and t > last_sync_at:
+                n += 1
+        got[pid] = n
+    missing: dict[str, int] = {}
+    for pid, num in (nums or {}).items():
+        prev = (known_nums or {}).get(pid)
+        if prev is None:
+            continue
+        try:
+            delta = int(num or 0) - int(prev or 0)
+        except (TypeError, ValueError):
+            continue
+        if delta <= 0:
+            continue
+        lack = delta - got.get(pid, 0)
+        if lack > 0:
+            missing[pid] = lack
+    return missing
 
 
 def tidy(hist: dict, keep_days: int = KEEP_DAYS, max_rows: int = MAX_ROWS) -> tuple[dict, dict]:
