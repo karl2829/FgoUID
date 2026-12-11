@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 """从者资料细分卡：只读公共 wiki 的从者卡模型，产出「身份头 + 单一维度详情」。
 
-三条入口共用同一份模型：
+四条入口共用同一份模型：
 - skills：当前套的 3 个持有技能
 - np：当前套的 1 个宝具
 - append：5 个追加技能
+- class：全部职阶技能（数量不固定、无等级、无套数）
 
 多套只出当前套，并给出「查第 N+1 套」的精确指令；不一次拼多张。
 """
@@ -21,6 +22,7 @@ MODES = {
     "skills": "持有技能",
     "np": "宝具详情",
     "append": "追加技能",
+    "class": "职阶技能",
 }
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 
@@ -28,16 +30,18 @@ CARD_TITLES = {
     "skills": "从者技能",
     "np": "从者宝具",
     "append": "从者追加技能",
+    "class": "从者职阶技能",
 }
 
 MODE_CMD = {
     "skills": "fgo从者技能",
     "np": "fgo从者宝具",
     "append": "fgo从者追加技能",
+    "class": "fgo从者职阶技能",
 }
 
 # 精确式前缀；「追加技能」必须排在「技能」前面
-DETAIL_MODES = (("追加技能", "append"), ("宝具", "np"), ("技能", "skills"))
+DETAIL_MODES = (("职阶技能", "class"), ("追加技能", "append"), ("宝具", "np"), ("技能", "skills"))
 _DETAIL_NUM_RE = re.compile(
     r"^(?:\d{1,4}|(?:No\.?|#|图鉴)\s*\d{1,4})$", re.I)
 
@@ -64,6 +68,8 @@ def parse_query(text: str):
                 return mode, body, 1, True
             m = re.search(r"\s(\d{1,2})$", body)
             if m:
+                if mode == "class":
+                    return mode, "", 1, False
                 return mode, body[:m.start()].strip(), max(1, min(int(m.group(1)), 9)), True
             return mode, body, 1, True
         if _DETAIL_NUM_RE.match(rest):
@@ -158,6 +164,8 @@ def build(servant_id: str, mode: str, set_no: int = 1, region: str | None = None
         total = _np_total(model)
         idx = max(1, min(int(set_no or 1), total))
         variant, _, _ = apply_set(model, idx)
+    elif mode == "class":
+        variant = model
     else:
         variant = model
 
@@ -170,6 +178,12 @@ def build(servant_id: str, mode: str, set_no: int = 1, region: str | None = None
         np = variant.get("np") or {}
         detail = {"kind": "np", "np": np,
                   "missing": "" if np.get("name") else "该从者暂无宝具数据"}
+    elif mode == "class":
+        items = list(model.get("class_skills") or [])
+        msg = ""
+        if not items:
+            msg = "该从者没有职阶技能数据（NPC/未实装从者常见）"
+        detail = {"kind": "class", "items": items, "missing": msg}
     else:
         items = list(model.get("append_skills") or [])
         msg = ""
@@ -186,6 +200,8 @@ def build(servant_id: str, mode: str, set_no: int = 1, region: str | None = None
         set_line += f"　·　当前第 {idx} 套"
     if mode == "append":
         set_line = ""
+    elif mode == "class":
+        set_line = f"共 {len(detail.get('items') or [])} 个" if not detail.get("missing") else ""
 
     return {
         "missing": False,

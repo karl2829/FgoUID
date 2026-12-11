@@ -216,3 +216,38 @@ def test_rule_orn_and_footer_order():
     assert '<div class="orn"><i></i><b></b><i></i></div>' in html
     assert html.rindex('class="orn"') < html.index("<footer")
     assert "hintline" not in html.split("<body>", 1)[1]
+
+
+def test_class_skills_mode_variable_count():
+    b = sd.build("100100", "class")
+    assert b["mode"] == "class"
+    assert b["title"] == "职阶技能"
+    assert b["set_line"] == "共 2 个"
+    assert [x["name"] for x in b["detail"]["items"]] == ["对魔力 A", "骑乘 B"]
+    html = sc.build_html(b)
+    body = html[html.index('<div class="list">'):]
+    assert "对魔力 A" in body and "自身的弱化耐性提升" in body
+    assert "Lv." not in body and "CD " not in body and "∅" not in body
+    assert "第 1 套" not in body
+
+
+def test_class_skills_empty_message():
+    b = sd.build("601400", "class")
+    assert b["detail"]["items"] == []
+    assert "没有职阶技能数据" in b["detail"]["missing"]
+    assert "共" not in b["set_line"]
+
+
+def test_class_parse_forms_and_no_sets():
+    mode, arg, set_no, ok = sd.parse_query("职阶技能 蓝呆")
+    assert (mode, arg, set_no, ok) == ("class", "蓝呆", 1, True)
+    mode, arg, set_no, ok = sd.parse_query("职阶技能2")
+    assert (mode, arg, set_no, ok) == ("class", "2", 1, True)
+    mode, arg, set_no, ok = sd.parse_query("职阶技能 蓝呆 2")
+    assert (mode, arg, set_no, ok) == ("class", "", 1, False)
+
+
+def test_class_text_fallback_has_no_level():
+    txt = sd.format_text(sd.build("100100", "class"))
+    assert "对魔力 A" in txt and "骑乘 B" in txt
+    assert "Lv." not in txt and "CD" not in txt
