@@ -305,7 +305,11 @@ def is_stale_long_pool(gacha_id: int, since: int) -> bool:
         finally:
             con.close()
         if not row:
-            return False
+            from .recent_record import _gacha_overrides
+            ov = _gacha_overrides().get(int(gacha_id))
+            if not ov:
+                return False
+            row = (ov.get("name"), ov.get("gtype"), ov.get("started_at"))
         name, gtype, started = str(row[0] or ""), str(row[1] or ""), int(row[2] or 0)
         if "新手教程" in name:
             return True
@@ -345,6 +349,20 @@ def pools_in_window(gacha_ids: list[int], since: int) -> set[int]:
         return set(gacha_ids)
     finally:
         con.close()
+    # 卡池表没收录、但人工补过时间的 gachaId 也要纳入同步
+    try:
+        from .recent_record import _gacha_overrides
+
+        ov = _gacha_overrides()
+        for gid in gacha_ids:
+            if gid in out or gid not in ov:
+                continue
+            info = ov[gid]
+            ended, started = int(info.get("ended_at") or 0), int(info.get("started_at") or 0)
+            if ended >= since or (ended == 0 and started >= since):
+                out.add(gid)
+    except Exception:
+        pass
     return out
 
 
