@@ -114,30 +114,20 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .tile .v s{font-size:11px;color:var(--text-3);text-decoration:none;margin-left:2px}
 .tile.wide{flex:1.7}
 .tile.wide .v.sm{font-size:17px;line-height:1.55}
-.period-card{margin:12px var(--pad-x) 0;padding:20px 24px 16px;border-radius:16px;
+.period-card{margin:12px var(--pad-x) 0;padding:20px 24px;border-radius:16px;
   background:linear-gradient(180deg,#1E2F4D,#172540);
   box-shadow:inset 0 0 0 1px rgba(201,162,39,.26), 0 6px 22px rgba(0,0,0,.25)}
-.pc-range{display:grid;grid-template-columns:repeat(4,1fr);align-items:flex-end}
-.pc-node{display:flex;flex-direction:column;gap:5px}
-.pc-node.start{grid-column:1;align-items:center}
-.pc-node.end{grid-column:4;align-items:center}
-.pc-node i{font-style:normal;font-size:12px;color:var(--gold);letter-spacing:.34em}
-.pc-node.end i{padding-right:.34em}
-.pc-node b{font-weight:400;font-size:27px;color:#FFE9AE;letter-spacing:.04em;
-  line-height:1.15}
-.pc-track{position:relative;grid-column:2 / 4;height:1px;margin:0 18px 11px;
-  background:linear-gradient(90deg,rgba(227,195,107,.18),rgba(227,195,107,.85))}
-.pc-track:before{content:"";position:absolute;left:-3px;top:-3px;width:7px;height:7px;
-  border-radius:50%;background:var(--gold);box-shadow:0 0 10px rgba(227,195,107,.7)}
-.pc-track:after{content:"";position:absolute;right:-1px;top:-4.5px;width:9px;height:9px;
-  border-top:1.5px solid var(--gold);border-right:1.5px solid var(--gold);
-  transform:rotate(45deg)}
-.pc-stats{display:flex;margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08)}
+.period-head{font-size:17px;color:#FFE9AE;letter-spacing:.03em;white-space:nowrap;
+  display:flex;align-items:baseline;gap:8px}
+.period-head i{font-style:normal;font-size:11px;color:var(--gold);letter-spacing:.2em}
+.period-head i.end{margin-left:4px}
+.period-head .arr{color:var(--gold);font-size:15px;margin:0 2px}
+.pc-stats{display:flex}
 .pc-stats div{flex:1;text-align:center;position:relative}
 .pc-stats div + div:before{content:"";position:absolute;left:0;top:12%;bottom:12%;width:1px;
   background:rgba(255,255,255,.10)}
 .pc-stats i{font-style:normal;display:block;font-size:11px;color:var(--text-3);letter-spacing:.14em}
-.pc-stats b{display:block;margin-top:5px;font-size:24px;color:#FFF3D0;font-weight:400}
+.pc-stats b{display:block;margin-top:6px;font-size:25px;color:#FFF3D0;font-weight:400}
 .pc-stats s{font-size:11px;color:var(--text-3);text-decoration:none;margin-left:2px}
 .statwrap{padding:22px 24px;border-radius:16px;gap:16px;
   background:linear-gradient(180deg,#1E2F4D,#172540);
@@ -374,13 +364,9 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 <div class="rule"></div>
 
 <div class="sec-h"><div class="bar"></div><div class="t">统计周期</div>
-  <div class="line"></div><div class="n">PERIOD</div></div>
+  <div class="line"></div>
+  <div class="period-head"><i>起</i>{{PERIOD_START}}<span class="arr">→</span>{{PERIOD_END}}<i class="end">止</i></div></div>
 <div class="period-card">
-  <div class="pc-range">
-    <div class="pc-node start"><i>起</i><b>{{PERIOD_START}}</b></div>
-    <div class="pc-track"></div>
-    <div class="pc-node end"><i>止</i><b>{{PERIOD_END}}</b></div>
-  </div>
   <div class="pc-stats">
     <div><i>统计卡池</i><b>{{VER_POOLS}}<s>个</s></b></div>
     <div><i>统计抽数</i><b>{{TOTAL_DRAWS}}<s>抽</s></b></div>
