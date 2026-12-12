@@ -239,7 +239,7 @@ def test_verified_bag_pool_is_shown_in_detail(monkeypatch):
     pool = [p for p in data["pools"] if p["kind"] == "福袋"]
     assert len(pool) == 1 and pool[0]["five"][0]["name"] == "五星从者B"
     assert data["summary"]["five"] == 1
-    assert data["rating"]["tier"] == "初阵未启"
+    assert data["rating"]["tier"] == "蓄势待发"
 
 
 def test_face_items_include_ces_and_are_newest_first(monkeypatch):
