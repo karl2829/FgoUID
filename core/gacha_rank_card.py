@@ -87,7 +87,7 @@ def html(data: dict, avail: set[str] | None = None) -> str:
     members = int(data.get("members") or 0)
     eligible = int(data.get("eligible") or 0)
     below = int(data.get("below") or 0)
-    note1 = (f"本群已登记 {members} 位玩家，仅显示总抽数 &gt; {MIN_DRAWS} 的 "
+    note1 = (f"本群识别到 {members} 位已绑定玩家，仅显示总抽数 &gt; {MIN_DRAWS} 的 "
              f"{eligible} 位")
     if below:
         note1 += f"（另有 {below} 位未达标）"

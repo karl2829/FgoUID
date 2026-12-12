@@ -2,8 +2,8 @@
 """抽卡排行：本群登记玩家 → 累计出货率榜（欧/非）。
 
 只读已落盘的汇总档（``userprofile.load``）：不读逐抽明细、不重新同步。
-本群成员来自 ``profile_store`` 的 ``users/groups.json``——已绑定 QQ 在本群
-发过任意 fgo 指令就会被登记；没有群成员列表接口，不去碰平台私有 API。
+本群成员来自 GsCore ``coreuser`` 表（在该群发过言的 QQ），由 ``__init__.py``
+读取后传入；插件不另存群成员关系，也拿不到从没和机器人互动过的潜水成员。
 """
 from __future__ import annotations
 
@@ -37,19 +37,26 @@ def _row(qq: str, uid: str, model: dict) -> dict:
     }
 
 
-def build(gid: str, mode: str = "欧", me_uid: str | None = None) -> dict:
-    """本群排行榜模型。mode = 欧（出货率高→低）/ 非（低→高）。"""
+def build(gid: str, mode: str = "欧", me_uid: str | None = None,
+          member_qqs: set[str] | None = None) -> dict:
+    """本群排行榜模型。
+
+    member_qqs = 本群出现过的 QQ（GsCore coreuser），只保留有 FGOUID 绑定的；
+    mode = 欧（出货率高→低）/ 非（低→高）。
+    """
     gid = str(gid or "")
     desc = str(mode or "") == "非"
-    members = profile_store.group_members(gid) if gid else {}
+    members = {str(qq) for qq in (member_qqs or set())}
 
     rows: list[dict] = []
     below: list[int] = []
     no_model = 0
+    bound = 0
     for qq in members:
         uid = profile_store.uid_of(qq)
         if not uid:
             continue
+        bound += 1
         model = userprofile.load(uid)
         if not model:
             no_model += 1
@@ -79,7 +86,7 @@ def build(gid: str, mode: str = "欧", me_uid: str | None = None) -> dict:
     return {
         "gid": gid,
         "mode": "非" if desc else "欧",
-        "members": len(members),
+        "members": bound,
         "eligible": len(rows),
         "below": len(below),
         "below_max": max(below) if below else 0,
@@ -98,11 +105,11 @@ def text(data: dict) -> str:
         if not members:
             return ("本群还没有排行数据。\n"
                     "群友在本群发送任意 fgo 指令（如 fgo刷新 / fgo抽卡记录）即可登记。")
-        return (f"本群已登记 {members} 位玩家，但总抽数都还没超过 {MIN_DRAWS}。\n"
+        return (f"本群识别到 {members} 位已绑定玩家，但总抽数都还没超过 {MIN_DRAWS}。\n"
                 f"当前最高 {int(data.get('below_max') or 0):,} 抽。")
 
     lines = [f"抽卡群排行 · {data.get('mode') or '欧'}"
-             f"（本群登记 {members} 位，总抽数 > {MIN_DRAWS}）", "──────"]
+             f"（本群 {members} 位已绑定，总抽数 > {MIN_DRAWS}）", "──────"]
     for r in data.get("rows") or []:
         me = " ←你" if r.get("me") else ""
         lines.append(

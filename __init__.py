@@ -296,24 +296,9 @@ _RATE_HITS: dict[str, list[float]] = {}
 _RATE_WARNED: dict[str, float] = {}
 
 
-def _touch_group(ev: Event) -> str:
-    """登记「已绑定 QQ 在本群用过 fgo 指令」，抽卡排行只认本群登记过的玩家。"""
-    gid = str(getattr(ev, "group_id", "") or "")
-    if not gid or gid in ("0", "None"):
-        return ""
-    try:
-        from .core import profile_store
-
-        profile_store.touch_group(str(getattr(ev, "user_id", "") or ""), gid)
-    except Exception:
-        pass
-    return gid
-
-
 def _rate_limited(bot: Bot, ev: Event) -> bool:
     """超过每分钟上限就回一句并返回 True（调用方直接 return）。"""
     scope = scope_of(ev)
-    _touch_group(ev)
     try:
         limit = int(all_of(scope).get("rate") or 0)
     except Exception:
@@ -3075,6 +3060,22 @@ async def fgo_timeline(bot: Bot, ev: Event):
     await bot.send("\n".join(lines))
 
 
+async def _group_member_ids(gid: str) -> set[str]:
+    """GsCore 记录的「在该群发过言的 QQ」——抽卡排行的本群成员来源。
+
+    GsCore 没有群成员列表接口，``coreuser`` 是框架自己维护的用户表；
+    插件不另存群成员关系，也拿不到从没和机器人互动过的潜水成员。
+    """
+    try:
+        from gsuid_core.utils.database.models import CoreUser
+
+        rows = await CoreUser.get_group_all_user(str(gid))
+        return {str(r.user_id) for r in (rows or []) if getattr(r, "user_id", None)}
+    except Exception as e:
+        logger.debug(f"[FGOUID] 读取群成员失败：{e}")
+        return set()
+
+
 @sv.on_command(("抽卡排行", "抽卡群排行"), block=True)
 async def fgo_gacha_rank(bot: Bot, ev: Event):
     """本群抽卡排行：欧/非（只统计本群登记过、总抽数 > 3000 的玩家）。"""
@@ -3088,7 +3089,9 @@ async def fgo_gacha_rank(bot: Bot, ev: Event):
     arg = (ev.text or "").strip()
     mode = "非" if "非" in arg else "欧"
     uid = profile_store.uid_of(ev.user_id)
-    data = gacha_rank.build(gid, mode=mode, me_uid=uid)
+    members = await _group_member_ids(gid)
+    members.add(str(ev.user_id))          # 首次触发的人 framework 可能还没入库
+    data = gacha_rank.build(gid, mode=mode, me_uid=uid, member_qqs=members)
     if not data.get("rows") or not image_on(ev):
         return await bot.send(gacha_rank.text(data))
     try:
