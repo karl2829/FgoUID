@@ -283,8 +283,10 @@ async def get_png(data: dict, saved_at: int = 0,
 
     mapping = {}
     for p in data.get("pools") or []:
-        for f in p.get("face_items") or []:
-            mapping[f["face"]] = f["face_url"]
+        # 明细实际展示的是 drops（face_items 已不再负责展示，且 ce5 的 face_url 缺失）
+        for f in (p.get("drops") or p.get("face_items") or []):
+            if f.get("face") and f.get("face_url"):
+                mapping[f["face"]] = f["face_url"]
     for e in data.get("sum_pools") or []:
         for c in e.get("cards") or []:
             if c.get("face") and c.get("face_url"):
@@ -295,7 +297,7 @@ async def get_png(data: dict, saved_at: int = 0,
     master = data.get("master") or {}
     if master.get("face") and master.get("face_url"):
         mapping[master["face"]] = master["face_url"]
-    images = await asyncio.to_thread(card_fetch.remote_images, mapping, 12)
+    images = await asyncio.to_thread(card_fetch.remote_images, mapping, 64)
     png = await render.render_png(h, TEMPLATE_FILE.parent, quality=quality,
                                   extra_images=images, width=1080,
                                   bleed=28, margin=8)
