@@ -50,6 +50,9 @@ def test_cost_pulls_and_drop_counts(monkeypatch):
     assert p["four"] == [{"name": "四星从者C", "count": 1}]
     assert p["ce5"] == [{"name": "五星礼装E", "count": 1}]
     assert p["ce4"] == [{"name": "四星礼装F", "count": 1}]
+    # 明细分面：去掉四星礼装，全部按获取倒序，gap=距上一个已展示获取
+    assert [(f["name"], f["gap"]) for f in p["drops"]] == [
+        ("五星从者B", 2), ("五星礼装E", 1), ("五星从者A", 1), ("四星从者C", 1)]
     # 对账：总抽 = 核实 + 未核实记录 + 断档
     s = data["summary"]
     assert s["total_draws"] == s["draws"] + s["unverified_draws"] + s["gap_draws"]
