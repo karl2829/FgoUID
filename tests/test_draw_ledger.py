@@ -93,3 +93,12 @@ def test_ledger_no_hist_text_and_html():
     h = ledger_html(data, 0)
     assert "抽卡明细" in h and "暂无逐抽记录" in h
     assert "{{" not in h
+
+
+def test_manual_gacha_name_override():
+    """卡池表未收录的 gachaId 用 overrides/gacha_names_manual.json 补名。"""
+    from core.recent_record import _gacha_overrides
+
+    info = _gacha_overrides().get(5003762)
+    assert info and "英灵极点" in info["name"]
+    assert info["gtype"] == "stone"

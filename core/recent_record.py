@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import time
 from collections import Counter
+from pathlib import Path
 
 from . import db as _db
 from . import hist_store
@@ -26,6 +27,31 @@ KIND_LIMITED = "限定"
 KIND_BAG = "福袋"
 KIND_NORMAL = "常驻"
 KIND_UNKNOWN = "未分类"
+
+
+GACHA_NAME_OVERRIDES = (Path(__file__).resolve().parent.parent
+                         / "overrides" / "gacha_names_manual.json")
+
+
+def _gacha_overrides() -> dict[int, dict]:
+    """卡池表未收录的 gachaId 人工补名（overrides/gacha_names_manual.json）。"""
+    out: dict[int, dict] = {}
+    try:
+        data = json.loads(GACHA_NAME_OVERRIDES.read_text(encoding="utf-8"))
+        for gid, info in (data or {}).items():
+            if not isinstance(info, dict):
+                continue
+            out[int(gid)] = {
+                "name": str(info.get("name") or "").strip(),
+                "gtype": str(info.get("gtype") or "stone"),
+                "started_at": int(info.get("started_at") or 0),
+                "ended_at": int(info.get("ended_at") or 0),
+                "featured": {int(x) for x in (info.get("featured") or [])
+                             if str(x).isdigit()},
+            }
+    except (OSError, ValueError, TypeError):
+        pass
+    return out
 
 
 def _gacha_table() -> dict[int, dict]:
@@ -48,7 +74,8 @@ def _gacha_table() -> dict[int, dict]:
         finally:
             con.close()
     except Exception:
-        return {}
+        return _gacha_overrides()
+    out.update(_gacha_overrides())
     return out
 
 
