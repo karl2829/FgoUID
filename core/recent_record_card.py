@@ -44,7 +44,7 @@ def _pool_html(p: dict) -> str:
         '<div class="pb">'
         '<div class="ph">'
         f'<span class="tag {tag_cls}">{esc(p["kind"])}</span>'
-        f'<span class="pn">{esc(p.get("short") or p["name"])}</span>'
+        f'<span class="pn">{esc(p["name"])}</span>'
         f'<span class="pd">{int(p["draws"])} 抽</span>'
         f'<span class="stars">五星 {five_n} · 四星 {four_n}</span>'
         f'<span class="pt">{esc(p.get("time") or "")}</span>'
