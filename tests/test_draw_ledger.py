@@ -3,6 +3,7 @@
 import time
 
 from core import draw_ledger as dl
+from core import recent_record as rr
 from core.draw_ledger_card import html as ledger_html
 
 SVT = {100: {"name": "五星A", "rarity": 5}, 101: {"name": "五星B", "rarity": 5},
@@ -11,7 +12,7 @@ CE = {}
 
 
 def _patch(monkeypatch, gacha):
-    monkeypatch.setattr(dl, "_gacha_table", lambda: gacha)
+    monkeypatch.setattr(rr, "_gacha_table", lambda: gacha)
     monkeypatch.setattr(dl, "_card_tables", lambda: (SVT, CE))
 
 

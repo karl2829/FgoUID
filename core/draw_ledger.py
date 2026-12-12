@@ -13,7 +13,7 @@ import time
 from datetime import datetime
 
 from . import hist_store
-from .recent_record import (_cards, _day_key, _gacha_table, _card_tables,
+from .recent_record import (_cards, _day_key, gacha_table_for, _card_tables,
                             _pool_stats, _verify, KIND_BAG, KIND_LIMITED,
                             KIND_NORMAL, KIND_UNKNOWN)
 
@@ -83,7 +83,7 @@ def _pool_entries(meta: dict) -> list[dict]:
     hist = sync.get("hist") or {}
     nums = sync.get("nums") or {}
     bases = sync.get("hist_base") or {}
-    gacha = _gacha_table()
+    gacha = gacha_table_for(meta)
     svt, ce = _card_tables()
 
     # 先筛掉友情点池：不展示、不统计，也不让它影响付费池的记录起点

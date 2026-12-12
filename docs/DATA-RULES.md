@@ -55,10 +55,17 @@ usv_np[sid] = usv_np.get(sid, 0) + int(r.get("treasureDeviceLv1") or 1)
 
 「今年获得几只五星」必须用它，不能用 `userSvt`（只保留当前副本，5 宝会被算成 1 只）。
 
-### 1.4 `userGacha` 只有 `gachaId` + `num`
+### 1.4 `userGacha`：gachaId + num + 记录时间
 
-**没有开池时间，也没有卡池类型。** 未映射的 `gachaId` 无法判断年份/是不是福袋——
-这是「福袋次数只能给下限」的根因，不是我们没做。
+字段：`gachaId` / `num` / `tenNum` / `freeDrawAt` / `updatedAt` / `createdAt` / `status`。
+
+- **没有显式的 `openedAt/closedAt`**，也没有卡池类型/名称。
+- `createdAt` / `updatedAt` 是「这个池的记录建立/更新时间」，实测 `createdAt` ≈ **卡池开放日**
+  （例：500139 剧情池 `createdAt=2026-08-12`，与卡池表开池日一致；5003558 河上池 `2026-09-24`）。
+  它不是玩家最后一次抽卡时间（后续抽卡不会更新它）。
+- 因此未收录/卡池表时间缺失的 gachaId，可以用 `userGacha.createdAt` **兜底开池时间**；
+  同步候选池也用它补窗口判断，不再只依赖 `gacha_names`。
+- 未映射的 `gachaId` 仍无法判断类型（福袋/友情），福袋次数只能给下限。
 
 ### 1.5 逐抽记录只有 60 天
 
