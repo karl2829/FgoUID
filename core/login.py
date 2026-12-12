@@ -349,7 +349,8 @@ def pools_in_window(gacha_ids: list[int], since: int) -> set[int]:
                 gid = int(gid)
                 known.add(gid)
                 ended, started = int(ended or 0), int(started or 0)
-                if ended >= since or (ended == 0 and started >= since):
+                if (ended >= since or (ended == 0 and started >= since)
+                        or (ended == 0 and started == 0)):   # 常驻/占位日期：保守拉一次
                     out.add(gid)
     except Exception:
         return set(gacha_ids)
