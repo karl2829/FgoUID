@@ -54,7 +54,7 @@ def _kpi(model: dict) -> str:
     m_face = str(m.get("face") or "")
     m_img = (f'<img src="../assets/{_html.escape(m_face)}">' if m_face
              else '<div class="noimg"></div>')
-    master = (f'<div class="b master"><div class="mpic"><span class="mtag">御主信息</span>{m_img}</div>'
+    master = (f'<div class="b master"><div class="mpic">{m_img}</div>'
               f'<div class="mtx"><div class="mname">{nickname.to_html(str(m.get("name") or "未知御主"))}</div>'
               f'<div class="muid">UID {_html.escape(str(m.get("uid") or ""))}</div></div></div>')
     items = [
