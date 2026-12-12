@@ -3176,7 +3176,8 @@ async def _send_draw_ledger(bot: Bot, ev: Event):
             "还没有你的账号数据。\n"
             "使用 fgo登录 扫码授权后即可查看抽卡明细。")
     meta = userprofile.load_meta(uid) or {}
-    data = build(meta, DEFAULT_LIMIT, uid)
+    model = userprofile.load(uid) or {}
+    data = build(meta, DEFAULT_LIMIT, uid, model)
     if not data.get("total"):
         return await bot.send(ledger_text(data))
     if not image_on(ev):
