@@ -113,6 +113,7 @@ def _pool_entries(meta: dict) -> list[dict]:
         stats["reason"] = reason
         stats["period"] = _period(ginfo)
         stats["has_hist"] = True
+        stats["date_ts"] = last_ts
         entries.append(stats)
 
     # userGacha 里有抽数、但没留下逐抽记录的池：也展示，标「无逐抽记录」
@@ -129,13 +130,13 @@ def _pool_entries(meta: dict) -> list[dict]:
         if str(ginfo.get("gtype") or "") == "friendPoint":
             continue
         kind = _kind(ginfo) if ginfo else KIND_UNKNOWN
-        started = int(ginfo.get("started_at") or 0)
-        if not started:
-            started = _approx_ts(int(gid), gacha)
+        real_started = int(ginfo.get("started_at") or 0)
+        started = real_started or _approx_ts(int(gid), gacha)
         entries.append({
             "gid": pid, "name": ginfo.get("name") or f"未收录卡池 #{pid}",
             "kind": kind, "draws": 0, "num": num, "started_at": started,
-            "period": _period(ginfo), "last_ts": started, "first_ts": 0,
+            "period": _period(ginfo), "last_ts": started, "date_ts": real_started,
+            "first_ts": 0,
             "verified": False, "counted": False, "reason": "无逐抽记录",
             "incomplete": True, "has_hist": False,
         })
@@ -185,7 +186,7 @@ def build(meta: dict, limit: int = DEFAULT_LIMIT, uid: int | str | None = None) 
             "draws": num,
             "recorded": cards,
             "has_hist": bool(e.get("has_hist", True)),
-            "date": _fmt_md(e.get("last_ts")),
+            "date": _fmt_md(e.get("date_ts")),
             "counted": bool(e.get("counted")),
             "reason": e.get("reason") or "",
         })
@@ -203,6 +204,8 @@ def build(meta: dict, limit: int = DEFAULT_LIMIT, uid: int | str | None = None) 
 
 def _fmt_md(ts) -> str:
     try:
+        if not int(ts or 0):
+            return "未知"
         return datetime.fromtimestamp(int(ts)).strftime("%m-%d")
     except (TypeError, ValueError, OSError):
         return "未知"
