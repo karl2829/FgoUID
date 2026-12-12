@@ -1,0 +1,88 @@
+# -*- coding: utf-8 -*-
+"""抽卡明细卡：逐池列出抽数与是否计入统计。"""
+from __future__ import annotations
+
+import hashlib
+import html as _html
+from pathlib import Path
+
+from . import card_time, render, store
+
+TEMPLATE_FILE = Path(__file__).resolve().parent.parent / "templates" / "draw_ledger_card.html"
+
+
+def _rows(data: dict) -> str:
+    esc = _html.escape
+    out = []
+    for p in data.get("pools") or []:
+        kind = str(p.get("kind") or "")
+        tag_cls = {"福袋": "f", "常驻": "c", "友情": "g", "未分类": "g"}.get(kind, "")
+        tag = f'<span class="tag {tag_cls}">{esc(kind)}</span>' if kind else ""
+        draws = int(p.get("draws") or 0)
+        recorded = int(p.get("recorded") or 0)
+        if draws:
+            num_html = f'{draws}<small>抽</small>'
+        else:
+            num_html = '—<small>抽</small>'
+        rec_html = ""
+        if recorded != draws:
+            rec_html = f'<span class="rec">记录 {recorded}</span>'
+        if p.get("counted"):
+            status = '<span class="badge ok">已统计</span>'
+            reason = ""
+        else:
+            status = '<span class="badge no">未统计</span>'
+            reason = f'<span class="reason">{esc(p.get("reason") or "记录不完整")}</span>'
+        out.append(
+            f'<div class="row {"ok" if p.get("counted") else "no"}">'
+            f'<div class="date">{esc(str(p.get("date") or "未知"))}</div>'
+            f'<div class="body"><div class="nm">{tag}{esc(str(p.get("name") or ""))}</div>'
+            f'<div class="sub">ID {esc(str(p.get("gid") or ""))} · '
+            f'{esc(str(p.get("period") or "开池时间未知"))}</div></div>'
+            f'<div class="num">{num_html}{rec_html}</div>'
+            f'<div class="st">{status}{reason}</div></div>')
+    return "".join(out) or '<div class="empty">暂无逐抽记录（游戏端只保留最近约 60 天）。</div>'
+
+
+def html(data: dict, saved_at: int = 0) -> str:
+    today, data_at, _stale = card_time.labels(saved_at)
+    tpl = TEMPLATE_FILE.read_text(encoding="utf-8")
+    repl = {
+        "TODAY": _html.escape(today),
+        "DATA_AT": _html.escape(data_at),
+        "TOTAL": str(int(data.get("total") or 0)),
+        "SHOWN": str(int(data.get("shown") or 0)),
+        "OK": str(int(data.get("counted") or 0)),
+        "NO": str(int(data.get("uncounted") or 0)),
+        "LIMIT": str(int(data.get("limit") or 0)),
+        "ROWS": _rows(data),
+    }
+    for key, val in repl.items():
+        tpl = tpl.replace("{{%s}}" % key, val)
+    left = [m for m in tpl.split("{{") if "}}" in m and m.split("}}")[0].isupper()]
+    if left:
+        raise ValueError(f"抽卡明细模板还有未填充占位符：{left[:3]}")
+    return tpl
+
+
+async def get_png(data: dict, saved_at: int = 0,
+                  quality: str = "std") -> bytes | None:
+    if not render.available():
+        return None
+    h = html(data, saved_at)
+    key = hashlib.sha1((h + quality).encode("utf-8")).hexdigest()[:12]
+    folder = store.file("cards")
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"ledger_{key}.img"
+    if path.is_file():
+        return path.read_bytes()
+    png = await render.render_png(h, TEMPLATE_FILE.parent, quality=quality,
+                                  width=1080, bleed=28, margin=8)
+    try:
+        path.write_bytes(png)
+        for stale in folder.glob("ledger_*.img"):
+            if stale.name != path.name:
+                stale.unlink(missing_ok=True)
+    except Exception:
+        pass
+    return png
