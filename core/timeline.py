@@ -158,6 +158,37 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
         five_total += tot
         five_unique += uniq
 
+    # 有逐抽记录的月份，以逐抽明细为准（能正确统计「重复抽到已持有」的五星）；
+    # 图鉴 grid_year 只能给出首次/旧副本时间，不能反映本月又抽到的重复。
+    hist = ((meta or {}).get("sync") or {}).get("hist") or {}
+    if hist:
+        try:
+            from .recent_record import _card_tables, _cards, _resolve
+
+            svt, ce = _card_tables()
+            hist_months: dict[str, dict] = {}
+            for hrows in hist.values():
+                for c in _cards(hrows):
+                    mo = _month_of(int(c.get("ts") or 0))
+                    if not mo:
+                        continue
+                    slot = hist_months.setdefault(mo, {"five": 0, "ids": set()})
+                    info = _resolve(c, svt, ce)
+                    if (info and info.get("kind") == "servant"
+                            and int(info.get("rarity") or 0) == 5):
+                        slot["five"] += 1
+                        slot["ids"].add(int(info.get("id") or 0))
+            if hist_months:
+                for r in rows:
+                    slot = hist_months.get(r["month"])
+                    if slot is not None:
+                        r["five"] = slot["five"]
+                        r["unique"] = len(slot["ids"])
+                five_total = sum(r["five"] for r in rows)
+                five_unique = sum(r["unique"] for r in rows)
+        except Exception:
+            pass
+
     if not five_total and not any(r["draws"] for r in rows):
         return {}
 
