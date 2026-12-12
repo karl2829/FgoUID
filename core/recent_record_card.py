@@ -31,11 +31,13 @@ def _pool_html(p: dict) -> str:
     five_n = len(p.get("five") or [])
     four_n = sum(int(x.get("count") or 0) for x in p.get("four") or [])
     faces = []
-    for f in (p.get("face_items") or [])[:12]:
-        cost = ""
-        if (p["kind"] == "限定" and f.get("type") == "servant"
-                and int(f.get("rarity") or 0) == 5):
-            cost = f'<span class="cst">{int(f.get("cost") or 0)}</span>'
+    drops = p.get("drops")
+    if drops is None:
+        drops = [f for f in (p.get("face_items") or [])
+                 if f.get("type") == "servant" and int(f.get("rarity") or 0) == 5]
+    for f in drops:
+        label = f'{int(f.get("gap") or 0)}抽'
+        cost = f'<span class="cst">{label}</span>'
         faces.append(f'<div class="fc" title="{esc(f["name"])}">'
                      f'<img src="../assets/{esc(f["face"])}">{cost}</div>')
     return (
