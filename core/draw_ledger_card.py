@@ -2,11 +2,12 @@
 """抽卡明细卡：逐池列出抽数与是否计入统计。"""
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import html as _html
 from pathlib import Path
 
-from . import card_time, render, store
+from . import card_time, nickname, render, store
 
 TEMPLATE_FILE = Path(__file__).resolve().parent.parent / "templates" / "draw_ledger_card.html"
 
@@ -55,6 +56,10 @@ def _rows(data: dict) -> str:
 def html(data: dict, saved_at: int = 0) -> str:
     today, data_at, _stale = card_time.labels(saved_at)
     tpl = TEMPLATE_FILE.read_text(encoding="utf-8")
+    master = data.get("master") or {}
+    m_face = str(master.get("face") or "")
+    m_img = (f'<img src="../assets/{_html.escape(m_face)}">' if m_face
+             else '<div class="noimg"></div>')
     repl = {
         "TODAY": _html.escape(today),
         "DATA_AT": _html.escape(data_at),
@@ -64,6 +69,16 @@ def html(data: dict, saved_at: int = 0) -> str:
         "NO": str(int(data.get("uncounted") or 0)),
         "LIMIT": str(int(data.get("limit") or 0)),
         "ROWS": _rows(data),
+        "MASTER_IMG": m_img,
+        "MASTER_NAME": nickname.to_html(str(master.get("name") or "未知御主")),
+        "MASTER_LV": str(int(master.get("lv") or 0)),
+        "MASTER_UID": _html.escape(str(master.get("uid") or "")),
+        "MASTER_START": _html.escape(str(master.get("start") or "未知")),
+        "MASTER_LOGIN": f"{int(master.get('login_days') or 0):,}",
+        "MASTER_SEQ": f"{int(master.get('seq_days') or 0):,}",
+        "MASTER_PUSH": _html.escape(str(master.get("push_name") or "未设置")),
+        "VER_DRAWS": f"{int(data.get('verified_draws') or 0):,}",
+        "GAP_DRAWS": f"{int(data.get('gap_draws') or 0):,}",
     }
     for key, val in repl.items():
         tpl = tpl.replace("{{%s}}" % key, val)
@@ -84,8 +99,17 @@ async def get_png(data: dict, saved_at: int = 0,
     path = folder / f"ledger_{key}.img"
     if path.is_file():
         return path.read_bytes()
+    from ..card import fetch as card_fetch
+
+    mapping = {}
+    m_face = str((data.get("master") or {}).get("face") or "")
+    m_url = str((data.get("master") or {}).get("face_url") or "")
+    if m_face and m_url:
+        mapping[m_face] = m_url
+    images = await asyncio.to_thread(card_fetch.remote_images, mapping, 2)
     png = await render.render_png(h, TEMPLATE_FILE.parent, quality=quality,
-                                  width=1080, bleed=28, margin=8)
+                                  width=1080, bleed=28, margin=8,
+                                  extra_images=images)
     try:
         path.write_bytes(png)
         for stale in folder.glob("ledger_*.img"):

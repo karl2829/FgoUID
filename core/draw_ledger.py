@@ -174,7 +174,8 @@ def _pool_entries(meta: dict) -> list[dict]:
     return entries
 
 
-def build(meta: dict, limit: int = DEFAULT_LIMIT, uid: int | str | None = None) -> dict:
+def build(meta: dict, limit: int = DEFAULT_LIMIT, uid: int | str | None = None,
+          model: dict | None = None) -> dict:
     limit = max(1, min(int(limit or DEFAULT_LIMIT), MAX_LIMIT))
     entries = _pool_entries(meta)
     entries.sort(key=lambda e: (int(e.get("last_ts") or 0), int(e.get("gid") or 0)),
@@ -197,6 +198,18 @@ def build(meta: dict, limit: int = DEFAULT_LIMIT, uid: int | str | None = None) 
             "reason": e.get("reason") or "",
         })
     ok_n = sum(1 for p in pools if p["counted"])
+    master: dict = {}
+    ver_draws = gap_draws = 0
+    try:
+        from .recent_record import build as _recent_build
+
+        rec = _recent_build(meta, model or {}, uid)
+        master = rec.get("master") or {}
+        sm = rec.get("summary") or {}
+        ver_draws = int(sm.get("draws") or 0)
+        gap_draws = int(sm.get("gap_draws") or 0)
+    except Exception:
+        pass
     return {
         "uid": str(uid or ""),
         "pools": pools,
@@ -205,6 +218,9 @@ def build(meta: dict, limit: int = DEFAULT_LIMIT, uid: int | str | None = None) 
         "limit": limit,
         "counted": ok_n,
         "uncounted": len(pools) - ok_n,
+        "master": master,
+        "verified_draws": ver_draws,
+        "gap_draws": gap_draws,
     }
 
 

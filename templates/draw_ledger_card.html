@@ -36,6 +36,30 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   flex:0 0 auto;padding-top:2px}
 .stamp .when{font-size:12.5px;color:var(--gold);letter-spacing:.08em}
 .stamp .at{font-size:11px;color:var(--text-3)}
+.who{display:flex;align-items:center;gap:18px;margin:14px var(--pad-x) 0;padding:14px 18px;
+  border-radius:16px;background:linear-gradient(180deg,#1E2F4D,#182742);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.09), 0 2px 14px rgba(0,0,0,.35)}
+.who .left{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:14px}
+.who .pic{width:84px;height:84px;border-radius:14px;overflow:hidden;flex:0 0 84px;
+  background:var(--slot);box-shadow:0 0 0 2px rgba(11,18,32,.72), 0 0 0 3px rgba(201,162,39,.55)}
+.who .pic img{display:block;width:84px;height:84px}
+.who .pic .noimg{display:block;width:100%;height:100%;background:#16233A}
+.who .line1{display:flex;align-items:baseline;gap:12px}
+.who .big-name{font-size:27px;color:var(--gold-hi);line-height:1.15;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.who .lv{font-size:15px;color:#C6D2E2}
+.who .line2{font-size:12.5px;color:#C9D5E5;margin-top:6px;letter-spacing:.02em}
+.who .mid{flex:0 0 280px;padding:0 20px;border-left:1px solid rgba(255,255,255,.10);
+  border-right:1px solid rgba(255,255,255,.10);align-self:stretch;
+  display:flex;flex-direction:column;justify-content:center;gap:7px}
+.who .mid .lb{font-size:11px;color:#93A2B6;letter-spacing:.16em}
+.who .mid .nm{font-size:19px;color:var(--gold-hi);line-height:1.3}
+.who .right{flex:0 0 220px;display:flex;flex-direction:column;gap:8px;justify-content:center;
+  padding-left:4px}
+.who .rhead{font-size:11px;color:#93A2B6;letter-spacing:.16em}
+.who .kv i{font-style:normal;font-size:11px;color:#93A2B6;letter-spacing:.10em;display:block}
+.who .kv b{font-weight:400;font-size:23px;color:#FFF3D0;display:block;margin-top:2px}
+.who .kv b s{font-size:10px;color:var(--text-3);text-decoration:none;margin-left:2px}
 .meta{display:flex;align-items:baseline;gap:22px;margin:14px var(--pad-x) 0;
   padding:12px 18px;border-radius:12px;background:rgba(255,255,255,.03);
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
@@ -88,6 +112,23 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   <div><div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>抽 卡 明 细</b></div>
     <div class="title">抽卡明细</div></div>
   <div class="stamp"><div class="when">{{TODAY}}</div><div class="at">数据截至 {{DATA_AT}}</div></div>
+</div>
+
+<div class="who">
+  <div class="left">
+    <div class="pic">{{MASTER_IMG}}</div>
+    <div class="tx">
+      <div class="line1"><span class="big-name">{{MASTER_NAME}}</span><span class="lv">Lv.{{MASTER_LV}}</span></div>
+      <div class="line2">UID {{MASTER_UID}} · 启程 {{MASTER_START}}</div>
+      <div class="line2">累计登录 {{MASTER_LOGIN}} 天 · 连续 {{MASTER_SEQ}} 天</div>
+    </div>
+  </div>
+  <div class="mid"><div class="lb">中意从者</div><div class="nm">{{MASTER_PUSH}}</div></div>
+  <div class="right">
+    <div class="rhead">抽卡记录</div>
+    <div class="kv"><i>核实抽数</i><b>{{VER_DRAWS}}<s>抽</s></b></div>
+    <div class="kv"><i>断档抽数</i><b>{{GAP_DRAWS}}<s>抽</s></b></div>
+  </div>
 </div>
 
 <div class="meta">
