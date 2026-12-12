@@ -84,19 +84,26 @@ def _sum_grid(data: dict) -> str:
                 f'<div class="ypname">{esc(e.get("name") or "")}</div>'
                 f'<div class="ypbox">{"".join(cells)}</div></div>')
 
-    rows: list[str] = []
-    cur: list[str] = []
-    cur_w = 0
+    placed: list[tuple[dict, int, int, int]] = []
+    x = row = 0
     for e in pools:
         n = max(len(e.get("cards") or []), 1)
         w = 12 + n * cell + (n - 1) * 4
-        if cur and cur_w + gap + w > avail:
-            rows.append(f'<div class="yrow">{"".join(cur)}</div>')
-            cur, cur_w = [], 0
-        cur.append(_pool_html(e, w))
-        cur_w += w + (gap if cur_w else 0)
-    if cur:
-        rows.append(f'<div class="yrow">{"".join(cur)}</div>')
+        if x and x + w > avail:
+            row += 1
+            x = 0
+        placed.append((e, x, row, w))
+        x += w + gap
+    if len(placed) == 1:
+        e, _x, row, w = placed[0]
+        placed = [(e, (avail - w) // 2, row, w)]
+    row_h = cell + 80
+    rows = [
+        f'<div class="yp" style="position:absolute;left:{px}px;top:{pr * row_h}px;'
+        f'width:{w}px">{_pool_html(e, w).split(">", 1)[1].rsplit("</div>", 1)[0]}</div>'
+        for e, px, pr, w in placed
+    ]
+    height = (max((pr for _e, _x, pr, _w in placed), default=0) + 1) * row_h
 
     st = data.get("sum_stat") or {}
     def _tag(k: str, label: str) -> str:
@@ -110,7 +117,8 @@ def _sum_grid(data: dict) -> str:
         f'<span class="sep"></span>{_tag("normal", "常驻")} {int(st.get("normal") or 0)}'
         f'<span class="sep"></span><span class="rate">UP 命中率 '
         f'{float(st.get("up_rate") or 0):.1f}%</span></div>')
-    return f'<div class="yps {size_cls}">{"".join(rows)}</div>{total_html}'
+    return (f'<div class="yps {size_cls}" style="position:relative;height:{height}px">'
+            f'{"".join(rows)}</div>{total_html}')
 
 
 def _five_grid(data: dict) -> str:
