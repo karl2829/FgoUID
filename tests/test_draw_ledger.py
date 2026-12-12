@@ -37,16 +37,17 @@ def test_ledger_lists_all_drawn_pools_with_status(monkeypatch):
     nums = {"1": 1, "2": 1, "3": 5, "4": 20}
     _patch(monkeypatch, gacha)
     data = dl.build(_meta(hist, nums), 50, "u1")
-    assert data["total"] == 5 and data["shown"] == 5
+    # 友情池整条不展示
+    assert data["total"] == 4 and data["shown"] == 4
     by_gid = {p["gid"]: p for p in data["pools"]}
+    assert "4" not in by_gid
     assert by_gid["1"]["counted"] is True
     assert "~" in by_gid["1"]["period"]
     assert by_gid["2"]["counted"] is False
     assert by_gid["2"]["reason"] == "早于有效统计起点"
     assert by_gid["3"]["reason"] == "记录有缺口"
-    assert by_gid["4"]["reason"] == "友情池不参与统计"
     assert by_gid["5"]["reason"] == "开池时间未知"
-    assert data["counted"] == 1 and data["uncounted"] == 4
+    assert data["counted"] == 1 and data["uncounted"] == 3
 
 
 def test_ledger_sorted_by_last_draw_and_limit(monkeypatch):
@@ -60,18 +61,13 @@ def test_ledger_sorted_by_last_draw_and_limit(monkeypatch):
     assert [p["gid"] for p in data["pools"]] == ["1", "2", "3"]
 
 
-def test_unknown_friend_pool_inferred_from_exp_cards(monkeypatch):
-    """未收录 gachaId 但有经验卡掉落 → 识别为友情点召唤。"""
+def test_friend_pool_not_shown_at_all(monkeypatch):
+    """友情池（含未收录 ID 的经验卡池）整条不展示。"""
     now = int(time.time())
     _patch(monkeypatch, {})
     rows = [[1, 100, now - 100], [1, 200, now - 90], [11, 8400010, now - 80]]
     data = dl.build(_meta({"18": rows}, {"18": 520}), 50, "u1")
-    p = data["pools"][0]
-    assert p["kind"] == "友情"
-    assert "友情点召唤" in p["name"]
-    assert p["draws"] == 520 and p["recorded"] == 2
-    assert p["counted"] is False
-    assert p["reason"] == "友情池不参与统计"
+    assert data["total"] == 0 and data["pools"] == []
 
 
 def test_ledger_no_hist_text_and_html():

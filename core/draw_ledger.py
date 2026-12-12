@@ -55,50 +55,43 @@ def _pool_entries(meta: dict) -> list[dict]:
     gacha = _gacha_table()
     svt, ce = _card_tables()
 
+    # 先筛掉友情点池：不展示、不统计，也不让它影响付费池的记录起点
+    picked: list[tuple] = []
     starts = []
-    for rows in hist.values():
-        cards = _cards(rows)
-        if cards:
-            starts.append(cards[0]["ts"])
-    coverage_start = min(starts) if starts else 0
-
-    entries: list[dict] = []
     for pid, rows in hist.items():
         ginfo = gacha.get(int(pid)) or {}
-        # 卡池表没收录的旧 gachaId：出现「经验卡」掉落（giftType=11）基本可判定为友情点召唤
+        # 卡池表没收录的旧 gachaId：出现经验卡掉落（giftType=11）基本可判定为友情点召唤
         if not ginfo and any(int(r[0] if isinstance(r, (list, tuple)) else r.get("giftType") or 0) == 11
                              for r in rows):
             ginfo = {"name": f"友情点召唤（未收录 ID {pid}）", "gtype": "friendPoint"}
-        num = int(nums.get(pid) or 0)
-        kind = _kind(ginfo)
+        if str(ginfo.get("gtype") or "") == "friendPoint":
+            continue
         cards = _cards(rows)
         if not cards:
             continue
-        last_ts = max(int(c["ts"] or 0) for c in cards)
-        first_ts = min(int(c["ts"] or 0) for c in cards)
-        if kind == "友情":
-            stats = {"gid": pid, "name": ginfo.get("name") or f"卡池 {pid}",
-                     "kind": kind, "draws": len(cards), "num": num,
-                     "started_at": int(ginfo.get("started_at") or 0),
-                     "incomplete": False, "five": [], "four": [], "ce5": [], "ce4": [],
-                     "last_ts": last_ts, "first_ts": first_ts}
-            ok, reason = False, "友情池不参与统计"
-        else:
-            stats = _pool_stats(pid, rows, num, bases.get(pid), ginfo, svt, ce,
-                                coverage_start)
-            stats["gid"] = pid
-            stats["num"] = num
-            stats["last_ts"] = last_ts
-            stats["first_ts"] = first_ts
-            ok, reason = _verify(stats, int(stats.get("draws") or 0), num, coverage_start)
+        starts.append(cards[0]["ts"])
+        picked.append((pid, rows, ginfo, int(nums.get(pid) or 0), len(cards),
+                       max(int(c["ts"] or 0) for c in cards),
+                       min(int(c["ts"] or 0) for c in cards)))
+    coverage_start = min(starts) if starts else 0
+
+    entries: list[dict] = []
+    for pid, rows, ginfo, num, ncards, last_ts, first_ts in picked:
+        stats = _pool_stats(pid, rows, num, bases.get(pid), ginfo, svt, ce,
+                            coverage_start)
+        stats["gid"] = pid
+        stats["num"] = num
+        stats["last_ts"] = last_ts
+        stats["first_ts"] = first_ts
+        ok, reason = _verify(stats, int(stats.get("draws") or 0), num, coverage_start)
         stats["verified"] = ok
         stats["reason"] = reason
         stats["period"] = _period(ginfo)
         entries.append(stats)
 
-    # 有效统计起点 = 最早一个已核实（且非友情）的池的开池日
+    # 有效统计起点 = 最早一个已核实池的开池日
     ok_starts = [int(e["started_at"] or 0) for e in entries
-                 if e["verified"] and e["kind"] != "友情" and e.get("started_at")]
+                 if e["verified"] and e.get("started_at")]
     eff_start = min(ok_starts) if ok_starts else 0
 
     for e in entries:
@@ -108,9 +101,7 @@ def _pool_entries(meta: dict) -> list[dict]:
             continue
         e["counted"] = False
         started = int(e.get("started_at") or 0)
-        if e["kind"] == "友情":
-            e["reason"] = "友情池不参与统计"
-        elif not eff_start:
+        if not eff_start:
             e["reason"] = "暂无有效统计起点"
         elif not started:
             e["reason"] = "开池时间未知"
