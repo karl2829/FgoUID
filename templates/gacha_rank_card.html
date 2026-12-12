@@ -22,9 +22,11 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .htx .tt{font-size:50px;color:#FBF3DF;letter-spacing:.04em;line-height:1.08;
   text-shadow:0 2px 12px rgba(0,0,0,.45)}
 .htx .tt b{color:#FFE9AE;font-weight:400}
+.htx .tt b.fei{color:#F09A9A}
 .htx .ts{margin-top:12px;font-size:13.5px;color:rgba(233,222,199,.74);letter-spacing:.10em}
 
-.note{margin:22px var(--pad-x) 0;padding:14px 20px 12px;border-radius:12px;
+.hero-line{height:1px;background:linear-gradient(90deg,rgba(227,195,107,0),rgba(227,195,107,.55) 30%,rgba(227,195,107,.55) 70%,rgba(227,195,107,0))}
+.note{margin:18px var(--pad-x) 0;padding:14px 20px 12px;border-radius:12px;
   background:linear-gradient(180deg,rgba(28,44,72,.72),rgba(14,24,40,.72));
   box-shadow:inset 0 0 0 1px rgba(201,162,39,.22)}
 .note .cap{font-size:10.5px;color:var(--gold);letter-spacing:.20em;margin-bottom:6px}
@@ -82,11 +84,12 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
     <div class="hero-in">
       {{GROUP_AV}}
       <div class="htx">
-        <div class="tt">#抽卡群排行 · <b>{{MODE}}</b></div>
+        <div class="tt">#抽卡群排行 · <b class="{{MODE_CLS}}">{{MODE}}</b></div>
         <div class="ts">{{DATE}}　·　本群登记 {{MEMBERS}} 位</div>
       </div>
     </div>
   </div>
+  <div class="hero-line"></div>
   <div class="note">
     <div class="cap">排 行 说 明</div>
     <div class="ln">{{NOTE1}}</div>

@@ -83,6 +83,10 @@ def _save_groups(data: dict) -> None:
     tmp = p.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     tmp.replace(p)
+    try:
+        p.chmod(0o600)
+    except OSError:
+        pass
 
 
 def touch_group(qq: str, gid: str, ts: int | None = None) -> bool:

@@ -106,6 +106,7 @@ def html(data: dict, avail: set[str] | None = None) -> str:
     repl = {
         "GROUP_AV": _group_html(avail),
         "MODE": esc(str(data.get("mode") or "欧")),
+        "MODE_CLS": "fei" if str(data.get("mode") or "欧") == "非" else "ou",
         "DATE": date,
         "MEMBERS": str(members),
         "NOTE1": note1,

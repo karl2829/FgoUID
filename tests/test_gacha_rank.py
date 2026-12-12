@@ -81,6 +81,7 @@ def test_html_renders(monkeypatch):
 
     h2 = gacha_rank_card.html(gacha_rank.build("g", "非"), set())
     assert "#抽卡群排行" in h2 and "非" in h2 and 'class="gav noimg"' in h2
+    assert 'class="fei"' in h2
 
 
 def test_text_fallbacks(monkeypatch):
