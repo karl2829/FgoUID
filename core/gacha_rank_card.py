@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 from . import nickname, render, store
-from .gacha_rank import MIN_DRAWS
+from .gacha_rank import MIN_DRAWS, TOP_N
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "templates" / "gacha_rank_card.html"
 GROUP_AVATAR = "https://p.qlogo.cn/gh/{gid}/{gid}/640"
@@ -96,6 +96,13 @@ def html(data: dict, avail: set[str] | None = None) -> str:
     body = "".join(_row_html(r, avail) for r in data.get("rows") or [])
     if not body:
         body = '<div class="empty">本群暂无总抽数达标的玩家</div>'
+    truncated = int(data.get("truncated") or 0)
+    more = ""
+    if truncated:
+        more = (f'<div class="more">仅展示前 {TOP_N} 名 · '
+                f'另有 {truncated} 位达标未展示</div>')
+    if members < 3:
+        more += ('<div class="more hint">群友在本群发送任意 fgo 指令即可加入排行</div>')
     repl = {
         "GROUP_AV": _group_html(avail),
         "MODE": esc(str(data.get("mode") or "欧")),
@@ -105,6 +112,7 @@ def html(data: dict, avail: set[str] | None = None) -> str:
         "NOTE2": "按累计出货率排名，欧非分界线 1.00%（官方五星基准）",
         "NOTE3": "出货率口径同 fgo抽卡记录",
         "BODY": body,
+        "MORE": more,
     }
     for k, v in repl.items():
         tpl = tpl.replace("{{%s}}" % k, v)

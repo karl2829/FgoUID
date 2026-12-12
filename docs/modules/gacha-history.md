@@ -2,7 +2,7 @@
 module: gacha-history
 title: 抽卡记录
 status: stable
-updated: 2026-12-12
+updated: 2026-12-13
 code: [core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/rating.py, core/poolname.py, core/account_card.py]
 tests: [tests/test_hist_store.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_pool_window.py]
 depends: [login-import, gacha-event]
@@ -374,9 +374,11 @@ depends: [login-import, gacha-event]
   3. **榜单**：每行「名次 / QQ 头像 / 御主名 + UID + 评级 / 出货率 /
      平均抽五星 / 五星总数 / 总抽数」；前 3 名奖牌色，4 名起深色数字块；
      自己那行金边 + 「你」。
-  4. **页脚**：数据来源「游戏登录快照（各账号最近一次同步）」+ 版权行。
+  4. **补充行**：超出前 10 →「仅展示前 10 名 · 另有 K 位达标未展示」；
+     本群登记 < 3 位 →「群友在本群发送任意 fgo 指令即可加入排行」。
+  5. **页脚**：数据来源「游戏登录快照（各账号最近一次同步）」+ 版权行。
 - 颜色：出货率与评级用 `rating.py` 的评级色；欧非分界线固定 1.00%。
-- 高度：横幅 300 + 说明约 140 + 行高 112 × 展示行数 + 页脚；
+- 高度：横幅 278 + 说明约 130 + 行高 114 × 展示行数 + 补充行/页脚；
   最多 11 行（前 10 + 自己）。
 - 文件：`core/gacha_rank.py`（数据）+ `core/gacha_rank_card.py`（渲染）+
   `templates/gacha_rank_card.html`（样式，零逻辑）。
@@ -444,4 +446,4 @@ depends: [login-import, gacha-event]
 | 2026-12-12 | 补录表改字段级合并，修复莉莉丝池 UP 名单被清空、标成「未定」的问题 | 本次 |
 | 2026-12-12 | `hist_seen=0` 不再当基线；清理旧版 0 天假缺口（18k 抽/510 池误报）| 本次 |
 | 2026-12-12 | `fgo刷新` 成功后改出抽卡记录卡；明细分面补齐 drops 头像的远端映射（五星礼装头像不再空白）| 本次 |
-| 2026-12-12 | 新增 `fgo抽卡排行`（欧/非）：本群登记玩家 + 群头像横幅 + 总抽数 > 3000 门槛 + 累计出货率排序，前 10 名并补自己 | 本次 |
+| 2026-12-13 | 新增 `fgo抽卡排行`（欧/非）：本群登记玩家 + 群头像横幅 + 总抽数 > 3000 门槛 + 累计出货率排序，前 10 名并补自己 | 本次 |

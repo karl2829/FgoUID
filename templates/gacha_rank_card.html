@@ -8,11 +8,11 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   box-shadow:0 0 0 1px rgba(227,195,107,.16),0 28px 74px rgba(0,0,0,.66)}
 .inner{position:relative;border-radius:22.5px;overflow:hidden;
   background:linear-gradient(180deg,#17243D 0%,#131E33 46%,#0C1524 100%)}
-.hero{position:relative;height:300px;overflow:hidden}
-.hero-img{position:absolute;left:0;top:-52px;width:1080px;height:400px}
+.hero{position:relative;height:278px;overflow:hidden}
+.hero-img{position:absolute;left:0;top:-58px;width:1080px;height:400px}
 .hero-mask{position:absolute;left:0;right:0;top:0;bottom:0;
   background:linear-gradient(180deg,rgba(8,13,21,.16) 0%,rgba(10,17,30,.30) 46%,rgba(19,30,51,.92) 88%,#131E33 100%)}
-.hero-in{position:absolute;left:var(--pad-x);top:92px;display:flex;align-items:center;gap:22px}
+.hero-in{position:absolute;left:var(--pad-x);top:86px;display:flex;align-items:center;gap:22px}
 .gav{width:112px;height:112px;border-radius:50%;padding:3px;flex:0 0 112px;overflow:hidden;
   background:linear-gradient(135deg,#F8EDCB,#C9A227 45%,#8A6E1A 70%,#E8C877);
   box-shadow:0 8px 24px rgba(0,0,0,.45)}
@@ -67,6 +67,8 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .st.draws{width:136px;text-align:right;padding-right:4px}
 .gap{height:26px;display:flex;align-items:center;justify-content:center;
   color:#5E6B80;font-size:16px;letter-spacing:.4em}
+.more{margin:4px var(--pad-x) 0;text-align:center;font-size:11px;color:#7C8BA1;letter-spacing:.04em}
+.more.hint{color:#C9A227}
 .empty{margin:20px var(--pad-x);padding:34px;border-radius:14px;text-align:center;
   color:#8FA2BC;font-size:15px;background:rgba(255,255,255,.03);
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
@@ -92,5 +94,6 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
     <div class="ln">{{NOTE3}}</div>
   </div>
   <div class="board">{{BODY}}</div>
+  {{MORE}}
   <footer class="foot"><div>数据来源　游戏登录快照（各账号最近一次同步）　｜　版权所有　TYPE-MOON / FGO PROJECT</div></footer>
 </div></div></body></html>
