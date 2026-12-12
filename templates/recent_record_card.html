@@ -142,8 +142,12 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .verdict{background:rgba(0,0,0,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);
   padding:20px 22px}
 .verdict .rate{font-size:54px}
-.kvlist.single{grid-template-columns:1fr;gap:13px;padding-left:26px;
-  border-left:1px solid rgba(255,255,255,.10)}
+.kvlist.single{grid-template-columns:1fr;gap:14px;padding-left:26px;
+  border-left:1px solid rgba(255,255,255,.10);align-content:space-between}
+.kvlist.single .hero .k{font-size:12px;color:var(--text-3);letter-spacing:.18em}
+.kvlist.single .hero .v{font-size:40px;line-height:1.06;color:#FFF3D0;
+  font-variant-numeric:tabular-nums}
+.kvlist.single .hero .v s{font-size:13px;color:var(--text-3);text-decoration:none;margin-left:4px}
 .scopeband{margin:12px var(--pad-x) 0;display:flex;border-radius:14px;overflow:hidden;
   background:linear-gradient(180deg,rgba(30,47,77,.72),rgba(16,26,42,.72));
   box-shadow:inset 0 0 0 1px rgba(201,162,39,.24)}
@@ -210,8 +214,7 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .statwrap{display:flex;gap:26px;margin:18px var(--pad-x) 0;align-items:stretch}
 .verdict{flex:0 0 300px;padding:18px 22px;border-radius:12px;background:rgba(255,255,255,.035);
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
-.verdict .tl{font-size:12px;color:#D8B45C;letter-spacing:.22em;margin-bottom:3px}
-.verdict .t{font-size:16px;color:var(--gold-hi);letter-spacing:.14em}
+.verdict .t{font-size:22px;color:var(--gold-hi);letter-spacing:.10em}
 .verdict .desc{font-size:13px;color:#A9B8CC;line-height:1.75;margin-top:14px;
   padding-top:12px;border-top:1px solid rgba(255,255,255,.08);max-width:248px}
 .verdict .rate{font-size:56px;line-height:1.08;color:var(--num);margin-top:6px}
@@ -388,14 +391,14 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   <div class="line"></div><div class="n">SUMMARY</div></div>
 <div class="statwrap">
   <div class="verdict">
-    <div class="tl">欧非评价</div>
     <div class="t">{{TIER}}</div>
     <div class="rate">{{RATE}}<s>%</s></div>
     <div class="avg">平均 {{AVG}}{{AVG_UNIT}}</div>
     <div class="desc">{{TIER_DESC}}</div>
   </div>
   <div class="kvlist single">
-    <div class="kv"><span class="k">总抽数</span><span class="dots"></span><span class="v">{{TOTAL_DRAWS}}<s>抽</s></span></div>
+    <div class="hero"><div class="k">总抽数</div>
+      <div class="v">{{TOTAL_DRAWS}}<s>抽</s></div></div>
     <div class="kv"><span class="k">五星从者</span><span class="dots"></span><span class="v">{{SUM_FIVE}}<s>骑</s></span></div>
     <div class="kv"><span class="k">四星从者</span><span class="dots"></span><span class="v">{{SUM_FOUR}}<s>骑</s></span></div>
     <div class="kv"><span class="k">福袋次数</span><span class="dots"></span><span class="v">{{BAG_TIMES}}<s>次</s></span></div>
