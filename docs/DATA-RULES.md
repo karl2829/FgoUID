@@ -37,12 +37,19 @@ usv_first[sid] = ts if prev is None else min(prev, ts)
 usv_np[sid] = usv_np.get(sid, 0) + int(r.get("treasureDeviceLv1") or 1)
 ```
 
-### 1.2 `userSvtCollection.createdAt` = 首次获得（可用来兜底）
+### 1.2 `userSvtCollection.createdAt` = 从者实装 / 图鉴登记日，**不是玩家获得时间**
 
-多副本场景下它比 `userSvt` 更早，代码里两边取 `min`。
+实测（特斯拉）：`userSvtCollection.createdAt` = 2017-01-19（上线日），
+`userSvt.createdAt` = 2026-11-07（玩家实际抽到）。两者差近 10 年。
 
-⚠️ 但它**不会因为新抽到而更新**（巴泽特今天抽到，它的 createdAt/updatedAt 都没变），
-所以「某只什么时候又抽到了」不能靠它判断。
+所以：
+
+- **全部记录/年度记录里的「获得时间」和排序一律用 `userSvt.createdAt`**（同 `svtId` 取 `min`）；
+  不能再拿图鉴 `createdAt` 去 `min` 兜底，否则会显示成实装日期。
+- 它**不会因为新抽到而更新**（巴泽特今天抽到，它的 createdAt/updatedAt 都没变），
+  「某只什么时候又抽到了」也不能靠它判断。
+- 它可靠的字段只有 `totalGetNum` / `getNum`（累计次数）。
+- 当前副本全卖掉的从者，真实首次获得时间无法还原；宁可显示「未知」，不要用实装日期冒充。
 
 ### 1.3 `totalGetNum` = 累计获得次数（含重复、含已卖掉）
 

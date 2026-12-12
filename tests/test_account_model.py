@@ -93,3 +93,51 @@ def test_year_card_shows_incomplete_warning():
     m["_gap_days"] = 90
     html = card_html(m)
     assert "抽卡记录不完整" in html and "90 天" in html
+
+
+def test_grid_uses_user_svt_time_not_collection_release_day():
+    """全部记录的日期用玩家实际获得时间，不能用图鉴 createdAt（实装日）。"""
+    from core.account_card import card_model
+
+    sid = 605100                      # 河上彦斋
+    release = _ts(2026, 9, 24)        # 图鉴登记/实装日
+    got = _ts(2026, 10, 20)           # 玩家实际抽到
+    rep = _rep(
+        userSvt=[{"svtId": sid, "createdAt": got, "treasureDeviceLv1": 1}],
+        userSvtCollection=[{"svtId": sid, "createdAt": release,
+                            "totalGetNum": 1, "getNum": 1}],
+    )
+    m = card_model(rep, {}, "year")
+    g = next(x for x in m["grid"] if int(x["svt_id"]) == sid)
+    assert g["ts"] == got
+
+
+def test_build_all_sorts_by_player_first_obtain_desc():
+    """全部记录按玩家首次获得时间倒序，最新获得的排最前。"""
+    from core.account_card import build_all, card_model
+
+    old_sid, new_sid = 100100, 605100       # 阿尔托莉雅 / 河上彦斋
+    old_ts, new_ts = _ts(2017, 1, 19), _ts(2026, 10, 20)
+    rep = _rep(
+        userSvt=[{"svtId": old_sid, "createdAt": old_ts, "treasureDeviceLv1": 1},
+                 {"svtId": new_sid, "createdAt": new_ts, "treasureDeviceLv1": 1}],
+        userSvtCollection=[
+            {"svtId": old_sid, "createdAt": _ts(2016, 10, 15), "totalGetNum": 1},
+            {"svtId": new_sid, "createdAt": _ts(2026, 9, 24), "totalGetNum": 1},
+        ],
+    )
+    m = build_all(card_model(rep, {}, "year"), {}, {})
+    ids = [int(g["svt_id"]) for g in m["grid_year"]]
+    assert ids.index(new_sid) < ids.index(old_sid)
+    assert int(m["grid_year"][0]["ts"]) == new_ts
+
+
+def test_refresh_first_obtain_uses_usv_and_clears_missing():
+    """老档案自愈：userSvt 覆盖旧时间；没记录的置 0，不再拿实装日冒充。"""
+    from core.account_card import refresh_first_obtain
+
+    model = {"grid": [{"svt_id": 605100, "ts": _ts(2026, 9, 24)},
+                      {"svt_id": 100100, "ts": _ts(2016, 10, 15)}]}
+    refresh_first_obtain(model, {"605100": {"createdAt": _ts(2026, 10, 20)}})
+    assert int(model["grid"][0]["ts"]) == _ts(2026, 10, 20)
+    assert int(model["grid"][1]["ts"]) == 0

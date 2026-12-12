@@ -438,19 +438,9 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         except (TypeError, ValueError):
             pass
 
-    # 图鉴表的 createdAt 对「首次获得」也有效（多副本时比 userSvt 更早），
-    # 两边取较早的那个，避免满宝后多出的副本把时间带偏
-    try:
-        for _r in coll:
-            _sid = int(_r.get("svtId"))
-            _ts = int(_r.get("createdAt") or 0)
-            if not _ts:
-                continue
-            _prev = usv_first.get(_sid)
-            if _prev is None or _ts < _prev:
-                usv_first[_sid] = _ts
-    except (TypeError, ValueError, KeyError):
-        pass
+    # 注意：userSvtCollection.createdAt 是「从者实装 / 图鉴登记日」（全服统一），
+    # 不是玩家首次获得时间。首次获得只能用 userSvt 当前副本的 min(createdAt)；
+    # 副本全卖掉时无法还原真实首次时间，这里也不拿图鉴日期去冒充。
 
     coll_by_id = {}
     for r in coll:
@@ -476,7 +466,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             # 但宝具等级是 5，所以要拿 treasureDeviceLv1 兜底
             "count": max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0),
                          int(r.get("treasureDeviceLv1") or 1), 1),
-            "ts": usv_first.get(sid) or int(r.get("createdAt") or 0),
+            "ts": usv_first.get(sid) or 0,
             "np": int(r.get("treasureDeviceLv1") or 1),
             "face": f"face_{sid}.png",
             "face_url": FACE.format(sid),
@@ -721,7 +711,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             sid0 = int(r["svtId"])
         except (TypeError, ValueError):
             continue
-        ts = usv_first.get(sid0) or int(r.get("createdAt") or 0)
+        ts = usv_first.get(sid0) or 0
         if not ts or not (year_start <= ts < year_end):
             continue
         sid = int(r["svtId"])
@@ -2016,24 +2006,24 @@ def refresh_sources(model: dict) -> dict:
     return model
 
 
-def refresh_first_obtain(model: dict, coll: dict | None = None) -> dict:
-    """用图鉴表修正 grid 里的「首次获取时间」：老档案多副本会显示成最后一只的时间。
+def refresh_first_obtain(model: dict, usv: dict | None = None) -> dict:
+    """用 userSvt 修正 grid 里的「首次获取时间」。
 
-    图鉴的 createdAt 是首次获得（多副本时比 userSvt 更早），比它早才替换。
+    老档案曾把图鉴的 createdAt（实装/图鉴登记日）当成首次获得，显示成实装日期；
+    userSvt 的 createdAt 才是玩家实际获得时间，老档案读档时用这里覆盖。
+    没有 userSvt 记录的（已卖掉）置 0，宁可显示未知也不拿实装日期冒充。
     """
-    if not model or not isinstance(coll, dict):
+    if not model or not isinstance(usv, dict):
         return model
     grid = model.get("grid") or []
     for g in grid:
         try:
             sid = int(g.get("svt_id") or 0)
-            row = coll.get(str(sid)) or {}
+            row = usv.get(str(sid)) or {}
             ts = int(row.get("createdAt") or 0)
-            cur = int(g.get("ts") or 0)
         except (TypeError, ValueError):
             continue
-        if ts and (not cur or ts < cur):
-            g["ts"] = ts
+        g["ts"] = ts
     return model
 
 
