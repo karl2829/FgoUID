@@ -3199,9 +3199,14 @@ def userprofile_load(uid, mode: str = "year", year: int | None = None):
                 con.close()
         except Exception:
             gtype = {}
-        from .core.account_card import apply_owned_counts
+        from .core.account_card import apply_owned_counts, refresh_first_obtain
 
-        return apply_owned_counts(build_all(stored, nums, gtype),
+        # 老档案的 grid.ts 曾把图鉴 createdAt（实装日）当获得时间，读档时用 userSvt 覆盖
+        base = dict(stored)
+        usv = meta.get("usv_raw") or {}
+        if usv:
+            refresh_first_obtain(base, usv)
+        return apply_owned_counts(build_all(base, nums, gtype),
                                   meta.get("coll_raw") or {})
 
     raw = Path(".userdata/raw") / str(uid)
@@ -3245,11 +3250,11 @@ def _self_heal_bag(uid, model):
         nums = (meta.get("sync") or {}).get("nums") or {}
         if nums:
             refresh_bag_stats(model, nums)
-        coll = meta.get("coll_raw") or {}
-        if coll:
+        usv = meta.get("usv_raw") or {}
+        if usv:
             from .core.account_card import refresh_first_obtain
 
-            refresh_first_obtain(model, coll)
+            refresh_first_obtain(model, usv)
         from .core.account_card import (refresh_monthly, refresh_new_cno,
                                         refresh_sources, refresh_usv_year,
                                         refresh_year_pool_draws)
