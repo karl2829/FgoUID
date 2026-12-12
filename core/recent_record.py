@@ -405,7 +405,7 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
                              "统计范围内还没有可核实的抽卡。",
                              "#8FB6D9")
     elif stone_five == 0:
-        tier, desc, color = ("蓄势待发",
+        tier, desc, color = ("人理待续",
                              "圣晶石池还没有五星从者，等下一次出金。",
                              "#8FB6D9")
     else:
