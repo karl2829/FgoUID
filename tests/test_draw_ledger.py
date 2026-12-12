@@ -1,0 +1,70 @@
+# -*- coding: utf-8 -*-
+"""抽卡明细：逐池状态与「是否计入统计」的原因。"""
+import time
+
+from core import draw_ledger as dl
+from core.draw_ledger_card import html as ledger_html
+
+SVT = {100: {"name": "五星A", "rarity": 5}, 101: {"name": "五星B", "rarity": 5},
+       200: {"name": "四星C", "rarity": 4}}
+CE = {}
+
+
+def _patch(monkeypatch, gacha):
+    monkeypatch.setattr(dl, "_gacha_table", lambda: gacha)
+    monkeypatch.setattr(dl, "_card_tables", lambda: (SVT, CE))
+
+
+def _meta(hist, nums):
+    return {"sync": {"hist": hist, "nums": nums, "hist_base": {}, "hist_gaps": []}}
+
+
+def test_ledger_lists_all_drawn_pools_with_status(monkeypatch):
+    now = int(time.time())
+    gacha = {
+        1: {"name": "已核实池", "gtype": "stone", "started_at": now - 500,
+            "ended_at": now - 100},
+        2: {"name": "起点前的池", "gtype": "stone", "started_at": now - 200000,
+            "ended_at": now - 190000},
+        3: {"name": "缺口池", "gtype": "stone", "started_at": now - 450,
+            "ended_at": now - 100},
+        4: {"name": "友情点召唤", "gtype": "friendPoint", "started_at": now - 400,
+            "ended_at": now},
+    }
+    hist = {"1": [[1, 100, now - 400]], "2": [[1, 101, now - 300]],
+            "3": [[1, 100, now - 350]], "4": [[1, 200, now - 250]],
+            "5": [[1, 101, now - 200]]}          # 5 没有卡池信息
+    nums = {"1": 1, "2": 1, "3": 5, "4": 20}
+    _patch(monkeypatch, gacha)
+    data = dl.build(_meta(hist, nums), 50, "u1")
+    assert data["total"] == 5 and data["shown"] == 5
+    by_gid = {p["gid"]: p for p in data["pools"]}
+    assert by_gid["1"]["counted"] is True
+    assert by_gid["2"]["counted"] is False
+    assert by_gid["2"]["reason"] == "早于有效统计起点"
+    assert by_gid["3"]["reason"] == "记录有缺口"
+    assert by_gid["4"]["reason"] == "友情池不参与统计"
+    assert by_gid["5"]["reason"] == "开池时间未知"
+    assert data["counted"] == 1 and data["uncounted"] == 4
+
+
+def test_ledger_sorted_by_last_draw_and_limit(monkeypatch):
+    now = int(time.time())
+    gacha = {i: {"name": f"池{i}", "gtype": "stone",
+                 "started_at": now - 1000 - i, "ended_at": now} for i in range(1, 8)}
+    hist = {str(i): [[1, 100, now - i * 10]] for i in range(1, 8)}
+    _patch(monkeypatch, gacha)
+    data = dl.build(_meta(hist, {str(i): 1 for i in range(1, 8)}), 3, "u1")
+    assert data["total"] == 7 and data["shown"] == 3
+    assert [p["gid"] for p in data["pools"]] == ["1", "2", "3"]
+
+
+def test_ledger_no_hist_text_and_html():
+    data = dl.build(_meta({}, {}), 50)
+    assert data["total"] == 0
+    assert "暂无逐抽记录" in dl.text(data)
+    data = {"total": 0, "shown": 0, "counted": 0, "uncounted": 0, "limit": 50,
+            "pools": []}
+    h = ledger_html(data, 0)
+    assert "抽卡明细" in h and "暂无逐抽记录" in h
+    assert "{{" not in h

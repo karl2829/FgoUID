@@ -1,0 +1,108 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<style>
+:root{
+  --bg-top:#17243D; --bg-base:#131E33; --bg-bottom:#0C1524;
+  --gold-hi:#F5E3AE; --gold:#E3C36B; --gold-mid:#C9A227; --num:#FFE9AE;
+  --g48:rgba(201,162,39,.48); --g60:rgba(201,162,39,.60);
+  --text-2:#A9B8CC; --text-3:#8E9CB0;
+  --metal-ring:linear-gradient(128deg,#6E5620 0%,#C9A227 9%,#F8EDCB 19%,#E8C877 31%,
+               #A8862F 47%,#C9A227 63%,#F5E3AE 79%,#8A6E1A 93%,#C9A227 100%);
+  --pad-x:40px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-serif;
+  -webkit-font-smoothing:antialiased;color:#FFFFFF}
+.card{width:1080px;padding:1.5px;border-radius:24px;background:var(--metal-ring);
+  box-shadow:0 0 0 1px rgba(227,195,107,.16), 0 28px 74px rgba(0,0,0,.66)}
+.inner{position:relative;border-radius:22.5px;overflow:hidden;
+  background:linear-gradient(180deg,var(--bg-top) 0%,var(--bg-base) 46%,var(--bg-bottom) 100%);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.08);
+  padding-bottom:16px}
+.top-gloss{position:absolute;left:0;right:0;top:0;height:1.5px;
+  background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55) 20%,rgba(255,255,255,.14) 48%,rgba(255,255,255,0) 74%)}
+.sheen{position:absolute;left:-10%;right:-10%;top:-14%;height:34%;pointer-events:none;
+  background:radial-gradient(112% 70% at 26% -8%,rgba(201,162,39,.15),rgba(201,162,39,0) 62%)}
+.corner{position:absolute;width:34px;height:34px;z-index:6;opacity:.45}
+.corner.tl{left:14px;top:14px;border-left:1.5px solid var(--gold);border-top:1.5px solid var(--gold);border-radius:4px 0 0 0}
+.corner.tr{right:14px;top:14px;border-right:1.5px solid var(--gold);border-top:1.5px solid var(--gold);border-radius:0 4px 0 0}
+.corner.bl{left:14px;bottom:14px;border-left:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);border-radius:0 0 0 4px}
+.corner.br{right:14px;bottom:14px;border-right:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);border-radius:0 0 4px 0}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;
+  padding:28px var(--pad-x) 0;min-height:96px}
+.eyebrow{font-size:12px;letter-spacing:.22em;color:var(--gold);margin-bottom:8px}
+.eyebrow b{color:var(--gold-hi);font-weight:400;letter-spacing:.14em}
+.title{font-size:30px;color:var(--gold-hi);letter-spacing:.06em}
+.stamp{display:flex;flex-direction:column;align-items:flex-end;gap:5px;text-align:right;
+  flex:0 0 auto;padding-top:2px}
+.stamp .when{font-size:12.5px;color:var(--gold);letter-spacing:.08em}
+.stamp .at{font-size:11px;color:var(--text-3)}
+.meta{display:flex;align-items:baseline;gap:22px;margin:14px var(--pad-x) 0;
+  padding:12px 18px;border-radius:12px;background:rgba(255,255,255,.03);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.meta .mi{font-size:12px;color:var(--text-3);letter-spacing:.10em}
+.meta .mv{font-size:20px;color:var(--num);margin-left:6px}
+.meta .mv.ok{color:var(--gold-hi)}
+.meta .mv.no{color:#C9A227}
+.meta .sep{width:1px;height:16px;background:rgba(255,255,255,.12)}
+.hint{margin:8px var(--pad-x) 0;font-size:11.5px;color:var(--text-3);line-height:1.6}
+.list{margin:10px var(--pad-x) 0}
+.row{display:flex;align-items:center;gap:14px;padding:10px 14px;margin-bottom:5px;
+  border-radius:12px;background:rgba(255,255,255,.028);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.05)}
+.row.no{background:rgba(255,255,255,.018)}
+.date{flex:0 0 52px;text-align:center;font-size:13px;color:var(--gold);letter-spacing:.02em}
+.body{flex:1 1 auto;min-width:0}
+.nm{font-size:16.5px;line-height:1.45;color:#EAEFF7}
+.tag{display:inline-block;font-style:normal;font-size:10px;line-height:1.5;padding:0 5px;
+  margin-right:6px;border-radius:4px;vertical-align:1px;
+  background:rgba(201,162,39,.16);color:var(--gold);box-shadow:inset 0 0 0 1px rgba(201,162,39,.30)}
+.tag.f{background:rgba(201,138,75,.18);color:#F5D3AE;box-shadow:inset 0 0 0 1px rgba(201,138,75,.45)}
+.tag.c{background:rgba(143,166,194,.16);color:#CBD8E8;box-shadow:inset 0 0 0 1px rgba(143,166,194,.35)}
+.tag.g{background:rgba(160,160,160,.13);color:#B8C2D0;box-shadow:inset 0 0 0 1px rgba(160,160,160,.3)}
+.sub{font-size:11px;color:var(--text-3);margin-top:3px;letter-spacing:.02em}
+.num{flex:0 0 92px;text-align:right;font-size:23px;color:var(--num);line-height:1.1}
+.num small{font-size:10.5px;color:var(--text-3);margin-left:2px}
+.num .rec{display:block;font-size:10.5px;color:var(--text-3);margin-top:3px}
+.st{flex:0 0 244px;text-align:right}
+.badge{display:inline-block;font-size:11px;line-height:1.7;padding:0 8px;border-radius:5px;
+  letter-spacing:.08em}
+.badge.ok{color:#1B2740;background:linear-gradient(180deg,#F8EDCB,#C9A227)}
+.badge.no{color:#C7D3E4;background:rgba(108,127,158,.28);box-shadow:inset 0 0 0 1px rgba(199,211,228,.25)}
+.reason{display:block;font-size:10.5px;color:#C9A227;margin-top:3px;line-height:1.4}
+.orn{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:8px;
+  margin:24px var(--pad-x) 10px}
+.orn i{flex:1;height:1px;background:linear-gradient(90deg,rgba(201,162,39,0),var(--g60))}
+.orn i:last-child{background:linear-gradient(90deg,var(--g60),rgba(201,162,39,0))}
+.orn b{width:7px;height:7px;display:block;transform:rotate(45deg);background:var(--gold);
+  box-shadow:0 0 0 3px #131E33, 0 0 0 4px var(--g48), 0 0 12px rgba(227,195,107,.45)}
+.foot{margin:0 var(--pad-x);padding:12px 0 6px;text-align:center;font-size:10.5px;color:#6F7C90;
+  border-top:1px solid rgba(255,255,255,.07)}
+.empty{margin:40px var(--pad-x);padding:30px;text-align:center;font-size:14px;color:var(--text-2);
+  border-radius:14px;background:rgba(255,255,255,.03)}
+</style></head><body><div class="card"><div class="inner">
+<div class="top-gloss"></div><div class="sheen"></div>
+<div class="corner tl"></div><div class="corner tr"></div>
+<div class="corner bl"></div><div class="corner br"></div>
+
+<div class="head">
+  <div><div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>抽 卡 明 细</b></div>
+    <div class="title">抽卡明细</div></div>
+  <div class="stamp"><div class="when">{{TODAY}}</div><div class="at">数据截至 {{DATA_AT}}</div></div>
+</div>
+
+<div class="meta">
+  <span><span class="mi">有明细卡池</span><span class="mv">{{TOTAL}}</span></span>
+  <span class="sep"></span>
+  <span><span class="mi">本次显示</span><span class="mv">{{SHOWN}}</span></span>
+  <span class="sep"></span>
+  <span><span class="mi">已统计</span><span class="mv ok">{{OK}}</span></span>
+  <span class="sep"></span>
+  <span><span class="mi">未统计</span><span class="mv no">{{NO}}</span></span>
+</div>
+<div class="hint">只列出游戏端仍有逐抽记录的卡池，按最近一次抽卡倒序显示最近 {{LIMIT}} 个；「已统计」= 每一抽都能核实并计入 fgo抽卡记录。</div>
+
+<div class="list">{{ROWS}}</div>
+
+<div class="orn end"><i></i><b></b><i></i></div>
+<footer class="foot"><div>数据来源　游戏登录快照 · fgo-wiki · Atlas Academy API　｜　版权所有　TYPE-MOON / FGO PROJECT</div></footer>
+</div></div></body></html>

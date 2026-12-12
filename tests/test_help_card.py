@@ -49,15 +49,16 @@ def test_wiki_and_teams_are_two_per_row():
 
 
 def test_account_layout_rows_of_three():
-    """个人数据：3 个一行，共 16 条。"""
+    """个人数据：3 个一行，共 18 条。"""
     sec = {s["title"]: s for s in help_card.help_model()["sections"]}["个人数据"]
     assert sec["cols"] == 3
     keys = [i["k"] for i in sec["items"]]
-    assert keys[:3] == ["fgo导入", "fgo抽卡记录", "fgo年抽卡记录"]
-    assert keys[3:6] == ["fgo抽卡时间轴", "fgo档案", "fgo旅程记录"]
-    assert keys[6:9] == ["fgo我的图鉴", "fgo我的羁绊 [职阶] [全部]", "fgo我的从者"]
-    assert keys[9:12] == ["fgo我的百级从者", "fgo羁绊户口 [职阶]", "fgo我的硬币"]
-    assert keys[12:] == ["fgo登录", "fgo刷新", "fgo登出", "fgo周常"]
+    assert keys[:3] == ["fgo导入", "fgo抽卡记录", "fgo抽卡明细"]
+    assert keys[3:6] == ["fgo年抽卡记录", "fgo全部抽卡记录", "fgo抽卡时间轴"]
+    assert keys[6:9] == ["fgo档案", "fgo旅程记录", "fgo我的图鉴"]
+    assert keys[9:12] == ["fgo我的羁绊 [职阶] [全部]", "fgo我的从者", "fgo我的百级从者"]
+    assert keys[12:15] == ["fgo羁绊户口 [职阶]", "fgo我的硬币", "fgo登录"]
+    assert keys[15:] == ["fgo刷新", "fgo登出", "fgo周常"]
 
 
 def test_fun_has_yearend():

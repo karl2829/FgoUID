@@ -66,7 +66,8 @@ depends: [login-import, gacha-event]
 
 | 输出 | 形式 | 说明 |
 |---|---|---|
-| 最近抽卡记录 | PNG/文字 | 御主信息 + 抽卡数据汇总 + 抽卡汇总 + 最近 9 限定 / 1 常驻明细 |
+| 最近抽卡记录 | PNG/文字 | 御主信息 + 数据汇总 + 抽卡总结 + 最近有输出的卡池明细 |
+| 抽卡明细 | PNG/文字 | 有逐抽记录的池逐条列出：抽数、是否计入统计、未统计原因（默认最近 50 个）|
 | 当年记录 | PNG/文字 | 按池分框，标 UP/福袋/歪/未定/自选/赠送 |
 | 全部记录 | PNG/文字 | 已存档案 `grid` 按时间倒序 + 历史卡池 TOP10 |
 | 时间轴 | PNG | 近 12 个月抽数/五星/出货率；右上角数据截至（`core/card_time.py`）|
@@ -184,6 +185,7 @@ depends: [login-import, gacha-event]
 | 存储 | `core/hist_store.py` | 历史快照/逐抽 |
 | 最近记录 | `core/recent_record.py` | 精确池筛选 + 9 限定 / 1 常驻 + 花费抽数 |
 | 最近卡面 | `core/recent_record_card.py` + `templates/recent_record_card.html` | 4 块：御主信息 / 数据汇总 / 抽卡汇总 / 明细 |
+| 抽卡明细 | `core/draw_ledger.py` + `draw_ledger_card.py` + `templates/draw_ledger_card.html` | 逐池抽数 + 是否计入统计 + 原因 |
 | 评级 | `core/rating.py` | 出货率 → S/A/B/C |
 | 池名 | `core/poolname.py` | 短名/展示名 |
 
@@ -217,6 +219,7 @@ depends: [login-import, gacha-event]
 | `fgo年抽卡记录` | 无 | 年记录（当年） |
 | `fgo2026抽卡记录` / `fgo2027抽卡记录` | 无 | 指定年份年记录 |
 | `fgo全部抽卡记录` | 全部记录 | **不变**，不响应新命令 |
+| `fgo抽卡明细` | 无 | **新增**：有逐抽记录的池逐条列出，默认最近 50 个 |
 | `fgo时间轴` | 时间轴 | 不变 |
 
 - 旧名做别名/指路：`召唤记录`、`记录抽卡` → 最近抽卡记录；空格形式（`fgo 抽卡记录` 等）同步路由。
@@ -309,6 +312,18 @@ depends: [login-import, gacha-event]
 | 11 | 年度快照只靠首次登录生成 | 长期不登录的玩家错过 | 整理任务兜底生成；先生成快照再裁剪 |
 | 12 | 命令/帮助/测试未同步 | `_SPACE_CMD`、`KNOWN_SUBCOMMANDS`、帮助卡 15 项断言、`test_account_layout_rows_of_three` 失效 | 同提交改齐 |
 
+## 8.3 抽卡明细（fgo抽卡明细）
+
+- 数据源：`meta.sync.hist`，只列**游戏端仍有逐抽记录**的池（老的 60 天外池不出现）。
+- 每行：最近抽卡日期、池名、ID、开池区间、`userGacha.num` 抽数；记录不全时补「记录 N」。
+- 状态与 `fgo抽卡记录` 同口径：
+  - **已统计**：覆盖开池首日 + 卡行数 == num + 池级基线完整，且不早于有效统计起点；
+  - **未统计**：标明原因（早于有效统计起点 / 未覆盖开池首日 / 记录有缺口 / 开池时间未知 /
+    友情池不参与统计 / 暂无有效统计起点）。
+- 排序：按池内最后一条抽卡记录倒序；默认显示最近 **50** 个池（`DEFAULT_LIMIT`，上限 200）。
+- 文件：`core/draw_ledger.py`（数据）、`core/draw_ledger_card.py` + `templates/draw_ledger_card.html`（渲染）。
+- 测试：`tests/test_draw_ledger.py`。
+
 ## 9. 已知限制与坑
 
 - 逐抽只有 60 天：更早的池只能靠累计次数 + 年度快照，归属会标「未确定」。
@@ -337,3 +352,4 @@ depends: [login-import, gacha-event]
 | 2026-12-12 | 页眉改「抽卡记录」；周期标核实池数；去说明文字；未核实抽数；总结一抽一头像并按五星数自适应；明细去礼装名称| 本次 |
 | 2026-12-12 | 数据汇总重排为仪表盘（评级卡 + 抽取构成条 + 指标卡）；去掉明细底部说明 | 本次 |
 | 2026-12-12 | 修正字段语义：`userSvtCollection.createdAt` 是实装/图鉴登记日；全部记录改用 `userSvt.createdAt` 排序与显示 | 本次 |
+| 2026-12-12 | 新增 `fgo抽卡明细`：有逐抽记录的池逐条列出，标注是否计入统计及原因，默认最近 50 个 | 本次 |

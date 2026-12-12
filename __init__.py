@@ -107,7 +107,7 @@ HELP_TEXT = (
     "fgoC呆别名 — 反查叫法；fgo别名 添加 <名称> <叫法>\n"
     "— 个人数据 —\n"
     "fgo登录 → fgo确认 ／ fgo刷新 ／ fgo导入 ／ fgo登出\n"
-    "fgo档案 ／ fgo抽卡记录 ／ fgo年抽卡记录 ／ fgo周常\n"
+    "fgo档案 ／ fgo抽卡记录 ／ fgo抽卡明细 ／ fgo年抽卡记录 ／ fgo周常\n"
     "fgo我的从者 ／ fgo我的百级从者 — 百级从者等级（120 / 101–119 / 100）\n"
     "— 趣味 / 设置 —\n"
     "fgo今日老婆 ／ fgo今日老公\n"
@@ -1555,7 +1555,8 @@ KNOWN_SUBCOMMANDS = (
     "确认", "继续", "登录确认", "登出", "解绑", "刷新", "增量", "登陆", "登陆确认",
     "从者", "礼装", "活动", "卡池", "御主衣服", "测试", "帮助", "今日老婆", "老婆",
     "每日一抽", "一抽", "抽卡", "图鉴", "下载资源", "设置", "别名", "羁绊",
-    "最近抽卡记录", "最近召唤记录", "年抽卡记录", "年度抽卡记录", "当年抽卡记录",
+    "最近抽卡记录", "最近召唤记录", "抽卡明细", "召唤明细",
+    "年抽卡记录", "年度抽卡记录", "当年抽卡记录",
     "我的羁绊", "羁绊户口", "我的从者", "我的百级从者", "我的硬币", "我的图鉴",
 )
 
@@ -2950,6 +2951,14 @@ async def fgo_summon_record(bot: Bot, ev: Event):
     await _send_recent_card(bot, ev)
 
 
+@sv.on_fullmatch(("抽卡明细", "召唤明细"), block=True)
+async def fgo_draw_ledger(bot: Bot, ev: Event):
+    """fgo抽卡明细：逐池抽数 + 是否计入统计（默认最近 50 个池）。"""
+    if _rate_limited(bot, ev):
+        return
+    await _send_draw_ledger(bot, ev)
+
+
 @sv.on_fullmatch(("最近抽卡记录", "最近召唤记录"), block=True)
 async def fgo_recent_record(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
@@ -3136,6 +3145,30 @@ async def _send_recent_card(bot: Bot, ev: Event):
     if png:
         return await bot.send(MessageSegment.image(png))
     await bot.send(recent_text(data))
+
+
+async def _send_draw_ledger(bot: Bot, ev: Event):
+    """抽卡明细：有逐抽记录的池 + 是否计入统计 / 原因。"""
+    from .core import profile_store, userprofile
+    from .core.draw_ledger import DEFAULT_LIMIT, build, text as ledger_text
+    from .core.draw_ledger_card import get_png
+
+    uid = profile_store.uid_of(ev.user_id)
+    if not uid:
+        return await bot.send(
+            "还没有你的账号数据。\n"
+            "使用 fgo登录 扫码授权后即可查看抽卡明细。")
+    meta = userprofile.load_meta(uid) or {}
+    data = build(meta, DEFAULT_LIMIT, uid)
+    if not data.get("total"):
+        return await bot.send(ledger_text(data))
+    if not image_on(ev):
+        return await bot.send(ledger_text(data))
+    saved_at = int((userprofile.info(uid) or {}).get("saved_at") or 0)
+    png = await get_png(data, saved_at, quality_of(ev))
+    if png:
+        return await bot.send(MessageSegment.image(png))
+    await bot.send(ledger_text(data))
 
 
 async def _send_summon_card(bot: Bot, ev: Event, mode: str = "year",
@@ -3487,6 +3520,7 @@ _SPACE_CMD = {
     "档案": "fgo_profile", "我的": "fgo_profile", "御主档案": "fgo_profile",
     "抽卡记录": "fgo_recent_record", "召唤记录": "fgo_recent_record",
     "记录抽卡": "fgo_recent_record",
+    "抽卡明细": "fgo_draw_ledger", "召唤明细": "fgo_draw_ledger",
     "最近抽卡记录": "fgo_recent_record", "最近召唤记录": "fgo_recent_record",
     "年抽卡记录": "fgo_year_record", "年度抽卡记录": "fgo_year_record",
     "当年抽卡记录": "fgo_year_record",
