@@ -116,13 +116,19 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .period-card{margin:12px var(--pad-x) 0;padding:20px 24px 16px;border-radius:16px;
   background:linear-gradient(180deg,#1E2F4D,#172540);
   box-shadow:inset 0 0 0 1px rgba(201,162,39,.26), 0 6px 22px rgba(0,0,0,.25)}
-.pc-range{display:flex;align-items:center;justify-content:center;gap:16px;
-  font-size:26px;color:#FFE9AE;letter-spacing:.05em}
-.pc-range b{font-weight:400}
-.pc-range .arr{color:var(--gold);font-size:18px;opacity:.8}
-.pc-range .ptag{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;
-  justify-content:center;font-size:11px;color:var(--gold);letter-spacing:0;
-  border:1px solid rgba(227,195,107,.55);box-shadow:0 0 10px rgba(227,195,107,.12)}
+.pc-range{display:flex;align-items:center;justify-content:center;gap:20px}
+.pc-node{display:flex;flex-direction:column;align-items:center;gap:5px}
+.pc-node i{font-style:normal;font-size:12px;color:var(--gold);letter-spacing:.34em;
+  padding-left:.34em}
+.pc-node b{font-weight:400;font-size:27px;color:#FFE9AE;letter-spacing:.04em;
+  line-height:1.15}
+.pc-track{position:relative;flex:0 0 130px;height:1px;
+  background:linear-gradient(90deg,rgba(227,195,107,.18),rgba(227,195,107,.85))}
+.pc-track:before{content:"";position:absolute;left:-3px;top:-3px;width:7px;height:7px;
+  border-radius:50%;background:var(--gold);box-shadow:0 0 10px rgba(227,195,107,.7)}
+.pc-track:after{content:"";position:absolute;right:-1px;top:-4.5px;width:9px;height:9px;
+  border-top:1.5px solid var(--gold);border-right:1.5px solid var(--gold);
+  transform:rotate(45deg)}
 .pc-stats{display:flex;margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08)}
 .pc-stats div{flex:1;text-align:center;position:relative}
 .pc-stats div + div:before{content:"";position:absolute;left:0;top:12%;bottom:12%;width:1px;
@@ -204,8 +210,10 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .statwrap{display:flex;gap:26px;margin:18px var(--pad-x) 0;align-items:stretch}
 .verdict{flex:0 0 300px;padding:18px 22px;border-radius:12px;background:rgba(255,255,255,.035);
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
-.verdict .tl{font-size:10px;color:var(--text-3);letter-spacing:.18em;margin-bottom:2px}
-.verdict .t{font-size:15px;color:var(--gold);letter-spacing:.16em}
+.verdict .tl{font-size:12px;color:#D8B45C;letter-spacing:.22em;margin-bottom:3px}
+.verdict .t{font-size:16px;color:var(--gold-hi);letter-spacing:.14em}
+.verdict .desc{font-size:13px;color:#A9B8CC;line-height:1.75;margin-top:14px;
+  padding-top:12px;border-top:1px solid rgba(255,255,255,.08);max-width:248px}
 .verdict .rate{font-size:56px;line-height:1.08;color:var(--num);margin-top:6px}
 .verdict .rate s{font-size:22px;text-decoration:none;color:var(--gold);margin-left:2px}
 .verdict .avg{font-size:14px;color:var(--text-2);margin-top:8px}
@@ -363,8 +371,11 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 <div class="sec-h"><div class="bar"></div><div class="t">统计周期</div>
   <div class="line"></div><div class="n">PERIOD</div></div>
 <div class="period-card">
-  <div class="pc-range"><span class="ptag">起</span><b>{{PERIOD_START}}</b>
-    <span class="arr">→</span><b>{{PERIOD_END}}</b><span class="ptag">止</span></div>
+  <div class="pc-range">
+    <div class="pc-node"><i>起</i><b>{{PERIOD_START}}</b></div>
+    <div class="pc-track"></div>
+    <div class="pc-node"><i>止</i><b>{{PERIOD_END}}</b></div>
+  </div>
   <div class="pc-stats">
     <div><i>统计卡池</i><b>{{VER_POOLS}}<s>个</s></b></div>
     <div><i>核实抽数</i><b>{{VER_DRAWS}}<s>抽</s></b></div>
@@ -381,6 +392,7 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
     <div class="t">{{TIER}}</div>
     <div class="rate">{{RATE}}<s>%</s></div>
     <div class="avg">平均 {{AVG}}{{AVG_UNIT}}</div>
+    <div class="desc">{{TIER_DESC}}</div>
   </div>
   <div class="kvlist single">
     <div class="kv"><span class="k">总抽数</span><span class="dots"></span><span class="v">{{TOTAL_DRAWS}}<s>抽</s></span></div>
