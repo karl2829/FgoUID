@@ -400,10 +400,10 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
     avg = (stone_draws / stone_five) if stone_five else 0.0
 
     # 最近明细：按最近抽卡时间，取前 9 个「有有效输出」的已核实卡池。
-    # 有效输出 = 四星/五星从者、四星/五星礼装；只有 3★ 或道具的池不占名额。
+    # 有效输出 = 明细实际展示的 五星从者/五星礼装/四星从者；
+    # 只有四星礼装、3★ 或道具的池不占名额（四星礼装已从明细移除）。
     def _has_output(p: dict) -> bool:
-        return bool(p.get("five") or p.get("four")
-                    or p.get("ce5") or p.get("ce4"))
+        return bool(p.get("drops"))
 
     output_pools = [p for p in verified if _has_output(p)]
     output_pools.sort(key=lambda p: -int(p["last_ts"] or 0))
