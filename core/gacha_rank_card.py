@@ -87,10 +87,16 @@ def html(data: dict, avail: set[str] | None = None) -> str:
     members = int(data.get("members") or 0)
     eligible = int(data.get("eligible") or 0)
     below = int(data.get("below") or 0)
+    no_model = int(data.get("no_model") or 0)
     note1 = (f"本群识别到 {members} 位已绑定玩家，仅显示总抽数 &gt; {MIN_DRAWS} 的 "
              f"{eligible} 位")
+    extra = []
     if below:
-        note1 += f"（另有 {below} 位未达标）"
+        extra.append(f"{below} 位未达标")
+    if no_model:
+        extra.append(f"{no_model} 位数据待刷新")
+    if extra:
+        note1 += f"（另有 {'、'.join(extra)}）"
     ts = int(data.get("generated_at") or 0) or int(time.time())
     date = time.strftime("%Y-%m-%d", time.localtime(ts))
     body = "".join(_row_html(r, avail) for r in data.get("rows") or [])
