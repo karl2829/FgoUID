@@ -67,3 +67,33 @@ def test_december_end_rolls_into_january():
     assert _month_of(dec31) == "2026-01"
     assert _month_of(dec25) == "2025-12"
     assert _month_of(dec29) == "2025-12"
+
+
+def test_only_drawn_five_stars_counted():
+    """自选/赠送/未定不进时间轴，只统计卡池 UP/歪 与福袋。"""
+    now = int(time.time())
+    month = timeline._month_of(now)
+    gy = [
+        {"ts": now, "count": 1, "src": "up", "svt_id": 1},
+        {"ts": now, "count": 1, "src": "bag", "svt_id": 2},
+        {"ts": now, "count": 3, "src": "self", "svt_id": 3},
+        {"ts": now, "count": 1, "src": "gift", "svt_id": 4},
+        {"ts": now, "count": 1, "src": "pick", "svt_id": 5},
+        {"ts": now, "count": 1, "src": "unknown", "svt_id": 6},
+    ]
+    m = timeline.build({"grid_year": gy,
+                        "monthly_draws": {month: 110}})
+    assert m["window"]["five"] == 2
+    assert m["window"]["unique"] == 2
+    assert m["window"]["bag"] == 1
+    assert abs(m["window"]["rate"] - 1.0) < 0.2
+
+
+def test_timeline_has_master_identity():
+    m = timeline.build({"monthly_five": {"2026-08": [1, 1]},
+                        "name": "测试御主", "lv": 150, "friend_code": "100100000001",
+                        "start": "2020-01-01", "login_days": 100,
+                        "push": {"name": "斯卡哈"}})
+    assert m["master"]["name"] == "测试御主"
+    assert m["master"]["uid"] == "100100000001"
+    assert m["master"]["push_name"] == "斯卡哈"

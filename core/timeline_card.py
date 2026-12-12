@@ -6,11 +6,12 @@
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import html as _html
 from pathlib import Path
 
-from . import card_time, render, store
+from . import card_time, nickname, render, store
 from .timeline import build
 
 PKG = Path(__file__).resolve().parent.parent
@@ -107,6 +108,10 @@ def timeline_html(model: dict) -> str:
     note = f'共 {model["active_months"]} 个月有五星记录' if model.get("active_months") else ""
     today, data_at, stale = card_time.labels(model.get("_saved_at"))
     html = TEMPLATE.read_text(encoding="utf-8")
+    master = model.get("master") or {}
+    m_face = str(master.get("face") or "")
+    m_img = (f'<img src="../assets/{_html.escape(m_face)}">' if m_face
+             else '<div class="noimg"></div>')
     for key, val in {
         "SPAN": esc(model["span"]),
         "TODAY": today,
@@ -117,6 +122,14 @@ def timeline_html(model: dict) -> str:
         "NOTE2": esc("分月抽数无法统计——游戏只保留约 60 天的逐抽记录，"
                      "所以分月出货率不提供；累计出货率见上方。"),
         "KPI": _kpi(model),
+        "MASTER_IMG": m_img,
+        "MASTER_NAME": nickname.to_html(str(master.get("name") or "未知御主")),
+        "MASTER_LV": str(int(master.get("lv") or 0)),
+        "MASTER_UID": _html.escape(str(master.get("uid") or "")),
+        "MASTER_START": _html.escape(str(master.get("start") or "未知")),
+        "MASTER_LOGIN": f'{int(master.get("login_days") or 0):,}',
+        "MASTER_SEQ": f'{int(master.get("seq_days") or 0):,}',
+        "MASTER_PUSH": _html.escape(str(master.get("push_name") or "未设置")),
         "BARS": bars,
         "AXIS": axis,
         "ANALYSIS": _analysis(model),
@@ -143,8 +156,17 @@ async def get_timeline_png(model: dict, meta: dict | None = None,
         return path.read_bytes()
     if not render.available():
         return None
+    from ..card import fetch as card_fetch
+
+    mapping = {}
+    m_face = str((data.get("master") or {}).get("face") or "")
+    m_url = str((data.get("master") or {}).get("face_url") or "")
+    if m_face and m_url:
+        mapping[m_face] = m_url
+    images = await asyncio.to_thread(card_fetch.remote_images, mapping, 2)
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
-                                  width=WIDTH, bleed=BLEED, margin=MARGIN)
+                                  width=WIDTH, bleed=BLEED, margin=MARGIN,
+                                  extra_images=images)
     try:
         path.write_bytes(png)
         for stale in folder.glob("timeline_*.img"):
