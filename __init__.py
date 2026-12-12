@@ -2382,11 +2382,16 @@ async def fgo_refresh(bot: Bot, ev: Event):
         _save_session(ev.user_id, sess, latest_usk)
         await bot.send(f"刷新完成：{model['five_owned']} 骑五星 · {get_year_span(model)}")
         if image_on(ev):
-            from .core.account_card import get_card_png, reconcile
+            from .core.recent_record import build as _recent_build, text as _recent_text
+            from .core.recent_record_card import get_png as _recent_png
 
-            png = await get_card_png(reconcile(model), quality_of(ev))
+            _meta = userprofile.load_meta(uid) or meta
+            _data = _recent_build(_meta, model, uid)
+            _saved_at = int((userprofile.info(uid) or {}).get("saved_at") or 0)
+            png = await _recent_png(_data, _saved_at, quality_of(ev))
             if png:
                 return await bot.send(MessageSegment.image(png))
+            return await bot.send(_recent_text(_data))
     except Exception as e:
         logger.warning(f"[FGOUID] 刷新失败：{e}")
         if "SessionExpired" in type(e).__name__ or "resCode 88" in str(e):
