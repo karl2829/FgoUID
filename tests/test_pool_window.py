@@ -84,3 +84,8 @@ def test_stale_long_pool_rules():
     now = 1_800_000_000
     assert is_stale_long_pool(101, now)          # 新手教程用
     assert not is_stale_long_pool(500139, now)   # 剧情召唤（stone，不算福袋）
+
+
+def test_manual_override_pool_enters_sync_window():
+    """卡池表没收录、但人工补过时间的池也要同步（英灵极点 5003762）。"""
+    assert 5003762 in pools_in_window([5003762], int(__import__("time").time()))
