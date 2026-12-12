@@ -100,3 +100,14 @@ def test_timeline_has_master_identity():
     html = timeline_card.timeline_html(m)
     assert "测试御主" in html and "100100000001" in html
     assert html.index("测试御主") < html.index("五 星 出 货")
+
+
+def test_hist_counts_recent_months_including_duplicates():
+    """有逐抽记录的月份以明细为准：重复抽到已持有的五星也要计入。"""
+    now = int(time.time())
+    mo = timeline._month_of(now)
+    meta = {"sync": {"hist": {"p": [[1, 705100, now - 10],
+                                    [1, 705100, now - 9]]}}}
+    m = timeline.build({"monthly_draws": {mo: 2}}, meta)
+    row = [r for r in m["rows"] if r["month"] == mo][0]
+    assert row["five"] == 2 and row["unique"] == 1
