@@ -17,7 +17,7 @@
 |---|---|---|
 | `gacha_short.json` | 卡池短名表（卡片上一行显示）| `python tools/make_pool_short.py` 生成，**别手改** |
 | `gacha_short_manual.json` | 卡池短名人工覆盖（优先于上表）| 手写 `{"池ID": "短名"}` |
-| `gacha_names_manual.json` | 卡池表未收录的 gachaId 补名/补开池时间 | 手写 `{"池ID": {"name","gtype","started_at","ended_at"}}` |
+| `gacha_names_manual.json` | 卡池表未收录的 gachaId 补名/补开池时间 | 手写 `{"池ID": {"name","gtype","started_at","ended_at"}}`；可从 Atlas 单池接口人工核对 |
 | `event_schedule.json` | 周回活动时间表，决定 `fgo阵容` 的「当前活动」| 手写；`start/end/query`，知道 qid 就填 `qid` |
 
 改这两张表**不需要重启**，下次查询自动生效（`fgo阵容` 有 30 分钟缓存）。
