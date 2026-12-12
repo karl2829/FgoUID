@@ -61,24 +61,43 @@ def _sum_grid(data: dict) -> str:
     pools = data.get("sum_pools") or []
     if not pools:
         return '<div class="empty">核实范围内没有五星从者</div>'
-    center = " center" if len(pools) == 1 else ""
     total = int((data.get("sum_stat") or {}).get("total") or 0)
     size_cls = ("sz1" if total < 50 else "sz2" if total < 100
                 else "sz3" if total < 200 else "sz4")
-    parts = []
-    for e in pools:
+    cell = {"sz1": 108, "sz2": 86, "sz3": 74, "sz4": 64}[size_cls]
+    avail, gap = 1000, 14
+
+    def _pool_html(e: dict, width: int) -> str:
         cells = []
         for c in e.get("cards") or []:
             label, cls = _SRC_TAG.get(c.get("src"), _SRC_TAG["unknown"])
             date = _day(c.get("ts"))[5:] if c.get("ts") else ""
+            if e.get("kind") == "福袋":
+                cost = '<span class="fcost bag">福袋</span>'
+            else:
+                cost = f'<span class="fcost">{int(c.get("cost") or 0)}抽</span>'
             cells.append(
                 f'<div class="ycell"><img src="../assets/{esc(c["face"])}">'
-                f'<span class="tg {cls}">{label}</span>'
+                f'<span class="tg {cls}">{label}</span>{cost}'
                 f'<span class="cd">{esc(date)}</span></div>')
-        parts.append(
-            f'<div class="yp"><div class="ypname">{esc(e.get("name") or "")}</div>'
-            f'<div class="ypbox">{"".join(cells)}</div>'
-            f'<div class="ypdraw">{int(e.get("draws") or 0)} 抽</div></div>')
+        return (f'<div class="yp" style="width:{width}px">'
+                f'<div class="ypname">{esc(e.get("name") or "")}</div>'
+                f'<div class="ypbox">{"".join(cells)}</div></div>')
+
+    rows: list[str] = []
+    cur: list[str] = []
+    cur_w = 0
+    for e in pools:
+        n = max(len(e.get("cards") or []), 1)
+        w = 12 + n * cell + (n - 1) * 4
+        if cur and cur_w + gap + w > avail:
+            rows.append(f'<div class="yrow">{"".join(cur)}</div>')
+            cur, cur_w = [], 0
+        cur.append(_pool_html(e, w))
+        cur_w += w + (gap if cur_w else 0)
+    if cur:
+        rows.append(f'<div class="yrow">{"".join(cur)}</div>')
+
     st = data.get("sum_stat") or {}
     def _tag(k: str, label: str) -> str:
         return f'<span class="tg {k}">{label}</span>'
@@ -91,7 +110,7 @@ def _sum_grid(data: dict) -> str:
         f'<span class="sep"></span>{_tag("normal", "常驻")} {int(st.get("normal") or 0)}'
         f'<span class="sep"></span><span class="rate">UP 命中率 '
         f'{float(st.get("up_rate") or 0):.1f}%</span></div>')
-    return f'<div class="yps {size_cls}{center}">{"".join(parts)}</div>{total_html}'
+    return f'<div class="yps {size_cls}">{"".join(rows)}</div>{total_html}'
 
 
 def _five_grid(data: dict) -> str:

@@ -415,6 +415,7 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
             # 每抽到一只就一个头像，不做同角色合并
             cards.append({"svt_id": sid, "name": f["name"], "face": f["face"],
                           "face_url": f["face_url"], "src": src,
+                          "cost": int(f.get("cost") or 0),
                           "ts": int(f.get("ts") or 0)})
         up_name = next((c["name"] for c in cards if c["src"] == "up"), "")
         cards.sort(key=lambda c: -int(c["ts"] or 0))
