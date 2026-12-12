@@ -313,3 +313,18 @@ def test_gacha_table_for_uses_user_gacha_time_for_unknown():
     info = gacha_table_for(meta)[999999]
     assert info["started_at"] == ts
     assert "未收录" in info["name"]
+
+
+def test_detail_skips_ce4_only_pool(monkeypatch):
+    """只有四星礼装的池不算「有有效输出」，不占最近明细名额。"""
+    now = int(time.time())
+    gacha = {0: {"name": "旧池", "gtype": "stone", "started_at": now - 200000},
+             1: {"name": "限定池", "gtype": "stone", "started_at": now - 5000},
+             2: {"name": "只有四星礼装", "gtype": "stone", "started_at": now - 5000}}
+    rows = [[1, 100, now - 40], [1, 901, now - 39]]
+    _patch(monkeypatch, gacha, SVT, CE)
+    data = rr.build(_meta({"0": [[1, 300, now - 20000]],
+                           "1": rows, "2": [[1, 901, now - 38]]},
+                          {"0": 1, "1": 2, "2": 1}), {})
+    assert "只有四星礼装" not in [p["name"] for p in data["pools"]]
+    assert data["quiet"]["pools"] == 1

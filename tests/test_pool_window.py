@@ -99,3 +99,16 @@ def test_pools_in_window_uses_user_gacha_created_at():
     now = int(_t.time())
     gid = 500139          # 剧情池：卡池表开池时间早于窗口
     assert gid in pools_in_window([gid], now - 60 * 86400, {gid: now - 86400})
+
+
+def test_unknown_pool_uses_user_gacha_time():
+    """未收录池：有 createdAt 时只请求窗口内的，避免老 5000xxxx 全量重拉。"""
+    import time as _t
+
+    now = int(_t.time())
+    since = now - 60 * 86400
+    assert pools_in_window([999999999], since, {}) == set()
+    assert pools_in_window([999999999], since,
+                           {999999999: now - 86400}) == {999999999}
+    assert pools_in_window([999999999], since,
+                           {999999999: now - 90 * 86400}) == set()

@@ -341,9 +341,10 @@ def pools_in_window(gacha_ids: list[int], since: int,
                     user_times: dict[int, int] | None = None) -> set[int]:
     """挑出「since 之后还可能查到逐抽」的卡池。
 
-    已知卡池按卡池表的 started_at / ended_at 判断；**卡池表没收录的 ID 不能直接
-    丢掉**——它有可能是新池/特殊池，只是 wiki 还没同步。保守做法是保留，让它向
-    官方请求一次，官方返回空（60 天外）后再由 hist_seen 记住，不重复请求。
+    已知卡池按卡池表的 started_at / ended_at 判断；卡池表没收录的 ID 用
+    ``userGacha.createdAt``（≈开池日）判断：只有落在窗口内才请求。不能对未收录 ID
+    一律保留——老账号有大量 5000xxxx 未收录池，会把候选撑到几百个、登录同步极慢。
+    没有传入 user_times 的旧调用仍保守保留。
     """
     if not since or not gacha_ids:
         return set(gacha_ids)
@@ -384,13 +385,16 @@ def pools_in_window(gacha_ids: list[int], since: int,
         if gid in known:
             continue
         info = ov.get(gid)
-        if not info:
-            out.add(gid)          # 元数据缺失：不能断言 60 天内没抽过
+        if info:
+            ended = int(info.get("ended_at") or 0)
+            started = int(info.get("started_at") or 0)
+            if ended >= since or (ended == 0 and started >= since):
+                out.add(gid)
             continue
-        ended = int(info.get("ended_at") or 0)
-        started = int(info.get("started_at") or 0)
-        if ended >= since or (ended == 0 and started >= since):
-            out.add(gid)
+        if user_times is None:
+            out.add(gid)          # 旧调用：元数据缺失，保守保留
+        elif int(user_times.get(gid) or 0) >= since:
+            out.add(gid)          # 未收录但有官方池时间，且在窗口内
     return out
 
 
@@ -456,7 +460,8 @@ async def fetch_histories(st: dict, rep: dict, usk: str,
         await asyncio.sleep(delay)
     all_ids = {gid for gid, _n in pools}
     if since:
-        keep = pools_in_window([gid for gid, _n in pools], since, _user_times(rep))
+        keep = pools_in_window([gid for gid, _n in pools], since,
+                               _user_times(rep) or None)
         pools = [p for p in pools if p[0] in keep and not is_stale_long_pool(p[0], since)]
     if limit:
         pools = pools[:limit]
