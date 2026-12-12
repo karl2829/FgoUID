@@ -103,7 +103,7 @@ HELP_TEXT = (
     "fgo从者技能 ／ fgo从者宝具 ／ fgo从者追加技能 ／ fgo从者职阶技能 — 资料细分（No./套号）\n"
     "fgo礼装 黑杯 ／ fgo御主衣服 决战用迦勒底制服\n"
     "fgo活动 ／ fgo卡池 ／ fgo日历 — 活动、卡池、公告\n"
-    "fgo阵容 弓冠 — Chaldea 共享阵容（下一页 翻页）\n"
+    "fgo阵容 弓冠 ／ fgo阵容 ex1冠 / ex2冠 — Chaldea 共享阵容（下一页 翻页）\n"
     "fgoC呆别名 — 反查叫法；fgo别名 添加 <名称> <叫法>\n"
     "— 个人数据 —\n"
     "fgo登录 → fgo确认 ／ fgo刷新 ／ fgo导入 ／ fgo登出\n"
