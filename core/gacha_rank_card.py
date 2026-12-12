@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """抽卡排行卡：群头像横幅 + 排行说明 + 榜单。
 
-云图：群头像 ``p.qlogo.cn/gh/<gid>/<gid>/100``、QQ 头像 ``q1.qlogo.cn``；
+云图：群头像 ``p.qlogo.cn/gh/<gid>/<gid>/640``、QQ 头像 ``q1.qlogo.cn``；
 两者都走 ``card_fetch`` 的 ``art/`` 缓存，下载失败用占位符，不阻塞出图。
 """
 from __future__ import annotations

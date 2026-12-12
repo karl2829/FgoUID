@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""抽卡排行：本群登记玩家 → 累计出货率榜（欧/非）。
+"""抽卡排行：本群玩家 → 累计出货率榜（欧/非）。
 
 只读已落盘的汇总档（``userprofile.load``）：不读逐抽明细、不重新同步。
 本群成员来自 GsCore ``coreuser`` 表（在该群发过言的 QQ），由 ``__init__.py``
@@ -104,13 +104,13 @@ def text(data: dict) -> str:
     if not data.get("rows"):
         if not members:
             return ("本群还没有排行数据。\n"
-                    "群友在本群发送任意 fgo 指令（如 fgo刷新 / fgo抽卡记录）即可登记。")
+                    "群友在本群发送任意 fgo 指令（如 fgo刷新 / fgo抽卡记录）即可加入排行。")
         bits = []
         if int(data.get("below_max") or 0):
             bits.append(f"当前最高 {int(data['below_max']):,} 抽")
         if int(data.get("no_model") or 0):
             bits.append(f"{int(data['no_model'])} 位数据待刷新")
-        return (f"本群识别到 {members} 位已绑定玩家，但总抽数都还没超过 {MIN_DRAWS}。\n"
+        return (f"本群识别到 {members} 位已绑定玩家，但还没有总抽数 > {MIN_DRAWS} 的可统计玩家。\n"
                 + "；".join(bits) + ("。" if bits else ""))
 
     lines = [f"抽卡群排行 · {data.get('mode') or '欧'}"
