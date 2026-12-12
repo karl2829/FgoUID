@@ -93,7 +93,7 @@ def test_text_fallbacks(monkeypatch):
     assert "还没有排行数据" in gacha_rank.text(_build(members))
     members = _patch(monkeypatch, {"1": 1}, {"u1": _model(1200)})
     txt = gacha_rank.text(_build(members))
-    assert "还没超过 3000" in txt and "1,200" in txt
+    assert "还没有总抽数 > 3000" in txt and "1,200" in txt
 
 
 def test_text_ranking(monkeypatch):

@@ -3078,7 +3078,7 @@ async def _group_member_ids(gid: str) -> set[str]:
 
 @sv.on_command(("抽卡排行", "抽卡群排行"), block=True)
 async def fgo_gacha_rank(bot: Bot, ev: Event):
-    """本群抽卡排行：欧/非（只统计本群登记过、总抽数 > 3000 的玩家）。"""
+    """本群抽卡排行：欧/非（本群出现过、总抽数 > 3000 的已绑定玩家）。"""
     if _rate_limited(bot, ev):
         return
     gid = str(getattr(ev, "group_id", "") or "")
@@ -3096,7 +3096,7 @@ async def fgo_gacha_rank(bot: Bot, ev: Event):
         return await bot.send(gacha_rank.text(data))
     try:
         png = await asyncio.wait_for(
-            gacha_rank_card.get_png(data, quality_of(ev)), timeout=60)
+            gacha_rank_card.get_png(data, quality_of(ev)), timeout=75)
         if png:
             return await bot.send(MessageSegment.image(png))
     except Exception as e:
