@@ -200,7 +200,7 @@ def _pool_stats(pid: str, rows: list, num: int, base: dict | None,
             cost = i - last_five
             last_five = i
             item = {"name": info["name"], "id": info["id"], "type": "servant",
-                    "ts": c["ts"],
+                    "ts": c["ts"], "idx": i,
                     "face": f"face_{info['id']}.png",
                     "face_url": FACE.format(info["id"]),
                     "cost": cost, "rarity": 5}
@@ -210,12 +210,15 @@ def _pool_stats(pid: str, rows: list, num: int, base: dict | None,
             item = {"name": info["name"], "id": info["id"], "type": "servant",
                     "face": f"face_{info['id']}.png",
                     "face_url": FACE.format(info["id"]),
-                    "cost": 0, "rarity": 4}
+                    "cost": 0, "rarity": 4, "idx": i}
             four.append({"name": info["name"]})
             four_rows.append(item)
             face_items.append(item)
         elif info["kind"] == "ce" and rarity == 5:
-            ce5.append({"name": info["name"]})
+            ce5.append({"name": info["name"], "id": info["id"], "type": "ce",
+                        "face": f"face_{info['id']}.png",
+                        "face_url": FACE.format(info["id"]),
+                        "cost": 0, "rarity": 5, "idx": i})
             face_items.append({"name": info["name"], "id": info["id"], "type": "ce",
                                "face": f"face_{info['id']}.png",
                                "face_url": FACE.format(info["id"]),
@@ -226,6 +229,18 @@ def _pool_stats(pid: str, rows: list, num: int, base: dict | None,
                                "face": f"face_{info['id']}.png",
                                "face_url": FACE.format(info["id"]),
                                "cost": 0, "rarity": 4})
+
+    # 明细分面：五星从者 / 五星礼装 / 四星从者，全部展示；
+    # 每个都标「距上一个已展示获取」的抽数（第一只从池首算）。
+    shown = [dict(x) for x in five]
+    shown += [dict(x) for x in four_rows]
+    shown += [dict(x) for x in ce5]
+    shown.sort(key=lambda x: int(x.get("idx") or 0))
+    prev = -1
+    for x in shown:
+        x["gap"] = int(x.get("idx") or 0) - prev
+        prev = int(x.get("idx") or 0)
+    drops = sorted(shown, key=lambda x: -int(x.get("idx") or 0))
 
     kind = _kind(ginfo.get("gtype", ""), ginfo.get("name", ""))
     draws = len(cards)
@@ -241,6 +256,7 @@ def _pool_stats(pid: str, rows: list, num: int, base: dict | None,
         "five": five,
         "four": _tally(four),
         "four_rows": four_rows,
+        "drops": drops,
         # 掉落头像按获得时间倒序（最新的在前）；所有五星必须保留，
         # 不能被 12 个上限截掉（否则汇总 2 只、明细只看到 1 只）。
         "face_items": _face_cap(face_items, 12),
