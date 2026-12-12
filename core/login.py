@@ -283,7 +283,12 @@ def is_friend_point(gacha_id: int) -> bool:
                               (int(gacha_id),)).fetchone()
         finally:
             con.close()
-        return bool(row) and str(row[0]) == "friendPoint"
+        if row and str(row[0]) == "friendPoint":
+            return True
+        from .recent_record import _gacha_overrides
+
+        info = _gacha_overrides().get(int(gacha_id))
+        return bool(info) and str(info.get("gtype") or "") == "friendPoint"
     except Exception:
         return False
 
