@@ -256,11 +256,23 @@ def test_face_items_include_ces_and_are_newest_first(monkeypatch):
     data = rr.build(_meta({"0": [[1, 300, now - 200000]], "1": rows},
                           {"0": 1, "1": 6}), {})
     p = [x for x in data["pools"] if x["name"] == "限定池"][0]
-    kinds = [(f["type"], f["name"]) for f in p["face_items"]]
-    assert kinds[0] == ("ce", "四星礼装F")            # 最新一抽在最前
-    assert ("ce", "五星礼装E") in kinds
-    assert [f["name"] for f in p["face_items"]].index("四星礼装F") < \
-        [f["name"] for f in p["face_items"]].index("五星从者A")
+    names = [f["name"] for f in p["face_items"]]
+    # 五星必保留且排在最前（内部按获得时间倒序），其余掉落随后
+    assert names[:2] == ["五星从者B", "五星从者A"]
+    assert "四星礼装F" in names and "五星礼装E" in names
+    assert names.index("五星从者A") < names.index("四星礼装F")
+
+
+def test_detail_keeps_all_five_stars_even_beyond_twelve(monkeypatch):
+    """池里掉落超过 12 个时，较早的五星也不能被截掉（果子龙 2 只只显示 1 只）。"""
+    now = int(time.time())
+    gacha = {1: {"name": "限定池", "gtype": "stone", "started_at": now - 50000}}
+    rows = [[1, 100, now - 1000], [1, 101, now - 900]]
+    rows += [[1, 200, now - 800 + i] for i in range(20)]
+    _patch(monkeypatch, gacha, SVT, CE)
+    data = rr.build(_meta({"1": rows}, {"1": 22}), {})
+    names = [f["name"] for f in data["pools"][0]["face_items"]]
+    assert "五星从者A" in names and "五星从者B" in names
 
 
 def test_summary_tags_up_off_bag_normal(monkeypatch):

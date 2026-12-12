@@ -213,8 +213,9 @@ def _pool_stats(pid: str, rows: list, num: int, base: dict | None,
         "five": five,
         "four": _tally(four),
         "four_rows": four_rows,
-        # 掉落头像按获得时间倒序（最新的在前）
-        "face_items": face_items[::-1][:12],
+        # 掉落头像按获得时间倒序（最新的在前）；所有五星必须保留，
+        # 不能被 12 个上限截掉（否则汇总 2 只、明细只看到 1 只）。
+        "face_items": _face_cap(face_items, 12),
         "time": (time.strftime("%m-%d", time.localtime(last_ts)) if last_ts else ""),
         "ce5": _tally(ce5),
         "ce4": _tally(ce4),
@@ -223,6 +224,14 @@ def _pool_stats(pid: str, rows: list, num: int, base: dict | None,
         "partial": partial,
         "unresolved": unresolved,
     }
+
+
+def _face_cap(items: list[dict], cap: int) -> list[dict]:
+    rev = items[::-1]
+    fives = [f for f in rev if f.get("type") == "servant"
+             and int(f.get("rarity") or 0) == 5]
+    others = [f for f in rev if f not in fives]
+    return (fives + others)[:max(cap, len(fives))]
 
 
 def _tally(items: list[dict]) -> list[dict]:
