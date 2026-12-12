@@ -65,6 +65,10 @@ def _pool_entries(meta: dict) -> list[dict]:
     entries: list[dict] = []
     for pid, rows in hist.items():
         ginfo = gacha.get(int(pid)) or {}
+        # 卡池表没收录的旧 gachaId：出现「经验卡」掉落（giftType=11）基本可判定为友情点召唤
+        if not ginfo and any(int(r[0] if isinstance(r, (list, tuple)) else r.get("giftType") or 0) == 11
+                             for r in rows):
+            ginfo = {"name": f"友情点召唤（未收录 ID {pid}）", "gtype": "friendPoint"}
         num = int(nums.get(pid) or 0)
         kind = _kind(ginfo)
         cards = _cards(rows)
@@ -126,8 +130,6 @@ def build(meta: dict, limit: int = DEFAULT_LIMIT, uid: int | str | None = None) 
     for e in entries[:limit]:
         cards = int(e.get("draws") or 0)
         num = int(e.get("num") or 0)
-        if e.get("kind") == "友情":
-            num = 0          # 友情池 lifetime 抽数没有明细意义，改显示记录数
         pools.append({
             "gid": e["gid"],
             "name": e.get("name") or f"卡池 {e['gid']}",
