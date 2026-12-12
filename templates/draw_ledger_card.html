@@ -91,7 +91,7 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 </div>
 
 <div class="meta">
-  <span><span class="mi">有明细卡池</span><span class="mv">{{TOTAL}}</span></span>
+  <span><span class="mi">有记录卡池</span><span class="mv">{{TOTAL}}</span></span>
   <span class="sep"></span>
   <span><span class="mi">本次显示</span><span class="mv">{{SHOWN}}</span></span>
   <span class="sep"></span>
@@ -99,7 +99,7 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   <span class="sep"></span>
   <span><span class="mi">未统计</span><span class="mv no">{{NO}}</span></span>
 </div>
-<div class="hint">只列出游戏端仍有逐抽记录的卡池，按最近一次抽卡倒序显示最近 {{LIMIT}} 个；「抽数」是游戏内该池累计，「记录」是仍保留的明细条数。</div>
+<div class="hint">列出游戏内有过抽数的卡池（不含友情点），按最近时间倒序显示最近 {{LIMIT}} 个；「抽数」是该池累计，「记录」是仍保留的逐抽明细条数。没有明细的池标「无逐抽记录」。</div>
 
 <div class="list">{{ROWS}}</div>
 

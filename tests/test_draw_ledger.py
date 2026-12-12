@@ -61,6 +61,20 @@ def test_ledger_sorted_by_last_draw_and_limit(monkeypatch):
     assert [p["gid"] for p in data["pools"]] == ["1", "2", "3"]
 
 
+def test_pool_with_draws_but_no_hist_is_listed(monkeypatch):
+    """userGacha 有抽数、但没有逐抽记录：也要展示并标原因。"""
+    now = int(time.time())
+    gacha = {1: {"name": "有记录池", "gtype": "stone", "started_at": now - 500},
+             9: {"name": "无明细池", "gtype": "stone", "started_at": now - 100}}
+    _patch(monkeypatch, gacha)
+    data = dl.build(_meta({"1": [[1, 100, now - 400]]}, {"1": 1, "9": 25}), 50, "u1")
+    by_gid = {p["gid"]: p for p in data["pools"]}
+    assert by_gid["9"]["draws"] == 25
+    assert by_gid["9"]["has_hist"] is False
+    assert by_gid["9"]["reason"] == "无逐抽记录"
+    assert data["total"] == 2
+
+
 def test_friend_pool_not_shown_at_all(monkeypatch):
     """友情池（含未收录 ID 的经验卡池）整条不展示。"""
     now = int(time.time())
