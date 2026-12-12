@@ -2,7 +2,7 @@
 """抽卡时间轴：近一年 五星出货 / 新增图鉴 / 抽数 / 出货率 / 福袋。"""
 import time
 
-from core import timeline
+from core import timeline, timeline_card
 
 
 def test_window_is_twelve_months():
@@ -45,7 +45,7 @@ def test_empty_returns_nothing():
 
 
 def test_html_renders_without_missing_keys():
-    from core import timeline_card
+    from core import timeline, timeline_card
 
     m = timeline.build({"monthly_five": {"2026-08": [3, 5]},
                         "monthly_draws": {"2026-08": 495},
@@ -97,3 +97,6 @@ def test_timeline_has_master_identity():
     assert m["master"]["name"] == "测试御主"
     assert m["master"]["uid"] == "100100000001"
     assert m["master"]["push_name"] == "斯卡哈"
+    html = timeline_card.timeline_html(m)
+    assert "测试御主" in html and "100100000001" in html
+    assert html.index("测试御主") < html.index("五 星 出 货")
