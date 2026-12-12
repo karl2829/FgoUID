@@ -2,7 +2,7 @@
 """欧非评级：出货率 ÷ 官方 1% → 评级 + 一句话说明。
 
 抽卡记录卡和时间轴卡共用同一套阈值，避免两边说法不一致；
-抽卡排行额外用 ``gradient()`` 的等级渐进色给整行数据上色。
+抽卡排行额外用 ``progressive()`` 的等级色给整行数据上色。
 """
 from __future__ import annotations
 
@@ -16,34 +16,26 @@ TIERS = (
     (0.0, "终局非酋", "抽卡记录已被编入异闻带。", "#EE8A8A"),
 )
 
-# 等级渐进色（抽卡排行用）：同一等级内从暗到亮，跨等级从非酋红 → 欧皇金。
-# 三个色标分别给「暗端 / 中间 / 亮端」，用 CSS linear-gradient 做文字渐进色。
-GRADIENTS = {
-    "终局非酋": ("#B33A3A", "#E85D5D", "#FF9A9A"),
-    "迦勒底非酋": ("#C0522A", "#EE7C4E", "#FFB27A"),
-    "平稳保底": ("#7C8A9C", "#AEBACB", "#DCE4EF"),
-    "人理守护者": ("#3F80AA", "#7FB8E8", "#CDEBFF"),
-    "迦勒底欧皇": ("#A07A22", "#D4A93A", "#F2D68C"),
-    "异闻带欧皇": ("#C08A10", "#F5C542", "#FFE9A8"),
-    "冠位欧皇": ("#D9A020", "#FFD86B", "#FFFBE0"),
+# 抽卡排行的等级色：欧皇统一金色，但亮度递进（暗金 → 正常金 → 亮金）；
+# 非酋从橙到红，人理蓝，平稳灰。整行数据用同一个等级色，不再做单值渐变。
+PROGRESSIVE = {
+    "终局非酋": "#E05252",
+    "迦勒底非酋": "#F08A5D",
+    "平稳保底": "#B7C2D2",
+    "人理守护者": "#7FB8E8",
+    "迦勒底欧皇": "#B8860B",   # 暗金
+    "异闻带欧皇": "#E3C36B",   # 正常金
+    "冠位欧皇": "#FFE066",     # 亮金
 }
 
 
-def gradient(rate: float) -> str:
-    """出货率 → 该等级的 CSS 文字渐进色（linear-gradient 值）。
+def progressive(rate: float) -> str:
+    """出货率 → 该等级的渐进色（抽卡排行用）。
 
-    抽卡排行用它给同一行的数据上色：什么等级，整行数据就是什么颜色。
+    欧皇都是金色，但按等级递进：迦勒底暗金 → 异闻带正常金 → 冠位亮金。
     """
-    name = rating(rate)[0]
-    stops = GRADIENTS.get(name) or GRADIENTS["终局非酋"]
-    return "linear-gradient(90deg," + ",".join(stops) + ")"
+    return PROGRESSIVE.get(rating(rate)[0], PROGRESSIVE["终局非酋"])
 
-
-def mid_color(rate: float) -> str:
-    """等级渐进色的中间色（给纯色场景用）。"""
-    name = rating(rate)[0]
-    stops = GRADIENTS.get(name) or GRADIENTS["终局非酋"]
-    return stops[1]
 
 
 def rating(rate: float) -> tuple[str, str, str]:
