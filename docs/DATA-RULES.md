@@ -14,7 +14,7 @@
 |---|---|---|
 | `userSvt` | **当前持有的每一只从者副本** | `svtId` / `createdAt` / `treasureDeviceLv1`(宝具等级) |
 | `userSvtCollection` | **图鉴**（历史累计） | `svtId` / `createdAt` / `totalGetNum` / `getNum` |
-| `userGacha` | 每个卡池抽了多少 | `gachaId` / `num` |
+| `userGacha` | 每个卡池抽了多少 + 记录时间 | `gachaId` / `num` / `createdAt` / `updatedAt` / `freeDrawAt` |
 | `gachadrawhistory` | 逐抽记录（**只保留约 60 天**） | `gachaId` / `createdAt` / `giftType` / `objectId` |
 
 ### 1.1 `userSvt.createdAt` = **这一只副本**的获得时间，不是首次获得
