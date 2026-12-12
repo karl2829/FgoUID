@@ -52,9 +52,10 @@ def test_html_renders_without_missing_keys():
                         "monthly_bag": {"2026-08": 1},
                         "coll_five": 480, "draws": 39275, "rate": 1.1563})
     html = timeline_card.timeline_html(m)
-    for label in ("五 星 出 货", "近一年抽到", "总 抽 数", "福 袋"):
+    for label in ("五 星 出 货", "近一年图鉴", "总 抽 数", "福 袋"):
         assert label in html
     assert "{{" not in html
+    assert 'class="nf">0</div>' in html   # 没五星显示 0，不是破折号
 
 
 def test_december_end_rolls_into_january():

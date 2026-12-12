@@ -30,9 +30,9 @@ def _bars(model: dict) -> tuple[str, str]:
     for r in rows:
         hd = max(3, round(BAR_H * r["draws"] / max_d)) if r["draws"] else 3
         hf = max(3, round(BAR_H * r["five"] / max_f)) if r["five"] else 3
-        f_lab = str(r["five"]) if r["five"] else "—"
+        f_lab = str(r["five"])          # 没五星也要显示 0，不显示破折号
         d_lab = f'{r["draws"]:,}' if r["draws"] else "—"
-        cls_f = "" if r["five"] else " dim"
+        cls_f = ""                       # 0 也用正常颜色，避免看不清
         cls_d = "" if r["draws"] else " dim"
         bars.append(
             f'<div class="col">'
@@ -58,8 +58,8 @@ def _kpi(model: dict) -> str:
               f'<div class="mtx"><div class="mname">{nickname.to_html(str(m.get("name") or "未知御主"))}</div>'
               f'<div class="muid">UID {_html.escape(str(m.get("uid") or ""))}</div></div></div>')
     items = [
-        ("五 星 出 货", f'{w["five"]:,}<s>个</s>', "含重复，只算实际抽到"),
-        ("近一年抽到", f'{w["unique"]:,}<s>位</s>', "不重复的五星从者"),
+        ("五 星 出 货", f'{w["five"]:,}<s>骑</s>', "含重复，只算实际抽到"),
+        ("近一年图鉴", f'{w["unique"]:,}<s>位</s>', "不重复的五星从者"),
         ("总 抽 数", f'{w["draws"]:,}<s>抽</s>', "按卡池开卡时间归入近一年"),
         ("出 货 率", f'{w["rate"]:.2f}<s>%</s>', "（五星−福袋）÷（抽数−福袋抽数）"),
         ("福 袋", f'{w.get("bag_times", w["bag"])}<s>次</s>', "本期开出次数"),
