@@ -81,7 +81,7 @@ def _gacha_table() -> dict[int, dict]:
         st, en = int(info.get("started_at") or 0), int(info.get("ended_at") or 0)
         if st > now + 30 * 86400 and abs(st - en) <= 86400:
             info["started_at"] = info["ended_at"] = 0
-    out.update(_gacha_overrides())
+    out = _merge_gacha(out, _gacha_overrides())
     return out
 
 
@@ -98,6 +98,20 @@ def user_gacha_times(meta: dict) -> dict[int, int]:
         if gid and ts:
             out[gid] = ts
     return out
+
+
+def _merge_gacha(base: dict, overrides: dict) -> dict:
+    """字段级合并补录表：没写的字段（尤其 featured）保留 DB 值。"""
+    for gid, info in overrides.items():
+        cur = base.get(gid)
+        if cur is None:
+            base[gid] = info
+            continue
+        for key, val in info.items():
+            if key == "featured" and not val:
+                continue
+            cur[key] = val
+    return base
 
 
 def gacha_table_for(meta: dict) -> dict[int, dict]:
