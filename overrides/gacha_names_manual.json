@@ -22,5 +22,41 @@
     "gtype": "stone",
     "started_at": 1797004800,
     "ended_at": 1797091199
+  },
+  "14": {
+    "name": "限时 阿尔托莉雅·潘德拉贡〔Lily〕 推荐召唤",
+    "gtype": "friendPoint",
+    "started_at": 1796882400,
+    "ended_at": 1798523999
+  },
+  "15": {
+    "name": "限时 哈贝特洛特 推荐召唤",
+    "gtype": "friendPoint",
+    "started_at": 1796882400,
+    "ended_at": 1798523999
+  },
+  "16": {
+    "name": "限时 岸波白野(男性)推荐召唤",
+    "gtype": "friendPoint",
+    "started_at": 1796882400,
+    "ended_at": 1798523999
+  },
+  "17": {
+    "name": "限时 岸波白野(女性) 推荐召唤",
+    "gtype": "friendPoint",
+    "started_at": 1796882400,
+    "ended_at": 1798523999
+  },
+  "18": {
+    "name": "限时 复刻 唠唠叨叨邪马台国2021",
+    "gtype": "friendPoint",
+    "started_at": 1796882400,
+    "ended_at": 1798523999
+  },
+  "19": {
+    "name": "限时 复刻 从漫画了解！Fate/Grand Order 联动活动",
+    "gtype": "friendPoint",
+    "started_at": 1796882400,
+    "ended_at": 1798523999
   }
 }
