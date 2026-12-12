@@ -2,7 +2,7 @@
 module: profile
 title: 个人数据
 status: stable
-updated: 2026-12-11
+updated: 2026-12-12
 code: [core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/nickname.py]
 tests: [tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_nickname.py]
 depends: [login-import, wiki-data]
@@ -264,6 +264,7 @@ depends: [login-import, wiki-data]
 | 2026-12-09 | 昵称颜色解析（`[g]` 金色）；冠位助战改 7 席一行、冠位职阶图标、32px 礼装图标；与旅程记录共用 `grand_view.py` | 本次 |
 | 2026-12-09 | 冠位等级移入头像底部（金色居中），昵称居中 | 本次 |
 | 2026-12-09 | 去掉等级上方横线；礼装 36px，三行同宽 116px | 本次 |
+| 2026-12-12 | 全部/年度记录改用 `userSvt.createdAt` 作为玩家获得时间；`userSvtCollection.createdAt` 是实装/图鉴登记日，不再冒充首次获得 | 本次 |
 | 2026-12-09 | 头像/昵称/礼装三行同轴左对齐，修正右侧偏移 | 本次 |
 | 2026-12-09 | 图鉴/我的羁绊补右上角数据截至；全模块 24h 琥珀提示 | 本次 |
 | 2026-12-10 | 新增 `fgo我的从者` / `fgo我的百级从者`（100+，最多 100 位，等级卡；两条同输出）| 本次 |

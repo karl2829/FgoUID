@@ -74,7 +74,7 @@ bash tools/update_ce.sh --check        # 看礼装是否有新数据
 **动数据逻辑前先读 [`docs/DATA-RULES.md`](docs/DATA-RULES.md)**，里面是实测过的结论（术语先看 [`docs/GLOSSARY.md`](docs/GLOSSARY.md)：**灵基 1/2/3 = 战斗形象，只有三套，不是突破次数**）：
 
 - `userSvt.createdAt` 是「这一只副本」的时间；满宝后多出的副本是独立一行 → 首次获取取 `min`
-- `userSvtCollection.createdAt` 是首次获得，但不会随新抽到更新
+- `userSvtCollection.createdAt` 是**实装 / 图鉴登记日**，不是玩家获得时间；首次获得只能用 `userSvt`
 - `userGacha` 只有 `gachaId + num`，没有时间/类型 → 未映射池无法判断年份
 - 总抽数要排除 `gacha_type='friendPoint'`（不能按池名判断）
 - 出货率 = (五星 − 福袋次数) / (总抽 − 福袋抽数 + 福袋次数)
@@ -120,7 +120,7 @@ bash tools/update_ce.sh --check        # 看礼装是否有新数据
 
 - 逐抽记录只有 **60 天**（游戏端滚动删除），更早的只能靠「图鉴累计次数 + 年度快照」
 - `userSvt.createdAt` 是**单只副本**的时间（满宝后多出的副本独立成行）→ 首次获取要取 `min`
-- `userSvtCollection.createdAt` = 首次获得，但**不随新抽到更新**
+- `userSvtCollection.createdAt` = **实装 / 图鉴登记日**，不是玩家获得时间（详见 `docs/DATA-RULES.md`）
 - `userGacha` 只有 `gachaId + num`，没有时间/类型
 - 福袋必出五星，但记录过期后**无法定位是哪只** → 卡片上用问号占位
 - 详细口径见 `docs/DATA-RULES.md`，待办见 `docs/TODO.md`「已知限制」
