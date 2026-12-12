@@ -51,10 +51,10 @@ def _bars(model: dict) -> tuple[str, str]:
 def _kpi(model: dict) -> str:
     w = model["window"]
     items = [
-        ("五 星 出 货", f'{w["five"]:,}<s>个</s>', "含重复，仅当前持有"),
-        ("近一年首次获得", f'{w["unique"]:,}<s>位</s>', "不重复的五星从者"),
+        ("五 星 出 货", f'{w["five"]:,}<s>个</s>', "含重复，只算实际抽到"),
+        ("近一年抽到", f'{w["unique"]:,}<s>位</s>', "不重复的五星从者"),
         ("总 抽 数", f'{w["draws"]:,}<s>抽</s>', "按卡池开卡时间归入近一年"),
-        ("出 货 率", f'{w["rate"]:.2f}<s>%</s>', "五星出货 ÷ 总抽数"),
+        ("出 货 率", f'{w["rate"]:.2f}<s>%</s>', "（五星−福袋）÷（抽数−福袋抽数）"),
         ("福 袋", f'{w.get("bag_times", w["bag"])}<s>次</s>', "本期开出次数"),
     ]
     return "".join(f'<div class="b"><div class="k">{k}</div><div class="v">{v}</div>'
