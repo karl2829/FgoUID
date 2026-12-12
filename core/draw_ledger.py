@@ -47,6 +47,31 @@ def _kind(ginfo: dict) -> str:
     return KIND_UNKNOWN
 
 
+def _approx_ts(gid: int, gacha: dict) -> int:
+    """未知开池时间的 gachaId：用同号段（前 4 位）的相邻已知池近似排序。
+
+    国服 id 是「号段 + 序号」（如 5003xxx 是 2026 年、5000xxxx 是早期），
+    直接比数值会把 50000251 排到 5003761 后面；按号段/序号比较才符合时间顺序。
+    忽略 2030 年这类占位/异常时间。
+    """
+    def _parts(x: int) -> tuple[int, int]:
+        t = str(int(x))
+        return (int(t[:4]), int(t[4:] or 0)) if len(t) > 4 else (int(t), 0)
+
+    pref, seq = _parts(gid)
+    best = 0
+    limit = int(time.time()) + 30 * 86400
+    for gid2, info in gacha.items():
+        try:
+            p2, s2 = _parts(int(gid2))
+            ts = int(info.get("started_at") or 0)
+            if p2 == pref and s2 <= seq and 0 < ts <= limit:
+                best = max(best, ts)
+        except (TypeError, ValueError):
+            continue
+    return best
+
+
 def _pool_entries(meta: dict) -> list[dict]:
     sync = (meta or {}).get("sync") or {}
     hist = sync.get("hist") or {}
@@ -87,7 +112,33 @@ def _pool_entries(meta: dict) -> list[dict]:
         stats["verified"] = ok
         stats["reason"] = reason
         stats["period"] = _period(ginfo)
+        stats["has_hist"] = True
         entries.append(stats)
+
+    # userGacha 里有抽数、但没留下逐抽记录的池：也展示，标「无逐抽记录」
+    hist_ids = {str(pid) for pid in hist}
+    for gid, n in (nums or {}).items():
+        try:
+            num = int(n or 0)
+            pid = str(gid)
+        except (TypeError, ValueError):
+            continue
+        if num <= 0 or pid in hist_ids:
+            continue
+        ginfo = gacha.get(int(gid)) or {}
+        if str(ginfo.get("gtype") or "") == "friendPoint":
+            continue
+        kind = _kind(ginfo) if ginfo else KIND_UNKNOWN
+        started = int(ginfo.get("started_at") or 0)
+        if not started:
+            started = _approx_ts(int(gid), gacha)
+        entries.append({
+            "gid": pid, "name": ginfo.get("name") or f"未收录卡池 #{pid}",
+            "kind": kind, "draws": 0, "num": num, "started_at": started,
+            "period": _period(ginfo), "last_ts": started, "first_ts": 0,
+            "verified": False, "counted": False, "reason": "无逐抽记录",
+            "incomplete": True, "has_hist": False,
+        })
 
     # 有效统计起点 = 最早一个已核实池的开池日
     ok_starts = [int(e["started_at"] or 0) for e in entries
@@ -95,6 +146,10 @@ def _pool_entries(meta: dict) -> list[dict]:
     eff_start = min(ok_starts) if ok_starts else 0
 
     for e in entries:
+        if not e.get("has_hist", True):
+            e["counted"] = False
+            e["reason"] = e.get("reason") or "无逐抽记录"
+            continue
         if e["verified"]:
             e["counted"] = True
             e["reason"] = ""
@@ -115,7 +170,8 @@ def _pool_entries(meta: dict) -> list[dict]:
 def build(meta: dict, limit: int = DEFAULT_LIMIT, uid: int | str | None = None) -> dict:
     limit = max(1, min(int(limit or DEFAULT_LIMIT), MAX_LIMIT))
     entries = _pool_entries(meta)
-    entries.sort(key=lambda e: -int(e.get("last_ts") or 0))
+    entries.sort(key=lambda e: (int(e.get("last_ts") or 0), int(e.get("gid") or 0)),
+                 reverse=True)
     total = len(entries)
     pools = []
     for e in entries[:limit]:
@@ -128,6 +184,7 @@ def build(meta: dict, limit: int = DEFAULT_LIMIT, uid: int | str | None = None) 
             "period": e.get("period") or "开池时间未知",
             "draws": num,
             "recorded": cards,
+            "has_hist": bool(e.get("has_hist", True)),
             "date": _fmt_md(e.get("last_ts")),
             "counted": bool(e.get("counted")),
             "reason": e.get("reason") or "",
