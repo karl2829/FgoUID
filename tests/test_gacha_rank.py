@@ -123,23 +123,23 @@ def test_unbound_group_members_are_ignored(monkeypatch):
     d = _build(members)
     assert d["members"] == 1 and d["eligible"] == 1
 
-
-def test_tier_gradients_progress():
+def test_tier_colors_progress():
     from core import rating
 
-    assert rating.gradient(1.50).endswith("#D9A020,#FFD86B,#FFFBE0)")
-    assert rating.gradient(0.50).endswith("#B33A3A,#E85D5D,#FF9A9A)")
-    names = [rating.rating(r)[0] for r in (0.50, 0.75, 0.90, 1.00, 1.10, 1.30, 1.50)]
-    assert names == ["终局非酋", "迦勒底非酋", "平稳保底", "人理守护者",
-                     "迦勒底欧皇", "异闻带欧皇", "冠位欧皇"]
-    # 越欧越亮：冠位亮端比迦勒底亮端更接近白
-    assert rating.GRADIENTS["冠位欧皇"][2] == "#FFFBE0"
-    assert rating.GRADIENTS["迦勒底欧皇"][2] == "#F2D68C"
+    # 欧皇都是金色，按暗金 → 正常金 → 亮金递进
+    assert rating.progressive(1.10) == "#B8860B"
+    assert rating.progressive(1.30) == "#E3C36B"
+    assert rating.progressive(1.50) == "#FFE066"
+    assert rating.progressive(0.50) == "#E05252"
+    assert rating.progressive(0.75) == "#F08A5D"
+    assert rating.progressive(0.90) == "#B7C2D2"
+    assert rating.progressive(1.00) == "#7FB8E8"
 
 
-def test_row_uses_tier_gradient_for_all_stats(monkeypatch):
+def test_row_uses_tier_color_for_all_stats(monkeypatch):
     members = _patch(monkeypatch, {"1": 1}, {"u1": _model(7000, 1.36, name="甲")})
     h = gacha_rank_card.html(_build(members), set())
-    assert h.count('class="tg"') == 5      # 出货率/平均/五星/总抽数/评级
-    assert "background:linear-gradient(90deg,#C08A10,#F5C542,#FFE9A8)" in h
-    assert 'background:linear-gradient' in h
+    # 四个数据 + 等级标签都用同一等级色（1.36 → 异闻带正常金）
+    assert h.count('style="color:#E3C36B"') == 5
+    assert '<span style="color:#E3C36B">异闻带欧皇</span>' in h
+    assert '<div class="v" style="color:#E3C36B">1.36<s>%</s></div>' in h
