@@ -11,6 +11,14 @@ from . import card_time, render, store
 TEMPLATE_FILE = Path(__file__).resolve().parent.parent / "templates" / "draw_ledger_card.html"
 
 
+def _num(n: int) -> str:
+    if n >= 1_000_000:
+        return f"{n / 10000:.0f}万"
+    if n >= 10_000:
+        return f"{n / 10000:.1f}万"
+    return str(n)
+
+
 def _rows(data: dict) -> str:
     esc = _html.escape
     out = []
@@ -21,7 +29,7 @@ def _rows(data: dict) -> str:
         draws = int(p.get("draws") or 0)
         recorded = int(p.get("recorded") or 0)
         if draws:
-            num_html = f'{draws}<small>抽</small>'
+            num_html = f'{_num(draws)}<small>抽</small>'
         else:
             num_html = '—<small>抽</small>'
         rec_html = ""

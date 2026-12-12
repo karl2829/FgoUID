@@ -60,6 +60,20 @@ def test_ledger_sorted_by_last_draw_and_limit(monkeypatch):
     assert [p["gid"] for p in data["pools"]] == ["1", "2", "3"]
 
 
+def test_unknown_friend_pool_inferred_from_exp_cards(monkeypatch):
+    """未收录 gachaId 但有经验卡掉落 → 识别为友情点召唤。"""
+    now = int(time.time())
+    _patch(monkeypatch, {})
+    rows = [[1, 100, now - 100], [1, 200, now - 90], [11, 8400010, now - 80]]
+    data = dl.build(_meta({"18": rows}, {"18": 520}), 50, "u1")
+    p = data["pools"][0]
+    assert p["kind"] == "友情"
+    assert "友情点召唤" in p["name"]
+    assert p["draws"] == 520 and p["recorded"] == 2
+    assert p["counted"] is False
+    assert p["reason"] == "友情池不参与统计"
+
+
 def test_ledger_no_hist_text_and_html():
     data = dl.build(_meta({}, {}), 50)
     assert data["total"] == 0
