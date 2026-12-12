@@ -57,7 +57,9 @@ def _row_html(r: dict, avail: set[str]) -> str:
         av = f'<div class="av noimg">{initial}</div>'
     me = " me" if r.get("me") else ""
     chip = '<span class="y">你</span>' if r.get("me") else ""
-    color = esc(str(r.get("color") or "#E3C36B"))
+    grad = str(r.get("grad") or
+               "linear-gradient(90deg,#E3C36B,#E3C36B,#E3C36B)")
+    clip = "-webkit-background-clip:text;background-clip:text;color:transparent"
     name = nickname.to_html(str(r.get("name") or "未知御主"))
     gap = '<div class="gap">· · ·</div>' if r.get("gap_before") else ""
     rate_txt = f'{float(r.get("rate") or 0):.2f}'
@@ -66,6 +68,13 @@ def _row_html(r: dict, avail: set[str]) -> str:
     draws_txt = f'{int(r.get("draws") or 0):,}'
     tier_txt = esc(str(r.get("tier") or ""))
 
+    def _val(text: str, unit: str = "") -> str:
+        unit_html = f'<s>{unit}</s>' if unit else ""
+        return (f'<div class="v" style="background:{grad};{clip}">'
+                f'{text}{unit_html}</div>')
+
+    tier_html = (f'<span style="display:inline-block;background:{grad};'
+                 f'{clip}">{tier_txt}</span>')
     return (
         gap
         + f'<div class="row{me}">'
@@ -73,20 +82,16 @@ def _row_html(r: dict, avail: set[str]) -> str:
         + f'<div class="avw">{av}</div>'
         + f'<div class="who"><div class="nm">{name}{chip}</div>'
         + f'<div class="uid">UID {esc(str(r.get("code") or ""))}'
-        + f'<span class="sep">　·　</span>'
-        + f'<span style="color:{color}">{tier_txt}</span>'
+        + f'<span class="sep">　·　</span>{tier_html}'
         + '</div></div>'
         + f'<div class="st rate"><div class="k">出货率</div>'
-        + f'<div class="v" style="color:{color}">'
-        + f'{rate_txt}<s>%</s></div></div>'
+        + _val(rate_txt, "%") + '</div>'
         + f'<div class="st avg"><div class="k">平均</div>'
-        + f'<div class="v" style="color:{color}">'
-        + f'{avg_txt}<s>抽/五星</s></div></div>'
+        + _val(avg_txt, "抽/五星") + '</div>'
         + f'<div class="st five"><div class="k">五星总数</div>'
-        + f'<div class="v" style="color:{color}">'
-        + f'{five_txt}<s>骑</s></div></div>'
+        + _val(five_txt, "骑") + '</div>'
         + f'<div class="st draws"><div class="k">总抽数</div>'
-        + f'<div class="v" style="color:{color}">{draws_txt}</div></div>'
+        + _val(draws_txt) + '</div>'
         + '</div>'
     )
 

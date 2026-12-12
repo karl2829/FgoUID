@@ -123,23 +123,24 @@ def test_unbound_group_members_are_ignored(monkeypatch):
     d = _build(members)
     assert d["members"] == 1 and d["eligible"] == 1
 
-def test_tier_colors_progress():
+def test_tier_color_mixes():
     from core import rating
 
-    # 欧皇都是金色，按暗金 → 正常金 → 亮金递进
-    assert rating.progressive(1.10) == "#B8860B"
-    assert rating.progressive(1.30) == "#E3C36B"
-    assert rating.progressive(1.50) == "#FFE066"
-    assert rating.progressive(0.50) == "#E05252"
-    assert rating.progressive(0.75) == "#F08A5D"
-    assert rating.progressive(0.90) == "#B7C2D2"
-    assert rating.progressive(1.00) == "#7FB8E8"
+    # 欧皇金 / 守护者白 / 非酋红；三种基色做「主色 + 点缀」
+    assert rating.gradient(1.10) == "linear-gradient(90deg,#DFAF3A,#FFF3C4,#DFAF3A)"  # 金中有白
+    assert rating.gradient(1.30) == "linear-gradient(90deg,#FFD24D,#FFF0A8,#FFD24D)"  # 亮金
+    assert rating.gradient(1.50) == "linear-gradient(90deg,#FFD25A,#FF9E2C,#FFD25A)"  # 金中带橙
+    assert rating.gradient(1.00) == "linear-gradient(90deg,#F7FAFF,#E3C36B,#F7FAFF)"  # 白中有金
+    assert rating.gradient(0.90) == "linear-gradient(90deg,#F2F5F9,#FFD9D9,#F2F5F9)"  # 白里一丝红
+    assert rating.gradient(0.75) == "linear-gradient(90deg,#E05252,#B44A9E,#E05252)"  # 红中带紫
+    assert rating.gradient(0.50) == "linear-gradient(90deg,#D94A4A,#7A1F1F,#D94A4A)"  # 红得发黑
 
 
-def test_row_uses_tier_color_for_all_stats(monkeypatch):
+def test_row_uses_tier_gradient_for_all_stats(monkeypatch):
     members = _patch(monkeypatch, {"1": 1}, {"u1": _model(7000, 1.36, name="甲")})
     h = gacha_rank_card.html(_build(members), set())
-    # 四个数据 + 等级标签都用同一等级色（1.36 → 异闻带正常金）
-    assert h.count('style="color:#E3C36B"') == 5
-    assert '<span style="color:#E3C36B">异闻带欧皇</span>' in h
-    assert '<div class="v" style="color:#E3C36B">1.36<s>%</s></div>' in h
+    grad = "linear-gradient(90deg,#FFD24D,#FFF0A8,#FFD24D)"   # 1.36 → 异闻带
+    assert h.count(f"background:{grad}") == 5                  # 四个数据 + 等级标签
+    assert '<div class="v" style="background:' + grad in h
+    assert '1.36<s>%</s>' in h
+    assert '>异闻带欧皇</span>' in h
