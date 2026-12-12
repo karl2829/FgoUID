@@ -3,7 +3,7 @@ type: cross-cutting
 module: search-routing
 title: 检索与指令路由
 status: stable
-updated: 2026-12-12
+updated: 2026-12-13
 code: [__init__.py, core/search.py, core/parsing.py, core/db.py]
 tests: [tests/test_search_resolve.py, tests/test_command_merge.py, tests/test_query_rules.py]
 depends: [alias, wiki-data]
@@ -71,6 +71,9 @@ depends: [alias, wiki-data]
 6. 别名精确命中直接出卡；否则只保留「名称完全一致 / 以查询词开头」的结果；仍无 → 静默。
 
 **个人数据长指令（2026-12-11）**：`我的硬币` / `我的图鉴` / `我的从者` / `我的百级从者` 注册为比 `我的`（档案）更长的精确命令，避免被 `fgo我的` 抢走；空格式 `fgo 我的硬币` 等由 `_SPACE_CMD` 兜底。旧 `硬币`/`图鉴` 保留为兼容别名。
+
+**抽卡排行（2026-12-13）**：`fgo抽卡排行` / `fgo抽卡群排行` 是显式命令，后缀直接贴「欧/非」
+（`fgo抽卡排行非`）也识别；`fgo_any` 的「抽卡」前缀分支会跳过，避免双回复。
 
 **从者资料细分卡（2026-12-10）**：`fgo从者技能/宝具/追加技能` 是 `fgo从者` 的子路由，
 在通用「末尾数字 = 套号」之前先拆：
@@ -160,3 +163,4 @@ depends: [alias, wiki-data]
 | 2026-12-10 | 从者技能/宝具/追加技能：精确式支持编号/套号，简略式只名称/别名，无空格名字不响应 | 75ce317 |
 | 2026-12-11 | 新增个人数据长指令 `我的硬币` / `我的图鉴` / `我的从者` / `我的百级从者`，并接入空格兜底 | 本次 |
 | 2026-12-12 | 抽卡记录路由：`fgo抽卡记录`→最近，新增 `fgo最近抽卡记录` / `fgo年抽卡记录` / `fgo2026抽卡记录`；`fgo全部抽卡记录` 不变 | 本次 |
+| 2026-12-13 | 新增 `fgo抽卡排行`（欧/非后缀）显式命令；`fgo_any` 跳过 | 本次 |

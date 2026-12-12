@@ -269,7 +269,8 @@ def test_face_items_include_ces_and_are_newest_first(monkeypatch):
 def test_detail_keeps_all_five_stars_even_beyond_twelve(monkeypatch):
     """池里掉落超过 12 个时，较早的五星也不能被截掉（果子龙 2 只只显示 1 只）。"""
     now = int(time.time())
-    gacha = {1: {"name": "限定池", "gtype": "stone", "started_at": now - 50000}}
+    # started_at 与记录同一天，避免跨午夜时 _verify 判成「未覆盖开池首日」
+    gacha = {1: {"name": "限定池", "gtype": "stone", "started_at": now - 1000}}
     rows = [[1, 100, now - 1000], [1, 101, now - 900]]
     rows += [[1, 200, now - 800 + i] for i in range(20)]
     _patch(monkeypatch, gacha, SVT, CE)
