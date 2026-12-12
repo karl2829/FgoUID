@@ -2199,7 +2199,23 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
         handled: set[int] = set()
         keep_hist = hist_on()                   # 关掉只是不落盘，照样拉来渲染「近期卡池」
         # 抓取成功/明确跳过的池才推进 seen；失败的池不推进，下次登录重试
-        known_seen = sync_old.get("hist_seen") or known_nums
+        known_seen = dict(sync_old.get("hist_seen") or known_nums or {})
+        # 一次性回补：旧逻辑会把「卡池表没收录、被窗口过滤」的池也写进 hist_seen，
+        # 导致补了名字也不重拉。这里把「没有 hist、又不在卡池表」的 seen 清掉重问一次。
+        if sync_old.get("hist_seen_ver") != 2:
+            try:
+                from .core.db import _conn
+
+                con = _conn()
+                try:
+                    raw_ids = {int(r[0]) for r in con.execute("SELECT id FROM gacha_names")}
+                finally:
+                    con.close()
+                for gid in list(known_seen):
+                    if gid not in known_hist and int(gid) not in raw_ids:
+                        known_seen.pop(gid, None)
+            except Exception:
+                pass
         if known_hist:
             alive = fgo_login_core.pools_in_window(
                 [int(r["gachaId"]) for r in (rep.get("userGacha") or [])
@@ -2303,6 +2319,7 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
             "gacha_raw": gacha_raw,
             # 只读模式不覆盖已存的区间统计
             "hist_seen": seen if keep_hist else (sync_old.get("hist_seen") or {}),
+            "hist_seen_ver": 2,
             "hist_base": base if keep_hist else (sync_old.get("hist_base") or {}),
             "hist_gaps": gaps if keep_hist else (sync_old.get("hist_gaps") or []),
             "hist_incomplete": incomplete if keep_hist

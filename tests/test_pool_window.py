@@ -59,7 +59,8 @@ def test_ongoing_pool_always_kept():
 
 
 def test_unknown_ids_ignored():
-    assert pools_in_window([999999999], int(time.time())) == set()
+    # 元数据缺失的池不能断言 60 天内没抽过：保守保留，请求一次官方记录
+    assert pools_in_window([999999999], int(time.time())) == {999999999}
 
 
 def test_friend_point_detected():

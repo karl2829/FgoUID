@@ -320,49 +320,54 @@ def is_stale_long_pool(gacha_id: int, since: int) -> bool:
 
 
 def pools_in_window(gacha_ids: list[int], since: int) -> set[int]:
-    """在这些卡池里，挑出「在 since 之后还开过」的那些。
+    """挑出「since 之后还可能查到逐抽」的卡池。
 
-    判定用卡池表的 started_at / ended_at：
-    - ended_at >= since：窗口内还开着（含 2038 那种永不过期）
-    - ended_at 缺失(0) 时退回看 started_at：窗口内才开的也算
-    - 两个时间都没有的老池直接跳过（不可能有窗口内抽取）
-    卡池在窗口内没开过，就不可能有窗口内的抽取记录，所以这个过滤是无损的。
+    已知卡池按卡池表的 started_at / ended_at 判断；**卡池表没收录的 ID 不能直接
+    丢掉**——它有可能是新池/特殊池，只是 wiki 还没同步。保守做法是保留，让它向
+    官方请求一次，官方返回空（60 天外）后再由 hist_seen 记住，不重复请求。
     """
     if not since or not gacha_ids:
         return set(gacha_ids)
     from .db import _conn
 
     out: set[int] = set()
+    known: set[int] = set()
     con = _conn()
     try:
         for i in range(0, len(gacha_ids), 400):
             chunk = gacha_ids[i:i + 400]
             marks = ",".join("?" * len(chunk))
             rows = con.execute(
-                f"""SELECT id FROM gacha_names
-                     WHERE id IN ({marks})
-                       AND (ended_at >= ?
-                            OR (ended_at = 0 AND started_at >= ?))""",
-                chunk + [since, since]).fetchall()
-            out.update(int(r[0]) for r in rows)
+                f"""SELECT id, ended_at, started_at FROM gacha_names
+                     WHERE id IN ({marks})""", chunk).fetchall()
+            for gid, ended, started in rows:
+                gid = int(gid)
+                known.add(gid)
+                ended, started = int(ended or 0), int(started or 0)
+                if ended >= since or (ended == 0 and started >= since):
+                    out.add(gid)
     except Exception:
         return set(gacha_ids)
     finally:
         con.close()
-    # 卡池表没收录、但人工补过时间的 gachaId 也要纳入同步
+    # 人工补录的池按补录时间判断；完全没元数据的池保守保留
     try:
         from .recent_record import _gacha_overrides
 
         ov = _gacha_overrides()
-        for gid in gacha_ids:
-            if gid in out or gid not in ov:
-                continue
-            info = ov[gid]
-            ended, started = int(info.get("ended_at") or 0), int(info.get("started_at") or 0)
-            if ended >= since or (ended == 0 and started >= since):
-                out.add(gid)
     except Exception:
-        pass
+        ov = {}
+    for gid in gacha_ids:
+        if gid in known:
+            continue
+        info = ov.get(gid)
+        if not info:
+            out.add(gid)          # 元数据缺失：不能断言 60 天内没抽过
+            continue
+        ended = int(info.get("ended_at") or 0)
+        started = int(info.get("started_at") or 0)
+        if ended >= since or (ended == 0 and started >= since):
+            out.add(gid)
     return out
 
 
