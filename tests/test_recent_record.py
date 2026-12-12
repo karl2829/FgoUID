@@ -328,3 +328,12 @@ def test_detail_skips_ce4_only_pool(monkeypatch):
                           {"0": 1, "1": 2, "2": 1}), {})
     assert "只有四星礼装" not in [p["name"] for p in data["pools"]]
     assert data["quiet"]["pools"] == 1
+
+
+def test_override_keeps_db_featured():
+    """补录表没写 featured 时，不能把 DB 的 UP 名单清空。"""
+    from core.recent_record import _merge_gacha
+
+    out = _merge_gacha({1: {"name": "旧", "featured": {100}}},
+                       {1: {"name": "新", "featured": set()}})
+    assert out[1]["name"] == "新" and out[1]["featured"] == {100}
