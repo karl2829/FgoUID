@@ -2200,6 +2200,9 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
         keep_hist = hist_on()                   # 关掉只是不落盘，照样拉来渲染「近期卡池」
         # 抓取成功/明确跳过的池才推进 seen；失败的池不推进，下次登录重试
         known_seen = dict(sync_old.get("hist_seen") or known_nums or {})
+        # 旧逻辑会把没见过/没拉过的池记成 seen=0，冒充基线；0 不能当基线
+        if int(sync_old.get("hist_seen_ver") or 0) < 3:
+            known_seen = {k: v for k, v in known_seen.items() if int(v or 0) > 0}
         # 一次性回补：旧逻辑会把「卡池表没收录、被窗口过滤」的池也写进 hist_seen，
         # 导致补了名字也不重拉。这里把「没有 hist、又不在卡池表」的 seen 清掉重问一次。
         if sync_old.get("hist_seen_ver") != 2:
@@ -2240,6 +2243,9 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
         old_full = {pid: fgo_login_core.expand(rows) for pid, rows in known_hist.items()}
         now = int(time.time())
         gaps = list(sync_old.get("hist_gaps") or [])
+        # 旧版本产生的「0 天缺口」是 seen=0 假基线造成的，不是真实断档
+        if int(sync_old.get("hist_seen_ver") or 0) < 3:
+            gaps = [g for g in gaps if int(g.get("days") or 0) > 0]
         base = dict(sync_old.get("hist_base") or {})
         seen = dict(known_seen)
         last_sync_at = int(sync_old.get("at") or 0)
@@ -2321,7 +2327,7 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
             "gacha_raw": gacha_raw,
             # 只读模式不覆盖已存的区间统计
             "hist_seen": seen if keep_hist else (sync_old.get("hist_seen") or {}),
-            "hist_seen_ver": 2,
+            "hist_seen_ver": 3,
             "hist_base": base if keep_hist else (sync_old.get("hist_base") or {}),
             "hist_gaps": gaps if keep_hist else (sync_old.get("hist_gaps") or []),
             "hist_incomplete": incomplete if keep_hist
