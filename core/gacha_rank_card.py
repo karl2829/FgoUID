@@ -66,8 +66,11 @@ def _row_html(r: dict, avail: set[str]) -> str:
     draws_txt = f'{int(r.get("draws") or 0):,}'
     tier_txt = esc(str(r.get("tier") or ""))
 
+    clip = "-webkit-background-clip:text;background-clip:text;color:transparent"
+
     def _tg(text: str, unit: str = "") -> str:
-        body = f'<span class="tg" style="background:{grad}">{text}</span>'
+        body = (f'<span class="tg" style="background:{grad};{clip}">'
+                f'{text}</span>')
         return body + (f'<s>{unit}</s>' if unit else "")
 
     return (
@@ -78,7 +81,7 @@ def _row_html(r: dict, avail: set[str]) -> str:
         + f'<div class="who"><div class="nm">{name}{chip}</div>'
         + f'<div class="uid">UID {esc(str(r.get("code") or ""))}'
         + f'<span class="sep">　·　</span>'
-        + f'<span class="tg" style="background:{grad}">{tier_txt}</span>'
+        + f'<span class="tg" style="background:{grad};{clip}">{tier_txt}</span>'
         + '</div></div>'
         + f'<div class="st rate"><div class="k">出货率</div>'
         + f'<div class="v">{_tg(rate_txt, "%")}</div></div>'
