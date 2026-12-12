@@ -141,5 +141,5 @@ def test_row_uses_tier_gradient_for_all_stats(monkeypatch):
     members = _patch(monkeypatch, {"1": 1}, {"u1": _model(7000, 1.36, name="甲")})
     h = gacha_rank_card.html(_build(members), set())
     assert h.count('class="tg"') == 5      # 出货率/平均/五星/总抽数/评级
-    assert "linear-gradient(90deg,#C08A10,#F5C542,#FFE9A8)" in h
-    assert 'background-image:linear-gradient' in h
+    assert "background:linear-gradient(90deg,#C08A10,#F5C542,#FFE9A8)" in h
+    assert 'background:linear-gradient' in h
