@@ -330,6 +330,8 @@ depends: [login-import, gacha-event]
     开池时间未知 / 暂无有效统计起点）。
 - 排序：有逐抽记录的按最后一条记录时间倒序；无记录的按卡池开池时间近似排序。
   默认显示最近 **50** 个池（`DEFAULT_LIMIT`，上限 200）。
+- 日期占位：Atlas 对常驻/剧情池可能给 `2030-07-30`（开=关）占位，导入时清零，
+  不参与排序；远期结束时间（如 2038）显示为「长期」。
 - 文件：`core/draw_ledger.py`（数据）、`core/draw_ledger_card.py` + `templates/draw_ledger_card.html`（渲染）。
 - 测试：`tests/test_draw_ledger.py`。
 
@@ -369,3 +371,4 @@ depends: [login-import, gacha-event]
 | 2026-12-12 | 修正同步候选池：未收录 gachaId 不再被窗口过滤丢弃；旧 hist_seen 一次性回补 | 本次 |
 | 2026-12-12 | 补录 5003793/5003868/5003885「从者全骑推荐召唤」；Atlas 单池接口可人工核名 | 本次 |
 | 2026-12-12 | 补录友情点 14–19（按 Atlas gtype=friendPoint 排除）；用户重登后 5003762 已拉到官方明细 | 本次 |
+| 2026-12-12 | 清理 Atlas 2030-07-30 占位日期，避免「亚种3up后剧情池」排到最前；2038 显示长期 | 本次 |

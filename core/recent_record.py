@@ -75,6 +75,12 @@ def _gacha_table() -> dict[int, dict]:
             con.close()
     except Exception:
         return _gacha_overrides()
+    # 清掉占位日期（如 2030-07-30 的常驻/剧情池），避免被当成未来卡池排到最前
+    now = int(time.time())
+    for info in out.values():
+        st, en = int(info.get("started_at") or 0), int(info.get("ended_at") or 0)
+        if st > now + 30 * 86400 and abs(st - en) <= 86400:
+            info["started_at"] = info["ended_at"] = 0
     out.update(_gacha_overrides())
     return out
 
