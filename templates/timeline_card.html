@@ -37,8 +37,11 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .kpi .v s{font-size:12px;color:var(--text-3);text-decoration:none;margin-left:6px}
 .kpi .d{font-size:10px;color:var(--text-3);margin-top:5px;letter-spacing:.02em;line-height:1.35}
 .kpi .master{flex:1.55 1 0;display:flex;align-items:center;gap:10px;padding:10px 12px}
-.kpi .master .mpic{width:46px;height:46px;border-radius:10px;overflow:hidden;flex:0 0 46px;
+.kpi .master .mpic{position:relative;width:46px;height:46px;border-radius:10px;overflow:hidden;flex:0 0 46px;
   background:var(--slot);box-shadow:0 0 0 1.5px rgba(11,18,32,.72), 0 0 0 2.5px rgba(201,162,39,.5)}
+.kpi .master .mtag{position:absolute;left:1px;top:1px;z-index:2;font-size:8px;line-height:1.5;
+  padding:0 3px;border-radius:3px;color:#1B2740;letter-spacing:.04em;
+  background:linear-gradient(180deg,#F8EDCB,#C9A227)}
 .kpi .master .mpic img{display:block;width:46px;height:46px}
 .kpi .master .mpic .noimg{display:block;width:100%;height:100%;background:#16233A}
 .kpi .master .mtx{min-width:0}
@@ -126,13 +129,9 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 <div class="kpi">{{KPI}}</div>
 
 <div class="chart">
-  <div class="cap"><span class="u">每月五星 / 抽数</span><span class="unit">左＝五星（金）　右＝抽数（圣晶石蓝）</span></div>
+  <div class="cap"><span class="u">每月五星 / 抽数</span><span class="unit">金＝五星（UP/歪/福袋，含重复）　蓝＝抽数（按开池月）</span></div>
   <div class="bars">{{BARS}}</div>
   <div class="axis">{{AXIS}}</div>
-</div>
-<div class="legend">
-  <div class="it"><div class="dt"></div>左柱＝当月抽到五星（UP/歪/福袋，含重复）</div>
-  <div class="it"><div class="sw"></div>右柱＝当月抽数（按卡池开卡时间归月）</div>
 </div>
 
 <div class="sec"><div class="bar"></div><div class="t">数据分析</div>
