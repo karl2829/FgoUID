@@ -65,6 +65,7 @@ def test_missing_draws_no_change_or_no_baseline():
     last = now - 90 * 86400
     assert missing_draws({"1": 5}, {"1": 5}, {}, last) == {}
     assert missing_draws({}, {"2": 3}, {}, last) == {}
+    assert missing_draws({"1": 0}, {"1": 7}, {}, last) == {}
 
 
 def test_merge_rows_keeps_max_duplicate_count():
