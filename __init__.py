@@ -3030,7 +3030,8 @@ async def fgo_timeline(bot: Bot, ev: Event):
         return await bot.send("还没有你的账号数据。\n用 fgo导入 上传抓包数据，或 fgo登录 扫码授权。")
     from .core.account_card import reconcile as _reconcile
 
-    model = _reconcile(userprofile_load(uid, "year"))
+    # 优先用同步落盘的模型；旧 .userdata/raw 可能停留在上次扫码，会把时间轴拉回旧数据
+    model = userprofile.load(uid) or _reconcile(userprofile_load(uid, "year"))
     if not model:
         return await bot.send("账号数据读取失败，请重新 fgo登录。")
     meta = userprofile.load_meta(uid) or {}
