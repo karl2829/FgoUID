@@ -144,10 +144,8 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .verdict .rate{font-size:54px}
 .kvlist.single{grid-template-columns:1fr;gap:14px;padding-left:26px;
   border-left:1px solid rgba(255,255,255,.10);align-content:space-between}
-.kvlist.single .hero .k{font-size:12px;color:var(--text-3);letter-spacing:.18em}
-.kvlist.single .hero .v{font-size:40px;line-height:1.06;color:#FFF3D0;
-  font-variant-numeric:tabular-nums}
-.kvlist.single .hero .v s{font-size:13px;color:var(--text-3);text-decoration:none;margin-left:4px}
+.kv .v.gold{color:#F0D89A}
+.kv .v.sm{color:#FFF3D0}
 .scopeband{margin:12px var(--pad-x) 0;display:flex;border-radius:14px;overflow:hidden;
   background:linear-gradient(180deg,rgba(30,47,77,.72),rgba(16,26,42,.72));
   box-shadow:inset 0 0 0 1px rgba(201,162,39,.24)}
@@ -225,6 +223,7 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .kv .k{white-space:nowrap}
 .kv .dots{flex:1;border-bottom:1px dotted rgba(255,255,255,.16);transform:translateY(-3px)}
 .kv .v{color:#FFF3D0;font-size:23px;white-space:nowrap}
+.kv .v.gold{color:#F0D89A}
 .kv .v s{font-size:12px;color:var(--text-3);text-decoration:none;margin-left:3px}
 
 .recsum{margin:16px var(--pad-x) 0;padding:16px 20px;border-radius:12px;
@@ -381,6 +380,7 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   </div>
   <div class="pc-stats">
     <div><i>统计卡池</i><b>{{VER_POOLS}}<s>个</s></b></div>
+    <div><i>统计抽数</i><b>{{TOTAL_DRAWS}}<s>抽</s></b></div>
     <div><i>核实抽数</i><b>{{VER_DRAWS}}<s>抽</s></b></div>
     <div><i>断档抽数</i><b>{{GAP_DRAWS}}<s>抽</s></b></div>
   </div>
@@ -397,8 +397,7 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
     <div class="desc">{{TIER_DESC}}</div>
   </div>
   <div class="kvlist single">
-    <div class="hero"><div class="k">总抽数</div>
-      <div class="v">{{TOTAL_DRAWS}}<s>抽</s></div></div>
+    <div class="kv"><span class="k">总抽数</span><span class="dots"></span><span class="v gold">{{TOTAL_DRAWS}}<s>抽</s></span></div>
     <div class="kv"><span class="k">五星从者</span><span class="dots"></span><span class="v">{{SUM_FIVE}}<s>骑</s></span></div>
     <div class="kv"><span class="k">四星从者</span><span class="dots"></span><span class="v">{{SUM_FOUR}}<s>骑</s></span></div>
     <div class="kv"><span class="k">福袋次数</span><span class="dots"></span><span class="v">{{BAG_TIMES}}<s>次</s></span></div>
