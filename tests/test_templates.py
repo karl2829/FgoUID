@@ -63,7 +63,7 @@ def test_render_builders_fill_everything():
                          "monthly_bag": {"2026-08": 1},
                          "coll_five": 480, "draws": 39275, "rate": 1.15})
     html = timeline_card.timeline_html(tl)
-    assert "{{" not in html and "五星出货" in html
+    assert "{{" not in html and "五 星 出 货" in html
 
     model = {
         "date": "2026-12-01", "title": "今 日 老 婆", "name": "测试", "name_jp": "",
