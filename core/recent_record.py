@@ -85,6 +85,34 @@ def _gacha_table() -> dict[int, dict]:
     return out
 
 
+def user_gacha_times(meta: dict) -> dict[int, int]:
+    """从登录快照的 userGacha 取卡池时间（createdAt ≈ 卡池开放/记录建立时间）。"""
+    out: dict[int, int] = {}
+    sync = (meta or {}).get("sync") or {}
+    for r in sync.get("gacha_raw") or []:
+        try:
+            gid = int(r.get("gachaId") or 0)
+            ts = int(r.get("createdAt") or r.get("updatedAt") or 0)
+        except (TypeError, ValueError):
+            continue
+        if gid and ts:
+            out[gid] = ts
+    return out
+
+
+def gacha_table_for(meta: dict) -> dict[int, dict]:
+    """卡池表 + 未收录 ID 用 userGacha.createdAt 兜底开池时间。"""
+    gacha = _gacha_table()
+    for gid, ts in user_gacha_times(meta).items():
+        info = gacha.get(gid)
+        if info is None:
+            gacha[gid] = {"name": f"未收录卡池 #{gid}", "gtype": "stone",
+                          "started_at": ts, "ended_at": 0, "featured": set()}
+        elif not int(info.get("started_at") or 0):
+            info["started_at"] = ts
+    return gacha
+
+
 def _card_tables() -> tuple[dict[int, dict], dict[int, dict]]:
     svt: dict[int, dict] = {}
     ce: dict[int, dict] = {}
@@ -281,7 +309,7 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
     bases = sync.get("hist_base") or {}
     gaps = list(sync.get("hist_gaps") or [])
     incomplete = bool(sync.get("hist_incomplete") or gaps)
-    gacha = _gacha_table()
+    gacha = gacha_table_for(meta)
     svt, ce = _card_tables()
 
     # 记录窗口（所有池）：先算，供「是否覆盖开池第一天」判断

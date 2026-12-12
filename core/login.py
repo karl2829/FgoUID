@@ -324,7 +324,21 @@ def is_stale_long_pool(gacha_id: int, since: int) -> bool:
         return False
 
 
-def pools_in_window(gacha_ids: list[int], since: int) -> set[int]:
+def _user_times(rep: dict) -> dict[int, int]:
+    out: dict[int, int] = {}
+    for r in (rep or {}).get("userGacha") or []:
+        try:
+            gid = int(r.get("gachaId") or 0)
+            ts = int(r.get("createdAt") or r.get("updatedAt") or 0)
+        except (TypeError, ValueError):
+            continue
+        if gid and ts:
+            out[gid] = ts
+    return out
+
+
+def pools_in_window(gacha_ids: list[int], since: int,
+                    user_times: dict[int, int] | None = None) -> set[int]:
     """挑出「since 之后还可能查到逐抽」的卡池。
 
     已知卡池按卡池表的 started_at / ended_at 判断；**卡池表没收录的 ID 不能直接
@@ -351,6 +365,9 @@ def pools_in_window(gacha_ids: list[int], since: int) -> set[int]:
                 ended, started = int(ended or 0), int(started or 0)
                 if (ended >= since or (ended == 0 and started >= since)
                         or (ended == 0 and started == 0)):   # 常驻/占位日期：保守拉一次
+                    out.add(gid)
+                elif user_times and int(user_times.get(gid) or 0) >= since:
+                    # 卡池表时间可能滞后/缺失；userGacha.createdAt 是官方给的池时间
                     out.add(gid)
     except Exception:
         return set(gacha_ids)
@@ -439,7 +456,7 @@ async def fetch_histories(st: dict, rep: dict, usk: str,
         await asyncio.sleep(delay)
     all_ids = {gid for gid, _n in pools}
     if since:
-        keep = pools_in_window([gid for gid, _n in pools], since)
+        keep = pools_in_window([gid for gid, _n in pools], since, _user_times(rep))
         pools = [p for p in pools if p[0] in keep and not is_stale_long_pool(p[0], since)]
     if limit:
         pools = pools[:limit]
