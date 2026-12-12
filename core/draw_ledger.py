@@ -28,6 +28,12 @@ def _period(ginfo: dict) -> str:
         except (TypeError, ValueError, OSError):
             return ""
     a, b = _fmt(ginfo.get("started_at")), _fmt(ginfo.get("ended_at"))
+    if b:
+        try:
+            if int(ginfo.get("ended_at") or 0) > time.time() + 5 * 365 * 86400:
+                b = "长期"
+        except (TypeError, ValueError):
+            pass
     if a and b:
         return f"{a} ~ {b}"
     return a or b or "开池时间未知"
