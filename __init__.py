@@ -296,9 +296,24 @@ _RATE_HITS: dict[str, list[float]] = {}
 _RATE_WARNED: dict[str, float] = {}
 
 
+def _touch_group(ev: Event) -> str:
+    """登记「已绑定 QQ 在本群用过 fgo 指令」，抽卡排行只认本群登记过的玩家。"""
+    gid = str(getattr(ev, "group_id", "") or "")
+    if not gid or gid in ("0", "None"):
+        return ""
+    try:
+        from .core import profile_store
+
+        profile_store.touch_group(str(getattr(ev, "user_id", "") or ""), gid)
+    except Exception:
+        pass
+    return gid
+
+
 def _rate_limited(bot: Bot, ev: Event) -> bool:
     """超过每分钟上限就回一句并返回 True（调用方直接 return）。"""
     scope = scope_of(ev)
+    _touch_group(ev)
     try:
         limit = int(all_of(scope).get("rate") or 0)
     except Exception:
@@ -3058,6 +3073,32 @@ async def fgo_timeline(bot: Bot, ev: Event):
         if r["five"]:
             lines.append(f"· {r['month']}　{r['five']} 个五星")
     await bot.send("\n".join(lines))
+
+
+@sv.on_command(("抽卡排行", "抽卡群排行"), block=True)
+async def fgo_gacha_rank(bot: Bot, ev: Event):
+    """本群抽卡排行：欧/非（只统计本群登记过、总抽数 > 3000 的玩家）。"""
+    if _rate_limited(bot, ev):
+        return
+    gid = str(getattr(ev, "group_id", "") or "")
+    if not gid or gid in ("0", "None"):
+        return await bot.send("抽卡排行是群聊功能，请在群里发送 fgo抽卡排行。")
+    from .core import gacha_rank, gacha_rank_card, profile_store
+
+    arg = (ev.text or "").strip()
+    mode = "非" if "非" in arg else "欧"
+    uid = profile_store.uid_of(ev.user_id)
+    data = gacha_rank.build(gid, mode=mode, me_uid=uid)
+    if not data.get("rows") or not image_on(ev):
+        return await bot.send(gacha_rank.text(data))
+    try:
+        png = await asyncio.wait_for(
+            gacha_rank_card.get_png(data, quality_of(ev)), timeout=60)
+        if png:
+            return await bot.send(MessageSegment.image(png))
+    except Exception as e:
+        logger.warning(f"[FGOUID] 抽卡排行渲染失败，降级文字：{e}")
+    await bot.send(gacha_rank.text(data))
 
 
 @sv.on_fullmatch(("全部抽卡记录", "全部召唤记录",

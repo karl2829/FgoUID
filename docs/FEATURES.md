@@ -11,7 +11,7 @@
 | 模块 | 指令 |
 |---|---|
 | 个人数据 | `fgo档案`（`fgo我的`）、`fgo周常`（`fgo日常`）、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊` |
-| 抽卡记录 | `fgo抽卡记录`、`fgo全部抽卡记录`、`fgo时间轴`（`fgo抽卡时间轴`） |
+| 抽卡记录 | `fgo抽卡记录`、`fgo抽卡明细`、`fgo全部抽卡记录`、`fgo时间轴`（`fgo抽卡时间轴`）、`fgo抽卡排行`（欧/非） |
 | 数据汇总 | `fgo旅程记录`、`fgo年终总结` |
 
 `fgo羁绊户口` / `fgo待强化` 是**公共 wiki**，`fgo阵容` 是 **Chaldea**，都不读登录快照。
@@ -26,7 +26,7 @@
 | 卡池与活动 | [modules/gacha-event.md](modules/gacha-event.md) | `fgo卡池`、`fgo活动`、`fgo日历` |
 | Chaldea 阵容 | [modules/chaldea.md](modules/chaldea.md) | `fgo阵容/配队/队伍` |
 | 登录 / 导入 | [modules/login-import.md](modules/login-import.md) | `fgo登录/确认/刷新/导入/登出` |
-| 抽卡记录 | [modules/gacha-history.md](modules/gacha-history.md) | `fgo抽卡记录`、`fgo全部抽卡记录`、`fgo时间轴`（`fgo抽卡时间轴`） |
+| 抽卡记录 | [modules/gacha-history.md](modules/gacha-history.md) | `fgo抽卡记录`、`fgo抽卡明细`、`fgo全部抽卡记录`、`fgo时间轴`（`fgo抽卡时间轴`）、`fgo抽卡排行`（`fgo抽卡群排行`） |
 | 个人数据 | [modules/profile.md](modules/profile.md) | `fgo档案`（`fgo我的`）、`fgo周常`（`fgo日常`）、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊` |
 | 趣味模块 | [modules/fun.md](modules/fun.md) | `fgo今日老婆/老公` |
 | 数据汇总 | [modules/summary.md](modules/summary.md) | `fgo年终总结`、`fgo旅程记录`（以后跨维度汇总指令放这里）|
@@ -57,6 +57,7 @@
 | `fgo抽卡记录` | 召唤记录/记录抽卡 | gacha-history |
 | `fgo全部抽卡记录` | 全部召唤记录… | gacha-history |
 | `fgo时间轴` | 抽卡时间轴/抽卡曲线 | gacha-history |
+| `fgo抽卡排行` | 抽卡排行欧/抽卡排行非/抽卡群排行 | gacha-history |
 | `fgo年终总结 [年份]` | 年度总结 | summary（数据汇总）|
 | `fgo旅程记录` | 旅程 | summary（数据汇总）|
 | `fgo今日老婆/老公` | 老婆/老公 | fun |

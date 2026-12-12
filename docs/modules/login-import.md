@@ -50,6 +50,7 @@ depends: []
 |---|---|---|
 | 账号模型 | `users/<uid>.json.gz` | `model` + `meta`（含 bonds、monthly、sync）|
 | 绑定关系 | `meta.uid` + 机器人绑定表 | QQ ↔ UID |
+| 群登记 | `users/groups.json` | 抽卡排行用：QQ / 群号 / 最近活跃；只记已绑定 QQ |
 | 默认回复 | 消息 | 登录成功默认发「全部抽卡记录」卡 |
 | 归档 | `meta.prev_model` / 归档文件 | 年终总结跨年用 |
 
@@ -88,6 +89,7 @@ depends: []
 | 快照 | `core/snapshot.py` | `topLogin` → 模型（从者/图鉴/礼装/抽卡/羁绊）|
 | 落盘 | `core/userprofile.py::save/load/load_meta/update_meta` | gzip JSON；`prev_model` 归档 |
 | 绑定 | `core/userprofile.py` + `__init__.py` | QQ ↔ UID；登出解绑 |
+| 群登记 | `core/profile_store.py` + `__init__.py::_rate_limited` | 本群 fgo 指令 → `groups.json`；180 天过期 |
 
 数据流：
 

@@ -3,8 +3,8 @@ module: gacha-history
 title: 抽卡记录
 status: stable
 updated: 2026-12-12
-code: [core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/rating.py, core/poolname.py, core/account_card.py]
-tests: [tests/test_hist_store.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_year_pools.py, tests/test_pool_window.py]
+code: [core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/rating.py, core/poolname.py, core/account_card.py]
+tests: [tests/test_hist_store.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_pool_window.py]
 depends: [login-import, gacha-event]
 ---
 
@@ -12,14 +12,16 @@ depends: [login-import, gacha-event]
 
 ## 0. 30 秒摘要
 
-- 是什么：把账号快照 + 逐抽记录还原成「当年抽到了谁、来自哪个池、多少抽、出货率」；只做**抽卡相关**的汇总（含时间轴）。
-- 给谁用：`fgo抽卡记录`（= `fgo最近抽卡记录`）、`fgo抽卡明细`、`fgo年抽卡记录` / `fgo2026抽卡记录`、`fgo全部抽卡记录`、`fgo时间轴`（别名 `fgo抽卡时间轴` / `fgo抽卡曲线`）。
+- 是什么：把账号快照 + 逐抽记录还原成「当年抽到了谁、来自哪个池、多少抽、出货率」；只做**抽卡相关**的汇总（含时间轴、群排行）。
+- 给谁用：`fgo抽卡记录`（= `fgo最近抽卡记录`）、`fgo抽卡明细`、`fgo年抽卡记录` / `fgo2026抽卡记录`、`fgo全部抽卡记录`、`fgo时间轴`（别名 `fgo抽卡时间轴` / `fgo抽卡曲线`）、`fgo抽卡排行`（欧/非，群友 PK）。
 - 断档判定：`core/hist_store.py::missing_draws`（卡行增量 vs `userGacha.num` 增量）。
 - 关键文件：`core/account_card.py`（当年/全部记录模型）、`core/recent_record.py` + `recent_record_card.py`（最近记录）、
   `core/timeline.py` + `timeline_card.py`（月度）、`core/hist_store.py`（历史快照/逐抽存储）、
+  `core/gacha_rank.py` + `gacha_rank_card.py`（群排行，只读汇总档）、
   `core/rating.py`（欧非）、`core/poolname.py`（池名短名）。
 - **不要做**：把常驻池单独成框；把福袋双黄拆开；用过期记录猜归属。
   把 `fgo我的图鉴` 算进来（个人数据）；把 `fgo年终总结` 算进来（数据汇总）。
+  为了排行去实时重算/重新同步/拉群成员列表（排行只读已落盘的汇总档）。
 
 ## 0.1 数据来源边界（本模块 = 抽卡记录）
 
@@ -32,6 +34,7 @@ depends: [login-import, gacha-event]
 | `fgo年抽卡记录` | `model` 当年记录 + `meta.hist` + `gacha_names` | 个人数据卡 |
 | `fgo全部抽卡记录` | 历史 `grid` + 卡池表 | 档案/图鉴 |
 | `fgo时间轴` | 月度抽数/五星 + `meta.hist` | 年终总结逻辑 |
+| `fgo抽卡排行` | 本群登记表 `groups.json` + 成员汇总档 `model`（`draws/rate/avg/coll_five`）+ 群头像 | 逐抽明细、实时重算、跨群成员列表 |
 
 `fgo我的图鉴` 是个人数据；`fgo年终总结` 是数据汇总；`fgo羁绊户口` 是公共 wiki。
 
@@ -72,6 +75,7 @@ depends: [login-import, gacha-event]
 | 当年记录 | PNG/文字 | 按池分框，标 UP/福袋/歪/未定/自选/赠送 |
 | 全部记录 | PNG/文字 | 已存档案 `grid` 按时间倒序 + 历史卡池 TOP10 |
 | 时间轴 | PNG | 御主身份格（头像/名称/UID）+ 近 12 个月抽数/抽到五星/出货率；右上角日期 + 数据截至（`core/card_time.py`）|
+| 抽卡排行 | PNG/文字 | 群头像横幅 + 欧/非榜：总抽数 > 3000 的已绑定玩家，按累计出货率排序，前 10 + 自己 |
 
 ## 5. 核心规则
 
@@ -187,6 +191,43 @@ depends: [login-import, gacha-event]
   每个头像标「距上一个已展示获取的抽数」（第一只从池首算），用低调小字，不用金色大标签。
 - **不展示**：账号累计（总抽数/图鉴/总出货率）；累计仍在 `fgo年抽卡记录` / `fgo全部抽卡记录`。
 
+### 5.11 抽卡排行（欧/非，本群 PK）
+
+定位：群聊用的横向榜单，只把**本群登记过**的玩家汇总档放在一起比；
+不读逐抽明细、不重新计算、不触发同步。
+
+- **本群成员表**：`users/groups.json`，结构 `{gid: {qq: last_seen_ts}}`，由
+  `profile_store.touch_group()` 写入；**只登记已绑定 QQ**（`index.json` 里有 UID 的）。
+  触发点是本群任意 `fgo` 指令（`__init__.py::_rate_limited` 入口，写盘按 6 小时节流）。
+  这是插件自己拿得到的群成员关系；GsCore 没有群成员列表接口，
+  不为了排行去接 NapCat/AstrBot 私有 API。
+- **只记三样**：QQ、群号、最近活跃时间；不记指令内容。180 天未活跃自动过期
+  （`GROUP_TTL_DAYS`），减少换群/退群后的残留。
+- **排行对象**：当前群 `groups.json` 里的 QQ → `index.json` 的 UID →
+  `userprofile.load(uid)`。**不跨群**：多群各自独立；私聊发送提示去群里用。
+- **冷启动**：新群第一次只有触发者本人；群友在本群发一次任意 `fgo` 指令即入榜
+  （正好是「提高群活跃度」的入口）。**不拿全部已绑定账号兜底**。
+- **数据源字段**：`draws` / `rate` / `avg` / `coll_five` / `name` / `friend_code`。
+- **入榜门槛**：`model.draws > 3000`（严格大于；总抽数口径同抽卡记录卡，含福袋）。
+  没有汇总档、`draws` 缺失或 ≤ 3000 的账号只计数，**不展示**名字/UID。
+- **排名依据**：累计出货率 `model.rate`，与抽卡记录卡的「出货率」同口径：
+  `(图鉴五星累计 − 福袋五星 − 固定赠送 4) / (圣晶石抽数 + 福袋次数)`。
+  `欧` = 从高到低；`非` = 从低到高；同率按总抽数降序（样本大者优先），再按 UID 升序。
+- **为什么不用最近记录的核实出货率**：核实口径只覆盖约 60 天逐抽，老账号样本
+  往往只有几百抽，拿来排 3000+ 抽会失真；榜单统一用汇总档的累计口径，
+  与抽卡记录卡显示的数字一致。
+- **输出行**：名次（1–3 奖牌色、4 名起数字块）、QQ 头像、御主名（昵称颜色）、UID、
+  出货率（评级色，`core/rating.py`）、平均抽/五星、五星总数、总抽数。
+- **自身**：请求者已绑定且达标时，榜内那行标「你」并高亮；不在前 10 时在前 10 后
+  追加自己一行（保留真实名次，用省略行分隔）。
+- **展示上限**：前 `TOP_N = 10` 名，超出不翻页（控制图片高度；群排行不做分页）。
+- **空态**：本群登记 0 人 → 文字「本群还没有排行数据，群友在本群发一次 fgo 指令即可加入」；
+  有登记但无人 >3000 → 文字列出登记人数 + 未达标最高抽数。不渲染空榜。
+- **群头像**：QQ 群按 `https://p.qlogo.cn/gh/<gid>/<gid>/100` 取；取不到用「群」占位，
+  下载失败不阻塞出图。QQ 头像按 `q1.qlogo.cn` 取，失败用首字占位。
+- **缓存**：卡片按 HTML 哈希缓存（HTML 含生成日期），头像走 `art/` 缓存；
+  改模板/样式后清 `data/FGOUID/cards/gacha_rank_*.img`。
+
 ## 6. 实现方案
 
 | 层 | 文件 / 函数 | 说明 |
@@ -200,6 +241,9 @@ depends: [login-import, gacha-event]
 | 最近记录 | `core/recent_record.py` | 核实池筛选 + 有效统计起点 + 统计汇总 |
 | 最近卡面 | `core/recent_record_card.py` + `templates/recent_record_card.html` | 身份卡 / 统计周期 / 数据汇总 / 抽卡总结 / 明细 |
 | 抽卡明细 | `core/draw_ledger.py` + `core/draw_ledger_card.py` + `templates/draw_ledger_card.html` | hist ∪ userGacha、逐池统计状态、默认最近 50 |
+| 抽卡排行 | `core/gacha_rank.py` | 本群登记表 + 汇总档 → 门槛/排序/前 10/自己 |
+| 群登记 | `core/profile_store.py` + `__init__.py::_rate_limited` | 本群任意 fgo 指令 → `groups.json`（QQ/群/最近活跃）|
+| 排行卡面 | `core/gacha_rank_card.py` + `templates/gacha_rank_card.html` | 群头像横幅 / 排行说明 / 榜单 / 页脚 |
 | 评级 | `core/rating.py` | 出货率 → S/A/B/C |
 | 池名 | `core/poolname.py` | 短名/展示名 |
 
@@ -214,11 +258,14 @@ depends: [login-import, gacha-event]
 | 自选 | `overrides/year_pick.json` | 年度自选判定 |
 | 歪池 | `overrides/pool_spook.json` | 特殊池范围 |
 | 人工记录 | `overrides/year_record.json` | 修正结果 |
+| 排行门槛 | 3000 | `core/gacha_rank.py::MIN_DRAWS`，严格大于；固定值，暂不做指令参数 |
+| 群登记过期 | 180 天 | `core/profile_store.py::GROUP_TTL_DAYS`，超期不进榜 |
+| 排行展示 | 10 | `TOP_N`：前 10 名，另补自己一行 |
 
 ## 8. 验证
 
-- 测试：`tests/test_year_pools.py`、`tests/test_pool_window.py`、`tests/test_timeline.py`、`tests/test_hist_store.py`、`tests/test_recent_record.py`、`tests/test_draw_ledger.py`
-- 手工：`fgo抽卡记录`、`fgo抽卡明细`、`fgo年抽卡记录` / `fgo2026抽卡记录`、`fgo全部抽卡记录`、`fgo时间轴`；与 Chaldea 对账（DATA-RULES 第五节）。
+- 测试：`tests/test_year_pools.py`、`tests/test_pool_window.py`、`tests/test_timeline.py`、`tests/test_hist_store.py`、`tests/test_recent_record.py`、`tests/test_draw_ledger.py`、`tests/test_gacha_rank.py`
+- 手工：`fgo抽卡记录`、`fgo抽卡明细`、`fgo年抽卡记录` / `fgo2026抽卡记录`、`fgo全部抽卡记录`、`fgo时间轴`、`fgo抽卡排行` / `fgo抽卡排行非`；与 Chaldea 对账（DATA-RULES 第五节）。
 
 ## 8.1 边界与命令路线
 
@@ -311,6 +358,31 @@ depends: [login-import, gacha-event]
 - 优先读同步落盘的 `model`；旧 `.userdata/raw` 仅兜底，避免刷新后仍显示旧快照。
 - 分月出货率不提供（只有约 60 天逐抽）；累计出货率与最近记录同口径。
 
+## 8.5 抽卡排行（fgo抽卡排行）
+
+- 指令：`fgo抽卡排行` / `fgo抽卡排行欧`（默认）/ `fgo抽卡排行非`；
+  另认 `fgo抽卡群排行`。后缀只认「欧 / 非」，其它文字按默认「欧」处理。
+- **只在本群可用**：私聊发送提示「请在群里发送」；榜单只统计
+  `groups.json` 里本群登记过的玩家，不跨群。
+- 卡片结构（1080 宽）：
+  1. **横幅**：左侧群头像（圆形金环；取不到用「群」占位），右侧
+     `#抽卡群排行 · 欧` / `· 非` + 生成日期（`YYYY-MM-DD`）。
+  2. **排行说明**（金框面板，三行）：
+     - `本群已登记 N 位玩家，仅显示总抽数 > 3000 的 M 位（另有 K 位未达标）`
+     - `按累计出货率排名，欧非分界线 1.00%（官方五星基准）`
+     - `出货率口径同 fgo抽卡记录`
+  3. **榜单**：每行「名次 / QQ 头像 / 御主名 + UID + 评级 / 出货率 /
+     平均抽五星 / 五星总数 / 总抽数」；前 3 名奖牌色，4 名起深色数字块；
+     自己那行金边 + 「你」。
+  4. **页脚**：数据来源「游戏登录快照（各账号最近一次同步）」+ 版权行。
+- 颜色：出货率与评级用 `rating.py` 的评级色；欧非分界线固定 1.00%。
+- 高度：横幅 300 + 说明约 140 + 行高 112 × 展示行数 + 页脚；
+  最多 11 行（前 10 + 自己）。
+- 文件：`core/gacha_rank.py`（数据）+ `core/gacha_rank_card.py`（渲染）+
+  `templates/gacha_rank_card.html`（样式，零逻辑）。
+- 文字降级：出图关闭或渲染失败时输出同数据的文本榜（名次 / 名 / UID / 出货率 /
+  平均 / 总抽数），空态只输出说明。
+
 ## 9. 已知限制与坑
 
 - 逐抽只有 60 天：更早的池只能靠累计次数 + 年度快照，归属会标「未确定」。
@@ -321,6 +393,13 @@ depends: [login-import, gacha-event]
 - 常驻/剧情池不单独成框是产品规则，不是漏算。
 - 自选判定顺序错了会导致「框里没有但记录里有」；改代码时先看 5.5。
 - 80 骑以上 hd PNG 过大（base64 截断风险）→ 自动 WebP。
+- 排行没有 QQ 群成员列表：`groups.json` 只能记录「在本群发过 fgo 指令」的已绑定玩家，
+  冷启动榜单偏少（这是产品选择，不是漏算；群友发一次指令即入榜）。
+- 换群/多群各自独立；180 天没在本群活跃会自动退出榜单，活跃玩家不受影响。
+- 排行用的是汇总档累计口径（`coll_five`/`rate`），与 Chaldea 可能有 ±1 只差异；
+  未收录池只保证总抽数，五星归属仍依赖图鉴累计（历史限制）。
+- 排行不同步数据：账号多久没 `fgo刷新`，榜单就还是多久以前的数据。
+- 门槛 3000 暂为常量，不做群管理自定义（需要时再加，别先做成参数）。
 
 ## 10. 变更记录
 
@@ -365,3 +444,4 @@ depends: [login-import, gacha-event]
 | 2026-12-12 | 补录表改字段级合并，修复莉莉丝池 UP 名单被清空、标成「未定」的问题 | 本次 |
 | 2026-12-12 | `hist_seen=0` 不再当基线；清理旧版 0 天假缺口（18k 抽/510 池误报）| 本次 |
 | 2026-12-12 | `fgo刷新` 成功后改出抽卡记录卡；明细分面补齐 drops 头像的远端映射（五星礼装头像不再空白）| 本次 |
+| 2026-12-12 | 新增 `fgo抽卡排行`（欧/非）：本群登记玩家 + 群头像横幅 + 总抽数 > 3000 门槛 + 累计出货率排序，前 10 名并补自己 | 本次 |
