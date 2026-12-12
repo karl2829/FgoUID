@@ -131,7 +131,7 @@ def test_tier_color_mixes():
     assert rating.gradient(1.30) == "linear-gradient(90deg,#FFD24D,#FFF0A8,#FFD24D)"  # 亮金
     assert rating.gradient(1.50) == "linear-gradient(90deg,#FFD25A,#FF9E2C,#FFD25A)"  # 金中带橙
     assert rating.gradient(1.00) == "linear-gradient(90deg,#F7FAFF,#E3C36B,#F7FAFF)"  # 白中有金
-    assert rating.gradient(0.90) == "linear-gradient(90deg,#F2F5F9,#FFD9D9,#F2F5F9)"  # 白里一丝红
+    assert rating.gradient(0.90) == "linear-gradient(90deg,#F2F5F9,#FFC9C9,#F2F5F9)"  # 白里一丝红
     assert rating.gradient(0.75) == "linear-gradient(90deg,#E05252,#B44A9E,#E05252)"  # 红中带紫
     assert rating.gradient(0.50) == "linear-gradient(90deg,#D94A4A,#7A1F1F,#D94A4A)"  # 红得发黑
 
