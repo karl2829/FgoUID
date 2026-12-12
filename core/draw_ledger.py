@@ -89,6 +89,7 @@ def _pool_entries(meta: dict) -> list[dict]:
             ok, reason = _verify(stats, int(stats.get("draws") or 0), num, coverage_start)
         stats["verified"] = ok
         stats["reason"] = reason
+        stats["period"] = _period(ginfo)
         entries.append(stats)
 
     # 有效统计起点 = 最早一个已核实（且非友情）的池的开池日
