@@ -57,9 +57,19 @@ def _row_html(r: dict, avail: set[str]) -> str:
         av = f'<div class="av noimg">{initial}</div>'
     me = " me" if r.get("me") else ""
     chip = '<span class="y">你</span>' if r.get("me") else ""
-    color = esc(str(r.get("color") or "#DCE6F3"))
+    grad = str(r.get("grad") or "linear-gradient(90deg,#FFE9AE,#FFE9AE)")
     name = nickname.to_html(str(r.get("name") or "未知御主"))
     gap = '<div class="gap">· · ·</div>' if r.get("gap_before") else ""
+    rate_txt = f'{float(r.get("rate") or 0):.2f}'
+    avg_txt = f'{float(r.get("avg") or 0):.1f}'
+    five_txt = str(int(r.get("five") or 0))
+    draws_txt = f'{int(r.get("draws") or 0):,}'
+    tier_txt = esc(str(r.get("tier") or ""))
+
+    def _tg(text: str, unit: str = "") -> str:
+        body = f'<span class="tg" style="background-image:{grad}">{text}</span>'
+        return body + (f'<s>{unit}</s>' if unit else "")
+
     return (
         gap
         + f'<div class="row{me}">'
@@ -67,15 +77,17 @@ def _row_html(r: dict, avail: set[str]) -> str:
         + f'<div class="avw">{av}</div>'
         + f'<div class="who"><div class="nm">{name}{chip}</div>'
         + f'<div class="uid">UID {esc(str(r.get("code") or ""))}'
-        + f'<span style="color:{color}">　·　{esc(str(r.get("tier") or ""))}</span></div></div>'
+        + f'<span class="sep">　·　</span>'
+        + f'<span class="tg" style="background-image:{grad}">{tier_txt}</span>'
+        + '</div></div>'
         + f'<div class="st rate"><div class="k">出货率</div>'
-        + f'<div class="v" style="color:{color}">{float(r.get("rate") or 0):.2f}<s>%</s></div></div>'
+        + f'<div class="v">{_tg(rate_txt, "%")}</div></div>'
         + f'<div class="st avg"><div class="k">平均</div>'
-        + f'<div class="v">{float(r.get("avg") or 0):.1f}<s>抽/五星</s></div></div>'
+        + f'<div class="v">{_tg(avg_txt, "抽/五星")}</div></div>'
         + f'<div class="st five"><div class="k">五星总数</div>'
-        + f'<div class="v">{int(r.get("five") or 0)}<s>骑</s></div></div>'
+        + f'<div class="v">{_tg(five_txt, "骑")}</div></div>'
         + f'<div class="st draws"><div class="k">总抽数</div>'
-        + f'<div class="v">{int(r.get("draws") or 0):,}</div></div>'
+        + f'<div class="v">{_tg(draws_txt)}</div></div>'
         + '</div>'
     )
 
