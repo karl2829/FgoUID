@@ -17,8 +17,8 @@ TOP_N = 10            # 榜单展示前 10；自己不在前 10 时额外补一�
 
 def _row(qq: str, uid: str, model: dict) -> dict:
     rate = float(model.get("rate") or 0)
-    tier, _, _ = rating.rating(rate)
-    color = rating.progressive(rate)
+    tier, _, color = rating.rating(rate)
+    grad = rating.gradient(rate)
     raw_name = str(model.get("name") or "未知御主")
     return {
         "qq": str(qq),
@@ -32,6 +32,7 @@ def _row(qq: str, uid: str, model: dict) -> dict:
         "five": int(model.get("coll_five") or 0),
         "tier": tier,
         "color": color,
+        "grad": grad,
         "rank": 0,
         "me": False,
         "gap_before": False,
