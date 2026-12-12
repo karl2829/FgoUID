@@ -299,3 +299,14 @@ def test_summary_tags_up_off_bag_normal(monkeypatch):
     assert len(data["sum_pools"]) == 4
     assert data["summary"]["bag_times"] == 1
     assert data["summary"]["bag_four"] == 0
+
+
+def test_gacha_table_for_uses_user_gacha_time_for_unknown():
+    """未收录 gachaId：用 userGacha.createdAt 作为开池时间兜底。"""
+    from core.recent_record import gacha_table_for
+
+    ts = int(time.time()) - 3600
+    meta = {"sync": {"gacha_raw": [{"gachaId": "999999", "createdAt": ts}]}}
+    info = gacha_table_for(meta)[999999]
+    assert info["started_at"] == ts
+    assert "未收录" in info["name"]

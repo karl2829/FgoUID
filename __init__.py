@@ -2220,7 +2220,8 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
             alive = fgo_login_core.pools_in_window(
                 [int(r["gachaId"]) for r in (rep.get("userGacha") or [])
                  if int(r.get("num") or 0) > 0],
-                int(time.time()) - 75 * 86400)
+                int(time.time()) - 75 * 86400,
+                fgo_login_core._user_times(rep))
             todo = fgo_login_core.changed_pools(rep, known_seen, known_hist,
                                                 eligible=alive)
             if todo:
@@ -2307,7 +2308,8 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
         try:
             gacha_raw = [
                 {k: v for k, v in r.items() if k in
-                 ("gachaId", "num", "openedAt", "closedAt", "gachaType", "type", "isDaily")}
+                 ("gachaId", "num", "tenNum", "freeDrawAt", "updatedAt", "createdAt",
+                  "status", "openedAt", "closedAt", "gachaType", "type", "isDaily")}
                 for r in (rep.get("userGacha") or [])
             ]
         except Exception:

@@ -90,3 +90,12 @@ def test_stale_long_pool_rules():
 def test_manual_override_pool_enters_sync_window():
     """卡池表没收录、但人工补过时间的池也要同步（英灵极点 5003762）。"""
     assert 5003762 in pools_in_window([5003762], int(__import__("time").time()))
+
+
+def test_pools_in_window_uses_user_gacha_created_at():
+    """卡池表时间缺失/滞后时，用 userGacha.createdAt 兜底。"""
+    import time as _t
+
+    now = int(_t.time())
+    gid = 500139          # 剧情池：卡池表开池时间早于窗口
+    assert gid in pools_in_window([gid], now - 60 * 86400, {gid: now - 86400})
