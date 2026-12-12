@@ -75,9 +75,10 @@ bash tools/update_ce.sh --check        # 看礼装是否有新数据
 
 - `userSvt.createdAt` 是「这一只副本」的时间；满宝后多出的副本是独立一行 → 首次获取取 `min`
 - `userSvtCollection.createdAt` 是**实装 / 图鉴登记日**，不是玩家获得时间；首次获得只能用 `userSvt`
-- `userGacha` 只有 `gachaId + num`，没有时间/类型 → 未映射池无法判断年份
+- `userGacha` = `gachaId + num + createdAt/updatedAt/freeDrawAt`；没有显式起止时间/类型，
+  `createdAt` ≈ 卡池开放日，可用于未收录池的窗口判断/时间兜底
 - 总抽数要排除 `gacha_type='friendPoint'`（不能按池名判断）
-- 出货率 = (五星 − 福袋次数) / (总抽 − 福袋抽数 + 福袋次数)
+- 抽卡记录的出货率 =（核实五星 − 福袋五星）/（核实抽数 − 福袋抽数）
 - 年度窗口以「新年卡池开池时间」为界，不是 1 月 1 日
 
 ## 部署纪律（重要）
@@ -121,6 +122,6 @@ bash tools/update_ce.sh --check        # 看礼装是否有新数据
 - 逐抽记录只有 **60 天**（游戏端滚动删除），更早的只能靠「图鉴累计次数 + 年度快照」
 - `userSvt.createdAt` 是**单只副本**的时间（满宝后多出的副本独立成行）→ 首次获取要取 `min`
 - `userSvtCollection.createdAt` = **实装 / 图鉴登记日**，不是玩家获得时间（详见 `docs/DATA-RULES.md`）
-- `userGacha` 只有 `gachaId + num`，没有时间/类型
+- `userGacha` = gachaId + num + createdAt/updatedAt/freeDrawAt；没有显式类型/名称
 - 福袋必出五星，但记录过期后**无法定位是哪只** → 卡片上用问号占位
 - 详细口径见 `docs/DATA-RULES.md`，待办见 `docs/TODO.md`「已知限制」
