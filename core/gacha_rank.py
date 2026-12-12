@@ -105,8 +105,13 @@ def text(data: dict) -> str:
         if not members:
             return ("本群还没有排行数据。\n"
                     "群友在本群发送任意 fgo 指令（如 fgo刷新 / fgo抽卡记录）即可登记。")
+        bits = []
+        if int(data.get("below_max") or 0):
+            bits.append(f"当前最高 {int(data['below_max']):,} 抽")
+        if int(data.get("no_model") or 0):
+            bits.append(f"{int(data['no_model'])} 位数据待刷新")
         return (f"本群识别到 {members} 位已绑定玩家，但总抽数都还没超过 {MIN_DRAWS}。\n"
-                f"当前最高 {int(data.get('below_max') or 0):,} 抽。")
+                + "；".join(bits) + ("。" if bits else ""))
 
     lines = [f"抽卡群排行 · {data.get('mode') or '欧'}"
              f"（本群 {members} 位已绑定，总抽数 > {MIN_DRAWS}）", "──────"]
