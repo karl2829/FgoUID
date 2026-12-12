@@ -65,6 +65,9 @@ def test_top10_plus_me(monkeypatch):
     assert inside["rows"][0]["me"] and inside["rows"][0]["rank"] == 1
     assert not any(r["gap_before"] for r in inside["rows"])
 
+    h = gacha_rank_card.html(d, set())
+    assert "另有 1 位达标未展示" in h
+
 
 def test_html_renders(monkeypatch):
     _patch(monkeypatch, {"1": 1}, {"u1": _model(7000, 1.23, name="[g]露娜")})
@@ -74,6 +77,7 @@ def test_html_renders(monkeypatch):
     assert "出货率" in h and "五星总数" in h and "总抽数" in h
     assert 'class="av noimg"' in h          # 没有 QQ 头像 → 首字占位
     assert "你" in h and "{{" not in h
+    assert "群友在本群发送任意 fgo 指令即可加入排行" in h   # 冷启动提示
 
     h2 = gacha_rank_card.html(gacha_rank.build("g", "非"), set())
     assert "#抽卡群排行" in h2 and "非" in h2 and 'class="gav noimg"' in h2
