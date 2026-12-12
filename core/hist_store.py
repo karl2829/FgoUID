@@ -123,8 +123,8 @@ def missing_draws(known_nums: dict, nums: dict, fresh: dict,
     missing: dict[str, int] = {}
     for pid, num in (nums or {}).items():
         prev = (known_nums or {}).get(pid)
-        if prev is None:
-            continue
+        if prev in (None, 0):
+            continue          # 0 不是有效基线（旧逻辑误记），不拿它算缺口
         try:
             delta = int(num or 0) - int(prev or 0)
         except (TypeError, ValueError):
