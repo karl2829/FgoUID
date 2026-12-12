@@ -400,7 +400,16 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
 
     from . import rating as _rating
 
-    tier, desc, color = _rating.rating(rate)
+    if draws == 0:
+        tier, desc, color = ("记录未启",
+                             "统计范围内还没有可核实的抽卡，等待第一次记录。",
+                             "#8FB6D9")
+    elif stone_five == 0:
+        tier, desc, color = ("初阵未启",
+                             "圣晶石池还没有五星从者，等待下一次出金。",
+                             "#8FB6D9")
+    else:
+        tier, desc, color = _rating.rating(rate)
     m = model or {}
     push = m.get("push") or {}
     master = {
