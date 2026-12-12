@@ -40,6 +40,7 @@ def test_ledger_lists_all_drawn_pools_with_status(monkeypatch):
     assert data["total"] == 5 and data["shown"] == 5
     by_gid = {p["gid"]: p for p in data["pools"]}
     assert by_gid["1"]["counted"] is True
+    assert "~" in by_gid["1"]["period"]
     assert by_gid["2"]["counted"] is False
     assert by_gid["2"]["reason"] == "早于有效统计起点"
     assert by_gid["3"]["reason"] == "记录有缺口"
