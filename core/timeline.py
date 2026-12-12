@@ -53,7 +53,7 @@ def _window_rate(model: dict, rows: list[dict], five_total: int,
     """近一年出货率：只算石抽池，福袋和自选/赠送都剔除。"""
     st = model.get("year_stat") or {}
     if st.get("total"):
-        gacha_five = int(st.get("up", 0)) + int(st.get("off", 0)) + int(st.get("unknown", 0))
+        gacha_five = int(st.get("up", 0)) + int(st.get("off", 0))
         bag_five = int(st.get("bag", 0))
         bag_draws = bag_five * 11
     else:
@@ -124,7 +124,11 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
     gy = model.get("grid_year") or []
     gy_months: dict[str, list[int]] = {}
     if gy:
+        has_src = any("src" in g for g in gy)
         for g in gy:
+            # 只统计实际抽到的五星：卡池 UP/歪、福袋；自选/赠送/未定不进入时间轴
+            if has_src and str(g.get("src") or "") not in ("up", "off", "bag"):
+                continue
             ts = int(g.get("ts") or 0)
             if not ts:
                 continue
@@ -132,6 +136,8 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
             slot = gy_months.setdefault(mo, [0, 0, 0])
             slot[1] += int(g.get("count") or 1)          # 总数（含重复）
             slot[0] += 1                                  # 不重复角色数
+            if str(g.get("src") or "") == "bag":
+                slot[2] += int(g.get("count") or 1)
     rows, five_total, five_unique = [], 0, 0
     for mo in axis:
         v = (gy_months.get(mo, [0, 0])[:2] if gy_months else mf.get(mo))
@@ -144,7 +150,8 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
         else:
             uniq = tot = 0
         draws = int(md.get(mo) or 0)
-        bag = int(mb.get(mo) or 0)
+        v3 = gy_months.get(mo, [0, 0, 0]) if gy_months else None
+        bag = int(v3[2] or 0) if v3 else int(mb.get(mo) or 0)
         rows.append({"month": mo, "five": tot, "unique": uniq,
                      "draws": draws, "bag": bag,
                      "rate": (tot / draws * 100) if draws else None})
@@ -153,6 +160,19 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
 
     if not five_total and not any(r["draws"] for r in rows):
         return {}
+
+    push = model.get("push") or {}
+    master = {
+        "name": str(model.get("name") or "未知御主"),
+        "lv": int(model.get("lv") or 0),
+        "uid": str(model.get("friend_code") or ""),
+        "push_name": str(push.get("name") or ""),
+        "face": str(push.get("face") or ""),
+        "face_url": str(push.get("face_url") or ""),
+        "start": str(model.get("start") or "未知"),
+        "login_days": int(model.get("login_days") or 0),
+        "seq_days": int(model.get("seq_days") or 0),
+    }
 
     draws_total = sum(r["draws"] for r in rows)
     # ── 数据分析：最活跃月份 / 月均 / 五星最多月份 / 抽卡时段偏好 ──
@@ -169,7 +189,9 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
     # 等价于按「已经打完主线的玩家」的进度。
     # 只统计「能确认出五星」的福袋：拿不到五星的福袋（记录已过期、且图鉴没痕迹）
     # 不参与展示，避免次数和五星数对不上
-    bag_five = int((model.get("year_stat") or {}).get("bag") or 0)
+    gy_bag = sum(int(g.get("count") or 1) for g in gy
+                 if str(g.get("src") or "") == "bag") if gy else 0
+    bag_five = int((model.get("year_stat") or {}).get("bag") or 0) or gy_bag
     bag_times = int((model.get("year_stat") or {}).get("bag_times")
                     or sum(1 for e in (model.get("year_pools") or [])
                            if e.get("kind") == "福袋"))
@@ -177,6 +199,7 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
     top = max(rows, key=lambda r: r["five"]) if rows else {"month": "", "five": 0}
     return {
         "rows": rows,
+        "master": master,
         "span": f"{axis[0]} ~ {axis[-1]}",
         "window": {
             "five": five_total,
