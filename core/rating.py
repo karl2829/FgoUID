@@ -30,10 +30,9 @@ PROGRESSIVE = {
 }
 
 
-# 特殊档位的描边（色, 线宽）：冠位=粗亮金边蓝金，终局=暗红边勃艮第红。
-STROKES = {
-    "终局非酋": ("#A02A45", "0.4px"),
-    "冠位欧皇": ("#FFE066", "1.3px"),
+# 冠位额外套一个金色圆角边框（蓝字金框），比文字描边更清楚、更像蓝金。
+BOXES = {
+    "冠位欧皇": ("#FFE066", "1.8px", "rgba(255,224,102,0.13)"),
 }
 
 
@@ -45,9 +44,9 @@ def progressive(rate: float) -> str:
     return PROGRESSIVE.get(rating(rate)[0], PROGRESSIVE["终局非酋"])
 
 
-def stroke(rate: float) -> tuple[str, str]:
-    """该等级的（描边色, 线宽）；普通档返回空串。"""
-    return STROKES.get(rating(rate)[0], ("", ""))
+def box(rate: float) -> tuple[str, str, str]:
+    """该等级的金框（边框色, 线宽, 底色）；普通档返回空串。"""
+    return BOXES.get(rating(rate)[0], ("", "", ""))
 
 
 
