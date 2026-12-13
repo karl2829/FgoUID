@@ -30,9 +30,11 @@ PROGRESSIVE = {
 }
 
 
-# 冠位额外套一个金色圆角边框（蓝字金框），比文字描边更清楚、更像蓝金。
-BOXES = {
-    "冠位欧皇": ("#FFE066", "1.8px", "rgba(255,224,102,0.13)"),
+# 冠位：字体本身用「金多蓝少」的渐变填充（不描边、不加框）。
+SHINE = {
+    "冠位欧皇": ("linear-gradient(90deg,#FFD86B 0%,#FFE9A8 14%,"
+                "#FFD86B 30%,#5BD6FF 43%,#7FE3FF 50%,#5BD6FF 57%,"
+                "#FFD86B 70%,#FFE9A8 86%,#FFD86B 100%)"),
 }
 
 
@@ -44,9 +46,9 @@ def progressive(rate: float) -> str:
     return PROGRESSIVE.get(rating(rate)[0], PROGRESSIVE["终局非酋"])
 
 
-def box(rate: float) -> tuple[str, str, str]:
-    """该等级的金框（边框色, 线宽, 底色）；普通档返回空串。"""
-    return BOXES.get(rating(rate)[0], ("", "", ""))
+def shine(rate: float) -> str:
+    """该等级的字体渐变（当前只有冠位：金多蓝少的蓝金）；普通档空串。"""
+    return SHINE.get(rating(rate)[0], "")
 
 
 
