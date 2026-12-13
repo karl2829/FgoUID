@@ -126,20 +126,20 @@ def test_unbound_group_members_are_ignored(monkeypatch):
 def test_tier_colors_progress():
     from core import rating
 
-    # 每个等级一个纯色：红得发黑 → 红中带紫 → 白里一丝红 → 白中有金 → 金 → 亮金
-    assert rating.progressive(0.50) == "#A93434"
-    assert rating.progressive(0.75) == "#B03A5B"
-    assert rating.progressive(0.90) == "#F8DFDF"
-    assert rating.progressive(1.00) == "#EDDEC5"
-    assert rating.progressive(1.10) == "#C9A227"
-    assert rating.progressive(1.30) == "#E3C36B"
-    assert rating.progressive(1.50) == "#FFE17A"
+    # 每个等级一个纯色：红黑 → 红 → 纯白 → 白中带金 → 金 → 亮金 → 橙金
+    assert rating.progressive(0.50) == "#8B1E1E"
+    assert rating.progressive(0.75) == "#D64545"
+    assert rating.progressive(0.90) == "#FFFFFF"
+    assert rating.progressive(1.00) == "#FFF0C4"
+    assert rating.progressive(1.10) == "#E3C36B"
+    assert rating.progressive(1.30) == "#FFE17A"
+    assert rating.progressive(1.50) == "#FFB347"
 
 
 def test_row_uses_tier_color_for_all_stats(monkeypatch):
     members = _patch(monkeypatch, {"1": 1}, {"u1": _model(7000, 1.36, name="甲")})
     h = gacha_rank_card.html(_build(members), set())
-    # 四个数据 + 等级标签都用同一等级色（1.36 → 异闻带）
-    assert h.count('style="color:#E3C36B"') == 5
-    assert '<div class="v" style="color:#E3C36B">1.36<s>%</s></div>' in h
-    assert '<span style="color:#E3C36B">异闻带欧皇</span>' in h
+    # 四个数据 + 等级标签都用同一等级色（1.36 → 异闻带亮金）
+    assert h.count('style="color:#FFE17A"') == 5
+    assert '<div class="v" style="color:#FFE17A">1.36<s>%</s></div>' in h
+    assert '<span style="color:#FFE17A">异闻带欧皇</span>' in h
