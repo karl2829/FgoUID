@@ -127,13 +127,16 @@ def test_tier_colors_progress():
     from core import rating
 
     # 每个等级一个纯色：红黑 → 红 → 纯白 → 白中带金 → 金 → 亮金 → 橙金
-    assert rating.progressive(0.50) == "#9B111E"
+    assert rating.progressive(0.50) == "#4A0404"
+    assert rating.stroke(0.50) == ("#8B2A2A", "0.5px")
     assert rating.progressive(0.75) == "#D64545"
     assert rating.progressive(0.90) == "#FFFFFF"
     assert rating.progressive(1.00) == "#FFF0C4"
     assert rating.progressive(1.10) == "#E3C36B"
     assert rating.progressive(1.30) == "#FFE17A"
-    assert rating.progressive(1.50) == "#8FB8D8"
+    assert rating.progressive(1.50) == "#5BD6FF"
+    assert rating.stroke(1.50) == ("#FFD86B", "0.7px")
+    assert rating.stroke(1.30) == ("", "")
 
 
 def test_row_uses_tier_color_for_all_stats(monkeypatch):
@@ -143,3 +146,17 @@ def test_row_uses_tier_color_for_all_stats(monkeypatch):
     assert h.count('style="color:#FFE17A"') == 5
     assert '<div class="v" style="color:#FFE17A">1.36<s>%</s></div>' in h
     assert '<span style="color:#FFE17A">异闻带欧皇</span>' in h
+
+
+def test_special_tiers_have_shine_stroke(monkeypatch):
+    # 冠位：亮蓝 + 金描边（蓝金、闪亮）
+    members = _patch(monkeypatch, {"1": 1}, {"u1": _model(9000, 1.50)})
+    h = gacha_rank_card.html(_build(members), set())
+    assert 'style="color:#5BD6FF"' in h
+    assert "-webkit-text-stroke:0.7px #FFD86B" in h
+
+    # 终局：Oxblood 填充 + 暗红描边（深色底能看出红底）
+    members = _patch(monkeypatch, {"1": 1}, {"u1": _model(9000, 0.50)})
+    h = gacha_rank_card.html(_build(members), set())
+    assert 'style="color:#4A0404"' in h
+    assert "-webkit-text-stroke:0.5px #8B2A2A" in h
