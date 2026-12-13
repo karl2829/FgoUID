@@ -57,9 +57,7 @@ def _row_html(r: dict, avail: set[str]) -> str:
         av = f'<div class="av noimg">{initial}</div>'
     me = " me" if r.get("me") else ""
     chip = '<span class="y">你</span>' if r.get("me") else ""
-    grad = str(r.get("grad") or
-               "linear-gradient(90deg,#E3C36B,#E3C36B,#E3C36B)")
-    clip = "-webkit-background-clip:text;background-clip:text;color:transparent"
+    color = esc(str(r.get("color") or "#E3C36B"))
     name = nickname.to_html(str(r.get("name") or "未知御主"))
     gap = '<div class="gap">· · ·</div>' if r.get("gap_before") else ""
     rate_txt = f'{float(r.get("rate") or 0):.2f}'
@@ -70,11 +68,10 @@ def _row_html(r: dict, avail: set[str]) -> str:
 
     def _val(text: str, unit: str = "") -> str:
         unit_html = f'<s>{unit}</s>' if unit else ""
-        return (f'<div class="v" style="background:{grad};{clip}">'
+        return (f'<div class="v" style="color:{color}">'
                 f'{text}{unit_html}</div>')
 
-    tier_html = (f'<span style="display:inline-block;background:{grad};'
-                 f'{clip}">{tier_txt}</span>')
+    tier_html = f'<span style="color:{color}">{tier_txt}</span>' 
     return (
         gap
         + f'<div class="row{me}">'
