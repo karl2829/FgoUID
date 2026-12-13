@@ -152,7 +152,7 @@
 
 ### 第 2 步：确认数据真的存在
 
-- 登录快照：`data/FGOUID/users/<uid>.json.gz` 里的 `model` + `meta`；
+- 登录快照：`data/FGOUID/users/<region>/<uid>.json.gz` 里的 `model` + `meta`；
   先写只读探针看字段，**不要靠猜**。
 - 公共数据：`data/fgo.db` 对应表；新字段先加 `tools/sync_*.py` 并登记到 `tools/sync_all.py`。
 - 拿不到就显示「未知」并写进 [`TODO.md`](TODO.md)「已知限制」，不要编数字。

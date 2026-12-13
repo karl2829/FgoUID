@@ -37,9 +37,9 @@
 
 ```
 fgo登录 / fgo刷新
-   └─ 游戏快照 → data/FGOUID/users/<uid>.json.gz   （model + meta，唯一账号数据源）
+   └─ 游戏快照 → data/FGOUID/users/<region>/<uid>.json.gz   （model + meta，唯一账号数据源）
 fgo<功能>
-   ├─ 读 users/<uid>.json.gz（账号相关）
+   ├─ 读 users/<region>/<uid>.json.gz（账号相关）
    ├─ 读 data/fgo.db（只读索引：从者/礼装/活动/卡池/羁绊…）
    └─ 按需拉 static.atlasacademy.io / jsdelivr / Chaldea / 官网
 ```

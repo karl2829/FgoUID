@@ -29,7 +29,7 @@ depends: [login-import, wiki-data]
 ## 0.1 数据来源边界（本模块 = 个人数据）
 
 本模块与 [抽卡记录](gacha-history.md)、[数据汇总](summary.md) 是全插件**仅有的 3 个读登录快照的模块**。
-本模块 5 条已上线功能 + 2 条 V1 功能，全部来自 `users/<uid>.json.gz` 的 `model` / `meta` + `fgo.db` 索引，
+本模块 5 条已上线功能 + 2 条 V1 功能，全部来自 `users/<region>/<uid>.json.gz` 的 `model` / `meta` + `fgo.db` 索引，
 不读 Chaldea，也不读 `bond_bonus` 的条件判定。
 
 | 功能 | 读什么 | 不读什么 |
@@ -124,7 +124,7 @@ depends: [login-import, wiki-data]
 
 ### 5.6 用户数据位置
 
-本模块只读 `data/FGOUID/users/<uid>.json.gz`（`model` + `meta`），不写 `fgo.db`；
+本模块只读 `data/FGOUID/users/<region>/<uid>.json.gz`（`model` + `meta`），不写 `fgo.db`；
 详细抽卡记录在同文件 `meta.sync.hist`。公共数据在只读的 `data/fgo.db`。
 
 ### 5.7 我的从者 / 我的百级从者

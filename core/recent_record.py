@@ -513,10 +513,11 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
         tier, desc, color = _rating.rating(rate)
     m = model or {}
     push = m.get("push") or {}
+    display_uid = str(uid or "").split(":")[-1]
     master = {
         "name": str(m.get("name") or "未知御主"),
         "lv": int(m.get("lv") or 0),
-        "uid": str(m.get("friend_code") or uid or ""),
+        "uid": str(m.get("friend_code") or display_uid or ""),
         "push_name": str(push.get("name") or ""),
         "face": str(push.get("face") or ""),
         "face_url": str(push.get("face_url") or ""),
@@ -527,7 +528,7 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
     missing_draws = sum(int(x["draws"] or 0) for x in excluded)
     excluded.sort(key=lambda x: -int(x["draws"] or 0))
     return {
-        "uid": str(uid or ""),
+        "uid": display_uid,
         "master": master,
         "has_hist": bool(hist),
         "incomplete": incomplete,

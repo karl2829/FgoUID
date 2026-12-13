@@ -24,7 +24,7 @@ def _row(qq: str, uid: str, model: dict, qq_name: str) -> dict:
     return {
         "qq": str(qq),
         "uid": str(uid),                       # 身份键：与 profile_store 绑定一致
-        "code": str(model.get("friend_code") or uid),   # 展示用游戏 UID
+        "code": str(model.get("friend_code") or str(uid).split(":")[-1]),  # 展示用游戏 UID
         "name": name,
         "name_text": name,
         "draws": int(model.get("draws") or 0),

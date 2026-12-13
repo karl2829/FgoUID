@@ -2,9 +2,9 @@
 module: login-import
 title: 登录 / 导入
 status: stable
-updated: 2026-12-13
-code: [core/login.py, core/import_json.py, core/snapshot.py, core/userprofile.py, __init__.py]
-tests: [tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py]
+updated: 2026-12-14
+code: [core/login.py, core/import_json.py, core/snapshot.py, core/userprofile.py, core/profile_store.py, __init__.py]
+tests: [tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py, tests/test_account_region.py]
 depends: []
 ---
 
@@ -32,7 +32,9 @@ depends: []
 - 数据字段语义（`userSvt` / `userSvtCollection` / `userGacha` / `gachadrawhistory`）见
   [`../DATA-RULES.md`](../DATA-RULES.md) 第一、二节；**逐抽记录只保留约 60 天**。
 - 平台：`ios` / `android` / `uo`（应用宝渠道）；同账号双区数据不同，必须选对。
-- 存储：`data/FGOUID/users/<uid>.json.gz`（gzip JSON：`model` + `meta`）。
+- 存储：`data/FGOUID/users/<region>/<uid>.json.gz`（gzip JSON：`model` + `meta`）。  
+  账号唯一键是 **区服 + UID**（`android:100` / `ios:100` / `uo:100`），安卓和苹果同 UID 不会互相覆盖；
+  旧版 `users/<uid>.json.gz` 仍可读，首次用区服键读取/保存时会复制过来。
 
 ## 3. 输入
 
@@ -40,7 +42,7 @@ depends: []
 |---|---|---|
 | `fgo登录` | 用户 | 生成二维码，等待扫码 |
 | `fgo确认 [苹果/安卓/渠道]` | 用户 | 扫码后确认平台并开始同步 |
-| `fgo导入 [文件]` | 用户 | Reqable/Charles 抓包原文（可多层 base64/gzip/zlib）|
+| `fgo导入 [苹果/安卓/渠道] <链接>` | 用户 | Reqable/Charles 抓包原文（可多层 base64/gzip/zlib）；区服省略按安卓 |
 | `fgo刷新` | 用户 | 只拉抽数变化的池子；成功后出「抽卡记录」图（不是档案卡）|
 | 游戏 `topLogin` | B站 SDK / 导入包 | 从者/图鉴/礼装/御主礼装/抽卡/羁绊 |
 
@@ -48,8 +50,8 @@ depends: []
 
 | 输出 | 位置 | 说明 |
 |---|---|---|
-| 账号模型 | `users/<uid>.json.gz` | `model` + `meta`（含 bonds、monthly、sync）|
-| 绑定关系 | `meta.uid` + 机器人绑定表 | QQ ↔ UID |
+| 账号模型 | `users/<region>/<uid>.json.gz` | `model` + `meta`（含 region、bonds、monthly、sync）|
+| 绑定关系 | `users/index.json` + `meta.region/uid` | QQ ↔ 区服:UID |
 | 默认回复 | 消息 | 登录成功默认发「全部抽卡记录」卡 |
 | 归档 | `meta.prev_model` / 归档文件 | 年终总结跨年用 |
 
@@ -57,7 +59,7 @@ depends: []
 
 | 数据 | 位置 | 说明 |
 |---|---|---|
-| 账号汇总模型 | `data/FGOUID/users/<uid>.json.gz` → `model` | 当前年度统计/御主信息 |
+| 账号汇总模型 | `data/FGOUID/users/<region>/<uid>.json.gz` → `model` | 当前年度统计/御主信息 |
 | 旅程汇总 | 同文件 `model.journey` | 起点/持有/百级/十绊/主线/推荐从者；同步时算，旧档需刷新 |
 | 原始快照数组 | 同文件 `meta.usv_raw` / `coll_raw` / `gacha_raw` | 登录时解析出的原始行 |
 | 详细抽卡记录 | 同文件 `meta.sync.hist` | 累积保留，最多 730 天 / 20 万行；关“保留抽卡记录”则不存 |
@@ -75,7 +77,8 @@ depends: []
 3. **会话过期**（`SessionExpired` / `resCode 88`）→ 丢弃会话，提示重新登录。
 4. **平台必须匹配**：扫码后默认自动探测；失败提示 `fgo确认 苹果` / `fgo确认 安卓` / `fgo确认 渠道`。
 5. **刷新可重跑**：对比 `meta.sync.nums` 与当前抽数，只拉变化的池；中断后重跑不重复计。
-6. **导入与扫码同构**：`import_json.decode_payload` 层层解 base64/gzip/zlib，最终交给同一套 `snapshot` 逻辑。
+6. **导入与扫码同构**：`import_json.decode_payload` 层层解 base64/gzip/zlib，最终交给同一套 `snapshot` 逻辑。  
+7. **账号键 = 区服:UID**：安卓/苹果同 UID 分开存档；`fgo导入` 可用 `苹果/安卓/渠道` 指定，省略按安卓。
 7. **数据不猜**：快照缺字段就留空，卡片显示「未知」；不根据名字反推 ID。
 
 ## 6. 实现方案
@@ -87,7 +90,7 @@ depends: []
 | 抓包解码 | `core/import_json.py::decode_payload/to_replaced/parse` | 多层解码，输出统一结构 |
 | 快照 | `core/snapshot.py` | `topLogin` → 模型（从者/图鉴/礼装/抽卡/羁绊）|
 | 落盘 | `core/userprofile.py::save/load/load_meta/update_meta` | gzip JSON；`prev_model` 归档 |
-| 绑定 | `core/userprofile.py` + `__init__.py` | QQ ↔ UID；登出解绑 |
+| 绑定 | `core/userprofile.py` + `core/profile_store.py` + `__init__.py` | QQ ↔ 区服:UID；登出解绑 |
 
 数据流：
 
@@ -118,7 +121,7 @@ depends: []
 ## 9. 已知限制与坑
 
 - 逐抽记录只有 60 天，过期补不回来；年度统计靠 `totalGetNum` + 快照。
-- 同账号 iOS/安卓数据不同，平台选错会得到另一套数据。
+- 同账号 iOS/安卓数据不同，平台选错会得到另一套数据；现在按「区服:UID」分开存，不会互相覆盖。
 - 登录同步耗时较长，重启容器会打断；部署前先看同步日志。
 - 导入包可能是多层 base64（最多 5 层）+ gzip/zlib 混合，解码失败先看原始响应是不是登录接口。
 - `userSvt.createdAt` 是单只副本时间，不是首次获得（详见 DATA-RULES）。

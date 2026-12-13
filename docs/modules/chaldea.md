@@ -20,7 +20,7 @@ depends: []
 
 ## 0.1 数据来源边界（本模块 = Chaldea 社区数据）
 
-**不读** `users/<uid>.json.gz`；阵容来自 Chaldea 共享库/关卡接口。
+**不读** `users/<region>/<uid>.json.gz`；阵容来自 Chaldea 共享库/关卡接口。
 如果卡片要显示时间，只能标「Chaldea 数据时间」，不要标「数据截至」冒充个人快照。
 
 ## 1. 需求背景与目标

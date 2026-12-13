@@ -1,11 +1,17 @@
 # -*- coding: utf-8 -*-
-"""QQ ↔ FGO UID 绑定与汇总档读取。"""
+"""QQ ↔ FGO 账号（区服:UID）绑定与汇总档读取。
+
+FGO 的 UID 只在同一区服内唯一：安卓官服和苹果官服可能出现相同 UID，
+所以绑定值统一存 ``android:100`` / ``ios:100`` / ``uo:100``。
+旧版裸 UID 绑定仍能读，重新登录/刷新后会自动升级为区服键。
+"""
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
 from . import userprofile
+from .userprofile import account_key, split_account
 
 
 def _index() -> Path:
@@ -22,9 +28,12 @@ def _load_index() -> dict:
         return {}
 
 
-def bind(qq: str, uid: int) -> None:
+def bind(qq: str, uid: int | str, region: str = "") -> None:
+    """绑定 QQ → 账号键；传了 region 就存区服键，否则保留旧版裸 UID。"""
+    text = str(uid or "").strip()
+    key = text if ":" in text else (account_key(region, text) if region else text)
     idx = _load_index()
-    idx[str(qq)] = str(uid)
+    idx[str(qq)] = key
     p = _index()
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(idx, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -42,7 +51,24 @@ def unbind(qq: str) -> bool:
 
 
 def uid_of(qq: str) -> str | None:
+    """QQ → 账号键（``region:uid``，旧版可能是裸 UID）。
+
+    .. note:: 名字保留 ``uid_of`` 兼容旧调用；它返回的是**账号键**，
+       展示 UID 请用 ``display_uid_of``，区服用 ``region_of``。
+    """
     return _load_index().get(str(qq))
+
+
+def account_of(qq: str) -> str | None:
+    return uid_of(qq)
+
+
+def region_of(qq: str) -> str:
+    return split_account(uid_of(qq))[0]
+
+
+def display_uid_of(qq: str) -> str:
+    return split_account(uid_of(qq))[1]
 
 
 def model_of(qq: str) -> dict | None:
