@@ -2,7 +2,7 @@
 module: ops
 title: 运维与自检
 status: stable
-updated: 2026-12-13
+updated: 2026-12-14
 code: [core/diag.py, core/help_card.py, core/feedback.py, core/blacklist.py, __init__.py]
 tests: [tests/test_diag.py, tests/test_help_card.py, tests/test_feedback.py, tests/test_admin.py]
 depends: []
@@ -109,3 +109,4 @@ depends: []
 | 2026-12-11 | 帮助卡个人数据组新增我的从者/我的百级从者入口；图鉴/硬币改我的图鉴/我的硬币 | 本次 |
 | 2026-12-12 | 帮助卡个人数据组：`fgo抽卡记录` 改为最近记录，新增 `fgo年抽卡记录` | 本次 |
 | 2026-12-13 | 帮助卡个人数据组新增 `fgo抽卡排行` 入口 | 本次 |
+| 2026-12-14 | 账号键改区服:UID；`fgo诊断` 显示区服，`fgo导入` 支持 苹果/安卓/渠道 前缀 | 本次 |

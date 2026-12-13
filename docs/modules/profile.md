@@ -2,7 +2,7 @@
 module: profile
 title: 个人数据
 status: stable
-updated: 2026-12-12
+updated: 2026-12-14
 code: [core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/nickname.py]
 tests: [tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_nickname.py]
 depends: [login-import, wiki-data]
@@ -276,3 +276,4 @@ depends: [login-import, wiki-data]
 | 2026-12-11 | 硬币/图鉴改名我的硬币/我的图鉴；硬币、图鉴、羁绊补 96px 身份条与通用装饰 | 本次 |
 | 2026-12-11 | 我的羁绊：说明移到身份条下，删右上共 N 位/底部说明；头像按人数自适应，200 上限提示省略 | 本次 |
 | 2026-12-11 | 我的图鉴：`144/192` 移到身份条下，身份条与头像墙之间加 `.rule` 金线 | 本次 |
+| 2026-12-14 | 身份条显示 UID · 区服；图鉴/羁绊/硬币等按「区服:UID」账号键读档 | 本次 |

@@ -2,7 +2,7 @@
 module: gacha-history
 title: 抽卡记录
 status: stable
-updated: 2026-12-13
+updated: 2026-12-14
 code: [core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/rating.py, core/poolname.py, core/account_card.py]
 tests: [tests/test_hist_store.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_pool_window.py]
 depends: [login-import, gacha-event]
@@ -461,3 +461,4 @@ depends: [login-import, gacha-event]
 | 2026-12-12 | `fgo刷新` 成功后改出抽卡记录卡；明细分面补齐 drops 头像的远端映射（五星礼装头像不再空白）| 本次 |
 | 2026-12-13 | 新增 `fgo抽卡排行`（欧/非）：本群玩家（GsCore coreuser ∩ 绑定）+ 群头像横幅 + 总抽数 > 3000 门槛 + 累计出货率排序，前 10 名并补自己 | 本次 |
 | 2026-12-13 | 排行卡排版：昵称改 QQ 昵称、UID/评级放大、前三名本地月桂素材、底部补「你的排名」、去掉排行说明面板和错误的 1% 分界线 | 本次 |
+| 2026-12-14 | 账号键改「区服:UID」；排行 UID 展示剥离区服前缀，卡片/排行仍读汇总档 | 本次 |

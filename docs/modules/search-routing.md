@@ -3,7 +3,7 @@ type: cross-cutting
 module: search-routing
 title: 检索与指令路由
 status: stable
-updated: 2026-12-13
+updated: 2026-12-14
 code: [__init__.py, core/search.py, core/parsing.py, core/db.py]
 tests: [tests/test_search_resolve.py, tests/test_command_merge.py, tests/test_query_rules.py]
 depends: [alias, wiki-data]
@@ -164,3 +164,4 @@ depends: [alias, wiki-data]
 | 2026-12-11 | 新增个人数据长指令 `我的硬币` / `我的图鉴` / `我的从者` / `我的百级从者`，并接入空格兜底 | 本次 |
 | 2026-12-12 | 抽卡记录路由：`fgo抽卡记录`→最近，新增 `fgo最近抽卡记录` / `fgo年抽卡记录` / `fgo2026抽卡记录`；`fgo全部抽卡记录` 不变 | 本次 |
 | 2026-12-13 | 新增 `fgo抽卡排行`（欧/非后缀）显式命令；`fgo_any` 跳过 | 本次 |
+| 2026-12-14 | `fgo导入` 支持区服前缀；登录/刷新/登出账号键改区服:UID，路由不变 | 本次 |
