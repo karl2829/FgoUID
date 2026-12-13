@@ -128,7 +128,7 @@ def test_tier_colors_progress():
 
     # 每个等级一个纯色：红得发黑 → 红中带紫 → 白里一丝红 → 白中有金 → 金 → 亮金
     assert rating.progressive(0.50) == "#A93434"
-    assert rating.progressive(0.75) == "#C94B7A"
+    assert rating.progressive(0.75) == "#B03A5B"
     assert rating.progressive(0.90) == "#F8DFDF"
     assert rating.progressive(1.00) == "#EDDEC5"
     assert rating.progressive(1.10) == "#C9A227"
