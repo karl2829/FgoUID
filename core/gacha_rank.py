@@ -20,7 +20,6 @@ def _row(qq: str, uid: str, model: dict) -> dict:
     tier, _, _ = rating.rating(rate)
     color = rating.progressive(rate)
     stroke_color, stroke_w = rating.stroke(rate)
-    shine = rating.shine(rate)
     raw_name = str(model.get("name") or "未知御主")
     return {
         "qq": str(qq),
@@ -36,7 +35,6 @@ def _row(qq: str, uid: str, model: dict) -> dict:
         "color": color,
         "stroke": stroke_color,
         "stroke_w": stroke_w,
-        "shine": shine,
         "rank": 0,
         "me": False,
         "gap_before": False,
