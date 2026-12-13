@@ -2731,6 +2731,10 @@ async def fgo_logout(bot: Bot, ev: Event):
     profile_store.unbind(qq)
     try:
         userprofile.path_for(uid).unlink(missing_ok=True)
+        # 区服键是从旧版裸 UID 迁移来的话，旧文件也一起删，避免登出后残留
+        _region, _num = userprofile.split_account(uid)
+        if _region:
+            userprofile.path_for(_num).unlink(missing_ok=True)
     except Exception:
         pass
     # 会话、待确认、登录锁一并清掉，否则再 fgo登录 会被「当前登录状态仍然有效」挡住
