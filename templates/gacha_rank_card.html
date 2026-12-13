@@ -23,32 +23,23 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   text-shadow:0 2px 12px rgba(0,0,0,.45)}
 .htx .tt b{color:#FFE9AE;font-weight:400}
 .htx .tt b.fei{color:#F09A9A}
-.htx .ts{margin-top:12px;font-size:13.5px;color:rgba(233,222,199,.74);letter-spacing:.10em}
+.htx .ts{margin-top:12px;font-size:13.5px;color:rgba(233,222,199,.74);letter-spacing:.08em}
 
 .hero-line{height:1px;background:linear-gradient(90deg,rgba(227,195,107,0),rgba(227,195,107,.55) 30%,rgba(227,195,107,.55) 70%,rgba(227,195,107,0))}
-.note{margin:18px var(--pad-x) 0;padding:14px 20px 12px;border-radius:12px;
-  background:linear-gradient(180deg,rgba(28,44,72,.72),rgba(14,24,40,.72));
-  box-shadow:inset 0 0 0 1px rgba(201,162,39,.22)}
-.note .cap{font-size:10.5px;color:var(--gold);letter-spacing:.20em;margin-bottom:6px}
-.note .ln{font-size:12.5px;color:#DCE6F3;line-height:1.7}
-.note .ln s{color:#8FA2BC;text-decoration:none}
 
-.board{margin:14px var(--pad-x) 0}
+.board{margin:18px var(--pad-x) 0}
 .row{display:flex;align-items:center;height:104px;margin-bottom:10px;padding:0 18px 0 14px;
   border-radius:14px;background:linear-gradient(90deg,rgba(27,42,69,.92),rgba(16,27,46,.92));
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
 .row.me{background:linear-gradient(90deg,rgba(58,48,22,.55),rgba(24,32,48,.95));
   box-shadow:inset 0 0 0 1.5px rgba(227,195,107,.62)}
-.rk{width:54px;height:54px;border-radius:50%;flex:0 0 54px;display:flex;align-items:center;
-  justify-content:center;font-size:24px;color:#241A05;font-weight:700}
-.rk.r1{background:linear-gradient(145deg,#FFF6D8,#F2D37A 35%,#C9A227 70%,#8A6E1A);
-  box-shadow:0 0 14px rgba(242,211,122,.45)}
-.rk.r2{background:linear-gradient(145deg,#F3F6FA,#C9D4E2 38%,#8E9CB0 72%,#5D6A7C);color:#1D2735}
-.rk.r3{background:linear-gradient(145deg,#F1C9A5,#C98B5A 40%,#8A5730 75%,#5E3A1E)}
-.rk.rn{border-radius:12px;background:#1A2740;color:#A9B8CC;font-size:22px;font-weight:400;
+.rk{width:64px;height:64px;flex:0 0 64px;display:flex;align-items:center;justify-content:center}
+.rkimg{width:64px;height:64px;display:block}
+.rk .rn{width:54px;height:54px;border-radius:12px;background:#1A2740;color:#A9B8CC;
+  font-size:22px;display:flex;align-items:center;justify-content:center;
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)}
-.avw{width:82px;flex:0 0 82px;margin-left:14px}
-.av{display:block;width:76px;height:76px;border-radius:12px;
+.avw{width:82px;flex:0 0 82px;margin-left:10px}
+.av{display:block;width:76px;height:76px;border-radius:12px;object-fit:cover;
   box-shadow:0 0 0 1.5px rgba(201,162,39,.38)}
 .av.noimg{display:flex;align-items:center;justify-content:center;background:#22334F;
   color:#C9D4E2;font-size:30px}
@@ -57,8 +48,9 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   text-overflow:ellipsis}
 .who .nm .y{font-size:10px;color:#1B1405;background:#E3C36B;border-radius:3px;
   padding:1px 5px;margin-left:7px}
-.who .uid{font-size:11px;color:#8FA2BC;margin-top:5px;letter-spacing:.02em;
+.who .uid{font-size:13px;color:#C9D4E2;margin-top:7px;letter-spacing:.03em;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who .uid .sep{color:#7C8BA1}
 .st{flex:0 0 auto;text-align:center}
 .st .k{font-size:10.5px;color:#8FA2BC;letter-spacing:.08em}
 .st .v{font-size:24px;color:var(--num);margin-top:5px;line-height:1.1}
@@ -68,10 +60,29 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .st.avg{width:128px}
 .st.five{width:112px}
 .st.draws{width:136px;text-align:right;padding-right:4px}
-.gap{height:26px;display:flex;align-items:center;justify-content:center;
-  color:#5E6B80;font-size:16px;letter-spacing:.4em}
 .more{margin:4px var(--pad-x) 0;text-align:center;font-size:11px;color:#7C8BA1;letter-spacing:.04em}
 .more.hint{color:#C9A227}
+
+.selfbar{margin:12px var(--pad-x) 0;padding:10px 16px;border-radius:14px;
+  display:flex;align-items:center;gap:12px;
+  background:linear-gradient(90deg,rgba(58,48,22,.55),rgba(24,32,48,.95));
+  box-shadow:inset 0 0 0 1.5px rgba(227,195,107,.55)}
+.selfbar .savw{width:48px;height:48px;flex:0 0 48px;border-radius:10px;overflow:hidden}
+.sav{display:block;width:48px;height:48px;border-radius:10px;object-fit:cover}
+.sav.noimg{display:flex;align-items:center;justify-content:center;background:#22334F;
+  color:#C9D4E2;font-size:22px}
+.selfbar .stx{flex:1 1 auto;min-width:0}
+.selfbar .sl{font-size:10px;color:#C9A227;letter-spacing:.16em}
+.selfbar .sr{font-size:17px;color:#F0E6CC;margin-top:3px;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis}
+.selfbar .sr b{font-weight:400}
+.selfbar .sn{margin-left:10px;color:#DCE6F3}
+.selfbar .sv{font-size:17px;color:#FFE9AE;text-align:center;min-width:92px}
+.selfbar .sv i{font-style:normal;font-size:9.5px;color:#8FA2BC;margin-left:3px}
+.selfbar.dim{box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);
+  background:rgba(255,255,255,.04)}
+.selfbar.dim .sl{color:#8FA2BC}
+.selfbar.dim .sr{font-size:14px;color:#C9D4E2}
 .empty{margin:20px var(--pad-x);padding:34px;border-radius:14px;text-align:center;
   color:#8FA2BC;font-size:15px;background:rgba(255,255,255,.03);
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
@@ -86,18 +97,13 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
       {{GROUP_AV}}
       <div class="htx">
         <div class="tt">#抽卡群排行 · <b class="{{MODE_CLS}}">{{MODE}}</b></div>
-        <div class="ts">{{DATE}}　·　本群 {{MEMBERS}} 位已绑定</div>
+        <div class="ts">{{DATE}}　·　本群 {{MEMBERS}} 位已绑定　·　{{ELIGIBLE}} 位 &gt;{{MIN_DRAWS}} 抽</div>
       </div>
     </div>
   </div>
   <div class="hero-line"></div>
-  <div class="note">
-    <div class="cap">排 行 说 明</div>
-    <div class="ln">{{NOTE1}}</div>
-    <div class="ln">{{NOTE2}}</div>
-    <div class="ln">{{NOTE3}}</div>
-  </div>
   <div class="board">{{BODY}}</div>
   {{MORE}}
+  {{SELF}}
   <footer class="foot"><div>数据来源　游戏登录快照（各账号最近一次同步）　｜　版权所有　TYPE-MOON / FGO PROJECT</div></footer>
 </div></div></body></html>

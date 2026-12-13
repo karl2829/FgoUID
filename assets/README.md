@@ -9,5 +9,6 @@
 | `cls_beast.png` | 兽阶图标 —— 实际是**问号**，图鉴「未定位」占位用它 |
 | `all_gold.png` | ALL 星芒图标（御主档案卡职阶分布列）|
 | `emblem.png` | 迦勒底纹章 |
+| `rank_1.png` ~ `rank_3.png` | 抽卡排行前三名金/银/铜月桂素材（`tools/make_rank_icons.py` 生成）|
 | `help.png` | 帮助卡兜底图（渲染失败时发送）|
 | `fonts/DejaVuSans.ttf` | 渲染字体（容器里没有中文字体，符号/数字靠它）|

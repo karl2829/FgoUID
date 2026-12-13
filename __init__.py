@@ -3060,8 +3060,8 @@ async def fgo_timeline(bot: Bot, ev: Event):
     await bot.send("\n".join(lines))
 
 
-async def _group_member_ids(gid: str) -> set[str]:
-    """GsCore 记录的「在该群发过言的 QQ」——抽卡排行的本群成员来源。
+async def _group_members(gid: str) -> dict[str, str]:
+    """GsCore 记录的「在该群发过言的 QQ → QQ 昵称」——抽卡排行的成员来源。
 
     GsCore 没有群成员列表接口，``coreuser`` 是框架自己维护的用户表；
     插件不另存群成员关系，也拿不到从没和机器人互动过的潜水成员。
@@ -3070,10 +3070,15 @@ async def _group_member_ids(gid: str) -> set[str]:
         from gsuid_core.utils.database.models import CoreUser
 
         rows = await CoreUser.get_group_all_user(str(gid))
-        return {str(r.user_id) for r in (rows or []) if getattr(r, "user_id", None)}
+        out: dict[str, str] = {}
+        for r in rows or []:
+            qq = str(getattr(r, "user_id", "") or "")
+            if qq:
+                out[qq] = str(getattr(r, "user_name", "") or "")
+        return out
     except Exception as e:
         logger.debug(f"[FGOUID] 读取群成员失败：{e}")
-        return set()
+        return {}
 
 
 @sv.on_command(("抽卡排行", "抽卡群排行"), block=True)
@@ -3089,9 +3094,14 @@ async def fgo_gacha_rank(bot: Bot, ev: Event):
     arg = (ev.text or "").strip()
     mode = "非" if "非" in arg else "欧"
     uid = profile_store.uid_of(ev.user_id)
-    members = await _group_member_ids(gid)
-    members.add(str(ev.user_id))          # 首次触发的人 framework 可能还没入库
-    data = gacha_rank.build(gid, mode=mode, me_uid=uid, member_qqs=members)
+    members = await _group_members(gid)
+    me_qq = str(ev.user_id)
+    sender = getattr(ev, "sender", {}) or {}
+    me_name = str(sender.get("nickname") or sender.get("card") or "")
+    # 首次触发的人 framework 可能还没入库，补上 QQ 昵称
+    members[me_qq] = me_name or members.get(me_qq, "")
+    data = gacha_rank.build(gid, mode=mode, me_uid=uid,
+                            members=members, me_qq=me_qq)
     if not data.get("rows") or not image_on(ev):
         return await bot.send(gacha_rank.text(data))
     try:
