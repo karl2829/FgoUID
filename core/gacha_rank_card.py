@@ -60,6 +60,7 @@ def _row_html(r: dict, avail: set[str]) -> str:
     color = esc(str(r.get("color") or "#E3C36B"))
     stroke = esc(str(r.get("stroke") or ""))
     stroke_w = esc(str(r.get("stroke_w") or ""))
+    shine = str(r.get("shine") or "")
     name = nickname.to_html(str(r.get("name") or "未知御主"))
     gap = '<div class="gap">· · ·</div>' if r.get("gap_before") else ""
     rate_txt = f'{float(r.get("rate") or 0):.2f}'
@@ -70,16 +71,31 @@ def _row_html(r: dict, avail: set[str]) -> str:
 
     def _val(text: str, unit: str = "") -> str:
         unit_html = f'<s>{unit}</s>' if unit else ""
-        body = text
-        if stroke:
-            body = (f'<span style="-webkit-text-stroke:{stroke_w} {stroke}">'
+        if shine:
+            body = (f'<span style="display:inline-block;background:{shine};'
+                    f'-webkit-background-clip:text;background-clip:text;'
+                    f'color:transparent;-webkit-text-stroke:{stroke_w} '
+                    f'{stroke}">{text}</span>')
+        elif stroke:
+            body = (f'<span style="display:inline-block;color:{color};'
+                    f'-webkit-text-stroke:{stroke_w} {stroke}">'
                     f'{text}</span>')
+        else:
+            body = text
         return f'<div class="v" style="color:{color}">{body}{unit_html}</div>'
 
-    tier_style = f"color:{color}"
-    if stroke:
-        tier_style += f";-webkit-text-stroke:0.35px {stroke}"
-    tier_html = f'<span style="{tier_style}">{tier_txt}</span>' 
+    if shine:
+        tier_html = (f'<span style="display:inline-block;background:{shine};'
+                     f'-webkit-background-clip:text;background-clip:text;'
+                     f'color:transparent;-webkit-text-stroke:0.6px '
+                     f'{stroke}">{tier_txt}</span>')
+    elif stroke:
+        tier_html = (f'<span style="color:{color};'
+                     f'-webkit-text-stroke:0.35px {stroke}">'
+                     f'{tier_txt}</span>')
+    else:
+        tier_html = f'<span style="color:{color}">{tier_txt}</span>'
+
     return (
         gap
         + f'<div class="row{me}">'

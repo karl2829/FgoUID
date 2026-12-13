@@ -127,15 +127,17 @@ def test_tier_colors_progress():
     from core import rating
 
     # 每个等级一个纯色：红黑 → 红 → 纯白 → 白中带金 → 金 → 亮金 → 橙金
-    assert rating.progressive(0.50) == "#4A0404"
-    assert rating.stroke(0.50) == ("#8B2A2A", "0.5px")
+    assert rating.progressive(0.50) == "#800020"
+    assert rating.stroke(0.50) == ("#B03A55", "0.5px")
     assert rating.progressive(0.75) == "#D64545"
     assert rating.progressive(0.90) == "#FFFFFF"
     assert rating.progressive(1.00) == "#FFF0C4"
     assert rating.progressive(1.10) == "#E3C36B"
     assert rating.progressive(1.30) == "#FFE17A"
     assert rating.progressive(1.50) == "#5BD6FF"
-    assert rating.stroke(1.50) == ("#FFD86B", "0.7px")
+    assert rating.stroke(1.50) == ("#FFE066", "1.2px")
+    assert "#FFD86B" in rating.shine(1.50) and "#5BD6FF" in rating.shine(1.50)
+    assert rating.shine(1.30) == ""
     assert rating.stroke(1.30) == ("", "")
 
 
@@ -152,11 +154,11 @@ def test_special_tiers_have_shine_stroke(monkeypatch):
     # 冠位：亮蓝 + 金描边（蓝金、闪亮）
     members = _patch(monkeypatch, {"1": 1}, {"u1": _model(9000, 1.50)})
     h = gacha_rank_card.html(_build(members), set())
-    assert 'style="color:#5BD6FF"' in h
-    assert "-webkit-text-stroke:0.7px #FFD86B" in h
+    assert 'background:linear-gradient(90deg,#FFD86B' in h
+    assert "-webkit-text-stroke:1.2px #FFE066" in h
 
     # 终局：Oxblood 填充 + 暗红描边（深色底能看出红底）
     members = _patch(monkeypatch, {"1": 1}, {"u1": _model(9000, 0.50)})
     h = gacha_rank_card.html(_build(members), set())
-    assert 'style="color:#4A0404"' in h
-    assert "-webkit-text-stroke:0.5px #8B2A2A" in h
+    assert 'color:#800020' in h
+    assert "-webkit-text-stroke:0.5px #B03A55" in h
