@@ -58,8 +58,9 @@ def _row_html(r: dict, avail: set[str]) -> str:
     me = " me" if r.get("me") else ""
     chip = '<span class="y">你</span>' if r.get("me") else ""
     color = esc(str(r.get("color") or "#E3C36B"))
-    stroke = esc(str(r.get("stroke") or ""))
-    stroke_w = esc(str(r.get("stroke_w") or ""))
+    box = esc(str(r.get("box") or ""))
+    box_w = esc(str(r.get("box_w") or ""))
+    box_bg = esc(str(r.get("box_bg") or ""))
     name = nickname.to_html(str(r.get("name") or "未知御主"))
     gap = '<div class="gap">· · ·</div>' if r.get("gap_before") else ""
     rate_txt = f'{float(r.get("rate") or 0):.2f}'
@@ -70,18 +71,18 @@ def _row_html(r: dict, avail: set[str]) -> str:
 
     def _val(text: str, unit: str = "") -> str:
         unit_html = f'<s>{unit}</s>' if unit else ""
-        if stroke:
+        if box:
             body = (f'<span style="display:inline-block;color:{color};'
-                    f'-webkit-text-stroke:{stroke_w} {stroke}">'
-                    f'{text}</span>')
+                    f'border:{box_w} solid {box};border-radius:7px;'
+                    f'padding:0 5px;background:{box_bg}">{text}</span>')
         else:
             body = text
         return f'<div class="v" style="color:{color}">{body}{unit_html}</div>'
 
-    if stroke:
-        tier_html = (f'<span style="color:{color};'
-                     f'-webkit-text-stroke:0.4px {stroke}">'
-                     f'{tier_txt}</span>')
+    if box:
+        tier_html = (f'<span style="display:inline-block;color:{color};'
+                     f'border:0.8px solid {box};border-radius:4px;'
+                     f'padding:0 3px;background:{box_bg}">{tier_txt}</span>')
     else:
         tier_html = f'<span style="color:{color}">{tier_txt}</span>'
 
