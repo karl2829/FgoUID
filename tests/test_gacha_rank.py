@@ -151,7 +151,7 @@ def test_row_uses_tier_color_for_all_stats(monkeypatch):
     assert '<span style="color:#FFE17A">异闻带欧皇</span>' in h
 
 
-def test_special_tiers_have_shine_stroke(monkeypatch):
+def test_special_tiers_solid_colors(monkeypatch):
     # 冠位：单色亮蓝（无渐变/边框）
     members = _patch(monkeypatch, {"1": 1}, {"u1": _model(9000, 1.50)})
     h = gacha_rank_card.html(_build(members), set())

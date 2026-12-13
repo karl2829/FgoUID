@@ -3096,8 +3096,12 @@ async def fgo_gacha_rank(bot: Bot, ev: Event):
     uid = profile_store.uid_of(ev.user_id)
     members = await _group_members(gid)
     me_qq = str(ev.user_id)
-    sender = getattr(ev, "sender", {}) or {}
-    me_name = str(sender.get("nickname") or sender.get("card") or "")
+    sender = getattr(ev, "sender", None) or {}
+    if isinstance(sender, dict):
+        me_name = str(sender.get("nickname") or sender.get("card") or "")
+    else:
+        me_name = str(getattr(sender, "nickname", "")
+                      or getattr(sender, "card", "") or "")
     # 首次触发的人 framework 可能还没入库，补上 QQ 昵称
     members[me_qq] = me_name or members.get(me_qq, "")
     data = gacha_rank.build(gid, mode=mode, me_uid=uid,
