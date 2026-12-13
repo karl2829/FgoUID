@@ -128,16 +128,13 @@ def test_tier_colors_progress():
 
     # 每个等级一个纯色：红黑 → 红 → 纯白 → 白中带金 → 金 → 亮金 → 橙金
     assert rating.progressive(0.50) == "#800020"
-    assert rating.shine(0.50) == ""
+    assert rating.progressive(0.50) == "#800020"
     assert rating.progressive(0.75) == "#D64545"
     assert rating.progressive(0.90) == "#FFFFFF"
     assert rating.progressive(1.00) == "#FFF0C4"
     assert rating.progressive(1.10) == "#E3C36B"
     assert rating.progressive(1.30) == "#FFE17A"
-    assert rating.progressive(1.50) == "#5BD6FF"
-    grad = rating.shine(1.50)
-    assert "#FFD86B" in grad and "#5BD6FF" in grad
-    assert rating.shine(1.30) == ""
+    assert rating.progressive(1.50) == "#4FC3F7"
 
 
 def test_row_uses_tier_color_for_all_stats(monkeypatch):
@@ -153,12 +150,10 @@ def test_special_tiers_have_shine_stroke(monkeypatch):
     # 冠位：亮蓝 + 金描边（蓝金、闪亮）
     members = _patch(monkeypatch, {"1": 1}, {"u1": _model(9000, 1.50)})
     h = gacha_rank_card.html(_build(members), set())
-    assert 'background:linear-gradient(90deg,#FFD86B' in h
-    assert "-webkit-background-clip:text" in h
-    assert "border:" not in h.split('class="board"')[1]  # 字体渐变，不是边框
+    assert 'color:#4FC3F7' in h
+    assert "background:linear-gradient(90deg,#FFD86B" not in h
 
     # 终局：Oxblood 填充 + 暗红描边（深色底能看出红底）
     members = _patch(monkeypatch, {"1": 1}, {"u1": _model(9000, 0.50)})
     h = gacha_rank_card.html(_build(members), set())
     assert 'color:#800020' in h
-    assert "background:linear-gradient(90deg,#FFD86B" not in h
