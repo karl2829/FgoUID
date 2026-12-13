@@ -4,7 +4,7 @@
 用游戏纹章 ``assets/emblem.png`` 的月桂环做底，金/银/铜配色 + 名次数字；
 只在需要重做素材时手动运行（需要 Pillow，容器里有）：
 
-    docker exec -i ng-gscore python - < tools/make_rank_icons.py
+    docker exec -i ng-gscore python /gsuid_core/gsuid_core/plugins/FGOUID/tools/make_rank_icons.py
     docker cp ng-gscore:/gsuid_core/gsuid_core/plugins/FGOUID/assets/rank_1.png assets/
 
 脚本默认写回插件 assets/ 目录；跑完把三张 PNG 一起提交即可。
