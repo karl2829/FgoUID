@@ -20,13 +20,21 @@ TIERS = (
 # 红得发黑 → 红中带紫 → 白里一丝红 → 白中有金 → 金 → 亮金。
 # 欧皇三段是「暗金 → 正常金 → 亮金」，整体只围绕红 / 白 / 金三种基色。
 PROGRESSIVE = {
-    "终局非酋": "#9B111E",   # 红黑（深宝石红）
+    "终局非酋": "#4A0404",   # Oxblood 牛血红（近黑，带红底）
     "迦勒底非酋": "#D64545", # 红
     "平稳保底": "#FFFFFF",   # 白
     "人理守护者": "#FFF0C4", # 白中带金
     "迦勒底欧皇": "#E3C36B", # 金（原异闻带色）
     "异闻带欧皇": "#FFE17A", # 亮金（原冠位色）
-    "冠位欧皇": "#8FB8D8",   # 蓝金
+    "冠位欧皇": "#5BD6FF",   # 蓝金：亮蓝填充 + 金色描边
+}
+
+
+# 特殊档位的描边（色, 线宽）：冠位=金边蓝金，终局=暗红边牛血红。
+# 深色底上 Oxblood 太接近黑，用暗红描边模拟「光线下看出红底」。
+STROKES = {
+    "终局非酋": ("#8B2A2A", "0.5px"),
+    "冠位欧皇": ("#FFD86B", "0.7px"),
 }
 
 
@@ -36,6 +44,11 @@ def progressive(rate: float) -> str:
     每个等级一个纯色，不随文字位置变化；跨等级红 → 白 → 金递进。
     """
     return PROGRESSIVE.get(rating(rate)[0], PROGRESSIVE["终局非酋"])
+
+
+def stroke(rate: float) -> tuple[str, str]:
+    """该等级的（描边色, 线宽）；普通档返回空串。"""
+    return STROKES.get(rating(rate)[0], ("", ""))
 
 
 def rating(rate: float) -> tuple[str, str, str]:
