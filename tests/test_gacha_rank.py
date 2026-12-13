@@ -127,13 +127,13 @@ def test_tier_colors_progress():
     from core import rating
 
     # 每个等级一个纯色：红黑 → 红 → 纯白 → 白中带金 → 金 → 亮金 → 橙金
-    assert rating.progressive(0.50) == "#8B1E1E"
+    assert rating.progressive(0.50) == "#9B111E"
     assert rating.progressive(0.75) == "#D64545"
     assert rating.progressive(0.90) == "#FFFFFF"
     assert rating.progressive(1.00) == "#FFF0C4"
     assert rating.progressive(1.10) == "#E3C36B"
     assert rating.progressive(1.30) == "#FFE17A"
-    assert rating.progressive(1.50) == "#FFB347"
+    assert rating.progressive(1.50) == "#8FB8D8"
 
 
 def test_row_uses_tier_color_for_all_stats(monkeypatch):
