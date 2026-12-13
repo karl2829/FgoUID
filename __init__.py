@@ -3228,13 +3228,15 @@ async def fgo_year_summary(bot: Bot, ev: Event):
             "使用 fgo登录 扫码授权后即可生成年度总结。")
     arg = (ev.text or "").strip()
     year = int(arg) if (arg.isdigit() and len(arg) == 4) else 0
+    now = datetime.now()
+    open_year = summary_mod.window_year(now)
+    # 本年度总结未开放：即使显式写了今年也先出延期提示；往年照常查
+    if year == now.year and not open_year:
+        return await bot.send(summary_mod.release_notice(now))
     if not year:
-        year = summary_mod.window_year()
+        year = open_year
         if not year:
-            return await bot.send(
-                "年终总结在 12 月 15 日 ~ 次年 1 月 15 日开放。\n"
-                "今年还没走完，等圣诞池开完再来～\n"
-                "（想看往年可以直接发：fgo年终总结 2025）")
+            return await bot.send(summary_mod.release_notice(now))
     model = reconcile(userprofile_load(uid, "year", year=year))
     if not model:
         return await bot.send("账号数据读取失败，请重新 fgo登录。")

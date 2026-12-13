@@ -2,7 +2,7 @@
 module: summary
 title: 数据汇总
 status: stable
-updated: 2026-12-09
+updated: 2026-12-14
 code: [core/summary.py, core/summary_card.py, core/journey.py, core/journey_card.py, core/grand_view.py, core/nickname.py]
 tests: [tests/test_summary.py, tests/test_journey.py, tests/test_grand_view.py, tests/test_nickname.py]
 depends: [login-import, gacha-history, profile, wiki-data]
@@ -103,8 +103,9 @@ depends: [login-import, gacha-history, profile, wiki-data]
 
 ### 5.1 通用
 
-1. 开放窗口：年终总结 12-15 ~ 次年 1-15；窗口外可查往年但需年份参数。
-   旅程记录**不设窗口**，任何时候都可查。
+1. 开放窗口：年终总结 **12-27 ~ 次年 1-15**；2026 年受终章进度影响，从 12-15
+   推迟到 12-27，开放前统一返回「受终章进度影响，预计 12 月 27 日开放」提示。
+   窗口外可查往年但需年份参数；旅程记录**不设窗口**，任何时候都可查。
 2. 跨年数据取 `meta.prev_model`，不把上一年算进今年。
 3. 福袋/自选/赠送按抽卡记录口径扣除或单列。
 4. 汇总维度可以跨模块取数，但**不重复实现**：抽卡明细用 gacha-history 的模型，
@@ -223,7 +224,7 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
 
 | 配置 | 默认 | 影响 |
 |---|---|---|
-| 开放窗口 | 12-15 ~ 1-15 | 年终总结是否可查当年（旅程不受影响） |
+| 开放窗口 | 12-27 ~ 1-15 | 年终总结是否可查当年（旅程不受影响）；2026 年受终章进度影响延期 |
 | 数据进度 | 国服 | 分母/评级；旅程章节名跟随 `quest_names` |
 
 ## 8. 验证
@@ -285,3 +286,4 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
 | 2026-12-09 | 去掉等级上方横线；礼装图标 36px，头像/昵称/礼装三行同宽 116px | 本次 |
 | 2026-12-09 | 头像、昵称、礼装三行同轴左对齐，去掉昵称/礼装右侧偏移 | 本次 |
 | 2026-12-09 | 年终总结补右上角数据截至；数据时间统一带年月日 | 本次 |
+| 2026-12-14 | 年终总结开放日从 12-15 推迟到 12-27（受终章进度影响）；开放前/未开放时统一返回延期提示，往年仍可查 | 本次 |
