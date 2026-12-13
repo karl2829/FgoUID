@@ -213,8 +213,8 @@ bash tools/update_ce.sh
 ## 4. 用户数据（`<gsuid_core>/data/FGOUID/`）
 
 ```
-users/<fgo_uid>.json.gz     # 每个玩家的档案（model + meta）
-users/index.json            # QQ → FGO UID
+users/<region>/<fgo_uid>.json.gz     # 每个玩家的档案（model + meta）
+users/index.json            # QQ → 区服:UID
 sessions/<qq>.json          # 登录会话（约 1 小时有效）
 sessions/hist_tmp/          # 同步中间文件
 feedback.jsonl              # 问题反馈（只追加）

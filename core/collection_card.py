@@ -14,6 +14,7 @@ import html as _html
 from pathlib import Path
 
 from . import card_time, player_identity, render, store
+from .userprofile import split_account
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "collection_card.html"
@@ -119,13 +120,15 @@ def collect(user_id: str | None, mode: str = "5", cls: str = "") -> dict:
             owner = player_identity.build(prof, uid)
     except Exception:
         owner = {}
+    display_uid = split_account(uid)[1] if uid else ""
     return {
         "mode": mode, "items": items, "owner": owner,
         "rarities": rarities,
         "total": len(items),
         "got": sum(1 for x in items if x["owned"]),
         "got_all": sum(1 for x in items if x["owned"]),  # 兼容
-        "uid": uid,
+        "uid": display_uid,
+        "account": uid,
         "saved_at": saved_at,
         "title": ("五星" if rarities == [5] else "四星")
                  + (f" · {CLS_CN.get(cls, cls)}" if cls else ""),

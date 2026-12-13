@@ -1854,7 +1854,7 @@ async def fgo_alias(bot: Bot, ev: Event):
 NOTICE_TASK = "FGO维护公告"
 NOTICE_HOURS = range(8, 23)          # 白天 8-23 点之间每小时扫一次
 HIST_TIDY_HOUR = 4                   # 每天 4 点整理详细抽卡记录
-_SYNCING_UIDS: set[int] = set()      # 正在同步的用户：整理任务跳过，避免并发覆盖
+_SYNCING_UIDS: set[str] = set()      # 正在同步的用户：整理任务跳过，避免并发覆盖
 
 
 async def _notice_push_once() -> int:
@@ -1950,11 +1950,11 @@ async def _tidy_all_hist() -> None:
     try:
         total = 0
         for item in userprofile.list_all():
-            uid = item["uid"]
-            if uid in _SYNCING_UIDS:
-                logger.info(f"[FGOUID] 抽卡记录整理跳过 {uid}：正在同步")
+            account = item.get("account") or item["uid"]
+            if account in _SYNCING_UIDS:
+                logger.info(f"[FGOUID] 抽卡记录整理跳过 {account}：正在同步")
                 continue
-            meta = userprofile.load_meta(uid) or {}
+            meta = userprofile.load_meta(account) or {}
             sync = meta.get("sync") or {}
             hist = sync.get("hist") or {}
             if not hist:
@@ -1994,7 +1994,7 @@ async def _tidy_all_hist() -> None:
                         year_agg[str(y)] = _recent.year_summary(
                             {"sync": {**sync, "hist": full}}, y)
                     except Exception as e:
-                        logger.warning(f"[FGOUID] 年度聚合失败 {uid} {y}：{e}")
+                        logger.warning(f"[FGOUID] 年度聚合失败 {account} {y}：{e}")
             for k in sorted(year_agg)[:-3]:
                 year_agg.pop(k, None)
             meta["year_agg"] = year_agg
@@ -2006,9 +2006,9 @@ async def _tidy_all_hist() -> None:
                 for old_year in snaps[:-3]:
                     snap_meta["snapshots"].pop(old_year, None)
                     snap_meta["snapshots_at"].pop(old_year, None)
-            userprofile.update_meta(uid, {"sync": sync, "year_agg": year_agg, **snap_meta})
+            userprofile.update_meta(account, {"sync": sync, "year_agg": year_agg, **snap_meta})
             total += info["rows"]
-            logger.info(f"[FGOUID] 抽卡记录整理 {uid}：{hist_store.describe(info)}"
+            logger.info(f"[FGOUID] 抽卡记录整理 {account}：{hist_store.describe(info)}"
                         + (f"（清理 {info['dropped']} 条）" if info.get("dropped") else ""))
         logger.info(f"[FGOUID] 抽卡记录整理完成，共 {total} 条")
     except Exception as e:
@@ -2187,10 +2187,12 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
 
     rep, usk = await fgo_login_core.top_login(sess, usk)
     fgo_uid = int((rep.get("userGame") or [{}])[0].get("userId") or sess.get("sguid") or 0)
-    if fgo_uid:
-        _SYNCING_UIDS.add(fgo_uid)
+    region = str(sess.get("region") or "")
+    account = userprofile.account_key(region, fgo_uid) if fgo_uid else ""
+    if account:
+        _SYNCING_UIDS.add(account)
     try:
-        old = userprofile.load_meta(fgo_uid) if fgo_uid else {}
+        old = userprofile.load_meta(account) if account else {}
         sync_old = old.get("sync") or {}
         known_nums = sync_old.get("nums") or {}
         known_hist = sync_old.get("hist") or {}
@@ -2351,7 +2353,8 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
                        else "（未启用断档判断）"))
         return rep, model, meta, usk
     finally:
-        _SYNCING_UIDS.discard(fgo_uid)
+        if account:
+            _SYNCING_UIDS.discard(account)
 
 
 @sv.on_fullmatch(("刷新", "增量"), block=True)
@@ -2361,7 +2364,7 @@ async def fgo_refresh(bot: Bot, ev: Event):
     """用当前会话做增量同步，不重新扫码。"""
     from .core import profile_store, userprofile
 
-    uid = profile_store.uid_of(ev.user_id)
+    account = profile_store.uid_of(ev.user_id)
     info = _load_session(ev.user_id)
     if not info or time.time() - info["at"] > SESSION_TTL:
         _SESSIONS.pop(ev.user_id, None)
@@ -2371,23 +2374,43 @@ async def fgo_refresh(bot: Bot, ev: Event):
         return await bot.send("另一个账号正在同步，稍后再试。")
     await lock.acquire()
     try:
-        first = not uid          # 首次同步被中断过：没有档案，但授权还在
+        first = not account      # 首次同步被中断过：没有档案，但授权还在
         await bot.send("开始首次同步…（首次约 1~3 分钟）" if first else "开始增量同步…")
         sess = info["sess"]
+        region = str(sess.get("region") or "")
+        if not region and account and ":" in account:
+            # 旧会话文件没写 region：至少沿用已绑定区服，别把区服档案写回裸 UID
+            region = account.split(":", 1)[0]
+            sess["region"] = region
+        region_cn = {"android": "安卓", "ios": "苹果", "uo": "渠道"}.get(region, region)
+        if account and ":" in account:
+            bound_region = account.split(":", 1)[0]
+            if region and bound_region != region:
+                bound_cn = {"android": "安卓", "ios": "苹果", "uo": "渠道"}.get(
+                    bound_region, bound_region)
+                return await bot.send(
+                    f"当前 QQ 绑定的是「{bound_cn}」账号，"
+                    f"但本次登录会话是「{region_cn}」。\n"
+                    "请重新 fgo登录 并用 fgo确认 指定区服；或先 fgo登出 再绑定。")
         rep, model, meta, latest_usk = await _sync_account(sess, None, info.get("usk"))
-        if not uid:
-            uid = int((rep.get("userGame") or [{}])[0].get("userId") or sess["sguid"])
-            profile_store.bind(ev.user_id, uid)
-        userprofile.save(uid, model, meta)
+        fgo_uid = int((rep.get("userGame") or [{}])[0].get("userId") or sess["sguid"])
+        if not account:
+            account = userprofile.account_key(region, fgo_uid)
+            profile_store.bind(ev.user_id, fgo_uid, region)
+        elif ":" not in account and region:
+            # 旧版裸 UID 绑定：借本次已知区服升级
+            account = userprofile.account_key(region, account)
+            profile_store.bind(ev.user_id, fgo_uid, region)
+        userprofile.save(account, model, meta)
         _save_session(ev.user_id, sess, latest_usk)
-        await bot.send(f"刷新完成：{model['five_owned']} 骑五星 · {get_year_span(model)}")
+        await bot.send(f"刷新完成（{region_cn}区）：{model['five_owned']} 骑五星 · {get_year_span(model)}")
         if image_on(ev):
             from .core.recent_record import build as _recent_build, text as _recent_text
             from .core.recent_record_card import get_png as _recent_png
 
-            _meta = userprofile.load_meta(uid) or meta
-            _data = _recent_build(_meta, model, uid)
-            _saved_at = int((userprofile.info(uid) or {}).get("saved_at") or 0)
+            _meta = userprofile.load_meta(account) or meta
+            _data = _recent_build(_meta, model, userprofile.split_account(account)[1])
+            _saved_at = int((userprofile.info(account) or {}).get("saved_at") or 0)
             png = await _recent_png(_data, _saved_at, quality_of(ev))
             if png:
                 return await bot.send(MessageSegment.image(png))
@@ -2629,8 +2652,10 @@ async def _login_sync_job(bot: Bot, ev: Event, qq: str, sess: dict,
 
         rep, model, meta, latest_usk = await _sync_account(sess, _prog)
         fgo_uid = int((rep.get("userGame") or [{}])[0].get("userId") or sess["sguid"])
-        userprofile.save(fgo_uid, model, meta)
-        profile_store.bind(qq, fgo_uid)
+        region = str(sess.get("region") or "")
+        account = userprofile.account_key(region, fgo_uid)
+        userprofile.save(account, model, meta)
+        profile_store.bind(qq, fgo_uid, region)
         _save_session(qq, sess, latest_usk)
         _LOGIN_LOCK[qq] = time.time()          # 全部成功后才计冷却
         await bot.send(f"同步完成（{region_cn}区）：{model['five_owned']} 骑五星 · "
@@ -2641,7 +2666,7 @@ async def _login_sync_job(bot: Bot, ev: Event, qq: str, sess: dict,
                 "五星总数、图鉴、出货率仍然准确。")
         # 登录后默认展示「全部抽卡记录」（按五星获得时间平铺）
         try:
-            all_model = userprofile_load(fgo_uid, "all") or model
+            all_model = userprofile_load(account, "all") or model
         except Exception:
             all_model = model
         card = await get_card_png(all_model, quality)
@@ -2728,6 +2753,11 @@ async def fgo_import(bot: Bot, ev: Event):
 
     text = (ev.text or "").strip()
     m = re.search(r"https?://\S+", text)
+    # 区服只从命令前缀里取，避免链接里恰好含 ios 之类
+    from .core.parsing import parse_region as _platform_region
+
+    region = _platform_region(text[:m.start()] if m else text)
+    note_region = ""
     raw: bytes | None = None
     try:
         if m:
@@ -2738,9 +2768,10 @@ async def fgo_import(bot: Bot, ev: Event):
             raw = text.encode()
         else:
             return await bot.send(
-                "用法：fgo导入 <链接>\n"
+                "用法：fgo导入 [苹果/安卓/渠道] <链接>\n"
                 "链接指向抓包导出的 login 响应（base64 或已解码 JSON 都行）。\n"
-                "也可以把 JSON 内容直接跟在命令后面。")
+                "也可以把 JSON 内容直接跟在命令后面。\n"
+                "区服不写时按安卓官服建档；苹果/渠道请显式写。")
         rep = await asyncio.to_thread(import_json.parse, raw)
     except Exception as e:
         logger.warning(f"[FGOUID] 导入解析失败：{e}")
@@ -2752,14 +2783,33 @@ async def fgo_import(bot: Bot, ev: Event):
         uid = int((rep.get("userGame") or [{}])[0].get("userId") or 0)
         if not uid:
             return await bot.send("数据里没有找到 UID")
+        if not region:
+            loaded = rep.get("region") or rep.get("server") or ""
+            region = loaded if str(loaded) in ("android", "ios", "uo") else ""
+        if not region:
+            old = profile_store.uid_of(ev.user_id)
+            if old and ":" in old:
+                region = old.split(":", 1)[0]
+        if not region:
+            info = _load_session(ev.user_id)
+            if info and time.time() - info["at"] <= SESSION_TTL:
+                region = str((info.get("sess") or {}).get("region") or "")
+        if region not in ("android", "ios", "uo"):
+            region = "android"
+            note_region = "未指定区服，先按「安卓官服」建档；苹果/渠道请用 fgo导入 苹果|渠道 <链接>"
+        account = userprofile.account_key(region, uid)
         meta["source"] = "import"
-        userprofile.save(uid, model, meta)
-        profile_store.bind(ev.user_id, uid)
+        userprofile.save(account, model, meta)
+        profile_store.bind(ev.user_id, uid, region)
     except Exception as e:
         logger.warning(f"[FGOUID] 导入建档失败：{e}")
         return await bot.send("数据解析成功，但建档失败")
 
-    await bot.send(f"导入成功：{model['name']} Lv.{model['lv']} · 五星 {model['five_owned']} 骑")
+    if note_region:
+        await bot.send(note_region)
+    region_cn = {"android": "安卓", "ios": "苹果", "uo": "渠道"}.get(region, region)
+    await bot.send(f"导入成功：{model['name']} Lv.{model['lv']} · 五星 {model['five_owned']} 骑"
+                   f"（{region_cn}区）")
     if not image_on(ev):
         return await bot.send(_summon_text(model, "year"))
     png = await get_card_png(model, quality_of(ev))

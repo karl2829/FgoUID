@@ -75,7 +75,7 @@
 - **登录会顶掉手机上正在玩的游戏会话**，建议先关游戏
 - 授权凭证一次性使用；**二维码 3 分钟有效**（实测 180 秒失效）
 - 数据只用于生成个人卡片，`fgo登出` 可随时删除
-- 客户端凭据存于 `data/FGOUID/sessions/<QQ>.json`（0600），汇总档存于 `data/FGOUID/users/`（0600）
+- 客户端凭据存于 `data/FGOUID/sessions/<QQ>.json`（0600），汇总档存于 `data/FGOUID/users/<region>/`（0600）
 - 这两个目录都已 gitignore，**不要提交**
 
 ---
