@@ -19,7 +19,6 @@ def _row(qq: str, uid: str, model: dict) -> dict:
     rate = float(model.get("rate") or 0)
     tier, _, _ = rating.rating(rate)
     color = rating.progressive(rate)
-    shine = rating.shine(rate)
     raw_name = str(model.get("name") or "未知御主")
     return {
         "qq": str(qq),
@@ -33,7 +32,6 @@ def _row(qq: str, uid: str, model: dict) -> dict:
         "five": int(model.get("coll_five") or 0),
         "tier": tier,
         "color": color,
-        "shine": shine,
         "rank": 0,
         "me": False,
         "gap_before": False,

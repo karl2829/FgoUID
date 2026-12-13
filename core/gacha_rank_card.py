@@ -58,7 +58,6 @@ def _row_html(r: dict, avail: set[str]) -> str:
     me = " me" if r.get("me") else ""
     chip = '<span class="y">你</span>' if r.get("me") else ""
     color = esc(str(r.get("color") or "#E3C36B"))
-    shine = str(r.get("shine") or "")
     name = nickname.to_html(str(r.get("name") or "未知御主"))
     gap = '<div class="gap">· · ·</div>' if r.get("gap_before") else ""
     rate_txt = f'{float(r.get("rate") or 0):.2f}'
@@ -69,20 +68,10 @@ def _row_html(r: dict, avail: set[str]) -> str:
 
     def _val(text: str, unit: str = "") -> str:
         unit_html = f'<s>{unit}</s>' if unit else ""
-        if shine:
-            body = (f'<span style="display:inline-block;background:{shine};'
-                    f'-webkit-background-clip:text;background-clip:text;'
-                    f'color:transparent">{text}</span>')
-        else:
-            body = text
+        body = text
         return f'<div class="v" style="color:{color}">{body}{unit_html}</div>'
 
-    if shine:
-        tier_html = (f'<span style="display:inline-block;background:{shine};'
-                     f'-webkit-background-clip:text;background-clip:text;'
-                     f'color:transparent">{tier_txt}</span>')
-    else:
-        tier_html = f'<span style="color:{color}">{tier_txt}</span>'
+    tier_html = f'<span style="color:{color}">{tier_txt}</span>'
 
     return (
         gap
