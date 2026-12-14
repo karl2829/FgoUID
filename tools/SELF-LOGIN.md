@@ -227,6 +227,24 @@ python3 tools/self_login.py probe --rg
 | `probe --rg` 隔 N 天仍成功 | 旧 `rgusk` 长期可用 |
 | access_key 过期后 `probe` 失败、但 `probe --rg` 成功 | **rgusk 能接手长期续期**（关键结论） |
 
+**首轮观察（2026-12-14 16:57，维护者自己的号）**
+
+- `rguid`：两次 `member` **未变** ⇒ 稳定账号 ID；
+- `rgusk`：每次 `member` **都会换一把** ⇒ 会轮换；
+- 刚被轮换掉的旧 `rgusk` **立刻仍能换会话** ⇒ 轮换不是"立即作废"，存在重叠窗口。
+
+⇒ 所以现在的问题不是"能不能用"，而是**旧 `rgusk` 能活多久**。测法：
+
+```text
+T0       capture-rg → 存 A（16:57 那对）
+T+1d     probe --rg 测 A → 记结果 → capture-rg 换 B
+T+7d     probe --rg 测 B → 记结果 → capture-rg 换 C
+到期那天  probe（应失败）→ probe --rg 测 C
+```
+
+中间正常发 `fgo刷新`（续期会用 access_key 调 `member`，不断轮换 `rgusk`，正好模拟真实使用）。
+若到期那天 C 仍能换会话 ⇒ **rgusk 比 access_key 活得久**，这才值得讨论给用户存。
+
 注意：
 
 - `capture-rg` 会把 `rguid`/`rgusk` 存进同一个 600 凭据文件（只在本机），`forget` 会一起删；
@@ -252,3 +270,4 @@ python3 tools/self_login.py probe --rg
 | 2026-12-14 | **改为主路径：管理员 `fgo登录` 扫码即记住 `access_key`**；CLI 降为备选；`fgo登出` 清理凭据 |
 | 2026-12-14 | 增加「待实测」一节：access_key 寿命 / rgusk 稳定性，以及什么结果会改变结论 |
 | 2026-12-14 | access_key 定为「账号级」；新增 `capture-rg` / `probe` 两个诊断命令 |
+| 2026-12-14 | 首轮观察：rguid 稳定、rgusk 每次轮换、旧值轮换后立刻仍可用 |
