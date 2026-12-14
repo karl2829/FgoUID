@@ -48,6 +48,58 @@ def _recent_months(n: int = MONTHS) -> list[str]:
 SLOTS = ((0, 6, "凌晨"), (6, 12, "上午"), (12, 18, "下午"), (18, 24, "晚上"))
 
 
+def _pool_window(meta: dict | None) -> tuple[dict[str, int], dict[str, int]] | None:
+    """用 userGacha 原始行 + 卡池表重算窗口抽数/福袋次数。
+
+    旧版 ``model.monthly_draws`` 可能把友情点池算进抽数（早期同步建的模型），
+    时间轴展示时必须再按 ``gacha_type`` 过滤一次；拿不到原始行/卡池表就返回 None，
+    由调用方退回 model 里的月度数据。
+    """
+    raw = ((meta or {}).get("sync") or {}).get("gacha_raw") or []
+    if not raw:
+        return None
+    try:
+        from .db import _conn
+
+        con = _conn()
+        try:
+            rows = con.execute(
+                "SELECT id, gacha_type, started_at FROM gacha_names "
+                "WHERE COALESCE(region, 'CN') = 'CN'").fetchall()
+        finally:
+            con.close()
+        gtype = {int(r[0]): (str(r[1] or ""), int(r[2] or 0)) for r in rows}
+    except Exception:
+        return None
+    draws: dict[str, int] = {}
+    bags: dict[str, int] = {}
+    for row in raw:
+        try:
+            gid = int(row.get("gachaId") or 0)
+            n = int(row.get("num") or 0)
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if gid <= 0 or n <= 0:
+            continue
+        typ, started = gtype.get(gid, ("", 0))
+        if not typ:
+            typ = str(row.get("gachaType") or row.get("type") or "")
+        if typ == "friendPoint":
+            continue
+        if not started:
+            try:
+                started = int(row.get("openedAt") or row.get("startedAt") or 0)
+            except (TypeError, ValueError):
+                started = 0
+        mo = _month_of(started)
+        if not mo:
+            continue
+        draws[mo] = draws.get(mo, 0) + n
+        if typ == "chargeStone":
+            bags[mo] = bags.get(mo, 0) + 1
+    return draws, bags
+
+
 def _pure_rate(five_total: int, draws_total: int,
                bag_five: int, bag_times: int) -> float:
     """近一年出货率：只算石抽池，福袋从分子和分母同时剔除。
@@ -115,6 +167,10 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
     mf = model.get("monthly_five") or {}
     md = model.get("monthly_draws") or {}
     mb = model.get("monthly_bag") or {}
+    # 展示时重算一次：排除旧模型里可能混进来的友情点池
+    pools = _pool_window(meta)
+    if pools is not None:
+        md, mb = pools
 
     # 五星按 grid_year 逐只统计（和「抽卡记录」同口径：含今年重复获得的），
     # 没有 grid_year 的老档案才退回 monthly_five
@@ -179,8 +235,10 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
                 for r in rows:
                     slot = hist_months.get(r["month"])
                     if slot is not None:
-                        r["five"] = slot["five"]
-                        r["unique"] = len(slot["ids"])
+                        # 逐抽记录可能只覆盖这个月的一部分（约 60 天窗口），
+                        # 不能把整月 grid 数直接替换成部分 hist 数，否则会少算。
+                        r["five"] = max(int(r["five"]), int(slot["five"]))
+                        r["unique"] = max(int(r["unique"]), len(slot["ids"]))
                 five_total = sum(r["five"] for r in rows)
                 five_unique = sum(r["unique"] for r in rows)
         except Exception:
