@@ -24,12 +24,20 @@ def test_colors_match_servant_card():
     assert stars.color(1) == "#D3A077"
 
 
-def test_span_contains_number_and_color():
-    html = stars.span(5)
-    assert "★5" in html and "#FFE9A8" in html
-    assert stars.span(0) == ""
+def test_span_uses_image_per_rarity():
+    """5/4★ 金、3★ 银、2★ 及以下 铜，每颗星一张图。"""
+    five = stars.span(5)
+    assert five.count("star_gold.png") == 5
+    four = stars.span(4)
+    assert four.count("star_gold.png") == 4
+    three = stars.span(3)
+    assert three.count("star_silver.png") == 3
+    one = stars.span(1)
+    assert one.count("star_bronze.png") == 1
+    assert stars.span(0) == "" and stars.span(None) == ""
 
 
-def test_span_extra_style_appended():
+def test_span_extra_style_appended_and_sizes_images():
     html = stars.span(4, "font-size:19px")
-    assert "font-size:19px" in html and "★4" in html
+    assert "font-size:19px" in html
+    assert "width:19px" in html and "height:19px" in html
