@@ -80,9 +80,11 @@ def cards_html(grand) -> str:
 # ---------------------------------------------------------------------------
 PER_ROW_TALL = 9
 FRAME_DIR = "../assets/grand"
-# 最终再临（第 4 阶段）优先；素材不存在时回退一破
-ART_URL = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}b@2.png"
-ART_URL_FALLBACK = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a@1.png"
+# 冠位卡片用「窄立绘」NarrowFigure（148×375，头到胯），和游戏内卡片同款；
+# 个别从者没有窄立绘时回退全身立绘（CharaGraph 最终再临）
+ART_URL = "https://static.atlasacademy.io/JP/NarrowFigure/{0}/{0}@0.png"
+ART_URL_FALLBACK = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}b@2.png"
+ART_URL_FALLBACK2 = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a@1.png"
 CE_ART_URL = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a.png"
 
 
@@ -99,15 +101,15 @@ def art_for(g: dict) -> tuple[str, str]:
     sid = _sid_of(g)
     if not sid:
         return str(g.get("art") or ""), str(g.get("art_url") or "")
-    return f"art_{sid}_f.png", ART_URL.format(sid)
+    return f"art_{sid}_n.png", ART_URL.format(sid)
 
 
 def art_fallback(g: dict) -> tuple[str, str]:
-    """最终再临素材不存在时的兜底：一破（a@1）。"""
+    """窄立绘不存在时的兜底：全身立绘最终再临。"""
     sid = _sid_of(g)
     if not sid:
         return "", ""
-    return f"art_{sid}_1.png", ART_URL_FALLBACK.format(sid)
+    return f"art_{sid}_f.png", ART_URL_FALLBACK.format(sid)
 
 
 def ce_art_for(c: dict) -> tuple[str, str]:
