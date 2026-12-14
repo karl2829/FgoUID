@@ -104,8 +104,9 @@ def ce_offset(cid: str) -> str:
             _CE_OFFSET = {}
     v = _CE_OFFSET.get(str(cid))
     return f' style="object-position:center {v}%"' if v is not None else ""
-# 礼装用卡面（512×724）裁宽条：与群友截图一致，人物头肩更完整
-CE_ART_URL = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a.png"
+# 礼装用「横向小图标」EquipFaces：素材本身 150×68≈2.2:1，与礼装行 94×44 同比，
+# cover 后几乎完整显示（卡面是 512×875 竖图，裁成 2:1 只能截一条）
+CE_ART_URL = "https://static.atlasacademy.io/JP/EquipFaces/f_{0}0.png"
 
 
 def _sid_of(g: dict) -> str:
@@ -139,7 +140,7 @@ def ce_art_for(c: dict) -> tuple[str, str]:
     m = re.match(r"ce_(\d+)\.png$", str(c.get("face") or ""))
     if m:
         cid = m.group(1)
-        return f"ceart_{cid}.png", CE_ART_URL.format(cid)
+        return f"ceface_{cid}.png", CE_ART_URL.format(cid)
     return "", ""
 
 _TALL_CLASSES = ("saber", "archer", "lancer", "rider", "caster", "assassin", "berserker")
