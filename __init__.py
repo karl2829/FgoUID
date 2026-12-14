@@ -2205,9 +2205,17 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
         # 旧逻辑会把没见过/没拉过的池记成 seen=0，冒充基线；0 不能当基线
         if int(sync_old.get("hist_seen_ver") or 0) < 3:
             known_seen = {k: v for k, v in known_seen.items() if int(v or 0) > 0}
+        # 修旧 bug：seen 曾经用 int 键写、又拿字符串键去查，结果把整批池记成 0。
+        # 0 不是有效基线（会被当成「抽数变了」反复重拉），这里按当前 num 还原。
+        if int(sync_old.get("hist_seen_ver") or 0) < 4:
+            live = {str(int(r["gachaId"])): int(r.get("num") or 0)
+                    for r in (rep.get("userGacha") or [])}
+            for gid, num in live.items():
+                if int(known_seen.get(gid) or 0) == 0 and num > 0:
+                    known_seen[gid] = num
         # 一次性回补：旧逻辑会把「卡池表没收录、被窗口过滤」的池也写进 hist_seen，
         # 导致补了名字也不重拉。这里把「没有 hist、又不在卡池表」的 seen 清掉重问一次。
-        if sync_old.get("hist_seen_ver") != 2:
+        if int(sync_old.get("hist_seen_ver") or 0) < 3:
             try:
                 from .core.db import _conn
 
@@ -2260,14 +2268,15 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
             # 说明期间抽过但记录已经过期，按缺口计。
             if last_sync_at and gap_days > hist_store.GAP_DAYS:
                 for pid in handled:
-                    if pid in missing or known_seen.get(pid) is not None:
+                    if pid in missing or known_seen.get(str(pid)) is not None:
                         continue
-                    if int(nums.get(pid) or 0) <= 0:
+                    if int(nums.get(str(pid)) or 0) <= 0:
                         continue
-                    if hist_store.pool_cards(fresh.get(pid) or []) == 0:
-                        missing[pid] = int(nums.get(pid) or 0)
+                    if hist_store.pool_cards(fresh.get(str(pid)) or []) == 0:
+                        missing[str(pid)] = int(nums.get(str(pid)) or 0)
             for pid in handled:
-                seen[pid] = nums.get(pid, 0)
+                # seen 一律用字符串键（nums 的键就是字符串），别再写成 int 键
+                seen[str(pid)] = nums.get(str(pid), 0)
             for pid, rows in merged.items():
                 if pid not in base:
                     # 首次抓到这个池：以当时 num/卡行作为完整性基线
@@ -2329,7 +2338,7 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
             "gacha_raw": gacha_raw,
             # 只读模式不覆盖已存的区间统计
             "hist_seen": seen if keep_hist else (sync_old.get("hist_seen") or {}),
-            "hist_seen_ver": 3,
+            "hist_seen_ver": 4,
             "hist_base": base if keep_hist else (sync_old.get("hist_base") or {}),
             "hist_gaps": gaps if keep_hist else (sync_old.get("hist_gaps") or []),
             "hist_incomplete": incomplete if keep_hist
