@@ -18,6 +18,17 @@ FGO_WIKI=/path/to/fgo-wiki python tools/sync_all.py --check
 
 规则：**新增同步脚本要登记到 `sync_all.py` 的 `STEPS` 里**，否则不会被一键同步跑到。
 
+## 实测出图（ws_test 不在本目录）
+
+`ws_test.sh` 在工作区根目录 `/home/user/fgo/tools/ws_test.sh`，**不在 `FGOUID/tools/`**；
+它通过模拟 WS 适配器向服务器上的 GsCore 发一条指令，需要 `~/.ssh/id_ed25519_gscore`、
+服务器 `karl@YOUR_SERVER_HOST` 和容器 `ng-gscore`。取图命令见 `docs/HANDOFF.md` 第 4 步。
+
+没有 SSH/ws_test 时用本目录的离线渲染：
+- `render_card.py`：从 `data/fgo.db` 渲染一张从者卡；
+- `render_base.py`：只渲染 `templates/base_card.html` 骨架；
+- 时间轴/排行等：写临时脚本调用对应 card 模块的 `get_png`，用合成 model 或已保存的 `users/<region>/<uid>.json.gz`。
+
 ## 文件一览
 
 | 文件 | 作用 |

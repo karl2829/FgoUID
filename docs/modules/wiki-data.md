@@ -332,10 +332,10 @@ cd /home/user/fgo/FGOUID && FGO_WIKI=/home/user/fgo-wiki \
 
 # 2) 出图实测（先清缓存）
 rm -f data/FGOUID/cards/*.img
-SAVE_IMG=1 bash tools/ws_test.sh 'fgo从者技能 玛修' 30
-SAVE_IMG=1 bash tools/ws_test.sh 'fgo从者技能 玛修 2' 30
-SAVE_IMG=1 bash tools/ws_test.sh 'fgo从者宝具 卫宫' 30
-SAVE_IMG=1 bash tools/ws_test.sh 'fgo从者追加技能 玛修' 30
+SAVE_IMG=1 bash /home/user/fgo/tools/ws_test.sh 'fgo从者技能 玛修' 30
+SAVE_IMG=1 bash /home/user/fgo/tools/ws_test.sh 'fgo从者技能 玛修 2' 30
+SAVE_IMG=1 bash /home/user/fgo/tools/ws_test.sh 'fgo从者宝具 卫宫' 30
+SAVE_IMG=1 bash /home/user/fgo/tools/ws_test.sh 'fgo从者追加技能 玛修' 30
 ```
 
 手工核对：

@@ -242,7 +242,8 @@ docker cp ng-gscore:/tmp/fgouid_users.tar.gz ./
 单点复现（不经过 QQ）：
 
 ```bash
-cd ~/fgo && bash tools/ws_test.sh "fgo我的图鉴" 30
+bash /home/user/fgo/tools/ws_test.sh "fgo我的图鉴" 30
+# ws_test.sh 在工作区根目录，不在 FGOUID/tools；取图见 HANDOFF「第 4 步」
 ```
 
 ## 6. 仓库卫生
