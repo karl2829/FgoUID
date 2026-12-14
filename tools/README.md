@@ -9,6 +9,7 @@
 | `sync_*.py` | 把 fgo-wiki / Atlas 的数据灌进 `data/fgo.db` | `python tools/sync_all.py` |
 | `update_*.sh` / `prune_*.sh` | 数据更新、仓库瘦身 | `bash tools/update_ce.sh` |
 | `render_*.py` / `asset_manifest.py` | 离线渲染、素材清单（排查版式用） | `python tools/render_card.py 105300` |
+| `deploy.sh` | **一键部署**：推两远端 → 服务器 reset → 清 `cards/*.img` → 等同步 → 重启 → 校验导入 | `bash tools/deploy.sh`（`--no-restart` 只更新代码） |
 
 数据源位置：所有脚本默认读 `~/fgo-wiki`，可用环境变量覆盖：
 
@@ -17,6 +18,14 @@ FGO_WIKI=/path/to/fgo-wiki python tools/sync_all.py --check
 ```
 
 规则：**新增同步脚本要登记到 `sync_all.py` 的 `STEPS` 里**，否则不会被一键同步跑到。
+
+## 部署
+
+`bash tools/deploy.sh` 等价于 HANDOFF 第 6 步的 ①~⑤，并自动遵守重启纪律：
+日志里出现「同步进度 x/y」且 x<y 时会等待（最多 10 分钟）再重启。
+
+- `--no-restart`：只 reset + 清缓存，不重启（纯文档/模板改动可先这样）
+- `--dry-run`：只打印步骤
 
 ## 实测出图（ws_test 不在本目录）
 
