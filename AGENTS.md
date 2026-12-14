@@ -5,12 +5,22 @@ FGOUID 是 **GsCore（早柚核心）** 的 FGO 国服查询插件：**只做指
 
 先读这一页，再进具体目录看那个目录的 `README.md`，不需要通读代码。
 
-**改功能前先读 [`docs/FEATURES.md`](docs/FEATURES.md)**——每条指令的需求、判定规则和实现位置都在里面。
-**接新数据源 / 改来源前先读 [`docs/DATA-SOURCES.md`](docs/DATA-SOURCES.md)**——按功能列了每个数字和每张图的来源。
-数据源收口的目标与路线见 [`docs/WIKI-FIRST.md`](docs/WIKI-FIRST.md)（以此为准，构建期不直连外网）。
+## 文档驱动开发（新会话先读这三份）
 
-**新会话 / 刚接手：先读 [`docs/HANDOFF.md`](docs/HANDOFF.md)**——里面有环境确认命令、
-上线五步、最近改动、立刻会踩的坑和当前待办。
+1. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)——全局目标、架构、核心规则、开发流程。
+2. [`docs/GLOSSARY.md`](docs/GLOSSARY.md)——游戏术语与项目术语（灵基、图鉴编号、礼装、数据进度…）。
+3. [`docs/modules/README.md`](docs/modules/README.md)——模块索引；**改哪个模块，先读
+   `docs/modules/<模块>.md`，改完在同一提交更新它**。
+
+**硬规则：代码/规则变了，对应模块文档必须同提交更新**（`updated` + 变更记录）。文档与代码不一致视为 bug。
+重要设计取舍写 [`docs/adr/`](docs/adr/README.md)，不要只在聊天里定。
+
+**模块归属以 [`docs/modules/README.md`](docs/modules/README.md) 的「模块 ↔ 功能 ↔ 数据来源」表为准**：
+只有**个人数据**、**抽卡记录**、**数据汇总** 3 个模块读登录快照；
+`fgo羁绊户口` / `fgo待强化` 是公共 wiki，`fgo阵容` 是 Chaldea。不要按“看起来像个人数据”归类。
+
+旧文档仍可查：`FEATURES.md`（指令总表，逐步拆进模块）、`DATA-SOURCES.md`（数据来源）、
+`DATA-RULES.md`（账号口径）、`WIKI-FIRST.md`（数据收口路线）、`HANDOFF.md`（近况与待办）。
 
 ## 一分钟上手
 
@@ -61,13 +71,14 @@ bash tools/update_ce.sh --check        # 看礼装是否有新数据
 
 ## 数据规则（重要）
 
-**动数据逻辑前先读 [`docs/DATA-RULES.md`](docs/DATA-RULES.md)**，里面是实测过的结论：
+**动数据逻辑前先读 [`docs/DATA-RULES.md`](docs/DATA-RULES.md)**，里面是实测过的结论（术语先看 [`docs/GLOSSARY.md`](docs/GLOSSARY.md)：**灵基 1/2/3 = 战斗形象，只有三套，不是突破次数**）：
 
 - `userSvt.createdAt` 是「这一只副本」的时间；满宝后多出的副本是独立一行 → 首次获取取 `min`
-- `userSvtCollection.createdAt` 是首次获得，但不会随新抽到更新
-- `userGacha` 只有 `gachaId + num`，没有时间/类型 → 未映射池无法判断年份
+- `userSvtCollection.createdAt` 是**实装 / 图鉴登记日**，不是玩家获得时间；首次获得只能用 `userSvt`
+- `userGacha` = `gachaId + num + createdAt/updatedAt/freeDrawAt`；没有显式起止时间/类型，
+  `createdAt` ≈ 卡池开放日，可用于未收录池的窗口判断/时间兜底
 - 总抽数要排除 `gacha_type='friendPoint'`（不能按池名判断）
-- 出货率 = (五星 − 福袋次数) / (总抽 − 福袋抽数 + 福袋次数)
+- 抽卡记录的出货率 =（核实五星 − 福袋五星）/（核实抽数 − 福袋抽数）
 - 年度窗口以「新年卡池开池时间」为界，不是 1 月 1 日
 
 ## 部署纪律（重要）
@@ -85,13 +96,15 @@ bash tools/update_ce.sh --check        # 看礼装是否有新数据
 - 只改文档/纯前端模板可以先 `git fetch + reset`，**不重启**也能等到合适时机再生效
 - 用户数据丢失比「晚几分钟上线」代价大得多
 
-## 三条硬规则
+## 四条硬规则
 
 1. **数据准确优先**：所有数字必须能追溯到「游戏登录快照 / fgo-wiki / Mooncall / Atlas API / Chaldea」之一；
    拿不到就显示「未知」，不要猜。页脚必须写明来源（见各模板 `.foot`）。
 2. **不接 AI 对话**：只用 `@sv.on_command` / `on_fullmatch`，不要写自然语言处理。
 3. **渲染缓存按 HTML 哈希**：改模板/样式后必须
    `rm -f data/FGOUID/cards/*.img`，否则会一直返回旧图。
+4. **文档同步**：改模块代码/规则必须同提交更新 `docs/modules/<模块>.md`；
+   新术语先加 `docs/GLOSSARY.md`，重要决策写 `docs/adr/`。
 
 ## 数据来源分工
 
@@ -108,7 +121,7 @@ bash tools/update_ce.sh --check        # 看礼装是否有新数据
 
 - 逐抽记录只有 **60 天**（游戏端滚动删除），更早的只能靠「图鉴累计次数 + 年度快照」
 - `userSvt.createdAt` 是**单只副本**的时间（满宝后多出的副本独立成行）→ 首次获取要取 `min`
-- `userSvtCollection.createdAt` = 首次获得，但**不随新抽到更新**
-- `userGacha` 只有 `gachaId + num`，没有时间/类型
+- `userSvtCollection.createdAt` = **实装 / 图鉴登记日**，不是玩家获得时间（详见 `docs/DATA-RULES.md`）
+- `userGacha` = gachaId + num + createdAt/updatedAt/freeDrawAt；没有显式类型/名称
 - 福袋必出五星，但记录过期后**无法定位是哪只** → 卡片上用问号占位
 - 详细口径见 `docs/DATA-RULES.md`，待办见 `docs/TODO.md`「已知限制」

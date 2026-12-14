@@ -1,0 +1,39 @@
+# 架构决策记录（ADR）
+
+> 记录**不可逆**或**反复争论过**的决策：背景、选项、结论、影响。
+> 目的：新会话先读这里，不要重新推导/推翻已经定过的事。
+> 一决策一文件，文件名 `NNNN-短横线标题.md`。
+
+## 什么时候写
+
+- 改了数据模型/存储结构（如单行化、去区服）。
+- 定了用户可见规则（如编号查询、灵基展示、静默条件）。
+- 推翻了以前的实现，且原因是“设计取舍”而不是“修 bug”。
+
+## 文件格式
+
+```md
+# NNNN. 标题
+
+- 状态：accepted / superseded / rejected
+- 日期：YYYY-MM-DD
+- 相关：模块文档 / 提交
+
+## 背景
+## 选项
+## 决定
+## 影响（代码/文档/兼容）
+```
+
+## 已计划回填（P2）
+
+| 编号 | 主题 | 文件 |
+|---|---|---|
+| 0001 | 去区服 / canonical 单文件 | [0001-canonical-single-file.md](0001-canonical-single-file.md) |
+| 0002 | 数据进度代替区服 | [0002-data-progress-not-region.md](0002-data-progress-not-region.md) |
+| 0003 | 灵基 = 战斗形象 | [0003-ascension-is-battle-sprite.md](0003-ascension-is-battle-sprite.md) |
+| 0004 | 编号查询规则 | [0004-cno-query-rules.md](0004-cno-query-rules.md) |
+| 0005 | 玛修手工卡 | [0005-mash-manual-card.md](0005-mash-manual-card.md) |
+| 0006 | 渲染缓存 | [0006-render-cache.md](0006-render-cache.md) |
+
+> 新决策继续按 `NNNN-短横线标题.md` 增加，并更新本表。

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import random
 import re
 import json
 import tempfile
@@ -46,6 +47,13 @@ def _template_sig() -> str:
         for f in (CARD / "templates" / "servant_card_data.html", CARD / "build.py"):
             if f.is_file():
                 h.update(f.read_bytes())
+        # 字体变了也要让旧卡失效（只哈希文件名+大小，避免每次算 3MB 内容）
+        for d in (CARD.parent / "assets" / "fonts", CARD.parent / "assets" / "fonts_local"):
+            if not d.is_dir():
+                continue
+            for f in sorted(list(d.glob("*.ttf")) + list(d.glob("*.otf"))):
+                h.update(f.name.encode())
+                h.update(str(f.stat().st_size).encode())
         _TPL_SIG = h.hexdigest()[:8]
     return _TPL_SIG
 
@@ -259,6 +267,8 @@ def apply_set(model: dict, set_no: int = 1) -> tuple[dict, int, int]:
         if len(forms) >= 2:
             head = (f"共 {len(forms)} 种形态　当前：{v.get('_form_label') or f'第 {idx} 种'}"
                     f"　查下一种：{hint_name} {nxt}")
+            v["_hint_tag"] = f"形态 {idx} / {len(forms)}"
+            v["_hint_act"] = "看下一形态"
         else:
             n_sk = max(len(sets_sk), len(blocks))
             n_np = len(npv)
@@ -269,6 +279,9 @@ def apply_set(model: dict, set_no: int = 1) -> tuple[dict, int, int]:
                 bits.append(f"宝具 {n_np} 套")
             counts = " · ".join(bits) if bits else f"共 {total} 套"
             head = (f"{counts}　当前第 {idx} 套　查第 {nxt} 套：{hint_name} {nxt}")
+            v["_hint_tag"] = f"第 {idx} / {total} 套"
+            v["_hint_act"] = "看下一套"
+        v["_hint_cmd"] = f"{hint_name} {nxt}"
         v["_set_hint"] = head
     return v, idx, total
 
@@ -289,8 +302,8 @@ def fgo_name_hint(model: dict) -> str:
         try:
             # 检索是「完全一致或前缀匹配」，所以这里也按前缀数，别只数完全同名
             n = con.execute(
-                "SELECT COUNT(*) FROM servants WHERE region='CN'"
-                " AND (name = ? OR name LIKE ?)", (nm, nm + "%")).fetchone()[0]
+                "SELECT COUNT(*) FROM servant_entities WHERE cn_released=1"
+                " AND (name_cn = ? OR name_cn LIKE ?)", (nm, nm + "%")).fetchone()[0]
         finally:
             con.close()
         cls = CLASS_CN.get(str(model.get("class") or "").lower(), "")
@@ -317,10 +330,78 @@ async def render_cards(servant_id: str, lang: str = "zh", quality: str = "hd",
 
     model = dict(model)
     model["_bond_terms"] = sorted(bond_terms(servant_id))
+    _attach_bond(model, servant_id)
+    _attach_ascension(model, servant_id)
     variant, _idx, _total = apply_set(model, set_no)
+    _pick_art(variant, servant_id)
     one = await render_card_from_model(servant_id, variant, suffix=f"_s{_idx}" if _total > 1 else "",
                                        lang=lang, quality=quality, skill=skill)
     return [one] if one else []
+
+
+def _pick_art(model: dict, servant_id: str) -> None:
+    """从四张再临 + 全部灵衣里随机抽一张；文件名带 URL 哈希，避免旧缓存串图。"""
+    urls = [u for u in (model.get("art_urls") or []) if u]
+    if not urls:
+        return
+    url = random.choice(urls)
+    model["art_url"] = url
+    model["art_name"] = "art_%s_%s.png" % (
+        servant_id, hashlib.sha1(url.encode("utf-8")).hexdigest()[:10])
+
+
+def _attach_ascension(model: dict, servant_id: str) -> None:
+    """多灵基属性/阵营变化（svt_ascension）：给卡片补一行「灵基 1·2 秩序·恶」之类的说明。"""
+    if model.get("ascension_specs"):
+        return
+    try:
+        from .db import _conn
+
+        con = _conn()
+        try:
+            rows = con.execute(
+                "SELECT asc, alignment FROM svt_ascension WHERE svt_id = ? ORDER BY asc",
+                (str(servant_id),)).fetchall()
+        finally:
+            con.close()
+    except Exception:
+        return
+    groups: list[dict] = []
+    for r in rows:
+        al = str(r["alignment"] or "").strip()
+        asc = int(r["asc"])
+        # FGO 的「灵基 1/2/3」指战斗形象，只有三套；asc 0 是基础状态，
+        # 再临数据里的 asc 3/4 都归到第三形象，避免出现「灵基 4」
+        if not al or asc < 1:
+            continue
+        stage = min(asc, 3)
+        if groups and groups[-1]["alignment"] == al and stage <= groups[-1]["last"] + 1:
+            # 同一形象的 asc 3/4 会落到同一个 stage，合并成一组
+            groups[-1]["last"] = max(groups[-1]["last"], stage)
+        else:
+            groups.append({"alignment": al, "first": stage, "last": stage})
+    if len(groups) < 2:
+        return
+    model["ascension_specs"] = [
+        {"label": f"灵基 {g['first']}" if g["first"] == g["last"]
+                  else f"灵基 {g['first']}·{g['last']}",
+         "alignment": g["alignment"]}
+        for g in groups
+    ]
+
+
+def _attach_bond(model: dict, servant_id: str) -> None:
+    """从者卡底部的羁绊礼装模块（wiki 契约里没有，运行时从本地索引补）。"""
+    if model.get("bond"):
+        return
+    try:
+        from .db import servant_bond
+
+        bond = servant_bond(servant_id)
+        if bond:
+            model["bond"] = bond
+    except Exception:
+        pass
 
 
 async def render_card_from_model(servant_id: str, model: dict, suffix: str = "",
@@ -357,6 +438,9 @@ async def render_card(servant_id: str, lang: str = "zh", quality: str = "hd",
     model = load_card_model(servant_id)
     if model is None:
         return None
+    model = dict(model)
+    _attach_bond(model, servant_id)
+    _attach_ascension(model, servant_id)
 
     key = _card_cache_key(model, lang, quality, skill)
     path = cache_dir() / f"{servant_id}_{key}.img"

@@ -59,7 +59,8 @@ def test_ongoing_pool_always_kept():
 
 
 def test_unknown_ids_ignored():
-    assert pools_in_window([999999999], int(time.time())) == set()
+    # 元数据缺失的池不能断言 60 天内没抽过：保守保留，请求一次官方记录
+    assert pools_in_window([999999999], int(time.time())) == {999999999}
 
 
 def test_friend_point_detected():
@@ -84,3 +85,30 @@ def test_stale_long_pool_rules():
     now = 1_800_000_000
     assert is_stale_long_pool(101, now)          # 新手教程用
     assert not is_stale_long_pool(500139, now)   # 剧情召唤（stone，不算福袋）
+
+
+def test_manual_override_pool_enters_sync_window():
+    """卡池表没收录、但人工补过时间的池也要同步（英灵极点 5003762）。"""
+    assert 5003762 in pools_in_window([5003762], int(__import__("time").time()))
+
+
+def test_pools_in_window_uses_user_gacha_created_at():
+    """卡池表时间缺失/滞后时，用 userGacha.createdAt 兜底。"""
+    import time as _t
+
+    now = int(_t.time())
+    gid = 500139          # 剧情池：卡池表开池时间早于窗口
+    assert gid in pools_in_window([gid], now - 60 * 86400, {gid: now - 86400})
+
+
+def test_unknown_pool_uses_user_gacha_time():
+    """未收录池：有 createdAt 时只请求窗口内的，避免老 5000xxxx 全量重拉。"""
+    import time as _t
+
+    now = int(_t.time())
+    since = now - 60 * 86400
+    assert pools_in_window([999999999], since, {}) == set()
+    assert pools_in_window([999999999], since,
+                           {999999999: now - 86400}) == {999999999}
+    assert pools_in_window([999999999], since,
+                           {999999999: now - 90 * 86400}) == set()

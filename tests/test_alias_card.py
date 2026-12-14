@@ -12,7 +12,8 @@ def test_servant_model_has_icon_and_stars():
     m = alias_card.model_for("servant", row, [])
     assert m["name"] == "奥伯龙"
     assert "★5" in m["sub"] and "pretender" in m["sub"]   # 职阶图标 + 统一星样式
-    assert "奥伯龙" in m["builtin"]
+    assert "奥伯龙" not in m["builtin"]          # 正式名不再当别名
+    assert "奥宝" in m["builtin"]
 
 
 def test_ce_model_builtin_from_alias_table():
@@ -26,7 +27,7 @@ def test_ce_model_builtin_from_alias_table():
 def test_mystic_model():
     row = _row("mystic", "210")               # 决战用迦勒底制服
     m = alias_card.model_for("mystic", row, [])
-    assert m["name"] and m["builtin"]
+    assert m["name"] and not m["builtin"]       # 正式名不再当别名
 
 
 def test_custom_alias_shown_separately():

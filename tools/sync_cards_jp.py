@@ -1,62 +1,43 @@
 #!/usr/bin/env python3
-"""日服从者卡模型（数据来自 fgo-wiki 机器契约）。
+# -*- coding: utf-8 -*-
+"""已退役：日服/国服卡模型不再分表，统一由 ``sync_cards_all.py`` 写入。
 
-数据源：``<wiki>/data/servant_cards_jp.json``（card-render 按日服 MD 解析的模型）。
-写入 ``servant_cards(region='JP')``，供「数据区服=日服」时查询。
+``data/servant_cards.json`` 一项里同时含 CN/JP 两个投影，落库为
+``servant_card_entities(id, current_data, latest_data)``；不再单独读
+``servant_cards_jp.json``，也不再写 ``servant_cards(region='JP')``。
 
-用法：python3 tools/sync_cards_jp.py [--wiki /path]
+保留这个文件名只为兼容旧文档/旧 cron，参数不再处理，一律转调
+``sync_cards_all.py``。
 """
 from __future__ import annotations
 
-import argparse
-import json
-import os
-import sqlite3
-import time
-import zlib
+import subprocess
+import sys
 from pathlib import Path
 
-DB = Path(__file__).resolve().parent.parent / "data" / "fgo.db"
-DEFAULT_WIKI = Path(os.environ.get("FGO_WIKI", "~/fgo-wiki")).expanduser()
-SCHEMA_VERSION = 1
+TARGET = Path(__file__).with_name("sync_cards_all.py")
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--wiki", type=Path, default=DEFAULT_WIKI)
-    a = ap.parse_args()
-    src = a.wiki / "data" / "servant_cards_jp.json"
-    if not src.is_file():
-        print(f"✗ 找不到 {src}\n  先在 wiki 里跑：python3 scripts/gen_cards_jp.py")
-        return 1
-    payload = json.loads(src.read_text(encoding="utf-8"))
-    if int(payload.get("schema_version") or 0) != SCHEMA_VERSION:
-        print(f"✗ servant_cards_jp.json schema 版本不匹配：{payload.get('schema_version')}")
-        return 1
-    items = payload.get("items") or {}
-    if not items:
-        print("✗ 日服卡模型为空")
-        return 1
-    now = time.strftime("%Y-%m-%dT%H:%M:%S%z")
-    rows = []
-    for sid, model in items.items():
-        blob = zlib.compress(json.dumps(model, ensure_ascii=False).encode("utf-8"), 9)
-        rows.append((str(sid), "JP", blob, now))
-    con = sqlite3.connect(DB)
-    con.execute("CREATE TABLE IF NOT EXISTS servant_cards("
-                "id TEXT NOT NULL, region TEXT NOT NULL DEFAULT 'CN',"
-                " data BLOB NOT NULL, built_at TEXT, PRIMARY KEY (id, region))")
-    con.execute("DELETE FROM servant_cards WHERE region='JP'")
-    # 只保留 servants 里仍存在的 JP 从者（cno=0 占位/删除的从者不留卡）
-    con.executemany("INSERT OR REPLACE INTO servant_cards (id, region, data, built_at)"
-                    " VALUES (?,?,?,?)", rows)
-    con.execute("DELETE FROM servant_cards WHERE region='JP'"
-                " AND id NOT IN (SELECT id FROM servants WHERE region='JP')")
-    con.commit()
-    n = con.execute("SELECT COUNT(*) FROM servant_cards WHERE region='JP'").fetchone()[0]
-    print(f"日服从者卡来自 wiki：{n} 条")
-    con.close()
-    return 0
+def _passthrough(argv: list[str]) -> list[str]:
+    """只转发新脚本认识的参数（--wiki / --check），旧参数静默忽略。"""
+    out: list[str] = []
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--wiki" and i + 1 < len(argv):
+            out += [a, argv[i + 1]]
+            i += 2
+            continue
+        if a.startswith("--wiki=") or a == "--check":
+            out.append(a)
+        i += 1
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _passthrough(list(sys.argv[1:] if argv is None else argv))
+    print(f"[retired] {Path(__file__).name} 已并入 {TARGET.name}，转调中……")
+    return subprocess.call([sys.executable, str(TARGET), *args])
 
 
 if __name__ == "__main__":

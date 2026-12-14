@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """活动日历卡：时间轴 + 分类泳道（活动 / 召唤 / 维护）。
 
-数据来自 news 表（当前 + 未来）。每类内部按开始时间排，重叠的自动分到下一行，
+数据来自 fgo.db 的 official_events / official_gacha（当前 + 未来）。每类内部按开始时间排，重叠的自动分到下一行，
 条块按日期比例定位；右边放不下的短块改成「条块 + 右侧文字」。
 """
 from __future__ import annotations
@@ -289,7 +289,7 @@ def calendar_html(items: list[dict]) -> str:
         "LANES": lanes,
         "LEGEND_COLOR": legend,
 
-        "FOOT_L": '数据来源　fgo-wiki · Mooncell　｜　版权所有　TYPE-MOON / FGO PROJECT',
+        "FOOT_L": '数据来源　fgo-wiki · 官网公告　｜　版权所有　TYPE-MOON / FGO PROJECT',
     }.items():
         html = html.replace("{{%s}}" % key, val)
     left_over = [x for x in html.split("{{") if "}}" in x and x.split("}}")[0].isupper()]

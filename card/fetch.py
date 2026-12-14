@@ -3,15 +3,16 @@
 
 分层：
   - ``card/assets/``  随插件分发的小素材（职阶图标、星级、徽标、指令卡，约 800KB）
-  - ``<数据目录>/FGOUID/art/``  运行时下载并缓存的立绘/羁绊礼装/技能图标
+  - ``<数据目录>/FGOUID/art_v2/``  运行时下载并缓存的立绘/羁绊礼装/技能图标（JP 优先，CN 兜底）
 
-立绘约 500KB、羁绊礼装约 600KB、技能图标约 20KB；945 个从者全量约 1GB，
+立绘约 500KB、羁绊礼装约 600KB、技能图标约 20KB；945 个从者全量约 1GB，热点集（头像+4/5★立绘+技能）约 230MB，
 所以只在渲染某张卡时才拉，并做容量上限 + LRU 淘汰。
 """
 from __future__ import annotations
 
 import os
 import tempfile
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -20,7 +21,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 BUNDLED = HERE / "assets"
 
-SKILL_HOSTS = ("CN", "JP")
+SKILL_HOSTS = ("JP", "CN")
 
 # 模板里会出现、但素材库里没有的名字 → 退到最接近的现成图标
 ALIASES = {
@@ -31,16 +32,48 @@ ALIASES = {
     "unknown_bronze.png": "beast_gold.png",
 }
 UA = {"User-Agent": "Mozilla/5.0 (compatible; FGOUID/0.1)"}
-CACHE_LIMIT_MB = int(os.environ.get("FGOUID_ART_CACHE_MB", "300"))
+CACHE_LIMIT_MB = int(os.environ.get("FGOUID_ART_CACHE_MB", "800"))
+
+# 429/403 退避：CDN 真限流时先停 5 分钟，预热任务会等待并自动降低并发
+_BACKOFF_UNTIL = 0.0
+_BACKOFF_LOCK = threading.Lock()
+_TLS = threading.local()
+
+
+def backoff_left() -> float:
+    """距离退避结束还有多少秒（0 = 正常）。"""
+    return max(0.0, _BACKOFF_UNTIL - time.time())
+
+
+def _note_rate_limited(seconds: float = 300.0) -> None:
+    global _BACKOFF_UNTIL
+    with _BACKOFF_LOCK:
+        _BACKOFF_UNTIL = max(_BACKOFF_UNTIL, time.time() + seconds)
+
+
+def _session():
+    """线程内复用 requests.Session（keep-alive），省掉每个文件的 TCP+TLS 握手。"""
+    s = getattr(_TLS, "session", None)
+    if s is None:
+        import requests
+        from requests.adapters import HTTPAdapter
+
+        s = requests.Session()
+        adapter = HTTPAdapter(pool_connections=8, pool_maxsize=8, max_retries=0)
+        s.mount("https://", adapter)
+        s.mount("http://", adapter)
+        s.headers.update(UA)
+        _TLS.session = s
+    return s
 
 
 def cache_dir() -> Path:
     try:
         from gsuid_core.data_store import get_res_path
 
-        p = get_res_path("FGOUID/art")
+        p = get_res_path("FGOUID/art_v2")
     except Exception:
-        p = Path(tempfile.gettempdir()) / "FGOUID" / "art"
+        p = Path(tempfile.gettempdir()) / "FGOUID" / "art_v2"
         p.mkdir(parents=True, exist_ok=True)
     return p
 
@@ -64,11 +97,52 @@ def _quote_url(url: str) -> str:
     return urllib.parse.quote(url, safe=":/?=@&%~+,;[]!$&'()*")
 
 
+def _fallback_url(url: str) -> str:
+    """日服资源优先；国服特供/日服缺图时回退 CN。"""
+    if "/JP/" in url:
+        return url.replace("/JP/", "/CN/", 1)
+    return ""
+
+
+def _download_any(url: str, dest: Path, timeout: int = 20) -> bool:
+    if _download(url, dest, timeout=timeout):
+        return True
+    fb = _fallback_url(url)
+    return bool(fb) and _download(fb, dest, timeout=timeout)
+
+
 def _download(url: str, dest: Path, timeout: int = 20) -> bool:
-    if not url:
+    if not url or backoff_left() > 0:
         return False
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(dest.suffix + ".part")
+    try:
+        try:
+            import requests  # noqa: F401
+        except ImportError:
+            return _download_urllib(url, dest, tmp, timeout)
+
+        r = _session().get(_quote_url(url), timeout=timeout, stream=True)
+        if r.status_code in (429, 403):
+            _note_rate_limited(300)
+            r.close()
+            tmp.unlink(missing_ok=True)
+            return False
+        r.raise_for_status()
+        with open(tmp, "wb") as f:
+            for chunk in r.iter_content(65536):
+                if chunk:
+                    f.write(chunk)
+        r.close()
+        tmp.replace(dest)
+        return True
+    except Exception:
+        tmp.unlink(missing_ok=True)
+        return False
+
+
+def _download_urllib(url: str, dest: Path, tmp: Path, timeout: int) -> bool:
+    """没有 requests 的环境（本地开发）回落 urllib，行为一致但无法复用连接。"""
     try:
         req = urllib.request.Request(_quote_url(url), headers=UA)
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -120,7 +194,7 @@ def ensure(name: str, data: dict) -> bytes | None:
                 return cached.read_bytes()
         return None
 
-    if _download(url, cached):
+    if _download_any(url, cached):
         _evict_if_needed()
         return cached.read_bytes()
     return None
@@ -161,7 +235,7 @@ def ensure_remote(name: str, url: str, timeout: int = 25) -> bytes | None:
     cached = cache_dir() / name
     if cached.is_file():
         return cached.read_bytes()
-    if _download(url, cached, timeout=timeout):
+    if _download_any(url, cached, timeout=timeout):
         _evict_if_needed()
         return cached.read_bytes()
     return None

@@ -3,13 +3,18 @@
 > 这份文档是**结论**，不是推导过程。下次遇到「数字对不上」「时间不对」先查这里，
 > 不要重新从接口字段开始研究——下面每一条都是实测验证过的。
 
+## 零、FGO 游戏常识
+
+已迁移到 [`GLOSSARY.md`](GLOSSARY.md)（灵基/再临/灵衣、图鉴编号与查询规则、宝具三要素）。
+写规则或文案先查术语表；本文件只保留**账号数据口径**。
+
 ## 一、游戏接口的三个数据表
 
 | 表 | 语义 | 关键字段 |
 |---|---|---|
 | `userSvt` | **当前持有的每一只从者副本** | `svtId` / `createdAt` / `treasureDeviceLv1`(宝具等级) |
 | `userSvtCollection` | **图鉴**（历史累计） | `svtId` / `createdAt` / `totalGetNum` / `getNum` |
-| `userGacha` | 每个卡池抽了多少 | `gachaId` / `num` |
+| `userGacha` | 每个卡池抽了多少 + 记录时间 | `gachaId` / `num` / `createdAt` / `updatedAt` / `freeDrawAt` |
 | `gachadrawhistory` | 逐抽记录（**只保留约 60 天**） | `gachaId` / `createdAt` / `giftType` / `objectId` |
 
 ### 1.1 `userSvt.createdAt` = **这一只副本**的获得时间，不是首次获得
@@ -32,21 +37,35 @@ usv_first[sid] = ts if prev is None else min(prev, ts)
 usv_np[sid] = usv_np.get(sid, 0) + int(r.get("treasureDeviceLv1") or 1)
 ```
 
-### 1.2 `userSvtCollection.createdAt` = 首次获得（可用来兜底）
+### 1.2 `userSvtCollection.createdAt` = 从者实装 / 图鉴登记日，**不是玩家获得时间**
 
-多副本场景下它比 `userSvt` 更早，代码里两边取 `min`。
+实测（特斯拉）：`userSvtCollection.createdAt` = 2017-01-19（上线日），
+`userSvt.createdAt` = 2026-11-07（玩家实际抽到）。两者差近 10 年。
 
-⚠️ 但它**不会因为新抽到而更新**（巴泽特今天抽到，它的 createdAt/updatedAt 都没变），
-所以「某只什么时候又抽到了」不能靠它判断。
+所以：
+
+- **全部记录/年度记录里的「获得时间」和排序一律用 `userSvt.createdAt`**（同 `svtId` 取 `min`）；
+  不能再拿图鉴 `createdAt` 去 `min` 兜底，否则会显示成实装日期。
+- 它**不会因为新抽到而更新**（巴泽特今天抽到，它的 createdAt/updatedAt 都没变），
+  「某只什么时候又抽到了」也不能靠它判断。
+- 它可靠的字段只有 `totalGetNum` / `getNum`（累计次数）。
+- 当前副本全卖掉的从者，真实首次获得时间无法还原；宁可显示「未知」，不要用实装日期冒充。
 
 ### 1.3 `totalGetNum` = 累计获得次数（含重复、含已卖掉）
 
 「今年获得几只五星」必须用它，不能用 `userSvt`（只保留当前副本，5 宝会被算成 1 只）。
 
-### 1.4 `userGacha` 只有 `gachaId` + `num`
+### 1.4 `userGacha`：gachaId + num + 记录时间
 
-**没有开池时间，也没有卡池类型。** 未映射的 `gachaId` 无法判断年份/是不是福袋——
-这是「福袋次数只能给下限」的根因，不是我们没做。
+字段：`gachaId` / `num` / `tenNum` / `freeDrawAt` / `updatedAt` / `createdAt` / `status`。
+
+- **没有显式的 `openedAt/closedAt`**，也没有卡池类型/名称。
+- `createdAt` / `updatedAt` 是「这个池的记录建立/更新时间」，实测 `createdAt` ≈ **卡池开放日**
+  （例：500139 剧情池 `createdAt=2026-08-12`，与卡池表开池日一致；5003558 河上池 `2026-09-24`）。
+  它不是玩家最后一次抽卡时间（后续抽卡不会更新它）。
+- 因此未收录/卡池表时间缺失的 gachaId，可以用 `userGacha.createdAt` **兜底开池时间**；
+  同步候选池也用它补窗口判断，不再只依赖 `gacha_names`。
+- 未映射的 `gachaId` 仍无法判断类型（福袋/友情），福袋次数只能给下限。
 
 ### 1.5 逐抽记录只有 60 天
 

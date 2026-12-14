@@ -54,6 +54,7 @@ SECTION_TEAMS = {
         {"k": "fgo阵容", "d": "当前活动最高难度周回阵容推荐", "on": True},
         {"k": "fgo阵容 &lt;活动／关卡&gt;", "d": "指定活动名或关卡名", "on": True},
         {"k": "fgo阵容 4", "d": "一次显示几队（3~5，默认 3）", "on": True},
+        {"k": "fgo阵容 ex1冠 / ex2冠", "d": "额外职阶Ⅰ/Ⅱ 戴冠战", "on": True},
     ],
 }
 
@@ -65,13 +66,20 @@ SECTION_ACCOUNT = {
     "cols": 3,
     "items": [
         {"k": "fgo导入", "d": "上传抓包建档，不扫码", "on": True},
-        {"k": "fgo抽卡记录", "d": "当年五星 / 卡池 / 出货率", "on": True},
+        {"k": "fgo抽卡记录", "d": "核实周期汇总 / 最近明细", "on": True},
+        {"k": "fgo抽卡明细", "d": "逐池抽数 / 是否计入统计", "on": True},
+        {"k": "fgo年抽卡记录", "d": "当年五星 / 卡池 / 出货率", "on": True},
+        {"k": "fgo全部抽卡记录", "d": "全部五星时间线 / 卡池 TOP10", "on": True},
         {"k": "fgo抽卡时间轴", "d": "近 12 月五星与抽数", "on": True},
+        {"k": "fgo抽卡排行", "d": "本群出率排行（欧/非）", "on": True},
         {"k": "fgo档案", "d": "资源 / 图鉴 / 助战 / 通关", "on": True},
-        {"k": "fgo图鉴", "d": "按实装倒序，可筛职阶", "on": True},
+        {"k": "fgo旅程记录", "d": "起点 / 从者 / 主线 / 冠位", "on": True},
+        {"k": "fgo我的图鉴", "d": "按实装倒序，可筛职阶", "on": True},
         {"k": "fgo我的羁绊 [职阶] [全部]", "d": "羁绊 10 及以上，按等级分行", "on": True},
+        {"k": "fgo我的从者", "d": "百级及以上，120 / 101–119 / 100 分节", "on": True},
+        {"k": "fgo我的百级从者", "d": "同 fgo我的从者", "on": True},
         {"k": "fgo羁绊户口 [职阶]", "d": "按羁绊加成礼装组合分组（户口）", "on": True},
-        {"k": "fgo硬币", "d": "从者币排行与单查", "on": True},
+        {"k": "fgo我的硬币", "d": "从者币排行与单查", "on": True},
         {"k": "fgo登录", "d": "扫码绑定", "on": True},
         {"k": "fgo刷新", "d": "免扫码增量更新", "on": True},
         {"k": "fgo登出", "d": "解绑并删除数据", "on": True},
@@ -87,7 +95,7 @@ SECTION_FUN = {
     "cols": 2,
     "items": [
         {"k": "fgo今日老婆", "d": "每天一位，最近 3 天不重复", "on": True},
-        {"k": "fgo年终总结", "d": "年度抽卡回顾（12 月中 ~ 次年 1 月中）", "on": True},
+        {"k": "fgo年终总结", "d": "年度抽卡回顾（12 月 27 日 ~ 次年 1 月 15 日，受终章进度影响）", "on": True},
     ],
 }
 
@@ -98,7 +106,7 @@ SECTION_SETTINGS = {
     "kind": "grid",
     "cols": 2,
     "items": [
-        {"k": "fgo设置", "d": "出图／语言／画质／技能／限频／公告／抽卡记录", "on": True},
+        {"k": "fgo设置", "d": "出图／语言／画质／技能／数据进度／限频／公告／抽卡记录", "on": True},
         {"k": "fgo设置 &lt;项&gt; &lt;值&gt;", "d": "例：fgo设置 画质 高清 ／ fgo设置 出图 关", "on": True},
         {"k": "fgo下载资源", "d": "后台预热立绘／图标", "on": True},
         {"k": "fgo问题 &lt;描述&gt;", "d": "反馈问题；管理员加「列表」看全部", "on": True},
@@ -119,16 +127,27 @@ REGIONS = ("CN", "JP")
 
 
 def _counts_by_region() -> dict:
-    """从者/礼装/活动/卡池 分国服、日服计数（两个服有重复 id，不能直接加总展示）。"""
+    """从者/礼装/活动/卡池 的「国服已实装 / 最新」计数。
+
+    从者已改单行表，用 cn_released 投影；礼装/活动/卡池仍按 region 行，
+    统计时按 id 去重（同一礼装可能同时有 CN+JP 两行）。
+    """
     out = {r: {"servants": 0, "ce": 0, "events": 0, "gacha": 0} for r in REGIONS}
+    queries = {
+        ("CN", "servants"): "SELECT COUNT(*) FROM servant_entities WHERE cn_released=1",
+        ("JP", "servants"): "SELECT COUNT(*) FROM servant_entities",
+        ("CN", "ce"): "SELECT COUNT(*) FROM craft_essences WHERE cn_released=1",
+        ("JP", "ce"): "SELECT COUNT(*) FROM craft_essences",
+        ("CN", "events"): "SELECT COUNT(*) FROM events WHERE region='CN'",
+        ("JP", "events"): "SELECT COUNT(*) FROM events WHERE region='JP'",
+        ("CN", "gacha"): "SELECT COUNT(*) FROM gacha WHERE region='CN'",
+        ("JP", "gacha"): "SELECT COUNT(*) FROM gacha WHERE region='JP'",
+    }
     try:
         con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
         try:
-            for r in REGIONS:
-                for key, table in (("servants", "servants"), ("ce", "craft_essences"),
-                                   ("events", "events"), ("gacha", "gacha")):
-                    out[r][key] = con.execute(
-                        f"SELECT COUNT(*) FROM {table} WHERE region=?", (r,)).fetchone()[0]
+            for (r, key), sql in queries.items():
+                out[r][key] = con.execute(sql).fetchone()[0]
         finally:
             con.close()
     except sqlite3.Error:
@@ -137,7 +156,7 @@ def _counts_by_region() -> dict:
 
 
 def _stats_html(model: dict) -> str:
-    """四张数字卡：国服/日服 的从者与礼装（两服 id 有重复，不能加总）。"""
+    """四张数字卡：国服已实装 / 最新 的从者与礼装（按 id 去重）。"""
     cnt = model["region_counts"]
     cards = "".join(
         f'<div class="st"><i>{lb}</i><b>{cnt[reg][key]:,}</b></div>'
@@ -160,8 +179,8 @@ def help_model() -> dict:
     return {
         "header": {"eyebrow_left": EYEBROW_LEFT, "eyebrow_right": EYEBROW_RIGHT,
                    "title": TITLE, "sub": SUB, "pill": PILL},
-        "stats": [("国服 从者", "CN", "servants"), ("日服 从者", "JP", "servants"),
-                  ("国服 礼装", "CN", "ce"), ("日服 礼装", "JP", "ce")],
+        "stats": [("国服已实装 从者", "CN", "servants"), ("最新 从者", "JP", "servants"),
+                  ("国服已实装 礼装", "CN", "ce"), ("最新 礼装", "JP", "ce")],
         "region_counts": region_counts,
         "sections": [
             SECTION_WIKI,
@@ -269,7 +288,7 @@ HERO_NAME = "help_hero.png"
 
 HERO_W, HERO_H = 1080, 400        # 满宽横幅
 HERO_TAG = "gen1"          # 改横幅设计时改这个版本号，渲染缓存会自动失效
-HERO_ART_URL = "https://static.atlasacademy.io/CN/CharaGraph/9408990/9408990a.png"   # 礼装「迦勒底之人」
+HERO_ART_URL = "https://static.atlasacademy.io/JP/CharaGraph/9408990/9408990a.png"   # 礼装「迦勒底之人」
 HERO_CACHE = f"help_banner_{HERO_TAG}.png"
 
 

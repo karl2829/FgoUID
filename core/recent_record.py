@@ -1,0 +1,663 @@
+# -*- coding: utf-8 -*-
+"""我的最近抽卡记录：只统计有逐抽记录的卡池（精确数据）。
+
+数据来自 ``meta.sync.hist``（每个卡池的逐抽行，见 ``hist_store``）：
+- 抽数只数卡行（``giftType=1``），道具行（``giftType=2``，魔力棱镜等）不算；
+- 五星从者的「花费抽数」= 距同池上一只五星从者的卡行数；
+- 四星从者 / 五星礼装 / 四星礼装只统计、不计算花费；
+- 最近明细 = 最近 9 个限定池 + 1 条合并的常驻/剧情池；
+- 记录断档 / 池级缺口都显式标记，不把不完整数据当精确结果。
+"""
+from __future__ import annotations
+
+import json
+import time
+from collections import Counter
+from pathlib import Path
+
+from . import db as _db
+from . import hist_store
+from .poolname import short as _short
+
+DETAIL_SLOTS = 9
+NORMAL_SLOTS = 1
+FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
+
+KIND_LIMITED = "限定"
+KIND_BAG = "福袋"
+KIND_NORMAL = "常驻"
+KIND_UNKNOWN = "未分类"
+
+
+GACHA_NAME_OVERRIDES = (Path(__file__).resolve().parent.parent
+                         / "overrides" / "gacha_names_manual.json")
+
+
+def _gacha_overrides() -> dict[int, dict]:
+    """卡池表未收录的 gachaId 人工补名（overrides/gacha_names_manual.json）。"""
+    out: dict[int, dict] = {}
+    try:
+        data = json.loads(GACHA_NAME_OVERRIDES.read_text(encoding="utf-8"))
+        for gid, info in (data or {}).items():
+            if not isinstance(info, dict):
+                continue
+            out[int(gid)] = {
+                "name": str(info.get("name") or "").strip(),
+                "gtype": str(info.get("gtype") or "stone"),
+                "started_at": int(info.get("started_at") or 0),
+                "ended_at": int(info.get("ended_at") or 0),
+                "featured": {int(x) for x in (info.get("featured") or [])
+                             if str(x).isdigit()},
+            }
+    except (OSError, ValueError, TypeError):
+        pass
+    return out
+
+
+def _gacha_table() -> dict[int, dict]:
+    out: dict[int, dict] = {}
+    try:
+        con = _db._conn()
+        try:
+            for r in con.execute(
+                    "SELECT id, name, gacha_type, started_at, ended_at, featured"
+                    " FROM gacha_names WHERE COALESCE(region, 'CN') = 'CN'"):
+                try:
+                    featured = {int(x) for x in (json.loads(r[5] or "[]") or [])}
+                except (TypeError, ValueError):
+                    featured = set()
+                out[int(r[0])] = {"name": str(r[1] or "").replace("\n", " ").strip(),
+                                  "gtype": str(r[2] or ""),
+                                  "started_at": int(r[3] or 0),
+                                  "ended_at": int(r[4] or 0),
+                                  "featured": featured}
+        finally:
+            con.close()
+    except Exception:
+        return _gacha_overrides()
+    # 清掉占位日期（如 2030-07-30 的常驻/剧情池），避免被当成未来卡池排到最前
+    now = int(time.time())
+    for info in out.values():
+        st, en = int(info.get("started_at") or 0), int(info.get("ended_at") or 0)
+        if st > now + 30 * 86400 and abs(st - en) <= 86400:
+            info["started_at"] = info["ended_at"] = 0
+    out = _merge_gacha(out, _gacha_overrides())
+    return out
+
+
+def user_gacha_times(meta: dict) -> dict[int, int]:
+    """从登录快照的 userGacha 取卡池时间（createdAt ≈ 卡池开放/记录建立时间）。"""
+    out: dict[int, int] = {}
+    sync = (meta or {}).get("sync") or {}
+    for r in sync.get("gacha_raw") or []:
+        try:
+            gid = int(r.get("gachaId") or 0)
+            ts = int(r.get("createdAt") or r.get("updatedAt") or 0)
+        except (TypeError, ValueError):
+            continue
+        if gid and ts:
+            out[gid] = ts
+    return out
+
+
+def _merge_gacha(base: dict, overrides: dict) -> dict:
+    """字段级合并补录表：没写的字段（尤其 featured）保留 DB 值。"""
+    for gid, info in overrides.items():
+        cur = base.get(gid)
+        if cur is None:
+            base[gid] = info
+            continue
+        for key, val in info.items():
+            if key == "featured" and not val:
+                continue
+            cur[key] = val
+    return base
+
+
+def gacha_table_for(meta: dict) -> dict[int, dict]:
+    """卡池表 + 未收录 ID 用 userGacha.createdAt 兜底开池时间。"""
+    gacha = _gacha_table()
+    for gid, ts in user_gacha_times(meta).items():
+        info = gacha.get(gid)
+        if info is None:
+            gacha[gid] = {"name": f"未收录卡池 #{gid}", "gtype": "stone",
+                          "started_at": ts, "ended_at": 0, "featured": set()}
+        elif not int(info.get("started_at") or 0):
+            info["started_at"] = ts
+    return gacha
+
+
+def _card_tables() -> tuple[dict[int, dict], dict[int, dict]]:
+    svt: dict[int, dict] = {}
+    ce: dict[int, dict] = {}
+    try:
+        con = _db._conn()
+        try:
+            for r in con.execute("SELECT id, name_cn, rarity FROM servant_entities"):
+                svt[int(r[0])] = {"name": str(r[1] or ""), "rarity": int(r[2] or 0)}
+            for r in con.execute("SELECT id, name, rarity FROM craft_essences"):
+                ce[int(r[0])] = {"name": str(r[1] or ""), "rarity": int(r[2] or 0)}
+        finally:
+            con.close()
+    except Exception:
+        return {}, {}
+    return svt, ce
+
+
+def _kind(gtype: str, name: str) -> str:
+    name = name or ""
+    if gtype == "friendPoint":
+        return "友情"
+    if gtype == "chargeStone" or "福袋" in name:
+        return KIND_BAG
+    if "剧情" in name or "常驻" in name:
+        return KIND_NORMAL
+    return KIND_LIMITED
+
+
+def _cards(rows: list) -> list[dict]:
+    """按时间正序取卡行（giftType=1），保留同秒内的原始先后。"""
+    out = []
+    for idx, r in enumerate(rows or []):
+        g, o, t = hist_store._row_key(r)
+        if g != 1:
+            continue
+        out.append({"id": o, "ts": t, "idx": idx})
+    out.sort(key=lambda x: (x["ts"], x["idx"]))
+    return out
+
+
+def _resolve(card: dict, svt: dict[int, dict], ce: dict[int, dict]) -> dict | None:
+    oid = card["id"]
+    if oid in svt:
+        info = svt[oid]
+        return {"kind": "servant", "id": oid, "name": info["name"],
+                "rarity": info["rarity"]}
+    if oid in ce:
+        info = ce[oid]
+        return {"kind": "ce", "id": oid, "name": info["name"],
+                "rarity": info["rarity"]}
+    return None
+
+
+def _pool_stats(pid: str, rows: list, num: int, base: dict | None,
+                ginfo: dict, svt: dict[int, dict], ce: dict[int, dict],
+                coverage_start: int = 0) -> dict:
+    """单个卡池的精确统计。"""
+    cards = _cards(rows)
+    health = hist_store.pool_health(rows, num, base)
+    partial = bool(base.get("partial")) if base else bool(health.get("partial"))
+    incomplete = not health["complete"]
+    if not health["has_base"]:
+        # 池子开在记录起点之后却拿不满卡行 → 真缺口；否则只是记录起点晚于开池
+        started = int(ginfo.get("started_at") or 0)
+        if started and coverage_start and started >= coverage_start - 86400 \
+                and num and len(cards) < num:
+            incomplete = True
+        else:
+            incomplete = False
+    five: list[dict] = []
+    four: list[dict] = []
+    four_rows: list[dict] = []
+    face_items: list[dict] = []
+    ce5: list[dict] = []
+    ce4: list[dict] = []
+    last_five = -1
+    unresolved = 0
+    for i, c in enumerate(cards):
+        info = _resolve(c, svt, ce)
+        if not info:
+            unresolved += 1
+            continue
+        rarity = int(info.get("rarity") or 0)
+        if info["kind"] == "servant" and rarity == 5:
+            cost = i - last_five
+            last_five = i
+            item = {"name": info["name"], "id": info["id"], "type": "servant",
+                    "ts": c["ts"], "idx": i,
+                    "face": f"face_{info['id']}.png",
+                    "face_url": FACE.format(info["id"]),
+                    "cost": cost, "rarity": 5}
+            five.append(item)
+            face_items.append(item)
+        elif info["kind"] == "servant" and rarity == 4:
+            item = {"name": info["name"], "id": info["id"], "type": "servant",
+                    "face": f"face_{info['id']}.png",
+                    "face_url": FACE.format(info["id"]),
+                    "cost": 0, "rarity": 4, "idx": i}
+            four.append({"name": info["name"]})
+            four_rows.append(item)
+            face_items.append(item)
+        elif info["kind"] == "ce" and rarity == 5:
+            ce5.append({"name": info["name"], "id": info["id"], "type": "ce",
+                        "face": f"face_{info['id']}.png",
+                        "face_url": FACE.format(info["id"]),
+                        "cost": 0, "rarity": 5, "idx": i})
+            face_items.append({"name": info["name"], "id": info["id"], "type": "ce",
+                               "face": f"face_{info['id']}.png",
+                               "face_url": FACE.format(info["id"]),
+                               "cost": 0, "rarity": 5})
+        elif info["kind"] == "ce" and rarity == 4:
+            ce4.append({"name": info["name"]})
+            face_items.append({"name": info["name"], "id": info["id"], "type": "ce",
+                               "face": f"face_{info['id']}.png",
+                               "face_url": FACE.format(info["id"]),
+                               "cost": 0, "rarity": 4})
+
+    # 明细分面：五星从者 / 五星礼装 / 四星从者，全部展示；
+    # 每个都标「距上一个已展示获取」的抽数（第一只从池首算）。
+    shown = [dict(x) for x in five]
+    shown += [dict(x) for x in four_rows]
+    shown += [dict(x) for x in ce5]
+    shown.sort(key=lambda x: int(x.get("idx") or 0))
+    prev = -1
+    for x in shown:
+        x["gap"] = int(x.get("idx") or 0) - prev
+        prev = int(x.get("idx") or 0)
+    drops = sorted(shown, key=lambda x: -int(x.get("idx") or 0))
+
+    kind = _kind(ginfo.get("gtype", ""), ginfo.get("name", ""))
+    draws = len(cards)
+    last_ts = max((c["ts"] for c in cards), default=0)
+    return {
+        "gid": pid,
+        "num": num,
+        "name": ginfo.get("name") or f"卡池 {pid}",
+        "kind": kind,
+        "started_at": int(ginfo.get("started_at") or 0),
+        "last_ts": last_ts,
+        "draws": draws,
+        "five": five,
+        "four": _tally(four),
+        "four_rows": four_rows,
+        "drops": drops,
+        # 掉落头像按获得时间倒序（最新的在前）；所有五星必须保留，
+        # 不能被 12 个上限截掉（否则汇总 2 只、明细只看到 1 只）。
+        "face_items": _face_cap(face_items, 12),
+        "time": (time.strftime("%m-%d", time.localtime(last_ts)) if last_ts else ""),
+        "ce5": _tally(ce5),
+        "ce4": _tally(ce4),
+        "incomplete": incomplete,
+        "missing": int(health["missing"]),
+        "partial": partial,
+        "unresolved": unresolved,
+    }
+
+
+def _face_cap(items: list[dict], cap: int) -> list[dict]:
+    rev = items[::-1]
+    fives = [f for f in rev if f.get("type") == "servant"
+             and int(f.get("rarity") or 0) == 5]
+    others = [f for f in rev if f not in fives]
+    return (fives + others)[:max(cap, len(fives))]
+
+
+def _tally(items: list[dict]) -> list[dict]:
+    """按名称合并计数，出现多的排前面。"""
+    cnt = Counter(x["name"] for x in items)
+    order = {}
+    for x in items:
+        order.setdefault(x["name"], x["name"])
+    return [{"name": n, "count": c} for n, c in
+            sorted(cnt.items(), key=lambda kv: (-kv[1], kv[0]))]
+
+
+def _day_key(ts: int) -> tuple:
+    try:
+        lt = time.localtime(int(ts))
+        return lt.tm_year, lt.tm_mon, lt.tm_mday
+    except (TypeError, ValueError, OSError):
+        return (0, 0, 0)
+
+
+def _verify(stats: dict, cards: int, num: int, coverage_start: int) -> tuple[bool, str]:
+    """是否「明确记录」：覆盖开池第一天 + 该池每一抽都能核实。
+
+    - 开池时间未知 → 无法核实；
+    - 开池日期早于记录起点 → 没覆盖开池第一天；
+    - 卡行数 != userGacha.num → 有抽缺记录（含道具行已剔除）；
+    - 池级基线对不上 → 有缺口。
+    """
+    started = int(stats.get("started_at") or 0)
+    if not started:
+        return False, "开池时间未知"
+    if coverage_start and _day_key(started) < _day_key(coverage_start):
+        return False, "未覆盖开池首日"
+    if not num or cards != num:
+        return False, "记录有缺口"
+    if stats.get("incomplete"):
+        return False, "记录有缺口"
+    return True, "已核实"
+
+
+def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
+          now: int | None = None) -> dict:
+    """构造最近抽卡记录数据（只统计每一抽都能核实的卡池）。"""
+    sync = (meta or {}).get("sync") or {}
+    hist = sync.get("hist") or {}
+    nums = sync.get("nums") or {}
+    bases = sync.get("hist_base") or {}
+    gaps = list(sync.get("hist_gaps") or [])
+    incomplete = bool(sync.get("hist_incomplete") or gaps)
+    gacha = gacha_table_for(meta)
+    svt, ce = _card_tables()
+
+    # 记录窗口（所有池）：先算，供「是否覆盖开池第一天」判断
+    starts, ends = [], []
+    for rows in hist.values():
+        cards = _cards(rows)
+        if cards:
+            starts.append(cards[0]["ts"])
+            ends.append(cards[-1]["ts"])
+    coverage_start = min(starts) if starts else 0
+    coverage_end = max(ends) if ends else 0
+
+    all_stats: list[dict] = []
+    for pid, rows in hist.items():
+        ginfo = gacha.get(int(pid)) or {}
+        num = int(nums.get(pid) or 0)
+        stats = _pool_stats(pid, rows, num, bases.get(pid), ginfo, svt, ce,
+                            coverage_start)
+        if stats["kind"] == "友情":
+            continue
+        cards = stats["draws"]
+        ok, reason = _verify(stats, cards, num, coverage_start)
+        stats["verified"] = ok
+        stats["reason"] = reason
+        featured = ginfo.get("featured") or set()
+        up_name = next((f["name"] for f in stats.get("five") or []
+                        if int(f.get("id") or 0) in featured), "")
+        stats["short"] = _short(stats["name"], up_name, int(pid))
+        all_stats.append(stats)
+
+    verified = [p for p in all_stats if p["verified"]]
+    # 有效统计起点 = 最早一个「覆盖开池首日且卡行==num」的卡池开池日。
+    # 起点之前的卡池整体不计入（不算总抽、不算断档）。
+    eff_start = min((int(p["started_at"] or 0) for p in verified), default=0)
+    excluded: list[dict] = []
+    before: list[dict] = []
+    for st in all_stats:
+        if st["verified"]:
+            continue
+        started = int(st.get("started_at") or 0)
+        item = {"gid": st["gid"], "name": st["name"], "kind": st["kind"],
+                "draws": st["draws"], "num": st["num"],
+                "missing": max(0, int(st["num"] or 0) - int(st["draws"] or 0))}
+        if not eff_start:
+            item["reason"] = "暂无有效统计起点"
+            before.append(item)
+        elif not started or _day_key(started) < _day_key(eff_start):
+            item["reason"] = "早于有效统计起点"
+            before.append(item)
+        else:
+            item["reason"] = st["reason"]
+            excluded.append(item)
+
+    # 统计周期：有效起点 ~ 统计范围内最后一条记录
+    start = eff_start
+    scope_ids = [p["gid"] for p in verified] + [x["gid"] for x in excluded]
+    ends = [max((c["ts"] for c in _cards(hist.get(gid) or [])), default=0)
+            for gid in scope_ids]
+    ends = [t for t in ends if t]
+    end = max(ends) if ends else 0
+
+    draws = sum(p["draws"] for p in verified)
+    five_n = sum(len(p["five"]) for p in verified)
+    four_n = sum(x["count"] for p in verified for x in p["four"])
+    ce5_n = sum(x["count"] for p in verified for x in p["ce5"])
+    ce4_n = sum(x["count"] for p in verified for x in p["ce4"])
+    bag_draws = sum(p["draws"] for p in verified if p["kind"] == KIND_BAG)
+    bag_five = sum(len(p["five"]) for p in verified if p["kind"] == KIND_BAG)
+    stone_draws = draws - bag_draws
+    stone_five = five_n - bag_five
+    rate = (stone_five / stone_draws * 100) if stone_draws else 0.0
+    avg = (stone_draws / stone_five) if stone_five else 0.0
+
+    # 最近明细：按最近抽卡时间，取前 9 个「有有效输出」的已核实卡池。
+    # 有效输出 = 明细实际展示的 五星从者/五星礼装/四星从者；
+    # 只有四星礼装、3★ 或道具的池不占名额（四星礼装已从明细移除）。
+    def _has_output(p: dict) -> bool:
+        return bool(p.get("drops"))
+
+    output_pools = [p for p in verified if _has_output(p)]
+    output_pools.sort(key=lambda p: -int(p["last_ts"] or 0))
+    detail = output_pools[:DETAIL_SLOTS]
+    more = len(output_pools) - len(detail)
+    quiet = [p for p in verified if not _has_output(p)]
+
+    # 对账口径：这些卡池在游戏端的累计抽数 = 核实 + 未核实记录 + 断档
+    missing_gap = sum(max(0, int(x.get("num") or 0) - int(x.get("draws") or 0))
+                      for x in excluded)
+    unverified_draws = sum(int(x["draws"] or 0) for x in excluded)
+    total_draws = draws + unverified_draws + missing_gap
+    # 页面上不再单列「未核实」：断档 = 总抽 − 核实（含未核实记录 + 真缺口）
+    gap_draws = total_draws - draws
+
+    # 五星记录：按从者合并，数量 + 每次花费抽数（福袋只标福袋）
+    five_map: dict[int, dict] = {}
+    for p in verified:
+        for f in p.get("five") or []:
+            key = int(f.get("id") or 0)
+            g = five_map.setdefault(key, {"name": f["name"], "face": f["face"],
+                                          "face_url": f["face_url"],
+                                          "count": 0, "costs": [], "bag": True,
+                                          "last_ts": 0})
+            g["count"] += 1
+            g["costs"].append(int(f.get("cost") or 0))
+            g["bag"] = g["bag"] and p["kind"] == KIND_BAG
+            g["last_ts"] = max(int(g["last_ts"]), int(f.get("ts") or 0))
+    five_grid = sorted(five_map.values(), key=lambda x: -x["last_ts"])
+    for g in five_grid:
+        g["cost_text"] = "福袋" if g["bag"] else "/".join(str(c) for c in g["costs"])
+        g.pop("costs", None)
+        g.pop("bag", None)
+
+    # 抽卡总结：核实池的五星按卡池分组（短名 + UP/歪/福袋/常驻 + 抽数 + 日期）
+    def _src(kind: str, ginfo: dict, sid: int) -> str:
+        if kind == KIND_BAG:
+            return "bag"
+        featured = ginfo.get("featured") or set()
+        if sid in featured:
+            return "up"
+        if kind == KIND_NORMAL:
+            return "normal"
+        return "off" if featured else "unknown"
+
+    sum_pools = []
+    sum_stat = Counter()
+    bag_times = 0
+    bag_four = 0
+    for p in verified:
+        ginfo = gacha.get(int(p["gid"])) or {}
+        if p["kind"] == KIND_BAG:
+            bag_times += max(1, int(p["draws"] or 0) // 11)
+            bag_four += sum(int(x.get("count") or 0) for x in p.get("four") or [])
+        if not p.get("five"):
+            continue
+        cards: list[dict] = []
+        for f in p["five"]:
+            sid = int(f["id"])
+            src = _src(p["kind"], ginfo, sid)
+            sum_stat[src] += 1
+            # 每抽到一只就一个头像，不做同角色合并
+            cards.append({"svt_id": sid, "name": f["name"], "face": f["face"],
+                          "face_url": f["face_url"], "src": src,
+                          "cost": int(f.get("cost") or 0),
+                          "ts": int(f.get("ts") or 0)})
+        up_name = next((c["name"] for c in cards if c["src"] == "up"), "")
+        cards.sort(key=lambda c: -int(c["ts"] or 0))
+        sum_pools.append({
+            "gid": p["gid"], "kind": p["kind"],
+            "name": _short(p["name"], up_name, int(p["gid"]) or None),
+            "full_name": p["name"],
+            "draws": int(p["draws"] or 0),
+            "ts": max((int(c["ts"] or 0) for c in cards), default=0),
+            "cards": cards,
+        })
+    sum_pools.sort(key=lambda e: -int(e["ts"] or 0))
+    sum_stat["total"] = sum(len(e["cards"]) for e in sum_pools)
+    _den = sum_stat["up"] + sum_stat["off"]
+    sum_stat["up_rate"] = (sum_stat["up"] / _den * 100) if _den else 0.0
+
+    from . import rating as _rating
+
+    if draws == 0:
+        tier, desc, color = ("暂无记录",
+                             "统计范围内还没有可核实的抽卡。",
+                             "#8FB6D9")
+    elif stone_five == 0:
+        tier, desc, color = ("人理待续",
+                             "圣晶石池还没有五星从者，等下一次出金。",
+                             "#8FB6D9")
+    else:
+        tier, desc, color = _rating.rating(rate)
+    m = model or {}
+    push = m.get("push") or {}
+    display_uid = str(uid or "").split(":")[-1]
+    master = {
+        "name": str(m.get("name") or "未知御主"),
+        "lv": int(m.get("lv") or 0),
+        "uid": str(m.get("friend_code") or display_uid or ""),
+        "push_name": str(push.get("name") or ""),
+        "face": str(push.get("face") or ""),
+        "face_url": str(push.get("face_url") or ""),
+        "start": str(m.get("start") or "未知"),
+        "login_days": int(m.get("login_days") or 0),
+        "seq_days": int(m.get("seq_days") or 0),
+    }
+    missing_draws = sum(int(x["draws"] or 0) for x in excluded)
+    excluded.sort(key=lambda x: -int(x["draws"] or 0))
+    return {
+        "uid": display_uid,
+        "master": master,
+        "has_hist": bool(hist),
+        "incomplete": incomplete,
+        "gaps": gaps,
+        "coverage": {"start": start, "end": end,
+                     "days": max(0, (end - start) // 86400) if start and end else 0,
+                     "record_start": start, "record_end": end,
+                     "hist_start": coverage_start, "hist_end": coverage_end},
+        "summary": {"pools": len(verified), "draws": draws, "five": five_n,
+                    "four": four_n, "ce5": ce5_n, "ce4": ce4_n,
+                    "bag_draws": bag_draws, "bag_five": bag_five,
+                    "stone_draws": stone_draws, "stone_five": stone_five,
+                    "rate": rate, "avg": avg,
+                    "total_draws": total_draws, "gap_draws": gap_draws,
+                    "unverified_draws": unverified_draws,
+                    "record_start": start, "record_end": end,
+                    "verified_pools": len(verified),
+                    "excluded_pools": len(excluded),
+                    "before_pools": len(before),
+                    "bag_times": bag_times, "bag_four": bag_four,
+                    "excluded_draws": missing_draws},
+        "rating": {"tier": tier, "desc": desc, "color": color},
+        "five_grid": five_grid,
+        "sum_pools": sum_pools,
+        "sum_stat": {"total": int(sum_stat["total"]), "up": int(sum_stat["up"]),
+                     "off": int(sum_stat["off"]), "bag": int(sum_stat["bag"]),
+                     "normal": int(sum_stat["normal"]),
+                     "unknown": int(sum_stat["unknown"]),
+                     "up_rate": sum_stat["up_rate"]},
+        "bag_times": bag_times, "bag_four": bag_four,
+        "before": before,
+        "pools": detail,
+        "more_limited": max(0, more),
+        "quiet": {"pools": len(quiet),
+                  "draws": sum(int(p["draws"] or 0) for p in quiet)},
+        "excluded": excluded,
+    }
+
+
+def text(data: dict) -> str:
+    """无图时的文字版。"""
+    if not data.get("has_hist"):
+        return ("最近抽卡记录\n"
+                "暂无逐抽记录：游戏端只保留约 60 天，登录后会开始累积。")
+    s = data["summary"]
+    cov = data["coverage"]
+    head = (f"最近抽卡记录（只统计可核实数据）\n"
+            f"统计范围 {_day(cov['start'])} ~ {_day(cov['end'])}\n"
+            f"核实 {s['pools']} 个卡池 / {s['draws']:,} 抽；"
+            f"未纳入 {s['excluded_pools']} 个 / {s['excluded_draws']:,} 抽\n"
+            f"五星从者 {s['five']} · 四星从者 {s['four']} · "
+            f"五星礼装 {s['ce5']} · 四星礼装 {s['ce4']}\n"
+            f"出货率 {s['rate']:.2f}% · 平均 {s['avg']:.1f} 抽/五星")
+    if data.get("incomplete"):
+        head += "\n⚠ 抽卡记录不完整，统计仅供参考"
+    lines = [head]
+    for p in data["pools"]:
+        names = "、".join(
+            f"{f['name']}" + (f"（花费 {f['cost']} 抽）"
+                             if p["kind"] == KIND_LIMITED else "")
+            for f in p["five"][:3]) or "无五星"
+        lines.append(f"· {p['name']}　{p['draws']} 抽（已核实）　{names}")
+    for x in data.get("excluded") or []:
+        lines.append(f"✗ {x['name']}　{x['draws']} 抽　{x['reason']}（未纳入）")
+    return "\n".join(lines)
+
+
+def _day(ts: int) -> str:
+    return time.strftime("%Y-%m-%d", time.localtime(int(ts))) if ts else "未知"
+
+
+# ---------------------------------------------------------------- 年度聚合（落盘）
+def year_of(ts: int) -> int:
+    """12-30 及之后算下一年（国服新年池/福袋；与时间轴口径一致）。"""
+    try:
+        lt = time.localtime(int(ts))
+    except (TypeError, ValueError, OSError):
+        return 0
+    return lt.tm_year + 1 if (lt.tm_mon == 12 and lt.tm_mday >= 30) else lt.tm_year
+
+
+def year_summary(meta: dict, year: int, now: int | None = None) -> dict:
+    """把某一年窗口内的逐抽数据聚合成快照（供年记录/来年展示用）。
+
+    窗口 = 上一年 12-30 00:00 ~ 当年 12-30 00:00（本地时区）。
+    """
+    sync = (meta or {}).get("sync") or {}
+    hist = sync.get("hist") or {}
+    gaps = sync.get("hist_gaps") or []
+    start = int(time.mktime((year - 1, 12, 30, 0, 0, 0, 0, 0, -1)))
+    end = int(time.mktime((year, 12, 30, 0, 0, 0, 0, 0, -1)))
+    gacha = _gacha_table()
+    svt, ce = _card_tables()
+
+    pools = []
+    for pid, rows in hist.items():
+        cards = [c for c in _cards(rows) if start <= c["ts"] < end]
+        if not cards:
+            continue
+        yr_rows = [[1, c["id"], c["ts"]] for c in cards]
+        ginfo = gacha.get(int(pid)) or {}
+        stats = _pool_stats(pid, yr_rows, len(yr_rows), None, ginfo, svt, ce)
+        if stats["kind"] == "友情":
+            continue
+        pools.append(stats)
+    pools.sort(key=lambda p: -int(p["last_ts"] or 0))
+
+    five_n = sum(len(p["five"]) for p in pools)
+    four_n = sum(x["count"] for p in pools for x in p["four"])
+    ce5_n = sum(x["count"] for p in pools for x in p["ce5"])
+    ce4_n = sum(x["count"] for p in pools for x in p["ce4"])
+    up_costs: dict[str, int] = {}
+    for p in pools:
+        if p["kind"] != KIND_LIMITED:
+            continue
+        for f in p["five"]:
+            up_costs.setdefault(f["name"], int(f.get("cost") or 0))
+    complete = not any(g.get("from", 0) < end and g.get("to", 0) > start for g in gaps)
+    return {
+        "year": int(year),
+        "complete": complete,
+        "start": start,
+        "end": end,
+        "draws": sum(p["draws"] for p in pools),
+        "five": five_n,
+        "four": four_n,
+        "ce5": ce5_n,
+        "ce4": ce4_n,
+        "pools": pools,
+        "up_costs": up_costs,
+        "at": int(now or time.time()),
+    }

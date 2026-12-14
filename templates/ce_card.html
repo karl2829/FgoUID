@@ -45,16 +45,17 @@ body{padding:40px;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-ser
 
 /* ---------- 头部：标题 = 礼装名 ---------- */
 .hd-top{display:flex;align-items:center;gap:16px}
-.hd-top .face{flex:0 0 74px;width:74px;height:74px;border-radius:12px;overflow:hidden;
+.hd-top .face{flex:0 0 64px;width:64px;height:64px;border-radius:10px;overflow:hidden;
   background:var(--slot);box-shadow:0 0 0 1px rgba(201,162,39,.45)}
-.hd-top .face img{display:block;width:74px;height:74px}
+/* Atlas Face 原图 128×128；卡面按 2x 渲染，64px ≈ 1:1 像素，不放大不拉伸 */
+.hd-top .face img{display:block;width:64px;height:64px;object-fit:cover}
 .hd{position:relative;z-index:1;display:flex;align-items:flex-start;justify-content:space-between;
   gap:var(--sp-3);padding:var(--sp-4) var(--pad-x) 0}
 .hd-l{display:flex;flex-direction:column;min-width:0}
-.eyebrow{font-size:15px;color:var(--text-4);letter-spacing:.20em}
+.eyebrow{font-size:16px;color:var(--text-3);letter-spacing:.18em}
 .eyebrow b{color:var(--gold-mid);font-weight:400}
-h1{font-size:46px;line-height:1.18;color:var(--text-1);margin-top:12px;letter-spacing:.04em}
-.sub{font-size:16px;color:var(--text-3);margin-top:10px;letter-spacing:.03em}
+.name{font-size:42px;line-height:1.30;color:var(--text-1);margin-top:12px;letter-spacing:.01em}
+.name-jp{font-size:18px;letter-spacing:.06em;color:var(--text-2);margin-top:5px}
 .pill{display:flex;align-items:center;gap:8px;flex:0 0 auto;margin-top:6px;
   padding:9px 15px 10px;border-radius:9px;font-size:14px;letter-spacing:.14em;color:var(--gold-hi);
   background:var(--g10);border:1px solid var(--g48);box-shadow:inset 0 1px 0 rgba(255,255,255,.10)}
@@ -122,8 +123,8 @@ h1{font-size:46px;line-height:1.18;color:var(--text-1);margin-top:12px;letter-sp
       <div class="face"><img src="../assets/{{FACE}}"></div>
       <div class="hd-tx">
         <div class="eyebrow">{{EYEBROW_LEFT}}&nbsp;&nbsp;／&nbsp;&nbsp;<b>{{EYEBROW_RIGHT}}</b></div>
-        <h1>{{TITLE}}</h1>
-        <div class="sub">{{SUB}}</div>
+        <div class="name">{{TITLE}}</div>
+        <div class="name-jp">{{NAME_JP}}</div>
       </div>
     </div>
   </div>

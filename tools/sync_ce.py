@@ -6,9 +6,10 @@
 卡面图、满破效果这些只在 raw JSON 里有。单独存 `ce_details` 不动主表，
 `fgo礼装` 的卡片渲染按 id 关联；raw 里没有的礼装（日服独有/活动纪念）就保持文字降级。
 
+无区服：同一个礼装 ID 只存一行，国服 raw 优先、日服 raw 补齐空字段。
+
 用法：
     python tools/sync_ce.py --wiki ~/fgo-wiki
-    python tools/sync_ce.py --wiki ~/fgo-wiki --region CN
 """
 from __future__ import annotations
 
@@ -25,8 +26,7 @@ DEFAULT_DB = ROOT / "data" / "fgo.db"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS ce_details(
-    id TEXT NOT NULL,
-    region TEXT NOT NULL,
+    id TEXT PRIMARY KEY,
     collection_no INTEGER,
     name_jp TEXT,
     art_url TEXT,
@@ -35,7 +35,8 @@ CREATE TABLE IF NOT EXISTS ce_details(
     hp_base INTEGER, hp_max INTEGER,
     lv_max INTEGER,
     effects TEXT,
-    PRIMARY KEY (id, region)
+    acquisition TEXT,
+    lore TEXT
 );
 """
 
@@ -79,8 +80,9 @@ def _effects(raw: dict) -> list[dict]:
 
 def _servant_name(con: sqlite3.Connection, cno: str) -> str:
     try:                     # 先按内部 ID（[servantName 704000] 用的是内部 ID），再按图鉴编号
-        for sql in ("SELECT name FROM servants WHERE id = ? LIMIT 1",
-                    "SELECT name FROM servants WHERE collection_no = ? AND region = 'CN' LIMIT 1"):
+        for sql in ("SELECT name_cn FROM servant_entities WHERE id = ? LIMIT 1",
+                    "SELECT e.name_cn FROM servant_cno c"
+                    " JOIN servant_entities e ON e.id = c.id WHERE c.cno = ? LIMIT 1"):
             row = con.execute(sql, (cno,)).fetchone()
             if row and row[0]:
                 return row[0]
@@ -101,18 +103,30 @@ def _clean_lore(text: str, con: sqlite3.Connection) -> str:
 
 
 def _lore_of(wiki: Path, region: str, ce_id: str) -> str:
-    """礼装「解说」只在 MD 里（raw 没有），压成一段。"""
-    md = wiki / "entities" / "craft-essences" / region / f"{ce_id}.md"
-    if not md.is_file():
+    """礼装解说：canonical 单文件里的中文/日文段。"""
+    p = wiki / "entities" / "craft-essences" / f"{ce_id}.md"
+    if not p.is_file():
+        p = wiki / "entities" / "craft-essences" / region / f"{ce_id}.md"
+    if not p.is_file():
         return ""
-    text = md.read_text(encoding="utf-8")
-    m = re.search(r"^##+\s*解说\s*$([\s\S]*?)(?=^##+\s|\Z)", text, re.M)
+    text = p.read_text(encoding="utf-8")
+    m = re.search(r"^##\s*解说\s*$([\s\S]*?)(?=^##(?!#)\s|\Z)", text, re.M)
     if not m:
         return ""
     body = m.group(1)
+    sub = "中文" if region == "CN" else "日文"
+    mm = re.search(rf"^###\s*{sub}\s*$([\s\S]*?)(?=^###\s|\Z)", body, re.M)
+    if mm:
+        body = mm.group(1)
+    else:
+        other = "日文" if sub == "中文" else "中文"
+        mo = re.search(rf"^###\s*{other}\s*$([\s\S]*?)(?=^###\s|\Z)", body, re.M)
+        if mo:
+            body = mo.group(1)
+    body = body.split("\n---")[0]          # 去掉 MD 末尾的数据来源脚注
     lines = [ln.lstrip("> ").strip() for ln in body.splitlines()]
+    lines = [x for x in lines if not x.startswith(("*数据来源", "*最后更新"))]
     return " ".join(x for x in lines if x)
-
 
 def _acq_map(wiki: Path) -> dict:
     """Mooncell 礼装获取途径快照：图鉴编号 → type（期间限定/卡池常驻/牵绊…）。"""
@@ -124,18 +138,13 @@ def _acq_map(wiki: Path) -> dict:
         return {}
 
 
-def sync(wiki: Path, con: sqlite3.Connection, regions: list[str]) -> dict:
-    con.executescript(SCHEMA)
-    cols = {r[1] for r in con.execute("PRAGMA table_info(ce_details)")}
-    if "acquisition" not in cols:                       # 老库补列
-        con.execute("ALTER TABLE ce_details ADD COLUMN acquisition TEXT")
-    if "lore" not in cols:
-        con.execute("ALTER TABLE ce_details ADD COLUMN lore TEXT")
+def sync(wiki: Path, con: sqlite3.Connection) -> dict:
     acq = _acq_map(wiki)
-    total = kept = 0
-    for region in regions:
-        files = sorted((wiki / "raw" / "craft-essences" / region).glob("*.json"))
-        for f in files:
+    rows: dict[str, dict] = {}
+    total = 0
+    # 国服 raw 先读（优先），日服 raw 只补空字段：同一 ID 最终只有一行
+    for region in ("CN", "JP"):
+        for f in sorted((wiki / "raw" / "craft-essences" / region).glob("*.json")):
             total += 1
             try:
                 raw = json.loads(f.read_text(encoding="utf-8"))
@@ -143,44 +152,64 @@ def sync(wiki: Path, con: sqlite3.Connection, regions: list[str]) -> dict:
                 continue
             effects = _effects(raw)
             art = _art_url(raw.get("extraAssets") or {})
+            if art:
+                art = art.replace("/CN/", "/JP/")      # 优先日服原版，下载失败由 fetch 回退 CN
             skills = raw.get("skills") or []
             icon = (skills[0].get("icon") or "") if skills else ""
+            if icon:
+                icon = icon.replace("/CN/", "/JP/")
             if not art and not effects:
                 continue
-            con.execute(
-                "INSERT OR REPLACE INTO ce_details (id, region, collection_no, name_jp,"
-                " art_url, icon_url, atk_base, atk_max, hp_base, hp_max, lv_max, effects, acquisition,"
-                " lore) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                (
-                    str(raw.get("id") or f.stem), region,
-                    raw.get("collectionNo"), raw.get("originalName") or "",
-                    art, icon,
-                    int(raw.get("atkBase") or 0), int(raw.get("atkMax") or 0),
-                    int(raw.get("hpBase") or 0), int(raw.get("hpMax") or 0),
-                    int(raw.get("lvMax") or 0),
-                    json.dumps(effects, ensure_ascii=False),
-                    acq.get(str(raw.get("collectionNo") or ""), ""),
-                    _clean_lore(_lore_of(wiki, region, str(raw.get("id") or f.stem)), con),
-                ),
-            )
-            kept += 1
-    return {"raw_files": total, "stored": kept}
+            cid = str(raw.get("id") or f.stem)
+            row = {
+                "id": cid,
+                "collection_no": raw.get("collectionNo"),
+                "name_jp": raw.get("originalName") or "",
+                "art_url": art,
+                "icon_url": icon,
+                "atk_base": int(raw.get("atkBase") or 0),
+                "atk_max": int(raw.get("atkMax") or 0),
+                "hp_base": int(raw.get("hpBase") or 0),
+                "hp_max": int(raw.get("hpMax") or 0),
+                "lv_max": int(raw.get("lvMax") or 0),
+                "effects": json.dumps(effects, ensure_ascii=False),
+                "acquisition": acq.get(str(raw.get("collectionNo") or ""), ""),
+                "lore": _clean_lore(_lore_of(wiki, region, cid), con),
+            }
+            cur = rows.get(cid)
+            if cur is None:
+                rows[cid] = row
+            elif region == "CN":          # 国服数据覆盖同名条目
+                cur.update(row)
+            else:                         # 日服只补空字段（卡面图/解说兜底）
+                for k, v in row.items():
+                    if not cur.get(k):
+                        cur[k] = v
+
+    con.execute("DROP TABLE IF EXISTS ce_details")
+    con.executescript(SCHEMA)
+    con.executemany(
+        "INSERT OR REPLACE INTO ce_details (id, collection_no, name_jp, art_url, icon_url,"
+        " atk_base, atk_max, hp_base, hp_max, lv_max, effects, acquisition, lore)"
+        " VALUES (:id, :collection_no, :name_jp, :art_url, :icon_url, :atk_base, :atk_max,"
+        " :hp_base, :hp_max, :lv_max, :effects, :acquisition, :lore)",
+        list(rows.values()),
+    )
+    return {"raw_files": total, "stored": len(rows)}
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--wiki", default=os.environ.get("FGO_WIKI", "~/fgo-wiki"))
     ap.add_argument("--db", type=Path, default=DEFAULT_DB)
-    ap.add_argument("--region", default=None, help="只处理某个区服（CN/JP），默认两个都做")
     a = ap.parse_args()
 
     wiki = Path(a.wiki)
     if not wiki.is_dir():
         raise SystemExit(f"wiki 路径不存在：{wiki}")
-    regions = [a.region] if a.region else ["CN", "JP"]
     con = sqlite3.connect(a.db)
     try:
-        stats = sync(wiki, con, regions)
+        stats = sync(wiki, con)
         con.commit()
         size = a.db.stat().st_size
     finally:

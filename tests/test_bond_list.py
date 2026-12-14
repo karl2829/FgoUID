@@ -56,13 +56,13 @@ def test_class_filter_extra():
     assert [x["svt_id"] for g in m["groups"] for x in g["items"]] == [900100]
 
 
-def test_cap_150():
+def test_cap_200():
     from core.db import _conn
 
     con = _conn()
     try:
         ids = [int(r[0]) for r in con.execute(
-            "SELECT id FROM servants WHERE region='CN' LIMIT 200")]
+            "SELECT id FROM servant_entities WHERE cn_released=1 LIMIT 260")]
     finally:
         con.close()
     assert len(ids) > bond_list.MAX_ROWS
@@ -93,3 +93,50 @@ def test_template_placeholders_all_filled():
 def test_template_class_scope_shown():
     html = bond_list_html(bond_list.build(_meta(s100100=14), cls_key="saber"))
     assert "剑士" in html
+
+
+def test_owner_block_shows_master_and_uid():
+    m = bond_list.build(_meta(s100100=14), owner={
+        "name": "卡尔", "uid": "100000000001",
+        "face": "face_100100.png", "face_url": "https://example/face.png",
+        "push_name": "阿尔托莉雅",
+    })
+    html = bond_list_html(m)
+    assert "卡尔" in html
+    assert "UID 100000000001" in html
+    assert "中意从者" not in html
+    assert "face_100100.png" in html
+
+
+def test_owner_block_placeholder_without_favorite():
+    html = bond_list_html(bond_list.build(_meta(s100100=14)))
+    assert "未知御主" in html
+    assert "UID 未知" in html
+    assert "中意从者" not in html
+    assert "?" in html
+
+
+def test_owner_nickname_color_is_parsed():
+    from core import player_identity
+    o = player_identity.build({"name": "[g]卡尔"}, "100100")
+    html = player_identity.block(o)
+    assert "[g]" not in html
+    assert "卡尔" in html
+
+
+def test_adaptive_avatar_layout():
+    from core.bond_list_card import _layout
+    assert _layout(0) == (100, 9)
+    assert _layout(49) == (100, 9)
+    assert _layout(50) == (86, 10)
+    assert _layout(99) == (86, 10)
+    assert _layout(100) == (74, 12)
+    assert _layout(199) == (74, 12)
+    assert _layout(200) == (64, 13)
+
+
+def test_capped_note_counts_omitted():
+    from core.bond_list_card import _note
+    assert _note({"capped": True, "total": 250, "shown": 200, "limit": 200}) == \
+        "另有 50 骑未展示（仅展示前 200 骑）"
+    assert _note({"capped": False, "total": 20, "shown": 20, "limit": 200}) == ""

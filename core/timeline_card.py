@@ -6,11 +6,12 @@
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import html as _html
 from pathlib import Path
 
-from . import render, store
+from . import card_time, nickname, render, store
 from .timeline import build
 
 PKG = Path(__file__).resolve().parent.parent
@@ -29,9 +30,9 @@ def _bars(model: dict) -> tuple[str, str]:
     for r in rows:
         hd = max(3, round(BAR_H * r["draws"] / max_d)) if r["draws"] else 3
         hf = max(3, round(BAR_H * r["five"] / max_f)) if r["five"] else 3
-        f_lab = str(r["five"]) if r["five"] else "—"
+        f_lab = str(r["five"])          # 没五星也要显示 0，不显示破折号
         d_lab = f'{r["draws"]:,}' if r["draws"] else "—"
-        cls_f = "" if r["five"] else " dim"
+        cls_f = ""                       # 0 也用正常颜色，避免看不清
         cls_d = "" if r["draws"] else " dim"
         bars.append(
             f'<div class="col">'
@@ -49,16 +50,23 @@ def _bars(model: dict) -> tuple[str, str]:
 
 def _kpi(model: dict) -> str:
     w = model["window"]
+    m = model.get("master") or {}
+    m_face = str(m.get("face") or "")
+    m_img = (f'<img src="../assets/{_html.escape(m_face)}">' if m_face
+             else '<div class="noimg"></div>')
+    master = (f'<div class="b master"><div class="mpic">{m_img}</div>'
+              f'<div class="mtx"><div class="mname">{nickname.to_html(str(m.get("name") or "未知御主"))}</div>'
+              f'<div class="muid">UID {_html.escape(str(m.get("uid") or ""))}</div></div></div>')
     items = [
-        ("五 星 出 货", f'{w["five"]:,}<s>个</s>', "含重复，仅当前持有"),
-        ("近一年首次获得", f'{w["unique"]:,}<s>位</s>', "不重复的五星从者"),
+        ("五 星 出 货", f'{w["five"]:,}<s>骑</s>', "含重复，只算实际抽到"),
+        ("近一年图鉴", f'{w["unique"]:,}<s>位</s>', "不重复的五星从者"),
         ("总 抽 数", f'{w["draws"]:,}<s>抽</s>', "按卡池开卡时间归入近一年"),
-        ("出 货 率", f'{w["rate"]:.2f}<s>%</s>', "五星出货 ÷ 总抽数"),
+        ("近一年出货率", f'{w["rate"]:.2f}<s>%</s>', "（五星−福袋）÷（抽数−福袋抽数）"),
         ("福 袋", f'{w.get("bag_times", w["bag"])}<s>次</s>', "本期开出次数"),
     ]
-    return "".join(f'<div class="b"><div class="k">{k}</div><div class="v">{v}</div>'
-                   f'<div class="d">{d}</div></div>'
-                   for k, v, d in items)
+    return master + "".join(f'<div class="b"><div class="k">{k}</div>'
+                            f'<div class="v">{v}</div></div>'
+                            for k, v, d in items)
 
 
 def _analysis(model: dict) -> str:
@@ -105,14 +113,30 @@ def timeline_html(model: dict) -> str:
     esc = _html.escape
     bars, axis = _bars(model)
     note = f'共 {model["active_months"]} 个月有五星记录' if model.get("active_months") else ""
+    today, data_at, stale = card_time.labels(model.get("_saved_at"))
     html = TEMPLATE.read_text(encoding="utf-8")
+    master = model.get("master") or {}
+    m_face = str(master.get("face") or "")
+    m_img = (f'<img src="../assets/{_html.escape(m_face)}">' if m_face
+             else '<div class="noimg"></div>')
     for key, val in {
         "SPAN": esc(model["span"]),
+        "TODAY": today,
+        "DATA_AT": data_at,
+        "DATA_CLS": "warn" if stale else "",
         "TOTAL_FIVE": f'{model["cumulative"]["five"]:,}',
         "NOTE": esc(note),
         "NOTE2": esc("分月抽数无法统计——游戏只保留约 60 天的逐抽记录，"
-                     "所以分月出货率不提供；累计出货率见上方。"),
+                     "所以分月出货率不提供；近一年出货率见上方。"),
         "KPI": _kpi(model),
+        "MASTER_IMG": m_img,
+        "MASTER_NAME": nickname.to_html(str(master.get("name") or "未知御主")),
+        "MASTER_LV": str(int(master.get("lv") or 0)),
+        "MASTER_UID": _html.escape(str(master.get("uid") or "")),
+        "MASTER_START": _html.escape(str(master.get("start") or "未知")),
+        "MASTER_LOGIN": f'{int(master.get("login_days") or 0):,}',
+        "MASTER_SEQ": f'{int(master.get("seq_days") or 0):,}',
+        "MASTER_PUSH": _html.escape(str(master.get("push_name") or "未设置")),
         "BARS": bars,
         "AXIS": axis,
         "ANALYSIS": _analysis(model),
@@ -129,6 +153,7 @@ async def get_timeline_png(model: dict, meta: dict | None = None,
     data = build(model, meta)
     if not data:
         return None
+    data["_saved_at"] = int(model.get("_saved_at") or 0)
     html = timeline_html(data)
     key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]
     folder = store.file("cards")
@@ -138,8 +163,17 @@ async def get_timeline_png(model: dict, meta: dict | None = None,
         return path.read_bytes()
     if not render.available():
         return None
+    from ..card import fetch as card_fetch
+
+    mapping = {}
+    m_face = str((data.get("master") or {}).get("face") or "")
+    m_url = str((data.get("master") or {}).get("face_url") or "")
+    if m_face and m_url:
+        mapping[m_face] = m_url
+    images = await asyncio.to_thread(card_fetch.remote_images, mapping, 2)
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
-                                  width=WIDTH, bleed=BLEED, margin=MARGIN)
+                                  width=WIDTH, bleed=BLEED, margin=MARGIN,
+                                  extra_images=images)
     try:
         path.write_bytes(png)
         for stale in folder.glob("timeline_*.img"):

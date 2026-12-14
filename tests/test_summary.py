@@ -37,14 +37,21 @@ def _model(**over) -> dict:
     return m
 
 
-def test_window_open_dec_mid_to_jan_mid():
-    assert summary.window_year(datetime(2026, 12, 15)) == 2026
+def test_window_open_dec_27_to_jan_15():
+    assert summary.window_year(datetime(2026, 12, 27)) == 2026
     assert summary.window_year(datetime(2026, 12, 31)) == 2026
     assert summary.window_year(datetime(2027, 1, 1)) == 2026
     assert summary.window_year(datetime(2027, 1, 15)) == 2026
-    assert summary.window_year(datetime(2026, 12, 14)) == 0
+    assert summary.window_year(datetime(2026, 12, 26)) == 0
     assert summary.window_year(datetime(2027, 1, 16)) == 0
     assert summary.window_year(datetime(2026, 6, 1)) == 0
+
+
+def test_release_notice_mentions_final_chapter_delay():
+    text = summary.release_notice(datetime(2026, 12, 14))
+    assert "终章" in text and "12 月 27 日" in text
+    assert "fgo年终总结 2025" in text
+    assert "12 月 27 日" in summary.release_notice(datetime(2026, 6, 1))
 
 
 def test_build_counts_only_this_year():

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """设置卡：一张小图说清楚当前偏好和对应指令。
 
-尺寸比其它卡窄（760 vs 1080）——设置项少、纯文字，拉满 1080 会显得空。
+尺寸比其它卡窄（840 vs 1080）——设置项少、纯文字，拉满 1080 会显得空。
 出图失败或用户关了出图时，调用方仍然发 ``format_settings()`` 的纯文字版。
 """
 from __future__ import annotations
@@ -15,13 +15,14 @@ from .settings import CHOICES, LABELS, all_of, scope_of
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "settings_card.html"
-WIDTH, BLEED, MARGIN = 760, 24, 8
+WIDTH, BLEED, MARGIN = 1080, 24, 8
 
 CMDS = [
     ("fgo设置出图 开/关", "关掉后所有卡片命令只回文字"),
     ("fgo设置语言 中/日", "从者卡/礼装卡的名称语言"),
     ("fgo设置画质 高清/标准/省流", "1.3MB ／ 360KB ／ 200KB"),
     ("fgo设置技能 完整/精简", "技能数值全列，还是只看 Lv.1/6/10"),
+    ("fgo设置 数据进度 国服/最新", "从者数据按「国服已实装」或「最新（日服）」展示"),
     ("fgo设置公告 开/关", "订阅官网维护公告（8-23 点每小时）"),
     ("fgo设置 抽卡记录 开/关", "累积保留逐抽记录（全局，默认开）"),
     ("fgo设置限频 <次数>", "每分钟最多几条指令，0 = 不限（默认 12）"),
@@ -36,7 +37,7 @@ def model_for(ev) -> dict:
     items = []
     from .settings import hist_on
 
-    for key in ("image", "lang", "quality", "skill", "notice", "rate"):
+    for key in ("image", "lang", "quality", "skill", "region", "notice", "rate"):
         val = cur.get(key)
         shown = CHOICES.get(key, {}).get(val, str(val)) if CHOICES.get(key) else f"{val} 次/分"
         # 画质那串太长，卡上只留括注前的短名

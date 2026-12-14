@@ -24,7 +24,7 @@ TITLE = "卡池日历"
 EYEBROW_LEFT = "F G O U I D"
 EYEBROW_RIGHT = "G A C H A"
 FOOTER = {
-    "l1": "数据来源　fgo-wiki · Mooncell",
+    "l1": "数据来源　fgo-wiki · 官网公告",
     "l2": "版权所有　TYPE-MOON / FGO PROJECT",
     "r1": "DESIGN BY MILA",
     "r2": "DARK-CHALDEA FRAME ／ GACHA v1",
@@ -72,7 +72,7 @@ def gacha_model(rows, keyword: str = "") -> dict:
     items = [_model_row(r) for r in rows]
     regions = sorted({i["region"] for i in items if i["region"]})
     starts = [i["span"][:10] for i in items if len(i["span"]) >= 10]
-    sub = f"{len(items)} 期　·　数据来自 fgo-wiki 快照"
+    sub = f"{len(items)} 期　·　数据来自 fgo-wiki · 官网公告"
     if keyword:
         sub = f"搜索「{keyword}」　·　{sub}"
     return {
@@ -154,9 +154,9 @@ async def prewarm_banners(limit: int = 12) -> int:
     只下横幅、不渲染：启动时跑一次，之后 ``fgo卡池`` 基本 4s 内出图。
     """
     from ..card import fetch as card_fetch
-    from .db import list_gacha
+    from .db import search_official_gacha
 
-    rows = list_gacha("", limit)
+    rows = search_official_gacha("", limit)
     mapping = {}
     for r in rows:
         keys = r.keys()
@@ -353,31 +353,13 @@ def gacha_timeline_html(sections: dict, keyword: str = "") -> str:
         "STATS": stats,
         "AXIS": axis,
         "LANES": "".join(parts),
-        "FOOT_L": '数据来源　fgo-wiki · Mooncell　｜　版权所有　TYPE-MOON / FGO PROJECT',
+        "FOOT_L": '数据来源　fgo-wiki · 官网公告　｜　版权所有　TYPE-MOON / FGO PROJECT',
     }.items():
         html = html.replace("{{%s}}" % key, val)
     left = [x for x in html.split("{{") if "}}" in x and x.split("}}")[0].isupper()]
     if left:
         raise ValueError(f"模板还有未填充占位符：{left[:3]}")
     return html
-
-
-def rows_from_news(news_rows: list[dict]) -> list[dict]:
-    """官网公告的「推荐召唤」→ 卡池行（带横幅图 URL）。"""
-    out = []
-    for r in news_rows:
-        if not r.get("start_at"):
-            continue
-        url = (r.get("img_url") or "").strip()
-        out.append({
-            "name": r.get("title") or "",
-            "region": "CN",
-            "up_servants": "",
-            "start_time": (r.get("start_at") or "")[:10],
-            "end_time": (r.get("end_at") or "")[:10],
-            "banner": url,
-        })
-    return [r for r in out if r["start_time"]]
 
 
 async def get_gacha_timeline_png(rows, keyword: str = "", quality: str = "std") -> bytes | None:

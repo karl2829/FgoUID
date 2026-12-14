@@ -1,0 +1,114 @@
+# -*- coding: utf-8 -*-
+"""从者卡：长名字缩字号、羁绊礼装模块、宝具标签配色、获取方式不压职阶。"""
+import re
+import sys
+import types
+from pathlib import Path
+
+# 本机没装渲染器：cardkit 只在 build_traits 里导入，桩掉即可测 HTML
+if "pytakumi" not in sys.modules:
+    sys.modules["pytakumi"] = types.SimpleNamespace(html_to_pic=lambda *a, **k: b"")
+
+from card import build  # noqa: E402
+from core import db  # noqa: E402
+from core.card import _attach_ascension, _attach_bond, apply_set  # noqa: E402
+
+TPL = Path(__file__).resolve().parent.parent / "card" / "templates" / "servant_card_data.html"
+
+
+def _html(sid: str) -> str:
+    model = dict(db.load_card_model(sid) or {})
+    _attach_bond(model, sid)
+    return build.build_html(model)
+
+
+def test_long_name_shrinks_to_fit_one_line():
+    html = _html("402200")           # 阿尔托莉雅·潘德拉贡〔圣诞Alter〕
+    m = re.search(r'class="name" style="font-size:(\d+)px"', html)
+    assert m and int(m.group(1)) <= 34
+
+
+def test_short_name_keeps_default_size():
+    m = re.search(r'class="name" style="font-size:(\d+)px"', _html("100100"))
+    assert m and int(m.group(1)) == 42
+
+
+def test_bond_module_rendered_from_db():
+    html = _html("100100")
+    assert 'class="bond"' in html
+    assert "星之王冠" in html
+
+
+def test_bond_module_hidden_when_none():
+    html = _html("1700100")          # 所罗门没有羁绊礼装
+    assert 'class="bond"' not in html
+
+
+def test_bond_effect_is_not_truncated():
+    """羁绊礼装效果要完整显示，不能截断成 …（最长的一条约 99 字）。"""
+    bond = db.servant_bond("205300")
+    assert len(bond["effect"]) > 72
+    html = _html("205300")
+    seg = re.search(r'<div class="b4">(.*?)</div>', html, re.S)
+    assert seg and seg.group(1) == bond["effect"]
+    assert "…" not in seg.group(1)
+
+
+def test_ce_effect_servant_placeholder_cleaned():
+    """Atlas 的 [servantName id](职阶) 占位符要换成从者名。"""
+    assert "[servantName" not in db.servant_bond("205300")["effect"]
+    assert "图坦卡蒙" in db.servant_bond("205300")["effect"]
+
+
+def test_multi_ascension_specs_rendered():
+    """灵基 1·2 秩序·恶 / 灵基 3·4 秩序·善（所长）。"""
+    model = dict(db.load_card_model("4000100"))
+    _attach_ascension(model, "4000100")
+    html = build.build_html(model)
+    assert "灵基 1·2" in html and "秩序·恶" in html
+    assert "灵基 3" in html and "秩序·善" in html
+    assert "灵基 4" not in html
+
+
+def test_form_hint_is_structured():
+    model = dict(db.load_card_model("800100"))
+    variant, _, _ = apply_set(model, 2)
+    html = build.build_html(variant)
+    assert '<span class="sh-tag">形态 2 / 3</span>' in html
+    assert "fgo玛修" in html and "看下一形态" in html
+
+
+def test_multi_ascension_hidden_for_normal_servant():
+    body = _html("100100").split("</style>", 1)[1]
+    assert "asc-specs" not in body
+
+
+def test_mash_skills_have_icons_and_jp_names():
+    variant, _, _ = apply_set(dict(db.load_card_model("800100")), 1)
+    html = build.build_html(variant)
+    body = html.split("</style>", 1)[1]
+    assert "skill_00400.png" in body and "skill_00403.png" in body
+    assert "誉れ堅き雪花の壁" in body
+    assert "sk-ico-none" not in body
+
+
+def test_np_chips_use_distinct_colors():
+    html = _html("100100")           # Buster / 对城宝具 / 全体攻击
+    assert 'class="chip c-buster"' in html
+    assert 'class="chip c-type"' in html
+    assert 'class="chip c-aoe"' in html
+    assert 'class="chip c-single"' not in html
+
+
+def test_limited_pill_is_in_flow_not_absolute():
+    tpl = TPL.read_text(encoding="utf-8")
+    assert ".get{position:absolute" not in tpl
+    html = _html("100100")
+    head = html.split('class="hr-top"', 1)[1].split('class="name"', 1)[0]
+    assert 'class="get"' in head
+
+
+def test_command_cards_bigger_than_before():
+    tpl = TPL.read_text(encoding="utf-8")
+    m = re.search(r"\.nums \.cards\{[^}]*height:(\d+)px", tpl)
+    assert m and int(m.group(1)) >= 36

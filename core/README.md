@@ -39,15 +39,19 @@
 | `feedback.py` | 问题反馈：``fgo问题 <模块> <问题描述>`` |
 | `fun.py` | 趣味互动：今日老婆等不需要账号数据的小玩法 |
 | `gacha_card.py` | 卡池日历卡：gacha 行 → 模型 → HTML 投影 → pytakumi 渲染 → 磁盘缓存 |
+| `grand_view.py` | 冠位助战公共版式：7 席一行，图标/宝具/等级/昵称/礼装 |
+| `nickname.py` | 昵称颜色标记解析（`[g]` / 十六进制）→ HTML |
 | `help_card.py` | 帮助卡：数据模型 → HTML 投影 →（将来可换）PIL 投影 |
 | `hist_store.py` | 详细抽卡记录的累积保留与整理 |
 | `import_json.py` | 导入外部抓包/导出数据（A 路线）：不扫码也能出卡 |
+| `journey.py` | 旅程记录模型：起点/持有/百级/十绊/主线/推荐从者（同步时算） |
+| `journey_card.py` | 旅程记录卡：1080 宽纵向图，暗蓝星空 + 金色标题 |
 | `login.py` | FGO 国服扫码登录 + 数据同步（插件内实现） |
 | `mystic_card.py` | 御主衣服（魔术礼装）卡：衣服图 + 技能（效果/冷却曲线/5 格断点）+ 解说 |
 | `news.py` | B 站 FGO 官网公告：抓取 / 分类 / 入库 / 日历 / 维护推送 |
 | `news_card.py` | 官网公告卡（白底黑字）：维护公告推送用 |
 | `parsing.py` | 指令参数解析（纯函数，不依赖 gsuid_core，方便单元测试） |
-| `prewarm.py` | 素材预热：提前把立绘/羁绊礼装/技能图标拉到 ``data/FGOUID/art`` |
+| `prewarm.py` | 素材预热：提前把立绘/羁绊礼装/技能图标拉到 ``data/FGOUID/art_v2`` |
 | `profile_store.py` | QQ ↔ FGO UID 绑定与汇总档读取 |
 | `qr.py` | 二维码生成：优先 qrcode，其次 segno，都没有就返回 None |
 | `rating.py` | 欧非评级：出货率 ÷ 官方 1% → 评级 + 一句话说明 |
@@ -57,6 +61,8 @@
 | `settings_card.py` | 设置卡：一张小图说清楚当前偏好和对应指令 |
 | `snapshot.py` | 年度快照：每年存一份五星「累计获得次数」，用于来年算年度增量 |
 | `stars.py` | 星级展示：全插件统一成从者卡的样式 —— ``★N``，按稀有度配色 |
+| `summary.py` | 年终总结模型：年度抽数/五星/出货率/欧非/最欧最非 |
+| `summary_card.py` | 年终总结卡：月度柱状图 + 五星墙 |
 | `store.py` | 运行时数据目录（``<gsuid_core>/data/FGOUID``）与只读数据包 ``data/`` 分开 |
 | `teams_card.py` | 阵容卡：Chaldea 玩家共享阵容 → FGOUID 暗金主题（PIL 出图） |
 | `timeline.py` | 抽卡时间轴：按月统计「抽数 / 五星 / 出货率」 |

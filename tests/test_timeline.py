@@ -2,7 +2,7 @@
 """抽卡时间轴：近一年 五星出货 / 新增图鉴 / 抽数 / 出货率 / 福袋。"""
 import time
 
-from core import timeline
+from core import timeline, timeline_card
 
 
 def test_window_is_twelve_months():
@@ -45,16 +45,17 @@ def test_empty_returns_nothing():
 
 
 def test_html_renders_without_missing_keys():
-    from core import timeline_card
+    from core import timeline, timeline_card
 
     m = timeline.build({"monthly_five": {"2026-08": [3, 5]},
                         "monthly_draws": {"2026-08": 495},
                         "monthly_bag": {"2026-08": 1},
                         "coll_five": 480, "draws": 39275, "rate": 1.1563})
     html = timeline_card.timeline_html(m)
-    for label in ("五 星 出 货", "近一年首次获得", "总 抽 数", "福 袋"):
+    for label in ("五 星 出 货", "近一年图鉴", "总 抽 数", "福 袋"):
         assert label in html
     assert "{{" not in html
+    assert 'class="nf">0</div>' in html   # 没五星显示 0，不是破折号
 
 
 def test_december_end_rolls_into_january():
@@ -67,3 +68,102 @@ def test_december_end_rolls_into_january():
     assert _month_of(dec31) == "2026-01"
     assert _month_of(dec25) == "2025-12"
     assert _month_of(dec29) == "2025-12"
+
+
+def test_only_drawn_five_stars_counted():
+    """自选/赠送/未定不进时间轴，只统计卡池 UP/歪 与福袋。"""
+    now = int(time.time())
+    month = timeline._month_of(now)
+    gy = [
+        {"ts": now, "count": 1, "src": "up", "svt_id": 1},
+        {"ts": now, "count": 1, "src": "bag", "svt_id": 2},
+        {"ts": now, "count": 3, "src": "self", "svt_id": 3},
+        {"ts": now, "count": 1, "src": "gift", "svt_id": 4},
+        {"ts": now, "count": 1, "src": "pick", "svt_id": 5},
+        {"ts": now, "count": 1, "src": "unknown", "svt_id": 6},
+    ]
+    m = timeline.build({"grid_year": gy,
+                        "monthly_draws": {month: 110}})
+    assert m["window"]["five"] == 2
+    assert m["window"]["unique"] == 2
+    assert m["window"]["bag"] == 1
+    assert abs(m["window"]["rate"] - 1.0) < 0.2
+
+
+def test_timeline_has_master_identity():
+    m = timeline.build({"monthly_five": {"2026-08": [1, 1]},
+                        "name": "测试御主", "lv": 150, "friend_code": "100100000001",
+                        "start": "2020-01-01", "login_days": 100,
+                        "push": {"name": "斯卡哈"}})
+    assert m["master"]["name"] == "测试御主"
+    assert m["master"]["uid"] == "100100000001"
+    assert m["master"]["push_name"] == "斯卡哈"
+    html = timeline_card.timeline_html(m)
+    assert "测试御主" in html and "100100000001" in html
+    assert html.index("测试御主") < html.index("五 星 出 货")
+
+
+def test_hist_counts_recent_months_including_duplicates():
+    """有逐抽记录的月份以明细为准：重复抽到已持有的五星也要计入。"""
+    now = int(time.time())
+    mo = timeline._month_of(now)
+    meta = {"sync": {"hist": {"p": [[1, 705100, now - 10],
+                                    [1, 705100, now - 9]]}}}
+    m = timeline.build({"monthly_draws": {mo: 2}}, meta)
+    row = [r for r in m["rows"] if r["month"] == mo][0]
+    assert row["five"] == 2 and row["unique"] == 1
+
+
+def test_window_rate_uses_window_five_and_bag_times():
+    """回归：不能拿 year_stat 的 up/off（可能少算）除窗口抽数；福袋分母按次数×11。"""
+    now = time.localtime()
+    mo = f"{now.tm_year}-{now.tm_mon:02d}"
+    ts = int(time.time())
+    gy = ([{"ts": ts, "count": 1, "src": "up", "svt_id": i}
+           for i in range(14)]
+          + [{"ts": ts, "count": 1, "src": "bag", "svt_id": 100 + i}
+             for i in range(6)])
+    model = {
+        "year": now.tm_year,
+        "grid_year": gy,
+        "monthly_draws": {mo: 1347},
+        "monthly_bag": {mo: 7},
+        # 故意给一个偏小的 up/off：旧实现会得到 11/(1347-66)=0.859
+        "year_stat": {"total": 24, "up": 11, "off": 0, "bag": 6, "bag_times": 7},
+    }
+    m = timeline.build(model)
+    assert m["window"]["five"] == 20
+    assert m["window"]["bag"] == 6
+    assert m["window"]["bag_times"] == 7
+    assert abs(m["window"]["rate"] - 14 / (1347 - 77) * 100) < 1e-9
+
+
+def test_pool_window_excludes_friend_point(monkeypatch):
+    """展示时重算窗口抽数：友情点池不能进时间轴分母。"""
+    from core import db
+
+    now = time.localtime()
+    ts = int(time.time())
+
+    class _Cur:
+        def fetchall(self):
+            return [(1, "stone", ts), (2, "friendPoint", ts),
+                    (3, "chargeStone", ts)]
+
+    class _Con:
+        def execute(self, _sql):
+            return _Cur()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(db, "_conn", lambda: _Con())
+    meta = {"sync": {"gacha_raw": [
+        {"gachaId": 1, "num": 100},
+        {"gachaId": 2, "num": 5000},
+        {"gachaId": 3, "num": 11},
+    ]}}
+    draws, bags = timeline._pool_window(meta)
+    mo = f"{now.tm_year}-{now.tm_mon:02d}"
+    assert draws == {mo: 111}
+    assert bags == {mo: 1}

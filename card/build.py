@@ -4,11 +4,12 @@
 这份代码来自 fgo-wiki/card-render/make_card.py（「出图脚本先写在 wiki」），
 搬进插件时只改了三处：模板/资产路径、渲染改为进程内调用、去掉开发期产物落盘。
 
-输入是 ``servant_cards`` 表里的模型 JSON（tools/sync_cards.py 用 wiki 的
-build_data.parse_servant() 解析 MD 得到），渲染逻辑与 wiki 完全一致。
+输入是 ``servant_card_entities`` 表里的模型 JSON（tools/sync_cards_all.py 从
+wiki 机器契约 ``data/servant_cards.json`` 写入），渲染逻辑与 wiki 完全一致。
 """
 from __future__ import annotations
 
+import html as _html
 import json
 import re
 from pathlib import Path
@@ -98,12 +99,17 @@ def _skill(sk: dict, lang: str = "zh", compact: bool = False) -> str:
         # 中日两版都带等级：中文名 B ／ 日文名 B
         second = (f'<span class="sep"></span><span class="nm-jp">{secondary}</span>'
                   f'<span class="rk sm">{rank}</span>')
+    icon = sk.get("icon") or ""
+    ico = (f'<img src="../assets/{icon}">' if icon
+           else '<span class="sk-ico-none">技</span>')
+    cd = sk.get("cd") or ""
+    cd_html = f'<span class="cd">充能 <b>{cd}</b></span>' if cd else ""
     return f'''  <div class="sk">
     <div class="sk-h">
-      <img src="../assets/{sk["icon"]}">
+      {ico}
       <span class="nm">{primary}</span><span class="rk">{rank}</span>{second}
       <span class="sp"></span>
-      <span class="cd">充能 <b>{sk["cd"]}</b></span>
+      {cd_html}
     </div>
     {effects}
   </div>'''
@@ -122,6 +128,18 @@ def build_skills(skills: list[dict], lang: str = "zh", compact: bool = False) ->
 
 def _np_effect(eff: dict) -> str:
     values, fixed = eff.get("values"), eff.get("fixed")
+    # 说明文字（如「（精神异常扱い）」）和正文一起算宽度：超宽时先缩说明，再缩正文，
+    # 避免任何一边折成两行。
+    desc, hint = eff["desc"], eff.get("hint", "")
+    n_px, h_px = 19, 13
+    wn, wh = _cw(desc), (_cw(hint) if hint else 0)
+    avail, gap = 950.0, (10 if hint else 0)
+    total = n_px * wn + h_px * wh + gap
+    if total > avail and hint:
+        h_px = max(10, int((avail - n_px * wn - gap) / max(wh, 1)))
+        total = n_px * wn + h_px * wh + gap
+    if total > avail:
+        n_px = max(14, int((avail - h_px * wh - gap) / max(wn, 1)))
     if values:
         body = f'<div class="eb-v">{"".join(f"<div class=\"vb5\">{v}</div>" for v in values)}</div>'
     elif fixed:
@@ -129,17 +147,39 @@ def _np_effect(eff: dict) -> str:
     else:                               # 无数值效果：通栏单格填 ∅
         body = '<div class="eb-v"><div class="vb5 vb5-fix vb-empty"><span class="empty">∅</span></div></div>' 
     return f'''  <div class="eb">
-    <div class="eb-d"><span class="n">{eff["desc"]}</span><span class="h">{eff.get("hint","")}</span></div>
+    <div class="eb-d"><span class="n" style="font-size:{n_px}px">{desc}</span><span class="h" style="font-size:{h_px}px">{hint}</span></div>
     {body}
   </div>'''
 
 
-def build_np(np: dict, label: str = "", lang: str = "zh") -> str:
+def _np_chip_cls(text: str, cls: str) -> str:
+    """宝具标签配色：卡色 / 宝具类型 / 攻击范围 三套色，互不混淆。"""
+    t = (text or "").strip()
+    if t.startswith("对") and t.endswith("宝具"):
+        return "c-type"          # 对城/对人/对军/对界…：金色
+    if "单体" in t:
+        return "c-single"        # 青色
+    if "全体" in t:
+        return "c-aoe"           # 紫色
+    if "辅助" in t or "支援" in t:
+        return "c-support"       # 粉色
+    if cls in ("c-buster", "c-quick", "c-arts"):
+        return cls
+    return "c-type"
+
+
+def build_np(np: dict, label: str = "", lang: str = "zh",
+             sid: str = "", region: str = "CN") -> str:
     name, _ = _pick_names(np.get("name", ""), np.get("name_jp", ""), "", lang)
     sub = np.get("name", "") if lang == "jp" and np.get("name_jp") else np.get("sub", "")
-    chips = "".join(f'<div class="chip {c}">{t}</div>' for t, c in np["chips"])
+    chips = "".join(f'<div class="chip {_np_chip_cls(t, c)}">{t}</div>'
+                    for t, c in np["chips"])
     effects = "\n".join(_np_effect(e) for e in np["effects"])
     note = f'<span class="rk-note">{np["note"]}</span>' if np.get("note") else ""
+    # 宝具名太长会占两行：按显示宽度分档缩小字号（34 → 22）
+    _w = _cw(name)
+    _size = 34 if _w <= 15 else 30 if _w <= 19 else 26 if _w <= 23 else 22
+    _reg_cls = "cn" if str(region).upper() == "CN" else "jp"
     return f'''<section class="np">
   <div class="np-head">
     <div class="goldbar"></div>
@@ -153,7 +193,7 @@ def build_np(np: dict, label: str = "", lang: str = "zh") -> str:
   </div>
   <div class="name-row">
     <div>
-      <div class="np-name">{name}</div>
+      <div class="np-name {_reg_cls}" style="font-size:{_size}px">{name}</div>
       <div class="np-sub">{sub}</div>
     </div>
     <div class="rank"><span class="rk-lb">R A N K</span><span class="rk-v">{np["rank"]}</span>{note}</div>
@@ -172,6 +212,16 @@ EXTRA_BOND_WORDS = ("兽科从者", "活在当下的人类", "持有灵衣之人
 def _cw(t: str) -> float:
     """字宽估算：中日文字符 1，其余 0.55。"""
     return sum(1.0 if ord(c) > 0x2E80 else 0.55 for c in t)
+
+
+def build_asc_specs(data: dict) -> str:
+    """多灵基属性：同一从者不同再临阶段属性/阵营不同（如所长 1·2 秩序恶、3 秩序善）。"""
+    specs = data.get("ascension_specs") or []
+    if len(specs) < 2:
+        return ""
+    return "".join(
+        f'<span class="as-i"><b>{sp.get("label", "")}</b>{sp.get("alignment", "")}</span>'
+        for sp in specs if sp.get("alignment"))
 
 
 def build_traits(data: dict, budget: float = 88.0) -> str:
@@ -226,9 +276,14 @@ def assets_used(html: str) -> list[str]:
 def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str = "compact") -> str:
     """把从者数据模型填进模板，返回完整 HTML（不落盘、不渲染）。"""
     html = TPL.read_text(encoding="utf-8")
-    hint = str(data.get("_set_hint") or "")
-    html = html.replace("<!--SETHINT-->",
-                        f'<div class="sethint">{hint}</div>' if hint else "")
+    tag = str(data.get("_hint_tag") or "")
+    cmd = str(data.get("_hint_cmd") or "")
+    act = str(data.get("_hint_act") or "")
+    hint_html = ""
+    if tag and cmd:
+        hint_html = (f'<div class="sethint"><span class="sh-tag">{tag}</span>'
+                     f'<span class="sh-note">{act}　<b>{cmd}</b></span></div>')
+    html = html.replace("<!--SETHINT-->", hint_html)
     if hero_only:                       # 只出从者区模版：技能/宝具留空
         html = html.replace("<!--SKILLS-->", "").replace("<!--NP-->", "")
     else:
@@ -236,13 +291,22 @@ def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str
         nps = (data.get("np") or {}).get("modules") or ([data["np"]] if data.get("np") else [])
         multi = len(nps) > 1 or data.get("_module_total", 0) > 1   # 插件侧按模组拆图时会带 _module_*
         html = html.replace("<!--NP-->", "\n".join(
-            build_np(n, lang=lang, label=(data.get("_form_label") or
-                               (f"模组 {n.get('module', data.get('_module_no', i + 1))}" if multi else "")))
+            build_np(n, lang=lang,
+                     label=(data.get("_form_label") or
+                            (f"模组 {n.get('module', data.get('_module_no', i + 1))}"
+                             if multi else "")),
+                     sid=str(data.get("servant_id") or ""),
+                     region=str(data.get("_region") or "CN"))
             for i, n in enumerate(nps)))
 
     _name, _name_jp = _pick_names(data.get("name", ""), data.get("name_jp", ""), "", lang)
+    # 名字过长会折成两行：按显示宽度分档缩小（42 → 27）
+    _nw = _cw(_name)
+    _nsize = next((z for z in (42, 38, 34, 30) if _nw * z <= 560), 27)
     if not _name_jp:                    # 没有副名称就整行去掉
         html = html.replace('    <div class="name-jp">{{NAME_JP}}</div>', "")
+    if not build_asc_specs(data):
+        html = re.sub(r"\s*<div class=\"asc-specs\">\{\{ASC_SPECS\}\}</div>", "", html)
     if not (data.get("bond") or {}).get("name"):     # 没有羁绊礼装（部分 NPC/活动从者）整块去掉
         html = re.sub(r"\s*<!--BOND_START-->.*?<!--BOND_END-->", "", html, flags=re.S)
 
@@ -262,8 +326,7 @@ def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str
         hex_data.append(["NP获得", data["npgain"]])
     hex_html = "".join(f'<div class="hx"><i>{k}</i><b>{v}</b></div>' for k, v in hex_data)
     bond = data.get("bond") or {}
-    bond_meta = "　·　".join(x for x in [bond.get("type", ""), bond.get("rarity", ""),
-                                         f'COST {bond["cost"]}' if bond.get("cost") else ""] if x)
+    bond_name = bond.get("name_jp") if (lang == "jp" and bond.get("name_jp")) else bond.get("name", "")
     klass = data.get("class", "")
 
     # 头部可配字段：星级图标按稀有度取金/银/铜，立绘裁切位置，限定标识
@@ -275,10 +338,12 @@ def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str
         "ART_POS": data.get("art_pos", "50% 5%"),
         "LIMITED": data.get("limited", ""),
         "TRAITS": build_traits(data),
+        "ASC_SPECS": build_asc_specs(data),
         "NPG": data.get("npgain", "—"),
         "RNUM": str(rarity),
         "NO": str(data.get("no", "")),
         "NAME": _name,
+        "NAME_SIZE": str(_nsize),
         "NAME_JP": _name_jp,
         "CLASS_EN": klass.upper(),
         "CLASS_ICON": "%s_%s.png" % (klass, "gold" if rarity >= 4 else ("silver" if rarity == 3 else "bronze")) if klass else "saber_gold.png",
@@ -292,10 +357,10 @@ def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str
         "GENDER": data.get("gender") or "—",
         "ARTIST": data.get("artist", ""),
         "CV": data.get("cv", ""),
-        "ART": f"art_{sid}.png",
+        "ART": data.get("art_name") or f"art_{sid}.png",
         "BOND_IMG": f"bond_ce_{sid}.png",
-        "BOND_NAME": bond.get("name", ""),
-        "BOND_EFFECT": _clamp_text(bond.get("effect", ""), 72),
+        "BOND_NAME": bond_name,
+        "BOND_EFFECT": _html.escape(str(bond.get("effect") or "")),
     }.items():
         html = html.replace("{{" + k + "}}", str(v))
     return html

@@ -20,11 +20,15 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .top-gloss{position:absolute;left:0;right:0;top:0;height:1.5px;
   background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55) 20%,rgba(255,255,255,.14) 48%,rgba(255,255,255,0) 74%)}
 
-.head{display:flex;align-items:flex-end;justify-content:space-between;padding:28px var(--pad-x) 0}
+.head{display:flex;align-items:flex-start;justify-content:space-between;padding:28px var(--pad-x) 0;min-height:104px}
 .eyebrow{font-size:12px;letter-spacing:.22em;color:var(--gold);margin-bottom:9px}
 .eyebrow b{color:var(--gold-hi);font-weight:400;letter-spacing:.14em}
 .title{font-size:32px;color:var(--gold-hi);letter-spacing:.06em}
 .span{font-size:13px;color:var(--text-3);margin-top:7px;letter-spacing:.06em}
+.stamp{display:flex;flex-direction:column;align-items:flex-end;gap:5px;text-align:right;flex:0 0 auto;padding-top:2px}
+.stamp .when{font-size:12.5px;color:var(--gold);letter-spacing:.08em}
+.stamp .at{font-size:11px;color:var(--text-3)}
+.stamp .at.warn{color:#E8C877}
 .kpi{display:flex;gap:8px;margin:18px var(--pad-x) 0}
 .kpi .b{flex:1 1 0;min-width:0;padding:12px 14px;border-radius:12px;
   background:linear-gradient(180deg,#1B2A45,#16223A);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
@@ -32,6 +36,17 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .kpi .v{font-size:24px;color:var(--num);margin-top:6px}
 .kpi .v s{font-size:12px;color:var(--text-3);text-decoration:none;margin-left:6px}
 .kpi .d{font-size:10px;color:var(--text-3);margin-top:5px;letter-spacing:.02em;line-height:1.35}
+.kpi .master{flex:1.55 1 0;display:flex;align-items:center;gap:10px;padding:10px 12px}
+.kpi .master .mpic{position:relative;width:46px;height:46px;border-radius:10px;overflow:hidden;flex:0 0 46px;
+  background:var(--slot);box-shadow:0 0 0 1.5px rgba(11,18,32,.72), 0 0 0 2.5px rgba(201,162,39,.5)}
+
+.kpi .master .mpic img{display:block;width:46px;height:46px}
+.kpi .master .mpic .noimg{display:block;width:100%;height:100%;background:#16233A}
+.kpi .master .mtx{min-width:0}
+.kpi .master .mname{font-size:18px;color:var(--gold-hi);line-height:1.25;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.kpi .master .muid{font-size:10.5px;color:var(--text-3);letter-spacing:.02em;margin-top:4px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 .an-grid{display:flex;flex-wrap:wrap;gap:10px;margin:12px var(--pad-x) 0}
 .an{width:calc(50% - 5px);padding:13px 16px;border-radius:12px;
@@ -103,21 +118,18 @@ body{padding:36px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   <div>
     <div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>抽 卡 时 间 轴</b></div>
     <div class="title">抽卡时间轴</div>
-    <div class="span">{{SPAN}}</div>
+    <div class="span">{{SPAN}}　·　{{NOTE}}</div>
   </div>
-  <div class="span">{{NOTE}}</div>
+  <div class="stamp"><div class="when">{{TODAY}}</div>
+    <div class="at {{DATA_CLS}}">数据截至 {{DATA_AT}}</div></div>
 </div>
 
 <div class="kpi">{{KPI}}</div>
 
 <div class="chart">
-  <div class="cap"><span class="u">每月五星 / 抽数</span><span class="unit">左＝五星（金）　右＝抽数（圣晶石蓝）</span></div>
+  <div class="cap"><span class="u">每月五星 / 抽数</span><span class="unit">金＝五星（UP/歪/福袋，含重复）　蓝＝抽数（按开池月）</span></div>
   <div class="bars">{{BARS}}</div>
   <div class="axis">{{AXIS}}</div>
-</div>
-<div class="legend">
-  <div class="it"><div class="dt"></div>左柱＝当月获得五星（含重复）</div>
-  <div class="it"><div class="sw"></div>右柱＝当月抽数（按卡池开卡时间归月）</div>
 </div>
 
 <div class="sec"><div class="bar"></div><div class="t">数据分析</div>

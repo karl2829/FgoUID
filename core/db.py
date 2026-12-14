@@ -129,42 +129,57 @@ def parse_cno(query: str) -> int | None:
     return None
 
 
-def _search_rows(con, query: str, limit: int = 12):
-    """先图鉴编号，再精确别名，最后前缀/包含匹配。"""
+def _entity_rows(con, sql, params):
+    """单行表查询 → 兼容旧 row 的 dict（name/region 由进度投影）。"""
+    out = []
+    for r in con.execute(sql, params):
+        d = dict(r)
+        d["name"] = d.get("name_cn") or d.get("name_jp") or ""
+        d["region"] = "CN" if d.get("cn_released") else "JP"
+        out.append(d)
+    return out
+
+
+def _search_rows(con, query: str, limit: int = 12, allow_cno: bool = True):
+    """查询顺序：图鉴编号 → 名称完全一致 → 别名 → 前缀/包含。
+
+    ``allow_cno=False`` 用于自由查询 ``fgo215``：只认名称/别名，不把数字当编号。
+    """
     q = (query or "").strip()
     if not q:
         return []
-    cno = parse_cno(q)
-    if cno is not None:
-        rows = con.execute(
-            """SELECT s.* FROM servant_cno c JOIN servants s ON s.id = c.id
-                WHERE c.cno = ?
-                ORDER BY CASE s.region WHEN 'CN' THEN 0 ELSE 1 END""",
-            (cno,),
-        ).fetchall()
-        if not rows:      # 编号没命中时按从者内部 ID 再试
-            rows = con.execute(
-                """SELECT * FROM servants WHERE id = ?
-                    ORDER BY CASE region WHEN 'CN' THEN 0 ELSE 1 END""",
-                (cno,),
-            ).fetchall()
-        if rows:
-            return rows
-    rows = con.execute(
-        """SELECT DISTINCT t.* FROM servants t
-            WHERE t.id IN (SELECT entity_id FROM aliases
-                            WHERE alias = ? AND entity_type = 'servant')
-         ORDER BY CASE t.region WHEN 'CN' THEN 0 ELSE 1 END""",
-        (q,),
-    ).fetchall()
+    if allow_cno:
+        cno = parse_cno(q)
+        if cno is not None:
+            rows = _entity_rows(
+                con,
+                "SELECT s.* FROM servant_cno c JOIN servant_entities s ON s.id = c.id"
+                " WHERE c.cno = ? ORDER BY s.cn_released DESC", (cno,))
+            if not rows:
+                rows = _entity_rows(
+                    con, "SELECT * FROM servant_entities WHERE id = ?", (cno,))
+            if rows:
+                return rows
+    rows = _entity_rows(
+        con,
+        "SELECT * FROM servant_entities WHERE name_cn = ? OR name_jp = ?"
+        " ORDER BY cn_released DESC LIMIT ?",
+        (q, q, limit))
     if rows:
         return rows
-    for pattern in (q, f"{q}%", f"%{q}%"):
-        rows = con.execute(
-            """SELECT * FROM servants WHERE name LIKE ?
-             ORDER BY CASE region WHEN 'CN' THEN 0 ELSE 1 END LIMIT ?""",
-            (pattern, limit),
-        ).fetchall()
+    rows = _entity_rows(
+        con,
+        "SELECT * FROM servant_entities WHERE id IN"
+        " (SELECT entity_id FROM aliases WHERE alias = ? AND entity_type = 'servant')",
+        (q,))
+    if rows:
+        return rows
+    for pattern in (f"{q}%", f"%{q}%"):
+        rows = _entity_rows(
+            con,
+            "SELECT * FROM servant_entities WHERE name_cn LIKE ? OR name_jp LIKE ?"
+            " ORDER BY cn_released DESC LIMIT ?",
+            (pattern, pattern, limit))
         if rows:
             return rows
     return []
@@ -181,18 +196,18 @@ def _dedupe(rows) -> list:
     return out
 
 
-def find_servants(query: str) -> list:
+def find_servants(query: str, allow_cno: bool = True) -> list:
     """从者查询：支持「职阶 + 名称」「名称 + 星级」，返回全部候选（重名不吃掉）。"""
     q = _resolve(query)
     con = _conn()
     try:
-        rows = _dedupe(_search_rows(con, q))
+        rows = _dedupe(_search_rows(con, q, allow_cno=allow_cno))
         if rows:
             return rows
         name, cls, star = _parse_servant_query(q)
         if not name or (cls is None and star is None):
             return []
-        rows = _dedupe(_search_rows(con, name))
+        rows = _dedupe(_search_rows(con, name, allow_cno=allow_cno))
         if cls:
             rows = [r for r in rows if (r["servant_class"] or "").lower() == cls]
         if star:
@@ -204,6 +219,40 @@ def find_servants(query: str) -> list:
 def _lookup(con, table: str, entity_type: str, query: str, name_col: str = "name"):
     q = (query or "").strip()
     if not q:
+        return None
+    if table == "servants":
+        row = con.execute(
+            "SELECT * FROM servant_entities WHERE id IN"
+            " (SELECT entity_id FROM aliases WHERE alias = ? AND entity_type = 'servant') LIMIT 1",
+            (q,)).fetchone()
+        if row is None:
+            for pattern in (q, f"{q}%", f"%{q}%"):
+                row = con.execute(
+                    "SELECT * FROM servant_entities WHERE name_cn LIKE ? OR name_jp LIKE ? LIMIT 1",
+                    (pattern, pattern)).fetchone()
+                if row:
+                    break
+        if row is None:
+            return None
+        d = dict(row)
+        d["name"] = d.get("name_cn") or d.get("name_jp") or ""
+        d["region"] = "CN" if d.get("cn_released") else "JP"
+        return d
+    if table == "craft_essences":        # 礼装单行表：按进度排序，中日名都查
+        row = con.execute(
+            """SELECT * FROM craft_essences
+                WHERE id IN (SELECT entity_id FROM aliases
+                              WHERE alias = ? AND entity_type = 'ce') LIMIT 1""",
+            (q,)).fetchone()
+        if row:
+            return row
+        for pattern in (q, f"{q}%", f"%{q}%"):
+            row = con.execute(
+                """SELECT * FROM craft_essences WHERE name LIKE ? OR name_jp LIKE ?
+                    ORDER BY cn_released DESC, name LIMIT 1""",
+                (pattern, pattern)).fetchone()
+            if row:
+                return row
         return None
     row = con.execute(
         f"""SELECT t.* FROM {table} t
@@ -229,38 +278,147 @@ def find_servant_id(query: str) -> str | None:
     return row["id"] if row else None
 
 
-def load_card_model(servant_id: str, region: str | None = None) -> dict | None:
-    """从 servant_cards 表取卡片模型（zlib 压缩的 JSON）。没有就返回 None。
+_SVT_REF_RE = re.compile(r"\[servantName\s+(\d+)\]\(([^)]*)\)")
 
-    region=None 时优先国服；指定 JP 时只取日服模型（没有则回退国服）。
+
+def clean_ce_effect(text: str) -> str:
+    """清洗礼装效果里的 Atlas 模板残留：[servantName 205300](弓兵) → 阿尔托莉雅(Archer)。
+
+    Atlas 的礼装技能 detail 会直接带这个占位符；旧 wiki 解析器会替换掉，
+    这里在插件侧做同样处理，礼装卡/从者卡羁绊模块才不会露出原始标记。
+    """
+    text = (text or "").strip()
+    if not text:
+        return ""
+    lead = False
+
+    def _repl(m):
+        nonlocal lead
+        if m.start() == 0:
+            lead = True
+        try:
+            con = _conn()
+            try:
+                row = con.execute(
+                    "SELECT name_cn, name_jp, servant_class FROM servant_entities WHERE id = ?",
+                    (m.group(1),)).fetchone()
+            finally:
+                con.close()
+        except sqlite3.Error:
+            row = None
+        if row is None:
+            return f"({m.group(2)})" if m.group(2) else ""
+        name = row["name_cn"] or row["name_jp"] or ""
+        klass = str(row["servant_class"] or "").capitalize()
+        return f"{name}({klass})" if klass else name
+
+    text = _SVT_REF_RE.sub(_repl, text)
+    text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)   # 其它 markdown 链接去壳
+    if lead and not text.startswith(("只有", "只有当")):
+        text = "只有" + text
+    return re.sub(r"\s+", " ", text).strip()
+
+
+CE_TYPE_CN = {
+    "servantEquip": "从者牵绊礼装", "normal": "普通礼装", "heroine": "剧情礼装",
+    "eventReward": "活动奖励", "limited": "限定礼装", "storyLimited": "剧情限定",
+    "valentine": "情人节礼物",
+}
+
+
+def servant_bond(svt_id) -> dict:
+    """羁绊礼装模块的数据：bond_ce（wiki 映射）+ 礼装表 + 卡面/效果。
+
+    wiki 的从者 canonical 不再带羁绊礼装链接，运行时从本地索引补，避免卡片缺模块。
+    """
+    import json
+
+    try:
+        con = _conn()
+        try:
+            row = con.execute(
+                "SELECT ce_id FROM bond_ce WHERE svt_id = ? LIMIT 1",
+                (str(svt_id),)).fetchone()
+            if not row or not row["ce_id"]:
+                return {}
+            cid = str(row["ce_id"])
+            ce = con.execute(
+                "SELECT name, name_jp, rarity, cost, ce_type, effect"
+                " FROM craft_essences WHERE id = ?", (cid,)).fetchone()
+            det = con.execute(
+                "SELECT art_url, effects FROM ce_details WHERE id = ?", (cid,)).fetchone()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return {}
+    if ce is None:
+        return {}
+    effect = ""
+    if det is not None and det["effects"]:
+        try:
+            effs = json.loads(det["effects"])
+            if effs:
+                effect = str(effs[0].get("detail") or "")
+        except Exception:
+            effect = ""
+    if not effect:
+        effect = str(ce["effect"] or "")
+    effect = clean_ce_effect(effect.replace("[最大解放]", ""))
+    return {
+        "ce_id": cid,
+        "name": ce["name"] or "",
+        "name_jp": ce["name_jp"] or "",
+        "type": CE_TYPE_CN.get(str(ce["ce_type"] or ""), str(ce["ce_type"] or "")),
+        "rarity": "★" * int(ce["rarity"] or 0),
+        "cost": ce["cost"] or "",
+        "effect": effect,
+        "img_url": (det["art_url"] if det is not None else "") or "",
+    }
+
+
+def load_card_model(servant_id: str, region: str | None = None) -> dict | None:
+    """按进度取卡模型：region=JP/最新 → latest_data；否则 current_data。
+
+    存储是单行 servant_card_entities(current_data, latest_data)；
+    国服未实装时 current_data 为空，自动回退到 latest_data（反之亦然）。
     """
     import json
     import zlib
 
+    want_latest = str(region or "CN").upper() in ("JP", "LATEST", "最新")
     con = _conn()
     try:
-        if region:
-            row = con.execute(
-                "SELECT data FROM servant_cards WHERE id = ? AND region = ? LIMIT 1",
-                (servant_id, region)).fetchone()
-            if row is None:
-                row = con.execute(
-                    "SELECT data FROM servant_cards WHERE id = ?"
-                    " ORDER BY CASE region WHEN 'CN' THEN 0 ELSE 1 END LIMIT 1",
-                    (servant_id,)).fetchone()
-        else:
-            row = con.execute(
-                "SELECT data FROM servant_cards WHERE id = ? ORDER BY CASE region WHEN 'CN' THEN 0 ELSE 1 END LIMIT 1",
-                (servant_id,),
-            ).fetchone()
+        row = con.execute(
+            "SELECT current_data, latest_data FROM servant_card_entities WHERE id=?",
+            (servant_id,)).fetchone()
         if row is None:
             return None
-        return json.loads(zlib.decompress(row[0]))
+        def _load(blob):
+            return json.loads(zlib.decompress(blob)) if blob is not None else None
+
+        cn, jp = _load(row[0]), _load(row[1])
+        model = (jp if want_latest else cn) or cn or jp
+        if model is None:
+            return None
+        used = "JP" if (want_latest and jp is not None) else "CN"
+        if (want_latest and jp is None) or (not want_latest and cn is None):
+            used = "CN" if used == "JP" else "JP"
+        # 立绘/灵衣：国服和谐过，展示优先用日服原版（数据技能仍按进度走）
+        art_src = jp if (jp and jp.get("art_urls")) else (cn if (cn and cn.get("art_urls")) else None)
+        if art_src:
+            if art_src.get("art_urls"):
+                model["art_urls"] = art_src["art_urls"]
+            if art_src.get("art_url"):
+                model["art_url"] = art_src["art_url"]
+        if model.get("art_url"):
+            # 没有 art_urls 的老模型/手工卡也优先日服原版；404 时 fetch 回退 CN
+            model["art_url"] = model["art_url"].replace("/CN/", "/JP/")
+        model["_region"] = used
+        return model
     except Exception:
         return None
     finally:
         con.close()
-
 
 def find_servant(query: str):
     con = _conn()
@@ -359,15 +517,104 @@ def search_events(query: str = "", limit: int = 5):
         con.close()
 
 
-def format_events(rows) -> str:
-    if not rows:
-        return "没有找到活动"
-    out = []
-    for r in rows:
-        span = f"{r['start_time']} ~ {r['end_time']}" if r["start_time"] else ""
-        status = f"｜{r['status']}" if r["status"] else ""
-        out.append(f"· {r['name']}（{r['region']}）\n  {span}{status}")
-    return "\n".join(out)
+def _official_event_dict(r) -> dict:
+    return {
+        "id": str(r["id"]),
+        "name": r["title"] or "",
+        "region": "CN",
+        "event_type": "维护" if (r["kind"] or "") == "maint" else "活动",
+        "start_time": (r["start_at"] or "")[:10],
+        "end_time": (r["end_at"] or "")[:10],
+        "status": "",
+        "banner": r["banner_url"] or "",
+        "file": "",
+        "title": r["title"] or "",
+        "kind": "维护" if (r["kind"] or "") == "maint" else "活动",
+        "start_at": (r["start_at"] or "")[:10],
+        "end_at": (r["end_at"] or "")[:10],
+        "end_guess": 0,
+    }
+
+
+def search_official_events(query: str = "", limit: int = 5, include_maint: bool = False):
+    """官网活动（official_events，只读）。默认只取活动，日历再单独带维护。"""
+    con = _conn()
+    today = date.today().isoformat()
+    try:
+        sql = "SELECT * FROM official_events WHERE 1=1"
+        params: list = []
+        if not include_maint:
+            sql += " AND kind = 'event'"
+        if (query or "").strip():
+            sql += " AND title LIKE ?"
+            params.append(f"%{query.strip()}%")
+            sql += " ORDER BY start_at DESC LIMIT ?"
+        else:
+            sql += (" AND start_at != '' AND (end_at = '' OR end_at >= ?)"
+                    " ORDER BY start_at ASC LIMIT ?")
+            params.append(today)
+        params.append(limit)
+        return [_official_event_dict(r) for r in con.execute(sql, params).fetchall()]
+    finally:
+        con.close()
+
+
+def _official_gacha_dict(r) -> dict:
+    return {
+        "id": str(r["id"]),
+        "name": r["title"] or "",
+        "region": "CN",
+        "gacha_type": "卡池",
+        "status": "",
+        "start_time": (r["start_at"] or "")[:10],
+        "end_time": (r["end_at"] or "")[:10],
+        "up_servants": "",
+        "banner": r["banner_url"] or "",
+        "file": "",
+    }
+
+
+def search_official_gacha(query: str = "", limit: int = 5):
+    con = _conn()
+    today = date.today().isoformat()
+    try:
+        sql = "SELECT * FROM official_gacha WHERE 1=1"
+        params: list = []
+        if (query or "").strip():
+            sql += " AND title LIKE ?"
+            params.append(f"%{query.strip()}%")
+            sql += " ORDER BY start_at DESC LIMIT ?"
+        else:
+            sql += (" AND start_at != '' AND (end_at = '' OR end_at >= ?)"
+                    " ORDER BY start_at ASC LIMIT ?")
+            params.append(today)
+        params.append(limit)
+        return [_official_gacha_dict(r) for r in con.execute(sql, params).fetchall()]
+    finally:
+        con.close()
+
+
+def official_calendar(limit: int = 60) -> list[dict]:
+    """日历数据：活动 + 维护（official_events）+ 卡池（official_gacha）。"""
+    con = _conn()
+    today = date.today().isoformat()
+    try:
+        ev = [_official_event_dict(r) for r in con.execute(
+            "SELECT * FROM official_events WHERE end_at = '' OR end_at >= ?"
+            " ORDER BY start_at ASC LIMIT ?", (today, limit)).fetchall()]
+        ga = [_official_gacha_dict(r) for r in con.execute(
+            "SELECT * FROM official_gacha WHERE end_at = '' OR end_at >= ?"
+            " ORDER BY start_at ASC LIMIT ?", (today, limit)).fetchall()]
+    finally:
+        con.close()
+    items = []
+    for r in ev:
+        items.append({"id": r["id"], "title": r["title"], "kind": r["kind"],
+                      "start_at": r["start_at"], "end_at": r["end_at"], "end_guess": 0})
+    for r in ga:
+        items.append({"id": r["id"], "title": r["name"], "kind": "召唤",
+                      "start_at": r["start_time"], "end_at": r["end_time"], "end_guess": 0})
+    return items
 
 
 def list_gacha(query: str = "", limit: int = 5):
@@ -400,28 +647,35 @@ def format_gacha(rows) -> str:
 
 
 # ---------------------------------------------------------------- 礼装 / 御主衣服
-def find_ces(query: str, limit: int = 12) -> list:
-    """礼装查询：返回全部候选（同名礼装不再只取第一条）。"""
+def find_ces(query: str, limit: int = 12, allow_cno: bool = True) -> list:
+    """礼装查询：图鉴编号 → 名称完全一致 → 前缀/包含 → 别名（同名不合并）。"""
     q = _resolve(query).strip()
     if not q:
         return []
     con = _conn()
     try:
+        if allow_cno:
+            cno = parse_cno(q)
+            if cno is not None:
+                rows = con.execute(
+                    """SELECT c.* FROM ce_details d JOIN craft_essences c ON c.id = d.id
+                        WHERE d.collection_no = ?
+                     ORDER BY c.cn_released DESC, c.name LIMIT ?""",
+                    (cno, limit)).fetchall()
+                if rows:
+                    return _dedupe(rows)
         rows = con.execute(
-            """SELECT DISTINCT t.* FROM craft_essences t
-                WHERE t.id IN (SELECT entity_id FROM aliases
-                                WHERE alias = ? AND entity_type = 'ce')
-             ORDER BY CASE t.region WHEN 'CN' THEN 0 ELSE 1 END""",
-            (q,),
-        ).fetchall()
+            """SELECT * FROM craft_essences WHERE name = ? OR name_jp = ?
+             ORDER BY cn_released DESC, name LIMIT ?""",
+            (q, q, limit)).fetchall()
         if rows:
             return _dedupe(rows)
         seen, out = set(), []
-        for pattern in (q, f"{q}%", f"%{q}%"):
+        for pattern in (f"{q}%", f"%{q}%"):
             rows = con.execute(
-                """SELECT * FROM craft_essences WHERE name LIKE ?
-                 ORDER BY CASE region WHEN 'CN' THEN 0 ELSE 1 END LIMIT ?""",
-                (pattern, limit),
+                """SELECT * FROM craft_essences WHERE name LIKE ? OR name_jp LIKE ?
+                 ORDER BY cn_released DESC, name LIMIT ?""",
+                (pattern, pattern, limit),
             ).fetchall()
             for r in _dedupe(rows):
                 if r["id"] in seen:
@@ -430,7 +684,15 @@ def find_ces(query: str, limit: int = 12) -> list:
                 out.append(r)
             if len(out) >= limit:
                 break
-        return out[:limit]
+        if out:
+            return out[:limit]
+        rows = con.execute(
+            """SELECT DISTINCT t.* FROM craft_essences t
+                WHERE t.id IN (SELECT entity_id FROM aliases
+                                WHERE alias = ? AND entity_type = 'ce')
+             ORDER BY t.cn_released DESC, t.name LIMIT ?""",
+            (q, limit)).fetchall()
+        return _dedupe(rows)[:limit]
     finally:
         con.close()
 
@@ -518,9 +780,24 @@ def builtin_aliases(etype: str, eid: str | int) -> list[str]:
             con.close()
     except sqlite3.Error:
         return []
+    cno = None
+    if etype == "servant":
+        try:
+            con = _conn()
+            try:
+                r = con.execute("SELECT cno FROM servant_cno WHERE id = ?",
+                                (str(eid),)).fetchone()
+                cno = int(r["cno"]) if r and r["cno"] else None
+            finally:
+                con.close()
+        except (sqlite3.Error, TypeError, ValueError):
+            cno = None
     for r in rows:
         a = str(r[0] or "").strip()
-        if not a or a.isdigit() or a in seen:   # 纯数字是图鉴编号，卡上已有
+        if not a or a in seen:
+            continue
+        # 纯数字别名：等于图鉴编号的已在卡面单独显示，不重复列；别的数字照常显示
+        if a.isdigit() and cno is not None and int(a) == cno:
             continue
         seen.add(a)
         out.append(a)
@@ -586,8 +863,8 @@ def svt_trait_set(sid) -> set[str]:
         con = _conn()
         try:
             r = con.execute(
-                "SELECT traits, alignment, gender, servant_class, camp FROM servants"
-                " WHERE id = ? AND region = 'CN'", (str(sid),)).fetchone()
+                "SELECT traits, alignment, gender, servant_class, camp FROM servant_entities"
+                " WHERE id = ?", (str(sid),)).fetchone()
             try:
                 asc_traits = [str(x[0] or "") for x in con.execute(
                     "SELECT traits FROM svt_ascension WHERE svt_id = ?", (str(sid),))]
@@ -730,7 +1007,7 @@ def bond_bonus_ids_for_svt(sid) -> set[str]:
             listed = {str(r[0]) for r in con.execute(
                 "SELECT ce_no FROM bond_bonus_svt WHERE svt_id = ?", (str(sid),))}
             row = con.execute(
-                "SELECT name FROM servants WHERE id = ? AND region='CN'",
+                "SELECT name_cn FROM servant_entities WHERE id = ?",
                 (str(sid),)).fetchone()
         finally:
             con.close()
@@ -758,8 +1035,8 @@ def bond_bonus_extra_servants(ce_no: str) -> list[dict]:
             if not re.search(r"〔[^〕]+〕", str(ce["cond"] or "")):
                 return []
             rows = con.execute(
-                "SELECT id, name, servant_class, rarity, traits, alignment, gender, camp"
-                " FROM servants WHERE region='CN'"
+                "SELECT id, name_cn AS name, servant_class, rarity, traits, alignment, gender, camp"
+                " FROM servant_entities WHERE cn_released=1"
                 "   AND gacha NOT IN ('enemyCollectionDetail', '不可获得')").fetchall()
             asc = {}
             try:
@@ -817,23 +1094,16 @@ def bond_bonus_servants(ce_no: str) -> list[sqlite3.Row]:
 
 
 def _unobtainable_ids() -> set[str]:
-    """所有区服都标「不可获得」的从者（所罗门/提亚马特本体/Beast 这类剧情 NPC）。
-
-    只有一个区服标不可获得的不算——比如所罗门(Pretender) 国服还没开、日服是常驻。
-    """
-    out = {}
+    """所有区服都不可获得的从者（单行存储，看 gacha 字段即可）。"""
     try:
         con = _conn()
         try:
-            for sid, gacha in con.execute("SELECT id, gacha FROM servants"):
-                sid = str(sid)
-                got = out.setdefault(sid, set())
-                got.add(str(gacha or ""))
+            rows = con.execute("SELECT id FROM servant_entities WHERE gacha = '不可获得'").fetchall()
         finally:
             con.close()
     except sqlite3.Error:
         return set()
-    return {sid for sid, vals in out.items() if vals == {"不可获得"}}
+    return {str(r[0]) for r in rows}
 
 
 def bond_bonus_by_class(classes) -> list[sqlite3.Row]:
@@ -937,6 +1207,29 @@ def bond_ce_owner(ce_id: str | int) -> str:
     return str(row[0]) if row else ""
 
 
+def entity_name_exists(word: str) -> bool:
+    """这个词是不是某个条目的正式名（从者/礼装/御主衣服）。
+
+    正式名不能当别名：别名的口径是「一个叫法只命中一个条目」，名称查询另行处理。
+    """
+    q = (word or "").strip()
+    if not q:
+        return False
+    con = _conn()
+    try:
+        for table, cols in (
+                ("servant_entities", ("name_cn", "name_jp")),
+                ("craft_essences", ("name", "name_jp")),
+                ("mystic_codes", ("name", "name_jp"))):
+            where = " OR ".join(f"{c} = ? COLLATE NOCASE" for c in cols)
+            if con.execute(f"SELECT 1 FROM {table} WHERE {where} LIMIT 1",
+                           tuple([q] * len(cols))).fetchone():
+                return True
+    finally:
+        con.close()
+    return False
+
+
 def alias_targets(alias: str) -> list[tuple[str, str]]:
     """内置别名表里某条叫法指向哪些条目（用于添加时判重/判冲突）。"""
     q = _resolve((alias or "").strip())
@@ -984,7 +1277,21 @@ def alias_types(query: str) -> set[str]:
 
 def load_entity(etype: str, eid: str) -> dict | None:
     """按类型 + ID 取一行（别名解析用）。"""
-    table = {"servant": "servants", "ce": "craft_essences", "mystic": "mystic_codes"}.get(etype)
+    if etype == "servant":          # 单行表：补 name/region 兼容旧调用方
+        con = _conn()
+        try:
+            row = con.execute(
+                "SELECT * FROM servant_entities WHERE id = ? LIMIT 1", (str(eid),)
+            ).fetchone()
+            if not row:
+                return None
+            d = dict(row)
+            d["name"] = d.get("name_cn") or d.get("name_jp") or ""
+            d["region"] = "CN" if d.get("cn_released") else "JP"
+            return d
+        finally:
+            con.close()
+    table = {"ce": "craft_essences", "mystic": "mystic_codes"}.get(etype)
     if not table:
         return None
     con = _conn()

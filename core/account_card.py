@@ -18,12 +18,16 @@ from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
 
-from . import render, store
+from . import card_time, render, store
 from .db import DB_PATH
+from . import grand_view
+from .nickname import plain as _nick_plain, to_html as _nick_html
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "account_card.html"
-FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
+ART_SVT = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a@1.png"
+ART_CE = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a.png"
 
 CLASS_CN = {
     "saber": "剑士", "archer": "弓兵", "lancer": "枪兵", "rider": "骑兵",
@@ -40,8 +44,10 @@ CLASS_ICON_KEY = {
     "moonCancer": "mooncancer", "foreigner": "foreigner", "pretender": "pretender",
     "beast": "beast",
 }
-CE_FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
-ITEM_ICON = "https://static.atlasacademy.io/CN/Items/{}.png"
+CE_FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
+ART_SVT = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a@1.png"
+ART_CE = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a.png"
+ITEM_ICON = "https://static.atlasacademy.io/JP/Items/{}.png"
 RES_ICON = {"圣杯": 7999, "传承结晶": 6999, "迦勒底梦火": 1000, "无记名灵基": 17}
 
 CLASS_ORDER = {"saber": 1, "archer": 2, "lancer": 3, "rider": 4, "caster": 5,
@@ -75,7 +81,7 @@ def _rating(ratio: float) -> tuple[str, str, str]:
 
 
 # 国服可获得五星的口径：剔除「不可获得」的 NPC 兽 / 所罗门，以及日服口的 enemyCollectionDetail
-FIVE_WHERE = ("region='CN' AND rarity=5"
+FIVE_WHERE = ("cn_released=1 AND rarity=5"
               " AND (gacha IS NULL OR gacha NOT IN ('不可获得', 'enemyCollectionDetail'))")
 
 
@@ -87,9 +93,9 @@ def five_totals() -> tuple[int, dict]:
         con = _con()
         try:
             total = int(con.execute(
-                f"SELECT COUNT(*) FROM servants WHERE {FIVE_WHERE}").fetchone()[0] or 0)
+                f"SELECT COUNT(*) FROM servant_entities WHERE {FIVE_WHERE}").fetchone()[0] or 0)
             for r in con.execute(
-                    f"SELECT servant_class, COUNT(*) FROM servants WHERE {FIVE_WHERE}"
+                    f"SELECT servant_class, COUNT(*) FROM servant_entities WHERE {FIVE_WHERE}"
                     " GROUP BY servant_class"):
                 cls = str(r[0] or "other")
                 if cls.lower().startswith("beast"):
@@ -302,12 +308,13 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             return {int(r["id"]): dict(r) for r in con.execute(sql)}
 
         # 只取国服行（同 id 有 CN/JP 两份）
-        svt = by_id("SELECT id, name, rarity, servant_class, cost, gacha, max_level"
-                    " FROM servants WHERE region='CN'")
+        svt = by_id("SELECT id, name_cn AS name, rarity, servant_class, cost, gacha, max_level"
+                    " FROM servant_entities WHERE cn_released=1")
         cno = {}
         try:
             import zlib
-            for r in con.execute("SELECT id, data FROM servant_cards"):
+            for r in con.execute("SELECT id, current_data AS data FROM servant_card_entities"
+                                 " WHERE current_data IS NOT NULL"):
                 try:
                     d2 = json.loads(zlib.decompress(r[1]))
                     if d2.get("collection_no"):
@@ -316,7 +323,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
                     continue
         except Exception:
             cno = {}
-        ce = by_id("SELECT id, name, rarity FROM craft_essences WHERE region='CN'")
+        ce = by_id("SELECT id, name, rarity FROM craft_essences")
         gtype = by_id("SELECT id, name, gacha_type, started_at, ended_at FROM gacha_names"
                       " WHERE COALESCE(region, 'CN') = 'CN'")
         try:
@@ -330,7 +337,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         except sqlite3.Error:
             newyear_pools = []
         total_five = con.execute(
-            f"SELECT COUNT(*) FROM servants WHERE {FIVE_WHERE}").fetchone()[0]
+            f"SELECT COUNT(*) FROM servant_entities WHERE {FIVE_WHERE}").fetchone()[0]
         try:
             featured_map = {int(r[0]): json.loads(r[1] or "[]") for r in con.execute(
                 "SELECT id, featured FROM gacha_names WHERE featured IS NOT NULL AND featured NOT IN ('[]','')")}
@@ -435,19 +442,9 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         except (TypeError, ValueError):
             pass
 
-    # 图鉴表的 createdAt 对「首次获得」也有效（多副本时比 userSvt 更早），
-    # 两边取较早的那个，避免满宝后多出的副本把时间带偏
-    try:
-        for _r in coll:
-            _sid = int(_r.get("svtId"))
-            _ts = int(_r.get("createdAt") or 0)
-            if not _ts:
-                continue
-            _prev = usv_first.get(_sid)
-            if _prev is None or _ts < _prev:
-                usv_first[_sid] = _ts
-    except (TypeError, ValueError, KeyError):
-        pass
+    # 注意：userSvtCollection.createdAt 是「从者实装 / 图鉴登记日」（全服统一），
+    # 不是玩家首次获得时间。首次获得只能用 userSvt 当前副本的 min(createdAt)；
+    # 副本全卖掉时无法还原真实首次时间，这里也不拿图鉴日期去冒充。
 
     coll_by_id = {}
     for r in coll:
@@ -473,7 +470,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             # 但宝具等级是 5，所以要拿 treasureDeviceLv1 兜底
             "count": max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0),
                          int(r.get("treasureDeviceLv1") or 1), 1),
-            "ts": usv_first.get(sid) or int(r.get("createdAt") or 0),
+            "ts": usv_first.get(sid) or 0,
             "np": int(r.get("treasureDeviceLv1") or 1),
             "face": f"face_{sid}.png",
             "face_url": FACE.format(sid),
@@ -718,7 +715,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             sid0 = int(r["svtId"])
         except (TypeError, ValueError):
             continue
-        ts = usv_first.get(sid0) or int(r.get("createdAt") or 0)
+        ts = usv_first.get(sid0) or 0
         if not ts or not (year_start <= ts < year_end):
             continue
         sid = int(r["svtId"])
@@ -973,7 +970,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
                     try:
                         row = con2.execute(
                             "SELECT start_time, end_time FROM events"
-                            " WHERE region='CN' AND name LIKE ? ORDER BY start_time ASC",
+                            " WHERE name LIKE ? ORDER BY start_time ASC",
                             (f"%{v['campaign']}%",)).fetchone()
                     finally:
                         con2.close()
@@ -1297,7 +1294,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
                 if not cid:
                     continue
                 nm = str((ce.get(cid) or {}).get("name") or ce_names.get(cid) or "")
-                ces.append({"name": nm, "face": f"ce_{cid}.png", "face_url": CE_FACE.format(cid)})
+                ces.append({"name": nm, "face": f"ce_{cid}.png", "face_url": CE_FACE.format(cid),
+                            "art": f"ceart_{cid}.png", "art_url": ART_CE.format(cid)})
         gcls = str(meta.get("servant_class") or "")
         if gcls.lower().startswith("beast") or gcls.startswith("Beast"):
             gcls = "beast"
@@ -1309,6 +1307,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             "name": meta.get("name", ""),
             "lv": int(r.get("lv") or 0),
             "face": f"face_{sid}.png", "face_url": FACE.format(sid),
+            "art": f"art_{sid}.png", "art_url": ART_SVT.format(sid),
+            "skills": [int(x) for x in (r.get("skillLvs") or []) if x],
             "ces": ces,
         })
     grand.sort(key=lambda d: CLASS_ORDER.get(d["cls"], 99))
@@ -1549,20 +1549,13 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
 
 
 def _stamp(model: dict) -> tuple[str, str, bool]:
-    """返回 (日期, 数据时间, 是否过期)。"""
-    now = datetime.now()
-    ts = int(model.get("_saved_at") or 0)
-    if not ts:
-        ts = int(time.time())
-    d = datetime.fromtimestamp(ts)
-    label = d.strftime("%Y-%m-%d %H:%M")
-    stale = (now - d).total_seconds() > 7200
-    return now.strftime("%Y-%m-%d") + "　周" + "一二三四五六日"[now.weekday()], label, stale
+    """返回 (日期, 数据截至, 是否超过 24 小时)。"""
+    return card_time.labels(model.get("_saved_at"))
 
 
 def _name_size(name: str) -> int:
     """昵称越长字号越小，保证单行不换行。"""
-    n = len(re.sub(r"^\[[a-zA-Z]\]", "", name or ""))
+    n = len(_nick_plain(name))
     if n <= 8:
         return 42
     if n <= 11:
@@ -1571,33 +1564,6 @@ def _name_size(name: str) -> int:
         return 28
     return 24
 
-
-def _nick_html(name: str) -> str:
-    """游戏昵称里的颜色标记 → HTML。
-
-    支持两种写法（官方客户端都用）：
-    * ``[FFC0CB]露娜``  —— 六位十六进制 RGB，之后文字用这个颜色
-    * ``[g]名字``       —— 单字母旧式标记，直接去掉
-    颜色可以出现多次，按顺序切换。
-    """
-    esc = _html.escape
-    raw = str(name or "")
-    out, pos, color = [], 0, ""
-    for m in re.finditer(r"\[([0-9A-Fa-f]{6})\]|\[([A-Za-z])\]", raw):
-        seg = raw[pos:m.start()]
-        if seg:
-            out.append(f'<span style="color:#{color}">{esc(seg)}</span>'
-                       if color else esc(seg))
-        color = ("#" + m.group(1)) if m.group(1) else ""
-        if m.group(1):
-            color = m.group(1)
-        pos = m.end()
-    tail = raw[pos:]
-    if tail:
-        out.append(f'<span style="color:#{color}">{esc(tail)}</span>'
-                   if color else esc(tail))
-    html = "".join(out)
-    return html or ""
 
 def year_five_total(year: int) -> int:
     """国服「year」年度新增的可获得五星总数（全服口径，与玩家无关）。
@@ -1613,7 +1579,8 @@ def year_five_total(year: int) -> int:
         try:
             import zlib
 
-            for sid, data in con.execute("SELECT id, data FROM servant_cards"):
+            for sid, data in con.execute("SELECT id, current_data FROM servant_card_entities"
+                                         " WHERE current_data IS NOT NULL"):
                 try:
                     d = json.loads(zlib.decompress(data))
                     if d.get("collection_no"):
@@ -1635,7 +1602,7 @@ def year_five_total(year: int) -> int:
             return 0
         start_cno = min(cands)
         meta = {int(r[0]): (int(r[1] or 0), r[2]) for r in con.execute(
-            "SELECT id, rarity, gacha FROM servants WHERE region='CN'")}
+            "SELECT id, rarity, gacha FROM servant_entities WHERE cn_released=1")}
         return sum(1 for sid, c in cno.items()
                    if c >= start_cno and meta.get(sid, (0, None))[0] == 5
                    and meta.get(sid, (0, None))[1] != "enemyCollectionDetail")
@@ -1723,9 +1690,9 @@ def refresh_usv_year(model: dict, meta: dict | None = None) -> dict:
             lo = float(row[0]) if row else datetime(int(year) - 1, 12, 31).timestamp()
             hi = float(row2[0]) if row2 else datetime(int(year), 12, 31).timestamp()
             rarity = {int(r[0]): int(r[1] or 0) for r in con.execute(
-                "SELECT id, rarity FROM servants WHERE region='CN'")}
+                "SELECT id, rarity FROM servant_entities WHERE cn_released=1")}
             names = {int(r[0]): str(r[1] or "") for r in con.execute(
-                "SELECT id, name FROM servants WHERE region='CN'")}
+                "SELECT id, name_cn AS name FROM servant_entities WHERE cn_released=1")}
         finally:
             con.close()
     except Exception:
@@ -1825,7 +1792,7 @@ def refresh_bag_stats(model: dict, nums: dict | None = None) -> dict:
         con = _conn()
         try:
             rows = con.execute(
-                "SELECT id, gacha_type FROM gacha_names WHERE region='CN'").fetchall()
+                "SELECT id, gacha_type FROM gacha_names GROUP BY id").fetchall()
         finally:
             con.close()
         gtype = {int(r[0]): str(r[1] or "") for r in rows}
@@ -2046,24 +2013,24 @@ def refresh_sources(model: dict) -> dict:
     return model
 
 
-def refresh_first_obtain(model: dict, coll: dict | None = None) -> dict:
-    """用图鉴表修正 grid 里的「首次获取时间」：老档案多副本会显示成最后一只的时间。
+def refresh_first_obtain(model: dict, usv: dict | None = None) -> dict:
+    """用 userSvt 修正 grid 里的「首次获取时间」。
 
-    图鉴的 createdAt 是首次获得（多副本时比 userSvt 更早），比它早才替换。
+    老档案曾把图鉴的 createdAt（实装/图鉴登记日）当成首次获得，显示成实装日期；
+    userSvt 的 createdAt 才是玩家实际获得时间，老档案读档时用这里覆盖。
+    没有 userSvt 记录的（已卖掉）置 0，宁可显示未知也不拿实装日期冒充。
     """
-    if not model or not isinstance(coll, dict):
+    if not model or not isinstance(usv, dict):
         return model
     grid = model.get("grid") or []
     for g in grid:
         try:
             sid = int(g.get("svt_id") or 0)
-            row = coll.get(str(sid)) or {}
+            row = usv.get(str(sid)) or {}
             ts = int(row.get("createdAt") or 0)
-            cur = int(g.get("ts") or 0)
         except (TypeError, ValueError):
             continue
-        if ts and (not cur or ts < cur):
-            g["ts"] = ts
+        g["ts"] = ts
     return model
 
 
@@ -2201,19 +2168,7 @@ def profile_html(model: dict) -> str:
                      if specials else '')
                   + '</div>')
 
-    def gslot(g: dict) -> str:
-        np_ = int(g.get("np") or 0)
-        ce_icons = "".join(
-            f'<div class="c"><img src="../assets/{c["face"]}"><div class="cn">{esc(c["name"][:7])}</div></div>'
-            for c in (g.get("ces") or [])[:3])
-        np_html = f'<div class="np">宝具{np_}</div>' if np_ else ""
-        return (f'<div class="gslot"><div class="pic"><img src="../assets/{g["face"]}">'
-                f'<div class="cic"><img src="../assets/{g["icon"]}"></div>{np_html}'
-                f'<div class="lvbar">Lv.{g["lv"]}</div></div>'
-                f'<div class="tx"><div class="nm">{esc(g["name"][:10])}</div>'
-                f'<div class="ces">{ce_icons}</div></div></div>')
-
-    grand = "".join(gslot(g) for g in (model.get("grand") or []))
+    grand = grand_view.cards_html(model.get("grand"))
 
     quests = "".join(
         f'<div class="q"><div class="rk">{i}</div><div class="nm">{esc(q["name"][:22])}</div>'
@@ -2251,10 +2206,11 @@ def profile_html(model: dict) -> str:
         "RES_PCT": res_html or '<div class="box"><div class="lb">暂无</div></div>',
         "TODAY": _stamp(model)[0],
         "DATA_AT": _stamp(model)[1],
+        "DATA_CLS": "warn" if _stamp(model)[2] else "",
         "FIVE": str(model.get("five_owned", 0)),
         "FIVE_ALL": str(model.get("five", 0)),
         "CLASS_ROWS": class_rows or '<div class="hint">暂无职阶数据</div>',
-        "GRAND": grand or '<div class="hint">暂无冠位助战数据</div>',
+        "GRAND": grand,
         "QUESTS": quests or '<div class="hint">暂无通关数据</div>',
     }.items():
         html = html.replace("{{%s}}" % key, val)
@@ -2279,10 +2235,15 @@ async def get_profile_png(model: dict, quality: str = "std") -> bytes | None:
     mapping = {}
     if model.get("push"):
         mapping[model["push"]["face"]] = model["push"]["face_url"]
-    for d2 in (model.get("deck") or []) + (model.get("grand") or []):
+    for d2 in (model.get("deck") or []):
         mapping[d2["face"]] = d2["face_url"]
         if d2.get("icon"):
             mapping[d2["icon"]] = d2.get("icon_url") or ""
+    for d2 in (model.get("grand") or []):
+        mapping[d2["face"]] = d2["face_url"]
+        gname, gurl = grand_view.icon_for(d2)
+        if gname and gurl:
+            mapping[gname] = gurl
         for c in (d2.get("ces") or []):
             if isinstance(c, dict) and c.get("face"):
                 mapping[c["face"]] = c.get("face_url") or ""
@@ -2550,6 +2511,7 @@ def card_html(model: dict) -> str:
         "TITLE_YEAR": model.get("title_year", str(model["year"])),
         "TODAY": _stamp(model)[0],
         "DATA_AT": _stamp(model)[1],
+        "DATA_CLS": "warn" if _stamp(model)[2] else "",
         "GRID_CLASS": "compact" if model.get("mode") == "all" else "",
         "POOL_TITLE": pool_title,
         "POOL_SUB": pool_sub,
@@ -2559,6 +2521,9 @@ def card_html(model: dict) -> str:
                      else '<div class="noimg"></div>'),
         "PUSH_NAME": esc(model["push"].get("name", "")) if model.get("push") else "",
         "PUSH_LV": str(model["push"].get("lv", "")) if model.get("push") else "",
+        "WARN": (f'⚠ 抽卡记录不完整（断档约 {int(model.get("_gap_days") or 0)} 天），'
+                 "以下统计仅供参考。"
+                 if model.get("_incomplete") else ""),
         "POOLS": pool_rows,
         "POOL_SECTION": (
             f'<div class="sec-h"><div class="bar"></div><div class="t">{pool_title}</div>'

@@ -87,7 +87,7 @@ def test_refresh_can_finish_interrupted_first_sync():
     src = _src()
     i = src.index('async def fgo_refresh')
     body = src[i:i + 2400]
-    assert "first = not uid" in body
+    assert "first = not account" in body
     assert "profile_store.bind(" in body
     assert "直接发 fgo刷新 继续" not in body
 
@@ -165,5 +165,5 @@ def test_login_shows_all_records_by_default():
     src = _src()
     i = src.index("async def _login_sync_job")
     body = src[i:i + 6000]
-    assert 'userprofile_load(fgo_uid, "all")' in body
+    assert 'userprofile_load(account, "all")' in body
     assert "已导出全部抽卡记录" in body

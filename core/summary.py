@@ -19,17 +19,35 @@ from .rating import rating as _rating
 # 要比较「最欧 / 最非」的池，至少抽这么多才参与
 MIN_POOL_DRAWS = 30
 
-FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+# 年终总结开放日：受 2026 年终章进度影响，从 12-15 推迟到 12-27。
+# 如果后续继续延期，只改 OPEN_DAY（以及 release_notice 的文案）即可。
+OPEN_MONTH = 12
+OPEN_DAY = 27
+CLOSE_MONTH = 1
+CLOSE_DAY = 15
+
+FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 
 
 def window_year(now: datetime | None = None) -> int:
-    """年终总结的开放窗口：12 月中 ~ 次年 1 月中；返回要回顾的年份，未开放返回 0。"""
+    """年终总结开放窗口：12-27 ~ 次年 1-15；返回要回顾的年份，未开放返回 0。"""
     now = now or datetime.now()
-    if now.month == 12 and now.day >= 15:
+    if now.month == OPEN_MONTH and now.day >= OPEN_DAY:
         return now.year
-    if now.month == 1 and now.day <= 15:
+    if now.month == CLOSE_MONTH and now.day <= CLOSE_DAY:
         return now.year - 1
     return 0
+
+
+def release_notice(now: datetime | None = None) -> str:
+    """开放前 / 窗口外的统一提示；12 月开放前说明终章进度导致的延期。"""
+    now = now or datetime.now()
+    if now.month == OPEN_MONTH and now.day < OPEN_DAY:
+        return ("年终总结受终章进度影响，预计 12 月 27 日开放。\n"
+                "开放后发 fgo年终总结 即可查看今年；往年可发 fgo年终总结 2025。\n"
+                "期间可以先看：fgo抽卡记录 / fgo时间轴。")
+    return (f"年终总结在 12 月 {OPEN_DAY} 日 ~ 次年 {CLOSE_MONTH} 月 {CLOSE_DAY} 日开放。\n"
+            "想看往年可以直接发：fgo年终总结 2025")
 
 
 def _month_key(ts: int) -> str:

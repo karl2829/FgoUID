@@ -283,7 +283,12 @@ def is_friend_point(gacha_id: int) -> bool:
                               (int(gacha_id),)).fetchone()
         finally:
             con.close()
-        return bool(row) and str(row[0]) == "friendPoint"
+        if row and str(row[0]) == "friendPoint":
+            return True
+        from .recent_record import _gacha_overrides
+
+        info = _gacha_overrides().get(int(gacha_id))
+        return bool(info) and str(info.get("gtype") or "") == "friendPoint"
     except Exception:
         return False
 
@@ -305,7 +310,11 @@ def is_stale_long_pool(gacha_id: int, since: int) -> bool:
         finally:
             con.close()
         if not row:
-            return False
+            from .recent_record import _gacha_overrides
+            ov = _gacha_overrides().get(int(gacha_id))
+            if not ov:
+                return False
+            row = (ov.get("name"), ov.get("gtype"), ov.get("started_at"))
         name, gtype, started = str(row[0] or ""), str(row[1] or ""), int(row[2] or 0)
         if "新手教程" in name:
             return True
@@ -315,36 +324,77 @@ def is_stale_long_pool(gacha_id: int, since: int) -> bool:
         return False
 
 
-def pools_in_window(gacha_ids: list[int], since: int) -> set[int]:
-    """在这些卡池里，挑出「在 since 之后还开过」的那些。
+def _user_times(rep: dict) -> dict[int, int]:
+    out: dict[int, int] = {}
+    for r in (rep or {}).get("userGacha") or []:
+        try:
+            gid = int(r.get("gachaId") or 0)
+            ts = int(r.get("createdAt") or r.get("updatedAt") or 0)
+        except (TypeError, ValueError):
+            continue
+        if gid and ts:
+            out[gid] = ts
+    return out
 
-    判定用卡池表的 started_at / ended_at：
-    - ended_at >= since：窗口内还开着（含 2038 那种永不过期）
-    - ended_at 缺失(0) 时退回看 started_at：窗口内才开的也算
-    - 两个时间都没有的老池直接跳过（不可能有窗口内抽取）
-    卡池在窗口内没开过，就不可能有窗口内的抽取记录，所以这个过滤是无损的。
+
+def pools_in_window(gacha_ids: list[int], since: int,
+                    user_times: dict[int, int] | None = None) -> set[int]:
+    """挑出「since 之后还可能查到逐抽」的卡池。
+
+    已知卡池按卡池表的 started_at / ended_at 判断；卡池表没收录的 ID 用
+    ``userGacha.createdAt``（≈开池日）判断：只有落在窗口内才请求。不能对未收录 ID
+    一律保留——老账号有大量 5000xxxx 未收录池，会把候选撑到几百个、登录同步极慢。
+    没有传入 user_times 的旧调用仍保守保留。
     """
     if not since or not gacha_ids:
         return set(gacha_ids)
     from .db import _conn
 
     out: set[int] = set()
+    known: set[int] = set()
     con = _conn()
     try:
         for i in range(0, len(gacha_ids), 400):
             chunk = gacha_ids[i:i + 400]
             marks = ",".join("?" * len(chunk))
             rows = con.execute(
-                f"""SELECT id FROM gacha_names
-                     WHERE id IN ({marks})
-                       AND (ended_at >= ?
-                            OR (ended_at = 0 AND started_at >= ?))""",
-                chunk + [since, since]).fetchall()
-            out.update(int(r[0]) for r in rows)
+                f"""SELECT id, ended_at, started_at FROM gacha_names
+                     WHERE id IN ({marks})""", chunk).fetchall()
+            for gid, ended, started in rows:
+                gid = int(gid)
+                known.add(gid)
+                ended, started = int(ended or 0), int(started or 0)
+                if (ended >= since or (ended == 0 and started >= since)
+                        or (ended == 0 and started == 0)):   # 常驻/占位日期：保守拉一次
+                    out.add(gid)
+                elif user_times and int(user_times.get(gid) or 0) >= since:
+                    # 卡池表时间可能滞后/缺失；userGacha.createdAt 是官方给的池时间
+                    out.add(gid)
     except Exception:
         return set(gacha_ids)
     finally:
         con.close()
+    # 人工补录的池按补录时间判断；完全没元数据的池保守保留
+    try:
+        from .recent_record import _gacha_overrides
+
+        ov = _gacha_overrides()
+    except Exception:
+        ov = {}
+    for gid in gacha_ids:
+        if gid in known:
+            continue
+        info = ov.get(gid)
+        if info:
+            ended = int(info.get("ended_at") or 0)
+            started = int(info.get("started_at") or 0)
+            if ended >= since or (ended == 0 and started >= since):
+                out.add(gid)
+            continue
+        if user_times is None:
+            out.add(gid)          # 旧调用：元数据缺失，保守保留
+        elif int(user_times.get(gid) or 0) >= since:
+            out.add(gid)          # 未收录但有官方池时间，且在窗口内
     return out
 
 
@@ -371,17 +421,19 @@ async def fetch_histories(st: dict, rep: dict, usk: str,
                           only: set[int] | None = None,
                           delay: float = 0.45, limit: int = 0,
                           since: int = 0,
-                          progress=None) -> tuple[dict[str, list[dict]], str]:
-    """按需拉卡池召唤记录。返回 (histories, usk)。
+                          progress=None) -> tuple[dict[str, list[dict]], str, set[int]]:
+    """按需拉卡池召唤记录。返回 (histories, usk, handled)。
 
-    ``since`` 只有首次全量时才传（时间戳）：只拉在这个时间之后还开着/开过的卡池，
-    请求量能从几百降到一百多，而且不会漏掉窗口内的抽取（没开过的池不可能有记录）。
+    ``handled`` = 本次已经「问过游戏」的卡池：成功拿到（含空结果）或按保留期
+    明确跳过的池。调用方只对 handled 里的池推进 ``hist_seen``；请求失败的池
+    不推进，下次登录会重试（旧实现失败也推进，导致该池永久缺口）。
     """
     pools = [(int(r["gachaId"]), int(r.get("num") or 0))
              for r in (rep.get("userGacha") or []) if int(r.get("num") or 0) > 0]
     pools = [p for p in pools if not is_friend_point(p[0])]
     pools.sort(key=lambda x: -x[1])
     probe: dict[str, list[dict]] = {}
+    handled: set[int] = set()
     if not since and pools and only is None:
         # 没有历史记录可用：先探一个池（抽数最多的），用它的最早记录当保留边界
         pgid = pools[0][0]
@@ -390,6 +442,7 @@ async def fetch_histories(st: dict, rep: dict, usk: str,
                                              {"gachaId": str(pgid)})
             rows = ((r.get("cache") or {}).get("replaced") or {}).get("userGachadrawHistory") \
                 or ((r.get("cache") or {}).get("replaced") or {}).get("userGachaDrawHistory") or []
+            handled.add(pgid)
             if rows:
                 probe[str(pgid)] = rows
                 earliest = min(int(x["createdAt"]) for x in rows if x.get("createdAt"))
@@ -405,35 +458,44 @@ async def fetch_histories(st: dict, rep: dict, usk: str,
             since = int(time.time()) - 75 * 86400
             logger.info("[FGOUID] 探针失败，按 75 天窗口遍历卡池")
         await asyncio.sleep(delay)
+    all_ids = {gid for gid, _n in pools}
     if since:
-        keep = pools_in_window([gid for gid, _n in pools], since)
+        keep = pools_in_window([gid for gid, _n in pools], since,
+                               _user_times(rep) or None)
         pools = [p for p in pools if p[0] in keep and not is_stale_long_pool(p[0], since)]
     if limit:
         pools = pools[:limit]
     if only is not None:
         pools = [p for p in pools if p[0] in only]
+    # 被保留期/窗口排除的池：明确「问过了」，不再反复重试
+    handled |= all_ids - {gid for gid, _n in pools}
     histories: dict[str, list[dict]] = dict(probe)
+    fail: set[int] = set()
     for i, (gid, _n) in enumerate(pools, 1):
         try:
             r, usk = await asyncio.to_thread(ac_action, st, "gachadrawhistory", usk,
                                              {"gachaId": str(gid)})
             rows = ((r.get("cache") or {}).get("replaced") or {}).get("userGachaDrawHistory") or []
+            handled.add(gid)
             if rows:
                 histories[str(gid)] = rows
-        except Exception:
-            pass
+        except Exception as e:
+            fail.add(gid)
+            logger.warning(f"[FGOUID] 抽卡记录拉取失败 gacha={gid}：{e}")
         if progress and (i % 25 == 0 or i == len(pools)):
             await progress(i, len(pools), len(histories))
         await asyncio.sleep(delay)
-    return histories, usk
+    if fail:
+        logger.warning(f"[FGOUID] 抽卡记录本次失败 {len(fail)} 个池，下次登录重试")
+    return histories, usk, handled
 
 
 async def fetch_all(st: dict, delay: float = 0.45, limit: int = 0,
                     progress=None) -> tuple[dict, dict]:
     """全量：topLogin + 所有卡池记录。"""
     rep, usk = await top_login(st)
-    histories, _usk = await fetch_histories(st, rep, usk, delay=delay, limit=limit,
-                                            progress=progress)
+    histories, _usk, _handled = await fetch_histories(st, rep, usk, delay=delay, limit=limit,
+                                                    progress=progress)
     return rep, histories
 
 
@@ -464,11 +526,13 @@ def expand(rows: list[list]) -> list[dict]:
     return [{"giftType": g, "objectId": o, "createdAt": t} for g, o, t in rows]
 
 
-def changed_pools(rep: dict, known_nums: dict, known_hist: dict) -> set[int]:
+def changed_pools(rep: dict, known_nums: dict, known_hist: dict,
+                  eligible: set[int] | None = None) -> set[int]:
     """算出需要重新拉取的卡池：抽数变了、或上次没同步过。
 
-    known_nums 记录上次所有抽数>0 的池子（含没有记录的池），
-    所以「没记录」不会导致每次重拉。
+    known_nums 记录上次成功问过游戏的池子（``hist_seen``，失败不推进）；
+    ``eligible`` 传「记录窗口内还可能查到数据」的池子，避免为几年前的池
+    白跑几百次请求（未同步过的老池本来也拉不到逐抽）。
     """
     todo = set()
     for r in rep.get("userGacha") or []:
@@ -480,6 +544,10 @@ def changed_pools(rep: dict, known_nums: dict, known_hist: dict) -> set[int]:
         if num <= 0 or is_friend_point(gid):
             continue
         prev = known_nums.get(str(gid))
-        if prev is None or int(prev) != num:
+        if prev is None:
+            if eligible is not None and gid not in eligible:
+                continue          # 太老的池：游戏端已经没有逐抽，不用拉
+            todo.add(gid)
+        elif int(prev) != num:
             todo.add(gid)
     return todo

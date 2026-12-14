@@ -14,7 +14,8 @@ from .db import DB_PATH, _conn
 
 # 只挑用户能感知到的几张表
 TABLES = [
-    ("从者", "servants"),
+    ("从者", "servant_entities"),
+    ("从者卡", "servant_card_entities"),
     ("礼装", "craft_essences"),
     ("卡池", "gacha_names"),
     ("活动", "events"),
@@ -113,7 +114,11 @@ def report(uid: str | None = None, session_left: int = 0) -> str:
                  f"　目录 {a['size_mb']:.0f}MB")
     lines.append(f"渲染：{'pytakumi 可用' if render_ok() else '⚠ pytakumi 不可用（只能出文字）'}")
     if uid:
-        lines.append(f"你的档案：已同步（{uid}）")
+        from .userprofile import REGION_CN, split_account
+
+        region, num = split_account(uid)
+        tag = REGION_CN.get(region, region)
+        lines.append(f"你的档案：已同步（{num}" + (f" · {tag}" if tag else "") + "）")
         if session_left:
             lines.append(f"登录会话：还剩 {session_left // 60} 分钟（可 fgo刷新）")
         else:

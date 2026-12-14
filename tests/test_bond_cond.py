@@ -24,7 +24,7 @@ def _traits_of(sid: str) -> set[str]:
     con = sqlite3.connect(DB)
     try:
         r = con.execute("SELECT traits, alignment, gender, servant_class, camp"
-                        " FROM servants WHERE id = ? AND region='CN'", (sid,)).fetchone()
+                        " FROM servant_entities WHERE id = ?", (sid,)).fetchone()
     finally:
         con.close()
     out = set()
