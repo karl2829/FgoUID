@@ -39,18 +39,18 @@ def _px(extra: str, default: int = 14) -> int:
 
 
 def span(rarity, extra: str = "") -> str:
-    """卡片用：按稀有度出图片星级（5/4★ 金、3★ 银、2★ 及以下 铜）。
+    """卡片用：按稀有度出**整条星级图**（官方解包素材，1★~5★ 各一张）。
 
-    素材 ``assets/star_{gold,silver,bronze}.png``（解包 ``icon_star_gold`` 染色生成），
-    随包素材由渲染器直接从 ``../assets/`` 读盘，不联网。
+    ``assets/star1.png`` ~ ``star5.png``：来自解包 ``CommonUIAtlas`` 的
+    单星 / ★★ / ★★★ / ★★★★ / ★★★★★；3★ 染银、1~2★ 染铜（金=原始）。
     """
     n = int(rarity or 0)
     if n <= 0:
         return ""
     px = _px(extra)
-    one = (f'<img src="../assets/star_{tier(n)}.png" '
-           f'style="width:{px}px;height:{px}px;vertical-align:-{max(1, px // 6)}px;margin-right:1px">')
+    n = max(1, min(5, n))
     style = "line-height:1;white-space:nowrap"
     if extra:
         style += ";" + extra.strip(";")
-    return f'<span style="{style}">{one * n}</span>'
+    return (f'<span style="{style}"><img src="../assets/star{n}.png" '
+            f'style="height:{px}px;width:auto;vertical-align:middle"></span>')

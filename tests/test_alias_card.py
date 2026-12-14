@@ -11,7 +11,7 @@ def test_servant_model_has_icon_and_stars():
     row = _row("servant", "2800100")          # 奥伯龙
     m = alias_card.model_for("servant", row, [])
     assert m["name"] == "奥伯龙"
-    assert "star_gold.png" in m["sub"] and "pretender" in m["sub"]   # 职阶图标 + 图片星级
+    assert "star5.png" in m["sub"] and "pretender" in m["sub"]   # 职阶图标 + 图片星级
     assert "奥伯龙" not in m["builtin"]          # 正式名不再当别名
     assert "奥宝" in m["builtin"]
 
