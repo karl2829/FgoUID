@@ -2,7 +2,7 @@
 module: summary
 title: 数据汇总
 status: stable
-updated: 2026-12-14
+updated: 2026-12-15
 code: [core/summary.py, core/summary_card.py, core/journey.py, core/journey_card.py, core/grand_view.py, core/nickname.py]
 tests: [tests/test_summary.py, tests/test_journey.py, tests/test_grand_view.py, tests/test_nickname.py]
 depends: [login-import, gacha-history, profile, wiki-data]
