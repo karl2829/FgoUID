@@ -2313,10 +2313,10 @@ async def fgo_login(bot: Bot, ev: Event):
     _PENDING_CONFIRM[qq] = time.time() + CONFIRM_TTL
     await bot.send(
         "扫码前先看两条：\n"
-        "⚠ 会顶掉手机上正在进行的游戏\n"
-        "⚠ 建议仅授权信任的机器人登录，更推荐 fgo导入 <链接>\n"
+        "⚠ 会顶掉手机上已在线的游戏，先关游戏再扫\n"
+        "⚠ 只扫码信任的机器人；更推荐使用 fgo导入 <链接>\n"
         "\n"
-        "只做游戏侧一次性授权：无法登录B站，数据仅用于生成个人卡片\n"
+        "只做游戏侧一次性授权，授权后的有效状态为1个小时\n"
         "\n"
         f"回复 fgo确认 继续（{CONFIRM_TTL // 60} 分钟内有效，每小时限 1 次）\n"
         "ios用户需要指定：fgo确认 苹果")
