@@ -63,7 +63,7 @@ def coins_html(rows: list[dict], rarity: int, saved_at: int = 0,
                 + ('<i>累计 —</i>' if r.get("no_total") else
                    f'<i>累计 {int(r.get("total") or 0):,}</i>') + '</div></div>')
         body = f'<div class="list">{"".join(items)}</div>'
-        title = f"从者币 · {_stars.text(rarity)}" if rarity else "从者币"
+        title = f"从者币 · {_stars.span(rarity)}" if rarity else "从者币"
 
     html = TEMPLATE_FILE.read_text(encoding="utf-8")
     for key, val in {"TITLE": title, "TODAY": today, "DATA_AT": data_at,

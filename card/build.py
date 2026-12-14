@@ -15,6 +15,11 @@ import re
 from pathlib import Path
 from typing import Optional
 
+try:                                    # 包内正常导入
+    from ..core.stars import span as _star_span
+except ImportError:                     # 测试把 card 当顶层包时
+    from core.stars import span as _star_span
+
 HERE = Path(__file__).resolve().parent          # FGOUID/card
 TPL = HERE / "templates" / "servant_card_data.html"
 ASSETS = HERE / "assets"
@@ -333,7 +338,7 @@ def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str
     rarity = int(data.get("rarity", 5))
     tier = "gold" if rarity >= 4 else ("silver" if rarity == 3 else "bronze")
     for k, v in {
-        "STARS": f"★{rarity}",
+        "STARS": _star_span(rarity),
         "STAR_TIER": tier,
         "ART_POS": data.get("art_pos", "50% 5%"),
         "LIMITED": data.get("limited", ""),

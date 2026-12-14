@@ -11,6 +11,8 @@
 """
 from __future__ import annotations
 
+from .stars import span as _star_span
+
 import asyncio
 import hashlib
 from pathlib import Path
@@ -99,7 +101,7 @@ def _seat_html(seat: dict, x: int, y: int, ce_top: int, w: int,
     cls = _esc(seat.get("cls_key") or "saber")
     rarity = int(seat.get("rarity") or 0)
     tier = _tier(rarity)
-    stars = "".join("★" for _ in range(max(0, min(rarity, 5))))
+    stars = _star_span(rarity)
     skills = _num(seat.get("skills"), 3) or "-"
     append = _num(seat.get("append"), 5)
     grand = bool(seat.get("grand"))
