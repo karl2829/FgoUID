@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html as _html
+import re
 
 PER_ROW = 7
 
@@ -79,6 +80,31 @@ def cards_html(grand) -> str:
 # ---------------------------------------------------------------------------
 PER_ROW_TALL = 9
 FRAME_DIR = "../assets/grand"
+ART_URL = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a@1.png"
+CE_ART_URL = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a.png"
+
+
+def art_for(g: dict) -> tuple[str, str]:
+    """全身立绘（文件名, URL）；旧快照没有 art 字段时从 face 反推 svtId。"""
+    if g.get("art") and g.get("art_url"):
+        return str(g["art"]), str(g["art_url"])
+    m = re.match(r"face_(\d+)\.png$", str(g.get("face") or ""))
+    if m:
+        sid = m.group(1)
+        return f"art_{sid}.png", ART_URL.format(sid)
+    return "", ""
+
+
+def ce_art_for(c: dict) -> tuple[str, str]:
+    """礼装卡面（文件名, URL）；旧快照没有 art 字段时从 ce face 反推礼装 id。"""
+    if c.get("art") and c.get("art_url"):
+        return str(c["art"]), str(c["art_url"])
+    m = re.match(r"ce_(\d+)\.png$", str(c.get("face") or ""))
+    if m:
+        cid = m.group(1)
+        return f"ceart_{cid}.png", CE_ART_URL.format(cid)
+    return "", ""
+
 _TALL_CLASSES = ("saber", "archer", "lancer", "rider", "caster", "assassin", "berserker")
 
 
@@ -125,7 +151,7 @@ def cards_html_tall(grand) -> str:
 def _ce_rows(g: dict) -> str:
     out = []
     for c in (g.get("ces") or [])[:3]:
-        art = _esc(c.get("art") or "")
+        art = _esc(ce_art_for(c)[0])
         if art:
             out.append(f'<div class="gbce"><img src="../assets/{art}"></div>')
         else:
@@ -137,7 +163,7 @@ def _ce_rows(g: dict) -> str:
 
 def _card_board(g: dict, idx: int) -> str:
     cls = str(g.get("cls") or "").lower()
-    art = _esc(g.get("art") or "")
+    art = _esc(art_for(g)[0])
     pic = (f'<img class="gbart" src="../assets/{art}">' if art else '<i class="gbart noimg"></i>')
     icon, _ = icon_for(g)
     icon = _esc(icon)
