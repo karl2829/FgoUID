@@ -85,9 +85,12 @@ def test_confirm_accepts_region_argument():
 def test_refresh_can_finish_interrupted_first_sync():
     """没有档案但有授权时，fgo刷新 要走全量同步并顺手绑定，而不是让用户再发一次 fgo刷新。"""
     src = _src()
-    i = src.index('async def fgo_refresh')
-    body = src[i:i + 2400]
+    start = src.index("async def fgo_refresh")
+    # 刷新改成后台任务后，绑定逻辑在 _refresh_job 里；一起检查这段
+    end = src.index("# ---------- 个人数据：扫码登录", start)
+    body = src[start:end]
     assert "first = not account" in body
+    assert "_refresh_job" in body
     assert "profile_store.bind(" in body
     assert "直接发 fgo刷新 继续" not in body
 

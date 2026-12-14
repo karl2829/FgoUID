@@ -515,6 +515,9 @@ async def fetch_histories(st: dict, rep: dict, usk: str,
     # 被保留期/窗口排除的池：明确「问过了」，不再反复重试
     handled |= all_ids - {gid for gid, _n in pools}
     histories: dict[str, list[dict]] = dict(probe)
+    if progress and pools:
+        # 先报一次总数：调用方可以据此告诉用户「本次要补几个池、大概多久」
+        await progress(0, len(pools), len(histories))
     fail: set[int] = set()
     for i, (gid, _n) in enumerate(pools, 1):
         try:
