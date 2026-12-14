@@ -7,6 +7,7 @@
 | `cls_*.png` | 职阶图标（代码里按 `f"cls_{key}.png"` 拼名，**不要删**）|
 | `cls_1.png` ~ `cls_7.png`、`cls_13.png` | 按 FGO 职阶编号命名的备用图标 |
 | `cls_beast.png` | 兽阶图标 —— 实际是**问号**，图鉴「未定位」占位用它 |
+| `star1.png`~`star5.png` | 星级整条图（解包 CommonUIAtlas，1★~5★）；`card/assets/` 也放一份（从者卡模板指向那里） |
 | `all_gold.png` | ALL 星芒图标（御主档案卡职阶分布列）|
 | `emblem.png` | 迦勒底纹章 |
 | `rank_1.png` ~ `rank_3.png` | 抽卡排行前三名金/银/铜月桂素材（`tools/make_rank_icons.py` 生成）|

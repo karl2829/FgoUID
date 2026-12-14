@@ -142,24 +142,6 @@ CLASS_MOTIF = {
     "pretender": "class_motif_extra2_gold.png",
 }
 
-_CE_OFFSET: dict | None = None
-
-
-def ce_offset(cid: str) -> str:
-    """礼装行裁切锚点：overrides/grand_ce_offset.json 里按 ce_id 配，默认空（用模板的 22%）。"""
-    global _CE_OFFSET
-    if _CE_OFFSET is None:
-        _CE_OFFSET = {}
-        try:
-            import json
-            from pathlib import Path
-            p = Path(__file__).resolve().parent.parent / "overrides" / "grand_ce_offset.json"
-            raw = json.loads(p.read_text(encoding="utf-8"))
-            _CE_OFFSET = {str(k): v for k, v in raw.items() if not str(k).startswith("_")}
-        except Exception:
-            _CE_OFFSET = {}
-    v = _CE_OFFSET.get(str(cid))
-    return f' style="object-position:center {v}%"' if v is not None else ""
 # 礼装用「横向小图标」EquipFaces：素材本身 150×68≈2.2:1，与礼装行 94×44 同比，
 # cover 后几乎完整显示（卡面是 512×875 竖图，裁成 2:1 只能截一条）
 CE_ART_URL = "https://static.atlasacademy.io/JP/EquipFaces/f_{0}0.png"
@@ -277,12 +259,10 @@ def _ce_rows(g: dict) -> str:
             out.append('<div class="gbce gbempty"></div>')
             continue
         art = _esc(ce_art_for(c)[0])
-        m_cid = re.match(r"ce_(\d+)\.png$", str(c.get("face") or ""))
-        pos = ce_offset(m_cid.group(1)) if m_cid else ""
         star = '<img class="gbstar" src="../assets/grand/ce_mb_star.png">' if ce_is_mb(c) else ""
         bond = '<img class="gbond" src="../assets/grand/bond_ce.png">' if c.get("bond") else ""
         if art:
-            out.append(f'<div class="gbce"><img src="../assets/{art}"{pos}>{bond}{star}</div>')
+            out.append(f'<div class="gbce"><img src="../assets/{art}">{bond}{star}</div>')
         else:
             out.append(f'<div class="gbce"><i class="noimg"></i>{bond}{star}</div>')
     return "".join(out)
