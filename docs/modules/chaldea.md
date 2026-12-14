@@ -2,7 +2,7 @@
 module: chaldea
 title: Chaldea 阵容
 status: stable
-updated: 2026-12-12
+updated: 2026-12-15
 code: [core/chaldea.py, core/teams_ui.py]
 tests: [tests/test_chaldea_pure.py]
 depends: []
@@ -96,6 +96,7 @@ depends: []
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-15 | 阵容卡星级改用图片星级（`stars.span`）；职阶席规则与 `grand_view` 统一 | 本次 |
 | 2026-12-08 | 建立模块文档（P1）| 本次 |
 | 2026-12-09 | 随立绘/头像改日服原版核对（展示口径未变）| 本次 |
 | 2026-12-12 | 冠位戴冠战支持 ex1冠 / ex2冠（额外职阶Ⅰ/Ⅱ），兼容 ex1戴冠战/额外Ⅰ冠 | 本次 |
