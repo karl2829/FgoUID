@@ -1,0 +1,151 @@
+# -*- coding: utf-8 -*-
+"""自用登录：凭据存取、单账号绑定、密码不落盘/不进日志。"""
+from __future__ import annotations
+
+import os
+import stat
+
+import pytest
+
+from core import self_login
+
+
+@pytest.fixture(autouse=True)
+def isolated_cred(tmp_path, monkeypatch):
+    """每个用例一个独立凭据目录，别碰真实 ~/.config。"""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    monkeypatch.delenv("FGOUID_SELF_LOGIN_CRED", raising=False)
+    monkeypatch.delenv("FGOUID_SELF_LOGIN", raising=False)
+
+
+def _rec(**over) -> dict:
+    rec = {
+        "qq": "12345",
+        "bili_uid": "999",
+        "username": "someone@example.com",
+        "uname": "御主",
+        "nickname": "御主",
+        "access_key": "AK-abcdef",
+        "region": "android",
+        "game_uid": 100100,
+    }
+    rec.update(over)
+    return rec
+
+
+def test_save_load_roundtrip_and_perms(tmp_path):
+    file = self_login.save(_rec())
+    assert file.is_file()
+    assert stat.S_IMODE(os.stat(file).st_mode) == 0o600
+    rec = self_login.load()
+    assert rec["access_key"] == "AK-abcdef"
+    assert rec["game_uid"] == 100100
+
+
+def test_save_drops_unknown_fields():
+    """万一调用方多塞了密码，也不能被写进文件。"""
+    self_login.save(_rec(password="S3cretPass!", something="x"))
+    raw = self_login.path().read_text(encoding="utf-8")
+    assert "S3cretPass!" not in raw
+    assert "something" not in raw
+
+
+def test_available_filters_by_qq():
+    assert not self_login.available("12345")
+    self_login.save(_rec())
+    assert self_login.available()
+    assert self_login.available("12345")
+    assert not self_login.available("54321")
+
+
+def test_disabled_switch(monkeypatch):
+    self_login.save(_rec())
+    monkeypatch.setenv("FGOUID_SELF_LOGIN", "off")
+    assert self_login.disabled()
+    assert not self_login.available("12345")
+    assert self_login.renew("12345") is None
+
+
+def test_renew_without_credentials():
+    assert self_login.renew("12345") is None
+
+
+def test_renew_rejects_other_qq(monkeypatch):
+    self_login.save(_rec())
+
+    def boom(*_a, **_k):
+        raise AssertionError("不该用别人的凭据登录")
+
+    monkeypatch.setattr(self_login.login, "login_game", boom)
+    assert self_login.renew("54321") is None
+
+
+def test_renew_rejects_uid_mismatch(monkeypatch):
+    """单账号绑定：凭据是 A 号，当前档案是 B 号 → 拒绝，且不发请求。"""
+    self_login.save(_rec(game_uid=100100))
+
+    def boom(*_a, **_k):
+        raise AssertionError("UID 不一致时不该发登录请求")
+
+    monkeypatch.setattr(self_login.login, "login_game", boom)
+    assert self_login.renew("12345", expected_uid=200200) is None
+
+
+def test_renew_rejects_region_mismatch(monkeypatch):
+    """区服不一致时先返回，别白踢一次手机。"""
+    self_login.save(_rec(region="ios"))
+
+    def boom(*_a, **_k):
+        raise AssertionError("区服不一致时不该发登录请求")
+
+    monkeypatch.setattr(self_login.login, "login_game", boom)
+    assert self_login.renew("12345", expected_region="android") is None
+
+
+def test_renew_uses_saved_access_key(monkeypatch):
+    self_login.save(_rec())
+    seen = {}
+
+    def fake(access_key, uid, nickname="", region="android"):
+        seen.update(access_key=access_key, uid=uid, nickname=nickname, region=region)
+        return {"sguid": "sg", "sgusk": "sk", "region": region}
+
+    monkeypatch.setattr(self_login.login, "login_game", fake)
+    sess = self_login.renew("12345", expected_uid=100100)
+    assert sess and sess["sguid"] == "sg"
+    assert seen == {"access_key": "AK-abcdef", "uid": "999",
+                    "nickname": "御主", "region": "android"}
+
+
+def test_renew_swallows_login_errors(monkeypatch):
+    self_login.save(_rec())
+
+    def boom(*_a, **_k):
+        raise RuntimeError("resCode 88")
+
+    monkeypatch.setattr(self_login.login, "login_game", boom)
+    assert self_login.renew("12345") is None
+
+
+def test_status_masks_and_hides_secret():
+    self_login.save(_rec())
+    info = self_login.status()
+    assert info["configured"] is True
+    assert "access_key" not in info
+    assert info["account"] == "so" + "*" * (len("someone@example.com") - 4) + "om"
+    assert info["game_uid"] == 100100
+
+
+def test_clear_removes_file():
+    self_login.save(_rec())
+    assert self_login.clear() is True
+    assert self_login.load() is None
+
+
+def test_no_command_registration():
+    """这个模块只能被 CLI/插件内部调用，不能注册任何指令。"""
+    import inspect
+
+    src = inspect.getsource(self_login)
+    assert "on_command" not in src
+    assert "on_fullmatch" not in src

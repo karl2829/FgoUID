@@ -2368,7 +2368,15 @@ async def fgo_refresh(bot: Bot, ev: Event):
     info = _load_session(ev.user_id)
     if not info or time.time() - info["at"] > SESSION_TTL:
         _SESSIONS.pop(ev.user_id, None)
-        return await bot.send("登录会话已失效（约 1 小时），需要重新 fgo登录 一次。")
+        info = await _renew_self_session(ev.user_id, account)
+        if not info:
+            from .core import self_login
+
+            hint = ("\n本机的自动登录没成功（授权可能过期了），"
+                    "重新运行 tools/self_login.py login 后再试。"
+                    if self_login.available(ev.user_id) else "")
+            return await bot.send(
+                "登录会话已失效（约 1 小时），需要重新 fgo登录 一次。" + hint)
     lock = _sync_lock()
     if lock.locked():
         return await bot.send("另一个账号正在同步，稍后再试。")
@@ -2419,7 +2427,12 @@ async def fgo_refresh(bot: Bot, ev: Event):
         logger.warning(f"[FGOUID] 刷新失败：{e}")
         if "SessionExpired" in type(e).__name__ or "resCode 88" in str(e):
             _drop_session(ev.user_id)
-            await bot.send("登录会话失效了（游戏会定期踢下线），需要重新 fgo登录 一次。")
+            from .core import self_login
+
+            if self_login.available(ev.user_id):
+                await bot.send("游戏把会话踢下线了，再发一次 fgo刷新 会自动续期。")
+            else:
+                await bot.send("登录会话失效了（游戏会定期踢下线），需要重新 fgo登录 一次。")
         else:
             await bot.send("刷新失败，稍后再试；一直失败就重新 fgo登录 一次。")
     finally:
@@ -2504,6 +2517,38 @@ def _session_left(qq: str) -> int:
     if not info:
         return 0
     return max(0, int(SESSION_TTL - (time.time() - info["at"])))
+
+
+def _bound_uid(account: str | int | None) -> int:
+    """从 "区服:UID" / 裸 UID 里取出数字 UID。"""
+    text = str(account or "")
+    if ":" in text:
+        text = text.split(":", 1)[1]
+    return int(text) if text.isdigit() else 0
+
+
+def _bound_region(account: str | int | None) -> str:
+    """从 "区服:UID" 里取出区服；裸 UID 返回空串。"""
+    text = str(account or "")
+    return text.split(":", 1)[0] if ":" in text else ""
+
+
+async def _renew_self_session(qq: str, account: str | int | None) -> dict | None:
+    """自用登录：本机存了 access_key 时，会话过期可免扫码续期；没配置返回 None。
+
+    只有部署者用 tools/self_login.py 存过凭据才会生效，普通用户永远不会走到这里。
+    """
+    from .core import self_login
+
+    if not self_login.available(qq):
+        return None
+    sess = await asyncio.to_thread(
+        self_login.renew, qq, _bound_uid(account) or None, _bound_region(account) or None)
+    if not sess:
+        return None
+    _save_session(qq, sess)
+    logger.info("[FGOUID] 自用登录：会话已自动续期")
+    return _load_session(qq)
 
 
 @sv.on_fullmatch(("登录", "登陆", "绑定", "授权"), block=True)

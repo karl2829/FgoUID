@@ -264,7 +264,7 @@ depends: [login-import, wiki-data]
 | 2026-12-09 | 随立绘/头像改日服原版核对（展示口径未变）| 本次 |
 | 2026-12-09 | 昵称颜色解析（`[g]` 金色）；冠位助战改 7 席一行、冠位职阶图标、32px 礼装图标；与旅程记录共用 `grand_view.py` | 本次 |
 | 2026-12-09 | 冠位等级移入头像底部（金色居中），昵称居中 | 本次 |
-| 2026-12-14 | grand 条目新增 `art`/`art_url`（全身立绘 `CharaGraph/{id}/{id}a@1.png`）、`skills`（`skillLvs`）、礼装 `art`/`art_url`；供旅程卡竖卡版使用，档案卡版式不变 | 本次 |
+| 2026-12-14 | grand 条目新增 `art`/`art_url`（全身立绘 `CharaGraph/{id}/{id}a@1.png`）、`skills`（`skillLvs`）、礼装 `art`/`art_url`/`mb`（`limitCount>=4`）；供旅程卡竖卡版使用，档案卡版式不变 | 本次 |
 | 2026-12-09 | 去掉等级上方横线；礼装 36px，三行同宽 116px | 本次 |
 | 2026-12-12 | 全部/年度记录改用 `userSvt.createdAt` 作为玩家获得时间；`userSvtCollection.createdAt` 是实装/图鉴登记日，不再冒充首次获得 | 本次 |
 | 2026-12-09 | 头像/昵称/礼装三行同轴左对齐，修正右侧偏移 | 本次 |
