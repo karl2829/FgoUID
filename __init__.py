@@ -2362,7 +2362,7 @@ async def fgo_refresh(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
     """用当前会话做增量同步，不重新扫码。"""
-    from .core import profile_store, userprofile
+    from .core import profile_store
 
     account = profile_store.uid_of(ev.user_id)
     info = _load_session(ev.user_id)
@@ -2377,31 +2377,75 @@ async def fgo_refresh(bot: Bot, ev: Event):
                     if self_login.available(ev.user_id) else "")
             return await bot.send(
                 "登录会话已失效（约 1 小时），需要重新 fgo登录 一次。" + hint)
+
+    sess = info["sess"]
+    region = str(sess.get("region") or "")
+    if not region and account and ":" in account:
+        # 旧会话文件没写 region：至少沿用已绑定区服，别把区服档案写回裸 UID
+        region = account.split(":", 1)[0]
+        sess["region"] = region
+    if account and ":" in account:
+        bound_region = account.split(":", 1)[0]
+        if region and bound_region != region:
+            bound_cn = {"android": "安卓", "ios": "苹果", "uo": "渠道"}.get(
+                bound_region, bound_region)
+            region_cn = {"android": "安卓", "ios": "苹果", "uo": "渠道"}.get(region, region)
+            return await bot.send(
+                f"当前 QQ 绑定的是「{bound_cn}」账号，"
+                f"但本次登录会话是「{region_cn}」。\n"
+                "请重新 fgo登录 并用 fgo确认 指定区服；或先 fgo登出 再绑定。")
+
+    first = not account      # 首次同步被中断过：没有档案，但授权还在
+    await bot.send("开始首次同步…（首次约 1~3 分钟）" if first else "开始增量同步…")
+    # 和登录同步一样放后台任务：首次/补池可能跑几分钟，
+    # 挂在消息处理里一旦适配器断线或超时就会被取消（用户只看到「开始」没下文）
+    _spawn_sync(_refresh_job(bot, ev, info, account, region, quality_of(ev)))
+
+
+async def _refresh_job(bot: Bot, ev: Event, info: dict, account: str | None,
+                       region: str, quality: str) -> None:
+    """刷新同步（后台任务）：进度每 100 池报一次，与登录同步保持一致。"""
+    from .core import profile_store, userprofile
+
+    global _SYNC_QUEUE
     lock = _sync_lock()
-    if lock.locked():
-        return await bot.send("另一个账号正在同步，稍后再试。")
+    queued = lock.locked()
+    if queued:
+        await bot.send("当前有账号正在同步，排队中…轮到你就开始")
+    _SYNC_QUEUE += 1
     await lock.acquire()
+    _SYNC_QUEUE = max(_SYNC_QUEUE - 1, 0)
     try:
-        first = not account      # 首次同步被中断过：没有档案，但授权还在
-        await bot.send("开始首次同步…（首次约 1~3 分钟）" if first else "开始增量同步…")
-        sess = info["sess"]
-        region = str(sess.get("region") or "")
-        if not region and account and ":" in account:
-            # 旧会话文件没写 region：至少沿用已绑定区服，别把区服档案写回裸 UID
-            region = account.split(":", 1)[0]
-            sess["region"] = region
-        region_cn = {"android": "安卓", "ios": "苹果", "uo": "渠道"}.get(region, region)
-        if account and ":" in account:
-            bound_region = account.split(":", 1)[0]
-            if region and bound_region != region:
-                bound_cn = {"android": "安卓", "ios": "苹果", "uo": "渠道"}.get(
-                    bound_region, bound_region)
-                return await bot.send(
-                    f"当前 QQ 绑定的是「{bound_cn}」账号，"
-                    f"但本次登录会话是「{region_cn}」。\n"
-                    "请重新 fgo登录 并用 fgo确认 指定区服；或先 fgo登出 再绑定。")
-        rep, model, meta, latest_usk = await _sync_account(sess, None, info.get("usk"))
-        fgo_uid = int((rep.get("userGame") or [{}])[0].get("userId") or sess["sguid"])
+        if queued:
+            await bot.send("轮到你了，开始同步…")
+        last_note = 0
+
+        async def _prog(done: int, total: int, got: int):
+            nonlocal last_note
+            if done == 0:
+                logger.info(f"[FGOUID] 刷新：本次要补 {total} 个卡池")
+                if total >= 10:
+                    try:
+                        await bot.send(f"本次要补 {total} 个卡池，可能要几分钟…")
+                    except Exception:
+                        pass
+                return
+            if done in (total,) or done % 100 == 0:
+                logger.info(f"[FGOUID] 刷新进度 {done}/{total}，已取 {got} 个卡池")
+            # 每 100 个池给用户报一次进度，避免「半天没动静」
+            if total >= 100 and done - last_note >= 100:
+                last_note = done
+                try:
+                    await bot.send(f"同步中… {done}/{total}（已取 {got} 个卡池）")
+                except Exception:
+                    pass
+
+        rep, model, meta, latest_usk = await _sync_account(info["sess"], _prog, info.get("usk"))
+        fgo_uid = int((rep.get("userGame") or [{}])[0].get("userId") or info["sess"]["sguid"])
+        if is_admin(ev):
+            from .core import self_login
+
+            self_login.set_game_uid(ev.user_id, fgo_uid)
         if not account:
             account = userprofile.account_key(region, fgo_uid)
             profile_store.bind(ev.user_id, fgo_uid, region)
@@ -2410,7 +2454,8 @@ async def fgo_refresh(bot: Bot, ev: Event):
             account = userprofile.account_key(region, account)
             profile_store.bind(ev.user_id, fgo_uid, region)
         userprofile.save(account, model, meta)
-        _save_session(ev.user_id, sess, latest_usk)
+        _save_session(ev.user_id, info["sess"], latest_usk)
+        region_cn = {"android": "安卓", "ios": "苹果", "uo": "渠道"}.get(region, region)
         await bot.send(f"刷新完成（{region_cn}区）：{model['five_owned']} 骑五星 · {get_year_span(model)}")
         if image_on(ev):
             from .core.recent_record import build as _recent_build, text as _recent_text
@@ -2419,10 +2464,17 @@ async def fgo_refresh(bot: Bot, ev: Event):
             _meta = userprofile.load_meta(account) or meta
             _data = _recent_build(_meta, model, userprofile.split_account(account)[1])
             _saved_at = int((userprofile.info(account) or {}).get("saved_at") or 0)
-            png = await _recent_png(_data, _saved_at, quality_of(ev))
+            png = await _recent_png(_data, _saved_at, quality)
             if png:
                 return await bot.send(MessageSegment.image(png))
             return await bot.send(_recent_text(_data))
+    except asyncio.CancelledError:
+        logger.warning("[FGOUID] 刷新同步被取消（连接中断？）")
+        try:
+            await bot.send("同步被中断了（连接波动）。数据没丢，再发一次 fgo刷新 可以继续。")
+        except Exception:
+            pass
+        raise
     except Exception as e:
         logger.warning(f"[FGOUID] 刷新失败：{e}")
         if "SessionExpired" in type(e).__name__ or "resCode 88" in str(e):
@@ -2453,6 +2505,16 @@ def _sync_lock() -> asyncio.Lock:
     if _SYNC_LOCK is None:
         _SYNC_LOCK = asyncio.Lock()
     return _SYNC_LOCK
+
+
+_SYNC_TASKS: set = set()
+
+
+def _spawn_sync(coro) -> None:
+    """后台同步任务：保留引用，避免被 GC 中途回收。"""
+    task = asyncio.create_task(coro)
+    _SYNC_TASKS.add(task)
+    task.add_done_callback(_SYNC_TASKS.discard)
 
 
 _PENDING_CONFIRM: dict[str, float] = {}
@@ -2652,8 +2714,7 @@ async def fgo_login_confirm(bot: Bot, ev: Event):
         _save_session(qq, sess)
         # 同步放后台任务：首次同步要拉几百个卡池，2~3 分钟很正常，
         # 挂在消息处理任务里一旦适配器断线就会被取消（用户看到「同步半天没反应」）
-        asyncio.create_task(
-            _login_sync_job(bot, ev, qq, sess, region_cn, quality_of(ev)))
+        _spawn_sync(_login_sync_job(bot, ev, qq, sess, region_cn, quality_of(ev)))
     except Exception as e:
         logger.exception(f"[FGOUID] 登录流程失败：{e}")
         if "SessionExpired" in type(e).__name__ or "resCode 88" in str(e):
