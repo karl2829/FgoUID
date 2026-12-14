@@ -45,6 +45,20 @@ CLASS_ICON_KEY = {
     "beast": "beast",
 }
 CE_FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
+
+_BOND_CE_IDS: set[str] | None = None
+
+
+def _bond_ce_ids() -> set[str]:
+    """羁绊礼装 id 集合（data/fgo.db 的 bond_ce 表，448 条）。"""
+    global _BOND_CE_IDS
+    if _BOND_CE_IDS is None:
+        try:
+            with sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True) as con:
+                _BOND_CE_IDS = {str(r[0]) for r in con.execute("SELECT ce_id FROM bond_ce")}
+        except Exception:
+            _BOND_CE_IDS = set()
+    return _BOND_CE_IDS
 ART_SVT = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a@1.png"
 ART_CE = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a.png"
 ITEM_ICON = "https://static.atlasacademy.io/JP/Items/{}.png"
@@ -1322,6 +1336,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
                 ces.append({"name": nm, "face": f"ce_{cid}.png", "face_url": CE_FACE.format(cid),
                             "art": f"ceart_{cid}.png", "art_url": ART_CE.format(cid),
                             "mb": int(e.get("limitCount") or 0) >= 4,
+                            "bond": str(cid) in _bond_ce_ids(),
                             # 礼装原始字段（羁绊礼装的「通常/宝具效果」切换标记在里面）
                             "meta": {k: v for k, v in e.items()
                                      if isinstance(v, (int, str, bool))}})
