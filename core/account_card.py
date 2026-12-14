@@ -27,7 +27,8 @@ PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "account_card.html"
 FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 ART_SVT = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a@1.png"
-ART_CE = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a.png"
+# 礼装行用横向小图标（150×68），与 94×44 行同比；卡面竖图裁 2:1 会放大变形
+ART_CE = "https://static.atlasacademy.io/JP/EquipFaces/f_{0}0.png"
 
 CLASS_CN = {
     "saber": "剑士", "archer": "弓兵", "lancer": "枪兵", "rider": "骑兵",
@@ -60,7 +61,8 @@ def _bond_ce_ids() -> set[str]:
             _BOND_CE_IDS = set()
     return _BOND_CE_IDS
 ART_SVT = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a@1.png"
-ART_CE = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a.png"
+# 礼装行用横向小图标（150×68），与 94×44 行同比；卡面竖图裁 2:1 会放大变形
+ART_CE = "https://static.atlasacademy.io/JP/EquipFaces/f_{0}0.png"
 ITEM_ICON = "https://static.atlasacademy.io/JP/Items/{}.png"
 RES_ICON = {"圣杯": 7999, "传承结晶": 6999, "迦勒底梦火": 1000, "无记名灵基": 17}
 
@@ -1334,7 +1336,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
                     continue
                 nm = str((ce.get(cid) or {}).get("name") or ce_names.get(cid) or "")
                 ces.append({"name": nm, "face": f"ce_{cid}.png", "face_url": CE_FACE.format(cid),
-                            "art": f"ceart_{cid}.png", "art_url": ART_CE.format(cid),
+                            "art": f"ceface_{cid}.png", "art_url": ART_CE.format(cid),
                             "mb": int(e.get("limitCount") or 0) >= 4,
                             "bond": str(cid) in _bond_ce_ids(),
                             # 礼装原始字段（羁绊礼装的「通常/宝具效果」切换标记在里面）

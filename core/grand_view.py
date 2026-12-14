@@ -134,9 +134,12 @@ def art_fallback(g: dict) -> tuple[str, str]:
 
 
 def ce_art_for(c: dict) -> tuple[str, str]:
-    """礼装卡面（文件名, URL）；旧快照没有 art 字段时从 ce face 反推礼装 id。"""
-    if c.get("art") and c.get("art_url"):
-        return str(c["art"]), str(c["art_url"])
+    """礼装横向小图标（文件名, URL）。
+
+    统一走 ``EquipFaces``（150×68，与 94×44 的礼装行同比，基本完整显示）。
+    不再优先用快照里的 ``art``/``art_url``——那是卡面竖图（512×875），
+    裁成 2:1 会放大成「脸部特写」，导致新老快照显示不一致。
+    """
     m = re.match(r"ce_(\d+)\.png$", str(c.get("face") or ""))
     if m:
         cid = m.group(1)
