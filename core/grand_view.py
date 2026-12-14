@@ -85,6 +85,25 @@ FRAME_DIR = "../assets/grand"
 ART_URL = "https://static.atlasacademy.io/JP/NarrowFigure/{0}/{0}@0.png"
 ART_URL_FALLBACK = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}b@2.png"
 ART_URL_FALLBACK2 = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a@1.png"
+
+_CE_OFFSET: dict | None = None
+
+
+def ce_offset(cid: str) -> str:
+    """礼装行裁切锚点：overrides/grand_ce_offset.json 里按 ce_id 配，默认空（用模板的 22%）。"""
+    global _CE_OFFSET
+    if _CE_OFFSET is None:
+        _CE_OFFSET = {}
+        try:
+            import json
+            from pathlib import Path
+            p = Path(__file__).resolve().parent.parent / "overrides" / "grand_ce_offset.json"
+            raw = json.loads(p.read_text(encoding="utf-8"))
+            _CE_OFFSET = {str(k): v for k, v in raw.items() if not str(k).startswith("_")}
+        except Exception:
+            _CE_OFFSET = {}
+    v = _CE_OFFSET.get(str(cid))
+    return f' style="object-position:center {v}%"' if v is not None else ""
 # 礼装用「卡面」（512×724）裁成宽条，和游戏内礼装行一致
 CE_ART_URL = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a.png"
 
@@ -170,9 +189,11 @@ def _ce_rows(g: dict) -> str:
     out = []
     for c in (g.get("ces") or [])[:3]:
         art = _esc(ce_art_for(c)[0])
+        m_cid = re.match(r"ce_(\d+)\.png$", str(c.get("face") or ""))
+        pos = ce_offset(m_cid.group(1)) if m_cid else ""
         star = '<img class="gbstar" src="../assets/grand/ce_mb_star.png">' if c.get("mb") else ""
         if art:
-            out.append(f'<div class="gbce"><img src="../assets/{art}">{star}</div>')
+            out.append(f'<div class="gbce"><img src="../assets/{art}"{pos}>{star}</div>')
         else:
             out.append(f'<div class="gbce"><i class="noimg"></i>{star}</div>')
     while len(out) < 3:
