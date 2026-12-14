@@ -369,6 +369,28 @@ def is_stale_long_pool(gacha_id: int, since: int) -> bool:
         return False
 
 
+def open_gacha_ids(now: int | None = None) -> set[int]:
+    """当前仍在开放中的卡池 ID（按 gacha_names 的 started_at / ended_at）。
+
+    刷新时只补这些池：关掉的池不可能再有新抽，没必要每次扫几百个。
+    卡池表不可用时返回空集合，调用方退回按基线差分。
+    """
+    now = int(now or time.time())
+    try:
+        from .db import _conn
+
+        con = _conn()
+        try:
+            rows = con.execute(
+                "SELECT id FROM gacha_names WHERE ended_at > ? AND started_at <= ?",
+                (now, now)).fetchall()
+        finally:
+            con.close()
+        return {int(r[0]) for r in rows}
+    except Exception:
+        return set()
+
+
 def _user_times(rep: dict) -> dict[int, int]:
     out: dict[int, int] = {}
     for r in (rep or {}).get("userGacha") or []:
