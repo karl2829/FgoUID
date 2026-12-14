@@ -128,6 +128,45 @@ depends: []
 - 导入包可能是多层 base64（最多 5 层）+ gzip/zlib 混合，解码失败先看原始响应是不是登录接口。
 - `userSvt.createdAt` 是单只副本时间，不是首次获得（详见 DATA-RULES）。
 
+## 9.1 自用登录（脚本触发，无指令）
+
+**定位**：给**部署者本人**省掉反复扫码的工具，不是面向用户的功能。
+用户侧永远只有「扫码」和「导入」两条路，**没有任何地方会向用户索要账号密码**。
+
+| 层 | 文件 | 作用 |
+|---|---|---|
+| 换 token | `core/passport.py` | 账号密码 → `access_key`（RSA 加密上送，密码只在内存） |
+| 存续期 | `core/self_login.py` | 只存 `access_key` + 区服 + UID（600，仓库外）；`renew()` 免扫码换会话 |
+| 命令 | `tools/self_login.py` | `login` / `status` / `renew` / `forget` |
+| 插件接入 | `__init__.py::_renew_self_session` | `fgo刷新` 发现会话过期时先尝试续期，失败才退回「请重新登录」 |
+
+**规则（硬）**
+
+1. **不注册指令**：`self_login` / `passport` 不出现在任何 `@sv.on_command` / `on_fullmatch` 里，
+   `tests/test_self_login.py::test_no_command_registration` 守着。
+2. **密码不落盘、不进日志**：只走 `getpass`；`save()` 有字段白名单，多塞的键写不进文件。
+3. **单账号绑定**：凭据里的 `game_uid` 必须与当前绑定档案一致，否则 `renew()` 直接返回 `None`。
+4. **不绕验证**：官方返回安全验证 / 风控时抛 `VerificationRequired`，脚本失败退出，不重试。
+5. **默认关闭**：没有凭据文件、或 `FGOUID_SELF_LOGIN=off` 时，行为与改动前逐字一致。
+
+**用法**
+
+```bash
+python tools/self_login.py login --account you@example.com --qq <QQ> --region android
+python tools/self_login.py status
+python tools/self_login.py renew --qq <QQ>     # 排查用
+python tools/self_login.py forget
+```
+
+凭据默认在 `~/.config/fgouid/credentials.json`，可用 `FGOUID_SELF_LOGIN_CRED` 改路径。
+`access_key` 约 30 天过期（未实测），过期后重跑 `login`。
+
+**已知限制**
+
+- 服务端 IP 触发风控时，账号密码登录可能直接被要求人机验证 → 只能回退扫码。
+- 续期 = 重新登录 = **顶掉手机上的游戏会话**；只在不在游戏里时刷新。
+- 依赖 `cryptography`（只在跑 `login` 时需要）；缺依赖时报错提示，不影响插件运行。
+
 ## 10. 变更记录
 
 | 日期 | 变更 | 提交 |
@@ -139,3 +178,5 @@ depends: []
 | 2026-12-11 | 个人数据新增我的从者/我的百级从者，登录/快照入口未变 | 本次 |
 | 2026-12-12 | 逐抽抓取：成功/明确跳过的池才推进 `hist_seen`，失败下次重试；老池按记录窗口过滤 | 本次 |
 | 2026-12-13 | 抽卡排行读取 GsCore `coreuser` 群用户表（插件不新增群成员存储） | 本次 |
+| 2026-12-14 | 登录提示语改为白话；账号唯一键改「区服:UID」 | 562038c / ba157af |
+| 2026-12-14 | 新增自用登录（`passport` / `self_login` / CLI）：脚本触发、无指令、密码不落盘 | 本次 |

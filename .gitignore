@@ -17,3 +17,6 @@ out/
 
 # 本地商业字体（用户自备，不入库）
 assets/fonts_local/
+
+# 自用登录凭据（正常在 ~/.config/fgouid/，别放进仓库）
+credentials.json

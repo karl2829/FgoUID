@@ -76,6 +76,8 @@
 - 授权凭证一次性使用；**二维码 3 分钟有效**（实测 180 秒失效）
 - 数据只用于生成个人卡片，`fgo登出` 可随时删除
 - 客户端凭据存于 `data/FGOUID/sessions/<QQ>.json`（0600），汇总档存于 `data/FGOUID/users/<region>/`（0600）
+- **自用账号密码登录是可选的**：只有部署者在本机跑 `tools/self_login.py` 才生效；
+  不注册指令、不向用户索要密码、密码不落盘。见 `modules/login-import.md` 第 10 节
 - 这两个目录都已 gitignore，**不要提交**
 
 ---

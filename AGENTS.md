@@ -106,6 +106,14 @@ bash tools/update_ce.sh --check        # 看礼装是否有新数据
 4. **文档同步**：改模块代码/规则必须同提交更新 `docs/modules/<模块>.md`；
    新术语先加 `docs/GLOSSARY.md`，重要决策写 `docs/adr/`。
 
+## 自用账号密码登录（只能脚本跑）
+
+- 文件：`core/passport.py`（账号密码换 `access_key`）、`core/self_login.py`（存 / 续期）、`tools/self_login.py`（CLI）
+- **不得**注册指令、**不得**读聊天输入、**不得**写进 help / README 的用户功能
+- 密码只在 CLI 内存里用一次，**不得**落盘、进日志、进 `data/`；只存 `access_key`（600，仓库外）
+- 单账号绑定：凭据里的游戏 UID 必须与当前档案一致，否则不续期
+- 官方要求安全验证时直接失败，**不重试、不绕过**
+
 ## 数据来源分工
 
 | 数据 | 来源 |

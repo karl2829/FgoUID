@@ -152,10 +152,11 @@ def _ce_rows(g: dict) -> str:
     out = []
     for c in (g.get("ces") or [])[:3]:
         art = _esc(ce_art_for(c)[0])
+        star = '<img class="gbstar" src="../assets/grand/ce_mb_star.png">' if c.get("mb") else ""
         if art:
-            out.append(f'<div class="gbce"><img src="../assets/{art}"></div>')
+            out.append(f'<div class="gbce"><img src="../assets/{art}">{star}</div>')
         else:
-            out.append('<div class="gbce"><i class="noimg"></i></div>')
+            out.append(f'<div class="gbce"><i class="noimg"></i>{star}</div>')
     while len(out) < 3:
         out.append('<div class="gbce"><i class="noimg"></i></div>')
     return "".join(out)
