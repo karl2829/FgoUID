@@ -136,3 +136,34 @@ def test_window_rate_uses_window_five_and_bag_times():
     assert m["window"]["bag"] == 6
     assert m["window"]["bag_times"] == 7
     assert abs(m["window"]["rate"] - 14 / (1347 - 77) * 100) < 1e-9
+
+
+def test_pool_window_excludes_friend_point(monkeypatch):
+    """展示时重算窗口抽数：友情点池不能进时间轴分母。"""
+    from core import db
+
+    now = time.localtime()
+    ts = int(time.time())
+
+    class _Cur:
+        def fetchall(self):
+            return [(1, "stone", ts), (2, "friendPoint", ts),
+                    (3, "chargeStone", ts)]
+
+    class _Con:
+        def execute(self, _sql):
+            return _Cur()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(db, "_conn", lambda: _Con())
+    meta = {"sync": {"gacha_raw": [
+        {"gachaId": 1, "num": 100},
+        {"gachaId": 2, "num": 5000},
+        {"gachaId": 3, "num": 11},
+    ]}}
+    draws, bags = timeline._pool_window(meta)
+    mo = f"{now.tm_year}-{now.tm_mon:02d}"
+    assert draws == {mo: 111}
+    assert bags == {mo: 1}

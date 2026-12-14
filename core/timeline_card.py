@@ -61,7 +61,7 @@ def _kpi(model: dict) -> str:
         ("五 星 出 货", f'{w["five"]:,}<s>骑</s>', "含重复，只算实际抽到"),
         ("近一年图鉴", f'{w["unique"]:,}<s>位</s>', "不重复的五星从者"),
         ("总 抽 数", f'{w["draws"]:,}<s>抽</s>', "按卡池开卡时间归入近一年"),
-        ("出 货 率", f'{w["rate"]:.2f}<s>%</s>', "（五星−福袋）÷（抽数−福袋抽数）"),
+        ("近一年出货率", f'{w["rate"]:.2f}<s>%</s>', "（五星−福袋）÷（抽数−福袋抽数）"),
         ("福 袋", f'{w.get("bag_times", w["bag"])}<s>次</s>', "本期开出次数"),
     ]
     return master + "".join(f'<div class="b"><div class="k">{k}</div>'
@@ -127,7 +127,7 @@ def timeline_html(model: dict) -> str:
         "TOTAL_FIVE": f'{model["cumulative"]["five"]:,}',
         "NOTE": esc(note),
         "NOTE2": esc("分月抽数无法统计——游戏只保留约 60 天的逐抽记录，"
-                     "所以分月出货率不提供；累计出货率见上方。"),
+                     "所以分月出货率不提供；近一年出货率见上方。"),
         "KPI": _kpi(model),
         "MASTER_IMG": m_img,
         "MASTER_NAME": nickname.to_html(str(master.get("name") or "未知御主")),
