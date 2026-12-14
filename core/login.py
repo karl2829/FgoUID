@@ -141,54 +141,84 @@ def poll_ticket(ticket: str) -> dict:
     return _sdk("status", {"ticket": ticket})
 
 
-def login_game(access_key: str, uid: str, nickname: str = "", region: str = "android") -> dict:
-    """用 access_key 换游戏会话，返回 session（含区服）。"""
+MEMBER_PATH = "/rongame_beta/rgfate/60_member/logintomembercenter.php"
+LOGIN_PATH = "/rongame_beta/rgfate/60_1001/login.php"
+
+
+def _common(region: str) -> tuple[dict, dict]:
+    """member / login.php 共用的设备与版本参数。"""
     p = profile()
     conf = REGIONS.get(region) or REGIONS["android"]
-    base = conf["base"]
-    os_str, ptype, ua_game = conf["os"], conf["ptype"], conf["ua"]
-    device = uuid.uuid4().hex
-    common = {"deviceid": device, "os": os_str, "ptype": ptype, "appVer": p["version"],
-              "dateVer": "0", "lastAccessTime": str(int(time.time())), "try": "", "dataVer": "0",
+    common = {"deviceid": uuid.uuid4().hex, "os": conf["os"], "ptype": conf["ptype"],
+              "appVer": p["version"], "dateVer": "0",
+              "lastAccessTime": str(int(time.time())), "try": "", "dataVer": "0",
               "developmentAuthCode": p["development_code"]}
+    return common, conf
 
-    def game(path: str, fields: dict) -> dict:
-        url = base + path
-        req = urllib.request.Request(url, urllib.parse.urlencode(fields).encode(),
-                                     headers={"User-Agent": ua_game,
-                                              "X-Unity-Version": "2019.4.40f1",
-                                              "Content-Type": "application/x-www-form-urlencoded"})
-        with _OPENER.open(req, timeout=30) as r:
-            root = _decode(r.read())
-        rows = root.get("response") or []
-        if not rows:
-            raise ValueError(f"空响应：{str(root)[:120]}")
-        row = rows[0]
-        if str(row.get("resCode")) not in ("0", "00"):
-            raise ValueError(f"resCode={row.get('resCode')} {str(row)[:120]}")
-        return row.get("success") or {}
 
-    member = game("/rongame_beta/rgfate/60_member/logintomembercenter.php", dict(
+def _game_post(conf: dict, path: str, fields: dict) -> dict:
+    """发一次游戏接口，返回 response[0].success。"""
+    url = conf["base"] + path
+    req = urllib.request.Request(url, urllib.parse.urlencode(fields).encode(),
+                                 headers={"User-Agent": conf["ua"],
+                                          "X-Unity-Version": "2019.4.40f1",
+                                          "Content-Type": "application/x-www-form-urlencoded"})
+    with _OPENER.open(req, timeout=30) as r:
+        root = _decode(r.read())
+    rows = root.get("response") or []
+    if not rows:
+        raise ValueError(f"空响应：{str(root)[:120]}")
+    row = rows[0]
+    if str(row.get("resCode")) not in ("0", "00"):
+        raise ValueError(f"resCode={row.get('resCode')} {str(row)[:120]}")
+    return row.get("success") or {}
+
+
+def login_game(access_key: str, uid: str, nickname: str = "", region: str = "android",
+               member_only: bool = False) -> dict:
+    """用 access_key 换游戏会话，返回 session（含区服）。
+
+    ``member_only=True`` 只走 member 一步，返回它的 success 字典
+    （诊断 rguid/rgusk 用；会建 rg 账号但不建会话，不顶号）。
+    """
+    common, conf = _common(region)
+    info = _game_post(conf, MEMBER_PATH, dict(
         common, t="22360", v="1.0.1", s="1", mac="0", imei="", bundleid="com.bilibili.fatego",
         username=nickname, type="token", rkuid=str(uid), access_token=access_key,
         rksdkid="1", rkchannel="24", version="0"))
-    info = member
     if not info.get("rguid"):
-        raise ValueError(f"SDK 换游戏账号失败：{str(member)[:120]}")
+        raise ValueError(f"SDK 换游戏账号失败：{str(info)[:120]}")
+    if member_only:
+        return info
     for k in ("dateVer", "dataVer"):
         common[k] = str(info.get(k, "0"))
-    login = game("/rongame_beta/rgfate/60_1001/login.php", dict(
+    sess = _game_post(conf, LOGIN_PATH, dict(
         common, rgsid="1001", rguid=info["rguid"], rgusk=info["rgusk"], idfa="", v="1.0.1",
         mac="0", imei="", type="login", nickname=str(info["rgusk"])[:10], rkchannel="24",
         assetbundleFolder="", userAgent="1", t="20399", s="1", rksdkid="1"))
-    sess = login
     if not sess.get("sguid"):
-        raise ValueError(f"游戏登录失败：{str(login)[:120]}")
-    st = {"sguid": str(sess["sguid"]), "sgusk": str(sess["sgusk"]),
-          "sgtype": str(sess.get("sgtype", "")), "sgtag": str(sess.get("sgtag", "")),
-          "dateVer": common["dateVer"], "dataVer": common["dataVer"], "deviceid": device,
-          "region": region}
-    return st
+        raise ValueError(f"游戏登录失败：{str(sess)[:120]}")
+    return {"sguid": str(sess["sguid"]), "sgusk": str(sess["sgusk"]),
+            "sgtype": str(sess.get("sgtype", "")), "sgtag": str(sess.get("sgtag", "")),
+            "dateVer": common["dateVer"], "dataVer": common["dataVer"],
+            "deviceid": common["deviceid"], "region": region}
+
+
+def session_from_rg(rguid: str, rgusk: str, region: str = "android",
+                    date_ver: str = "0", data_ver: str = "0") -> dict:
+    """诊断用：跳过 member，直接用 rguid/rgusk 换会话（会顶掉手机上的游戏）。"""
+    common, conf = _common(region)
+    common["dateVer"], common["dataVer"] = str(date_ver), str(data_ver)
+    sess = _game_post(conf, LOGIN_PATH, dict(
+        common, rgsid="1001", rguid=str(rguid), rgusk=str(rgusk), idfa="", v="1.0.1",
+        mac="0", imei="", type="login", nickname=str(rgusk)[:10], rkchannel="24",
+        assetbundleFolder="", userAgent="1", t="20399", s="1", rksdkid="1"))
+    if not sess.get("sguid"):
+        raise ValueError(f"游戏登录失败：{str(sess)[:120]}")
+    return {"sguid": str(sess["sguid"]), "sgusk": str(sess["sgusk"]),
+            "sgtype": str(sess.get("sgtype", "")), "sgtag": str(sess.get("sgtag", "")),
+            "dateVer": common["dateVer"], "dataVer": common["dataVer"],
+            "deviceid": common["deviceid"], "region": region}
 
 
 def probe_region(access_key: str, uid: str, nickname: str = "",

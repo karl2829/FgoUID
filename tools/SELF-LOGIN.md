@@ -180,12 +180,20 @@ python3 tools/self_login.py scan --qq 123456
 - **不要把它包成指令**（`AGENTS.md` 已写死）；`fgo登录 账号 密码` 这类入口一律拒绝。
 - **不要**把真实账号、密码、`access_key`、抓包原文贴进 issue / 群 / 仓库 / 对话。
 
-## 11. 待实测：两个数据点（2026-12-14 起）
+## 11. 已知结论与待实测
 
-现在的判断都建立在「约 30 天」「rgusk 可能长期有效」这类**估计**上。等拿到实测数据再决定
-要不要改策略（尤其是「给普通用户存 rguid/rgusk」）。测试只用维护者自己的账号，不需要别人的凭据。
+### 11.1 access_key 按「账号级」处理（2026-12-14）
 
-### 11.1 access_key 真实寿命
+- **实测**（无效 key）：`api.bilibili.com/x/web-interface/nav?access_key=…` 返回 `-101`，
+  说明这类 web 接口是把 `access_key` 当**登录凭据**用的，不是游戏专用令牌；
+- **公开资料**：B站 已于 2026-01 用律师函清理系统性 API 文档仓库
+  （`SocialSisterYi/bilibili-API-collect` 已关停），拿不到权威的 scope 说明；
+- **结论**：按最大可能性当作「**B站账号级登录态**」——能读账号数据，写操作不能假设无效，
+  约 30 天，改密码才会失效。
+
+⇒ **普通用户绝不存**；管理员存可以，但要知道这是账号级凭据，不是游戏钥匙。
+
+### 11.2 access_key 真实寿命（进行中）
 
 - **记录什么**：保存日（`status` 的「保存于」）、每次续期成功的日期、第一次失败的日期；
 - **现成的历史**：续期成功会打日志，直接翻：
@@ -197,25 +205,35 @@ python3 tools/self_login.py scan --qq 123456
 - **结论口径**：第一次失败那天 − 保存日 = 寿命；
 - 预期 🟡 约 30 天，实测后把本文和 `status` 的文案改成真值。
 
-### 11.2 rguid / rgusk 能不能长期用
+### 11.3 rguid / rgusk（已可测）
 
-现在**不存**它们。要测的是两件事：
+```bash
+# 1) 记下当前这对（需要 access_key 还有效；只调 member，不顶号）
+python3 tools/self_login.py capture-rg
 
-| 问题 | 怎么测 | 说明 |
-|---|---|---|
-| `rguid` 稳不稳定 | 两次扫码登录，比对 `member` 响应里的 `rguid` | 一样 ⇒ 它是稳定账号 ID |
-| `rgusk` 能不能长期换会话 | 存一对，隔 1 / 7 天直接用 `login.php` 换会话 | 成功 ⇒ 长期有效；失败 ⇒ 会轮换 |
+# 2) 隔几天再看：access_key 还有效吗？rguid/rgusk 有没有变？（不顶号）
+python3 tools/self_login.py probe
 
-**注意**：`member` 不顶号，`login.php` 会顶号（换会话 = 重新登录）。所以这项测试别在打游戏时做。
-
-届时需要一个只做验证的小命令（现在没有，等要测了再加）：
-
-```text
-probe --member     只调 member，验证 access_key / 取 rguid+rgusk（不顶号）
-probe --login      用存下的 rguid/rgusk 调 login.php（会顶号）
+# 3) 用存下的那对直接换会话（会顶号）：成功 = 旧 rgusk 还能用
+python3 tools/self_login.py probe --rg
 ```
 
-### 11.3 什么数据会改变结论
+要回答的三个问题：
+
+| 观察 | 含义 |
+|---|---|
+| `probe` 里 `rguid` 一直没变 | 它是稳定账号 ID |
+| `probe` 里 `rgusk` 每次不同 | 它会轮换（旧的能不能用还要看 `probe --rg`） |
+| `probe --rg` 隔 N 天仍成功 | 旧 `rgusk` 长期可用 |
+| access_key 过期后 `probe` 失败、但 `probe --rg` 成功 | **rgusk 能接手长期续期**（关键结论） |
+
+注意：
+
+- `capture-rg` 会把 `rguid`/`rgusk` 存进同一个 600 凭据文件（只在本机），`forget` 会一起删；
+- `probe --rg` 会顶掉手机上的游戏，别在打游戏时跑；
+- `member` 不顶号，所以日常用 `probe` 观察就行。
+
+### 11.4 什么数据会改变结论
 
 | 实测结果 | 结论 |
 |---|---|
@@ -233,3 +251,4 @@ probe --login      用存下的 rguid/rgusk 调 login.php（会顶号）
 | 2026-12-14 | 实测服务器 `login` 必撞验证 → 新增 `scan`；缺 `qrcode` 时直接报错 |
 | 2026-12-14 | **改为主路径：管理员 `fgo登录` 扫码即记住 `access_key`**；CLI 降为备选；`fgo登出` 清理凭据 |
 | 2026-12-14 | 增加「待实测」一节：access_key 寿命 / rgusk 稳定性，以及什么结果会改变结论 |
+| 2026-12-14 | access_key 定为「账号级」；新增 `capture-rg` / `probe` 两个诊断命令 |

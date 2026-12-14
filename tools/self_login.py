@@ -15,6 +15,9 @@
     python tools/self_login.py check
     python tools/self_login.py scan --qq 123456          # 扫码换 access_key
     python tools/self_login.py login --account you@example.com --qq 123456
+    python tools/self_login.py capture-rg          # 诊断：记下 rguid/rgusk
+    python tools/self_login.py probe               # 诊断：rguid/rgusk 有没有变
+    python tools/self_login.py probe --rg          # 诊断：旧 rgusk 还能不能换会话
     python tools/self_login.py status
     python tools/self_login.py renew --qq 123456
     python tools/self_login.py forget
@@ -183,6 +186,78 @@ def cmd_login(args) -> int:
     return _adopt(qq, auth, args.region)
 
 
+def _require_cred():
+    rec = self_login.load()
+    if not rec:
+        _fail("还没配置凭据：先在机器人里 fgo登录 扫码，或跑 scan")
+        return None
+    return rec
+
+
+def cmd_capture_rg(_args) -> int:
+    """诊断：把 member 返回的 rguid/rgusk 存下来，供「rgusk 能活多久」实测。"""
+    rec = _require_cred()
+    if not rec:
+        return 2
+    try:
+        info = login.login_game(
+            str(rec["access_key"]), str(rec.get("bili_uid") or ""),
+            str(rec.get("uname") or ""), str(rec.get("region") or "android"),
+            member_only=True)
+    except Exception as err:
+        return _fail(f"member 失败：{type(err).__name__}（access_key 可能已过期）")
+    try:
+        self_login.store_rg(rec, info)
+    except ValueError as err:
+        return _fail(str(err))
+    print(f"✓ 已记录 rguid {self_login._mask(str(info['rguid']))} 与 rgusk"
+          f"（{time.strftime('%Y-%m-%d %H:%M')}）")
+    print("  之后用 probe --member 看它们有没有变，probe --rg 测旧值还能不能用")
+    return 0
+
+
+def cmd_probe(args) -> int:
+    """诊断：member 是否还能用 / rguid 有没有变 / 旧 rgusk 还能不能换会话。"""
+    rec = _require_cred()
+    if not rec:
+        return 2
+    region = str(rec.get("region") or "android")
+
+    if args.rg:
+        if not rec.get("rguid") or not rec.get("rgusk"):
+            return _fail("还没记录 rguid/rgusk，先跑 capture-rg")
+        print("⚠ 这一步会用 rguid/rgusk 建会话，会顶掉手机上的游戏", file=sys.stderr)
+        try:
+            login.session_from_rg(str(rec["rguid"]), str(rec["rgusk"]), region,
+                                  str(rec.get("dateVer") or "0"),
+                                  str(rec.get("dataVer") or "0"))
+        except Exception as err:
+            print(f"✗ 旧 rguid/rgusk 换会话失败：{type(err).__name__}"
+                  f"（已保存 {self_login.status().get('rg_days', 0)} 天）")
+            return 2
+        print(f"✓ 旧 rgusk 仍能换会话（已保存 {self_login.status().get('rg_days', 0)} 天）")
+        return 0
+
+    try:
+        info = login.login_game(
+            str(rec["access_key"]), str(rec.get("bili_uid") or ""),
+            str(rec.get("uname") or ""), region, member_only=True)
+    except Exception as err:
+        print(f"✗ access_key 已不可用：{type(err).__name__}（可能过期了）")
+        return 2
+    same_guid = info.get("rguid") == rec.get("rguid")
+    same_sk = info.get("rgusk") == rec.get("rgusk")
+    print("✓ member 正常（access_key 还有效）")
+    if not rec.get("rguid"):
+        print("  还没记录 rguid/rgusk，跑一次 capture-rg 再对比")
+        return 0
+    print(f"  rguid：{'没变' if same_guid else '变了'}")
+    print(f"  rgusk：{'没变' if same_sk else '变了'}")
+    if not same_sk:
+        print("  rgusk 每次登录都会变 → 旧的能不能用，用 probe --rg 测")
+    return 0
+
+
 def cmd_check(_args) -> int:
     """不涉及账号的连通性自检：签名、接口、加密依赖。"""
     print(f"协议配置：{login.PROTO_PATH}")
@@ -257,6 +332,14 @@ def main(argv=None) -> int:
     p_login.add_argument("--region", default="android", choices=list(REGIONS),
                          help="角色所在区服，默认 android")
     p_login.set_defaults(func=cmd_login)
+
+    p_cap = sub.add_parser("capture-rg", help="诊断：记下 rguid/rgusk（测寿命用）")
+    p_cap.set_defaults(func=cmd_capture_rg)
+
+    p_probe = sub.add_parser("probe", help="诊断：access_key 是否有效 / rguid 是否变化 / 旧 rgusk 是否可用")
+    p_probe.add_argument("--member", action="store_true", help="只调 member（默认；不顶号）")
+    p_probe.add_argument("--rg", action="store_true", help="用存下的 rguid/rgusk 换会话（会顶号）")
+    p_probe.set_defaults(func=cmd_probe)
 
     p_check = sub.add_parser("check", help="自检：签名、接口、加密依赖（不需要账号）")
     p_check.set_defaults(func=cmd_check)

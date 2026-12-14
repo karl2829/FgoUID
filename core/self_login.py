@@ -113,7 +113,8 @@ def save(rec: dict, file: Path | None = None) -> Path:
     file = file or _locate() or _data_file() or path()
     file.parent.mkdir(parents=True, exist_ok=True)
     keep = ("qq", "bili_uid", "username", "uname", "nickname", "access_key",
-            "region", "game_uid", "saved_at", "last_ok_at")
+            "region", "game_uid", "saved_at", "last_ok_at",
+            "rguid", "rgusk", "rg_saved_at")
     data = {k: rec[k] for k in keep if k in rec}
     data["saved_at"] = int(data.get("saved_at") or time.time())
     tmp = file.with_name(file.name + ".tmp")
@@ -251,6 +252,19 @@ def set_game_uid(qq: str, game_uid: int | str) -> None:
         pass
 
 
+def store_rg(rec: dict, info: dict) -> None:
+    """诊断用：把 member 返回的 rguid/rgusk 也存进凭据（供「rgusk 能活多久」实测）。"""
+    base = dict(rec)
+    base["rguid"] = str(info.get("rguid") or "")
+    base["rgusk"] = str(info.get("rgusk") or "")
+    if not base["rguid"] or not base["rgusk"]:
+        raise ValueError("member 响应里没有 rguid/rgusk")
+    base["rg_saved_at"] = int(time.time())
+    base["dateVer"] = str(info.get("dateVer") or "0")
+    base["dataVer"] = str(info.get("dataVer") or "0")
+    save(base, _locate())
+
+
 def status() -> dict:
     """给 CLI 用；不返回 access_key 本身。"""
     rec = load()
@@ -267,6 +281,9 @@ def status() -> dict:
         "game_uid": int(rec.get("game_uid") or 0),
         "saved_at": saved_at,
         "age_days": max(0, int((time.time() - saved_at) / 86400)) if saved_at else 0,
+        "has_rg": bool(rec.get("rguid") and rec.get("rgusk")),
+        "rg_days": max(0, int((time.time() - int(rec.get("rg_saved_at") or 0)) / 86400))
+        if rec.get("rg_saved_at") else 0,
         "last_ok_at": int(rec.get("last_ok_at") or 0),
         "ok_days": max(0, int((time.time() - int(rec.get("last_ok_at") or 0)) / 86400))
         if rec.get("last_ok_at") else 0,
