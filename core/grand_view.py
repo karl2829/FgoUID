@@ -87,6 +87,53 @@ ART_URL_FALLBACK = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}b@2.png"
 ART_URL_FALLBACK2 = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a@1.png"
 
 # 空席卡背用职阶纹章（assets/grand/emblems/）
+# 冠位编队固定 9 席：常规七骑 + EX1（盾/尺/仇/月癌）+ EX2（丑/伪/外/兽）
+GRAND_SLOTS = ("saber", "archer", "lancer", "rider", "caster", "assassin",
+               "berserker", "ex1", "ex2")
+EX1_CLASSES = ("shielder", "shield", "ruler", "avenger", "moonCancer")
+EX2_CLASSES = ("alterEgo", "pretender", "foreigner", "beast")
+
+
+def grand_slot_of(cls: str) -> str:
+    """职阶 → 冠位席标识（EX 职阶归并到 ex1 / ex2，两席各一个）。"""
+    c = str(cls or "")
+    if c in EX1_CLASSES:
+        return "ex1"
+    if c in EX2_CLASSES or c.lower().startswith("beast"):
+        return "ex2"
+    return c
+
+
+def normalize_slots(seats: list) -> list:
+    """补/去重槽位：老快照没 slot 时按职阶推；同槽冲突顺延到另一个 EX 席。"""
+    out = []
+    for d in seats:
+        if not isinstance(d, dict):
+            continue
+        slot = d.get("slot") or grand_slot_of(d.get("cls"))
+        d["slot"] = slot
+        out.append(d)
+    seen = set()
+    for d in out:
+        slot = d["slot"]
+        if slot in seen:
+            # EX 席冲突：先换另一个 EX 席，还不行再给个临时槽（保证不重叠）
+            for alt in ("ex2", "ex1"):
+                if alt not in seen:
+                    slot = alt
+                    break
+            else:
+                slot = f"x{len(seen)}"
+            d["slot"] = slot
+        seen.add(slot)
+    for slot in GRAND_SLOTS:                    # 空席补位（渲染期也能兜住老快照）
+        if slot not in seen:
+            out.append({"cls": "", "slot": slot, "empty": True, "np": 0, "icon": "",
+                        "icon_url": "", "name": "", "lv": 0, "face": "", "face_url": "",
+                        "art": "", "art_url": "", "skills": [], "ces": []})
+    return out
+
+
 CLASS_MOTIF = {
     "saber": "class_motif_saber_gold.png", "archer": "class_motif_archer_gold.png",
     "lancer": "class_motif_lancer_gold.png", "rider": "class_motif_rider_gold.png",
@@ -268,9 +315,12 @@ def _card_board(g: dict, idx: int, art_override: str = "") -> str:
 
 
 def cards_html_board(grand, art_override: dict | None = None) -> str:
-    items = [(g, i) for i, g in enumerate(grand or []) if isinstance(g, dict)]
-    if not items:
+    seats = [g for g in (grand or []) if isinstance(g, dict)]
+    if not seats:                                   # 完全没有冠位数据 → 空态
         return '<div class="gempty">未设置冠位编队</div>'
+    grand = normalize_slots(seats)
+    grand.sort(key=lambda d: GRAND_SLOTS.index(d["slot"]) if d.get("slot") in GRAND_SLOTS else 99)
+    items = [(g, i) for i, g in enumerate(grand)]
     ov = art_override or {}
     cards = [_card_board(g, i, ov.get(i, "")) for g, i in items]
     rows = ["".join(cards[i:i + PER_ROW_TALL]) for i in range(0, len(cards), PER_ROW_TALL)]
