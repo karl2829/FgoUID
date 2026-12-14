@@ -55,7 +55,8 @@ def _push_block(p: dict) -> str:
 
 
 def _grand_block(grand: list[dict]) -> str:
-    return grand_view.cards_html(grand)
+    # 旅程卡用竖卡版：9 席一排（7 常规 + EX1/EX2），卡框来自解包素材
+    return grand_view.cards_html_board(grand)
 def journey_html(model: dict, fallback: dict | None = None) -> str:
     model = model or {}
     j = model.get("journey") or {}
@@ -136,12 +137,17 @@ async def get_journey_png(model: dict, quality: str = "std",
     for g in (model.get("grand") or []):
         if g.get("face") and g.get("face_url"):
             mapping[g["face"]] = g["face_url"]
+        if g.get("art") and g.get("art_url"):
+            mapping[g["art"]] = g["art_url"]
         gname, gurl = grand_view.icon_for(g)
         if gname and gurl:
             mapping[gname] = gurl
         for c in (g.get("ces") or []):
-            if isinstance(c, dict) and c.get("face"):
-                mapping[c["face"]] = c.get("face_url") or ""
+            if isinstance(c, dict):
+                if c.get("face"):
+                    mapping[c["face"]] = c.get("face_url") or ""
+                if c.get("art"):
+                    mapping[c["art"]] = c.get("art_url") or ""
     from ..card import fetch
 
     images = await asyncio.to_thread(fetch.remote_images, mapping, 4) if mapping else None

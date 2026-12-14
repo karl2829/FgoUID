@@ -70,3 +70,97 @@ def cards_html(grand) -> str:
         return '<div class="gempty">未设置冠位编队</div>'
     rows = ["".join(cards[i:i + PER_ROW]) for i in range(0, len(cards), PER_ROW)]
     return "".join(f'<div class="grow">{r}</div>' for r in rows)
+
+
+# ---------------------------------------------------------------------------
+# 竖卡版（游戏内冠位编队同款卡框）：9 席一排，108×354
+# 卡框来自解包素材 assets/grand/grand_<class>_select.png；
+# 额外职阶（EX1/EX2）用 grand_extra_class_select / _b 区分。
+# ---------------------------------------------------------------------------
+PER_ROW_TALL = 9
+FRAME_DIR = "../assets/grand"
+_TALL_CLASSES = ("saber", "archer", "lancer", "rider", "caster", "assassin", "berserker")
+
+
+def frame_for(g: dict, idx: int) -> str:
+    cls = str(g.get("cls") or "").lower()
+    if cls in _TALL_CLASSES:
+        return f"grand_{cls}_select.png"
+    return "grand_extra_class_select.png" if idx % 2 == 0 else "grand_extra_class_select_b.png"
+
+
+def _card_tall(g: dict, idx: int) -> str:
+    face = _esc(g.get("face") or "")
+    icon, _ = icon_for(g)
+    icon = _esc(icon)
+    np_ = int(g.get("np") or 0)
+    lv = g.get("lv")
+    pic = (f'<img class="gf" src="../assets/{face}">' if face else '<i class="gf noimg"></i>')
+    ico = f'<img src="../assets/{icon}">' if icon else ""
+    np_html = f'<div class="gnp2">宝具{np_}</div>' if np_ else ""
+    return (
+        f'<div class="gseat"><div class="gfr">'
+        f'<img class="gfrbg" src="{FRAME_DIR}/{frame_for(g, idx)}">'
+        f'{pic}<div class="gic">{ico}</div>{np_html}'
+        f'<div class="glv2">Lv.{_esc(lv if lv is not None else "—")}</div></div>'
+        f'<div class="gnm2">{_esc(_name(g.get("name")))}</div>'
+        f'<div class="gces2">{_ce_icons(g.get("ces"))}</div>'
+        f'</div>'
+    )
+
+
+def cards_html_tall(grand) -> str:
+    """9 席一排的竖卡版；超过 9 席自动换行并居中。"""
+    items = [(g, i) for i, g in enumerate(grand or []) if isinstance(g, dict)]
+    if not items:
+        return '<div class="gempty">未设置冠位编队</div>'
+    cards = [_card_tall(g, i) for g, i in items]
+    rows = ["".join(cards[i:i + PER_ROW_TALL]) for i in range(0, len(cards), PER_ROW_TALL)]
+    return "".join(f'<div class="grow tall">{r}</div>' for r in rows)
+
+
+# ---------------------------------------------------------------------------
+# 棋盘版（1:1 复刻游戏内「冠位编队」）：职阶大徽记 + 全身立绘 + 技能 + 3 礼装 + Lv
+# ---------------------------------------------------------------------------
+def _ce_rows(g: dict) -> str:
+    out = []
+    for c in (g.get("ces") or [])[:3]:
+        art = _esc(c.get("art") or "")
+        if art:
+            out.append(f'<div class="gbce"><img src="../assets/{art}"></div>')
+        else:
+            out.append('<div class="gbce"><i class="noimg"></i></div>')
+    while len(out) < 3:
+        out.append('<div class="gbce"><i class="noimg"></i></div>')
+    return "".join(out)
+
+
+def _card_board(g: dict, idx: int) -> str:
+    cls = str(g.get("cls") or "").lower()
+    art = _esc(g.get("art") or "")
+    pic = (f'<img class="gbart" src="../assets/{art}">' if art else '<i class="gbart noimg"></i>')
+    icon, _ = icon_for(g)
+    icon = _esc(icon)
+    ico = f'<img src="../assets/{icon}">' if icon else ""
+    np_ = int(g.get("np") or 0)
+    np_html = f'<div class="gnp2">宝具{np_}</div>' if np_ else ""
+    lv = g.get("lv")
+    return (
+        f'<div class="gbs">'
+        f'<div class="gbc">'
+        f'{pic}'
+        f'<div class="gic2">{ico}</div>'
+        f'{np_html}'
+        f'<div class="gblv2">{_esc(lv if lv is not None else "—")}</div>'
+        f'<div class="gbces">{_ce_rows(g)}</div>'
+        f'</div></div>'
+    )
+
+
+def cards_html_board(grand) -> str:
+    items = [(g, i) for i, g in enumerate(grand or []) if isinstance(g, dict)]
+    if not items:
+        return '<div class="gempty">未设置冠位编队</div>'
+    cards = [_card_board(g, i) for g, i in items]
+    rows = ["".join(cards[i:i + PER_ROW_TALL]) for i in range(0, len(cards), PER_ROW_TALL)]
+    return "".join(f'<div class="grow board">{r}</div>' for r in rows)

@@ -176,13 +176,28 @@ bash tools/test.sh                 # 304 passed 起步，新增功能要加用�
 python3 tools/check_docs.py        # 模块文档日期与代码提交一致
 ```
 
-出图必须实测：
+出图必须实测。**`ws_test.sh` 在工作区根目录 `/home/user/fgo/tools/ws_test.sh`，不在 `FGOUID/tools/`**（插件仓库里只有 `render_card.py` / `render_base.py` / `test.sh` 等）。
+
+端到端（需要 `~/.ssh/id_ed25519_gscore`、服务器 `karl@YOUR_SERVER_HOST`、容器 `ng-gscore`）：
 
 ```bash
-cd /home/user/fgo
-SAVE_IMG=1 bash tools/ws_test.sh 'fgo新指令' 30
-docker cp ng-gscore:/tmp/ws_img_0.png ./preview/new.png
+# 1) 发指令，图片落在容器的 /tmp/ws_img_0.png
+SAVE_IMG=1 bash /home/user/fgo/tools/ws_test.sh 'fgo新指令' 30
+
+# 2) 从服务器容器取回本地
+ssh karl@YOUR_SERVER_HOST 'docker cp ng-gscore:/tmp/ws_img_0.png /tmp/ws_img_0.png'
+scp karl@YOUR_SERVER_HOST:/tmp/ws_img_0.png /home/user/fgo/preview/new.png
 ```
+
+如果新会话没有 `/home/user/fgo/tools/ws_test.sh` 或没有 SSH key，**不要硬用 ws_test**，改用离线渲染：
+
+```bash
+cd /home/user/fgo/FGOUID
+../.venv/bin/python tools/render_card.py 704000 -o out/card.png   # 从者卡
+../.venv/bin/python tools/render_base.py -o out/base.png          # 基础模板
+```
+
+时间轴/排行/图鉴等没有现成 CLI，可在 `.render-venv` 或 `ng-gscore` 容器里写临时脚本调用对应 card 模块的 `get_png`（如 `timeline_card.get_timeline_png(model, meta)`），用合成 model 或已保存的 `users/<region>/<uid>.json.gz`，不需要 QQ/机器人。
 
 注意：图鉴 / 羁绊大图输出常是 **WebP** 存成 `.jpg`，`read_image` 前先用 PIL 转 PNG。
 

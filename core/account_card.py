@@ -26,6 +26,8 @@ from .nickname import plain as _nick_plain, to_html as _nick_html
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "account_card.html"
 FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
+ART_SVT = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a@1.png"
+ART_CE = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a.png"
 
 CLASS_CN = {
     "saber": "剑士", "archer": "弓兵", "lancer": "枪兵", "rider": "骑兵",
@@ -43,6 +45,8 @@ CLASS_ICON_KEY = {
     "beast": "beast",
 }
 CE_FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
+ART_SVT = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a@1.png"
+ART_CE = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a.png"
 ITEM_ICON = "https://static.atlasacademy.io/JP/Items/{}.png"
 RES_ICON = {"圣杯": 7999, "传承结晶": 6999, "迦勒底梦火": 1000, "无记名灵基": 17}
 
@@ -1290,7 +1294,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
                 if not cid:
                     continue
                 nm = str((ce.get(cid) or {}).get("name") or ce_names.get(cid) or "")
-                ces.append({"name": nm, "face": f"ce_{cid}.png", "face_url": CE_FACE.format(cid)})
+                ces.append({"name": nm, "face": f"ce_{cid}.png", "face_url": CE_FACE.format(cid),
+                            "art": f"ceart_{cid}.png", "art_url": ART_CE.format(cid)})
         gcls = str(meta.get("servant_class") or "")
         if gcls.lower().startswith("beast") or gcls.startswith("Beast"):
             gcls = "beast"
@@ -1302,6 +1307,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             "name": meta.get("name", ""),
             "lv": int(r.get("lv") or 0),
             "face": f"face_{sid}.png", "face_url": FACE.format(sid),
+            "art": f"art_{sid}.png", "art_url": ART_SVT.format(sid),
+            "skills": [int(x) for x in (r.get("skillLvs") or []) if x],
             "ces": ces,
         })
     grand.sort(key=lambda d: CLASS_ORDER.get(d["cls"], 99))
