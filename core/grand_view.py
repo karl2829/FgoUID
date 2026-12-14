@@ -80,19 +80,34 @@ def cards_html(grand) -> str:
 # ---------------------------------------------------------------------------
 PER_ROW_TALL = 9
 FRAME_DIR = "../assets/grand"
-ART_URL = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a@1.png"
+# 最终再临（第 4 阶段）优先；素材不存在时回退一破
+ART_URL = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}b@2.png"
+ART_URL_FALLBACK = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a@1.png"
 CE_ART_URL = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a.png"
 
 
-def art_for(g: dict) -> tuple[str, str]:
-    """全身立绘（文件名, URL）；旧快照没有 art 字段时从 face 反推 svtId。"""
-    if g.get("art") and g.get("art_url"):
-        return str(g["art"]), str(g["art_url"])
+def _sid_of(g: dict) -> str:
     m = re.match(r"face_(\d+)\.png$", str(g.get("face") or ""))
     if m:
-        sid = m.group(1)
-        return f"art_{sid}.png", ART_URL.format(sid)
-    return "", ""
+        return m.group(1)
+    m = re.match(r"art_(\d+)\.png$", str(g.get("art") or ""))
+    return m.group(1) if m else ""
+
+
+def art_for(g: dict) -> tuple[str, str]:
+    """全身立绘（文件名, URL）：优先最终再临（b@2），旧快照没有 art 字段时从 face 反推 svtId。"""
+    sid = _sid_of(g)
+    if not sid:
+        return str(g.get("art") or ""), str(g.get("art_url") or "")
+    return f"art_{sid}_f.png", ART_URL.format(sid)
+
+
+def art_fallback(g: dict) -> tuple[str, str]:
+    """最终再临素材不存在时的兜底：一破（a@1）。"""
+    sid = _sid_of(g)
+    if not sid:
+        return "", ""
+    return f"art_{sid}_1.png", ART_URL_FALLBACK.format(sid)
 
 
 def ce_art_for(c: dict) -> tuple[str, str]:
@@ -162,9 +177,9 @@ def _ce_rows(g: dict) -> str:
     return "".join(out)
 
 
-def _card_board(g: dict, idx: int) -> str:
+def _card_board(g: dict, idx: int, art_override: str = "") -> str:
     cls = str(g.get("cls") or "").lower()
-    art = _esc(art_for(g)[0])
+    art = _esc(art_override or art_for(g)[0])
     pic = (f'<img class="gbart" src="../assets/{art}">' if art else '<i class="gbart noimg"></i>')
     icon, _ = icon_for(g)
     icon = _esc(icon)
@@ -184,10 +199,11 @@ def _card_board(g: dict, idx: int) -> str:
     )
 
 
-def cards_html_board(grand) -> str:
+def cards_html_board(grand, art_override: dict | None = None) -> str:
     items = [(g, i) for i, g in enumerate(grand or []) if isinstance(g, dict)]
     if not items:
         return '<div class="gempty">未设置冠位编队</div>'
-    cards = [_card_board(g, i) for g, i in items]
+    ov = art_override or {}
+    cards = [_card_board(g, i, ov.get(i, "")) for g, i in items]
     rows = ["".join(cards[i:i + PER_ROW_TALL]) for i in range(0, len(cards), PER_ROW_TALL)]
     return "".join(f'<div class="grow board">{r}</div>' for r in rows)
