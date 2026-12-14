@@ -1279,6 +1279,10 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             class_total[cls] += 1
 
     # ===== 冠位助战 =====
+    try:
+        rep_keys = sorted(str(k) for k in (rep or {}).keys())
+    except Exception:
+        rep_keys = []
     grand = []
     for r in (rep.get("userSvtGrand") or []):
         try:
@@ -1524,6 +1528,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         "us_servants": us_servants,
         "class_total": dict(class_total),
         "grand": grand,
+        "rep_keys": rep_keys,
         "quest_top": quest_top,
         "base": base,
         "class_cnt": _class_rows(class_cnt, class_total),
