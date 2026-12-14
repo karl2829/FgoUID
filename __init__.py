@@ -2639,6 +2639,12 @@ async def fgo_login_confirm(bot: Bot, ev: Event):
             fgo_login_core.probe_region, access_key, uid, nickname, order)
         region_cn = {"android": "安卓", "ios": "苹果", "uo": "渠道"}.get(region, region)
         logger.info(f"[FGOUID] 登录区服：{region}（userGacha {pools} 个池，指定={want or '自动'}）")
+        if is_admin(ev):
+            # 只对管理员：把这次扫码拿到的 access_key 留下来，之后 fgo刷新 免扫码
+            from .core import self_login
+
+            self_login.remember(qq, uid, access_key, nickname, region)
+            await bot.send("已记住这次授权（仅管理员）：之后直接发 fgo刷新 即可，不用再扫码。")
         if pools == 0:
             await bot.send(
                 "⚠ 这个账号在这几个入口都没拿到抽卡记录。\n"
@@ -2697,6 +2703,10 @@ async def _login_sync_job(bot: Bot, ev: Event, qq: str, sess: dict,
 
         rep, model, meta, latest_usk = await _sync_account(sess, _prog)
         fgo_uid = int((rep.get("userGame") or [{}])[0].get("userId") or sess["sguid"])
+        if is_admin(ev):
+            from .core import self_login
+
+            self_login.set_game_uid(qq, fgo_uid)
         region = str(sess.get("region") or "")
         account = userprofile.account_key(region, fgo_uid)
         userprofile.save(account, model, meta)
@@ -2784,6 +2794,12 @@ async def fgo_logout(bot: Bot, ev: Event):
         pass
     # 会话、待确认、登录锁一并清掉，否则再 fgo登录 会被「当前登录状态仍然有效」挡住
     _drop_session(qq)
+    try:
+        from .core import self_login
+
+        self_login.clear()
+    except Exception:
+        pass
     _PENDING_CONFIRM.pop(qq, None)
     _LOGIN_TASKS.discard(qq)
     _LOGIN_LOCK.pop(qq, None)

@@ -128,6 +128,22 @@ def test_renew_swallows_login_errors(monkeypatch):
     assert self_login.renew("12345") is None
 
 
+def test_remember_and_set_game_uid():
+    """管理员扫码：先存 access_key（UID 未知），首次同步后补 UID。"""
+    file = self_login.remember("12345", "999", "AK-1", "御主", "android")
+    rec = self_login.load()
+    assert rec["access_key"] == "AK-1" and rec["game_uid"] == 0
+    self_login.set_game_uid("12345", 100100)
+    assert self_login.load()["game_uid"] == 100100
+    assert file == self_login.current_file()
+
+
+def test_set_game_uid_ignores_other_qq():
+    self_login.remember("12345", "999", "AK-1")
+    self_login.set_game_uid("54321", 100100)
+    assert self_login.load()["game_uid"] == 0
+
+
 def test_adopt_saves_and_resolves_game_uid(monkeypatch):
     monkeypatch.setattr(self_login.login, "login_game", lambda *a, **k: {"sguid": "sg"})
 
