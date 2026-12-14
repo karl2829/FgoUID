@@ -54,10 +54,10 @@ def _push_block(p: dict) -> str:
             f'<div class="fav-meta">{meta}</div></div>')
 
 
-def _grand_block(grand: list[dict]) -> str:
+def _grand_block(grand: list[dict], art_override: dict | None = None) -> str:
     # 旅程卡用竖卡版：9 席一排（7 常规 + EX1/EX2），卡框来自解包素材
-    return grand_view.cards_html_board(grand)
-def journey_html(model: dict, fallback: dict | None = None) -> str:
+    return grand_view.cards_html_board(grand, art_override)
+def journey_html(model: dict, fallback: dict | None = None, art_override: dict | None = None) -> str:
     model = model or {}
     j = model.get("journey") or {}
     fallback = fallback or {}
@@ -101,7 +101,7 @@ def journey_html(model: dict, fallback: dict | None = None) -> str:
         "BOND10": _num(j.get("bond10", fallback.get("bond10"))),
         "PUSH": _push_block(j.get("push") or model.get("push") or {}),
         "MAIN_TITLE": _esc(main_title),
-        "GRAND": _grand_block(grand),
+        "GRAND": _grand_block(grand, art_override),
         "SOURCES": _esc(" · ".join(sources)),
         "STALE": stale,
         "TODAY": _esc(today),
@@ -152,7 +152,24 @@ async def get_journey_png(model: dict, quality: str = "std",
                     mapping[cname] = curl
     from ..card import fetch
 
-    images = await asyncio.to_thread(fetch.remote_images, mapping, 4) if mapping else None
+    images = await asyncio.to_thread(fetch.remote_images, mapping, 4) if mapping else {}
+    # 最终再临（b@2）素材缺失 → 该席回退一破（a@1）后重渲染
+    grand_list = [g for g in (model.get("grand") or []) if isinstance(g, dict)]
+    missing = {}
+    for i, g in enumerate(grand_list):
+        name = grand_view.art_for(g)[0]
+        if name and f"../assets/{name}" not in (images or {}):
+            fname, furl = grand_view.art_fallback(g)
+            if fname and furl:
+                missing[i] = fname
+                mapping[fname] = furl
+    if missing:
+        images = await asyncio.to_thread(fetch.remote_images, mapping, 4)
+        html = journey_html(model, fallback, art_override=missing)
+        key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]
+        path = folder / f"journey_{key}.img"
+        if path.is_file():
+            return path.read_bytes()
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
                                   extra_images=images, width=WIDTH,
                                   bleed=BLEED, margin=MARGIN)
