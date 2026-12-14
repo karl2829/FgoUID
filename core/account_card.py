@@ -66,6 +66,8 @@ ART_CE = "https://static.atlasacademy.io/JP/EquipFaces/f_{0}0.png"
 ITEM_ICON = "https://static.atlasacademy.io/JP/Items/{}.png"
 RES_ICON = {"圣杯": 7999, "传承结晶": 6999, "迦勒底梦火": 1000, "无记名灵基": 17}
 
+GRAND_SLOTS = ("saber", "archer", "lancer", "rider", "caster", "assassin",
+               "berserker", "moonCancer", "pretender")
 CLASS_ORDER = {"saber": 1, "archer": 2, "lancer": 3, "rider": 4, "caster": 5,
                "assassin": 6, "berserker": 7, "ruler": 8, "avenger": 9,
                "alterEgo": 10, "moonCancer": 11, "foreigner": 12, "pretender": 13}
@@ -1328,7 +1330,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             continue
         meta = svt.get(sid) or {}
         ces = []
-        for k in ("equipTarget1", "equipTarget2", "equipTarget3"):
+        for slot_no, k in enumerate(("equipTarget1", "equipTarget2", "equipTarget3"), start=1):
             e = r.get(k)
             if isinstance(e, dict):
                 cid = int(e.get("svtId") or 0)
@@ -1337,6 +1339,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
                 nm = str((ce.get(cid) or {}).get("name") or ce_names.get(cid) or "")
                 ces.append({"name": nm, "face": f"ce_{cid}.png", "face_url": CE_FACE.format(cid),
                             "art": f"ceface_{cid}.png", "art_url": ART_CE.format(cid),
+                            "slot": slot_no,
                             "mb": int(e.get("limitCount") or 0) >= 4,
                             "bond": str(cid) in _bond_ce_ids(),
                             # 礼装原始字段（羁绊礼装的「通常/宝具效果」切换标记在里面）
@@ -1357,6 +1360,17 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             "skills": [int(x) for x in (r.get("skillLvs") or []) if x],
             "ces": ces,
         })
+    # 空席补位：冠位编队固定 9 席，没放从者的席给「卡背」
+    have = {d["cls"] for d in grand}
+    for cls in GRAND_SLOTS:
+        if cls not in have:
+            grand.append({
+                "cls": cls, "empty": True, "np": 0,
+                "icon": f"cls_{CLASS_ICON_KEY.get(cls, 'saber')}.png",
+                "icon_url": CLASS_ICON.format(CLASS_ICON_KEY.get(cls, "saber")),
+                "name": "", "lv": 0, "face": "", "face_url": "",
+                "art": "", "art_url": "", "skills": [], "ces": [],
+            })
     grand.sort(key=lambda d: CLASS_ORDER.get(d["cls"], 99))
 
     # ===== 通关一览：刷取次数 TOP5 =====

@@ -154,8 +154,9 @@ depends: [login-import, gacha-history, profile, wiki-data]
       导致新老快照显示不一致——曾经的 bug）；最多 3 张，三行紧贴无间隙；
     - **羁绊礼装标记**：礼装 id 命中 `data/fgo.db` 的 `bond_ce` 表（448 条）时，左上角叠羁绊礼装图标
       （`assets/grand/bond_ce.png`，14px 圆形）；
-    - **满破星标**：礼装满破（`limitCount >= 4`）时在卡面右下角叠一枚星标
-      （`assets/grand/ce_mb_star.png` = `icon_star_small_gold`，14px，带阴影）；旧快照无 `mb` 字段 → 需 `fgo刷新` 后显示；
+    - **满破星标**：`ce_is_mb()` 渲染期统一判定——优先 `meta.limitCount >= 4`，
+      旧快照回退 `mb` 字段，羁绊礼装（`bond`）按游戏规则直接算满破；命中时右下角叠星标
+      （`assets/grand/ce_mb_star.png` = `icon_star_small_gold`，14px，带阴影）；
     - 昵称单行超出省略（8 字）；
     - 与 `fgo档案` 共用 `core/grand_view.py`：**档案仍用紧凑版** `cards_html()`（116px 头像、7 席一行），
       旅程用竖卡版 `cards_html_board()`——两处数据同源、版式按各自卡片空间取用；
