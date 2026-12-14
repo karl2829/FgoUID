@@ -192,10 +192,11 @@ def _ce_rows(g: dict) -> str:
         m_cid = re.match(r"ce_(\d+)\.png$", str(c.get("face") or ""))
         pos = ce_offset(m_cid.group(1)) if m_cid else ""
         star = '<img class="gbstar" src="../assets/grand/ce_mb_star.png">' if c.get("mb") else ""
+        bond = '<img class="gbond" src="../assets/grand/bond_ce.png">' if c.get("bond") else ""
         if art:
-            out.append(f'<div class="gbce"><img src="../assets/{art}"{pos}>{star}</div>')
+            out.append(f'<div class="gbce"><img src="../assets/{art}"{pos}>{bond}{star}</div>')
         else:
-            out.append(f'<div class="gbce"><i class="noimg"></i>{star}</div>')
+            out.append(f'<div class="gbce"><i class="noimg"></i>{bond}{star}</div>')
     while len(out) < 3:
         out.append('<div class="gbce"><i class="noimg"></i></div>')
     return "".join(out)

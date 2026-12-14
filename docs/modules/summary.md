@@ -151,6 +151,8 @@ depends: [login-import, gacha-history, profile, wiki-data]
       卡片按 cover 居中裁切两侧；没有窄立绘的从者拉取失败时**回退全身立绘最终再临**（`CharaGraph b@2`）并重渲染一次；
     - 礼装用**卡面裁宽条**（与游戏一致），锚点默认 `center 22%`；羁绊加成礼装按 `overrides/grand_ce_offset.json`
       逐张指定 `ce_id → 纵向百分比`（已按效果文本全库搜出 **65 张**羁绊加成礼装并适配）；最多 3 张，三行紧贴无间隙；
+    - **羁绊礼装标记**：礼装 id 命中 `data/fgo.db` 的 `bond_ce` 表（448 条）时，左上角叠羁绊礼装图标
+      （`assets/grand/bond_ce.png`，14px 圆形）；
     - **满破星标**：礼装满破（`limitCount >= 4`）时在卡面右下角叠一枚星标
       （`assets/grand/ce_mb_star.png` = `icon_star_small_gold`，14px，带阴影）；旧快照无 `mb` 字段 → 需 `fgo刷新` 后显示；
     - 昵称单行超出省略（8 字）；
@@ -301,4 +303,5 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
 | 2026-12-14 | 立绘改**窄立绘 `NarrowFigure@0`**（与游戏卡片同款），失败回退全身立绘最终再临 | 本次 |
 | 2026-12-14 | 礼装改小图标 `EquipFaces` 后又改回**卡面裁宽条**（对照游戏截图，游戏用的是卡面）；行高 44px、铺满卡片 | 本次 |
 | 2026-12-14 | 礼装锚点默认 22%、三行无间隙；新增 `overrides/grand_ce_offset.json` 按 ce_id 逐张调，首批适配 11 张羁绊加成礼装 | 本次 |
+| 2026-12-14 | 礼装行左上角叠羁绊礼装图标（`bond_ce` 表判定）；已知限制：报文无「通常/NP效果」字段，故不区分效果类型 | 本次 |
 | 2026-12-14 | 冠位编队改 **9 席一排竖卡版式**（1:1 复刻游戏内）：全身立绘 + 3 行礼装卡面遮挡下半身、职阶图标左上、宝具右上、等级金色居中在礼装上方；去掉职阶大徽记/技能行/生命攻击；`core/grand_view.py` 新增 `cards_html_board()`，档案仍用紧凑版 | 本次 |
