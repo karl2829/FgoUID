@@ -41,3 +41,9 @@ def test_parse_quest_spec_url():
 
 def test_parse_quest_spec_invalid():
     assert chaldea.parse_quest_spec("弓冠") is None
+
+
+def test_grand_words_extra_1_2():
+    assert chaldea.GRAND_WORDS["ex1"] == ("额外职阶Ⅰ",)
+    assert chaldea.GRAND_WORDS["ex2"] == ("额外职阶Ⅱ",)
+    assert chaldea.GRAND_WORDS["额外Ⅰ"] == ("额外职阶Ⅰ",)

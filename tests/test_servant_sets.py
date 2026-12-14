@@ -21,7 +21,7 @@ def _model(sid: str) -> dict:
     con = sqlite3.connect(DB)
     try:
         row = con.execute(
-            "SELECT data FROM servant_cards WHERE id = ? AND region = 'CN'", (sid,)).fetchone()
+            "SELECT current_data AS data FROM servant_card_entities WHERE id = ?", (sid,)).fetchone()
     finally:
         con.close()
     if not row:

@@ -24,8 +24,8 @@ TEMPLATE = PKG / "templates" / "teams_card2.html"
 CARD_ASSETS = PKG / "card" / "assets"
 TEAM_ASSETS = CARD_ASSETS / "teams"
 
-FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
-CE_ART = "https://static.atlasacademy.io/CN/CharaGraph/{0}/{0}a.png"
+FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
+CE_ART = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a.png"
 _bond_ids: set[int] | None = None
 
 
@@ -44,8 +44,8 @@ def _is_bond_ce(ce_id: int, svt_id: int = 0) -> bool:
         except Exception:
             _bond_ids = set()
     return int(ce_id) in _bond_ids
-CE_FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
-CE_ART = "https://static.atlasacademy.io/CN/CharaGraph/{0}/{0}a.png"
+CE_FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
+CE_ART = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a.png"
 _bond_ids: set[int] | None = None
 
 
@@ -64,8 +64,8 @@ def _is_bond_ce(ce_id: int, svt_id: int = 0) -> bool:
         except Exception:
             _bond_ids = set()
     return int(ce_id) in _bond_ids
-GRAND_ICON = "https://static.atlasacademy.io/CN/ClassIcons/class1_{}.png"
-MC_ICON = "https://static.atlasacademy.io/CN/MysticCode/{}.png"
+GRAND_ICON = "https://static.atlasacademy.io/JP/ClassIcons/class1_{}.png"
+MC_ICON = "https://static.atlasacademy.io/JP/MysticCode/{}.png"
 
 SEAT_W = 126
 AVATAR = 112
@@ -125,7 +125,7 @@ def _seat_html(seat: dict, x: int, y: int, ce_top: int, w: int,
         else:
             badge = f'Lv{int(ce.get("lv") or 0)}' + ("·满" if ce.get("mb") else "")
         cy = ce_top + i * (ce_h + 8)
-        src_name = (ce_src or {}).get(cid) or f"ceface_{cid}.png"
+        src_name = (ce_src or {}).get(cid) or f"ce_{cid}.png"
         out += (f'<div class="ce" style="left:0;top:{cy}px;width:{ce_w}px;height:{ce_h}px">'
                 f'<img src="../assets/{src_name}" style="width:{ce_w}px;height:{ce_h}px">'
                 f'<span>{badge}</span></div>')
@@ -278,7 +278,7 @@ def face_map(model: dict) -> dict[str, str]:
             for c in s.get("ces") or []:
                 cid = int((c or {}).get("id") or 0)
                 if cid:
-                    out[f"ceface_{cid}.png"] = CE_FACE.format(cid)
+                    out[f"ce_{cid}.png"] = CE_FACE.format(cid)
         mc = t.get("mc") or {}
         mid = int(mc.get("id") or 0)
         if mid:
@@ -301,7 +301,7 @@ async def get_png(model: dict, quality: str = "std") -> bytes | None:
             for c0 in s0.get("ces") or []:
                 cid0 = int((c0 or {}).get("id") or 0)
                 if cid0:
-                    ce_src[cid0] = f"ceface_{cid0}.png"
+                    ce_src[cid0] = f"ce_{cid0}.png"
     html = build_html(model, ce_src)
     key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]
     d = store.file("cards")
@@ -310,7 +310,7 @@ async def get_png(model: dict, quality: str = "std") -> bytes | None:
     if path.is_file():
         return path.read_bytes()
     # 职阶图标是随包本地素材，要显式喂给渲染器（否则画成空圆）
-    cls_names = {"thumb_up.png", "star_single.png"}
+    cls_names = {"thumb_up.png"}
     for t in model.get("teams") or []:
         for s0 in t.get("seats") or []:
             if s0.get("grand") and s0.get("grand_cls"):

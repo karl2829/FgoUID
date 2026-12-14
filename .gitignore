@@ -14,3 +14,6 @@ data/FGOUID/sessions/
 *.img
 out/
 .render-venv/
+
+# 本地商业字体（用户自备，不入库）
+assets/fonts_local/

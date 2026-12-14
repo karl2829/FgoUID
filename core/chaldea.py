@@ -138,7 +138,7 @@ def svt_info(svt_id: int | str) -> dict:
     try:
         with _db() as con:
             rows = con.execute(
-                "SELECT name, servant_class, rarity FROM servants WHERE id=?", (sid,)
+                "SELECT COALESCE(name_cn, name_jp) AS name, servant_class, rarity FROM servant_entities WHERE id=?", (sid,)
             ).fetchall()
         if rows:
             cn = next((r for r in rows if (r["name"] or "").strip()), rows[0])
@@ -504,6 +504,11 @@ GRAND_WORDS = {
     "狂": ("狂战士", "バーサーカー", "berserker"),
     "额外": ("额外职阶", "エクストラ", "extra"), "丑": ("额外职阶", "エクストラ", "extra"),
     "ex": ("额外职阶", "エクストラ", "extra"),
+    # EX1/EX2 要精确到「额外职阶Ⅰ/Ⅱ」，不能再落到「最新额外」
+    "ex1": ("额外职阶Ⅰ",), "exi": ("额外职阶Ⅰ",), "extra1": ("额外职阶Ⅰ",),
+    "额外1": ("额外职阶Ⅰ",), "额外i": ("额外职阶Ⅰ",), "额外Ⅰ": ("额外职阶Ⅰ",),
+    "ex2": ("额外职阶Ⅱ",), "exii": ("额外职阶Ⅱ",), "extra2": ("额外职阶Ⅱ",),
+    "额外2": ("额外职阶Ⅱ",), "额外ii": ("额外职阶Ⅱ",), "额外Ⅱ": ("额外职阶Ⅱ",),
 }
 
 
@@ -513,7 +518,8 @@ def grand_quest(query: str, region: str = "CN") -> Optional[dict]:
     冠位副本一直开放，所以不看活动时间；国服有就用国服，没有就日服（preview）。
     """
     q = (query or "").strip().lower()
-    for suffix in ("冠位副本", "冠位本", "副本", "冠", "战", "戦"):
+    for suffix in ("冠位戴冠战", "冠位戴冠戦", "戴冠战", "戴冠戦", "戴冠",
+                   "冠位副本", "冠位本", "副本", "冠", "战", "戦"):
         if q.endswith(suffix):
             q = q[: -len(suffix)]
     q = q.strip()

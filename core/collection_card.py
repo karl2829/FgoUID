@@ -13,12 +13,12 @@ import hashlib
 import html as _html
 from pathlib import Path
 
-from . import render, store
-from .account_card import _nick_html
+from . import card_time, player_identity, render, store
+from .userprofile import split_account
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "collection_card.html"
-FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 WIDTH, BLEED, MARGIN = 1080, 28, 8
 PER_ROW = 10
 
@@ -56,8 +56,8 @@ def collect(user_id: str | None, mode: str = "5", cls: str = "") -> dict:
     rarities = {"5": [5], "4": [4]}.get(mode) or [5]
     con = _db._conn()
     try:
-        sql = ("SELECT id, name, name_jp, rarity, servant_class, gacha FROM servants"
-               f" WHERE region='CN' AND rarity IN ({','.join('?' * len(rarities))})"
+        sql = ("SELECT id, name_cn AS name, name_jp, rarity, servant_class, gacha FROM servant_entities"
+               f" WHERE cn_released=1 AND rarity IN ({','.join('?' * len(rarities))})"
                "   AND gacha != 'enemyCollectionDetail'")
         args: list = list(rarities)
         if cls:
@@ -71,12 +71,14 @@ def collect(user_id: str | None, mode: str = "5", cls: str = "") -> dict:
 
     owned: dict[int, int] = {}
     uid = None
+    saved_at = 0
     try:
         from . import profile_store
 
         uid = profile_store.uid_of(user_id) if user_id else None
         if uid:
             meta = userprofile.load_meta(uid) or {}
+            saved_at = int((userprofile.info(uid) or {}).get("saved_at") or 0)
             # 玛修这类「主线赠送」不进 userSvtCollection，要从 userSvt 补进来
             for k, v in (meta.get("usv_raw") or {}).items():
                 try:
@@ -110,23 +112,24 @@ def collect(user_id: str | None, mode: str = "5", cls: str = "") -> dict:
             "face": f"fig_{sid}.png", "face_url": FACE.format(sid),
         })
     items.sort(key=lambda x: -x["cno"])
-    # 图鉴只有一张图，必须标清是谁的：带御主名 + UID
-    master = ""
+    # 图鉴只有一张图，必须标清是谁的：身份条（御主名/游戏 UID/中意从者头像）
+    owner = {}
     try:
         if uid:
             prof = userprofile.load(uid) or {}
-            nm = str(prof.get("name") or "").strip()
-            code = str(prof.get("friend_code") or uid)
-            master = f"{nm}　UID {code}" if nm else f"UID {code}"
+            owner = player_identity.build(prof, uid)
     except Exception:
-        master = ""
+        owner = {}
+    display_uid = split_account(uid)[1] if uid else ""
     return {
-        "mode": mode, "items": items, "master": master,
+        "mode": mode, "items": items, "owner": owner,
         "rarities": rarities,
         "total": len(items),
         "got": sum(1 for x in items if x["owned"]),
         "got_all": sum(1 for x in items if x["owned"]),  # 兼容
-        "uid": uid,
+        "uid": display_uid,
+        "account": uid,
+        "saved_at": saved_at,
         "title": ("五星" if rarities == [5] else "四星")
                  + (f" · {CLS_CN.get(cls, cls)}" if cls else ""),
         "cls": cls,
@@ -165,9 +168,13 @@ def html(model: dict) -> str:
     esc = _html.escape
     tpl = TEMPLATE.read_text(encoding="utf-8")
     pct = (model["got"] / model["total"] * 100) if model["total"] else 0
+    today, data_at, stale = card_time.labels(model.get("saved_at"))
     for key, val in {
         "TITLE": esc(model["title"]),
-        "MASTER": _nick_html(model.get("master") or ""),
+        "TODAY": today,
+        "DATA_AT": data_at,
+        "DATA_CLS": "warn" if stale else "",
+        "OWNER": player_identity.block(model.get("owner"), show_push=False),
         "COUNT": f'{model["got"]} / {model["total"]}',
         "PCT": f"{pct:.1f}%",
         "GRID": _grid(model["items"]),
@@ -195,6 +202,9 @@ async def get_png(model: dict, quality: str = "hd") -> bytes | None:
     from ..card import fetch as card_fetch
 
     mapping = {it["face"]: it["face_url"] for it in model["items"]}
+    owner = model.get("owner") or {}
+    if owner.get("face") and owner.get("face_url"):
+        mapping[owner["face"]] = owner["face_url"]
     images = await asyncio.to_thread(card_fetch.remote_images, mapping, 8)
     png = await render.render_png(h, TEMPLATE.parent, quality=quality,
                                   extra_images=images, width=WIDTH,

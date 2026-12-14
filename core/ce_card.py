@@ -22,7 +22,7 @@ TEMPLATE = PKG / "templates" / "ce_card.html"
 
 TITLE = "概念礼装"
 EYEBROW_LEFT = "F G O U I D"
-CE_FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"   # 礼装方脸小图（头像）
+CE_FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"   # 礼装方脸小图（头像）
 EYEBROW_RIGHT = "C R A F T　E S S E N C E"
 FOOTER = {
     "l1": "数据来源　fgo-wiki · Atlas Academy API",
@@ -42,15 +42,8 @@ CE_TYPE_LABEL = {
 }
 
 
-def load_details(con, ce_id: str, region: str) -> dict | None:
-    row = con.execute(
-        "SELECT * FROM ce_details WHERE id = ? ORDER BY CASE region WHEN ? THEN 0 ELSE 1 END LIMIT 1",
-        (str(ce_id), region),
-    ).fetchone()
-    if row is None:
-        row = con.execute(
-            "SELECT * FROM ce_details WHERE id = ? LIMIT 1", (str(ce_id),)
-        ).fetchone()
+def load_details(con, ce_id: str) -> dict | None:
+    row = con.execute("SELECT * FROM ce_details WHERE id = ?", (str(ce_id),)).fetchone()
     if row is None:
         return None
     d = dict(row)
@@ -68,7 +61,7 @@ def load_details_for(ce) -> dict | None:
     con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     try:
-        return load_details(con, str(ce["id"]), ce["region"] or "CN")
+        return load_details(con, str(ce["id"]))
     finally:
         con.close()
 
@@ -78,11 +71,14 @@ def art_name(ce_id: str) -> str:
 
 
 def ce_model(ce: dict, detail: dict | None, lang: str = "zh") -> dict:
+    from .db import clean_ce_effect
+
     detail = detail or {}
     rarity = int(ce.get("rarity") or 0)
-    effects = detail.get("effects") or []
+    effects = [dict(e, detail=clean_ce_effect(str(e.get("detail") or "")))
+               for e in (detail.get("effects") or [])]
     name = (ce.get("name") or "").strip()
-    name_jp = (detail.get("name_jp") or "").strip()
+    name_jp = (ce.get("name_jp") or detail.get("name_jp") or "").strip()
     if lang == "jp" and name_jp:
         name, name_jp = name_jp, name
     return {
@@ -99,10 +95,15 @@ def ce_model(ce: dict, detail: dict | None, lang: str = "zh") -> dict:
         "atk": [detail.get("atk_base") or 0, detail.get("atk_max") or 0],
         "hp": [detail.get("hp_base") or 0, detail.get("hp_max") or 0],
         "effects": effects,
-        "fallback_effect": (ce.get("effect") or "").strip(),
+        "fallback_effect": clean_ce_effect(str(ce.get("effect") or "")),
         "art": art_name(ce.get("id")) if detail.get("art_url") else "",
         "art_url": detail.get("art_url") or "",
-        "region": ce.get("region") or "CN",
+        "released": bool(ce.get("cn_released")),
+        # 固定等级礼装（纪念/羁绊）：ATK/HP 不成长，到手即满破
+        "fixed_level": bool(detail.get("lv_max")) and
+                       (detail.get("atk_base") or 0) == (detail.get("atk_max") or 0) and
+                       (detail.get("hp_base") or 0) == (detail.get("hp_max") or 0),
+        "region": "CN" if ce.get("cn_released") else "JP",
     }
 
 
@@ -121,8 +122,8 @@ def ce_html(model: dict) -> str:
         chips.append(f'<span class="chip dim">COST {esc(str(model["cost"]))}</span>')
     if model["collection_no"]:
         chips.append(f'<span class="chip dim">No.{int(model["collection_no"]):03d}</span>')
-    if model["region"] and model["region"] != "CN":
-        chips.append(f'<span class="chip dim">{esc(model["region"])}</span>')
+    if not model["released"]:
+        chips.append('<span class="chip dim">国服未实装</span>')
 
     nums = []
     for label, pair in (("ATK", model["atk"]), ("HP", model["hp"]), ("等级上限", [model["lv_max"]])):
@@ -130,34 +131,33 @@ def ce_html(model: dict) -> str:
             val = str(pair[0] or "—")
         else:
             lo, hi = pair
-            val = f"{lo} → {hi}" if lo or hi else "—"
+            if model["fixed_level"] and lo == hi:
+                val = f"{lo}" if lo else "—"
+            else:
+                val = f"{lo} → {hi}" if lo or hi else "—"
         nums.append(f'<div class="n"><i>{label}</i><b>{esc(val)}</b></div>')
 
     effs = []
     if model["effects"]:
         for e in model["effects"]:
-            label = "满破效果" if e.get("priority") == 2 else "未破效果"
+            label = "满破效果" if model["fixed_level"] or e.get("priority") == 2 else "未破效果"
             effs.append(
                 f'<div class="ef"><div class="lb"><s></s><b>{label}</b></div>'
                 f'<div class="tx">{esc(e.get("detail") or "")}</div></div>'
             )
     elif model["fallback_effect"]:
+        fb_label = "满破效果" if model["fixed_level"] else "效果"
         effs.append(
-            f'<div class="ef"><div class="lb"><s></s><b>效果</b></div>'
+            f'<div class="ef"><div class="lb"><s></s><b>{fb_label}</b></div>'
             f'<div class="tx">{esc(model["fallback_effect"])}</div></div>'
         )
 
-    sub = "　·　".join(x for x in (
-        f"图鉴 No.{int(model['collection_no']):03d}" if model["collection_no"] else "",
-        model["region"] if model["region"] and model["region"] != "CN" else "",
-    ) if x)
     html = TEMPLATE.read_text(encoding="utf-8")
     for key, val in {
         "EYEBROW_LEFT": EYEBROW_LEFT,
         "EYEBROW_RIGHT": EYEBROW_RIGHT,
         "TITLE": esc(model["name"]),
-        "SUB": sub or "离线快照",
-        "PILL": esc(model["acquisition"] or (model["region"] or "FGO")),
+        "PILL": esc(model["acquisition"] or ("FGO" if model["released"] else "国服未实装")),
         "NAME": esc(model["name"]),
         "NAME_JP": esc(model["name_jp"]) if model["name_jp"] and model["name_jp"] != model["name"] else "",
         "CHIPS": "".join(chips),
@@ -165,7 +165,7 @@ def ce_html(model: dict) -> str:
         "EFFS": "".join(effs),
         "LORE": esc(model["lore"]) if model["lore"] else "—",
         "ART": model["art"],
-        "FACE": f"ceface_{model['id']}.png",
+        "FACE": f"ce_{model['id']}.png",
         "FOOT_L1": FOOTER["l1"],
         "FOOT_L2": FOOTER["l2"],
 
@@ -199,7 +199,7 @@ async def get_ce_png(ce: dict, detail: dict | None, lang: str = "zh",
     from ..card import fetch as card_fetch
 
     mapping = {model["art"]: model["art_url"]}
-    mapping[f"ceface_{model['id']}.png"] = CE_FACE.format(model["id"])
+    mapping[f"ce_{model['id']}.png"] = CE_FACE.format(model["id"])
     images = await asyncio.to_thread(card_fetch.remote_images, mapping)
     if not images:
         return None

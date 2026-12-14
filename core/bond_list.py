@@ -13,8 +13,8 @@ from __future__ import annotations
 from .db import _conn
 
 MIN_RANK = 10          # 默认展示门槛（羁绊礼装）
-MAX_ROWS = 150         # 全部模式最多展示多少位
-FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+MAX_ROWS = 200         # 全部模式最多展示多少位；超出提示省略
+FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 
 EXTRA_CLS = {"ruler", "avenger", "alterego", "mooncancer", "foreigner",
              "pretender", "beast", "shielder"}
@@ -52,8 +52,8 @@ def _servant_rows(ids: list[int]) -> dict[int, dict]:
         try:
             q = ",".join("?" * len(ids))
             for r in con.execute(
-                    f"SELECT id, name, servant_class, rarity FROM servants"
-                    f" WHERE region='CN' AND id IN ({q})", [str(i) for i in ids]):
+                    f"SELECT id, name_cn AS name, servant_class, rarity FROM servant_entities"
+                    f" WHERE cn_released=1 AND id IN ({q})", [str(i) for i in ids]):
                 out[int(r[0])] = {
                     "svt_id": int(r[0]), "name": r[1] or "",
                     "cls": str(r[2] or "").lower(), "rarity": int(r[3] or 0),
@@ -66,7 +66,8 @@ def _servant_rows(ids: list[int]) -> dict[int, dict]:
 
 
 def build(meta: dict | None, cls_key: str = "", show_all: bool = False,
-          limit: int = MAX_ROWS) -> dict:
+          limit: int = MAX_ROWS, saved_at: int = 0,
+          owner: dict | None = None) -> dict:
     """汇总档 → 羁绊一览模型；``meta`` 里没有 bonds 时返回 {"missing": True}。"""
     meta = meta or {}
     bonds = meta.get("bonds")
@@ -128,6 +129,8 @@ def build(meta: dict | None, cls_key: str = "", show_all: bool = False,
         "cls_cn": ("额外职阶" if cls_key == "extra"
                    else CLS_CN.get(cls_key, cls_key or "")),
         "show_all": show_all,
+        "saved_at": int(saved_at or 0),
+        "owner": owner or {},
     }
 
 
@@ -138,9 +141,13 @@ def text(model: dict) -> str:
     if not model["groups"]:
         return ("还没有羁绊 10 及以上的从者。\n"
                 "发 fgo我的羁绊 全部 看所有有羁绊记录的从者。")
-    lines = [f"从者羁绊（{'全部' if model['show_all'] else '羁绊 10+'}）"
-             f"{model['cls_cn'] + '　' if model['cls_cn'] else ''}"
-             f"{model['shown']}/{model['total']} 位"]
+    who = model.get("owner") or {}
+    head = (f"{who.get('name') or '未知御主'}　UID {who.get('uid') or '未知'}"
+            if who else "")
+    lines = [head] if head else []
+    lines.append(f"从者羁绊（{'全部' if model['show_all'] else '羁绊 10+'}）"
+                 f"{model['cls_cn'] + '　' if model['cls_cn'] else ''}"
+                 f"{model['shown']}/{model['total']} 位")
     for g in model["groups"]:
         names = "、".join(x["name"] for x in g["items"][:10])
         more = f" 等 {len(g['items'])} 位" if len(g["items"]) > 10 else ""

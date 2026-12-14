@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """羁绊加成礼装卡：一张礼装 → 达标从者（按职阶分组，5★/4★ 默认，``全部`` 看全）。
 
-从者头像走 ``static.atlasacademy.io/CN/Faces``，和档案卡同一套缓存。
+从者头像走 ``static.atlasacademy.io/JP/Faces``，和档案卡同一套缓存。
 放不下就分页：每页最多 ``PER_PAGE`` 个头像，且尽量在「职阶」之间断开。
 """
 from __future__ import annotations
@@ -16,9 +16,9 @@ from .db import bond_bonus_servants, bond_bonus_one
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "bond_card.html"
-FACE_URL = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+FACE_URL = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 # 官方小图：礼装的方脸图（128×128），比从 512×875 大图里硬裁靠谱得多
-CE_FACE = "https://static.atlasacademy.io/CN/Faces/f_{}0.png"
+CE_FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 CE_FACE_JP = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 
 FACE_URL_JP = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"   # 日服限定从者国服图库里没有
@@ -291,7 +291,7 @@ def _ce_row(ce: dict, rows: list) -> str:
     """左边礼装卡面，右边达标从者头像。"""
     esc = _html.escape
     cid = ce["ce_id"] if "ce_id" in ce.keys() else ""
-    art = (f'<div class="art"><img src="../assets/ceface_{cid}.png"></div>'
+    art = (f'<div class="art"><img src="../assets/ce_{cid}.png"></div>'
            if cid else '<div class="art"></div>')
     cls_only = ce["cls_only"] if "cls_only" in ce.keys() else ""
     if not rows and cls_only:
@@ -380,7 +380,7 @@ def bond_html(model: dict) -> str:
         ce_row = model["ce"]
         cid = ce_row["ce_id"] if "ce_id" in ce_row.keys() else ""
         if cid:
-            art = f'<div class="art"><img src="../assets/ceface_{cid}.png"></div>'
+            art = f'<div class="art"><img src="../assets/ce_{cid}.png"></div>'
     for key, val in {"NAME": esc(title), "NO": esc(no), "ART": art,
                      "PAGE": stat,
                      "META": "".join(f'<div class="chip">{c}</div>' for c in chips),
@@ -433,10 +433,10 @@ async def get_class_png(classes, page: int = 0, quality: str = "std"):
             cid = ce_row["ce_id"] if "ce_id" in ce_row.keys() else ""
             if cid:
                 jp = str(ce_row["server"]) == "日服"
-                mapping[f"ceface_{cid}.png"] = (CE_FACE_JP if jp else CE_FACE).format(cid)
+                mapping[f"ce_{cid}.png"] = (CE_FACE_JP if jp else CE_FACE).format(cid)
     images = await asyncio.to_thread(fetch.remote_images, mapping, 3)
     for k in list(images):
-        if k.replace("../assets/", "").startswith("ceface_"):
+        if k.replace("../assets/", "").startswith("ce_"):
             images[k] = _fit(images[k], 120, 120)      # 官方 128 方脸图，缩到 120
     try:
         import logging
@@ -494,10 +494,10 @@ async def get_bond_png(ce_no: str, page: int = 0, show_all: bool = False,
     cid = ce_row["ce_id"] if "ce_id" in ce_row.keys() else ""
     if cid:                                     # 单礼装模式：标题旁的卡面
         jp = str(ce_row["server"]) == "日服"
-        mapping[f"ceface_{cid}.png"] = (CE_FACE_JP if jp else CE_FACE).format(cid)
+        mapping[f"ce_{cid}.png"] = (CE_FACE_JP if jp else CE_FACE).format(cid)
     images = await asyncio.to_thread(fetch.remote_images, mapping, 3)
     for k in list(images):
-        if k.replace("../assets/", "").startswith("ceface_"):
+        if k.replace("../assets/", "").startswith("ce_"):
             images[k] = _fit(images[k], 124, 124)      # 标题旁卡面
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
                                   extra_images=images, width=WIDTH,

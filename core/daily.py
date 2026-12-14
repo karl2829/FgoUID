@@ -196,7 +196,7 @@ def servant_coins(rep: dict, limit: int = 0) -> list[dict]:
     try:
         with sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True) as con:
             for sid, name, cls, rar in con.execute(
-                    "SELECT id, name, servant_class, rarity FROM servants WHERE region='CN'"):
+                    "SELECT id, name_cn AS name, servant_class, rarity FROM servant_entities WHERE cn_released=1"):
                 names[int(sid)] = (name, cls or "", int(rar or 0))
     except sqlite3.Error:
         pass
@@ -206,7 +206,7 @@ def servant_coins(rep: dict, limit: int = 0) -> list[dict]:
     pool = {}
     try:
         with sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True) as con:
-            for sid, g in con.execute("SELECT id, gacha FROM servants WHERE region='CN'"):
+            for sid, g in con.execute("SELECT id, gacha FROM servant_entities WHERE cn_released=1"):
                 pool[int(sid)] = g or ""
     except sqlite3.Error:
         pass

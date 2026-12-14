@@ -18,6 +18,17 @@ FGO_WIKI=/path/to/fgo-wiki python tools/sync_all.py --check
 
 规则：**新增同步脚本要登记到 `sync_all.py` 的 `STEPS` 里**，否则不会被一键同步跑到。
 
+## 实测出图（ws_test 不在本目录）
+
+`ws_test.sh` 在工作区根目录 `/home/user/fgo/tools/ws_test.sh`，**不在 `FGOUID/tools/`**；
+它通过模拟 WS 适配器向服务器上的 GsCore 发一条指令，需要 `~/.ssh/id_ed25519_gscore`、
+服务器 `karl@YOUR_SERVER_HOST` 和容器 `ng-gscore`。取图命令见 `docs/HANDOFF.md` 第 4 步。
+
+没有 SSH/ws_test 时用本目录的离线渲染：
+- `render_card.py`：从 `data/fgo.db` 渲染一张从者卡；
+- `render_base.py`：只渲染 `templates/base_card.html` 骨架；
+- 时间轴/排行等：写临时脚本调用对应 card 模块的 `get_png`，用合成 model 或已保存的 `users/<region>/<uid>.json.gz`。
+
 ## 文件一览
 
 | 文件 | 作用 |
@@ -32,8 +43,8 @@ FGO_WIKI=/path/to/fgo-wiki python tools/sync_all.py --check
 | `sync_bond_bonus.py` | 把 fgo-wiki 的「羁绊加成礼装」索引解析进 fgo.db |
 | `sync_bond_ce.py` | 同步「羁绊礼装 ↔ 从者」映射到 fgo.db |
 | `sync_bondce.py` | 把 fgo-wiki 的「从者-羁绊加成礼装」反查表固化成 card/bondce.json |
-| `sync_cards.py` | 把 fgo-wiki 的从者卡数据模型批量同步进 FGOUID 的 SQLite（开发期脚本） |
-| `sync_ce.py` | 礼装（概念礼装）补充数据：卡面图、未破/满破效果、ATK/HP、图鉴编号 |
+| `sync_cards.py` / `sync_cards_jp.py` | **已退役**：只保留文件名转调 `sync_cards_all.py`（单行表 `servant_card_entities`） |
+| `sync_ce.py` | 礼装（概念礼装）补充数据：卡面图、未破/满破效果、ATK/HP、图鉴编号（同 ID 单行，国服优先） |
 | `sync_ce_names.py` | 把 Atlas 的礼装名写进 fgo.db（ce_names），补 wiki 未收录的礼装 |
 | `sync_from_wiki.py` | 从 fgo-wiki（只读）生成 FGOUID 自包含索引 |
 | `sync_gacha.py` | 用 fgo-wiki 的 **raw 抓取结果** 回填 gacha / events 的空字段 |

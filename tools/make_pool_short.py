@@ -41,10 +41,10 @@ def main() -> int:
     con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
     try:
         rows = list(con.execute(
-            "SELECT id, name, featured FROM gacha_names WHERE COALESCE(region,'CN')='CN'"))
+            "SELECT id, name, featured FROM gacha_names GROUP BY id"))
         # 只把 5★ 当「UP 从者」：featured 里 4★ 常排在前面，用它会得到完全无关的短名
         names = {int(r[0]): (str(r[1] or ""), int(r[2] or 0)) for r in con.execute(
-            "SELECT id, name, rarity FROM servants WHERE region='CN'")}
+            "SELECT id, name_cn AS name, rarity FROM servant_entities WHERE cn_released=1")}
     finally:
         con.close()
 

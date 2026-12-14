@@ -3,6 +3,22 @@
 > 目的：把「这张卡上的每个数字/每张图从哪来」讲清楚，避免出现「同一数据两个来源、改一个忘一个」。
 > 与 `DATA-RULES.md`（字段口径）、`FEATURES.md`（功能规格）配合看。
 
+## 〇、模块 ↔ 功能 ↔ 数据来源（权威）
+
+**只有 3 个模块读登录快照**；其他功能不要因为“看起来像个人数据”就算进来。
+
+| 模块 | 对应功能 | 数据来源 |
+|---|---|---|
+| 个人数据 `profile` | `fgo档案`（`fgo我的`）、`fgo周常`（`fgo日常`）、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊` | 登录快照 + `fgo.db` 索引 |
+| 抽卡记录 `gacha-history` | `fgo抽卡记录`、`fgo全部抽卡记录`、`fgo时间轴`（`fgo抽卡时间轴`） | 登录快照 + 逐抽历史 + 卡池表 |
+| 数据汇总 `summary` | `fgo旅程记录`、`fgo年终总结` | 登录快照 + 抽卡记录 + 个人数据 |
+| 礼装羁绊加成 `bond-bonus` | `fgo羁绊加成`、`fgo羁绊户口` | **公共 wiki**，不读快照 |
+| wiki 数据 `wiki-data` | `fgo从者`、`fgo礼装`、`fgo御主衣服`、`fgo待强化`、`fgo强化`、`fgo羁绊礼装` | **公共 wiki/Atlas CDN**，不读快照 |
+| Chaldea 阵容 `chaldea` | `fgo阵容`（`fgo配队`/`fgo队伍`） | **Chaldea 社区接口**，不读快照 |
+
+> 记忆点：`fgo羁绊户口`、`fgo待强化` 是公共 wiki；`fgo阵容` 是 Chaldea。
+> 只有个人数据、抽卡记录、数据汇总这 3 个模块需要“数据截至”。
+
 ## 一、来源总览（9 类）
 
 | 代号 | 来源 | 提供什么 | 什么时候连 |
@@ -21,9 +37,9 @@
 
 ```
 fgo登录 / fgo刷新
-   └─ 游戏快照 → data/FGOUID/users/<uid>.json.gz   （model + meta，唯一账号数据源）
+   └─ 游戏快照 → data/FGOUID/users/<region>/<uid>.json.gz   （model + meta，唯一账号数据源）
 fgo<功能>
-   ├─ 读 users/<uid>.json.gz（账号相关）
+   ├─ 读 users/<region>/<uid>.json.gz（账号相关）
    ├─ 读 data/fgo.db（只读索引：从者/礼装/活动/卡池/羁绊…）
    └─ 按需拉 static.atlasacademy.io / jsdelivr / Chaldea / 官网
 ```
@@ -35,9 +51,10 @@ fgo<功能>
 ### 3.1 从者卡 `fgo从者`
 | 数据 | 来源 | 落点 |
 |---|---|---|
-| 名称/职阶/星级/COST/属性/阵营/性别/特性/ATK/HP | wiki 从者 MD（Atlas CN/JP）| `servants` |
-| 技能/宝具/充能/升级数值/灵基形态/多套 | wiki 从者 MD（card-render 解析，Atlas CN）| `servant_cards`（zlib JSON）|
-| 立绘 / 宝具卡面 / 技能图标 | Atlas CDN：`CharaGraph/{id}/…`、`Servants/Commands/{id}/…`、`SkillIcons/…` | `data/FGOUID/art/`（LRU 300MB）|
+| 名称/职阶/星级/COST/属性/阵营/性别/特性/ATK/HP | wiki 从者 MD（Atlas CN/JP）| `servant_entities` |
+| 技能/宝具/充能/升级数值/灵基形态/多套 | wiki 从者 MD（card-render 解析，Atlas CN）| `servant_card_entities`（zlib JSON）|
+| 追加技能 5 条（名称/描述/图标/Lv.1~10 数值）| wiki raw `appendPassive` → wiki `card-render/build_data.py` → `data/servant_cards.json` | `servant_card_entities.append_skills` |
+| 立绘 / 宝具卡面 / 技能图标 | Atlas CDN（**JP 原版优先，CN 兜底**）：`CharaGraph/{id}/…`、`Servants/Commands/{id}/…`、`SkillIcons/…` | `data/FGOUID/art_v2/`（LRU 800MB）|
 | 指令卡/星级/职阶小图标 | 本地 `card/assets/`（随包）| 无 |
 | 别名命中 | `aliases`（wiki alias_map + 内置例外）| DB |
 
@@ -45,8 +62,8 @@ fgo<功能>
 | 数据 | 来源 | 落点 |
 |---|---|---|
 | 名称/星级/COST/类型/一行效果 | wiki 礼装 MD | `craft_essences` |
-| 立绘/图标/等级/效果明细/解说/获取途径 | wiki raw（Atlas nice_equip）+ Mooncell 获取途径快照 `raw/acquisition/ces.json` | `ce_details` |
-| 方脸头像 | Atlas CDN `Faces/f_{id}0.png` | `art/` 缓存 |
+| 立绘/图标/等级/效果明细/解说/获取途径 | wiki raw（Atlas nice_equip，**卡面存 JP 原版路径**）+ Mooncell 获取途径快照 `raw/acquisition/ces.json` | `ce_details` |
+| 方脸头像 | Atlas CDN `Faces/f_{id}0.png`（JP 优先，CN 兜底）| `art_v2/` 缓存 |
 
 ### 3.3 御主礼装 `fgo御主衣服`
 | 数据 | 来源 | 落点 |
@@ -54,21 +71,25 @@ fgo<功能>
 | 名称/技能/冷却/解说 | wiki 御主礼装 MD（Atlas `nice/CN/MC/{id}`）| `mystic_codes` |
 | 衣服图/模型图 | `extraAssets` 里的 URL（Atlas CDN）| `art/` 缓存 |
 
-### 3.4 图鉴 `fgo图鉴`
+### 3.4 图鉴 `fgo我的图鉴`
 | 数据 | 来源 |
 |---|---|
-| 五星/四星全量 + 图鉴编号 + 获取类别 | `servants` + `servant_cno`（wiki/Atlas basic_servant）|
+| 五星/四星全量 + 图鉴编号 + 获取类别 | `servant_entities` + `servant_cno`（wiki/Atlas basic_servant）|
 | 持有数量 | 用户档 `meta.coll_raw` / `meta.usv_raw`（游戏快照）|
 | 头像 | Atlas CDN `Faces/f_{id}0.png` |
+| 身份条 | `model.name` / `userGame.userId` / `model.push`（中意从者头像）|
 
-### 3.5 档案 `fgo档案`
+### 3.5 个人数据：档案 / 周常 / 硬币 `fgo档案` / `fgo周常` / `fgo我的硬币`
 | 数据 | 来源 |
 |---|---|
 | 御主名/等级/ID/连续登录/御主礼装 | 游戏快照（`model` 基础字段）|
 | 总抽数/福袋次数/五星数/出货率/评级 | 快照 + `gacha_names`（类型/开池时间）+ 年度快照 |
-| 五星图鉴分母 | `servants`（口径见 FEATURES 第 8 节）|
+| 五星图鉴分母 | `servant_entities`（口径见 FEATURES 第 8 节）|
+| 周常/月常/礼物箱/圣杯铸造/职阶星图 | 游戏快照 `meta.daily`（`fgo周常`）|
+| 从者币 | 游戏快照硬币字段（`fgo我的硬币`）|
+| 身份条 | `model.name` / `userGame.userId` / `model.push`（中意从者头像）|
 
-### 3.6 抽卡记录（当年 / 全部 / 时间轴 / 年终总结）
+### 3.6 抽卡记录（当年 / 全部 / 时间轴）
 | 数据 | 来源 |
 |---|---|
 | 每只五星的获得时间/数量/宝具等级 | 用户档 `meta.coll_raw`（首次）+ `meta.usv_raw`（副本）+ `hist`（60 天逐抽）|
@@ -78,16 +99,28 @@ fgo<功能>
 | 人工修正 | `overrides/year_record.json` |
 | 头像 | Atlas CDN Faces |
 
-### 3.7 羁绊户口 / 我的羁绊 / 羁绊加成 / 羁绊礼装
+### 3.6A 数据汇总：旅程 / 年终总结
 | 数据 | 来源 |
 |---|---|
-| 从者特性/阵营/属性/性别/职阶 | `servants`（wiki）+ `svt_ascension`（Atlas 按灵基）|
+| 旅程：启程/登录/从者数/持有/主线/冠位 | 登录快照 `model` / `meta`（由 `journey.py` 同步时算）|
+| 年终：年度抽数/五星/福袋/自选/最欧最非 | 登录快照 + 抽卡记录 + `meta.prev_model` |
+| 头像/章节/职阶图标 | Atlas CDN + `quest_names`/`servant_entities` |
+
+### 3.7 我的羁绊 `fgo我的羁绊`（个人数据）
+| 数据 | 来源 |
+|---|---|
+| 我的羁绊等级 | 用户档 `meta.bonds`（游戏快照）|
+| 头像/职阶图标 | Atlas CDN Faces / 本地职阶图标 |
+
+### 3.7A 羁绊户口 / 羁绊加成 / 羁绊礼装（公共 wiki，不读个人快照）
+| 数据 | 来源 |
+|---|---|
+| 从者特性/阵营/属性/性别/职阶 | `servant_entities`（wiki）+ `svt_ascension`（Atlas 按灵基）|
 | 礼装条件文本/服务器/达标名单 | `bond_bonus`（wiki 羁绊礼装 MD）+ `bond_bonus_svt`（Mooncell 特性页 + Atlas CN 校验）|
 | 从者↔羁绊礼装 | `bond_ce`（wiki）|
-| 我的羁绊等级 | 用户档 `meta.bonds`（游戏快照）|
 | 头像（日服从者）| Atlas JP Faces `Faces/f_{id}0.png` |
 
-### 3.8 阵容 `fgo阵容`
+### 3.8 阵容 `fgo阵容`（Chaldea，不读个人快照）
 | 数据 | 来源 |
 |---|---|
 | 关卡/活动结构 | Atlas Chaldea：`api.atlas.chaldea.center` |
@@ -118,13 +151,23 @@ fgo<功能>
 |---|---|
 | 内置别名 | wiki `data/alias_map.json` + `overrides/default_aliases_exceptions.json` → `aliases` |
 | 用户自定义别名 | `data/FGOUID/user_aliases.json`（机器人共用）|
-| 今日老婆候选 + 立绘 | `servants` / `servant_cards.art_url`（Atlas CDN 立绘）|
+| 今日老婆候选 + 立绘 | `servant_entities` / `servant_card_entities.art_url`（Atlas CDN 立绘）|
 
 ### 3.12 帮助 / 测试 / 诊断
 | 数据 | 来源 |
 |---|---|
 | 帮助文案 | `core/help_card.py` 写死 + 本地素材 |
-| 诊断 | `data/fgo.db` 版本、`data/FGOUID/art` 缓存、渲染可用性、当前绑定（不联网）|
+| 诊断 | `data/fgo.db` 版本、`data/FGOUID/art_v2` 缓存、渲染可用性、当前绑定（不联网）|
+
+### 3.13 旅程记录 `fgo旅程记录`
+| 数据 | 来源 |
+|---|---|
+| 启程日 / 累计登录 / 连续登录 / 等级 / 圣晶石 / 中意从者 | 游戏快照 `userGame` + `userLogin` |
+| 持有 / 百级 / 五星 | `userSvt` 去重（`servant_entities` 判真实从者；保管室不重复计）|
+| 十牵绊 | `meta.bonds`（`friendshipRank >= 10`）|
+| 主线「当前通关至」 | `userQuest.clearNum` + `quest_names`（同步时算）|
+| 冠位编队 | `userSvtGrand`（模型 `grand`）|
+| 头像 / 职阶图标 | Atlas CDN Faces / 本地 `cls_*.png` |
 
 ## 四、图片素材清单
 
@@ -146,20 +189,21 @@ fgo<功能>
 | 星星/徽标/指令卡 | 本地 `card/assets/` | 多张卡 | 随包 |
 | 公告图 | 官网返回图片 | 公告卡 | 直接 URL |
 
-**缓存**：大图在 `data/FGOUID/art/`（LRU，默认 300MB，`FGOUID_ART_CACHE_MB` 可调）；
+**缓存**：大图在 `data/FGOUID/art_v2/`（LRU，默认 800MB，`FGOUID_ART_CACHE_MB` 可调）；JP 优先、CN 兜底。
 卡片图在 `data/FGOUID/cards/*.img`（HTML 哈希）。
 
 ## 五、数据库表来源清单（`data/fgo.db`，20 张）
 
 | 表 | 来源 | 生成方 |
 |---|---|---|
-| `servants` | wiki 从者 MD（Atlas CN/JP）| `tools/sync_from_wiki.py` |
-| `servant_cards` | CN：wiki 从者 MD（card-render）；**JP：wiki `data/servant_cards_jp.json`** | `tools/sync_cards.py` / `sync_cards_jp.py` |
+| `servant_entities` | wiki 从者 MD（Atlas CN/JP，单行 + `cn_released`）| `tools/sync_from_wiki.py` |
+| `servant_card_entities` | **wiki `data/servant_cards.json`**（CN/JP 两投影，单行 `current_data`/`latest_data`）| `tools/sync_cards_all.py`（旧 `sync_cards*.py` 仅转调）|
 | `svt_strengthening` | **wiki `data/strengthenings.json`**（CN/JP raw 强化版本对比）| `tools/sync_strengthenings.py` |
 | `servant_cno` | **wiki `data/servant_cno.json`**（原 Atlas basic_servant）| `tools/sync_servant_cno.py` |
-| `craft_essences` | wiki 礼装 MD | `sync_from_wiki` |
-| `ce_details` | wiki raw（Atlas nice_equip）+ Mooncell 获取途径 + MD 解说 | `tools/sync_ce.py` |
+| `craft_essences` | wiki 礼装 MD（**单行**：`name`/`name_jp`/`cn_released`/`effect`）| `sync_from_wiki` |
+| `ce_details` | wiki raw（Atlas nice_equip，**单行**：国服优先、日服补空）+ Mooncell 获取途径 + MD 解说 | `tools/sync_ce.py` |
 | `ce_names` | **wiki `data/ce_names.json`** | `tools/sync_ce_names.py` |
+| 礼装日文名 | **wiki `data/ce_names_jp.json`**（Atlas JP 导出；canonical MD 已回填）| `tools/sync_from_wiki.py` |
 | `mystic_codes` | wiki 御主礼装 MD + raw（Atlas MC）| `tools/sync_mystic.py` |
 | `events` | wiki 活动 MD（Atlas）| `sync_from_wiki` + 横幅 `sync_gacha` |
 | `gacha` / `gacha_names` | `gacha`：wiki MD（Mooncell）；`gacha_names`：**wiki `data/gacha_ids.json`**（原 Atlas nice_gacha）| `sync_from_wiki` / `sync_gacha` / `sync_gacha_ids` |

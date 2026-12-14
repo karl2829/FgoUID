@@ -138,6 +138,11 @@ war/shop/gacha/basic_equip）+ **`data_artifacts`**（生成 `data/*.json`）+ *
 顺序不能反：**先在 wiki 产出 `data/*.json` 并提交 → 再改 FGOUID 的 sync 去读**。
 FGOUID 的 sync 必须校验 `schema_version`，缺产物时直接报错，不要回退网络。
 
+### 2.1.2 素材预热（热点分档）
+
+`fgo下载资源`（**仅管理员**）按 `docs/ASSETS-HOT.md` 的 T0-T2 顺序在后台连续下载，
+完成/中断都会汇报；`fgo下载资源 全部` 才带上羁绊礼装与礼装头像。
+
 ### 2.2 新从者上线后
 
 ```bash
@@ -186,7 +191,7 @@ cd ~/fgo/FGOUID && FGO_WIKI=/home/user/fgo-wiki python3 tools/sync_bond_bonus_sv
 ```
 
 为什么必须用 Mooncell：有的从者只有穿特定灵衣才追加该特性（如「持有灵衣之人」），
-本地 `servants.traits` 没有这类条件特性。
+本地 `servant_entities.traits` 没有这类条件特性。
 
 ### 2.6 概念礼装
 
@@ -208,8 +213,8 @@ bash tools/update_ce.sh
 ## 4. 用户数据（`<gsuid_core>/data/FGOUID/`）
 
 ```
-users/<fgo_uid>.json.gz     # 每个玩家的档案（model + meta）
-users/index.json            # QQ → FGO UID
+users/<region>/<fgo_uid>.json.gz     # 每个玩家的档案（model + meta）
+users/index.json            # QQ → 区服:UID
 sessions/<qq>.json          # 登录会话（约 1 小时有效）
 sessions/hist_tmp/          # 同步中间文件
 feedback.jsonl              # 问题反馈（只追加）
@@ -237,7 +242,8 @@ docker cp ng-gscore:/tmp/fgouid_users.tar.gz ./
 单点复现（不经过 QQ）：
 
 ```bash
-cd ~/fgo && bash tools/ws_test.sh "fgo图鉴" 30
+bash /home/user/fgo/tools/ws_test.sh "fgo我的图鉴" 30
+# ws_test.sh 在工作区根目录，不在 FGOUID/tools；取图见 HANDOFF「第 4 步」
 ```
 
 ## 6. 仓库卫生

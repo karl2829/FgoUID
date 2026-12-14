@@ -1,0 +1,154 @@
+---
+type: infra
+title: 渲染 / 素材 / 缓存
+status: stable
+updated: 2026-12-09
+code: [core/render.py, card/build.py, card/fetch.py, card/cardkit/, templates/, core/hot_assets.py, core/prewarm.py, core/store.py]
+tests: [tests/test_templates.py, tests/test_fonts.py, tests/test_card_np_size.py, tests/test_ce_card.py, tests/test_servant_card.py, tests/test_hot_assets.py]
+depends: []
+---
+
+# 渲染 / 素材 / 缓存（基础能力）
+
+> **这不是业务模块**：所有卡片模块（从者/礼装/御主衣服/活动/卡池/档案…）共用这一层。
+> 模块索引只列业务模块；本文件属于基础设施文档，改模板/缓存/素材前必读。
+
+## 0. 30 秒摘要
+
+- 是什么：模型 dict → HTML/CSS → pytakumi/Skia → PNG/WebP；素材下载、字体、卡片缓存、热点预热。
+- 给谁用：所有出图指令。
+- 关键文件：`core/render.py`、`card/build.py`、`card/fetch.py`、`card/cardkit/`、`templates/`、
+  `core/hot_assets.py`、`core/prewarm.py`。
+- **不要做**：在模板里写数据；改模板后不清缓存；用 pytakumi 不支持的 CSS。
+
+## 1. 需求背景与目标
+
+- 问题：服务器不能跑浏览器，卡片又要高信息密度、稳定出图。
+- 目标：进程内渲染、并发受限、失败降级文字、缓存命中快。
+- 非目标：像素级还原网页；支持所有 CSS。
+
+## 2. 前置知识
+
+- 引擎：pytakumi（HTML → Skia）。**禁写** `::before/::after`、`blur`、`backdrop-filter`、`clip-path`。
+- 字体：随包开源子集（`assets/fonts/`）+ 用户自备（`fonts_local/`，gitignore）；中文必须显式注入。
+- 画质：`hd`（PNG, dpr2）、`std`（WebP, dpr2）、`lite`（WebP, dpr1.5）。
+- 缓存：`<data>/FGOUID/cards/*.img`；key = HTML 哈希 + 画质 + 模板指纹。
+- 素材：立绘/灵衣/头像/图标优先 **日服原版**（`static.atlasacademy.io/JP`），
+  下载失败回退国服（`/CN/`）；国服和谐不影响原版立绘。
+- 术语见 [`GLOSSARY.md`](GLOSSARY.md)。
+
+## 3. 输入
+
+| 输入 | 来源 | 说明 |
+|---|---|---|
+| 模型 dict | 各 `core/*_card.py` | 模板占位符的值 |
+| 模板 | `templates/*.html`、`card/templates/` | 只放样式 |
+| 素材 | 随包 `assets/`、`card/assets/`、CDN | 立绘/图标/横幅 |
+| 画质 | 设置 | hd/std/lite |
+
+## 4. 输出
+
+| 输出 | 位置 | 说明 |
+|---|---|---|
+| 卡片图 | `data/FGOUID/cards/` | 按卡种前缀命名（如 `set_`、`ce_`）|
+| 图片 bytes | 消息 | PNG/WebP |
+| 素材缓存 | `data/FGOUID/art_v2/` | LRU（约 300MB）；JP 优先，CN 兜底 |
+
+## 5. 核心规则
+
+1. **模板只放样式**，数据由 Python 替换 `{{KEY}}`；渲染前检查未填充占位符并抛错。
+2. **缓存 key 必须包含** HTML、画质、模板指纹；改模板/样式后缓存自动失效，仍建议清 `cards/*.img`。
+3. **失败降级**：渲染不可用/超时 → 返回文字，不报错刷屏。
+4. **大图保护**：头像 >40 张、队伍 ≥6、图鉴 ≥100 项等自动 WebP，避免 base64 截断。
+5. **素材命名约定**：`art_<id>.png`、`face_<id>.png`、`bond_ce_<id>.png`、`skill_*.png`、`ce_<id>.png`。
+5.1 **体积保护**：单卡高度 >3600px 或 hd PNG >2MB 时，默认降为 `std` WebP；旅程记录当前约 2679px / 1.35MB，仍在阈值内。
+6. **随包素材优先**：`assets/` 命中就不下载；下载走 `card/fetch.py`，有 429/403 退避与并发限制。
+7. **立绘原版优先**：从者四张再临 + 全部灵衣随机抽一张；CE/头像/图标同样 JP 优先、CN 兜底。
+8. **立绘缓存按 URL 哈希**：随机立绘文件名 `art_<id>_<hash>.png`，避免旧图串缓存。
+
+## 5.1 卡片基础模板（页眉 / 页脚 / 外框）
+
+所有卡片共用 `templates/base_card.html` 的外框与页眉页脚，**不要每个卡自己发明一套**。
+新建卡片时复制 base 的骨架，再替换中间内容。
+
+| 部位 | 规则 |
+|---|---|
+| 外框 | `.card` 金属环 `padding:1.5px` + `border-radius:22px`；`.inner` 20.5px、暗蓝渐变、顶部高光 |
+| 装饰 | 必须有 `.top-gloss`、`.sheen`、四角 `.corner tl/tr/bl/br` |
+| 分隔/结束 | 页眉与正文之间必须有 `.rule` 金线；正文结束必须有 `.orn`（两侧渐隐金线 + 中央 7px 金色菱形）；页脚前不要省 |
+| 页眉 | `.hd` 左右布局，左：eyebrow（15px，`.20em`，`F G O U I D ／ 模块`）+ h1（52px）+ sub（17px）；右：pill 或统计 |
+| 数据时间 | 仅 3 个个人数据模块；右上角两行：日期 12.5–13px + `数据截至 YYYY-MM-DD HH:MM` 11–12px；超过 24 小时加 `warn`，色 `#E8C877`；页脚不放时间 |
+| 页脚 | **居中**：`display:flex; justify-content:center;`，字号 13.5px、色 `#6C7A90`，一行写「数据来源…｜版权所有…」 |
+| 间距 | `--pad-x:48px`；间距用 8 的倍数（`--sp-1..4`），不要随手 14/26/30 |
+| 宽度 | 卡片 1080px，`body` padding 40px |
+
+**页脚禁止**：只有一个左侧块却用 `justify-content:space-between`（会靠左）；
+有多块时也先居中容器，再在内部排布。
+
+改模板后必须清 `data/FGOUID/cards/*.img`。
+
+## 6. 实现方案
+
+| 层 | 文件 | 说明 |
+|---|---|---|
+| 渲染入口 | `core/render.py::render_png/available/profile` | dpr/格式/并发/字体 |
+| 从者卡 | `card/build.py::build_html` | 模板填充、NP 字号、特性 |
+| 素材 | `card/fetch.py::extra_images/ensure` | 按名字找 URL、下载、缓存 |
+| 工具包 | `card/cardkit/` | 渲染/字体/文本宽度 |
+| 模板 | `templates/*.html` | 每卡一份 |
+| 预热 | `core/hot_assets.py`、`core/prewarm.py` | 热点素材清单/下载 |
+| 诊断 | `core/diag.py::asset_stats` | 素材数量/体积 |
+
+### 6.1 各卡种要点
+
+| 卡种 | 模板 | 模型/代码 | 关键规则 |
+|---|---|---|---|
+| 从者资料细分卡（含职阶技能）| `templates/servant_detail_card.html` | `core/servant_detail.py`、`core/servant_detail_card.py` | 外框/页脚沿用 `base_card.html`；从者信息模块顶行 `FGOUID / 卡片名` + 右上 `No.`，下行 96×96 圆形头像与右侧三行垂直居中，右侧三行：职阶图标+★ → 名称（30→22px 自适应，超宽截断加 …）→ 阵营/特性值单独一行（去重、无标签、左侧 2px 竖线、12.5px/1.8，最多两行，超出省略）；追加技能 detail 按游戏原文保留 Lv.1 数值，显示中文名+日文名，数值格不加等级标题，追加技能不显示套数；职阶技能数量不固定、无等级/有固定效果值（嵌回官方描述句，Mooncell 风格），显示中文名+日文名，过滤隐藏 function、展开子技能 ID，分节标题「共 N 个」；信息模块后 `.rule` 金线 + `.sec-h` 标题，套数紧跟标题；技能 10 列 / 宝具 5 列；结束 `.orn` 金线+菱形；页脚只留数据来源/版权 |
+| 从者卡 | `card/templates/servant_card_data.html` | `core/card.py`、`card/build.py` | 名字按宽度 42→27px；NP 三套色；羁绊礼装运行时补；多灵基属性行；指令卡 36px；玛修 3 形态；**立绘从再临+灵衣池随机** |
+| 礼装卡 | `templates/ce_card.html` | `core/ce_card.py` | 同 ID 单行；图标 64px；固定等级礼装效果标满破；日文名 `name_jp` |
+| 御主衣服 | `templates/mystic_card.html` | `core/mystic_card.py` | 衣服图 + 技能词条逐级数值 |
+| 活动/卡池 | `templates/calendar_card.html`、`gacha_card.html` | `core/calendar_card.py`、`core/gacha_card.py` | 官网公告；`fgo活动`=`fgo日历`，旧活动列表卡已删除 |
+| 待强化 | `templates/strengthen_card.html` | `core/strengthen_card.py` | 数据来自 `svt_strengthening`；`fgo待强化` / `fgo强化 <从者>` |
+| 图鉴/档案/总结等 | 各自模板 | 对应模块 | 见 modules 索引 |
+| 旅程记录 | `templates/journey_card.html` | `core/journey_card.py` | 主视觉合并昵称/圣晶石/中意从者；四数据条 → 时间轴 → 无框冠位 7 席；数据时间放页眉 |
+| 御主档案 | `templates/profile_card.html` | `core/account_card.py` | 冠位助战 7 席一行，与旅程共用 `core/grand_view.py` |
+
+> 卡种规则改动时，同步更新本表与对应模块文档；模板改动后清 `cards/*.img`。
+
+## 7. 配置与开关
+
+| 配置 | 默认 | 影响 |
+|---|---|---|
+| 画质 | hd | dpr/格式/体积 |
+| `FGOUID_FONT_DIR` | 空 | 额外字体目录 |
+| 素材 LRU | 300MB | 缓存淘汰 |
+| 渲染并发 | 内置 | 内存峰值 |
+
+## 8. 验证
+
+- 测试：`tests/test_templates.py`（占位符/静态检查）、`tests/test_fonts.py`、`tests/test_card_np_size.py`、
+  `tests/test_servant_card.py`、`tests/test_ce_card.py`、`tests/test_hot_assets.py`
+- 手工：`fgo从者 摩根`、`fgo礼装 万华镜`、`fgo帮助`；改模板后清缓存再出图。
+
+## 9. 已知限制与坑
+
+- pytakumi 不支持部分 CSS（伪元素/模糊/clip-path），用了会静默失效或报错。
+- 改模板后不清 `data/FGOUID/cards/*.img` 可能拿到旧图；缓存 key 虽含 HTML，但素材/字体变化不在 key 里。
+- 图片尺寸写死会拉伸非方图；用 `object-fit`/等比容器（礼装图标曾踩过）。
+- base64 有大小上限：大图必须 WebP，否则 QQ 适配器截断。
+- 字体缺字会显示豆腐块；新增字形要跑 `tools/subset_fonts.py`。
+
+## 10. 变更记录
+
+| 日期 | 变更 | 提交 |
+|---|---|---|
+| 2026-12-08 | 礼装图标 64px/object-fit；从者卡名字缩字号/指令卡 36px | de51ac8 / e68d24b |
+| 2026-12-09 | 立绘/头像/图标改日服原版优先；从者立绘随机（含灵衣）；缓存 `art_v2` | 本次 |
+| 2026-12-09 | 日历/卡池/设置卡统一基础模板（金属框/四角/页眉字号/页脚居中）| a5c91ee / dd973f1 / 4e7046f / b87f468 |
+| 2026-12-09 | 旅程记录卡按基础模板重排（52px 页眉 / 22px 分节 / 居中页脚 / 5 列冠位）| c80076b |
+| 2026-12-09 | 昵称颜色解析；冠位助战统一 7 席一行（档案/旅程共用）| 017c60e |
+| 2026-12-09 | 旅程记录重排为「主视觉 + 数据条 + 时间轴 + 无框冠位」；冠位用 Atlas 冠位职阶图标、礼装 32px | ca3ef86 |
+| 2026-12-09 | 冠位等级移入头像底部金色居中，昵称居中 | 638eee3 |
+| 2026-12-09 | 去掉等级上方横线；礼装 36px，头像/昵称/礼装三行同宽 116px | ba69345 |
+| 2026-12-09 | 头像/昵称/礼装三行同轴左对齐（昵称/礼装顶格）| cabf4d5 |
+| 2026-12-08 | 建立模块文档（P1）| 本次 |

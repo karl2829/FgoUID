@@ -48,19 +48,68 @@ def _recent_months(n: int = MONTHS) -> list[str]:
 SLOTS = ((0, 6, "凌晨"), (6, 12, "上午"), (12, 18, "下午"), (18, 24, "晚上"))
 
 
-def _window_rate(model: dict, rows: list[dict], five_total: int,
-                 draws_total: int) -> float:
-    """近一年出货率：只算石抽池，福袋和自选/赠送都剔除。"""
-    st = model.get("year_stat") or {}
-    if st.get("total"):
-        gacha_five = int(st.get("up", 0)) + int(st.get("off", 0)) + int(st.get("unknown", 0))
-        bag_five = int(st.get("bag", 0))
-        bag_draws = bag_five * 11
-    else:
-        bag_five = sum(int(r.get("bag") or 0) for r in rows)
-        bag_draws = 0
-        gacha_five = max(five_total - bag_five, 0)
-    stone = max(draws_total - bag_draws, 1)
+def _pool_window(meta: dict | None) -> tuple[dict[str, int], dict[str, int]] | None:
+    """用 userGacha 原始行 + 卡池表重算窗口抽数/福袋次数。
+
+    旧版 ``model.monthly_draws`` 可能把友情点池算进抽数（早期同步建的模型），
+    时间轴展示时必须再按 ``gacha_type`` 过滤一次；拿不到原始行/卡池表就返回 None，
+    由调用方退回 model 里的月度数据。
+    """
+    raw = ((meta or {}).get("sync") or {}).get("gacha_raw") or []
+    if not raw:
+        return None
+    try:
+        from .db import _conn
+
+        con = _conn()
+        try:
+            rows = con.execute(
+                "SELECT id, gacha_type, started_at FROM gacha_names "
+                "WHERE COALESCE(region, 'CN') = 'CN'").fetchall()
+        finally:
+            con.close()
+        gtype = {int(r[0]): (str(r[1] or ""), int(r[2] or 0)) for r in rows}
+    except Exception:
+        return None
+    draws: dict[str, int] = {}
+    bags: dict[str, int] = {}
+    for row in raw:
+        try:
+            gid = int(row.get("gachaId") or 0)
+            n = int(row.get("num") or 0)
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if gid <= 0 or n <= 0:
+            continue
+        typ, started = gtype.get(gid, ("", 0))
+        if not typ:
+            typ = str(row.get("gachaType") or row.get("type") or "")
+        if typ == "friendPoint":
+            continue
+        if not started:
+            try:
+                started = int(row.get("openedAt") or row.get("startedAt") or 0)
+            except (TypeError, ValueError):
+                started = 0
+        mo = _month_of(started)
+        if not mo:
+            continue
+        draws[mo] = draws.get(mo, 0) + n
+        if typ == "chargeStone":
+            bags[mo] = bags.get(mo, 0) + 1
+    return draws, bags
+
+
+def _pure_rate(five_total: int, draws_total: int,
+               bag_five: int, bag_times: int) -> float:
+    """近一年出货率：只算石抽池，福袋从分子和分母同时剔除。
+
+    出货率 = (五星总数 - 福袋五星) / (总抽数 - 福袋抽数) × 100。
+    福袋抽数按「福袋次数 × 11」计（国服 2020-08 后福袋是 11 连）。
+    """
+    gacha_five = max(int(five_total) - int(bag_five), 0)
+    bag_draws = max(int(bag_times), 0) * 11
+    stone = max(int(draws_total) - bag_draws, 1)
     return gacha_five / stone * 100
 
 
@@ -118,13 +167,21 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
     mf = model.get("monthly_five") or {}
     md = model.get("monthly_draws") or {}
     mb = model.get("monthly_bag") or {}
+    # 展示时重算一次：排除旧模型里可能混进来的友情点池
+    pools = _pool_window(meta)
+    if pools is not None:
+        md, mb = pools
 
     # 五星按 grid_year 逐只统计（和「抽卡记录」同口径：含今年重复获得的），
     # 没有 grid_year 的老档案才退回 monthly_five
     gy = model.get("grid_year") or []
     gy_months: dict[str, list[int]] = {}
     if gy:
+        has_src = any("src" in g for g in gy)
         for g in gy:
+            # 只统计实际抽到的五星：卡池 UP/歪、福袋；自选/赠送/未定不进入时间轴
+            if has_src and str(g.get("src") or "") not in ("up", "off", "bag"):
+                continue
             ts = int(g.get("ts") or 0)
             if not ts:
                 continue
@@ -132,6 +189,8 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
             slot = gy_months.setdefault(mo, [0, 0, 0])
             slot[1] += int(g.get("count") or 1)          # 总数（含重复）
             slot[0] += 1                                  # 不重复角色数
+            if str(g.get("src") or "") == "bag":
+                slot[2] += int(g.get("count") or 1)
     rows, five_total, five_unique = [], 0, 0
     for mo in axis:
         v = (gy_months.get(mo, [0, 0])[:2] if gy_months else mf.get(mo))
@@ -144,15 +203,62 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
         else:
             uniq = tot = 0
         draws = int(md.get(mo) or 0)
-        bag = int(mb.get(mo) or 0)
+        v3 = gy_months.get(mo, [0, 0, 0]) if gy_months else None
+        bag = int(v3[2] or 0) if v3 else int(mb.get(mo) or 0)
         rows.append({"month": mo, "five": tot, "unique": uniq,
                      "draws": draws, "bag": bag,
                      "rate": (tot / draws * 100) if draws else None})
         five_total += tot
         five_unique += uniq
 
+    # 有逐抽记录的月份，以逐抽明细为准（能正确统计「重复抽到已持有」的五星）；
+    # 图鉴 grid_year 只能给出首次/旧副本时间，不能反映本月又抽到的重复。
+    hist = ((meta or {}).get("sync") or {}).get("hist") or {}
+    if hist:
+        try:
+            from .recent_record import _card_tables, _cards, _resolve
+
+            svt, ce = _card_tables()
+            hist_months: dict[str, dict] = {}
+            for hrows in hist.values():
+                for c in _cards(hrows):
+                    mo = _month_of(int(c.get("ts") or 0))
+                    if not mo:
+                        continue
+                    slot = hist_months.setdefault(mo, {"five": 0, "ids": set()})
+                    info = _resolve(c, svt, ce)
+                    if (info and info.get("kind") == "servant"
+                            and int(info.get("rarity") or 0) == 5):
+                        slot["five"] += 1
+                        slot["ids"].add(int(info.get("id") or 0))
+            if hist_months:
+                for r in rows:
+                    slot = hist_months.get(r["month"])
+                    if slot is not None:
+                        # 逐抽记录可能只覆盖这个月的一部分（约 60 天窗口），
+                        # 不能把整月 grid 数直接替换成部分 hist 数，否则会少算。
+                        r["five"] = max(int(r["five"]), int(slot["five"]))
+                        r["unique"] = max(int(r["unique"]), len(slot["ids"]))
+                five_total = sum(r["five"] for r in rows)
+                five_unique = sum(r["unique"] for r in rows)
+        except Exception:
+            pass
+
     if not five_total and not any(r["draws"] for r in rows):
         return {}
+
+    push = model.get("push") or {}
+    master = {
+        "name": str(model.get("name") or "未知御主"),
+        "lv": int(model.get("lv") or 0),
+        "uid": str(model.get("friend_code") or ""),
+        "push_name": str(push.get("name") or ""),
+        "face": str(push.get("face") or ""),
+        "face_url": str(push.get("face_url") or ""),
+        "start": str(model.get("start") or "未知"),
+        "login_days": int(model.get("login_days") or 0),
+        "seq_days": int(model.get("seq_days") or 0),
+    }
 
     draws_total = sum(r["draws"] for r in rows)
     # ── 数据分析：最活跃月份 / 月均 / 五星最多月份 / 抽卡时段偏好 ──
@@ -162,29 +268,44 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
     hour_pref, hour_pct = _hour_pref(meta)
     from .rating import rating as _rating_of
 
-    win_rate = _window_rate(model, rows, five_total, draws_total)
+    # 窗口内的福袋：五星数取 grid_year 的 bag 五星；次数取 monthly_bag 的卡池次数。
+    # 老档案没有 gy 时 monthly_bag 只有次数，按「一袋一五星」处理。
+    gy_bag_win = sum(int((gy_months.get(mo) or [0, 0, 0])[2] or 0)
+                     for mo in axis) if gy else 0
+    bag_times_win = sum(int(mb.get(mo) or 0) for mo in axis)
+    if gy:
+        bag_five_win = gy_bag_win
+        if not bag_times_win:
+            bag_times_win = bag_five_win
+    else:
+        bag_five_win = bag_times_win
+    # 只在窗口完全落在当前自然年（12 月）时，才用 year_stat 的全年福袋数兜底，
+    # 避免 1 月/年中把上一年/下一年算进来。
+    ys = model.get("year_stat") or {}
+    if (ys and int(model.get("year") or 0) == int(time.localtime().tm_year)
+            and axis and axis[0].startswith(f"{time.localtime().tm_year}-")):
+        bag_five_win = max(bag_five_win, int(ys.get("bag") or 0))
+        bag_times_win = max(bag_times_win, int(ys.get("bag_times") or 0))
+    bag_draws_win = bag_times_win * 11
+    pure_five_win = max(five_total - bag_five_win, 0)
+    pure_draws_win = max(draws_total - bag_draws_win, 1)
+    win_rate = _pure_rate(five_total, draws_total, bag_five_win, bag_times_win)
     tier, tier_desc, tier_color = _rating_of(win_rate)
     # 福袋按「开池时间」归年：有些福袋是跟着主线进度慢慢放出来的，
     # ended_at 是 2038 这种占位值，不能用；按官方开池日期算，
     # 等价于按「已经打完主线的玩家」的进度。
-    # 只统计「能确认出五星」的福袋：拿不到五星的福袋（记录已过期、且图鉴没痕迹）
-    # 不参与展示，避免次数和五星数对不上
-    bag_five = int((model.get("year_stat") or {}).get("bag") or 0)
-    bag_times = int((model.get("year_stat") or {}).get("bag_times")
-                    or sum(1 for e in (model.get("year_pools") or [])
-                           if e.get("kind") == "福袋"))
-    bag_total = sum(r["bag"] for r in rows)
     top = max(rows, key=lambda r: r["five"]) if rows else {"month": "", "five": 0}
     return {
         "rows": rows,
+        "master": master,
         "span": f"{axis[0]} ~ {axis[-1]}",
         "window": {
             "five": five_total,
             "unique": five_unique,
             "draws": draws_total,
-            "bag": bag_five or bag_total,
-            "bag_times": bag_times,
-            "rate": _window_rate(model, rows, five_total, draws_total),
+            "bag": bag_five_win,
+            "bag_times": bag_times_win,
+            "rate": win_rate,
         },
         "max_five": max([r["five"] for r in rows] + [1]),
         "best_draw_month": best_draw["month"],
@@ -198,7 +319,7 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
         "tier_color": tier_color,
         "hour_pref": hour_pref,
         "hour_pct": hour_pct,
-        "avg_per_five": round(draws_total / five_total, 1) if five_total else 0.0,
+        "avg_per_five": round(pure_draws_win / pure_five_win, 1) if pure_five_win else 0.0,
         "best_month": top["month"],
         "best_five": top["five"],
         "active_months": len([r for r in rows if r["five"]]),

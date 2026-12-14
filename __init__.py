@@ -17,7 +17,6 @@ from .core import news as news_mod
 from .core import search as searcher
 from .core.card import render_cards
 from .core.ce_card import get_ce_png, load_details_for
-from .core.event_card import get_event_png, prewarm_banners as prewarm_event_banners
 from .core import chaldea
 from .core.gacha_card import prewarm_banners
 from .core.fun import format_waifu, today_waifu
@@ -59,12 +58,13 @@ def candidate_text(rows, name: str, limit: int = 8) -> str:
 def lang_of(ev: Event) -> str:
     """当前会话的显示语言（zh / jp）。"""
     return str(all_of(scope_of(ev)).get("lang") or "zh")
+from .core.admin import admin_only, is_admin
 from .core.prewarm import (
-    DEFAULT_BATCH,
-    MAX_BATCH,
+    cached_mb as prewarm_cached_mb,
+    estimate_minutes as prewarm_estimate,
     is_done as prewarm_done,
     missing as prewarm_missing,
-    run as prewarm_run,
+    run_all as prewarm_run_all,
     status as prewarm_status,
 )
 
@@ -76,11 +76,11 @@ from .core.db import (
     format_mystic,
     parse_servant_query,
     format_ce,
-    format_events,
     format_gacha,
     format_servant,
-    list_gacha,
-    search_events,
+    official_calendar,
+    search_official_events,
+    search_official_gacha,
 )
 
 Plugins(name="FGOUID", force_prefix=["fgo"], allow_empty_prefix=False)
@@ -88,6 +88,7 @@ Plugins(name="FGOUID", force_prefix=["fgo"], allow_empty_prefix=False)
 sv = SV("FGO查询")
 
 from .core import blacklist as blacklist_mod  # noqa: E402
+from .core import servant_detail  # noqa: E402
 
 blacklist_mod.bind(sv)   # 黑名单直接写进 GsCore 的 SV 配置
 
@@ -99,16 +100,18 @@ HELP_TEXT = (
     "— 查询 —\n"
     "fgo<名称> — 从者/礼装/御主衣服（别名直接打）\n"
     "fgo从者 剑 伊吹童子 — 从者卡（重名加职阶）\n"
+    "fgo从者技能 ／ fgo从者宝具 ／ fgo从者追加技能 ／ fgo从者职阶技能 — 资料细分（No./套号）\n"
     "fgo礼装 黑杯 ／ fgo御主衣服 决战用迦勒底制服\n"
     "fgo活动 ／ fgo卡池 ／ fgo日历 — 活动、卡池、公告\n"
-    "fgo阵容 弓冠 — Chaldea 共享阵容（下一页 翻页）\n"
+    "fgo阵容 弓冠 ／ fgo阵容 ex1冠 / ex2冠 — Chaldea 共享阵容（下一页 翻页）\n"
     "fgoC呆别名 — 反查叫法；fgo别名 添加 <名称> <叫法>\n"
     "— 个人数据 —\n"
     "fgo登录 → fgo确认 ／ fgo刷新 ／ fgo导入 ／ fgo登出\n"
-    "fgo档案 ／ fgo抽卡记录 ／ fgo周常 ／ fgo硬币\n"
+    "fgo档案 ／ fgo抽卡记录 ／ fgo抽卡明细 ／ fgo年抽卡记录 ／ fgo周常\n"
+    "fgo我的从者 ／ fgo我的百级从者 — 百级从者等级（120 / 101–119 / 100）\n"
     "— 趣味 / 设置 —\n"
     "fgo今日老婆 ／ fgo今日老公\n"
-    "fgo图鉴 ／ fgo图鉴 四星 ／ fgo图鉴 五星 弓\n"
+    "fgo我的图鉴 ／ fgo我的图鉴 四星 ／ fgo我的图鉴 五星 弓\n"
     "fgo设置 ／ fgo下载资源\n"
     "— 其他 —\n"
     "fgo测试 ／ fgo帮助"
@@ -160,7 +163,7 @@ except Exception as e:  # 老版本 core 没有 register_help 时静默跳过
     logger.debug(f"[FGOUID] register_help 跳过：{e}")
 
 
-_REGION_SUFFIX = re.compile(r"\s+(日服|国服|日|国)$")
+_REGION_SUFFIX = re.compile(r"\s+(日服|国服|最新|日|国)$")
 
 
 def _split_region(text: str) -> tuple[str, str | None]:
@@ -169,7 +172,7 @@ def _split_region(text: str) -> tuple[str, str | None]:
     m = _REGION_SUFFIX.search(t)
     if not m:
         return t, None
-    return t[:m.start()].strip(), ("JP" if "日" in m.group(1) else "CN")
+    return t[:m.start()].strip(), ("JP" if ("日" in m.group(1) or "最新" in m.group(1)) else "CN")
 
 
 async def send_servant_card(bot: Bot, ev: Event, row, set_no: int = 1,
@@ -189,6 +192,44 @@ async def send_servant_card(bot: Bot, ev: Event, row, set_no: int = 1,
         _maybe_tip_prewarm(bot, row["id"])
         return
     await bot.send(format_servant(row))
+
+
+async def _send_servant_detail(bot: Bot, ev: Event, row, mode: str,
+                               set_no: int = 1, region: str | None = None) -> None:
+    """发一张资料细分卡；出图关闭/失败回落文字。"""
+    from .core import servant_detail, servant_detail_card
+
+    built = servant_detail.build(str(row["id"]), mode, set_no, region)
+    if built.get("missing"):
+        return await bot.send(f"没有找到「{row['name']}」的{servant_detail.MODES.get(mode, '资料')}。")
+    if image_on(ev):
+        try:
+            png = await servant_detail_card.get_png(built, quality_of(ev))
+        except Exception as e:
+            logger.warning(f"[FGOUID] 从者资料卡渲染失败，降级文字：{e}")
+            png = None
+        if png:
+            return await bot.send(MessageSegment.image(png))
+    await bot.send(servant_detail.format_text(built))
+
+
+async def _send_detail_arg(bot: Bot, ev: Event, arg: str, mode: str,
+                           set_no: int = 1, region: str | None = None,
+                           silent: bool = False) -> None:
+    if not arg:
+        cmd = {"skills": "fgo从者技能", "np": "fgo从者宝具",
+               "append": "fgo从者追加技能", "class": "fgo从者职阶技能"}[mode]
+        return await bot.send(f"用法：{cmd} <从者名/编号>　例如 {cmd} 摩根")
+    rows = find_servants(arg)
+    if not rows:
+        if silent:
+            return
+        return await bot.send(f"未找到从者：{arg}（可用「职阶 + 名称」区分重名）")
+    if len(rows) > 1:
+        return await bot.send(candidate_text(rows, parse_servant_query(arg)[0] or arg))
+    if mode == "class" and int(set_no or 1) != 1:
+        return await bot.send("职阶技能没有套号。\n用法：fgo从者职阶技能 <从者名/编号>")
+    await _send_servant_detail(bot, ev, rows[0], mode, set_no, region)
 
 
 async def send_mystic_card(bot: Bot, ev: Event, row) -> None:
@@ -353,6 +394,16 @@ async def fgo_servant(bot: Bot, ev: Event):
         return
     name = (ev.text or "").strip()
     name, region = _split_region(name)
+    # 从者资料细分卡：fgo从者技能 / fgo从者宝具 / fgo从者追加技能
+    detail = servant_detail.parse_query(name)
+    if detail is not None:
+        mode, arg, dset, ok = detail
+        if not ok:
+            if mode == "class":
+                return await bot.send(
+                    "职阶技能没有套号。\n用法：fgo从者职阶技能 <从者名/编号>")
+            return
+        return await _send_detail_arg(bot, ev, arg, mode, dset, region)
     # 末尾数字 = 第几套技能/宝具：fgo从者 所长 2
     set_no = 1
     m_set = re.search(r"\s(\d{1,2})$", name)
@@ -414,25 +465,10 @@ async def fgo_mystic(bot: Bot, ev: Event):
 
 @sv.on_command("活动", block=True)
 async def fgo_event(bot: Bot, ev: Event):
+    """fgo活动 = fgo日历：都出官网公告日历（同一结果）。"""
     if _rate_limited(bot, ev):
         return
-    kw = (ev.text or "").strip()
-    if not kw:                       # 不带词 = 日历（活动 + 维护），不再单独出一张列表卡
-        return await fgo_calendar(bot, ev)
-    rows = search_events(kw)
-    if not image_on(ev):
-        return await bot.send(format_events(rows))
-    try:
-        png = await asyncio.wait_for(get_event_png(rows, kw, quality_of(ev)), timeout=25)
-    except asyncio.TimeoutError:
-        logger.info("[FGOUID] 活动卡首次渲染超时，先发文字版")
-        return await bot.send(format_events(rows) + "\n（活动卡首次生成要下图，稍后再发一次就有图了）")
-    except Exception as e:
-        logger.warning(f"[FGOUID] 活动卡渲染失败，降级文字：{e}")
-        png = None
-    if png:
-        return await bot.send(MessageSegment.image(png))
-    await bot.send(format_events(rows))
+    return await fgo_calendar(bot, ev)
 
 
 @sv.on_command("卡池", block=True)
@@ -440,18 +476,7 @@ async def fgo_gacha(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
     kw = (ev.text or "").strip()
-    rows = list_gacha(kw)
-    if not kw:
-        # 不带关键词时优先用官网公告（数据更及时，横幅也是官网原图）
-        try:
-            from .core.gacha_card import rows_from_news
-
-            news_rows = await asyncio.to_thread(news_mod.gacha_rows, 20)
-            live = rows_from_news(news_rows)
-            if len(live) >= 2:
-                rows = live
-        except Exception as e:
-            logger.warning(f"[FGOUID] 官网卡池取数失败，回落 wiki 快照：{e}")
+    rows = search_official_gacha(kw, limit=10)
     if not image_on(ev):
         return await bot.send(format_gacha(rows))
     try:
@@ -789,11 +814,13 @@ SETTING_ITEMS = {
     "限频": "rate", "频率": "rate", "rate": "rate",
     "公告": "notice", "notice": "notice",
     "抽卡记录": "hist", "记录": "hist", "hist": "hist",
-    "数据区服": "region", "区服": "region", "region": "region",
+    "数据区服": "region", "数据进度": "region", "进度": "region",
+    "区服": "region", "region": "region",
 }
 
 
 @sv.on_command("设置", block=True)
+@admin_only
 async def fgo_settings(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -819,7 +846,7 @@ async def _settings_dispatch(bot: Bot, ev: Event, arg: str):
     item, _, val = arg.partition(" ")
     key = SETTING_ITEMS.get(item.strip().lower())
     if not key:
-        items = "出图 / 语言 / 画质 / 技能 / 限频 / 公告 / 抽卡记录"
+        items = "出图 / 语言 / 画质 / 技能 / 数据进度 / 限频 / 公告 / 抽卡记录"
         return await bot.send(f"用法：fgo设置 <项> <值>\n可选：{items}\n"
                               f"例：[b]fgo设置 画质 高清[/b]　[b]fgo设置 出图 关[/b]")
     ev2 = copy.copy(ev)
@@ -833,6 +860,7 @@ async def _settings_dispatch(bot: Bot, ev: Event, arg: str):
 
 
 @sv.on_command("设置抽卡记录", block=True)
+@admin_only
 async def fgo_set_hist(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -867,10 +895,10 @@ async def fgo_set_region(bot: Bot, ev: Event):
     arg = (ev.text or "").strip()
     want = parse_region(arg)
     if not want:
-        return await bot.send("用法：fgo设置 数据区服 国服/日服")
+        return await bot.send("用法：fgo设置 数据进度 国服/最新")
     put(scope_of(ev), "region", want)
-    return await bot.send(f"数据区服已设为「{'日服' if want == 'JP' else '国服'}」。"
-                          f"查从者时也可临时加「日 / 国」：fgo摩根 日")
+    return await bot.send(f"数据进度已设为「{'最新（含未实装）' if want == 'JP' else '国服（只看已实装）'}」。"
+                          f"查从者时也可临时加「最新 / 国服」：fgo摩根 最新")
 
 
 async def fgo_set_lang(bot: Bot, ev: Event):
@@ -920,7 +948,7 @@ async def fgo_set_skill(bot: Bot, ev: Event):
     await bot.send(f"技能数值已切换为{tip} ✅")
 
 
-@sv.on_command(("图鉴", "从者图鉴"), block=True)
+@sv.on_command(("图鉴", "从者图鉴", "我的图鉴"), block=True)
 async def fgo_collection(bot: Bot, ev: Event):
     """从者图鉴：默认五星，可加 4星 / 全部；按图鉴编号倒序（实装时间从新到旧）。"""
     if _rate_limited(bot, ev):
@@ -931,7 +959,7 @@ async def fgo_collection(bot: Bot, ev: Event):
     if any(k in arg for k in ("全部", "所有", "all")):
         return await bot.send(
             "图鉴不支持「全部」——数据量太大，太长没法看。\n"
-            "用法：fgo图鉴（五星）／fgo图鉴 四星／fgo图鉴 五星 弓／fgo图鉴 四星 术")
+            "用法：fgo我的图鉴（五星）／fgo我的图鉴 四星／fgo我的图鉴 五星 弓／fgo我的图鉴 四星 术")
     mode = "4" if any(k in arg for k in ("4星", "四星", "4★", "四")) else "5"
     cls = ""
     for word, key in CLS_WORDS.items():
@@ -946,7 +974,7 @@ async def fgo_collection(bot: Bot, ev: Event):
         rest = rest.replace(word, "")
     if rest.strip():
         return await bot.send(
-            "用法：fgo图鉴（五星）／fgo图鉴 四星／fgo图鉴 五星 弓／fgo图鉴 四星 术\n"
+            "用法：fgo我的图鉴（五星）／fgo我的图鉴 四星／fgo我的图鉴 五星 弓／fgo我的图鉴 四星 术\n"
             "职阶可写：剑 弓 枪 骑 术 杀 狂 裁 仇 月癌 AE 降临 伪装 盾 兽")
 
     model = await asyncio.to_thread(collect, ev.user_id, mode, cls)
@@ -964,33 +992,37 @@ async def fgo_collection(bot: Bot, ev: Event):
 _bg_tasks: set[asyncio.Task] = set()
 
 
-async def _prewarm_then_report(bot: Bot, limit: int) -> None:
-    async def _say(text: str) -> None:
-        for _ in range(2):
-            try:
-                await bot.send(text)
-                return
-            except Exception as e:
-                logger.debug(f"[FGOUID] 预热消息发送失败，重试：{e}")
+_PREWARM_TASK: "asyncio.Task | None" = None
 
+
+async def _prewarm_job(bot: Bot, tiers: tuple, budget: int) -> None:
+    """后台连续下载热点素材，完成后汇报一条结果。"""
     try:
-        r = await prewarm_run(limit)
-    except Exception as e:
-        logger.warning(f"[FGOUID] 素材预热中断：{e}")
+        r = await prewarm_run_all(tiers=tiers, time_budget=budget)
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"[FGOUID] 素材下载中断：{e}")
         try:
-            await bot.send(f"素材预热中断：{e}")
+            await bot.send(f"素材下载中断：{e}")
         except Exception:
             pass
         return
     st = r["status"]
-    if st.get("pending", 0) > 0:
-        await _say(f"本批完成 {r['ok']}/{r['asked']} 张 · 总进度 {st['done']}/{st['total']}"
-                   f"（还剩 {st['pending']} 张，再发 fgo下载资源 继续）")
-    msg = f"素材预热完成：本批 {r['ok']}/{r['asked']} 张"
-    if r["failed"]:
-        msg += f"（{r['failed']} 张没下来，下次会重试）"
-    msg += f"\n总进度 {st['done']}/{st['total']}"
-    await _say(msg)
+    mins = r["elapsed"] / 60
+    lines = [f"素材下载完成：成功 {r['ok']} 个文件，失败 {r['failed']} 个，用时约 {mins:.0f} 分钟。"]
+    if r.get("downgraded"):
+        lines.append("（下载过程中遇到 CDN 限流，已自动降低并发并等待重试）")
+    if st["files_pending"]:
+        lines.append(f"还剩 {st['files_pending']} 个文件"
+                     f"（约 {st['bytes_remaining'] / 1024 / 1024:.0f}MB），再发 fgo下载资源 继续。")
+    else:
+        lines.append(f"热点素材已全部就绪（{st['files_total']} 个文件）。")
+    lines.append(f"缓存 {prewarm_cached_mb()}MB。")
+    for _ in range(2):
+        try:
+            await bot.send("\n".join(lines))
+            return
+        except Exception:
+            pass
 
 
 _TIP_SENT: set[str] = set()
@@ -1464,26 +1496,32 @@ async def fgo_set_rate(bot: Bot, ev: Event):
 
 @sv.on_command("下载资源", block=True)
 async def fgo_prewarm(bot: Bot, ev: Event):
+    """按热点优先级在后台连续下载素材（仅管理员），完成后汇报。"""
     if _rate_limited(bot, ev):
         return
+    if not is_admin(ev):
+        return await bot.send("仅管理员可触发素材下载（GsCore masters）。")
+    global _PREWARM_TASK
     arg = (ev.text or "").strip()
-    if arg in ("全部", "all"):
-        limit = MAX_BATCH
-    elif arg.isdigit():
-        limit = max(1, min(int(arg), MAX_BATCH))
-    else:
-        limit = DEFAULT_BATCH
-    st = prewarm_status()
-    if st["pending"] <= 0:
-        return await bot.send(f"素材已经全部预热完了（{st['total']} 张），直接查就行")
-    n = min(limit, st["pending"])
-    task = asyncio.create_task(_prewarm_then_report(bot, limit))
-    _bg_tasks.add(task)
-    task.add_done_callback(_bg_tasks.discard)
-    await bot.send(
-        f"开始后台预热 {n} 张素材（全量 {st['total']}，已完成 {st['done']}）\n"
-        "下载期间查图会更快，完事我再报一次"
-    )
+    full = arg in ("全部", "all")
+    tiers = (0, 1, 2, 3, 4) if full else (0, 1, 2)
+    budget = 180 * 60 if full else 40 * 60
+    if arg.isdigit():                      # 自定义时间预算（分钟）
+        budget = max(1, min(int(arg), 240)) * 60
+    st = prewarm_status(tiers)
+    if st["files_pending"] <= 0:
+        return await bot.send(f"热点素材已经全部下完了（{st['files_total']} 个文件）。")
+    if _PREWARM_TASK and not _PREWARM_TASK.done():
+        return await bot.send(f"后台下载进行中：{st['files_done']}/{st['files_total']}，"
+                              "完成后会汇报。")
+    est = prewarm_estimate(st["bytes_remaining"], st["bps"])
+    _PREWARM_TASK = asyncio.create_task(_prewarm_job(bot, tiers, budget))
+    _bg_tasks.add(_PREWARM_TASK)
+    _PREWARM_TASK.add_done_callback(_bg_tasks.discard)
+    mb = st["bytes_remaining"] / 1024 / 1024
+    scope = "全部素材" if full else "热点素材（头像 → 4/5★立绘 → 技能图标）"
+    await bot.send(f"开始后台下载{scope}：{st['files_pending']} 个文件 / 约 {mb:.0f}MB，"
+                   f"图片数据量大，预计约 {est} 分钟。\n下载完成后汇报结果。")
 
 
 # 启动时静默预热接下来几期的卡池横幅：首图慢主要慢在下这 150KB/张的图
@@ -1492,10 +1530,6 @@ async def _startup_prewarm() -> None:
         await prewarm_banners(12)
     except Exception as e:
         logger.debug(f"[FGOUID] 卡池横幅预热跳过：{e}")
-    try:
-        await prewarm_event_banners(6)
-    except Exception as e:
-        logger.debug(f"[FGOUID] 活动横幅预热跳过：{e}")
 
 
 try:
@@ -1521,7 +1555,9 @@ KNOWN_SUBCOMMANDS = (
     "确认", "继续", "登录确认", "登出", "解绑", "刷新", "增量", "登陆", "登陆确认",
     "从者", "礼装", "活动", "卡池", "御主衣服", "测试", "帮助", "今日老婆", "老婆",
     "每日一抽", "一抽", "抽卡", "图鉴", "下载资源", "设置", "别名", "羁绊",
-    "我的羁绊", "羁绊户口",
+    "最近抽卡记录", "最近召唤记录", "抽卡明细", "召唤明细",
+    "年抽卡记录", "年度抽卡记录", "当年抽卡记录",
+    "我的羁绊", "羁绊户口", "我的从者", "我的百级从者", "我的硬币", "我的图鉴",
 )
 
 
@@ -1571,7 +1607,8 @@ async def _alias_query(bot: Bot, ev: Event, name: str):
     name = (name or "").strip(" 　·・,，。")
     if not name:
         return await bot.send("用法：fgo<名称>别名，比如 fgoC呆别名 / fgo奥伯龙别名")
-    matches = searcher.resolve(name, scope_of(ev))
+    # 别名查询只认名称/别名，不查图鉴编号（fgo别名 215 按别名找两仪式）
+    matches = searcher.resolve(name, scope_of(ev), allow_cno=False)
     if not matches:
         return await bot.send(
             f"没找到「{name}」\n"
@@ -1619,8 +1656,14 @@ async def fgo_any(bot: Bot, ev: Event):
         return
     # 抽卡记录的各种词序（fgo抽卡全部记录 / fgo记录抽卡…）统一走记录卡
     if ("抽卡" in text or "召唤" in text) and "记录" in text:
-        return await _send_summon_card(bot, ev,
-                                       mode="all" if "全部" in text else "year")
+        if "全部" in text:
+            return await _send_summon_card(bot, ev, mode="all")
+        m_year = re.search(r"(20\d{2})", text)
+        if m_year:
+            return await _send_summon_card(bot, ev, mode="year", year=int(m_year.group(1)))
+        if "最近" not in text and "年" in text:
+            return await _send_summon_card(bot, ev, mode="year")
+        return await _send_recent_card(bot, ev)
     if text.startswith(KNOWN_SUBCOMMANDS):
         return
     # 末尾数字 = 第几套技能/宝具（fgo所长 2）；只有从者卡用得到
@@ -1638,6 +1681,14 @@ async def fgo_any(bot: Bot, ev: Event):
     # fgoC呆别名 / fgo奥伯龙别名：查这个条目在机器人里的全部叫法
     if query.endswith("别名") and len(query) > 2:
         return await _alias_query(bot, ev, query[:-2])
+    # fgo蓝呆技能 / fgo蓝呆宝具 / fgo蓝呆追加技能：简略式只认名称/别名
+    detail_mode = ""
+    for token, mode in servant_detail.DETAIL_MODES:
+        if query.endswith(token) and len(query) > len(token):
+            base = query[:-len(token)].strip(" 　·・,，。")
+            if base:
+                query, detail_mode = base, mode
+                break
     # 「名字 + 职阶」也认（fgo玉藻前 术）：拆出职阶后按职阶过滤
     cls_filter = ""
     m_cls = re.search(r"\s+([^\s]{1,4})$", query)
@@ -1648,7 +1699,8 @@ async def fgo_any(bot: Bot, ev: Event):
         if _cls and _nm:
             cls_filter, query = _cls, _nm
     scope = scope_of(ev)
-    matches = searcher.resolve(query, scope)
+    # 自由查询 fgo<词>：只认名称/别名，数字不当图鉴编号（fgo215 不查 No.215）
+    matches = searcher.resolve(query, scope, allow_cno=False)
     # 「名字 + 职阶」的职阶过滤要在别名捷径之前做，否则 fgo玉藻前 术
     # 会被别名捷径直接放行成两条候选
     if cls_filter:
@@ -1657,6 +1709,14 @@ async def fgo_any(bot: Bot, ev: Event):
                     if et == "servant" else rows)
                    for et, rows in matches]
         matches = [(et, rows) for et, rows in matches if rows]
+    if detail_mode:
+        matches = [(et, rows) for et, rows in matches if et == "servant"]
+        if not matches:
+            return
+        rows = matches[0][1]
+        if len(rows) > 1:
+            return await bot.send(candidate_text(rows, parse_servant_query(query)[0] or query))
+        return await _send_servant_detail(bot, ev, rows[0], detail_mode, set_no, region)
     # 别名命中（「C呆」→ 阿尔托莉雅·卡斯特、「黑杯」→ 黑之圣杯）直接放行，
     # 自定义别名和内置别名表都算
     from .core.db import alias_targets
@@ -1687,7 +1747,7 @@ async def fgo_any(bot: Bot, ev: Event):
 async def fgo_alias(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
-    from .core.db import alias_targets, alias_total
+    from .core.db import alias_targets, alias_total, entity_name_exists
 
     scope = scope_of(ev)
     action, rest = _alias_parse(ev.text or "")
@@ -1731,7 +1791,7 @@ async def fgo_alias(bot: Bot, ev: Event):
     alias = tokens[-1]
     target = " ".join(tokens[:-1]).strip()
 
-    matches = searcher.resolve(target, scope)
+    matches = searcher.resolve(target, scope, allow_cno=False)
     if etype:
         matches = [(t, rows) for t, rows in matches if t == etype]
     if not matches:
@@ -1763,6 +1823,9 @@ async def fgo_alias(bot: Bot, ev: Event):
         except Exception:
             return False
 
+    if entity_name_exists(alias):
+        return await bot.send(f"「{alias}」是正式名，不能作为别名；直接发这个名字即可")
+
     builtin = alias_targets(alias)
     if builtin:
         if any(_same_target(t, i) for t, i in builtin):
@@ -1791,6 +1854,7 @@ async def fgo_alias(bot: Bot, ev: Event):
 NOTICE_TASK = "FGO维护公告"
 NOTICE_HOURS = range(8, 23)          # 白天 8-23 点之间每小时扫一次
 HIST_TIDY_HOUR = 4                   # 每天 4 点整理详细抽卡记录
+_SYNCING_UIDS: set[str] = set()      # 正在同步的用户：整理任务跳过，避免并发覆盖
 
 
 async def _notice_push_once() -> int:
@@ -1880,14 +1944,17 @@ def _register_jobs() -> None:
 
 
 async def _tidy_all_hist() -> None:
-    """整理所有用户的详细抽卡记录（清理过期、更新起止时间、裁掉 3 年以前的快照）。"""
+    """整理所有用户的详细抽卡记录（去重、清理过期、更新起止时间、裁年度快照）。"""
     from .core import hist_store, userprofile
 
     try:
         total = 0
         for item in userprofile.list_all():
-            uid = item["uid"]
-            meta = userprofile.load_meta(uid) or {}
+            account = item.get("account") or item["uid"]
+            if account in _SYNCING_UIDS:
+                logger.info(f"[FGOUID] 抽卡记录整理跳过 {account}：正在同步")
+                continue
+            meta = userprofile.load_meta(account) or {}
             sync = meta.get("sync") or {}
             hist = sync.get("hist") or {}
             if not hist:
@@ -1895,8 +1962,42 @@ async def _tidy_all_hist() -> None:
             full = {pid: rows for pid, rows in hist.items()}
             out, info = hist_store.tidy(full)
             sync["hist"] = out
-            sync["hist_range"] = {k: info[k] for k in ("start", "end", "pools", "rows")}
-            sync["hist_range"]["at"] = int(time.time())
+            # 裁剪后卡行可能变少：把完整性基线重设到裁剪后的状态，避免误报缺口
+            base = dict(sync.get("hist_base") or {})
+            nums_now = sync.get("nums") or {}
+            for pid, rows in out.items():
+                b = base.get(pid)
+                if b and hist_store.pool_cards(rows) < int(b.get("cards") or 0):
+                    base[pid] = {"num": int(nums_now.get(pid) or 0),
+                                 "cards": hist_store.pool_cards(rows)}
+            base = {k: v for k, v in base.items() if k in out or k in nums_now}
+            sync["hist_base"] = base
+            sync.pop("hist_range", None)
+            sync["hist_range"] = {"start": info["start"], "end": info["end"],
+                                  "pools": info["pools"], "rows": info["rows"],
+                                  "incomplete": bool(sync.get("hist_gaps")),
+                                  "at": int(time.time())}
+            # 年度聚合：已结束的年份生成一份快照（先生成、后裁剪的顺序见下）
+            from .core import recent_record as _recent
+
+            year_agg = dict(meta.get("year_agg") or {})
+            cur_year = int(time.strftime("%Y"))
+            years = set()
+            for rows in full.values():
+                for r in rows:
+                    y = _recent.year_of(hist_store._row_key(r)[2])
+                    if y:
+                        years.add(y)
+            for y in sorted(years):
+                if 0 < y < cur_year and str(y) not in year_agg:
+                    try:
+                        year_agg[str(y)] = _recent.year_summary(
+                            {"sync": {**sync, "hist": full}}, y)
+                    except Exception as e:
+                        logger.warning(f"[FGOUID] 年度聚合失败 {account} {y}：{e}")
+            for k in sorted(year_agg)[:-3]:
+                year_agg.pop(k, None)
+            meta["year_agg"] = year_agg
             meta["sync"] = sync
             snap_meta = {"snapshots": meta.get("snapshots") or {},
                          "snapshots_at": meta.get("snapshots_at") or {}}
@@ -1905,9 +2006,9 @@ async def _tidy_all_hist() -> None:
                 for old_year in snaps[:-3]:
                     snap_meta["snapshots"].pop(old_year, None)
                     snap_meta["snapshots_at"].pop(old_year, None)
-            userprofile.update_meta(uid, {"sync": sync, **snap_meta})
+            userprofile.update_meta(account, {"sync": sync, "year_agg": year_agg, **snap_meta})
             total += info["rows"]
-            logger.info(f"[FGOUID] 抽卡记录整理 {uid}：{hist_store.describe(info)}"
+            logger.info(f"[FGOUID] 抽卡记录整理 {account}：{hist_store.describe(info)}"
                         + (f"（清理 {info['dropped']} 条）" if info.get("dropped") else ""))
         logger.info(f"[FGOUID] 抽卡记录整理完成，共 {total} 条")
     except Exception as e:
@@ -1933,9 +2034,9 @@ def _fmt_span(item: dict) -> str:
 
 
 def calendar_text(limit: int = 12) -> str:
-    items = [i for i in news_mod.calendar(limit) if i.get("start_at")]
+    items = [i for i in official_calendar(limit) if i.get("start_at")]
     if not items:
-        return "日历还是空的：还没有抓到带时间的活动公告（官网公告每小时同步一次）"
+        return "日历还是空的：fgo.db 里还没有带时间的官网活动公告（更新插件后生效）"
     today = date.today().isoformat()
     lines = [f"【FGO 日历】进行中 / 即将开始（{len(items)} 项）"]
     for it in items:
@@ -1945,10 +2046,7 @@ def calendar_text(limit: int = 12) -> str:
         title = re.sub(r"[「」『』【】]", "", it["title"]).strip("！! ").strip()
         title = re.sub(r"^(限时|预告|公告)", "", title).strip()
         lines.append(f"· {_fmt_span(it)} ｜{tag}｜ {title[:38]}")
-    extra = news_mod.dateless_count()
-    if extra:
-        lines.append(f"（另有 {extra} 条活动公告没标注时间，未列入）")
-    lines.append("数据来自 FGO 官网公告，过期条目自动清理")
+    lines.append("数据来自 FGO 官网公告（fgo.db），只读；更新插件后获取最新")
     return "\n".join(lines)
 
 
@@ -2089,85 +2187,174 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
 
     rep, usk = await fgo_login_core.top_login(sess, usk)
     fgo_uid = int((rep.get("userGame") or [{}])[0].get("userId") or sess.get("sguid") or 0)
-    old = userprofile.load_meta(fgo_uid) if fgo_uid else {}
-    sync_old = old.get("sync") or {}
-    known_nums = sync_old.get("nums") or {}
-    known_hist = sync_old.get("hist") or {}
-
-    fresh: dict[str, list[dict]] = {}
-    keep_hist = hist_on()                   # 关掉只是不落盘，照样拉来渲染「近期卡池」
-    if known_hist:
-        todo = fgo_login_core.changed_pools(rep, known_nums, known_hist)
-        if todo:
-            fresh, usk = await fgo_login_core.fetch_histories(
-                sess, rep, usk, only=todo, progress=progress)
-    else:
-        # 首次：边界由游戏返回的时间戳决定（探针池 / 已存历史），不写死天数
-        cutoff = fgo_login_core.retention_cutoff(known_hist)
-        fresh, usk = await fgo_login_core.fetch_histories(
-            sess, rep, usk, since=cutoff, progress=progress)
-
-    from .core import hist_store
-
-    old_full = {pid: fgo_login_core.expand(rows) for pid, rows in known_hist.items()}
-    if keep_hist:
-        merged, hist_info = hist_store.merge_hist(old_full, fresh)
-        # 防御：keep/append 分支绝不该让池子变少（曾出现 11 池同步后只剩 4 池，
-        # 导致五星归属全丢、被误判成「自选」）。真变少就取并集并告警。
-        if hist_info["action"] in ("keep", "append") and len(merged) < len(old_full):
-            logger.warning(
-                f"[FGOUID] 抽卡记录异常收缩：{len(old_full)} → {len(merged)} 池，已按并集保留")
-            union = dict(old_full)
-            union.update(merged)
-            merged = union
-            hist_info["pools"] = len(merged)
-            hist_info["rows"] = sum(len(v) for v in merged.values())
-        if hist_info["action"] == "reset":
-            logger.info(f"[FGOUID] 抽卡记录断档 {hist_info['gap_days']} 天，旧记录已作废，重新累积")
-    else:
-        # 关掉保留：退回加开关之前的老规则——照常拉、照常合并存盘，
-        # 只是不做断档判断、不起后台整理任务
-        merged = dict(old_full)
-        merged.update(fresh)
-        hist_info = {"action": "keep", "start": 0, "end": 0,
-                     "pools": len(merged), "rows": sum(len(v) for v in merged.values()),
-                     "gap_days": 0}
-
-    model = card_model(rep, merged, "year", snapshots=(old.get("snapshots") or {}))
-    nums = {str(int(r["gachaId"])): int(r.get("num") or 0)
-            for r in (rep.get("userGacha") or [])}
-    meta = _extra_meta(rep, len(merged))
-    # 留一份 userGacha 原始行（字段少、体积小）：卡池 id 没映射时，
-    # 只能靠这里的字段（开池时间/类型）判断它是不是福袋
-    gacha_raw = []
+    region = str(sess.get("region") or "")
+    account = userprofile.account_key(region, fgo_uid) if fgo_uid else ""
+    if account:
+        _SYNCING_UIDS.add(account)
     try:
-        gacha_raw = [
-            {k: v for k, v in r.items() if k in
-             ("gachaId", "num", "openedAt", "closedAt", "gachaType", "type", "isDaily")}
-            for r in (rep.get("userGacha") or [])
-        ]
-    except Exception:
-        pass
-    meta["sync"] = {
-        "at": int(time.time()),
-        "nums": nums,
-        "hist": {pid: fgo_login_core.compact(rows) for pid, rows in merged.items()},
-        "gacha_raw": gacha_raw,
-        # 只读模式不覆盖已存的区间统计
-        "hist_range": ({"start": hist_info["start"], "end": hist_info["end"],
-                        "pools": hist_info["pools"], "rows": hist_info["rows"],
-                        "action": hist_info["action"], "gap_days": hist_info["gap_days"],
-                        "at": int(time.time())}
-                       if keep_hist else (sync_old.get("hist_range") or {})),
-    }
-    if not merged and not known_hist:
-        logger.info("[FGOUID] 首次同步没取到逐抽记录：该账号近期没有抽卡，"
-                    "或记录已超出游戏端 60 天保留期")
-        model["_no_hist"] = True
-    logger.info(f"[FGOUID] 同步完成：卡池 {len(merged)}，本次拉取 {len(fresh)}，"
-                f"记录 {hist_info['rows']} 条"
-                + (f"（{hist_info['action']}，断档自动重置）" if keep_hist else "（未启用断档重置）"))
-    return rep, model, meta, usk
+        old = userprofile.load_meta(account) if account else {}
+        sync_old = old.get("sync") or {}
+        known_nums = sync_old.get("nums") or {}
+        known_hist = sync_old.get("hist") or {}
+
+        fresh: dict[str, list[dict]] = {}
+        handled: set[int] = set()
+        keep_hist = hist_on()                   # 关掉只是不落盘，照样拉来渲染「近期卡池」
+        # 抓取成功/明确跳过的池才推进 seen；失败的池不推进，下次登录重试
+        known_seen = dict(sync_old.get("hist_seen") or known_nums or {})
+        # 旧逻辑会把没见过/没拉过的池记成 seen=0，冒充基线；0 不能当基线
+        if int(sync_old.get("hist_seen_ver") or 0) < 3:
+            known_seen = {k: v for k, v in known_seen.items() if int(v or 0) > 0}
+        # 一次性回补：旧逻辑会把「卡池表没收录、被窗口过滤」的池也写进 hist_seen，
+        # 导致补了名字也不重拉。这里把「没有 hist、又不在卡池表」的 seen 清掉重问一次。
+        if sync_old.get("hist_seen_ver") != 2:
+            try:
+                from .core.db import _conn
+
+                con = _conn()
+                try:
+                    raw_ids = {int(r[0]) for r in con.execute("SELECT id FROM gacha_names")}
+                finally:
+                    con.close()
+                for gid in list(known_seen):
+                    if gid not in known_hist and int(gid) not in raw_ids:
+                        known_seen.pop(gid, None)
+            except Exception:
+                pass
+        if known_hist:
+            alive = fgo_login_core.pools_in_window(
+                [int(r["gachaId"]) for r in (rep.get("userGacha") or [])
+                 if int(r.get("num") or 0) > 0],
+                int(time.time()) - 75 * 86400,
+                fgo_login_core._user_times(rep))
+            todo = fgo_login_core.changed_pools(rep, known_seen, known_hist,
+                                                eligible=alive)
+            if todo:
+                fresh, usk, handled = await fgo_login_core.fetch_histories(
+                    sess, rep, usk, only=todo, progress=progress)
+        else:
+            # 首次：边界由游戏返回的时间戳决定（探针池 / 已存历史），不写死天数
+            cutoff = fgo_login_core.retention_cutoff(known_hist)
+            fresh, usk, handled = await fgo_login_core.fetch_histories(
+                sess, rep, usk, since=cutoff, progress=progress)
+
+        from .core import hist_store
+
+        nums = {str(int(r["gachaId"])): int(r.get("num") or 0)
+                for r in (rep.get("userGacha") or [])}
+        old_full = {pid: fgo_login_core.expand(rows) for pid, rows in known_hist.items()}
+        now = int(time.time())
+        gaps = list(sync_old.get("hist_gaps") or [])
+        # 旧版本产生的「0 天缺口」是 seen=0 假基线造成的，不是真实断档
+        if int(sync_old.get("hist_seen_ver") or 0) < 3:
+            gaps = [g for g in gaps if int(g.get("days") or 0) > 0]
+        base = dict(sync_old.get("hist_base") or {})
+        seen = dict(known_seen)
+        last_sync_at = int(sync_old.get("at") or 0)
+        gap_days = max(0, (now - last_sync_at) // 86400) if last_sync_at else 0
+        missing: dict[str, int] = {}
+        if keep_hist:
+            merged, hist_info = hist_store.merge_hist(old_full, fresh)
+            missing = hist_store.missing_draws(known_seen, nums, fresh, last_sync_at)
+            # 上次没见过、这次拉不到任何卡行的池：如果又隔了超过保留期，
+            # 说明期间抽过但记录已经过期，按缺口计。
+            if last_sync_at and gap_days > hist_store.GAP_DAYS:
+                for pid in handled:
+                    if pid in missing or known_seen.get(pid) is not None:
+                        continue
+                    if int(nums.get(pid) or 0) <= 0:
+                        continue
+                    if hist_store.pool_cards(fresh.get(pid) or []) == 0:
+                        missing[pid] = int(nums.get(pid) or 0)
+            for pid in handled:
+                seen[pid] = nums.get(pid, 0)
+            for pid, rows in merged.items():
+                if pid not in base:
+                    # 首次抓到这个池：以当时 num/卡行作为完整性基线
+                    cards_n = hist_store.pool_cards(rows)
+                    base[pid] = {"num": nums.get(pid, 0), "cards": cards_n,
+                                 "partial": cards_n < int(nums.get(pid) or 0)}
+            if missing:
+                gaps.append({"from": last_sync_at, "to": now, "days": gap_days,
+                             "missing": sum(missing.values()), "pools": len(missing)})
+                gaps = gaps[-12:]
+                logger.info(f"[FGOUID] 抽卡记录缺口：{len(missing)} 个池、"
+                            f"约 {sum(missing.values())} 抽没有记录（登录间隔 {gap_days} 天）")
+            # 防御：并集合并绝不该让池子变少；真变少就取并集并告警
+            if len(merged) < len(old_full):
+                logger.warning(
+                    f"[FGOUID] 抽卡记录异常收缩：{len(old_full)} → {len(merged)} 池，已按并集保留")
+                union = dict(old_full)
+                union.update(merged)
+                merged = union
+                hist_info["pools"] = len(merged)
+                hist_info["rows"] = sum(len(v) for v in merged.values())
+        else:
+            # 关掉保留：退回加开关之前的老规则——照常拉、照常合并存盘，
+            # 只是不做断档判断、不起后台整理任务
+            merged = dict(old_full)
+            merged.update(fresh)
+            hist_info = {"action": "keep", "start": 0, "end": 0,
+                         "pools": len(merged), "rows": sum(len(v) for v in merged.values()),
+                         "gap_days": 0}
+        incomplete = bool(gaps)
+
+        model = card_model(rep, merged, "year", snapshots=(old.get("snapshots") or {}))
+        nums = {str(int(r["gachaId"])): int(r.get("num") or 0)
+                for r in (rep.get("userGacha") or [])}
+        meta = _extra_meta(rep, len(merged))
+        # 旅程记录：持有/百级要把灵基保管室并进来，主线要 userQuest；统一在同步时算好。
+        try:
+            from .core import journey as journey_mod
+
+            model["journey"] = journey_mod.build(rep, model, meta)
+        except Exception as e:
+            logger.warning(f"[FGOUID] 旅程数据计算失败：{e}")
+        # 留一份 userGacha 原始行（字段少、体积小）：卡池 id 没映射时，
+        # 只能靠这里的字段（开池时间/类型）判断它是不是福袋
+        gacha_raw = []
+        try:
+            gacha_raw = [
+                {k: v for k, v in r.items() if k in
+                 ("gachaId", "num", "tenNum", "freeDrawAt", "updatedAt", "createdAt",
+                  "status", "openedAt", "closedAt", "gachaType", "type", "isDaily")}
+                for r in (rep.get("userGacha") or [])
+            ]
+        except Exception:
+            pass
+        meta["sync"] = {
+            "at": int(time.time()),
+            "nums": nums,
+            "hist": {pid: fgo_login_core.compact(rows) for pid, rows in merged.items()},
+            "gacha_raw": gacha_raw,
+            # 只读模式不覆盖已存的区间统计
+            "hist_seen": seen if keep_hist else (sync_old.get("hist_seen") or {}),
+            "hist_seen_ver": 3,
+            "hist_base": base if keep_hist else (sync_old.get("hist_base") or {}),
+            "hist_gaps": gaps if keep_hist else (sync_old.get("hist_gaps") or []),
+            "hist_incomplete": incomplete if keep_hist
+                               else bool(sync_old.get("hist_incomplete")),
+            # 只读模式不覆盖已存的区间统计
+            "hist_range": ({"start": hist_info["start"], "end": hist_info["end"],
+                            "pools": hist_info["pools"], "rows": hist_info["rows"],
+                            "action": hist_info["action"],
+                        "gap_days": int((gaps[-1] or {}).get("days") or 0) if gaps else 0,
+                            "incomplete": bool(gaps),
+                            "at": int(time.time())}
+                           if keep_hist else (sync_old.get("hist_range") or {})),
+        }
+        if not merged and not known_hist:
+            logger.info("[FGOUID] 首次同步没取到逐抽记录：该账号近期没有抽卡，"
+                        "或记录已超出游戏端 60 天保留期")
+            model["_no_hist"] = True
+        logger.info(f"[FGOUID] 同步完成：卡池 {len(merged)}，本次拉取 {len(fresh)}，"
+                    f"记录 {hist_info['rows']} 条"
+                    + (f"（{hist_info['action']}，断档只标记不删）" if keep_hist
+                       else "（未启用断档判断）"))
+        return rep, model, meta, usk
+    finally:
+        if account:
+            _SYNCING_UIDS.discard(account)
 
 
 @sv.on_fullmatch(("刷新", "增量"), block=True)
@@ -2177,7 +2364,7 @@ async def fgo_refresh(bot: Bot, ev: Event):
     """用当前会话做增量同步，不重新扫码。"""
     from .core import profile_store, userprofile
 
-    uid = profile_store.uid_of(ev.user_id)
+    account = profile_store.uid_of(ev.user_id)
     info = _load_session(ev.user_id)
     if not info or time.time() - info["at"] > SESSION_TTL:
         _SESSIONS.pop(ev.user_id, None)
@@ -2187,22 +2374,47 @@ async def fgo_refresh(bot: Bot, ev: Event):
         return await bot.send("另一个账号正在同步，稍后再试。")
     await lock.acquire()
     try:
-        first = not uid          # 首次同步被中断过：没有档案，但授权还在
+        first = not account      # 首次同步被中断过：没有档案，但授权还在
         await bot.send("开始首次同步…（首次约 1~3 分钟）" if first else "开始增量同步…")
         sess = info["sess"]
+        region = str(sess.get("region") or "")
+        if not region and account and ":" in account:
+            # 旧会话文件没写 region：至少沿用已绑定区服，别把区服档案写回裸 UID
+            region = account.split(":", 1)[0]
+            sess["region"] = region
+        region_cn = {"android": "安卓", "ios": "苹果", "uo": "渠道"}.get(region, region)
+        if account and ":" in account:
+            bound_region = account.split(":", 1)[0]
+            if region and bound_region != region:
+                bound_cn = {"android": "安卓", "ios": "苹果", "uo": "渠道"}.get(
+                    bound_region, bound_region)
+                return await bot.send(
+                    f"当前 QQ 绑定的是「{bound_cn}」账号，"
+                    f"但本次登录会话是「{region_cn}」。\n"
+                    "请重新 fgo登录 并用 fgo确认 指定区服；或先 fgo登出 再绑定。")
         rep, model, meta, latest_usk = await _sync_account(sess, None, info.get("usk"))
-        if not uid:
-            uid = int((rep.get("userGame") or [{}])[0].get("userId") or sess["sguid"])
-            profile_store.bind(ev.user_id, uid)
-        userprofile.save(uid, model, meta)
+        fgo_uid = int((rep.get("userGame") or [{}])[0].get("userId") or sess["sguid"])
+        if not account:
+            account = userprofile.account_key(region, fgo_uid)
+            profile_store.bind(ev.user_id, fgo_uid, region)
+        elif ":" not in account and region:
+            # 旧版裸 UID 绑定：借本次已知区服升级
+            account = userprofile.account_key(region, account)
+            profile_store.bind(ev.user_id, fgo_uid, region)
+        userprofile.save(account, model, meta)
         _save_session(ev.user_id, sess, latest_usk)
-        await bot.send(f"刷新完成：{model['five_owned']} 骑五星 · {get_year_span(model)}")
+        await bot.send(f"刷新完成（{region_cn}区）：{model['five_owned']} 骑五星 · {get_year_span(model)}")
         if image_on(ev):
-            from .core.account_card import get_card_png, reconcile
+            from .core.recent_record import build as _recent_build, text as _recent_text
+            from .core.recent_record_card import get_png as _recent_png
 
-            png = await get_card_png(reconcile(model), quality_of(ev))
+            _meta = userprofile.load_meta(account) or meta
+            _data = _recent_build(_meta, model, userprofile.split_account(account)[1])
+            _saved_at = int((userprofile.info(account) or {}).get("saved_at") or 0)
+            png = await _recent_png(_data, _saved_at, quality_of(ev))
             if png:
                 return await bot.send(MessageSegment.image(png))
+            return await bot.send(_recent_text(_data))
     except Exception as e:
         logger.warning(f"[FGOUID] 刷新失败：{e}")
         if "SessionExpired" in type(e).__name__ or "resCode 88" in str(e):
@@ -2440,8 +2652,10 @@ async def _login_sync_job(bot: Bot, ev: Event, qq: str, sess: dict,
 
         rep, model, meta, latest_usk = await _sync_account(sess, _prog)
         fgo_uid = int((rep.get("userGame") or [{}])[0].get("userId") or sess["sguid"])
-        userprofile.save(fgo_uid, model, meta)
-        profile_store.bind(qq, fgo_uid)
+        region = str(sess.get("region") or "")
+        account = userprofile.account_key(region, fgo_uid)
+        userprofile.save(account, model, meta)
+        profile_store.bind(qq, fgo_uid, region)
         _save_session(qq, sess, latest_usk)
         _LOGIN_LOCK[qq] = time.time()          # 全部成功后才计冷却
         await bot.send(f"同步完成（{region_cn}区）：{model['five_owned']} 骑五星 · "
@@ -2452,7 +2666,7 @@ async def _login_sync_job(bot: Bot, ev: Event, qq: str, sess: dict,
                 "五星总数、图鉴、出货率仍然准确。")
         # 登录后默认展示「全部抽卡记录」（按五星获得时间平铺）
         try:
-            all_model = userprofile_load(fgo_uid, "all") or model
+            all_model = userprofile_load(account, "all") or model
         except Exception:
             all_model = model
         card = await get_card_png(all_model, quality)
@@ -2517,6 +2731,10 @@ async def fgo_logout(bot: Bot, ev: Event):
     profile_store.unbind(qq)
     try:
         userprofile.path_for(uid).unlink(missing_ok=True)
+        # 区服键是从旧版裸 UID 迁移来的话，旧文件也一起删，避免登出后残留
+        _region, _num = userprofile.split_account(uid)
+        if _region:
+            userprofile.path_for(_num).unlink(missing_ok=True)
     except Exception:
         pass
     # 会话、待确认、登录锁一并清掉，否则再 fgo登录 会被「当前登录状态仍然有效」挡住
@@ -2539,6 +2757,11 @@ async def fgo_import(bot: Bot, ev: Event):
 
     text = (ev.text or "").strip()
     m = re.search(r"https?://\S+", text)
+    # 区服只从命令前缀里取，避免链接里恰好含 ios 之类
+    from .core.parsing import parse_region as _platform_region
+
+    region = _platform_region(text[:m.start()] if m else text)
+    note_region = ""
     raw: bytes | None = None
     try:
         if m:
@@ -2549,9 +2772,10 @@ async def fgo_import(bot: Bot, ev: Event):
             raw = text.encode()
         else:
             return await bot.send(
-                "用法：fgo导入 <链接>\n"
+                "用法：fgo导入 [苹果/安卓/渠道] <链接>\n"
                 "链接指向抓包导出的 login 响应（base64 或已解码 JSON 都行）。\n"
-                "也可以把 JSON 内容直接跟在命令后面。")
+                "也可以把 JSON 内容直接跟在命令后面。\n"
+                "区服不写时按安卓官服建档；苹果/渠道请显式写。")
         rep = await asyncio.to_thread(import_json.parse, raw)
     except Exception as e:
         logger.warning(f"[FGOUID] 导入解析失败：{e}")
@@ -2563,14 +2787,33 @@ async def fgo_import(bot: Bot, ev: Event):
         uid = int((rep.get("userGame") or [{}])[0].get("userId") or 0)
         if not uid:
             return await bot.send("数据里没有找到 UID")
+        if not region:
+            loaded = rep.get("region") or rep.get("server") or ""
+            region = loaded if str(loaded) in ("android", "ios", "uo") else ""
+        if not region:
+            old = profile_store.uid_of(ev.user_id)
+            if old and ":" in old:
+                region = old.split(":", 1)[0]
+        if not region:
+            info = _load_session(ev.user_id)
+            if info and time.time() - info["at"] <= SESSION_TTL:
+                region = str((info.get("sess") or {}).get("region") or "")
+        if region not in ("android", "ios", "uo"):
+            region = "android"
+            note_region = "未指定区服，先按「安卓官服」建档；苹果/渠道请用 fgo导入 苹果|渠道 <链接>"
+        account = userprofile.account_key(region, uid)
         meta["source"] = "import"
-        userprofile.save(uid, model, meta)
-        profile_store.bind(ev.user_id, uid)
+        userprofile.save(account, model, meta)
+        profile_store.bind(ev.user_id, uid, region)
     except Exception as e:
         logger.warning(f"[FGOUID] 导入建档失败：{e}")
         return await bot.send("数据解析成功，但建档失败")
 
-    await bot.send(f"导入成功：{model['name']} Lv.{model['lv']} · 五星 {model['five_owned']} 骑")
+    if note_region:
+        await bot.send(note_region)
+    region_cn = {"android": "安卓", "ios": "苹果", "uo": "渠道"}.get(region, region)
+    await bot.send(f"导入成功：{model['name']} Lv.{model['lv']} · 五星 {model['five_owned']} 骑"
+                   f"（{region_cn}区）")
     if not image_on(ev):
         return await bot.send(_summon_text(model, "year"))
     png = await get_card_png(model, quality_of(ev))
@@ -2647,7 +2890,7 @@ async def fgo_daily(bot: Bot, ev: Event):
 
 
 async def _coins_impl(bot: Bot, ev: Event, arg: str | None):
-    from .core import profile_store, userprofile
+    from .core import player_identity, profile_store, userprofile
     from .core.account_card import CLASS_CN
     from .core.coins_card import get_coins_png
 
@@ -2670,6 +2913,8 @@ async def _coins_impl(bot: Bot, ev: Event, arg: str | None):
     if "rarity" not in rows[0]:
         return await bot.send("从者币数据是旧格式，发一次 fgo刷新 就能更新。")
     saved_at = int((meta.get("sync") or {}).get("at") or 0)
+    prof = userprofile.load(uid) or {}
+    owner = player_identity.build(prof, uid)
 
     arg = arg if arg is not None else (ev.text or "").strip()
     alias = {"4": 4, "四星": 4, "4星": 4, "四": 4, "5": 5, "五星": 5, "5星": 5, "五": 5}
@@ -2681,7 +2926,7 @@ async def _coins_impl(bot: Bot, ev: Event, arg: str | None):
         if not pool:
             return await bot.send(f"没有 {want}★ 的从者币记录。")
         if image_on(ev):
-            png = await get_coins_png(pool[:20], want, quality_of(ev), saved_at, all_rows=pool)
+            png = await get_coins_png(pool[:20], want, quality_of(ev), saved_at, all_rows=pool, owner=owner)
             if png:
                 return await bot.send(MessageSegment.image(png))
         body = "\n".join(f"{i:>2}. {r['name']}　{r['num']:,}"
@@ -2700,7 +2945,7 @@ async def _coins_impl(bot: Bot, ev: Event, arg: str | None):
         if not svt_rows and not hit:
             return await bot.send(
                 f"没有找到「{arg}」的从者币记录。\n"
-                "用法：fgo硬币 ／ fgo硬币 四星 ／ fgo从者币 <职阶> <从者名>")
+                "用法：fgo我的硬币 ／ fgo我的硬币 四星 ／ fgo从者币 <职阶> <从者名>")
         if len(hit) > 1:
             lines = [f"「{arg}」命中 {len(hit)} 位，加职阶或星级区分："]
             for r in hit[:8]:
@@ -2718,7 +2963,7 @@ async def _coins_impl(bot: Bot, ev: Event, arg: str | None):
         target["rank_text"] = f"{target.get('rarity', 0)}★ 中第 {rank} / {len(same)} 名"
         if image_on(ev):
             png = await get_coins_png([target], target.get("rarity", 0),
-                                      quality_of(ev), saved_at, single=target)
+                                      quality_of(ev), saved_at, single=target, owner=owner)
             if png:
                 return await bot.send(MessageSegment.image(png))
         return await bot.send(
@@ -2730,14 +2975,14 @@ async def _coins_impl(bot: Bot, ev: Event, arg: str | None):
     if not five:
         return await bot.send("还没有五星从者币记录。")
     if image_on(ev):
-        png = await get_coins_png(five[:20], 5, quality_of(ev), saved_at, all_rows=five)
+        png = await get_coins_png(five[:20], 5, quality_of(ev), saved_at, all_rows=five, owner=owner)
         if png:
             return await bot.send(MessageSegment.image(png))
     body = "\n".join(f"{i:>2}. {r['name']}　{r['num']:,}" for i, r in enumerate(five[:30], 1))
     await bot.send(f"从者币 · 五星（{len(five)} 骑）\n──────\n{body}")
 
 
-@sv.on_command(("硬币", "币", "金币"), block=True)
+@sv.on_command(("硬币", "币", "金币", "我的硬币"), block=True)
 async def fgo_coins(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
@@ -2784,6 +3029,29 @@ async def fgo_profile(bot: Bot, ev: Event):
 
 @sv.on_fullmatch(("抽卡记录", "召唤记录", "记录抽卡"), block=True)
 async def fgo_summon_record(bot: Bot, ev: Event):
+    """默认 = 最近抽卡记录；年记录见 fgo年抽卡记录 / fgo2026抽卡记录。"""
+    if _rate_limited(bot, ev):
+        return
+    await _send_recent_card(bot, ev)
+
+
+@sv.on_fullmatch(("抽卡明细", "召唤明细"), block=True)
+async def fgo_draw_ledger(bot: Bot, ev: Event):
+    """fgo抽卡明细：逐池抽数 + 是否计入统计（默认最近 50 个池）。"""
+    if _rate_limited(bot, ev):
+        return
+    await _send_draw_ledger(bot, ev)
+
+
+@sv.on_fullmatch(("最近抽卡记录", "最近召唤记录"), block=True)
+async def fgo_recent_record(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
+    await _send_recent_card(bot, ev)
+
+
+@sv.on_fullmatch(("年抽卡记录", "年度抽卡记录", "当年抽卡记录"), block=True)
+async def fgo_year_record(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
     await _send_summon_card(bot, ev, mode="year")
@@ -2816,7 +3084,8 @@ async def fgo_timeline(bot: Bot, ev: Event):
         return await bot.send("还没有你的账号数据。\n用 fgo导入 上传抓包数据，或 fgo登录 扫码授权。")
     from .core.account_card import reconcile as _reconcile
 
-    model = _reconcile(userprofile_load(uid, "year"))
+    # 优先用同步落盘的模型；旧 .userdata/raw 可能停留在上次扫码，会把时间轴拉回旧数据
+    model = userprofile.load(uid) or _reconcile(userprofile_load(uid, "year"))
     if not model:
         return await bot.send("账号数据读取失败，请重新 fgo登录。")
     meta = userprofile.load_meta(uid) or {}
@@ -2845,6 +3114,64 @@ async def fgo_timeline(bot: Bot, ev: Event):
     await bot.send("\n".join(lines))
 
 
+async def _group_members(gid: str) -> dict[str, str]:
+    """GsCore 记录的「在该群发过言的 QQ → QQ 昵称」——抽卡排行的成员来源。
+
+    GsCore 没有群成员列表接口，``coreuser`` 是框架自己维护的用户表；
+    插件不另存群成员关系，也拿不到从没和机器人互动过的潜水成员。
+    """
+    try:
+        from gsuid_core.utils.database.models import CoreUser
+
+        rows = await CoreUser.get_group_all_user(str(gid))
+        out: dict[str, str] = {}
+        for r in rows or []:
+            qq = str(getattr(r, "user_id", "") or "")
+            if qq:
+                out[qq] = str(getattr(r, "user_name", "") or "")
+        return out
+    except Exception as e:
+        logger.debug(f"[FGOUID] 读取群成员失败：{e}")
+        return {}
+
+
+@sv.on_command(("抽卡排行", "抽卡群排行"), block=True)
+async def fgo_gacha_rank(bot: Bot, ev: Event):
+    """本群抽卡排行：欧/非（本群出现过、总抽数 > 3000 的已绑定玩家）。"""
+    if _rate_limited(bot, ev):
+        return
+    gid = str(getattr(ev, "group_id", "") or "")
+    if not gid or gid in ("0", "None"):
+        return await bot.send("抽卡排行是群聊功能，请在群里发送 fgo抽卡排行。")
+    from .core import gacha_rank, gacha_rank_card, profile_store
+
+    arg = (ev.text or "").strip()
+    mode = "非" if "非" in arg else "欧"
+    uid = profile_store.uid_of(ev.user_id)
+    members = await _group_members(gid)
+    me_qq = str(ev.user_id)
+    sender = getattr(ev, "sender", None) or {}
+    if isinstance(sender, dict):
+        me_name = str(sender.get("nickname") or sender.get("card") or "")
+    else:
+        me_name = str(getattr(sender, "nickname", "")
+                      or getattr(sender, "card", "") or "")
+    # 首次触发的人 framework 可能还没入库，补上 QQ 昵称
+    members[me_qq] = me_name or members.get(me_qq, "")
+    data = gacha_rank.build(gid, mode=mode, me_uid=uid,
+                            members=members, me_qq=me_qq)
+    if not data.get("rows") or not image_on(ev):
+        return await bot.send(gacha_rank.text(data))
+    try:
+        png = await asyncio.wait_for(
+            gacha_rank_card.get_png(data, quality_of(ev)), timeout=75)
+        if png:
+            return await bot.send(MessageSegment.image(png))
+    except Exception as e:
+        logger.warning(f"[FGOUID] 抽卡排行渲染失败，降级文字：{e}")
+    await bot.send(gacha_rank.text(data))
+
+
 @sv.on_fullmatch(("全部抽卡记录", "全部召唤记录",
                   "fgo抽卡全部记录", "fgo召唤全部记录",
                   "fgo抽卡记录全部", "fgo召唤记录全部"), block=True)
@@ -2854,12 +3181,44 @@ async def fgo_summon_record_all(bot: Bot, ev: Event):
     await _send_summon_card(bot, ev, mode="all")
 
 
+@sv.on_fullmatch(("旅程记录", "旅程"), block=True)
+async def fgo_journey(bot: Bot, ev: Event):
+    """个人旅程：起点 / 从者 / 主线 / 冠位，数据来自上次登录快照。"""
+    if _rate_limited(bot, ev):
+        return
+    from .core import profile_store, userprofile
+    from .core.journey import text as journey_text
+
+    uid = profile_store.uid_of(ev.user_id)
+    if not uid:
+        return await bot.send(
+            "还没有你的账号数据。\n"
+            "使用 fgo登录 扫码授权后即可生成旅程记录。")
+    model = userprofile.load(uid)
+    if not model:
+        return await bot.send("账号数据读取失败，请重新 fgo登录。")
+    meta = userprofile.load_meta(uid) or {}
+    fallback = {"bond10": sum(1 for v in (meta.get("bonds") or {}).values()
+                              if str(v).isdigit() and int(v) >= 10)}
+    if image_on(ev):
+        try:
+            from .core.journey_card import get_journey_png
+
+            png = await asyncio.wait_for(
+                get_journey_png(model, quality_of(ev), fallback=fallback), timeout=60)
+            if png:
+                return await bot.send(MessageSegment.image(png))
+        except Exception as e:
+            logger.warning(f"[FGOUID] 旅程记录渲染失败，降级文字：{e}")
+    await bot.send(journey_text(model, meta))
+
+
 @sv.on_command(("年终总结", "年度总结"), block=True)
 async def fgo_year_summary(bot: Bot, ev: Event):
     """年度抽卡回顾：只在新年窗口开放；可带年份查往年。"""
     if _rate_limited(bot, ev):
         return
-    from .core import profile_store, summary as summary_mod
+    from .core import profile_store, userprofile, summary as summary_mod
     from .core.account_card import reconcile
 
     uid = profile_store.uid_of(ev.user_id)
@@ -2869,13 +3228,15 @@ async def fgo_year_summary(bot: Bot, ev: Event):
             "使用 fgo登录 扫码授权后即可生成年度总结。")
     arg = (ev.text or "").strip()
     year = int(arg) if (arg.isdigit() and len(arg) == 4) else 0
+    now = datetime.now()
+    open_year = summary_mod.window_year(now)
+    # 本年度总结未开放：即使显式写了今年也先出延期提示；往年照常查
+    if year == now.year and not open_year:
+        return await bot.send(summary_mod.release_notice(now))
     if not year:
-        year = summary_mod.window_year()
+        year = open_year
         if not year:
-            return await bot.send(
-                "年终总结在 12 月 15 日 ~ 次年 1 月 15 日开放。\n"
-                "今年还没走完，等圣诞池开完再来～\n"
-                "（想看往年可以直接发：fgo年终总结 2025）")
+            return await bot.send(summary_mod.release_notice(now))
     model = reconcile(userprofile_load(uid, "year", year=year))
     if not model:
         return await bot.send("账号数据读取失败，请重新 fgo登录。")
@@ -2893,6 +3254,9 @@ async def fgo_year_summary(bot: Bot, ev: Event):
     data = summary_mod.build(model)
     if not data:
         return await bot.send(f"{year} 年没有可回顾的抽卡记录（或者这一年还没开始记录）。")
+    data["_saved_at"] = int(model.get("_saved_at") or 0)
+    if not data["_saved_at"]:
+        data["_saved_at"] = int((userprofile.load_meta(uid) or {}).get("prev_saved_at") or 0)
     if image_on(ev):
         try:
             from .core.summary_card import get_summary_png
@@ -2905,7 +3269,56 @@ async def fgo_year_summary(bot: Bot, ev: Event):
     await bot.send(summary_mod.text(data))
 
 
-async def _send_summon_card(bot: Bot, ev: Event, mode: str = "year"):
+async def _send_recent_card(bot: Bot, ev: Event):
+    """我的最近抽卡记录：只统计有逐抽记录的卡池。"""
+    from .core import profile_store, userprofile
+    from .core.recent_record import build, text as recent_text
+    from .core.recent_record_card import get_png
+
+    uid = profile_store.uid_of(ev.user_id)
+    if not uid:
+        return await bot.send(
+            "还没有你的账号数据。\n"
+            "使用 fgo登录 扫码授权后即可生成最近抽卡记录。")
+    meta = userprofile.load_meta(uid) or {}
+    model = userprofile.load(uid) or {}
+    data = build(meta, model, uid)
+    if not image_on(ev):
+        return await bot.send(recent_text(data))
+    saved_at = int((userprofile.info(uid) or {}).get("saved_at") or 0)
+    png = await get_png(data, saved_at, quality_of(ev))
+    if png:
+        return await bot.send(MessageSegment.image(png))
+    await bot.send(recent_text(data))
+
+
+async def _send_draw_ledger(bot: Bot, ev: Event):
+    """抽卡明细：有逐抽记录的池 + 是否计入统计 / 原因。"""
+    from .core import profile_store, userprofile
+    from .core.draw_ledger import DEFAULT_LIMIT, build, text as ledger_text
+    from .core.draw_ledger_card import get_png
+
+    uid = profile_store.uid_of(ev.user_id)
+    if not uid:
+        return await bot.send(
+            "还没有你的账号数据。\n"
+            "使用 fgo登录 扫码授权后即可查看抽卡明细。")
+    meta = userprofile.load_meta(uid) or {}
+    model = userprofile.load(uid) or {}
+    data = build(meta, DEFAULT_LIMIT, uid, model)
+    if not data.get("total"):
+        return await bot.send(ledger_text(data))
+    if not image_on(ev):
+        return await bot.send(ledger_text(data))
+    saved_at = int((userprofile.info(uid) or {}).get("saved_at") or 0)
+    png = await get_png(data, saved_at, quality_of(ev))
+    if png:
+        return await bot.send(MessageSegment.image(png))
+    await bot.send(ledger_text(data))
+
+
+async def _send_summon_card(bot: Bot, ev: Event, mode: str = "year",
+                            year: int | None = None):
     from .core import profile_store
     from .core.account_card import get_card_png, model_for, reconcile
 
@@ -2914,9 +3327,25 @@ async def _send_summon_card(bot: Bot, ev: Event, mode: str = "year"):
         return await bot.send(
             "还没有你的账号数据。\n"
             "使用 fgo登录 扫码授权后即可生成抽卡记录卡。")
-    model = reconcile(userprofile_load(uid, mode))
+    model = reconcile(userprofile_load(uid, mode, year))
     if not model:
         return await bot.send("账号数据读取失败，请重新 fgo登录。")
+    try:
+        from .core import userprofile as _up
+
+        _sync = ((_up.load_meta(uid) or {}).get("sync") or {})
+        _gaps = _sync.get("hist_gaps") or []
+        if _sync.get("hist_incomplete") or _gaps:
+            model["_incomplete"] = True
+            model["_gap_days"] = int((_gaps[-1] or {}).get("days") or 0) if _gaps else 0
+    except Exception:
+        pass
+    if year and str(model.get("year") or "") != str(year):
+        # 老账号只存了当前年度模型，没有原始快照就无法还原指定年份
+        return await bot.send(
+            f"{year} 年没有可用的详细抽卡记录。\n"
+            "· 当前年度：fgo年抽卡记录\n"
+            "· 历史五星：fgo全部抽卡记录")
     if not image_on(ev):
         return await bot.send(_summon_text(model, mode))
     png = await get_card_png(model, quality_of(ev))
@@ -2949,9 +3378,14 @@ def userprofile_load(uid, mode: str = "year", year: int | None = None):
                 con.close()
         except Exception:
             gtype = {}
-        from .core.account_card import apply_owned_counts
+        from .core.account_card import apply_owned_counts, refresh_first_obtain
 
-        return apply_owned_counts(build_all(stored, nums, gtype),
+        # 老档案的 grid.ts 曾把图鉴 createdAt（实装日）当获得时间，读档时用 userSvt 覆盖
+        base = dict(stored)
+        usv = meta.get("usv_raw") or {}
+        if usv:
+            refresh_first_obtain(base, usv)
+        return apply_owned_counts(build_all(base, nums, gtype),
                                   meta.get("coll_raw") or {})
 
     raw = Path(".userdata/raw") / str(uid)
@@ -2995,11 +3429,11 @@ def _self_heal_bag(uid, model):
         nums = (meta.get("sync") or {}).get("nums") or {}
         if nums:
             refresh_bag_stats(model, nums)
-        coll = meta.get("coll_raw") or {}
-        if coll:
+        usv = meta.get("usv_raw") or {}
+        if usv:
             from .core.account_card import refresh_first_obtain
 
-            refresh_first_obtain(model, coll)
+            refresh_first_obtain(model, usv)
         from .core.account_card import (refresh_monthly, refresh_new_cno,
                                         refresh_sources, refresh_usv_year,
                                         refresh_year_pool_draws)
@@ -3029,18 +3463,16 @@ def _summon_text(model: dict, mode: str) -> str:
 async def fgo_calendar(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
-    try:
-        if not news_mod.timeline(1):                  # 库空就先抓一次
-            await asyncio.to_thread(news_mod.sync, 4)
-    except Exception as e:
-        logger.warning(f"[FGOUID] 日历首次抓取失败：{e}")
+    items = official_calendar(60)
+    if not items:
+        return await bot.send(calendar_text())
 
     if image_on(ev):
         try:
             from .core.calendar_card import get_calendar_png
 
             png = await asyncio.wait_for(
-                get_calendar_png(news_mod.timeline(), quality_of(ev)), timeout=40)
+                get_calendar_png(items, quality_of(ev)), timeout=40)
             if png:
                 return await bot.send(MessageSegment.image(png))
         except Exception as e:
@@ -3110,7 +3542,7 @@ async def fgo_bond_level_list(bot: Bot, ev: Event):
     """
     if _rate_limited(bot, ev):
         return
-    from .core import bond_list, profile_store, userprofile
+    from .core import bond_list, player_identity, profile_store, userprofile
 
     uid = profile_store.uid_of(ev.user_id)
     if not uid:
@@ -3131,7 +3563,10 @@ async def fgo_bond_level_list(bot: Bot, ev: Event):
             "· 职阶：剑 / 弓 / 枪 / 骑 / 术 / 杀 / 狂 / 盾 / 额外\n"
             "· 全部：看所有有羁绊记录的从者（最多前 150 位）\n"
             "例：fgo我的羁绊 术　／　fgo我的羁绊 狂 全部")
-    model = bond_list.build(meta, cls_key, show_all)
+    saved_at = int((userprofile.info(uid) or {}).get("saved_at") or 0)
+    prof = userprofile.load(uid) or {}
+    owner = player_identity.build(prof, uid)
+    model = bond_list.build(meta, cls_key, show_all, saved_at=saved_at, owner=owner)
     if not model.get("groups"):
         scope = f"{model.get('cls_cn')}职阶" if cls_key else ""
         if cls_key:
@@ -3157,20 +3592,48 @@ async def fgo_bond_level_list(bot: Bot, ev: Event):
     await bot.send(bond_list.text(model))
 
 
-@sv.on_command("羁绊", block=True)
-async def fgo_bond_redirect(bot: Bot, ev: Event):
-    """旧名字兜底：fgo羁绊 已拆成「我的羁绊 / 羁绊户口」，给个指路。
-
-    必须放在所有「羁绊*」指令之后——on_command 是前缀匹配，
-    fgo羁绊加成 / fgo羁绊礼装 / fgo羁绊户口 要先被各自的指令消费。
-    """
+@sv.on_command(("我的从者", "我的百级从者"), block=True)
+async def fgo_my_servants(bot: Bot, ev: Event):
+    """我的从者 / 我的百级从者：百级从者等级卡（两条指令同输出）。"""
     if _rate_limited(bot, ev):
         return
-    await bot.send(
-        "「fgo羁绊」已经拆开了：\n"
-        "· fgo我的羁绊 [职阶] [全部] —— 你的从者羁绊等级（默认 10+）\n"
-        "· fgo羁绊户口 [职阶] —— 能吃几张羁绊加成礼装（户口）\n"
-        "· fgo羁绊加成 <礼装> —— 羁绊加成礼装 ↔ 达标从者")
+    from .core import player_identity, profile_store, servant_levels, userprofile
+
+    uid = profile_store.uid_of(ev.user_id)
+    if not uid:
+        return await bot.send(
+            "还没有你的账号数据。\n"
+            "使用 fgo登录 扫码授权后即可查看从者等级。")
+    arg = (ev.text or "").strip()
+    if arg:
+        return await bot.send(
+            "用法：fgo我的从者 ／ fgo我的百级从者\n"
+            "两条指令同输出，只展示 100 级及以上的从者。")
+    meta = userprofile.load_meta(uid) or {}
+    if meta.get("usv_raw") is None:
+        return await bot.send(
+            "从者数据还没同步（这是新加的字段）。\n"
+            "发一次 fgo刷新 就有了（增量同步，几秒到几十秒）。")
+    saved_at = int((userprofile.info(uid) or {}).get("saved_at") or 0)
+    prof = userprofile.load(uid) or {}
+    owner = player_identity.build(prof, uid)
+    model = servant_levels.build(meta, saved_at=saved_at, owner=owner)
+    if not model.get("groups"):
+        return await bot.send("还没有 100 级及以上的从者。")
+    if image_on(ev):
+        try:
+            from .core.servant_levels_card import get_servant_levels_png
+
+            q = quality_of(ev)
+            if q == "hd" and model["shown"] > 40:
+                q = "std"
+            png = await asyncio.wait_for(get_servant_levels_png(model, q), timeout=60)
+            if png:
+                return await bot.send(MessageSegment.image(png))
+        except Exception as e:
+            logger.warning(f"[FGOUID] 从者等级卡渲染失败，降级文字：{e}")
+    await bot.send(servant_levels.text(model))
+
 
 # 「fgo 阵容 1001 6」这种前缀和指令之间多打一个空格的写法，GsCore 的指令匹配不认
 # （它要求 fgo阵容 连着写），会落到通用检索然后静默。这里兜一层：按第一个词分发回
@@ -3201,17 +3664,23 @@ _SPACE_CMD = {
     "周常": "fgo_daily", "月常": "fgo_daily",
     "硬币": "fgo_coins", "币": "fgo_coins", "金币": "fgo_coins",
     "档案": "fgo_profile", "我的": "fgo_profile", "御主档案": "fgo_profile",
-    "抽卡记录": "fgo_summon_record", "召唤记录": "fgo_summon_record",
-    "记录抽卡": "fgo_summon_record",
+    "抽卡记录": "fgo_recent_record", "召唤记录": "fgo_recent_record",
+    "记录抽卡": "fgo_recent_record",
+    "抽卡明细": "fgo_draw_ledger", "召唤明细": "fgo_draw_ledger",
+    "最近抽卡记录": "fgo_recent_record", "最近召唤记录": "fgo_recent_record",
+    "年抽卡记录": "fgo_year_record", "年度抽卡记录": "fgo_year_record",
+    "当年抽卡记录": "fgo_year_record",
     "诊断": "fgo_diag", "自检": "fgo_diag",
     "抽卡时间轴": "fgo_timeline", "时间轴": "fgo_timeline", "抽卡曲线": "fgo_timeline",
     "全部抽卡记录": "fgo_summon_record_all", "全部召唤记录": "fgo_summon_record_all",
     "年终总结": "fgo_year_summary", "年度总结": "fgo_year_summary",
+    "旅程记录": "fgo_journey", "旅程": "fgo_journey",
     "日历": "fgo_calendar", "活动日历": "fgo_calendar",
     "公告测试": "fgo_notice_test", "推送测试": "fgo_notice_test",
     "我的羁绊": "fgo_bond_level_list", "羁绊一览": "fgo_bond_level_list",
     "羁绊查询": "fgo_bond_level_list",
-    "羁绊": "fgo_bond_redirect",
+    "我的从者": "fgo_my_servants", "我的百级从者": "fgo_my_servants",
+    "我的硬币": "fgo_coins", "我的图鉴": "fgo_collection",
     "拉黑": "fgo_block", "屏蔽": "fgo_block",
     "解黑": "fgo_unblock", "解除屏蔽": "fgo_unblock",
     "黑名单": "fgo_block_list", "拉黑列表": "fgo_block_list",
@@ -3240,3 +3709,12 @@ async def fgo_space_dispatch(bot: Bot, ev: Event):
         except Exception:
             pass
         return await fn(bot, ev)
+    # fgo 2026抽卡记录 / fgo 2027召唤记录：按年份的年记录
+    m_year = re.match(r"^(20\d{2})(抽卡|召唤)记录$", text)
+    if m_year:
+        ev.text = text
+        try:
+            ev.command = text
+        except Exception:
+            pass
+        return await _send_summon_card(bot, ev, mode="year", year=int(m_year.group(1)))
