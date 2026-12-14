@@ -287,3 +287,10 @@ flex 子元素**禁止用百分比高度**，一律算 px。
   来源 `CommonUIAtlas` 的 单星/★★/★★★/★★★★/★★★★★）；5/4★ 金（原始色）、3★ 染银、2★ 及以下染铜。
 
 `span()` 会自动从 `extra` 里的 `font-size:Npx` 推导图片尺寸，保证与旧文字版排版一致。
+
+## 职阶图标
+
+- 来源：`card/assets/<class>_{gold,silver,bronze}.png`（从者卡/别名卡）、`assets/cls_<class>*.png`（冠位卡）；
+- **特殊职阶**（他人格/伪装者/月之癌/复仇者/降临者）原先的图标符号超出菱形底板、被裁掉一块，
+  已按 `overrides/class_icons.json` 记录的映射从解包 `DownloadClassIconsAtlas` 重建（80×80 与 176×176 两套，
+  金=原始、银/铜按色调重染）。
