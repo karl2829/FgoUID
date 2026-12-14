@@ -230,7 +230,8 @@ def cmd_probe(args) -> int:
         try:
             login.session_from_rg(str(rec["rguid"]), str(rec["rgusk"]), region,
                                   str(rec.get("dateVer") or "0"),
-                                  str(rec.get("dataVer") or "0"))
+                                  str(rec.get("dataVer") or "0"),
+                                  str(rec.get("deviceid") or ""))
         except Exception as err:
             print(f"✗ 旧 rguid/rgusk 换会话失败：{type(err).__name__}"
                   f"（已保存 {self_login.status().get('rg_days', 0)} 天）")

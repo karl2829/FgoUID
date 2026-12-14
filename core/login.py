@@ -163,8 +163,16 @@ def _game_post(conf: dict, path: str, fields: dict) -> dict:
                                  headers={"User-Agent": conf["ua"],
                                           "X-Unity-Version": "2019.4.40f1",
                                           "Content-Type": "application/x-www-form-urlencoded"})
-    with _OPENER.open(req, timeout=30) as r:
-        root = _decode(r.read())
+    try:
+        with _OPENER.open(req, timeout=30) as r:
+            root = _decode(r.read())
+    except urllib.error.HTTPError as err:
+        detail = ""
+        try:
+            detail = err.read()[:160].decode("utf-8", "replace")
+        except Exception:
+            pass
+        raise ValueError(f"HTTP {err.code}: {detail or '无响应体'}") from None
     rows = root.get("response") or []
     if not rows:
         raise ValueError(f"空响应：{str(root)[:120]}")
@@ -189,7 +197,8 @@ def login_game(access_key: str, uid: str, nickname: str = "", region: str = "and
     if not info.get("rguid"):
         raise ValueError(f"SDK 换游戏账号失败：{str(info)[:120]}")
     if member_only:
-        return info
+        # 带出本次的设备号：login.php 可能要求与 member 同一台设备
+        return {**info, "__deviceid": common["deviceid"]}
     for k in ("dateVer", "dataVer"):
         common[k] = str(info.get(k, "0"))
     sess = _game_post(conf, LOGIN_PATH, dict(
@@ -205,9 +214,15 @@ def login_game(access_key: str, uid: str, nickname: str = "", region: str = "and
 
 
 def session_from_rg(rguid: str, rgusk: str, region: str = "android",
-                    date_ver: str = "0", data_ver: str = "0") -> dict:
-    """诊断用：跳过 member，直接用 rguid/rgusk 换会话（会顶掉手机上的游戏）。"""
+                    date_ver: str = "0", data_ver: str = "0",
+                    device_id: str = "") -> dict:
+    """诊断用：跳过 member，直接用 rguid/rgusk 换会话（会顶掉手机上的游戏）。
+
+    尽量传入当初 member 用的 device_id / dateVer / dataVer，否则服务端可能拒绝。
+    """
     common, conf = _common(region)
+    if device_id:
+        common["deviceid"] = str(device_id)
     common["dateVer"], common["dataVer"] = str(date_ver), str(data_ver)
     sess = _game_post(conf, LOGIN_PATH, dict(
         common, rgsid="1001", rguid=str(rguid), rgusk=str(rgusk), idfa="", v="1.0.1",

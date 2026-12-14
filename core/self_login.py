@@ -114,7 +114,7 @@ def save(rec: dict, file: Path | None = None) -> Path:
     file.parent.mkdir(parents=True, exist_ok=True)
     keep = ("qq", "bili_uid", "username", "uname", "nickname", "access_key",
             "region", "game_uid", "saved_at", "last_ok_at",
-            "rguid", "rgusk", "rg_saved_at")
+            "rguid", "rgusk", "rg_saved_at", "deviceid", "dateVer", "dataVer")
     data = {k: rec[k] for k in keep if k in rec}
     data["saved_at"] = int(data.get("saved_at") or time.time())
     tmp = file.with_name(file.name + ".tmp")
@@ -262,6 +262,7 @@ def store_rg(rec: dict, info: dict) -> None:
     base["rg_saved_at"] = int(time.time())
     base["dateVer"] = str(info.get("dateVer") or "0")
     base["dataVer"] = str(info.get("dataVer") or "0")
+    base["deviceid"] = str(info.get("__deviceid") or "")
     save(base, _locate())
 
 
