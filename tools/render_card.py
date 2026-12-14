@@ -19,6 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DB = ROOT / "data" / "fgo.db"
+sys.path.insert(0, str(ROOT))
 
 
 def load_plugin_card():
@@ -63,6 +64,9 @@ def main() -> int:
     con = sqlite3.connect(a.db)
     data = model_for(con, a.key)
     con.close()
+    from core.servant_rank import ranks_for
+
+    data["stat_ranks"] = ranks_for(str(data.get("servant_id") or a.key))
 
     html = build.build_html(data)
     names = build.assets_used(html)

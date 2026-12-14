@@ -278,6 +278,22 @@ def assets_used(html: str) -> list[str]:
     return sorted(set(re.findall(r'src="\.\./assets/([^"]+)"', html)))
 
 
+def _rank_cell(rank: dict | None, key: str) -> str:
+    """ATK/HP 单元格里的两行排名；不可排名显示 "-"。"""
+    if not isinstance(rank, dict):
+        return "-"
+    r = rank.get(key) or {}
+    if not isinstance(r, dict):
+        return "-"
+    try:
+        cr, ct = int(r["class_rank"]), int(r["class_total"])
+        ar, at = int(r["all_rank"]), int(r["all_total"])
+    except (KeyError, TypeError, ValueError):
+        return "-"
+    return (f'<span>职阶第 <b>{cr}</b>/<b>{ct}</b></span>'
+            f'<span>全从者第 <b>{ar}</b>/<b>{at}</b></span>')
+
+
 def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str = "compact") -> str:
     """把从者数据模型填进模板，返回完整 HTML（不落盘、不渲染）。"""
     html = TPL.read_text(encoding="utf-8")
@@ -354,6 +370,8 @@ def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str
         "CLASS_ICON": "%s_%s.png" % (klass, "gold" if rarity >= 4 else ("silver" if rarity == 3 else "bronze")) if klass else "saber_gold.png",
         "ATK": f'{int(data["atk"]):,}' if isinstance(data.get("atk"), int) else data.get("atk", ""),
         "HP": f'{int(data["hp"]):,}' if isinstance(data.get("hp"), int) else data.get("hp", ""),
+        "ATK_RANK": _rank_cell(data.get("stat_ranks"), "atk"),
+        "HP_RANK": _rank_cell(data.get("stat_ranks"), "hp"),
         "LEVEL": str(data.get("level", "90")),
         "CARDS": cards_html,
         "HEX": hex_html,

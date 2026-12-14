@@ -3,8 +3,8 @@ module: wiki-data
 title: wiki 数据与卡片
 status: stable
 updated: 2026-12-15
-code: [tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_ce.py, tools/daily_sync.py, data/manual_servant_cards.json, core/card.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py]
-tests: [tests/test_sync_all.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py]
+code: [tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_ce.py, tools/daily_sync.py, data/manual_servant_cards.json, core/card.py, core/servant_rank.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py]
+tests: [tests/test_sync_all.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py]
 depends: []
 ---
 
@@ -412,19 +412,21 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 | 2026-12-10 | V1 收尾：特性改左侧竖线分组；长名字自适应；超高卡降 std；补视觉回归测试与验收清单 | 本次 |
 | 2026-12-11 | 新增职阶技能：`classPassive` 解析进契约、`mode=class`、固定效果值嵌回描述句；过滤隐藏 function，展开子技能 ID；追加/职阶技能补日文名 | 本次 |
 | 2026-12-15 | 记录从者卡 HP/ATK 排名方案（待确认）：数据源、区服/可获取范围、并列规则、模板与缓存影响、测试计划（ADR 0007） | 本次 |
+| 2026-12-15 | 实现从者卡 HP/ATK 排名：JP 可获取 475 口径、职阶/全从者竞赛排名、两行带总数、不可获得显示 `-`；新增 `core/servant_rank.py`、模板/CSS、离线工具与测试 | 本次 |
 
-## 11. 待实现方案：从者卡 HP/ATK 排名
+## 11. 从者卡 HP/ATK 排名（已实现）
 
-**状态：方案稿，待确认后实现**（详见 [ADR 0007](../../adr/0007-servant-stat-rank.md)）。
+口径确认（2026-12-15，详见 [ADR 0007](../adr/0007-servant-stat-rank.md)）：
 
 - 从者卡右侧 `.nums` 的 ATK / HP 数值下各加两行小字：
-  `职阶第 x/y`、`全从者第 x/y`。
-- 排名只读 `servant_entities.atk_max/hp_max`，按当前卡片区服（`model["_region"]`）的
-  **已实装且可获取**从者统计；不可获得/NPC 不进分母；当前从者不可获得则隐藏排名。
-- 数值不叠圣杯/芙芙；并列采用竞赛排名（1,2,2,4）。
-- 预计新增 `core/servant_rank.py`，由 `core/card.py::_attach_stat_ranks` 注入
-  `model["stat_ranks"]`；模板/`card/build.py` 负责显示；缓存 key 会随排名变化失效。
-- 当前 DB：CN 可获取 448、JP 可获取 475；CN 剑 56 / 枪 54 / 术 50 / 弓 50 / 骑 48 /
-  狂 46 / 杀 46 / 仇 20 / 裁 18 / 丑 18 / 降 15 / 伪 12 / 月 11 / 盾 1 / 兽各 1。
-- **待确认**：全从者范围（448/475 vs 487/459）、是否显示总数、不可获得卡隐藏还是 `—`、
-  JP 是否同步。确认后再改代码。
+  `职阶第 x/y`、`全从者第 x/y`；带总数。
+- 排名只读 `servant_entities.atk_max/hp_max`，**全从者固定用 JP 可获取集合**
+  （`gacha` 不含「不可获得」），当前 DB 475 位；CN 卡也用这 475 位，不按 CN 448 切。
+- 职阶用同一 JP 可获取集合内的 `servant_class`；不可获得/NPC 不进分母。
+- 数值不叠圣杯/芙芙；并列采用竞赛排名（1,2,2,4）；当前从者自己计入总数。
+- 当前从者不可获得/不在表/缺数值时，卡面排名显示 **`-`**。
+- 实现：`core/servant_rank.py::ranks_for`；`core/card.py::_attach_stat_ranks` 注入
+  `model["stat_ranks"]`；`card/build.py::_rank_cell`、模板 `.rk`、离线
+  `tools/render_card.py`；缓存 key 随 model 变化自动失效。
+- 测试：`tests/test_servant_rank.py`、`tests/test_servant_card.py`。
+
