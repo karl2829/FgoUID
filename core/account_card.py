@@ -2244,7 +2244,7 @@ def profile_html(model: dict) -> str:
                      if specials else '')
                   + '</div>')
 
-    grand = grand_view.cards_html(model.get("grand"))
+    grand = grand_view.cards_html_board(model.get("grand"))
 
     quests = "".join(
         f'<div class="q"><div class="rk">{i}</div><div class="nm">{esc(q["name"][:22])}</div>'
@@ -2316,19 +2316,38 @@ async def get_profile_png(model: dict, quality: str = "std") -> bytes | None:
         if d2.get("icon"):
             mapping[d2["icon"]] = d2.get("icon_url") or ""
     for d2 in (model.get("grand") or []):
-        mapping[d2["face"]] = d2["face_url"]
         gname, gurl = grand_view.icon_for(d2)
         if gname and gurl:
             mapping[gname] = gurl
+        gname, gurl = grand_view.art_for(d2)
+        if gname and gurl:
+            mapping[gname] = gurl
         for c in (d2.get("ces") or []):
-            if isinstance(c, dict) and c.get("face"):
-                mapping[c["face"]] = c.get("face_url") or ""
+            if not isinstance(c, dict):
+                continue
+            cname, curl = grand_view.ce_art_for(c)
+            if cname and curl:
+                mapping[cname] = curl
     for c in (model.get("class_cnt") or []):
         mapping[c["icon"]] = c.get("icon_url") or ""
     # 圣晶片用 16 的图标：11 的官方 icon 被活动改成了「2倍!!」宣传图
     for iid in (5, 6, 7, 16, 18, 46, 100, 101, 102, 104, 4001, 7999, 6999, 1000, 17):
         mapping[f"item_{iid}.png"] = ITEM_ICON.format(iid)
     images = await asyncio.to_thread(card_fetch.remote_images, mapping, 4)
+    # 窄立绘缺失 → 该席回退全身立绘，重渲染一次（与旅程卡同逻辑）
+    missing = {}
+    for i, d2 in enumerate(model.get("grand") or []):
+        gname = grand_view.art_for(d2)[0]
+        if gname and f"../assets/{gname}" not in images:
+            fname, furl = grand_view.art_fallback(d2)
+            if fname and furl:
+                missing[i] = fname
+                mapping[fname] = furl
+    if missing:
+        images = await asyncio.to_thread(card_fetch.remote_images, mapping, 4)
+        old_block = grand_view.cards_html_board(model.get("grand"))
+        new_block = grand_view.cards_html_board(model.get("grand"), missing)
+        html = html.replace(old_block, new_block, 1)
     local_all = PKG / "assets" / "all_gold.png"
     if local_all.is_file():
         images["../assets/all_gold.png"] = local_all.read_bytes()

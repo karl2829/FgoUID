@@ -173,7 +173,8 @@ def _card_tall(g: dict, idx: int) -> str:
     lv = g.get("lv")
     pic = (f'<img class="gf" src="../assets/{face}">' if face else '<i class="gf noimg"></i>')
     ico = f'<img src="../assets/{icon}">' if icon else ""
-    np_html = f'<div class="gnp2">宝具{np_}</div>' if np_ else ""
+    np_cls = "gnp2 max" if int(np_ or 0) >= 5 else "gnp2"
+    np_html = f'<div class="{np_cls}">宝具{np_}</div>' if np_ else ""
     return (
         f'<div class="gseat"><div class="gfr">'
         f'<img class="gfrbg" src="{FRAME_DIR}/{frame_for(g, idx)}">'
@@ -251,7 +252,8 @@ def _card_board(g: dict, idx: int, art_override: str = "") -> str:
     icon = _esc(icon)
     ico = f'<img src="../assets/{icon}">' if icon else ""
     np_ = int(g.get("np") or 0)
-    np_html = f'<div class="gnp2">宝具{np_}</div>' if np_ else ""
+    np_cls = "gnp2 max" if int(np_ or 0) >= 5 else "gnp2"
+    np_html = f'<div class="{np_cls}">宝具{np_}</div>' if np_ else ""
     lv = g.get("lv")
     return (
         f'<div class="gbs">'
