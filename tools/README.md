@@ -48,7 +48,7 @@ FGO_WIKI=/path/to/fgo-wiki python tools/sync_all.py --check
 | `render_base.py` | 渲染卡片基础模板（templates/base_card.html）——只出骨架，用来评审版式 |
 | `render_card.py` | 从 FGOUID 数据库渲染一张从者卡（开发期自测用，不需要 GsCore） |
 | `render_help.py` | 渲染 fgo帮助 卡片图（构建期一次性生成 ``assets/help.png``，作为渲染失败时的兜底） |
-| `self_login.py` | **部署者自用**：账号密码换 `access_key` 存到 `~/.config/fgouid/`（600），之后 `fgo刷新` 会话过期自动续期。无指令入口、密码不落盘；见 `docs/modules/login-import.md` 第 9.1 节 |
+| `self_login.py` | **部署者自用**：扫码（或账号密码）换 `access_key` 存到 `~/.config/fgouid/`（600），之后 `fgo刷新` 会话过期自动续期。无指令入口、密码不落盘；实现与排查见 [SELF-LOGIN.md](SELF-LOGIN.md) |
 | `sync_all.py` | 一键跑完全部 wiki → fgo.db 的同步脚本，并对比条数 |
 | `sync_bond_bonus.py` | 把 fgo-wiki 的「羁绊加成礼装」索引解析进 fgo.db |
 | `sync_bond_ce.py` | 同步「羁绊礼装 ↔ 从者」映射到 fgo.db |
