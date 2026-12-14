@@ -22,9 +22,10 @@ def test_ce_rows_fill_blank_when_only_one():
     assert html.count("gbempty") == 2
 
 
-def test_empty_seat_shows_card_back():
-    html = grand_view._card_board({"cls": "saber", "empty": True}, 0)
-    assert "gbvac" in html and "class_motif_saber_gold" in html
+def test_empty_seat_shows_plain_card_back():
+    html = grand_view._card_board({"slot": "ex1", "empty": True}, 0)
+    assert "gbvac" in html
+    assert "emblems/" not in html          # 空席不显示职阶纹章（EX 席可能对应多个职阶）
 
 
 def test_ce_is_mb_prefers_limit_count():

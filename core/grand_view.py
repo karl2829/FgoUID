@@ -242,9 +242,8 @@ def _ce_rows(g: dict) -> str:
 
 def _card_board(g: dict, idx: int, art_override: str = "") -> str:
     if g.get("empty"):
-        motif = _esc(CLASS_MOTIF.get(str(g.get("cls") or ""), "class_motif_extra1_gold.png"))
-        return ('<div class="gbc gbvac"><div class="gbvacin">'
-                f'<img src="../assets/grand/emblems/{motif}"></div></div>')
+        # 空席只放卡背，不显示职阶纹章（EX 席可能对应多个职阶，猜了会错）
+        return '<div class="gbc gbvac"></div>' 
     cls = str(g.get("cls") or "").lower()
     art = _esc(art_override or art_for(g)[0])
     pic = (f'<img class="gbart" src="../assets/{art}">' if art else '<i class="gbart noimg"></i>')
