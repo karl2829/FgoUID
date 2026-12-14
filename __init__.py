@@ -2240,10 +2240,17 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
             recent = {int(r["gachaId"]) for r in (rep.get("userGacha") or [])
                       if int(r.get("num") or 0) > 0
                       and int(r.get("updatedAt") or 0) > last_sync_at}
+            # 第三路：抽数和基线对不上的池（新抽的池哪怕卡池表没收录也能抓到）
+            changed = fgo_login_core.changed_pools(rep, known_seen, known_hist)
+            if len(changed) > 100:
+                # 基线异常时别把几百个池全拉一遍，退回只补开放池 + 抽过的
+                logger.warning(f"[FGOUID] 基线差分异常（{len(changed)} 个池），本次只补开放池")
+                changed = set()
             if open_ids:
-                todo = {g for g in (open_ids | recent) if live.get(g, 0) > 0}
+                todo = {g for g in (open_ids | recent | changed) if live.get(g, 0) > 0}
                 logger.info(f"[FGOUID] 刷新：开放池 {len(open_ids)} 个，"
-                            f"上次同步后抽过 {len(recent)} 个，本次取 {len(todo)} 个")
+                            f"上次同步后抽过 {len(recent)} 个，抽数变化 {len(changed)} 个，"
+                            f"本次取 {len(todo)} 个")
             else:
                 # 卡池表不可用：退回按基线差分（少见）
                 alive = fgo_login_core.pools_in_window(
