@@ -66,20 +66,9 @@ ART_CE = "https://static.atlasacademy.io/JP/EquipFaces/f_{0}0.png"
 ITEM_ICON = "https://static.atlasacademy.io/JP/Items/{}.png"
 RES_ICON = {"圣杯": 7999, "传承结晶": 6999, "迦勒底梦火": 1000, "无记名灵基": 17}
 
-# 冠位编队固定 9 席：常规七骑 + EX1（盾/尺/仇/月癌）+ EX2（丑/伪/外/兽）
-GRAND_SLOTS = ("saber", "archer", "lancer", "rider", "caster", "assassin",
-               "berserker", "ex1", "ex2")
-EX1_CLASSES = ("shield", "ruler", "avenger", "moonCancer")
-EX2_CLASSES = ("alterEgo", "pretender", "foreigner", "beast")
-
-
-def grand_slot_of(cls: str) -> str:
-    """职阶 → 冠位席标识（EX 职阶归并到 ex1 / ex2，两席各一个）。"""
-    if cls in EX1_CLASSES:
-        return "ex1"
-    if cls in EX2_CLASSES or cls.lower().startswith("beast"):
-        return "ex2"
-    return cls
+# 席位规则统一在 grand_view（GRAND_SLOTS / grand_slot_of），这里只引用
+GRAND_SLOTS = grand_view.GRAND_SLOTS
+grand_slot_of = grand_view.grand_slot_of
 CLASS_ORDER = {"saber": 1, "archer": 2, "lancer": 3, "rider": 4, "caster": 5,
                "assassin": 6, "berserker": 7, "ruler": 8, "avenger": 9,
                "alterEgo": 10, "moonCancer": 11, "foreigner": 12, "pretender": 13}
