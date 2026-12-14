@@ -189,6 +189,7 @@ def test_member_only_does_not_create_session(monkeypatch):
     monkeypatch.setattr(self_login.login, "_game_post", fake)
     info = self_login.login.login_game("AK", "999", member_only=True)
     assert info["rguid"] == "R1"
+    assert info["__deviceid"]
     assert len(calls) == 1
     assert calls[0][0] == self_login.login.MEMBER_PATH
 
@@ -202,19 +203,24 @@ def test_session_from_rg_uses_stored_pair(monkeypatch):
         return {"sguid": "SG", "sgusk": "SK"}
 
     monkeypatch.setattr(self_login.login, "_game_post", fake)
-    sess = self_login.login.session_from_rg("R1", "K1")
+    sess = self_login.login.session_from_rg("R1", "K1", device_id="dev-1", date_ver="11",
+                                            data_ver="22")
     assert sess["sguid"] == "SG"
     assert seen["path"] == self_login.login.LOGIN_PATH
     assert seen["fields"]["rguid"] == "R1"
     assert seen["fields"]["rgusk"] == "K1"
+    assert seen["fields"]["deviceid"] == "dev-1"
+    assert seen["fields"]["dateVer"] == "11" and seen["fields"]["dataVer"] == "22"
 
 
 def test_store_rg_roundtrip():
     self_login.remember("12345", "999", "AK-1")
     rec = self_login.load()
-    self_login.store_rg(rec, {"rguid": "R1", "rgusk": "K1", "dateVer": "1", "dataVer": "2"})
+    self_login.store_rg(rec, {"rguid": "R1", "rgusk": "K1", "dateVer": "1",
+                              "dataVer": "2", "__deviceid": "dev-1"})
     got = self_login.load()
     assert got["rguid"] == "R1" and got["rgusk"] == "K1"
+    assert got["deviceid"] == "dev-1"
     assert self_login.status()["has_rg"] is True
 
 
