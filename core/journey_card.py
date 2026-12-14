@@ -137,8 +137,9 @@ async def get_journey_png(model: dict, quality: str = "std",
     for g in (model.get("grand") or []):
         if g.get("face") and g.get("face_url"):
             mapping[g["face"]] = g["face_url"]
-        if g.get("art") and g.get("art_url"):
-            mapping[g["art"]] = g["art_url"]
+        gname, gurl = grand_view.art_for(g)
+        if gname and gurl:
+            mapping[gname] = gurl
         gname, gurl = grand_view.icon_for(g)
         if gname and gurl:
             mapping[gname] = gurl
@@ -146,8 +147,9 @@ async def get_journey_png(model: dict, quality: str = "std",
             if isinstance(c, dict):
                 if c.get("face"):
                     mapping[c["face"]] = c.get("face_url") or ""
-                if c.get("art"):
-                    mapping[c["art"]] = c.get("art_url") or ""
+                cname, curl = grand_view.ce_art_for(c)
+                if cname and curl:
+                    mapping[cname] = curl
     from ..card import fetch
 
     images = await asyncio.to_thread(fetch.remote_images, mapping, 4) if mapping else None
