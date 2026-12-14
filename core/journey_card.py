@@ -15,6 +15,22 @@ from . import card_time, grand_view, render, store
 from .nickname import to_html as _nick_html
 
 PKG = Path(__file__).resolve().parent.parent
+def _build_id() -> str:
+    """当前部署的 commit 短 hash，用于在卡片页脚区分版本（取证用）。"""
+    try:
+        import subprocess
+        r = subprocess.run(["git", "-C", str(Path(__file__).resolve().parent.parent),
+                            "rev-parse", "--short", "HEAD"],
+                           capture_output=True, text=True, timeout=2)
+        if r.returncode == 0 and r.stdout.strip():
+            return r.stdout.strip()
+    except Exception:
+        pass
+    return "dev"
+
+
+BUILD = _build_id()
+
 TEMPLATE = PKG / "templates" / "journey_card.html"
 WIDTH, BLEED, MARGIN = 1080, 30, 8
 
@@ -103,6 +119,7 @@ def journey_html(model: dict, fallback: dict | None = None, art_override: dict |
         "MAIN_TITLE": _esc(main_title),
         "GRAND": _grand_block(grand, art_override),
         "SOURCES": _esc(" · ".join(sources)),
+        "BUILD": BUILD,
         "STALE": stale,
         "TODAY": _esc(today),
         "AS_OF": _esc(as_of or "上次同步"),
