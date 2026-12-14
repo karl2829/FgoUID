@@ -112,3 +112,27 @@ def test_hist_counts_recent_months_including_duplicates():
     m = timeline.build({"monthly_draws": {mo: 2}}, meta)
     row = [r for r in m["rows"] if r["month"] == mo][0]
     assert row["five"] == 2 and row["unique"] == 1
+
+
+def test_window_rate_uses_window_five_and_bag_times():
+    """回归：不能拿 year_stat 的 up/off（可能少算）除窗口抽数；福袋分母按次数×11。"""
+    now = time.localtime()
+    mo = f"{now.tm_year}-{now.tm_mon:02d}"
+    ts = int(time.time())
+    gy = ([{"ts": ts, "count": 1, "src": "up", "svt_id": i}
+           for i in range(14)]
+          + [{"ts": ts, "count": 1, "src": "bag", "svt_id": 100 + i}
+             for i in range(6)])
+    model = {
+        "year": now.tm_year,
+        "grid_year": gy,
+        "monthly_draws": {mo: 1347},
+        "monthly_bag": {mo: 7},
+        # 故意给一个偏小的 up/off：旧实现会得到 11/(1347-66)=0.859
+        "year_stat": {"total": 24, "up": 11, "off": 0, "bag": 6, "bag_times": 7},
+    }
+    m = timeline.build(model)
+    assert m["window"]["five"] == 20
+    assert m["window"]["bag"] == 6
+    assert m["window"]["bag_times"] == 7
+    assert abs(m["window"]["rate"] - 14 / (1347 - 77) * 100) < 1e-9

@@ -48,19 +48,16 @@ def _recent_months(n: int = MONTHS) -> list[str]:
 SLOTS = ((0, 6, "凌晨"), (6, 12, "上午"), (12, 18, "下午"), (18, 24, "晚上"))
 
 
-def _window_rate(model: dict, rows: list[dict], five_total: int,
-                 draws_total: int) -> float:
-    """近一年出货率：只算石抽池，福袋和自选/赠送都剔除。"""
-    st = model.get("year_stat") or {}
-    if st.get("total"):
-        gacha_five = int(st.get("up", 0)) + int(st.get("off", 0))
-        bag_five = int(st.get("bag", 0))
-        bag_draws = bag_five * 11
-    else:
-        bag_five = sum(int(r.get("bag") or 0) for r in rows)
-        bag_draws = 0
-        gacha_five = max(five_total - bag_five, 0)
-    stone = max(draws_total - bag_draws, 1)
+def _pure_rate(five_total: int, draws_total: int,
+               bag_five: int, bag_times: int) -> float:
+    """近一年出货率：只算石抽池，福袋从分子和分母同时剔除。
+
+    出货率 = (五星总数 - 福袋五星) / (总抽数 - 福袋抽数) × 100。
+    福袋抽数按「福袋次数 × 11」计（国服 2020-08 后福袋是 11 连）。
+    """
+    gacha_five = max(int(five_total) - int(bag_five), 0)
+    bag_draws = max(int(bag_times), 0) * 11
+    stone = max(int(draws_total) - bag_draws, 1)
     return gacha_five / stone * 100
 
 
@@ -213,20 +210,32 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
     hour_pref, hour_pct = _hour_pref(meta)
     from .rating import rating as _rating_of
 
-    win_rate = _window_rate(model, rows, five_total, draws_total)
+    # 窗口内的福袋：五星数取 grid_year 的 bag 五星；次数取 monthly_bag 的卡池次数。
+    # 老档案没有 gy 时 monthly_bag 只有次数，按「一袋一五星」处理。
+    gy_bag_win = sum(int((gy_months.get(mo) or [0, 0, 0])[2] or 0)
+                     for mo in axis) if gy else 0
+    bag_times_win = sum(int(mb.get(mo) or 0) for mo in axis)
+    if gy:
+        bag_five_win = gy_bag_win
+        if not bag_times_win:
+            bag_times_win = bag_five_win
+    else:
+        bag_five_win = bag_times_win
+    # 只在窗口完全落在当前自然年（12 月）时，才用 year_stat 的全年福袋数兜底，
+    # 避免 1 月/年中把上一年/下一年算进来。
+    ys = model.get("year_stat") or {}
+    if (ys and int(model.get("year") or 0) == int(time.localtime().tm_year)
+            and axis and axis[0].startswith(f"{time.localtime().tm_year}-")):
+        bag_five_win = max(bag_five_win, int(ys.get("bag") or 0))
+        bag_times_win = max(bag_times_win, int(ys.get("bag_times") or 0))
+    bag_draws_win = bag_times_win * 11
+    pure_five_win = max(five_total - bag_five_win, 0)
+    pure_draws_win = max(draws_total - bag_draws_win, 1)
+    win_rate = _pure_rate(five_total, draws_total, bag_five_win, bag_times_win)
     tier, tier_desc, tier_color = _rating_of(win_rate)
     # 福袋按「开池时间」归年：有些福袋是跟着主线进度慢慢放出来的，
     # ended_at 是 2038 这种占位值，不能用；按官方开池日期算，
     # 等价于按「已经打完主线的玩家」的进度。
-    # 只统计「能确认出五星」的福袋：拿不到五星的福袋（记录已过期、且图鉴没痕迹）
-    # 不参与展示，避免次数和五星数对不上
-    gy_bag = sum(int(g.get("count") or 1) for g in gy
-                 if str(g.get("src") or "") == "bag") if gy else 0
-    bag_five = int((model.get("year_stat") or {}).get("bag") or 0) or gy_bag
-    bag_times = int((model.get("year_stat") or {}).get("bag_times")
-                    or sum(1 for e in (model.get("year_pools") or [])
-                           if e.get("kind") == "福袋"))
-    bag_total = sum(r["bag"] for r in rows)
     top = max(rows, key=lambda r: r["five"]) if rows else {"month": "", "five": 0}
     return {
         "rows": rows,
@@ -236,9 +245,9 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
             "five": five_total,
             "unique": five_unique,
             "draws": draws_total,
-            "bag": bag_five or bag_total,
-            "bag_times": bag_times,
-            "rate": _window_rate(model, rows, five_total, draws_total),
+            "bag": bag_five_win,
+            "bag_times": bag_times_win,
+            "rate": win_rate,
         },
         "max_five": max([r["five"] for r in rows] + [1]),
         "best_draw_month": best_draw["month"],
@@ -252,7 +261,7 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
         "tier_color": tier_color,
         "hour_pref": hour_pref,
         "hour_pct": hour_pct,
-        "avg_per_five": round(draws_total / five_total, 1) if five_total else 0.0,
+        "avg_per_five": round(pure_draws_win / pure_five_win, 1) if pure_five_win else 0.0,
         "best_month": top["month"],
         "best_five": top["five"],
         "active_months": len([r for r in rows if r["five"]]),
