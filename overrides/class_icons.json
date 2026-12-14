@@ -1,0 +1,8 @@
+{
+  "_说明": "职阶图标来源映射（解包 assets_cn/_slices/DownloadClassIconsAtlas）。标准职阶用 CDN 版即可；特殊职阶曾因符号超出菱形被裁切，改为从解包图集重建。",
+  "alterego": "045__1150-269_82x82.png",
+  "pretender": "001__1298-0_82x83.png",
+  "mooncancer": "076__1122-437_83x82.png",
+  "avenger": "113__1041-600_82x83.png",
+  "foreigner": "053__1190-351_82x82.png"
+}
