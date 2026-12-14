@@ -35,5 +35,6 @@
 | 0004 | 编号查询规则 | [0004-cno-query-rules.md](0004-cno-query-rules.md) |
 | 0005 | 玛修手工卡 | [0005-mash-manual-card.md](0005-mash-manual-card.md) |
 | 0006 | 渲染缓存 | [0006-render-cache.md](0006-render-cache.md) |
+| 0007 | 从者卡 HP/ATK 排名（方案稿，待确认） | [0007-servant-stat-rank.md](0007-servant-stat-rank.md) |
 
 > 新决策继续按 `NNNN-短横线标题.md` 增加，并更新本表。
