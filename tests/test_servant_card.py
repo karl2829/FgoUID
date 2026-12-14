@@ -11,7 +11,8 @@ if "pytakumi" not in sys.modules:
 
 from card import build  # noqa: E402
 from core import db  # noqa: E402
-from core.card import _attach_ascension, _attach_bond, apply_set  # noqa: E402
+from core.card import (_attach_ascension, _attach_bond, _attach_stat_ranks,
+                        apply_set)  # noqa: E402
 
 TPL = Path(__file__).resolve().parent.parent / "card" / "templates" / "servant_card_data.html"
 
@@ -112,3 +113,20 @@ def test_command_cards_bigger_than_before():
     tpl = TPL.read_text(encoding="utf-8")
     m = re.search(r"\.nums \.cards\{[^}]*height:(\d+)px", tpl)
     assert m and int(m.group(1)) >= 36
+
+
+def test_stat_ranks_rendered():
+    model = dict(db.load_card_model("100100"))
+    _attach_stat_ranks(model, "100100")
+    assert model["stat_ranks"] and model["stat_ranks"]["atk"]["all_total"] > 0
+    html = build.build_html(model)
+    assert html.count('<div class="rk">') == 2
+    assert "职阶第" in html and "全从者第" in html
+
+
+def test_unobtainable_card_shows_dash():
+    model = dict(db.load_card_model("1700100"))   # 所罗门：不可获得
+    _attach_stat_ranks(model, "1700100")
+    assert model["stat_ranks"] is None
+    html = build.build_html(model)
+    assert html.count('class="rk">-</div>') == 2

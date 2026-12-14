@@ -332,6 +332,7 @@ async def render_cards(servant_id: str, lang: str = "zh", quality: str = "hd",
     model["_bond_terms"] = sorted(bond_terms(servant_id))
     _attach_bond(model, servant_id)
     _attach_ascension(model, servant_id)
+    _attach_stat_ranks(model, servant_id)
     variant, _idx, _total = apply_set(model, set_no)
     _pick_art(variant, servant_id)
     one = await render_card_from_model(servant_id, variant, suffix=f"_s{_idx}" if _total > 1 else "",
@@ -390,6 +391,18 @@ def _attach_ascension(model: dict, servant_id: str) -> None:
     ]
 
 
+def _attach_stat_ranks(model: dict, servant_id: str) -> None:
+    """补 ATK/HP 职阶/全从者排名；失败或不可排名时置 None，卡面显示 "-"。"""
+    if "stat_ranks" in model:
+        return
+    try:
+        from .servant_rank import ranks_for
+
+        model["stat_ranks"] = ranks_for(servant_id)
+    except Exception:
+        model["stat_ranks"] = None
+
+
 def _attach_bond(model: dict, servant_id: str) -> None:
     """从者卡底部的羁绊礼装模块（wiki 契约里没有，运行时从本地索引补）。"""
     if model.get("bond"):
@@ -409,6 +422,7 @@ async def render_card_from_model(servant_id: str, model: dict, suffix: str = "",
                                  skill: str = "compact") -> bytes | None:
     if not render.available():
         return None
+    _attach_stat_ranks(model, servant_id)
     key = _card_cache_key(model, lang, quality, skill)
     path = cache_dir() / f"{servant_id}{suffix}_{key}.img"
     if path.is_file():
@@ -441,6 +455,7 @@ async def render_card(servant_id: str, lang: str = "zh", quality: str = "hd",
     model = dict(model)
     _attach_bond(model, servant_id)
     _attach_ascension(model, servant_id)
+    _attach_stat_ranks(model, servant_id)
 
     key = _card_cache_key(model, lang, quality, skill)
     path = cache_dir() / f"{servant_id}_{key}.img"

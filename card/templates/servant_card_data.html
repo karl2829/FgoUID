@@ -370,12 +370,15 @@ body{padding:40px;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-ser
 .hr2{height:1px;margin:14px 0 0;
   background:linear-gradient(90deg,var(--g32) 0%,var(--g12) 60%,rgba(201,162,39,0) 100%)}
 
-.nums{display:flex;align-items:flex-end;margin-top:16px}
+.nums{display:flex;align-items:flex-start;margin-top:16px}
 .nums .cell{padding-right:20px;margin-right:20px;border-right:1px solid var(--g16)}
 .nums .cell:last-child{border-right:0;margin-right:0;padding-right:0}
 .nums .lb{font-size:10.5px;color:#7E8CA2;letter-spacing:.22em;margin-bottom:3px}
 .nums .v{font-size:26px;line-height:1.1;color:var(--gold-hi);font-variant-numeric:tabular-nums}
 .nums .v small{font-size:10.5px;color:#7E8CA2;margin-left:8px;letter-spacing:.04em}
+.nums .rk{display:flex;flex-direction:column;gap:1px;margin-top:5px;font-size:10.5px;line-height:1.45;
+  color:#8A9BB2;letter-spacing:.02em;white-space:nowrap}
+.nums .rk b{font-weight:500;color:var(--gold-hi);font-variant-numeric:tabular-nums}
 .nums .cards{display:flex;align-items:center;gap:8px;height:36px;margin-top:0;margin-bottom:1px}
 .nums .cards img{height:36px;width:auto;display:block;border-radius:5px}
 
@@ -445,8 +448,8 @@ body{padding:40px;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-ser
     <div class="asc-specs">{{ASC_SPECS}}</div>
     <div class="hr2"></div>
     <div class="nums">
-      <div class="cell"><div class="lb">A T K</div><div class="v">{{ATK}}<small>Lv.{{LEVEL}}</small></div></div>
-      <div class="cell"><div class="lb">H P</div><div class="v">{{HP}}<small>Lv.{{LEVEL}}</small></div></div>
+      <div class="cell"><div class="lb">A T K</div><div class="v">{{ATK}}<small>Lv.{{LEVEL}}</small></div><div class="rk">{{ATK_RANK}}</div></div>
+      <div class="cell"><div class="lb">H P</div><div class="v">{{HP}}<small>Lv.{{LEVEL}}</small></div><div class="rk">{{HP_RANK}}</div></div>
       <div class="cell"><div class="lb">指令卡</div><div class="cards">{{CARDS}}</div></div>
     </div>
     <div class="hr2"></div>
