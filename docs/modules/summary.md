@@ -150,7 +150,7 @@ depends: [login-import, gacha-history, profile, wiki-data]
     - **立绘用「窄立绘」`NarrowFigure/{id}/{id}@0.png`**（148×375，头到胯，与游戏内卡片同款素材）：
       卡片按 cover 居中裁切两侧；没有窄立绘的从者拉取失败时**回退全身立绘最终再临**（`CharaGraph b@2`）并重渲染一次；
     - 礼装用**卡面裁宽条**（与游戏一致），锚点默认 `center 22%`；羁绊加成礼装按 `overrides/grand_ce_offset.json`
-      逐张指定 `ce_id → 纵向百分比`（已适配 11 张）；最多 3 张，三行紧贴无间隙；
+      逐张指定 `ce_id → 纵向百分比`（已按效果文本全库搜出 **65 张**羁绊加成礼装并适配）；最多 3 张，三行紧贴无间隙；
     - **满破星标**：礼装满破（`limitCount >= 4`）时在卡面右下角叠一枚星标
       （`assets/grand/ce_mb_star.png` = `icon_star_small_gold`，14px，带阴影）；旧快照无 `mb` 字段 → 需 `fgo刷新` 后显示；
     - 昵称单行超出省略（8 字）；
