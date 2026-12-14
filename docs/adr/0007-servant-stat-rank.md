@@ -31,7 +31,7 @@ A T K 11,221 Lv.90       H P 15,150 Lv.90       指令卡 [Q][A][B]
    当前 DB 共 **475** 位；CN 卡也用这 475 位，不按 CN 已实装人数切。
 2. **并列用竞赛排名**：`rank = 1 + 严格大于当前值的人数`，并列同名次、后续跳号
    （1,2,2,4）；不显示「并列 X 人」。
-3. **显示两行并带总数**：`职阶第 x/y`、`全从者第 x/y`。
+3. **简洁版每项一行并带总数**：`职阶 x/y · 全从者 x/y`（2026-12-15 样式迭代，原两行方案弃用）。
 4. **不可获得卡显示 `-`**（不隐藏）。
 
 补充口径：
@@ -81,10 +81,10 @@ A T K 11,221 Lv.90       H P 15,150 Lv.90       指令卡 [Q][A][B]
 - `card/templates/servant_card_data.html`：ATK / HP 的 `.v` 下方加
   `<div class="rk">{{ATK_RANK}}</div>` / `{{HP_RANK}}`。
 - `card/build.py::_rank_cell`：
-  - 有排名 → `<span>职阶第 <b>x</b>/<b>y</b></span><span>全从者第 <b>x</b>/<b>y</b></span>`；
+  - 有排名 → 一行：`职阶 <b>x</b>/y · 全从者 <b>x</b>/y`；
   - 无排名 → `-`。
-- CSS：`.nums` 改 `align-items:flex-start`；`.rk` 两行、10.5px、`white-space:nowrap`，
-  数字金色，不挤压指令卡。
+- CSS：`.nums` 改 `align-items:flex-start`；`.rk` 一行、10px、`white-space:nowrap`，
+  数字暖金、其余灰，不加边框/分隔线，不挤压指令卡。
 - `tools/render_card.py` 离线入口同样填 `stat_ranks`。
 
 ### 测试
@@ -103,4 +103,4 @@ A T K 11,221 Lv.90       H P 15,150 Lv.90       指令卡 [Q][A][B]
 
 ## 已确认
 
-1. JP 475；2. 竞赛排名；3. 两行带总数；4. 不可获得显示 `-`。
+1. JP 475；2. 竞赛排名；3. 简洁版每项一行带总数；4. 不可获得显示 `-`。

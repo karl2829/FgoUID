@@ -121,7 +121,7 @@ def test_stat_ranks_rendered():
     assert model["stat_ranks"] and model["stat_ranks"]["atk"]["all_total"] > 0
     html = build.build_html(model)
     assert html.count('<div class="rk">') == 2
-    assert "职阶第" in html and "全从者第" in html
+    assert "职阶" in html and "全从者" in html
 
 
 def test_unobtainable_card_shows_dash():
