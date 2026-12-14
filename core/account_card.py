@@ -1296,7 +1296,10 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
                 nm = str((ce.get(cid) or {}).get("name") or ce_names.get(cid) or "")
                 ces.append({"name": nm, "face": f"ce_{cid}.png", "face_url": CE_FACE.format(cid),
                             "art": f"ceart_{cid}.png", "art_url": ART_CE.format(cid),
-                            "mb": int(e.get("limitCount") or 0) >= 4})
+                            "mb": int(e.get("limitCount") or 0) >= 4,
+                            # 礼装原始字段（羁绊礼装的「通常/宝具效果」切换标记在里面）
+                            "meta": {k: v for k, v in e.items()
+                                     if isinstance(v, (int, str, bool))}})
         gcls = str(meta.get("servant_class") or "")
         if gcls.lower().startswith("beast") or gcls.startswith("Beast"):
             gcls = "beast"
