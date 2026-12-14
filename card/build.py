@@ -290,8 +290,8 @@ def _rank_cell(rank: dict | None, key: str) -> str:
         ar, at = int(r["all_rank"]), int(r["all_total"])
     except (KeyError, TypeError, ValueError):
         return "-"
-    return (f'<span>职阶第 <b>{cr}</b>/<b>{ct}</b></span>'
-            f'<span>全从者第 <b>{ar}</b>/<b>{at}</b></span>')
+    return (f'<span class="rr"><i>职阶第</i><b>{cr}</b><em>/{ct}</em></span>'
+            f'<span class="rr"><i>全从者第</i><b>{ar}</b><em>/{at}</em></span>')
 
 
 def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str = "compact") -> str:
