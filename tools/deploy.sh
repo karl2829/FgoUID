@@ -81,6 +81,13 @@ echo "  → 没有进行中的同步（或已跑完），可以重启"
 
 # ⑤ 重启并校验
 run "重启容器" "docker restart $CONTAINER"
-sleep 8
+# 等 WS 端口就绪（重启后立刻发指令会 ConnectionRefused）
+echo "· 等待 WS 就绪"
+for i in $(seq 1 20); do
+  if "${SSH[@]}" "docker exec $CONTAINER python -c \"import socket;socket.create_connection(('127.0.0.1',8765),2)\"" >/dev/null 2>&1; then
+    echo "  → 就绪（${i}0s 内）"; break
+  fi
+  sleep 3
+done
 run "校验插件导入" "docker logs $CONTAINER --since 2m 2>&1 | grep -E '插件FGOUID导入成功|Traceback|Error' | tail -5"
 echo "· 完成"

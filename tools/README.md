@@ -22,7 +22,8 @@ FGO_WIKI=/path/to/fgo-wiki python tools/sync_all.py --check
 ## 部署
 
 `bash tools/deploy.sh` 等价于 HANDOFF 第 6 步的 ①~⑤，并自动遵守重启纪律：
-日志里出现「同步进度 x/y」且 x<y 时会等待（最多 10 分钟）再重启。
+日志里出现「同步进度 x/y」且 x<y 时会等待（最多 10 分钟）再重启；
+重启后还会轮询 WS 端口 8765 就绪（避免紧接着发指令 ConnectionRefused）。
 
 - `--no-restart`：只 reset + 清缓存，不重启（纯文档/模板改动可先这样）
 - `--dry-run`：只打印步骤
