@@ -243,3 +243,34 @@ fgo<功能>
 6. **Chaldea 是社区接口**：偶尔超时，阵容卡已有超时提示。
 7. **新增数据源时**：先在本表登记来源和落库位置，再写 `tools/sync_<名>.py` 并登记到 `tools/sync_all.py` 的 STEPS；
    纯人工数据放 `overrides/`，不要手改 `data/fgo.db`。
+
+## 四、图片素材来源规则（2026-12-15 定版）
+
+### 4.1 随包本地素材（不联网，改了要重新部署）
+
+| 用途 | 路径 | 来源 |
+|---|---|---|
+| 星级（1★~5★ 整条） | `assets/star1.png`~`star5.png` + `card/assets/star*.png` | 解包 `CommonUIAtlas` 的 单星/★★/★★★/★★★★/★★★★★ 切片；3★ 染银、1★/2★ 染铜、4★/5★ 原始金 |
+| 职阶图标（卡片内） | `assets/cls_<class>{,_silver,_bronze}.png`、`card/assets/<class>_{gold,silver,bronze}.png` | 标准职阶用原有 CDN 版；**特殊职阶**（alterego / pretender / mooncancer / avenger / foreigner）从解包 `DownloadClassIconsAtlas` 重建，映射记在 `overrides/class_icons.json` |
+| 冠位卡用图标 | `assets/grand/bond_ce.png`、`assets/grand/ce_mb_star.png` | 解包 `CommonUIAtlas`（羁绊礼装圆章、满破星 `icon_star_small_gold`） |
+| 指令卡（从者卡） | `card/assets/card_Q.png` / `card_A.png` / `card_B.png` | 现有素材，**不替换**（解包里的 CommandAtlas 只有底纹、没有文字） |
+
+### 4.2 远程（Atlas API，首次下载后缓存到 `art_v2/`）
+
+| 用途 | URL 模板 |
+|---|---|
+| 从者头像 | `JP/Faces/f_{sid}0.png` |
+| 从者立绘（窄立绘，冠位卡） | `JP/NarrowFigure/{id}/{id}@0.png`（缺失回退全身立绘 `CharaGraph b@2` → `a@1`） |
+| 礼装图标（礼装行/礼装卡） | `JP/EquipFaces/f_{ceId}0.png`（横图 150×68，**不要**用 `CharaGraph` 竖图裁宽条） |
+| 技能图标 | `JP/SkillIcons/...` |
+| 御主礼装 | `JP/MysticCode/{id}.png` |
+
+### 4.3 硬规则（踩过的坑）
+
+1. **不要再按「快照有没有某字段」切换图源**：礼装行曾因新快照有 `art` 字段走竖图、旧快照走横图，
+   同一版本号下不同用户显示完全不同 → 现在统一 `EquipFaces`；
+2. **卡片模板里的 `../assets/` 指向模板所在目录的上级**：`templates/` → 插件 `assets/`，
+   `card/templates/` → `card/assets/`。两边都要放的文件（星级图）必须**两处都复制**；
+3. **星级只能用 `core/stars.py` 的 `span()`**（图片）或 `text()`（纯文本），不要再手写 `★`；
+4. **职阶图标恢复/重建**先看 `overrides/class_icons.json`，别按视觉猜切片；
+5. 大批量改礼装/从者显示后，**现场出图验证**（`tools/ws_test.sh`），不要只看单元测试。

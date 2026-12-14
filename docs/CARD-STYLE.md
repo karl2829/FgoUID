@@ -203,7 +203,7 @@ flex 子元素**禁止用百分比高度**，一律算 px。
 - 左上角冠位职阶图标（22px 圆形，深底 + 金描边），右上角宝具数（金底深字）；
 - **等级金色居中、位于礼装块上方**（`bottom:132px`，12px，紧贴礼装块），背景透明，只加淡径向暗影；
 - 立绘用**窄立绘 `NarrowFigure@0`**（148×375，头到胯，与游戏卡片同款），cover 居中裁切；
-  缺窄立绘时该席回退全身立绘最终再临（`b@2`）重渲染；礼装锚点默认 `center 22%`，个别按 `overrides/grand_ce_offset.json` 调；
+  缺窄立绘时该席回退全身立绘最终再临（`b@2`）重渲染；礼装用横向小图标 `EquipFaces`（150×68），`object-fit:cover; object-position:center`，不再需要逐张偏移；
 - 礼装满破时右下角叠星标（`assets/grand/ce_mb_star.png` = `icon_star_small_gold`，14px + 投影）；
 - **不显示**职阶大徽记、技能等级、生命/攻击。
 
