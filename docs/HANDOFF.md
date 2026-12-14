@@ -210,6 +210,15 @@ cd /home/user/fgo/FGOUID
 
 ### 第 6 步：部署
 
+**优先用一键脚本**（等价于下面 ①~⑤，并自动等同步跑完）：
+
+```bash
+bash tools/deploy.sh              # 推两远端 → reset → 清缓存 → 等同步 → 重启 → 校验
+bash tools/deploy.sh --no-restart # 只更新代码+清缓存（纯文档/模板改动）
+```
+
+手动步骤（脚本不可用时）：
+
 ```bash
 # ① 提交并推两个远端
 cd /home/user/fgo/FGOUID
