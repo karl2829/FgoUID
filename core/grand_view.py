@@ -86,6 +86,15 @@ ART_URL = "https://static.atlasacademy.io/JP/NarrowFigure/{0}/{0}@0.png"
 ART_URL_FALLBACK = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}b@2.png"
 ART_URL_FALLBACK2 = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a@1.png"
 
+# 空席卡背用职阶纹章（assets/grand/emblems/）
+CLASS_MOTIF = {
+    "saber": "class_motif_saber_gold.png", "archer": "class_motif_archer_gold.png",
+    "lancer": "class_motif_lancer_gold.png", "rider": "class_motif_rider_gold.png",
+    "caster": "class_motif_caster_gold.png", "assassin": "class_motif_assassin_gold.png",
+    "berserker": "class_motif_berserker_gold.png", "moonCancer": "class_motif_extra1_gold.png",
+    "pretender": "class_motif_extra2_gold.png",
+}
+
 _CE_OFFSET: dict | None = None
 
 
@@ -189,24 +198,53 @@ def cards_html_tall(grand) -> str:
 # ---------------------------------------------------------------------------
 # 棋盘版（1:1 复刻游戏内「冠位编队」）：职阶大徽记 + 全身立绘 + 技能 + 3 礼装 + Lv
 # ---------------------------------------------------------------------------
+def ce_is_mb(c: dict) -> bool:
+    """满破判定（渲染期统一计算）。
+
+    1. 快照里带 `meta.limitCount`（新同步）→ 以它为准；
+    2. 旧快照只有 `mb` → 用它；
+    3. 羁绊礼装（`bond`）游戏里必为满破 → 直接算满破。
+    """
+    if c.get("bond"):
+        return True
+    meta = c.get("meta") or {}
+    if "limitCount" in meta:
+        try:
+            return int(meta.get("limitCount") or 0) >= 4
+        except (TypeError, ValueError):
+            return False
+    return bool(c.get("mb"))
+
+
 def _ce_rows(g: dict) -> str:
+    """固定三行，按槽位号排；空槽留空行（不能把第 3 张顶到第 2 行）。"""
+    slots: dict[int, dict] = {}
+    for i, c in enumerate(g.get("ces") or []):
+        if isinstance(c, dict):
+            slots[int(c.get("slot") or i + 1)] = c
     out = []
-    for c in (g.get("ces") or [])[:3]:
+    for slot_no in (1, 2, 3):
+        c = slots.get(slot_no)
+        if not c:
+            out.append('<div class="gbce gbempty"></div>')
+            continue
         art = _esc(ce_art_for(c)[0])
         m_cid = re.match(r"ce_(\d+)\.png$", str(c.get("face") or ""))
         pos = ce_offset(m_cid.group(1)) if m_cid else ""
-        star = '<img class="gbstar" src="../assets/grand/ce_mb_star.png">' if c.get("mb") else ""
+        star = '<img class="gbstar" src="../assets/grand/ce_mb_star.png">' if ce_is_mb(c) else ""
         bond = '<img class="gbond" src="../assets/grand/bond_ce.png">' if c.get("bond") else ""
         if art:
             out.append(f'<div class="gbce"><img src="../assets/{art}"{pos}>{bond}{star}</div>')
         else:
             out.append(f'<div class="gbce"><i class="noimg"></i>{bond}{star}</div>')
-    while len(out) < 3:
-        out.append('<div class="gbce"><i class="noimg"></i></div>')
     return "".join(out)
 
 
 def _card_board(g: dict, idx: int, art_override: str = "") -> str:
+    if g.get("empty"):
+        motif = _esc(CLASS_MOTIF.get(str(g.get("cls") or ""), "class_motif_extra1_gold.png"))
+        return ('<div class="gbc gbvac"><div class="gbvacin">'
+                f'<img src="../assets/grand/emblems/{motif}"></div></div>')
     cls = str(g.get("cls") or "").lower()
     art = _esc(art_override or art_for(g)[0])
     pic = (f'<img class="gbart" src="../assets/{art}">' if art else '<i class="gbart noimg"></i>')
