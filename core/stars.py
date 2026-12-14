@@ -31,12 +31,26 @@ def text(rarity) -> str:
     return f"★{n}" if n > 0 else ""
 
 
+def _px(extra: str, default: int = 14) -> int:
+    """从 ``extra`` 里抠出字号，图片星级按同尺寸渲染。"""
+    import re
+    m = re.search(r"font-size\s*:\s*(\d+(?:\.\d+)?)px", extra or "")
+    return max(8, int(float(m.group(1)))) if m else default
+
+
 def span(rarity, extra: str = "") -> str:
-    """卡片用：带颜色的 ★5。``extra`` 追加到 style 里（比如字号）。"""
+    """卡片用：按稀有度出图片星级（5/4★ 金、3★ 银、2★ 及以下 铜）。
+
+    素材 ``assets/star_{gold,silver,bronze}.png``（解包 ``icon_star_gold`` 染色生成），
+    随包素材由渲染器直接从 ``../assets/`` 读盘，不联网。
+    """
     n = int(rarity or 0)
     if n <= 0:
         return ""
-    style = f"color:{color(n)};letter-spacing:1px"
+    px = _px(extra)
+    one = (f'<img src="../assets/star_{tier(n)}.png" '
+           f'style="width:{px}px;height:{px}px;vertical-align:-{max(1, px // 6)}px;margin-right:1px">')
+    style = "line-height:1;white-space:nowrap"
     if extra:
         style += ";" + extra.strip(";")
-    return f'<span style="{style}">★{n}</span>'
+    return f'<span style="{style}">{one * n}</span>'
