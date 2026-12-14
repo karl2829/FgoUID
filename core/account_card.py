@@ -1285,14 +1285,23 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         rep_keys = []
     # 羁绊礼装实例（userEquip）：用来确认「通常效果/NP效果」的开关字段
     bond_equip = {}
+    equip_sample = []
+    equip_keys = set()
     try:
-        for e in (rep.get("userEquip") or []):
+        ue = rep.get("userEquip") or []
+        if isinstance(ue, dict):
+            ue = list(ue.values())
+        for e in ue:
             if not isinstance(e, dict):
                 continue
-            sid = str(e.get("svtId") or "")
+            equip_keys.update(str(k) for k in e.keys())
+            sid = str(e.get("svtId") or e.get("id") or "")
             if sid.startswith("93"):
                 bond_equip[sid] = {k: v for k, v in e.items()
                                    if isinstance(v, (int, str, bool))}
+            if len(equip_sample) < 3:
+                equip_sample.append({str(k): (v if isinstance(v, (int, str, bool)) else str(v)[:40])
+                                     for k, v in e.items()})
     except Exception:
         bond_equip = {}
     grand = []
@@ -1542,6 +1551,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         "grand": grand,
         "rep_keys": rep_keys,
         "bond_equip": bond_equip,
+        "equip_sample": equip_sample,
+        "equip_keys": sorted(equip_keys),
         "quest_top": quest_top,
         "base": base,
         "class_cnt": _class_rows(class_cnt, class_total),
