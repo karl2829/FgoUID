@@ -24,20 +24,17 @@ def test_colors_match_servant_card():
     assert stars.color(1) == "#D3A077"
 
 
-def test_span_uses_image_per_rarity():
-    """5/4★ 金、3★ 银、2★ 及以下 铜，每颗星一张图。"""
-    five = stars.span(5)
-    assert five.count("star_gold.png") == 5
-    four = stars.span(4)
-    assert four.count("star_gold.png") == 4
-    three = stars.span(3)
-    assert three.count("star_silver.png") == 3
-    one = stars.span(1)
-    assert one.count("star_bronze.png") == 1
+def test_span_uses_one_official_row_per_rarity():
+    """1★~5★ 各用一张官方解包星级图（整条），不是逐颗拼。"""
+    for n in range(1, 6):
+        html = stars.span(n)
+        assert f"star{n}.png" in html
+        assert html.count("<img") == 1
+    assert "star6.png" not in stars.span(6)     # 超过 5 也截到 5
+    assert "star5.png" in stars.span(6)
     assert stars.span(0) == "" and stars.span(None) == ""
 
 
-def test_span_extra_style_appended_and_sizes_images():
+def test_span_extra_style_sets_image_height():
     html = stars.span(4, "font-size:19px")
-    assert "font-size:19px" in html
-    assert "width:19px" in html and "height:19px" in html
+    assert "font-size:19px" in html and "height:19px" in html

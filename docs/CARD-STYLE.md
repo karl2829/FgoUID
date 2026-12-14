@@ -283,7 +283,7 @@ flex 子元素**禁止用百分比高度**，一律算 px。
 统一入口 `core/stars.py`：
 
 - `text(n)` → 纯文字 `★N`（文字输出、降级场景用）；
-- `span(n)` → **图片星级**：5/4★ 金、3★ 银、2★ 及以下 铜，
-  每颗星一张 `../assets/star_{gold,silver,bronze}.png`（由解包 `icon_star_gold` 染色生成，25×25 原图）。
+- `span(n)` → **图片星级**：用官方解包的**整条星级图** `../assets/star{N}.png`（1★~5★ 各一张，
+  来源 `CommonUIAtlas` 的 单星/★★/★★★/★★★★/★★★★★）；5/4★ 金（原始色）、3★ 染银、2★ 及以下染铜。
 
 `span()` 会自动从 `extra` 里的 `font-size:Npx` 推导图片尺寸，保证与旧文字版排版一致。
