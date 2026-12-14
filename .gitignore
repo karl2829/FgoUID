@@ -20,3 +20,6 @@ assets/fonts_local/
 
 # 自用登录凭据（正常在 ~/.config/fgouid/，别放进仓库）
 credentials.json
+
+# 自用登录凭据（容器里放在数据目录，别提交）
+data/FGOUID/self_credentials.json

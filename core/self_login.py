@@ -90,9 +90,27 @@ def load() -> dict | None:
     return None
 
 
-def save(rec: dict) -> Path:
+def _locate() -> Path | None:
+    """返回真正存着凭据的那个文件（用于原地更新，避免写出两份）。"""
+    for file in read_paths():
+        if not file.is_file():
+            continue
+        try:
+            rec = json.loads(file.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if isinstance(rec, dict) and str(rec.get("access_key") or "").strip():
+            return file
+    return None
+
+
+def current_file() -> Path:
+    return _locate() or path()
+
+
+def save(rec: dict, file: Path | None = None) -> Path:
     """原子写入 0600 文件；只允许写本模块认识的字段。"""
-    file = path()
+    file = file or _locate() or _data_file() or path()
     file.parent.mkdir(parents=True, exist_ok=True)
     keep = ("qq", "bili_uid", "username", "uname", "nickname", "access_key",
             "region", "game_uid", "saved_at", "last_ok_at")
@@ -201,6 +219,36 @@ def adopt(qq: str, auth: dict, region: str = "android") -> dict:
     }
     save(rec)
     return rec
+
+
+def remember(qq: str, bili_uid: str, access_key: str,
+             uname: str = "", region: str = "android") -> Path:
+    """管理员扫码登录后，把本次拿到的 access_key 记下来（不改密码，不额外发请求）。"""
+    rec = {
+        "qq": str(qq),
+        "bili_uid": str(bili_uid),
+        "uname": uname,
+        "nickname": uname,
+        "access_key": str(access_key),
+        "region": region,
+        "game_uid": 0,
+    }
+    return save(rec)
+
+
+def set_game_uid(qq: str, game_uid: int | str) -> None:
+    """首次同步拿到游戏 UID 后补写，保证单账号绑定生效。"""
+    rec = load()
+    if not rec or str(rec.get("qq")) != str(qq):
+        return
+    uid = int(game_uid or 0)
+    if not uid or int(rec.get("game_uid") or 0) == uid:
+        return
+    rec["game_uid"] = uid
+    try:
+        save(rec, _locate())
+    except Exception:
+        pass
 
 
 def status() -> dict:
