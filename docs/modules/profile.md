@@ -80,7 +80,8 @@ depends: [login-import, wiki-data]
 
 - 内容：御主名/等级/御主礼装/连续登录/总抽数/福袋次数/五星数/图鉴进度/欧非评级。
 - 昵称颜色标记（`[g]` 金色 / `[FFC0CB]` 十六进制）解析成颜色，标记本身不显示（`core/nickname.py`）。
-- 冠位助战 7 席一行、无外框：左上角 Atlas 冠位职阶图标（`grandcls_{id}.png`）、右上角宝具数、
+- 冠位助战 7 席一行、无外框（**档案卡用紧凑版**，旅程卡用 9 席竖卡版，见 [summary.md](summary.md)）：
+  左上角 Atlas 冠位职阶图标（`grandcls_{id}.png`）、右上角宝具数、
   等级在头像底部（金色居中，不要加横线）、昵称下方顶格单行省略；
   头像/昵称/礼装三行同宽 116px 且左对齐，礼装图标 36px、不写「礼装」二字；
   与旅程记录共用 `core/grand_view.py`，两处版式必须一致。
@@ -210,7 +211,7 @@ depends: [login-import, wiki-data]
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
 | 档案 | `core/account_card.py::card_model`（profile 部分）| 统计 + 评级；昵称颜色 |
-| 冠位助战 | `core/grand_view.py` | 7 席一行，档案/旅程共用 |
+| 冠位助战 | `core/grand_view.py` | 档案：7 席紧凑版；旅程：9 席竖卡版（同数据源） |
 | 昵称颜色 | `core/nickname.py` | `[g]` / 十六进制 → HTML 颜色 |
 | 图鉴 | `core/collection_card.py::collect/get_png` | 分母/持有/排序 |
 | 我的羁绊 | `core/bond_list.py::build` + `bond_list_card.py` | 分行/分页 |
@@ -263,6 +264,7 @@ depends: [login-import, wiki-data]
 | 2026-12-09 | 随立绘/头像改日服原版核对（展示口径未变）| 本次 |
 | 2026-12-09 | 昵称颜色解析（`[g]` 金色）；冠位助战改 7 席一行、冠位职阶图标、32px 礼装图标；与旅程记录共用 `grand_view.py` | 本次 |
 | 2026-12-09 | 冠位等级移入头像底部（金色居中），昵称居中 | 本次 |
+| 2026-12-14 | grand 条目新增 `art`/`art_url`（全身立绘 `CharaGraph/{id}/{id}a@1.png`）、`skills`（`skillLvs`）、礼装 `art`/`art_url`；供旅程卡竖卡版使用，档案卡版式不变 | 本次 |
 | 2026-12-09 | 去掉等级上方横线；礼装 36px，三行同宽 116px | 本次 |
 | 2026-12-12 | 全部/年度记录改用 `userSvt.createdAt` 作为玩家获得时间；`userSvtCollection.createdAt` 是实装/图鉴登记日，不再冒充首次获得 | 本次 |
 | 2026-12-09 | 头像/昵称/礼装三行同轴左对齐，修正右侧偏移 | 本次 |

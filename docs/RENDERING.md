@@ -65,6 +65,7 @@ depends: []
 6. **随包素材优先**：`assets/` 命中就不下载；下载走 `card/fetch.py`，有 429/403 退避与并发限制。
 7. **立绘原版优先**：从者四张再临 + 全部灵衣随机抽一张；CE/头像/图标同样 JP 优先、CN 兜底。
 8. **立绘缓存按 URL 哈希**：随机立绘文件名 `art_<id>_<hash>.png`，避免旧图串缓存。
+8.1 **冠位竖卡素材**：全身立绘 `JP/CharaGraph/{id}/{id}a@1.png`（再临 1），礼装卡面 `JP/CharaGraph/{ceId}/{ceId}a.png`；由 `core/account_card.py` 的 `ART_SVT` / `ART_CE` 生成，经 `fetch.remote_images` 注入，命名 `art_<id>.png` / `ceart_<id>.png`。
 
 ## 5.1 卡片基础模板（页眉 / 页脚 / 外框）
 

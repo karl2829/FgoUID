@@ -140,13 +140,17 @@ depends: [login-import, gacha-history, profile, wiki-data]
     不显示具体任务名、也不显示裸 `questId`（用户不认识 `#4000552`，任务名也未必有辨识度）。
   - 任务名/ID 仍存 `model["journey"]["main"]` 里供对账，但不上卡；章节查不到显示「未知」。
    - 只显示“当前通关至哪一章”，不显示百分比：主线总任务数会受未实装/活动影响，算百分比会误导。
-10. **冠位编队** = `model.grand`（`userSvtGrand`）；按职阶排序，**7 席一行**：
-    - 头像左上角冠位职阶图标（Atlas `ClassIcons/class1_{id}.png`，`grandcls_{id}.png`），
-      右上角宝具数量；
-    - 等级在头像底部、金色居中（不要在金等级上再加横线）；
-    - 头像、昵称、礼装三行同宽（116px）且**左对齐顶格**；昵称单行超出省略；
-    - 携带礼装图标（36px，最多 3 个，不写「礼装」二字，3 个正好铺满头像宽度）；
-    - 与 `fgo档案` 共用 `core/grand_view.py`，两处版式一致；未编队显示「未设置」。
+10. **冠位编队** = `model.grand`（`userSvtGrand`）；按职阶排序，**9 席一排**
+    （常规七骑 + 额外职阶Ⅰ/Ⅱ；超过 9 席自动换行、余数行居中）：
+    - **竖卡版式**（1:1 复刻游戏内「冠位编队」）：每席 **98×342**，全身立绘铺满卡片，
+      下方 3 行礼装卡面（92×44）压在立绘上、**遮住下半身**；
+    - 左上角冠位职阶图标（Atlas `ClassIcons/class1_{id}.png`，`grandcls_{id}.png`），右上角宝具数量；
+    - 等级**金色居中、位于礼装块上方**（`bottom:138px`），背景透明，只加一层淡径向暗影保证可读；
+    - **不显示**：职阶大徽记、技能等级（`10/10/10`）、生命/攻击（快照里没有，见 `TODO.md` 已知限制）；
+    - 昵称单行超出省略（8 字）；礼装卡面最多 3 张；
+    - 与 `fgo档案` 共用 `core/grand_view.py`：**档案仍用紧凑版** `cards_html()`（116px 头像、7 席一行），
+      旅程用竖卡版 `cards_html_board()`——两处数据同源、版式按各自卡片空间取用；
+    - 未编队显示「未设置」。
 11. **圣晶石** = `userGame.stone` 总数；可拆 `freeStone`（免费）/ `chargeStone`（付费）显示。
 12. **昵称颜色**：`[g]karl` / `[FFC0CB]露娜` 等标记解析成颜色，标记本身不显示；
     用 `core/nickname.py`，档案/旅程共用；`[g]` 为金色，未知单字母标记直接去掉。
@@ -238,7 +242,7 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
     - 推荐从者取最大宝具等级（`test_push_uses_max_np_and_bond`）；
     - 主线取 `clearNum>0` 且排除活动 main（`test_main_story_*`）；
     - 无中意从者/无冠位时不崩、显示未设置（`test_journey_card_no_push_no_grand_placeholders`）；
-    - 冠位 7 席一行、礼装图标、单行省略（`test_grand_view.py`）；
+    - 冠位 9 席一排、竖卡版式、礼装卡面、单行省略（`test_grand_view.py`）；
     - `[g]` / 六位十六进制昵称颜色（`test_nickname.py`）；
     - 旧模型无 `journey` 时给出刷新提示（`test_journey_card_old_snapshot_has_refresh_hint_and_no_empty_src`）。
 - 手工（截图账号 100000000001）：
@@ -287,3 +291,4 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
 | 2026-12-09 | 头像、昵称、礼装三行同轴左对齐，去掉昵称/礼装右侧偏移 | 本次 |
 | 2026-12-09 | 年终总结补右上角数据截至；数据时间统一带年月日 | 本次 |
 | 2026-12-14 | 年终总结开放日从 12-15 推迟到 12-27（受终章进度影响）；开放前/未开放时统一返回延期提示，往年仍可查 | 本次 |
+| 2026-12-14 | 冠位编队改 **9 席一排竖卡版式**（1:1 复刻游戏内）：全身立绘 + 3 行礼装卡面遮挡下半身、职阶图标左上、宝具右上、等级金色居中在礼装上方；去掉职阶大徽记/技能行/生命攻击；`core/grand_view.py` 新增 `cards_html_board()`，档案仍用紧凑版 | 本次 |
