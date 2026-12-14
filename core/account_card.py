@@ -66,8 +66,20 @@ ART_CE = "https://static.atlasacademy.io/JP/EquipFaces/f_{0}0.png"
 ITEM_ICON = "https://static.atlasacademy.io/JP/Items/{}.png"
 RES_ICON = {"圣杯": 7999, "传承结晶": 6999, "迦勒底梦火": 1000, "无记名灵基": 17}
 
+# 冠位编队固定 9 席：常规七骑 + EX1（盾/尺/仇/月癌）+ EX2（丑/伪/外/兽）
 GRAND_SLOTS = ("saber", "archer", "lancer", "rider", "caster", "assassin",
-               "berserker", "moonCancer", "pretender")
+               "berserker", "ex1", "ex2")
+EX1_CLASSES = ("shield", "ruler", "avenger", "moonCancer")
+EX2_CLASSES = ("alterEgo", "pretender", "foreigner", "beast")
+
+
+def grand_slot_of(cls: str) -> str:
+    """职阶 → 冠位席标识（EX 职阶归并到 ex1 / ex2，两席各一个）。"""
+    if cls in EX1_CLASSES:
+        return "ex1"
+    if cls in EX2_CLASSES or cls.lower().startswith("beast"):
+        return "ex2"
+    return cls
 CLASS_ORDER = {"saber": 1, "archer": 2, "lancer": 3, "rider": 4, "caster": 5,
                "assassin": 6, "berserker": 7, "ruler": 8, "avenger": 9,
                "alterEgo": 10, "moonCancer": 11, "foreigner": 12, "pretender": 13}
@@ -1350,6 +1362,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             gcls = "beast"
         grand.append({
             "cls": gcls,
+            "slot": grand_slot_of(gcls),
             "np": int(r.get("treasureDeviceLv") or 0),
             "icon": f"cls_{CLASS_ICON_KEY.get(gcls, 'saber')}.png",
             "icon_url": CLASS_ICON.format(CLASS_ICON_KEY.get(gcls, "saber")),
@@ -1360,18 +1373,17 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             "skills": [int(x) for x in (r.get("skillLvs") or []) if x],
             "ces": ces,
         })
-    # 空席补位：冠位编队固定 9 席，没放从者的席给「卡背」
-    have = {d["cls"] for d in grand}
-    for cls in GRAND_SLOTS:
-        if cls not in have:
+    # 空席补位：固定 9 席，没放从者的席给「卡背」（不猜职阶）
+    have = {d["slot"] for d in grand}
+    for slot in GRAND_SLOTS:
+        if slot not in have:
             grand.append({
-                "cls": cls, "empty": True, "np": 0,
-                "icon": f"cls_{CLASS_ICON_KEY.get(cls, 'saber')}.png",
-                "icon_url": CLASS_ICON.format(CLASS_ICON_KEY.get(cls, "saber")),
-                "name": "", "lv": 0, "face": "", "face_url": "",
-                "art": "", "art_url": "", "skills": [], "ces": [],
+                "cls": "", "slot": slot, "empty": True, "np": 0,
+                "icon": "", "icon_url": "", "name": "", "lv": 0,
+                "face": "", "face_url": "", "art": "", "art_url": "",
+                "skills": [], "ces": [],
             })
-    grand.sort(key=lambda d: CLASS_ORDER.get(d["cls"], 99))
+    grand.sort(key=lambda d: GRAND_SLOTS.index(d["slot"]) if d.get("slot") in GRAND_SLOTS else 99)
 
     # ===== 通关一览：刷取次数 TOP5 =====
     quest_top = []
