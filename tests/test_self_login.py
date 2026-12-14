@@ -2,6 +2,7 @@
 """自用登录：凭据存取、单账号绑定、密码不落盘/不进日志。"""
 from __future__ import annotations
 
+import json
 import os
 import stat
 
@@ -125,6 +126,41 @@ def test_renew_swallows_login_errors(monkeypatch):
 
     monkeypatch.setattr(self_login.login, "login_game", boom)
     assert self_login.renew("12345") is None
+
+
+def test_adopt_saves_and_resolves_game_uid(monkeypatch):
+    monkeypatch.setattr(self_login.login, "login_game", lambda *a, **k: {"sguid": "sg"})
+
+    async def fake_top_login(sess, usk=None):
+        return {"userGame": [{"userId": 100100}]}, "usk"
+
+    monkeypatch.setattr(self_login.login, "top_login", fake_top_login)
+    rec = self_login.adopt("12345", {"uid": "999", "access_key": "AK", "uname": "御主"})
+    assert rec["game_uid"] == 100100
+    assert self_login.load()["game_uid"] == 100100
+
+
+def test_adopt_rejects_incomplete_auth():
+    with pytest.raises(ValueError):
+        self_login.adopt("12345", {"uid": "999"})
+
+
+def test_load_finds_data_dir_fallback(tmp_path, monkeypatch):
+    """容器里 ~ 不持久：数据目录里的 self_credentials.json 也要能读到。"""
+    fallback = tmp_path / "self_credentials.json"
+    fallback.write_text(json.dumps(_rec()), encoding="utf-8")
+    monkeypatch.setattr(self_login, "_data_file", lambda: fallback)
+    assert self_login.available("12345")
+    assert self_login.load()["qq"] == "12345"
+    assert self_login.status()["path"] == str(fallback)
+
+
+def test_clear_removes_fallback_too(tmp_path, monkeypatch):
+    fallback = tmp_path / "self_credentials.json"
+    fallback.write_text(json.dumps(_rec()), encoding="utf-8")
+    monkeypatch.setattr(self_login, "_data_file", lambda: fallback)
+    assert self_login.clear() is True
+    assert not fallback.exists()
 
 
 def test_status_masks_and_hides_secret():

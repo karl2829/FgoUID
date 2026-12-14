@@ -131,13 +131,14 @@ depends: []
 ## 9.1 自用登录（脚本触发，无指令）
 
 **定位**：给**部署者本人**省掉反复扫码的工具，不是面向用户的功能。
+实现细节、排查表和协议要点见 [`tools/SELF-LOGIN.md`](../../tools/SELF-LOGIN.md)。
 用户侧永远只有「扫码」和「导入」两条路，**没有任何地方会向用户索要账号密码**。
 
 | 层 | 文件 | 作用 |
 |---|---|---|
 | 换 token | `core/passport.py` | 账号密码 → `access_key`（RSA 加密上送，密码只在内存） |
 | 存续期 | `core/self_login.py` | 只存 `access_key` + 区服 + UID（600，仓库外）；`renew()` 免扫码换会话 |
-| 命令 | `tools/self_login.py` | `login` / `status` / `renew` / `forget` |
+| 命令 | `tools/self_login.py` | `scan`（推荐）/ `login`（备选）/ `check` / `status` / `renew` / `forget` |
 | 插件接入 | `__init__.py::_renew_self_session` | `fgo刷新` 发现会话过期时先尝试续期，失败才退回「请重新登录」 |
 
 **规则（硬）**
@@ -152,18 +153,24 @@ depends: []
 **用法**
 
 ```bash
-python tools/self_login.py login --account you@example.com --qq <QQ> --region android
+python tools/self_login.py scan --qq <QQ>      # 推荐：扫码换 access_key，不撞验证码
+python tools/self_login.py login --account you@example.com --qq <QQ>   # 备选
+python tools/self_login.py check
 python tools/self_login.py status
 python tools/self_login.py renew --qq <QQ>     # 排查用
 python tools/self_login.py forget
 ```
+
+扫码和密码最后换到的是同一个 `access_key`，区别只是「怎么拿」：
+扫码走二维码接口（不会遇到验证码），密码走 `login/v3`（服务器 IP 容易被要求人机验证）。
 
 凭据默认在 `~/.config/fgouid/credentials.json`，可用 `FGOUID_SELF_LOGIN_CRED` 改路径。
 `access_key` 约 30 天过期（未实测），过期后重跑 `login`。
 
 **已知限制**
 
-- 服务端 IP 触发风控时，账号密码登录可能直接被要求人机验证 → 只能回退扫码。
+- 账号密码登录容易被风控：服务器/数据中心出口 IP 实测会直接要求人机验证（无浏览器无法完成）。
+  **优先用 `scan`**（扫码换 access_key）；换到的凭据一样能续期，且不碰登录接口。
 - 续期 = 重新登录 = **顶掉手机上的游戏会话**；只在不在游戏里时刷新。
 - 依赖 `cryptography`（只在跑 `login` 时需要）；缺依赖时报错提示，不影响插件运行。
 

@@ -14,6 +14,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import time
@@ -24,6 +25,8 @@ from . import login
 CRED_ENV = "FGOUID_SELF_LOGIN_CRED"
 DISABLE_ENV = "FGOUID_SELF_LOGIN"
 DEFAULT_NAME = "credentials.json"
+# 容器/裸机共用：GsCore 数据目录里放这个名字也能读到（部署者自己放进去）
+DATA_NAME = "self_credentials.json"
 
 
 def path() -> Path:
@@ -32,6 +35,29 @@ def path() -> Path:
         return Path(custom).expanduser()
     base = os.environ.get("XDG_CONFIG_HOME", "").strip() or str(Path.home() / ".config")
     return Path(base) / "fgouid" / DEFAULT_NAME
+
+
+def _data_file() -> Path | None:
+    """GsCore 数据目录里的备选位置；不在 GsCore 里运行时返回 None。"""
+    try:
+        import importlib.util
+
+        if importlib.util.find_spec("gsuid_core") is None:
+            return None
+        from . import store
+
+        return store.data_dir() / DATA_NAME
+    except Exception:
+        return None
+
+
+def read_paths() -> list[Path]:
+    """按优先级列出可能存放凭据的位置（环境变量路径 → ~/.config → 数据目录）。"""
+    out = [path()]
+    alt = _data_file()
+    if alt and alt not in out:
+        out.append(alt)
+    return out
 
 
 def disabled() -> bool:
@@ -47,20 +73,21 @@ def _mask(value: str) -> str:
 
 def load() -> dict | None:
     """读凭据记录；任何异常都当作「没有配置」。"""
-    file = path()
-    if not file.is_file():
-        return None
-    try:
-        rec = json.loads(file.read_text(encoding="utf-8"))
-    except Exception:
-        return None
-    if not isinstance(rec, dict):
-        return None
-    if not str(rec.get("qq") or "").strip():
-        return None
-    if not str(rec.get("access_key") or "").strip():
-        return None
-    return rec
+    for file in read_paths():
+        if not file.is_file():
+            continue
+        try:
+            rec = json.loads(file.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(rec, dict):
+            continue
+        if not str(rec.get("qq") or "").strip():
+            continue
+        if not str(rec.get("access_key") or "").strip():
+            continue
+        return rec
+    return None
 
 
 def save(rec: dict) -> Path:
@@ -68,7 +95,7 @@ def save(rec: dict) -> Path:
     file = path()
     file.parent.mkdir(parents=True, exist_ok=True)
     keep = ("qq", "bili_uid", "username", "uname", "nickname", "access_key",
-            "region", "game_uid", "saved_at")
+            "region", "game_uid", "saved_at", "last_ok_at")
     data = {k: rec[k] for k in keep if k in rec}
     data["saved_at"] = int(data.get("saved_at") or time.time())
     tmp = file.with_name(file.name + ".tmp")
@@ -86,11 +113,14 @@ def save(rec: dict) -> Path:
 
 
 def clear() -> bool:
-    try:
-        path().unlink(missing_ok=True)
-        return True
-    except OSError:
-        return False
+    ok = False
+    for file in read_paths():
+        try:
+            file.unlink(missing_ok=True)
+            ok = True
+        except OSError:
+            pass
+    return ok
 
 
 def available(qq: str | None = None) -> bool:
@@ -130,7 +160,47 @@ def renew(qq: str, expected_uid: int | str | None = None,
         )
     except Exception:
         return None
+    if sess:
+        _mark_ok(rec)
     return sess or None
+
+
+def _mark_ok(rec: dict) -> None:
+    """记一下「最近一次续期成功」的时间，用来推算 access_key 的真实寿命。"""
+    now = int(time.time())
+    if now - int(rec.get("last_ok_at") or 0) < 3600:
+        return
+    rec["last_ok_at"] = now
+    try:
+        save(rec)
+    except Exception:
+        pass
+
+
+def adopt(qq: str, auth: dict, region: str = "android") -> dict:
+    """把一次登录结果（密码或扫码换到的 access_key）存成凭据。
+
+    需要真的连一次游戏，顺带把游戏 UID 记住（单账号绑定用）。
+    """
+    bili_uid = str(auth.get("uid") or "").strip()
+    access_key = str(auth.get("access_key") or "").strip()
+    if not bili_uid or not access_key:
+        raise ValueError("缺少 uid/access_key")
+    nickname = str(auth.get("uname") or auth.get("username") or "")
+    sess = login.login_game(access_key, bili_uid, nickname, region)
+    rep, _usk = asyncio.run(login.top_login(sess))
+    game_uid = int((rep.get("userGame") or [{}])[0].get("userId") or 0)
+    rec = {
+        "qq": str(qq),
+        "bili_uid": bili_uid,
+        "uname": nickname,
+        "nickname": nickname,
+        "access_key": access_key,
+        "region": region,
+        "game_uid": game_uid,
+    }
+    save(rec)
+    return rec
 
 
 def status() -> dict:
@@ -138,14 +208,18 @@ def status() -> dict:
     rec = load()
     if not rec:
         return {"configured": False, "path": str(path())}
+    used = next((f for f in read_paths() if f.is_file()), path())
     saved_at = int(rec.get("saved_at") or 0)
     return {
         "configured": True,
-        "path": str(path()),
+        "path": str(used),
         "qq": _mask(str(rec.get("qq") or "")),
         "account": _mask(str(rec.get("username") or rec.get("uname") or "")),
         "region": rec.get("region") or "android",
         "game_uid": int(rec.get("game_uid") or 0),
         "saved_at": saved_at,
         "age_days": max(0, int((time.time() - saved_at) / 86400)) if saved_at else 0,
+        "last_ok_at": int(rec.get("last_ok_at") or 0),
+        "ok_days": max(0, int((time.time() - int(rec.get("last_ok_at") or 0)) / 86400))
+        if rec.get("last_ok_at") else 0,
     }

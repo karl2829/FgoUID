@@ -109,6 +109,7 @@ bash tools/update_ce.sh --check        # 看礼装是否有新数据
 ## 自用账号密码登录（只能脚本跑）
 
 - 文件：`core/passport.py`（账号密码换 `access_key`）、`core/self_login.py`（存 / 续期）、`tools/self_login.py`（CLI）
+- 实现/排查文档：`tools/SELF-LOGIN.md`（和脚本放一起，改协议时同步更新）
 - **不得**注册指令、**不得**读聊天输入、**不得**写进 help / README 的用户功能
 - 密码只在 CLI 内存里用一次，**不得**落盘、进日志、进 `data/`；只存 `access_key`（600，仓库外）
 - 单账号绑定：凭据里的游戏 UID 必须与当前档案一致，否则不续期
