@@ -85,8 +85,8 @@ FRAME_DIR = "../assets/grand"
 ART_URL = "https://static.atlasacademy.io/JP/NarrowFigure/{0}/{0}@0.png"
 ART_URL_FALLBACK = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}b@2.png"
 ART_URL_FALLBACK2 = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a@1.png"
-# 礼装用「小图标」EquipFaces（128×128，构图统一），不再裁大卡面
-CE_ART_URL = "https://static.atlasacademy.io/JP/EquipFaces/f_{0}0.png"
+# 礼装用「卡面」（512×724）裁成宽条，和游戏内礼装行一致
+CE_ART_URL = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a.png"
 
 
 def _sid_of(g: dict) -> str:
@@ -120,7 +120,7 @@ def ce_art_for(c: dict) -> tuple[str, str]:
     m = re.match(r"ce_(\d+)\.png$", str(c.get("face") or ""))
     if m:
         cid = m.group(1)
-        return f"ceface_{cid}.png", CE_ART_URL.format(cid)
+        return f"ceart_{cid}.png", CE_ART_URL.format(cid)
     return "", ""
 
 _TALL_CLASSES = ("saber", "archer", "lancer", "rider", "caster", "assassin", "berserker")
