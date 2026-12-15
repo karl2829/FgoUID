@@ -2,7 +2,7 @@
 module: login-import
 title: 登录 / 导入
 status: stable
-updated: 2026-12-15
+updated: 2026-12-16
 code: [core/login.py, core/import_json.py, core/snapshot.py, core/userprofile.py, core/profile_store.py, __init__.py]
 tests: [tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py, tests/test_account_region.py]
 depends: []
@@ -193,3 +193,4 @@ python tools/self_login.py forget
 | 2026-12-14 | 登录提示语改为白话；账号唯一键改「区服:UID」 | 562038c / ba157af |
 | 2026-12-14 | 新增自用登录（`passport` / `self_login` / CLI）：脚本触发、无指令、密码不落盘 | 本次 |
 | 2026-12-15 | 路由新增 `fgo立绘` 等入口（`__init__.py`），账号登录/导入逻辑未变 | 本次 |
+| 2026-12-16 | 路由新增特性/特攻新指令并移除旧指令入口（`__init__.py`），账号登录/同步逻辑未变 | 本次 |
