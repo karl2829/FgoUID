@@ -294,6 +294,11 @@ def cmd_status(_args) -> int:
           f"{'（约 30 天会过期，过期后重新 scan/login）' if info['age_days'] >= 25 else ''}")
     print(f"最近一次续期成功：{info['ok_days']} 天前" if ok
           else "最近一次续期成功：还没有（等第一次 fgo刷新 或 renew）")
+    by = info.get("last_renew_by") or ""
+    if by:
+        print(f"最近续期方式：{'rguid/rgusk' if by == 'rg' else 'access_key'}")
+    if info.get("has_rg"):
+        print(f"rguid/rgusk 已保存 {info.get('rg_days', 0)} 天（续期会优先用它们）")
     if self_login.disabled():
         print("⚠ 环境变量 FGOUID_SELF_LOGIN 已关闭自动续期")
     return 0

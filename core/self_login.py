@@ -16,11 +16,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import time
 from pathlib import Path
 
 from . import login
+
+logger = logging.getLogger("FGOUID")
 
 CRED_ENV = "FGOUID_SELF_LOGIN_CRED"
 DISABLE_ENV = "FGOUID_SELF_LOGIN"
@@ -114,7 +117,8 @@ def save(rec: dict, file: Path | None = None) -> Path:
     file.parent.mkdir(parents=True, exist_ok=True)
     keep = ("qq", "bili_uid", "username", "uname", "nickname", "access_key",
             "region", "game_uid", "saved_at", "last_ok_at",
-            "rguid", "rgusk", "rg_saved_at", "deviceid", "dateVer", "dataVer")
+            "rguid", "rgusk", "rg_saved_at", "deviceid", "dateVer", "dataVer",
+            "last_renew_by", "last_renew_at")
     data = {k: rec[k] for k in keep if k in rec}
     data["saved_at"] = int(data.get("saved_at") or time.time())
     tmp = file.with_name(file.name + ".tmp")
@@ -154,8 +158,10 @@ def available(qq: str | None = None) -> bool:
 
 def renew(qq: str, expected_uid: int | str | None = None,
           expected_region: str | None = None) -> dict | None:
-    """用保存的 access_key 换一份新会话；失败返回 None，不抛异常。
+    """换一份新会话；失败返回 None，不抛异常。
 
+    顺序：**先 `rguid/rgusk`**（不调 member、不会轮换它）→ 失败再回退 `access_key`
+    （会调 member 并顺手更新 rgusk）。两条成功路径都会记到 `last_renew_by`。
     续期会顶掉手机上的游戏会话，所以「凭据和当前档案不是同一个号 / 同一个区服」时
     在发请求前就返回 None，避免白踢一次。
     """
@@ -164,6 +170,7 @@ def renew(qq: str, expected_uid: int | str | None = None,
     rec = load()
     if not rec or str(rec.get("qq")) != str(qq):
         return None
+    sess, by = None, ""
     try:
         game_uid = int(rec.get("game_uid") or 0)
         if expected_uid and game_uid and int(expected_uid) != game_uid:
@@ -171,29 +178,74 @@ def renew(qq: str, expected_uid: int | str | None = None,
         region = str(rec.get("region") or "android")
         if expected_region and expected_region != region:
             return None          # 区服不一致：别用安卓会话去顶苹果账号
-        sess = login.login_game(
-            str(rec["access_key"]),
-            str(rec.get("bili_uid") or ""),
-            str(rec.get("nickname") or rec.get("uname") or ""),
-            region,
-        )
+        if rec.get("rguid") and rec.get("rgusk"):
+            try:
+                sess = login.session_from_rg(
+                    str(rec["rguid"]), str(rec["rgusk"]), region,
+                    str(rec.get("dateVer") or "0"), str(rec.get("dataVer") or "0"),
+                    str(rec.get("deviceid") or ""))
+                by = "rg"
+            except Exception as err:
+                logger.warning(f"[FGOUID] rgusk 续期失败：{type(err).__name__}: {err}；回退 access_key")
+                sess = None
+        if not sess:
+            sess, member = login.login_game(
+                str(rec["access_key"]),
+                str(rec.get("bili_uid") or ""),
+                str(rec.get("nickname") or rec.get("uname") or ""),
+                region, with_member=True,
+            )
+            by = "access"
+            try:
+                store_rg(rec, member)
+            except Exception:
+                pass
     except Exception:
         return None
-    if sess:
-        _mark_ok(rec)
-    return sess or None
+    if not sess:
+        return None
+    logger.info("[FGOUID] 自用登录：续期方式="
+                + ("rgusk" if by == "rg" else "access_key"))
+    _mark_ok(rec, by)
+    return sess
 
 
-def _mark_ok(rec: dict) -> None:
-    """记一下「最近一次续期成功」的时间，用来推算 access_key 的真实寿命。"""
-    now = int(time.time())
-    if now - int(rec.get("last_ok_at") or 0) < 3600:
-        return
-    rec["last_ok_at"] = now
+def remember_rg(qq: str, bili_uid: str, access_key: str,
+                uname: str = "", region: str = "android") -> bool:
+    """管理员扫码后补一次 member，把 rguid/rgusk 存下来（供 rgusk 续期测试）。"""
     try:
-        save(rec)
+        info = login.login_game(str(access_key), str(bili_uid), uname or "",
+                                region or "android", member_only=True)
     except Exception:
-        pass
+        return False
+    rec = load()
+    if not rec or str(rec.get("qq")) != str(qq):
+        return False
+    try:
+        store_rg(rec, info)
+    except Exception:
+        return False
+    return True
+
+
+def _mark_ok(rec: dict, by: str = "") -> None:
+    """记「最近一次续期成功」的时间和方式（rl/access_key），用来推算凭据寿命。"""
+    now = int(time.time())
+    need = False
+    if by and str(rec.get("last_renew_by") or "") != by:
+        rec["last_renew_by"] = by
+        need = True
+    if now - int(rec.get("last_ok_at") or 0) >= 3600:
+        rec["last_ok_at"] = now
+        need = True
+    if now - int(rec.get("last_renew_at") or 0) >= 60:
+        rec["last_renew_at"] = now
+        need = True
+    if need:
+        try:
+            save(rec)
+        except Exception:
+            pass
 
 
 def adopt(qq: str, auth: dict, region: str = "android") -> dict:
@@ -254,16 +306,17 @@ def set_game_uid(qq: str, game_uid: int | str) -> None:
 
 def store_rg(rec: dict, info: dict) -> None:
     """诊断用：把 member 返回的 rguid/rgusk 也存进凭据（供「rgusk 能活多久」实测）。"""
-    base = dict(rec)
-    base["rguid"] = str(info.get("rguid") or "")
-    base["rgusk"] = str(info.get("rgusk") or "")
-    if not base["rguid"] or not base["rgusk"]:
+    rguid = str(info.get("rguid") or "")
+    rgusk = str(info.get("rgusk") or "")
+    if not rguid or not rgusk:
         raise ValueError("member 响应里没有 rguid/rgusk")
-    base["rg_saved_at"] = int(time.time())
-    base["dateVer"] = str(info.get("dateVer") or "0")
-    base["dataVer"] = str(info.get("dataVer") or "0")
-    base["deviceid"] = str(info.get("__deviceid") or "")
-    save(base, _locate())
+    rec["rguid"] = rguid
+    rec["rgusk"] = rgusk
+    rec["rg_saved_at"] = int(time.time())
+    rec["dateVer"] = str(info.get("dateVer") or "0")
+    rec["dataVer"] = str(info.get("dataVer") or "0")
+    rec["deviceid"] = str(info.get("__deviceid") or "")
+    save(rec, _locate())
 
 
 def status() -> dict:
@@ -288,4 +341,6 @@ def status() -> dict:
         "last_ok_at": int(rec.get("last_ok_at") or 0),
         "ok_days": max(0, int((time.time() - int(rec.get("last_ok_at") or 0)) / 86400))
         if rec.get("last_ok_at") else 0,
+        "last_renew_by": str(rec.get("last_renew_by") or ""),
+        "last_renew_at": int(rec.get("last_renew_at") or 0),
     }

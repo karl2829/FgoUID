@@ -183,11 +183,12 @@ def _game_post(conf: dict, path: str, fields: dict) -> dict:
 
 
 def login_game(access_key: str, uid: str, nickname: str = "", region: str = "android",
-               member_only: bool = False) -> dict:
+               member_only: bool = False, with_member: bool = False):
     """用 access_key 换游戏会话，返回 session（含区服）。
 
     ``member_only=True`` 只走 member 一步，返回它的 success 字典
     （诊断 rguid/rgusk 用；会建 rg 账号但不建会话，不顶号）。
+    ``with_member=True`` 返回 ``(session, member_success)``，供续期时顺手更新 rgusk。
     """
     common, conf = _common(region)
     info = _game_post(conf, MEMBER_PATH, dict(
@@ -207,10 +208,13 @@ def login_game(access_key: str, uid: str, nickname: str = "", region: str = "and
         assetbundleFolder="", userAgent="1", t="20399", s="1", rksdkid="1"))
     if not sess.get("sguid"):
         raise ValueError(f"游戏登录失败：{str(sess)[:120]}")
-    return {"sguid": str(sess["sguid"]), "sgusk": str(sess["sgusk"]),
-            "sgtype": str(sess.get("sgtype", "")), "sgtag": str(sess.get("sgtag", "")),
-            "dateVer": common["dateVer"], "dataVer": common["dataVer"],
-            "deviceid": common["deviceid"], "region": region}
+    st = {"sguid": str(sess["sguid"]), "sgusk": str(sess["sgusk"]),
+          "sgtype": str(sess.get("sgtype", "")), "sgtag": str(sess.get("sgtag", "")),
+          "dateVer": common["dateVer"], "dataVer": common["dataVer"],
+          "deviceid": common["deviceid"], "region": region}
+    if with_member:
+        return st, {**info, "__deviceid": common["deviceid"]}
+    return st
 
 
 def session_from_rg(rguid: str, rgusk: str, region: str = "android",
