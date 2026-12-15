@@ -2980,12 +2980,6 @@ async def fgo_login_confirm(bot: Bot, ev: Event):
             from .core import self_login
 
             self_login.remember(qq, uid, access_key, nickname, region)
-            # 同时把这一轮 member 返回的 rguid/rgusk 存下来：续期会优先用它们
-            try:
-                await asyncio.to_thread(
-                    self_login.remember_rg, qq, uid, access_key, nickname, region)
-            except Exception:
-                pass
             await bot.send("已记住这次授权（仅管理员）：之后直接发 fgo刷新 即可，不用再扫码。")
         if pools == 0:
             await bot.send(

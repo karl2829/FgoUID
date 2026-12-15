@@ -121,51 +121,25 @@ def test_renew_uses_saved_access_key(monkeypatch):
                     "nickname": "御主", "region": "android"}
 
 
-def test_renew_prefers_rgusk(monkeypatch):
-    """有 rguid/rgusk 时先用它换会话，不调 member（不会轮换 rgusk）。"""
-    rec = _rec()
-    rec.update({"rguid": "R1", "rgusk": "K1", "deviceid": "dev-1",
-                "dateVer": "11", "dataVer": "22"})
-    self_login.save(rec)
-    seen = {}
-
-    def fake_rg(rguid, rgusk, region="android", date_ver="0", data_ver="0", device_id=""):
-        seen.update(rguid=rguid, rgusk=rgusk, region=region,
-                    date_ver=date_ver, data_ver=data_ver, device_id=device_id)
-        return {"sguid": "sg", "sgusk": "sk", "region": region}
-
-    def boom(*_a, **_k):
-        raise AssertionError("有 rgusk 时不该调 member")
-
-    monkeypatch.setattr(self_login.login, "session_from_rg", fake_rg)
-    monkeypatch.setattr(self_login.login, "login_game", boom)
-    sess = self_login.renew("12345", expected_uid=100100)
-    assert sess and sess["sguid"] == "sg"
-    assert seen == {"rguid": "R1", "rgusk": "K1", "region": "android",
-                    "date_ver": "11", "data_ver": "22", "device_id": "dev-1"}
-    assert self_login.status().get("last_renew_by") == "rg"
-
-
-def test_renew_falls_back_to_access_key_and_refreshes_rgusk(monkeypatch):
+def test_renew_uses_access_key_even_with_rg(monkeypatch):
+    """rgusk 是一次性的，续期只用 access_key（不会被存着的 rguid/rgusk 干扰）。"""
     rec = _rec()
     rec.update({"rguid": "R1", "rgusk": "K1"})
     self_login.save(rec)
+    calls = []
 
     def boom_rg(*_a, **_k):
-        raise ValueError("resCode=88")
+        raise AssertionError("续期不该用 rgusk")
 
-    def fake_game(access_key, uid, nickname="", region="android", with_member=False):
-        assert with_member is True
-        return ({"sguid": "sg", "sgusk": "sk", "region": region},
-                {"rguid": "R2", "rgusk": "K2", "__deviceid": "dev-2"})
+    def fake_game(access_key, uid, nickname="", region="android", **kw):
+        calls.append(access_key)
+        return {"sguid": "sg", "sgusk": "sk", "region": region}
 
     monkeypatch.setattr(self_login.login, "session_from_rg", boom_rg)
     monkeypatch.setattr(self_login.login, "login_game", fake_game)
     sess = self_login.renew("12345", expected_uid=100100)
     assert sess and sess["sguid"] == "sg"
-    got = self_login.load()
-    assert got["rguid"] == "R2" and got["rgusk"] == "K2"
-    assert got["deviceid"] == "dev-2"
+    assert calls == ["AK-abcdef"]
     assert self_login.status().get("last_renew_by") == "access"
 
 
