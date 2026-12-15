@@ -13,7 +13,7 @@
 | 抽卡记录 `gacha-history` | `fgo抽卡记录`、`fgo全部抽卡记录`、`fgo时间轴`（`fgo抽卡时间轴`） | 登录快照 + 逐抽历史 + 卡池表 |
 | 数据汇总 `summary` | `fgo旅程记录`、`fgo年终总结` | 登录快照 + 抽卡记录 + 个人数据 |
 | 礼装羁绊加成 `bond-bonus` | `fgo羁绊加成`、`fgo羁绊户口` | **公共 wiki**，不读快照 |
-| wiki 数据 `wiki-data` | `fgo从者`、`fgo礼装`、`fgo御主衣服`、`fgo待强化`、`fgo强化`、`fgo羁绊礼装`、`fgo特性`、`fgo从者特性`、`fgo特攻`、`fgo从者特攻` | **公共 wiki/Atlas CDN**，不读快照 |
+| wiki 数据 `wiki-data` | `fgo从者`、`fgo礼装`、`fgo御主衣服`、`fgo待强化`、`fgo强化`、`fgo羁绊礼装`、`fgo特性`、`fgo从者特性 [职阶]`、`fgo特攻 [职阶]`、`fgo从者特攻 [职阶]` | **公共 wiki/Atlas CDN**，不读快照 |
 | Chaldea 阵容 `chaldea` | `fgo阵容`（`fgo配队`/`fgo队伍`） | **Chaldea 社区接口**，不读快照 |
 
 > 记忆点：`fgo羁绊户口`、`fgo待强化` 是公共 wiki；`fgo阵容` 是 Chaldea。

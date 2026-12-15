@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 
 from .db import _conn
+from .parsing import (FILTER_HINT, MAX_SERVANTS, class_filter_label,
+                      select_servants)
 
 
 def _loads(raw) -> dict:
@@ -103,31 +105,80 @@ def _tag_text(item: dict) -> str:
     return "".join(f"[{t}]" for t in tags)
 
 
-def format_list(items: list[dict]) -> str:
+def format_list(items: list[dict], cls_key: str | None = None,
+                cls_label: str | None = None) -> str:
     if not items:
         return "尚未同步特攻数据。"
-    u = sum(1 for x in items if x.get("universal"))
-    m = sum(1 for x in items if x.get("multiple"))
-    lines = [f"【特攻从者】{len(items)} 位（万物 {u} · 多重 {m}）"]
-    for (_, cls), rows in _group_servants(items):
-        cls_cn = rows[0].get("class_cn") or cls
+    sel = select_servants(items, cls_key, MAX_SERVANTS)
+    label = cls_label or sel.get("cls_label") or ""
+    rows = sel["servants"]
+    u = sum(1 for x in rows if x.get("universal"))
+    m = sum(1 for x in rows if x.get("multiple"))
+    if sel["truncated"]:
+        head = (f"【特攻从者】共 {sel['matched']} 位 · 仅展示前 {sel['shown']} 位"
+                f"（本页万物 {u} · 多重 {m}）")
+    elif cls_key:
+        head = f"【特攻从者】仅看 {label}：{sel['matched']} 位（万物 {u} · 多重 {m}）"
+    else:
+        head = f"【特攻从者】{sel['matched']} 位（万物 {u} · 多重 {m}）"
+    lines = [head]
+    if sel["truncated"]:
+        lines.append(
+            f"⚠ 未展示完全：另有 {sel['hidden']} 位未展示；可按职阶筛选：{FILTER_HINT}")
+    elif cls_key:
+        lines.append(
+            f"已按职阶筛选：{label}（该清单共 {sel['total']} 位，"
+            f"其余 {max(0, sel['total'] - sel['matched'])} 位未展示）；职阶筛选：{FILTER_HINT}")
+    if not rows:
+        lines.append("该职阶没有特攻从者。" if cls_key else "暂无特攻从者。")
+    for (_, cls), group_rows in _group_servants(rows):
+        cls_cn = group_rows[0].get("class_cn") or cls
         names = []
-        for it in rows:
+        for it in group_rows:
             extra = "*" if it.get("jp_only") else ""
             names.append(f"{it.get('name', '')}(#{it.get('collection_no')}){extra}{_tag_text(it)}")
-        lines.append(f"{cls_cn}（{len(rows)}）：" + "、".join(names))
-    if any(x.get("jp_only") for x in items):
+        lines.append(f"{cls_cn}（{len(group_rows)}）：" + "、".join(names))
+    if any(x.get("jp_only") for x in rows):
         lines.append("（* = 仅日服实装；[万物] = 状态特攻特殊分类；[多重] = 2 个以上目标组）")
-    lines.append("查某从者的特攻对象：fgo从者特攻 <从者>")
+    lines.append("查某从者的特攻对象：fgo从者特攻 <从者> [职阶]")
     return "\n".join(lines)
 
 
-def format_targets(model: dict) -> str:
+def filtered_target_groups(model: dict, cls_key: str | None = None,
+                           limit: int = MAX_SERVANTS) -> dict:
+    """按职阶筛选并截断目标的命中从者（每个目标组最多 limit 位）。"""
+    item = model.get("item") or {}
+    targets = model.get("targets") or {}
+    groups = []
+    truncated = []
+    for g in item.get("target_groups") or []:
+        t = targets.get(g) or {}
+        if not t:
+            continue
+        kind = t.get("kind")
+        sel = None
+        if kind in ("trait", "condition"):
+            sel = select_servants(t.get("servants") or [], cls_key, limit)
+            if sel["truncated"]:
+                truncated.append(str(t.get("name") or g))
+        groups.append({
+            "key": g, "target": t, "kind": kind, "sel": sel,
+            "sources": group_sources(item, g),
+        })
+    return {
+        "groups": groups, "truncated": truncated, "cls_key": cls_key or "",
+        "cls_label": class_filter_label(cls_key) if cls_key else "",
+    }
+
+
+def format_targets(model: dict, cls_key: str | None = None,
+                   cls_label: str | None = None) -> str:
     if not model:
         return "未找到从者特攻信息。"
     item = model.get("item") or {}
-    targets = model.get("targets") or {}
     sv = model.get("servant") or {}
+    info = filtered_target_groups(model, cls_key)
+    label = cls_label or info.get("cls_label") or ""
     head = (f"【从者特攻】{item.get('name', sv.get('name', ''))}"
             f"（{item.get('class_cn', '')} · No.{item.get('collection_no', '')}）")
     lines = [head]
@@ -138,23 +189,37 @@ def format_targets(model: dict) -> str:
         tags.append("多重特攻")
     if tags:
         lines.append("标签：" + "、".join(tags))
-    for g in item.get("target_groups") or []:
-        t = targets.get(g) or {}
-        if not t:
-            continue
-        srcs = group_sources(item, g)
+    if cls_key:
+        lines.append(f"已按职阶筛选：{label}（其他职阶未展示）")
+    if info["truncated"]:
+        lines.append(
+            f"⚠ 以下目标超过 {MAX_SERVANTS} 位，仅展示前 {MAX_SERVANTS} 位："
+            + "、".join(info["truncated"])
+            + f"；职阶筛选：{FILTER_HINT}")
+    for ginfo in info["groups"]:
+        t = ginfo["target"]
+        g = ginfo["key"]
+        kind = ginfo["kind"]
+        srcs = ginfo["sources"]
         src_txt = "、".join(
             f"{'宝具' if s == 'np' else '技能'}「{title}」" for s, title in srcs)
         line = f"〔{t.get('name', g)}〕"
         if src_txt:
             line += f"（{src_txt}）"
+        if ginfo["sel"] is not None:
+            sel = ginfo["sel"]
+            line += f"　{sel['matched']} 位"
+            if sel["truncated"]:
+                line += f"（仅展示前 {sel['shown']} 位）"
         lines.append(line)
-        kind = t.get("kind")
-        if kind in ("trait", "condition") and t.get("servants"):
-            for (_, cls), rows in _group_servants(t["servants"]):
-                cls_cn = rows[0].get("class_cn") or cls
+        if kind in ("trait", "condition"):
+            sel = ginfo["sel"]
+            if not sel["servants"]:
+                lines.append("  该职阶无匹配从者。" if cls_key else "  无匹配从者。")
+            for (_, cls), group_rows in _group_servants(sel["servants"]):
+                cls_cn = group_rows[0].get("class_cn") or cls
                 names = []
-                for s in rows:
+                for s in group_rows:
                     note = str(s.get("note") or "")
                     mark = ""
                     if s.get("jp_only"):
@@ -164,7 +229,7 @@ def format_targets(model: dict) -> str:
                     if "Mooncell" in note:
                         mark += "[Mooncell补充]"
                     names.append(f"{s.get('name', '')}(#{s.get('collection_no')}){mark}")
-                lines.append(f"  {cls_cn}（{len(rows)}）：" + "、".join(names))
+                lines.append(f"  {cls_cn}（{len(group_rows)}）：" + "、".join(names))
         elif kind == "state":
             if item.get("universal") and g in (item.get("universal_states") or []):
                 lines.append("  万物特攻：自身可对敌方附加该状态，任意敌人均可成为对象。")
@@ -180,6 +245,7 @@ def format_targets(model: dict) -> str:
     return "\n".join(lines)
 
 
-def format_targets_plain(model: dict) -> str:
+def format_targets_plain(model: dict, cls_key: str | None = None,
+                         cls_label: str | None = None) -> str:
     """给卡片/测试使用的纯文本摘要（保持与 format_targets 同源）。"""
-    return format_targets(model)
+    return format_targets(model, cls_key, cls_label)

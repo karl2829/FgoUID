@@ -8,7 +8,9 @@ from pathlib import Path
 
 from . import render, store
 from . import stars
-from .trait_card import avatar_grid, class_asset, fetch_faces, pre_quality
+from .parsing import FILTER_HINT, MAX_SERVANTS, select_servants
+from .trait_card import (avatar_grid, class_asset, fetch_faces, pre_quality,
+                         servant_notice)
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "tokou_card.html"
@@ -69,31 +71,49 @@ def _list_grid(items: list[dict]) -> str:
     return '<div class="grid">' + "".join(_list_cell(it) for it in items) + "</div>"
 
 
-def _list_body(items: list[dict]) -> str:
-    out = []
-    for (_, cls), rows in _class_groups(items):
-        cls_cn = rows[0].get("class_cn") or cls
+def _list_body(sel: dict) -> str:
+    out = [servant_notice(sel, total_label="该清单")]
+    rows = sel["servants"]
+    if not rows:
+        out.append('<div class="empty">' + (
+            "该职阶没有特攻从者。" if sel["cls_key"] else "尚未同步特攻数据。"
+        ) + "</div>")
+    for (_, cls), group_rows in _class_groups(rows):
+        cls_cn = group_rows[0].get("class_cn") or cls
         out.append(
             f'<div class="sec"><div class="bar"></div>'
             f'<img class="cic" src="../assets/{class_asset(cls)}">'
             f'<div class="t">{_esc(cls_cn)}</div><div class="line"></div>'
-            f'<div class="n">{len(rows)} 位</div></div>'
-            + _list_grid(rows)
+            f'<div class="n">{len(group_rows)} 位</div></div>'
+            + _list_grid(group_rows)
         )
     return "".join(out)
 
 
-def list_html(items: list[dict]) -> str:
+def list_html(items: list[dict], cls_key: str | None = None,
+              cls_label: str | None = None, sel: dict | None = None) -> str:
     if not items:
         body = '<div class="empty">尚未同步特攻数据。</div>'
         sub = "0 位从者"
         pill = "0 位"
     else:
-        u = sum(1 for x in items if x.get("universal"))
-        m = sum(1 for x in items if x.get("multiple"))
-        body = _list_body(items)
-        sub = f"{len(items)} 位从者 · 万物 {u} · 多重 {m}"
-        pill = f"{len(items)} 位"
+        if sel is None:
+            sel = select_servants(items, cls_key, MAX_SERVANTS)
+        rows = sel["servants"]
+        u = sum(1 for x in rows if x.get("universal"))
+        m = sum(1 for x in rows if x.get("multiple"))
+        body = _list_body(sel)
+        if sel["truncated"]:
+            sub = (f"共 {sel['matched']} 位 · 仅展示前 {sel['shown']} 位"
+                   f"（本页万物 {u} · 多重 {m}）")
+            pill = f"前 {sel['shown']} 位"
+        elif sel["cls_key"]:
+            sub = (f"仅看 {sel['cls_label']} · {sel['matched']} 位 / "
+                   f"共 {sel['total']} 位（万物 {u} · 多重 {m}）")
+            pill = f"{sel['matched']} 位"
+        else:
+            sub = f"{sel['matched']} 位从者 · 万物 {u} · 多重 {m}"
+            pill = f"{sel['matched']} 位"
     return _fill({
         "EYEBROW_RIGHT": EYEBROW,
         "TITLE": "特攻从者",
@@ -102,7 +122,7 @@ def list_html(items: list[dict]) -> str:
         "BODY": body,
         "NOTE": _esc(
             "日服 = 仅日服实装 · 万物 = 状态特攻可对任意敌人附加 · 多重 = 2 个以上目标组 · "
-            "查某从者的特攻对象：fgo从者特攻 <从者>"),
+            "查某从者的特攻对象：fgo从者特攻 <从者> [职阶] · 职阶筛选：" + FILTER_HINT),
         "FOOT": _esc(FOOT),
     })
 
@@ -114,9 +134,12 @@ def _sources_text(item: dict, group_key: str) -> str:
     return "、".join(f"{'宝具' if s == 'np' else '技能'}「{title}」" for s, title in srcs)
 
 
-def _target_body(model: dict) -> str:
+def _target_body(model: dict, cls_key: str | None = None,
+                 cls_label: str | None = None, info: dict | None = None) -> str:
+    from .tokou import filtered_target_groups
+    if info is None:
+        info = filtered_target_groups(model, cls_key)
     item = model.get("item") or {}
-    targets = model.get("targets") or {}
     sv = model.get("servant") or {}
     rarity = int(sv.get("rarity") or 0)
     cls = str(item.get("class") or sv.get("class") or "")
@@ -143,15 +166,29 @@ def _target_body(model: dict) -> str:
         '</div></div>'
     )
     out = [ident]
+    if info["truncated"]:
+        out.append(
+            f'<div class="warn">⚠ 以下目标超过 {MAX_SERVANTS} 位，仅展示前 {MAX_SERVANTS} 位：'
+            f'{_esc("、".join(info["truncated"]))}；可按职阶筛选：{_esc(FILTER_HINT)}</div>'
+        )
+    elif info["cls_key"]:
+        out.append(
+            f'<div class="warn">已按职阶筛选：{_esc(info["cls_label"])}'
+            f'（其他职阶未展示）；可换用其他职阶筛选：{_esc(FILTER_HINT)}</div>'
+        )
     any_target = False
-    for g in item.get("target_groups") or []:
-        t = targets.get(g) or {}
-        if not t:
-            continue
+    for ginfo in info["groups"]:
+        t = ginfo["target"]
+        g = ginfo["key"]
+        kind = str(ginfo["kind"] or "")
+        sel = ginfo["sel"]
         any_target = True
-        kind = str(t.get("kind") or "")
-        count = int(t.get("count") or 0)
-        cnt = f"{count} 位" if kind in ("trait", "condition") else "无固定名单"
+        if sel is not None:
+            cnt = f"{sel['matched']} 位"
+            if sel["truncated"]:
+                cnt += f"（仅展示前 {sel['shown']} 位）"
+        else:
+            cnt = "无固定名单"
         src = _sources_text(item, g)
         src_html = f'<div class="src">来源：{_esc(src)}</div>' if src else ""
         out.append(
@@ -160,8 +197,12 @@ def _target_body(model: dict) -> str:
             f'<div class="cnt">{_esc(cnt)}</div></div>'
             f'{src_html}'
         )
-        if kind in ("trait", "condition") and t.get("servants"):
-            for (_, cls2), rows in _class_groups(t.get("servants") or []):
+        if kind in ("trait", "condition"):
+            if not sel["servants"]:
+                out.append(
+                    f'<div class="state-note">{_esc("该职阶无匹配从者。" if info["cls_key"] else "无匹配从者。")}</div>'
+                )
+            for (_, cls2), rows in _class_groups(sel["servants"]):
                 cls_cn = rows[0].get("class_cn") or cls2
                 out.append(
                     f'<div class="csec"><img class="cic" src="../assets/{class_asset(cls2)}">'
@@ -189,7 +230,8 @@ def _target_body(model: dict) -> str:
     return "".join(out)
 
 
-def target_html(model: dict) -> str:
+def target_html(model: dict, cls_key: str | None = None,
+                cls_label: str | None = None, info: dict | None = None) -> str:
     if not model or not model.get("item"):
         return _fill({
             "EYEBROW_RIGHT": EYEBROW, "TITLE": "从者特攻", "SUB": "",
@@ -197,16 +239,21 @@ def target_html(model: dict) -> str:
             "NOTE": "", "FOOT": _esc(FOOT),
         })
     item = model["item"]
+    if info is None:
+        from .tokou import filtered_target_groups
+        info = filtered_target_groups(model, cls_key)
     sub = f"{item.get('name', '')} · {item.get('class_cn', '')}"
+    if info.get("cls_key"):
+        sub = f"仅看 {info['cls_label']} · " + sub
     return _fill({
         "EYEBROW_RIGHT": EYEBROW,
         "TITLE": "从者特攻",
         "SUB": _esc(sub),
         "PILL": f"No.{item.get('collection_no', '')}",
-        "BODY": _target_body(model),
+        "BODY": _target_body(model, cls_key, cls_label, info=info),
         "NOTE": _esc(
             "目标从者头像来自 fgo-wiki 目标集合；查清单：fgo特攻 · "
-            "查其他从者：fgo从者特攻 <从者>"),
+            "查其他从者：fgo从者特攻 <从者> [职阶] · 职阶筛选：" + FILTER_HINT),
         "FOOT": _esc(FOOT),
     })
 
@@ -247,23 +294,31 @@ async def _get_png(html: str, prefix: str, quality: str,
     return png
 
 
-async def get_list_png(items: list[dict], quality: str = "hd") -> bytes | None:
+async def get_list_png(items: list[dict], quality: str = "hd",
+                        cls_key: str | None = None,
+                        cls_label: str | None = None) -> bytes | None:
     if not items:
         return None
+    sel = select_servants(items, cls_key, MAX_SERVANTS)
+    html = list_html(items, cls_key, cls_label, sel=sel)
     return await _get_png(
-        list_html(items), "tokou_list", pre_quality(quality, len(items)),
-        images_fn=lambda: fetch_faces(items))
+        html, "tokou_list", pre_quality(quality, sel["shown"]),
+        images_fn=lambda: fetch_faces(sel["servants"]))
 
 
-async def get_target_png(model: dict, quality: str = "hd") -> bytes | None:
+async def get_target_png(model: dict, quality: str = "hd",
+                         cls_key: str | None = None,
+                         cls_label: str | None = None) -> bytes | None:
     if not model or not model.get("item"):
         return None
-    html = target_html(model)
-    targets = model.get("targets") or {}
-    weight = sum(int(t.get("count") or 0) for t in targets.values())
+    from .tokou import filtered_target_groups
+    info = filtered_target_groups(model, cls_key)
+    html = target_html(model, cls_key, cls_label, info=info)
+    weight = sum(int((g["sel"] or {}).get("shown") or 0) for g in info["groups"])
     servants = [model["item"]]
-    for t in targets.values():
-        servants.extend(t.get("servants") or [])
+    for g in info["groups"]:
+        if g["sel"] is not None:
+            servants.extend(g["sel"]["servants"])
     return await _get_png(
         html, "tokou_target", pre_quality(quality, weight),
         images_fn=lambda: fetch_faces(servants))
