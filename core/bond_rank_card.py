@@ -75,10 +75,17 @@ def build_html(model: dict) -> str:
         y += h + 8
     jp_n = int(model.get("jp_total") or 0)
     jp_txt = f"，含日服 {jp_n} 位" if jp_n else ""
-    sub = (f"{model['cls_cn']} · {model['total_svts']} 位从者 / {model['total_groups']} 种组合{jp_txt}"
-           if model.get("cls_cn") else
-           f"户口最多的前 {len(model.get('groups') or [])} 组"
-           f"（共 {model['total_groups']} 种组合 / {model['total_svts']} 位从者{jp_txt}）")
+    count = model.get("count")
+    if count is not None:
+        prefix = f"{model['cls_cn']} · " if model.get("cls_cn") else ""
+        sub = (f"{prefix}{count} 户口 · {model['total_groups']} 种组合"
+               f" / {model['total_svts']} 位从者{jp_txt}")
+    elif model.get("cls_cn"):
+        sub = (f"{model['cls_cn']} · {model['total_svts']} 位从者"
+               f" / {model['total_groups']} 种组合{jp_txt}")
+    else:
+        sub = (f"户口最多的前 {len(model.get('groups') or [])} 组"
+               f"（共 {model['total_groups']} 种组合 / {model['total_svts']} 位从者{jp_txt}）")
     repl = {"BODY": "".join(parts), "HEIGHT": str(max(y, 40)),
             "SUB": _esc(sub),
             "TITLE": "羁绊户口",

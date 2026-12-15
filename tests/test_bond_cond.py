@@ -119,3 +119,39 @@ def test_jp_only_servants_included():
     hana = rows.get(505900)                        # 花咲翁：日服已实装、国服未上
     assert hana is not None and hana["jp"] is True
     assert bond_rank.rank_grouped()["jp_total"] >= 1
+
+
+def test_bond_query_parse_default_count_and_class():
+    assert bond_rank.parse_query("") == ("", None, 15, "")
+    assert bond_rank.parse_query("5") == ("", 5, 0, "")
+    assert bond_rank.parse_query("术 5") == ("caster", 5, 0, "")
+    assert bond_rank.parse_query("5 术") == ("caster", 5, 0, "")
+    assert bond_rank.parse_query("尺") == ("ruler", None, 0, "")
+
+
+def test_bond_query_parse_special_groups():
+    for text, key in (("盾", "shielder"), ("月癌", "mooncancer"),
+                      ("复仇", "avenger"), ("丑", "alterego"),
+                      ("外星人", "foreigner"), ("降临者", "foreigner"),
+                      ("外星人(降临者)", "foreigner"),
+                      ("伪", "pretender"), ("兽", "beast"),
+                      ("ex1", "ex1"), ("EX2", "ex2")):
+        assert bond_rank.parse_query(text)[0] == key, text
+
+
+def test_bond_query_parse_rejects_removed_extra():
+    for text in ("额外", "extra", "ex"):
+        assert bond_rank.parse_query(text)[3], text
+
+
+def test_bond_query_grouped_count_and_default():
+    m = bond_rank.rank_grouped("", top=15)
+    assert len(m["groups"]) == 15
+    assert m["total_groups"] > 15
+    m5 = bond_rank.rank_grouped("", count=5)
+    assert m5["groups"] and all(g["count"] == 5 for g in m5["groups"])
+    assert m5["total_groups"] == len(m5["groups"])
+    for key in ("ex1", "ex2", "beast"):
+        m = bond_rank.rank_grouped(key)
+        assert m["groups"], key
+        assert m["cls_cn"], key

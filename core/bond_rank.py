@@ -21,7 +21,7 @@ CLASS_CN = {
     "alterego": "他人格", "mooncancer": "月之癌", "foreigner": "降临者",
     "pretender": "伪装者", "beast": "兽", "beastii": "兽", "beastiiir": "兽",
     "beastiiil": "兽", "beastiv": "兽", "beasth": "兽", "grandcaster": "魔术师",
-    "unknown": "未定",
+    "unknown": "未定", "ex1": "额外Ⅰ", "ex2": "额外Ⅱ",
 }
 # 用户习惯的叫法 → 内部职阶键
 CLASS_ALIAS = {
@@ -34,11 +34,26 @@ CLASS_ALIAS = {
     "盾兵": "shielder", "裁定者": "ruler", "复仇者": "avenger",
     "他人格": "alterego", "月之癌": "mooncancer", "降临者": "foreigner",
     "伪装者": "pretender", "额外": "extra", "extra": "extra",
+    "尺": "ruler", "尺阶": "ruler",
+    "盾": "shielder", "盾阶": "shielder",
+    "月癌": "mooncancer", "月癌阶": "mooncancer",
+    "复仇": "avenger", "复仇阶": "avenger",
+    "丑": "alterego", "丑阶": "alterego",
+    "外星人": "foreigner", "外星人阶": "foreigner",
+    "伪": "pretender", "伪阶": "pretender",
+    "兽": "beast", "兽阶": "beast",
+    "ex1": "ex1", "EX1": "ex1",
+    "ex2": "ex2", "EX2": "ex2",
     "saber": "saber", "archer": "archer", "lancer": "lancer", "rider": "rider",
     "caster": "caster", "assassin": "assassin", "berserker": "berserker",
 }
-EXTRA_CLS = {"ruler", "avenger", "alterego", "mooncancer", "foreigner",
-             "pretender", "beast", "shielder"}
+BEAST_CLS = {"beast", "beasteresh", "beastii", "beastiiir", "beastiiil",
+             "beastiv", "beasth", "beastvii", "beastviis"}
+EX1_CLS = {"shielder", "ruler", "avenger", "mooncancer"}
+EX2_CLS = {"alterego", "foreigner", "pretender"} | BEAST_CLS
+GROUP_CLS = {"beast": BEAST_CLS, "ex1": EX1_CLS, "ex2": EX2_CLS}
+DEFAULT_TOP = 15
+_REMOVED = {"额外", "extra", "ex", "EX"}
 
 ALIGN_WORDS = {"秩序", "混沌", "中立", "善", "恶", "中庸", "夏", "狂"}
 _cache: dict = {"at": 0.0, "data": None}
@@ -184,18 +199,59 @@ def build(force: bool = False) -> list[dict]:
 
 
 def parse_class(arg: str) -> str:
-    """把「术阶 / 魔术师 / caster」统一成内部职阶键；认不出返回空。"""
+    """把职阶/分组别名统一成内部键；认不出返回空。"""
     t = (arg or "").strip()
     if not t:
         return ""
+    t = t.replace("（", "(").replace("）", ")")
+    if t in ("外星人(降临者)", "降临者(外星人)"):
+        return "foreigner"
     return CLASS_ALIAS.get(t, CLASS_ALIAS.get(t.replace("阶", ""), ""))
 
 
-def rank_grouped(cls_key: str = "", top: int = 0) -> dict:
+def parse_query(arg: str) -> tuple[str, int | None, int, str]:
+    """解析户口查询参数，返回 (职阶/分组, 户口数, top, 错误)。
+
+    - 空 → 默认展示前 DEFAULT_TOP 组；
+    - `5` → 筛 5 户口；
+    - `术 5` → 术阶 + 5 户口；
+    - `尺/盾/月癌/复仇/丑/外星人/伪/兽`、`ex1/ex2` → 对应职阶/分组；
+    - `额外` / `extra` / `ex` 已移除，返回错误。
+    """
+    text = (arg or "").strip()
+    if not text:
+        return "", None, DEFAULT_TOP, ""
+    cls_key = ""
+    count: int | None = None
+    for token in text.split():
+        low = token.lower()
+        if token in _REMOVED or low == "extra":
+            return "", None, 0, ("`额外` / `extra` / `ex` 已移除；"
+                                 "请用 ex1（盾/尺/复仇/月癌）或 ex2（丑/外星人/伪/兽）")
+        if token.isdigit():
+            if count is not None:
+                return "", None, 0, "户口数量只能写一个，例如：fgo羁绊户口 术 5"
+            count = int(token)
+            continue
+        c = parse_class(token) or parse_class(low)
+        if not c:
+            return "", None, 0, (
+                f"认不出「{token}」。支持：剑/弓/枪/骑/术/杀/狂；"
+                "尺/盾/月癌/复仇/丑/外星人(降临者)/伪/兽；ex1/ex2；或户口数量（如 5）")
+        if cls_key:
+            return "", None, 0, "职阶/分组只能写一个，例如：fgo羁绊户口 术 5"
+        cls_key = c
+    top = DEFAULT_TOP if not cls_key and count is None else 0
+    return cls_key, count, top, ""
+
+
+def rank_grouped(cls_key: str = "", top: int = 0,
+                 count: int | None = None) -> dict:
     """按「命中的礼装组合」分组：同一组从者共用一组羁绊礼装。"""
     rows = build()
-    if cls_key == "extra":
-        rows = [r for r in rows if r["cls"] in EXTRA_CLS]
+    classes = GROUP_CLS.get(cls_key)
+    if classes:
+        rows = [r for r in rows if r["cls"] in classes]
     elif cls_key:
         rows = [r for r in rows if r["cls"] == cls_key]
 
@@ -216,20 +272,26 @@ def rank_grouped(cls_key: str = "", top: int = 0) -> dict:
     out = sorted(groups.values(), key=lambda g: (-g["count"], -len(g["svts"])))
     for g in out:
         g["svts"].sort(key=lambda x: (-x["rarity"], x["name"]))
+    if count is not None:
+        out = [g for g in out if g["count"] == count]
+        total_svts = len({s["svt_id"] for g in out for s in g["svts"]})
+        jp_total = len({s["svt_id"] for g in out for s in g["svts"] if s.get("jp")})
+    else:
+        total_svts = len(rows)
+        jp_total = len([r for r in rows if r.get("jp")])
     total_groups = len(out)
-    total_svts = len(rows)
-    jp_total = len([r for r in rows if r.get("jp")])
     if top:
         out = out[:top]
     return {"groups": out, "total_groups": total_groups, "total_svts": total_svts,
-            "jp_total": jp_total, "top": top, "cls": cls_key,
+            "jp_total": jp_total, "top": top, "cls": cls_key, "count": count,
             "cls_cn": CLASS_CN.get(cls_key, "") if cls_key else ""}
 
 
 def rank(cls_key: str = "", top: int = 0) -> dict:
     rows = build()
-    if cls_key == "extra":
-        rows = [r for r in rows if r["cls"] in EXTRA_CLS]
+    classes = GROUP_CLS.get(cls_key)
+    if classes:
+        rows = [r for r in rows if r["cls"] in classes]
     elif cls_key:
         rows = [r for r in rows if r["cls"] == cls_key]
     total = len(rows)
