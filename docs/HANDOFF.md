@@ -27,6 +27,17 @@
 | 裸仓库 | `/opt/ng-data/repos/FGOUID.git`（服务器从这里 reset）|
 | 渲染缓存 | 容器内 `/gsuid_core/data/FGOUID/cards/*.img` |
 
+## 2.1 上游 fgo-wiki（知识库）
+
+- `/home/user/fgo-wiki` 是**独立仓库**（`main`，`origin git@github.com:karl2829/fgo-wiki.git`），不是 FGOUID 的子目录。
+- FGOUID 的公共 wiki 卡只读自己的 `data/fgo.db`，不直连 Atlas/Mooncell；数据由 fgo-wiki 生成后，经 FGOUID `tools/sync_*.py` 入库。
+- 若需求涉及知识库/从者卡契约：
+  1. 先读 fgo-wiki 的 `README.md`、`RULES.md`、`SCHEMA.md`，以及 FGOUID [wiki-data.md](modules/wiki-data.md)；
+  2. fgo-wiki 的 `data/*.json` 是生成物，不手改；按仓库脚本/生成流程走（从者卡管线在 `card-render/build_data.py`）；
+  3. 回到 FGOUID 重新同步、跑 `bash tools/test.sh` 与 `check_docs.py`。
+- 截至 2026-12-15，`/home/user/fgo-wiki` 本地工作树有未提交改动（`references/lore/`、`scripts/` 等）；动前先 `git status`，不要顺手提交他人的改动。
+- 本次 FGOUID 会话没有修改 fgo-wiki，只消费其产物。
+
 ## 3. 新会话先读什么
 
 按顺序，不要一上来翻代码：
