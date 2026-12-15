@@ -21,8 +21,8 @@ WIDTH, BLEED, MARGIN = 1080, 30, 8
 
 FOOT = "数据来源　fgo-wiki · Atlas　｜　版权所有　TYPE-MOON / FGO PROJECT"
 
-# 目前只在技能卡展示 ATK/HP 排名；版式确认后再扩到 np/append/class。
-STATS_MODES = {"skills"}
+# 四张资料卡（技能/宝具/追加技能/职阶技能）统一展示 ATK/HP 排名。
+STATS_MODES = {"skills", "np", "append", "class"}
 
 
 def _cw(t: str) -> float:

@@ -297,10 +297,12 @@ def test_skill_card_has_atk_hp_stats_and_ranks():
     assert "职阶" in html and "全从者" in html and "475" in html
 
 
-def test_stats_only_on_skill_card_for_now():
-    for mode in ("np", "append", "class"):
+def test_stats_on_all_detail_modes():
+    for mode in ("skills", "np", "append", "class"):
         html = sc.build_html(sd.build("100100", mode))
-        assert 'class="info-stats"' not in html
+        assert 'class="info-stats"' in html
+        assert "11,221" in html and "15,150" in html
+        assert "职阶" in html and "全从者" in html
 
 
 def test_unobtainable_skill_card_rank_shows_dash():
