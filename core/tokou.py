@@ -76,15 +76,6 @@ def for_servant(sid: str) -> dict | None:
     }
 
 
-def parse_target_query(query: str) -> str | None:
-    """简化式 fgo<从者名/别名>特攻对象 → 从者查询词；不是该写法返回 None。"""
-    q = (query or "").strip(" 　·・,，。")
-    if not q.endswith("特攻对象") or len(q) <= 4:
-        return None
-    base = q[:-4].strip(" 　·・,，。")
-    return base or None
-
-
 def group_sources(item: dict, group_key: str) -> list[tuple[str, str]]:
     out = []
     for a in item.get("attacks") or []:
@@ -127,7 +118,7 @@ def format_list(items: list[dict]) -> str:
         lines.append(f"{cls_cn}（{len(rows)}）：" + "、".join(names))
     if any(x.get("jp_only") for x in items):
         lines.append("（* = 仅日服实装；[万物] = 状态特攻特殊分类；[多重] = 2 个以上目标组）")
-    lines.append("查对象：fgo从者特攻对象 <从者> 或 fgo<从者>特攻对象")
+    lines.append("查某从者的特攻对象：fgo从者特攻 <从者>")
     return "\n".join(lines)
 
 
@@ -137,7 +128,7 @@ def format_targets(model: dict) -> str:
     item = model.get("item") or {}
     targets = model.get("targets") or {}
     sv = model.get("servant") or {}
-    head = (f"【从者特攻对象】{item.get('name', sv.get('name', ''))}"
+    head = (f"【从者特攻】{item.get('name', sv.get('name', ''))}"
             f"（{item.get('class_cn', '')} · No.{item.get('collection_no', '')}）")
     lines = [head]
     tags = []

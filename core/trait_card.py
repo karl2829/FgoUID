@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
-"""特性索引 / 特性成员卡（公共 wiki，不读登录快照）。"""
+"""特性索引 / 从者特性卡（公共 wiki，不读登录快照）。"""
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import html as _html
 from pathlib import Path
@@ -14,8 +15,9 @@ ASSETS = PKG / "assets"
 WIDTH, BLEED, MARGIN = 1080, 30, 8
 FOOT = "数据来源　fgo-wiki　｜　版权所有　TYPE-MOON / FGO PROJECT"
 EYEBROW = "特 性"
+FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 
-# 模板占位符：TYPO? 下面是固定文案；测试会检查模板每个 {{KEY}} 在代码里出现
+# 模板占位符；测试会检查模板每个 {{KEY}} 在代码里出现
 _FILL_KEYS = ("EYEBROW_RIGHT", "TITLE", "SUB", "PILL", "BODY", "NOTE", "FOOT")
 
 
@@ -52,38 +54,56 @@ def pre_quality(quality: str, weight: int) -> str:
 def _class_groups(servants: list[dict]):
     groups = {}
     for s in servants:
-        key = ((int(s.get("class_rank")) if s.get("class_rank") is not None else 999), str(s.get("class") or "unknown"))
+        rank = s.get("class_rank")
+        key = (int(rank) if rank is not None else 999, str(s.get("class") or "unknown"))
         groups.setdefault(key, []).append(s)
     return [(k, groups[k]) for k in sorted(groups)]
 
 
-def _badges(s: dict) -> str:
-    out = []
-    if s.get("jp_only"):
-        out.append('<span class="bd jp">日</span>')
+def _face_mapping(servants) -> dict[str, str]:
+    mapping = {}
+    for s in servants or []:
+        sid = str(s.get("id") or "")
+        if sid and f"face_{sid}.png" not in mapping:
+            mapping[f"face_{sid}.png"] = FACE.format(sid)
+    return mapping
+
+
+async def fetch_faces(servants) -> dict | None:
+    """按从者头像取 remote_images；与羁绊加成卡同一套 Faces 缓存。"""
+    mapping = _face_mapping(servants)
+    if not mapping:
+        return None
+    try:
+        from ..card import fetch
+
+        return await asyncio.to_thread(fetch.remote_images, mapping, 6)
+    except Exception:
+        return None
+
+
+def _cell_badges(s: dict) -> str:
+    jp = '<div class="jpb">日服</div>' if s.get("jp_only") else ""
+    marks = []
     note = str(s.get("note") or "")
     if "仅部分形态" in note:
-        out.append('<span class="bd part">部</span>')
+        marks.append('<span class="asc">部</span>')
     if "Mooncell" in note:
-        out.append('<span class="bd moon">补</span>')
-    return "".join(out)
+        marks.append('<span class="asc">补</span>')
+    ascs = f'<div class="ascs">{"".join(marks)}</div>' if marks else ""
+    return jp + ascs
 
 
-def _member_cell(s: dict) -> str:
+def avatar_cell(s: dict) -> str:
     return (
-        f'<div class="it"><span class="nm">{_esc(s.get("name"))}</span>'
-        f'<span class="no">#{_esc(s.get("collection_no"))}</span>{_badges(s)}</div>'
+        f'<div class="cell"><img src="../assets/face_{_esc(s.get("id"))}.png">'
+        f'{_cell_badges(s)}'
+        f'<div class="nm">{_esc(s.get("name"))}</div></div>'
     )
 
 
-def _member_rows(servants: list[dict], cols: int = 3) -> str:
-    cells = [_member_cell(s) for s in servants]
-    while len(cells) % cols:
-        cells.append('<div class="it"></div>')
-    rows = []
-    for i in range(0, len(cells), cols):
-        rows.append('<div class="row">' + "".join(cells[i:i + cols]) + "</div>")
-    return '<div class="rows">' + "".join(rows) + "</div>"
+def avatar_grid(servants: list[dict]) -> str:
+    return '<div class="grid">' + "".join(avatar_cell(s) for s in servants) + "</div>"
 
 
 def _fill(values: dict) -> str:
@@ -125,7 +145,7 @@ def index_html(items: list[dict], total_servants: int = 0) -> str:
         "PILL": f"{len(items)} 个特性",
         "BODY": body,
         "NOTE": _esc(
-            "查持有某特性的从者：fgo持有<特性>从者 / fgo<特性>从者；"
+            "查持有某特性的从者：fgo从者特性 <特性> / fgo<特性>特性从者；"
             "特性页与成员数来自 fgo-wiki 反向索引。"),
         "FOOT": _esc(FOOT),
     })
@@ -145,7 +165,7 @@ def _members_body(item: dict) -> str:
             f'<div class="sec"><div class="bar"></div>{icon}'
             f'<div class="t">{_esc(cls_cn)}</div><div class="line"></div>'
             f'<div class="n">{len(rows)} 位</div></div>'
-            + _member_rows(rows)
+            + avatar_grid(rows)
         )
     return "".join(out)
 
@@ -153,7 +173,7 @@ def _members_body(item: dict) -> str:
 def members_html(item: dict) -> str:
     if not item:
         return _fill({
-            "EYEBROW_RIGHT": EYEBROW, "TITLE": "持有特性", "SUB": "",
+            "EYEBROW_RIGHT": EYEBROW, "TITLE": "从者特性", "SUB": "",
             "PILL": "", "BODY": '<div class="empty">未找到特性。</div>',
             "NOTE": "", "FOOT": _esc(FOOT),
         })
@@ -164,18 +184,19 @@ def members_html(item: dict) -> str:
         sub += f" · 仅日服 {jp} 位"
     return _fill({
         "EYEBROW_RIGHT": EYEBROW,
-        "TITLE": f"持有特性 · {item.get('name', '')}",
+        "TITLE": f"从者特性 · {item.get('name', '')}",
         "SUB": _esc(sub),
         "PILL": f"{count} 位",
         "BODY": _members_body(item),
         "NOTE": _esc(
-            "日 = 仅日服实装 · 部 = 仅部分形态 · 补 = Mooncell 补充 · "
-            "查其他特性：fgo特性索引"),
+            "日服 = 仅日服实装 · 部 = 仅部分形态 · 补 = Mooncell 补充 · "
+            "查其他特性：fgo特性"),
         "FOOT": _esc(FOOT),
     })
 
 
-async def _get_png(html: str, prefix: str, quality: str) -> bytes | None:
+async def _get_png(html: str, prefix: str, quality: str,
+                   images_fn=None) -> bytes | None:
     if not render.available():
         return None
     key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]
@@ -184,12 +205,20 @@ async def _get_png(html: str, prefix: str, quality: str) -> bytes | None:
     path = folder / f"{prefix}_{key}.img"
     if path.is_file():
         return path.read_bytes()
+    extra_images = None
+    if images_fn is not None:
+        try:
+            extra_images = await images_fn()
+        except Exception:
+            extra_images = None
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
-                                  width=WIDTH, bleed=BLEED, margin=MARGIN)
+                                  extra_images=extra_images, width=WIDTH,
+                                  bleed=BLEED, margin=MARGIN)
     if quality == "hd" and (_png_height(png) > 3600 or len(png) > 2 * 1024 * 1024):
         try:
             png = await render.render_png(html, TEMPLATE.parent, quality="std",
-                                          width=WIDTH, bleed=BLEED, margin=MARGIN)
+                                          extra_images=extra_images, width=WIDTH,
+                                          bleed=BLEED, margin=MARGIN)
         except Exception:
             pass
     try:
@@ -215,4 +244,6 @@ async def get_members_png(item: dict, quality: str = "hd") -> bytes | None:
         return None
     html = members_html(item)
     weight = int(item.get("count") or len(item.get("servants") or []))
-    return await _get_png(html, "trait_members", pre_quality(quality, weight))
+    return await _get_png(
+        html, "trait_members", pre_quality(quality, weight),
+        images_fn=lambda: fetch_faces(item.get("servants") or []))

@@ -54,16 +54,22 @@ h1{font-size:46px;line-height:1.18;color:var(--gold-hi);margin-top:10px;letter-s
 .sec .line{flex:1;height:1px;background:linear-gradient(90deg,rgba(201,162,39,.42),rgba(201,162,39,0))}
 .sec .n{font-size:13px;color:#8E9CB0;letter-spacing:.04em;flex:0 0 auto}
 
-.rows .row{display:flex;gap:10px;margin-bottom:7px}
-.it{flex:1 1 0;min-width:0;display:flex;align-items:baseline;white-space:nowrap;overflow:hidden}
-.it .nm{font-size:12.5px;color:#E7EEF9;overflow:hidden;text-overflow:ellipsis;letter-spacing:.01em}
-.it .no{font-size:10.5px;color:#74859E;margin-left:3px;flex:0 0 auto}
-.it .bd{font-size:9.5px;line-height:1.45;padding:0 3px;margin-left:3px;border-radius:3px;flex:0 0 auto}
-.bd.jp{background:rgba(120,150,200,.24);color:#B9CBE8}
-.bd.part{background:rgba(201,162,39,.20);color:var(--gold-hi)}
-.bd.moon{background:rgba(180,120,200,.22);color:#E4CBEE}
-.bd.wan{background:rgba(201,162,39,.22);color:var(--gold-hi)}
-.bd.multi{background:rgba(120,150,200,.20);color:#B9CBE8}
+.grid{display:flex;flex-wrap:wrap;gap:9px;margin:10px 0 0}
+.cell{position:relative;width:100px;height:100px;border-radius:11px;overflow:hidden;
+  background:#0F1729;box-shadow:0 0 0 1px rgba(201,162,39,.35)}
+.cell img{display:block;width:100px;height:100px}
+.cell .nm{position:absolute;left:0;right:0;bottom:0;font-size:11px;text-align:center;
+  color:var(--gold-hi);background:rgba(8,13,21,.80);line-height:1.6;padding:0 3px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell .jpb{position:absolute;left:4px;top:4px;font-size:10px;color:#0C1524;
+  background:linear-gradient(180deg,#F8EDCB,#C9A227);border-radius:4px;padding:0 5px;line-height:1.6}
+.cell .ascs{position:absolute;right:2px;top:2px;display:flex;gap:2px}
+.cell .asc{font-size:9px;line-height:1.5;padding:0 3px;border-radius:3px;
+  background:rgba(120,40,120,.82);color:#F0DCF5}
+.cell .ctags{position:absolute;right:2px;top:2px;display:flex;gap:2px}
+.cell .ctag{font-size:9px;line-height:1.5;padding:0 3px;border-radius:3px}
+.cell .ctag.wan{background:rgba(120,40,120,.82);color:#F0DCF5}
+.cell .ctag.multi{background:rgba(40,90,140,.82);color:#D8E8FA}
 
 .ident{display:flex;align-items:center;gap:18px;padding:14px;border-radius:14px;
   background:linear-gradient(180deg,rgba(30,47,77,.80),rgba(20,34,58,.80));

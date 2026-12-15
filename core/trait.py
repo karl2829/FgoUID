@@ -77,32 +77,13 @@ def _norm(s: str) -> str:
     return (s or "").replace("（", "(").replace("）", ")").strip()
 
 
-def parse_query(query: str) -> tuple[str, list[str]] | None:
-    """解析「持有<特性>从者」「<特性>从者」；返回 (原 query, 候选名列表)。
-
-    先试完整原文，兼容特性名本身以「从者」结尾（兽科从者 / Saber职阶从者）；
-    再拆「持有」前缀 / 尾「从者」；最后试「持有…从者」中间的整串。
-    """
+def parse_query(query: str) -> str | None:
+    """解析新式自由查询「fgo<特性>特性从者」→ 特性查询词。"""
     q = (query or "").strip(" 　·・,，。")
-    if not q.endswith("从者") or len(q) <= 2:
+    if not q.endswith("特性从者") or len(q) <= 4:
         return None
-    if not q.startswith("持有") and q in ("从者", "特攻从者"):
-        return None
-    out: list[str] = []
-
-    def add(v: str) -> None:
-        v = v.strip(" 　·・,，。")
-        if v and v not in out:
-            out.append(v)
-
-    add(q)
-    base = q[:-2]
-    add(base)
-    if base.startswith("持有"):
-        add(base[2:])
-    if q.startswith("持有"):
-        add(q[2:])
-    return (q, out) if out else None
+    base = q[:-4].strip(" 　·・,，。")
+    return base or None
 
 
 def find(query: str) -> dict | None:
@@ -121,6 +102,9 @@ def find(query: str) -> dict | None:
     for row in rows:
         if qn == _norm(row["name"]) or qn in {_norm(a) for a in _aliases(row["aliases"])}:
             return _full(row)
+    # 省略尾部「从者」：fgo从者特性 兽科 / fgo兽科特性从者 → 特性「兽科从者」
+    if not q.endswith("从者"):
+        return find(q + "从者")
     return None
 
 
@@ -139,7 +123,7 @@ def format_index(items: list[dict]) -> str:
     for i in range(0, len(items), 4):
         chunk = items[i:i + 4]
         lines.append("　".join(f"{it['name']}（{it['count']}）" for it in chunk))
-    lines.append("查持有某特性的从者：fgo持有<特性>从者 或 fgo<特性>从者")
+    lines.append("查持有某特性的从者：fgo从者特性 <特性> / fgo<特性>特性从者")
     return "\n".join(lines)
 
 
@@ -170,7 +154,7 @@ def format_members(item: dict) -> str:
         lines.append(f"{cls_cn}（{len(rows)}）：" + "、".join(names))
     if jp:
         lines.append("（* = 仅日服实装；[部分形态] = 仅特定灵基/灵衣拥有）")
-    lines.append("查其他特性：fgo特性索引")
+    lines.append("查其他特性：fgo特性")
     return "\n".join(lines)
 
 

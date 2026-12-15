@@ -107,8 +107,8 @@ depends: []
 | 卡种 | 模板 | 模型/代码 | 关键规则 |
 |---|---|---|---|
 | 从者资料细分卡（含职阶技能）| `templates/servant_detail_card.html` | `core/servant_detail.py`、`core/servant_detail_card.py` | 外框/页脚沿用 `base_card.html`；从者信息模块顶行 `FGOUID / 卡片名` + 右上 `No.`，下行 96×96 圆形头像与右侧三行垂直居中，右侧三行：职阶图标+★ → 名称（30→22px 自适应，超宽截断加 …）→ 阵营/特性值单独一行（去重、无标签、左侧 2px 竖线、12.5px/1.8、最多两行，超出省略）；追加技能 detail 按游戏原文保留 Lv.1 数值，显示中文名+日文名，数值格不加等级标题，追加技能不显示套数；职阶技能数量不固定、无等级/有固定效果值（嵌回官方描述句，Mooncell 风格），显示中文名+日文名，过滤隐藏 function、展开子技能 ID，分节标题「共 N 个」；信息模块后 `.rule` 金线 + `.sec-h` 标题，套数紧跟标题；技能 10 列 / 宝具 5 列；结束 `.orn` 金线+菱形；页脚只留数据来源/版权 |
-| 特性卡（索引/成员）| `templates/trait_card.html` | `core/trait.py`、`core/trait_card.py` | 索引 3 列特性+人数；成员按职阶分节、3 列紧凑名单，`日`/`部`/`补` 标签；>150 位预估直接 `std`，避免 HD→std 二次渲染；缓存 `trait_index_*` / `trait_members_*` |
-| 特攻卡（从者/对象）| `templates/tokou_card.html` | `core/tokou.py`、`core/tokou_card.py` | 从者列表按职阶分节+`日`/`万物`/`多重` 标签；对象卡身份头（头像/职阶/星级/No.）+ 目标组（来源/人数/按职阶名单/万物特攻特殊块）；>150 位预估直接 `std`；当前不分页、不筛选、不设 60s 单卡超时；缓存 `tokou_list_*` / `tokou_target_*` |
+| 特性卡（索引/从者特性）| `templates/trait_card.html` | `core/trait.py`、`core/trait_card.py` | 索引 3 列特性+人数；从者特性按职阶分节 + 100×100 头像墙（名字覆盖层、`日服`/`部`/`补` 角标），参考羁绊加成卡；>150 位预估直接 `std`；缓存 `trait_index_*` / `trait_members_*` |
+| 特攻卡（清单/从者特攻）| `templates/tokou_card.html` | `core/tokou.py`、`core/tokou_card.py` | 特攻清单按职阶分节 + 头像墙（`日服`/`万物`/`多重` 角标）；从者特攻卡身份头（头像/职阶/星级/No.）+ 目标组（来源/人数/按职阶头像墙/万物特攻特殊块）；>150 位预估直接 `std`；当前不分页、不筛选、不设 60s 单卡超时；缓存 `tokou_list_*` / `tokou_target_*` |
 | 从者卡 | `card/templates/servant_card_data.html` | `core/card.py`、`card/build.py` | 名字按宽度 42→27px；NP 三套色；羁绊礼装运行时补；多灵基属性行；指令卡 36px；玛修 3 形态；**立绘从再临+灵衣池随机** |
 | 礼装卡 | `templates/ce_card.html` | `core/ce_card.py` | 同 ID 单行；图标 64px；固定等级礼装效果标满破；日文名 `name_jp` |
 | 御主衣服 | `templates/mystic_card.html` | `core/mystic_card.py` | 衣服图 + 技能词条逐级数值 |

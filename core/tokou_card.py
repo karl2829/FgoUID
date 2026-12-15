@@ -1,21 +1,19 @@
 # -*- coding: utf-8 -*-
-"""特攻从者列表 / 某从者特攻对象卡（公共 wiki）。"""
+"""特攻清单 / 从者特攻卡（公共 wiki）。"""
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import html as _html
 from pathlib import Path
 
 from . import render, store
 from . import stars
-from .trait_card import class_asset, pre_quality
+from .trait_card import avatar_grid, class_asset, fetch_faces, pre_quality
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "tokou_card.html"
 WIDTH, BLEED, MARGIN = 1080, 30, 8
 FOOT = "数据来源　fgo-wiki　｜　版权所有　TYPE-MOON / FGO PROJECT"
-FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 EYEBROW = "特 攻"
 _FILL_KEYS = ("EYEBROW_RIGHT", "TITLE", "SUB", "PILL", "BODY", "NOTE", "FOOT")
 
@@ -45,52 +43,30 @@ def _fill(values: dict) -> str:
     return tpl
 
 
-def _badges(s: dict) -> str:
-    out = []
-    if s.get("jp_only"):
-        out.append('<span class="bd jp">日</span>')
-    note = str(s.get("note") or "")
-    if "仅部分形态" in note:
-        out.append('<span class="bd part">部</span>')
-    if "Mooncell" in note:
-        out.append('<span class="bd moon">补</span>')
-    return "".join(out)
-
-
-def _cell(s: dict) -> str:
-    return (
-        f'<div class="it"><span class="nm">{_esc(s.get("name"))}</span>'
-        f'<span class="no">#{_esc(s.get("collection_no"))}</span>{_badges(s)}</div>'
-    )
-
-
-def _rows(servants: list[dict], cols: int = 3) -> str:
-    cells = [_cell(s) for s in servants]
-    while len(cells) % cols:
-        cells.append('<div class="it"></div>')
-    out = []
-    for i in range(0, len(cells), cols):
-        out.append('<div class="row">' + "".join(cells[i:i + cols]) + "</div>")
-    return '<div class="rows">' + "".join(out) + "</div>"
-
-
 def _tag_badges(item: dict) -> str:
     out = []
     if item.get("jp_only"):
-        out.append('<span class="bd jp">日</span>')
+        out.append('<div class="jpb">日服</div>')
+    tags = []
     if item.get("universal"):
-        out.append('<span class="bd wan">万物</span>')
+        tags.append('<span class="ctag wan">万物</span>')
     if item.get("multiple"):
-        out.append('<span class="bd multi">多重</span>')
+        tags.append('<span class="ctag multi">多重</span>')
+    if tags:
+        out.append(f'<div class="ctags">{"".join(tags)}</div>')
     return "".join(out)
 
 
 def _list_cell(item: dict) -> str:
     return (
-        f'<div class="it"><span class="nm">{_esc(item.get("name"))}</span>'
-        f'<span class="no">#{_esc(item.get("collection_no"))}</span>'
-        f'{_tag_badges(item)}</div>'
+        f'<div class="cell"><img src="../assets/face_{_esc(item.get("id"))}.png">'
+        f'{_tag_badges(item)}'
+        f'<div class="nm">{_esc(item.get("name"))}</div></div>'
     )
+
+
+def _list_grid(items: list[dict]) -> str:
+    return '<div class="grid">' + "".join(_list_cell(it) for it in items) + "</div>"
 
 
 def _list_body(items: list[dict]) -> str:
@@ -102,19 +78,9 @@ def _list_body(items: list[dict]) -> str:
             f'<img class="cic" src="../assets/{class_asset(cls)}">'
             f'<div class="t">{_esc(cls_cn)}</div><div class="line"></div>'
             f'<div class="n">{len(rows)} 位</div></div>'
-            + _list_rows(rows)
+            + _list_grid(rows)
         )
     return "".join(out)
-
-
-def _list_rows(items: list[dict], cols: int = 3) -> str:
-    cells = [_list_cell(it) for it in items]
-    while len(cells) % cols:
-        cells.append('<div class="it"></div>')
-    out = []
-    for i in range(0, len(cells), cols):
-        out.append('<div class="row">' + "".join(cells[i:i + cols]) + "</div>")
-    return '<div class="rows">' + "".join(out) + "</div>"
 
 
 def list_html(items: list[dict]) -> str:
@@ -135,8 +101,8 @@ def list_html(items: list[dict]) -> str:
         "PILL": _esc(pill),
         "BODY": body,
         "NOTE": _esc(
-            "日 = 仅日服实装 · 万物 = 状态特攻可对任意敌人附加 · 多重 = 2 个以上目标组 · "
-            "查某从者对象：fgo从者特攻对象 <从者> / fgo<从者>特攻对象"),
+            "日服 = 仅日服实装 · 万物 = 状态特攻可对任意敌人附加 · 多重 = 2 个以上目标组 · "
+            "查某从者的特攻对象：fgo从者特攻 <从者>"),
         "FOOT": _esc(FOOT),
     })
 
@@ -201,7 +167,7 @@ def _target_body(model: dict) -> str:
                     f'<div class="csec"><img class="cic" src="../assets/{class_asset(cls2)}">'
                     f'<div class="ct">{_esc(cls_cn)}</div><div class="cl"></div>'
                     f'<div class="cn2">{len(rows)} 位</div></div>'
-                    + _rows(rows)
+                    + avatar_grid(rows)
                 )
         elif kind == "state":
             if item.get("universal") and g in (item.get("universal_states") or []):
@@ -226,7 +192,7 @@ def _target_body(model: dict) -> str:
 def target_html(model: dict) -> str:
     if not model or not model.get("item"):
         return _fill({
-            "EYEBROW_RIGHT": EYEBROW, "TITLE": "从者特攻对象", "SUB": "",
+            "EYEBROW_RIGHT": EYEBROW, "TITLE": "从者特攻", "SUB": "",
             "PILL": "", "BODY": '<div class="empty">没有找到该从者的技能/宝具特攻。</div>',
             "NOTE": "", "FOOT": _esc(FOOT),
         })
@@ -234,19 +200,19 @@ def target_html(model: dict) -> str:
     sub = f"{item.get('name', '')} · {item.get('class_cn', '')}"
     return _fill({
         "EYEBROW_RIGHT": EYEBROW,
-        "TITLE": "从者特攻对象",
+        "TITLE": "从者特攻",
         "SUB": _esc(sub),
         "PILL": f"No.{item.get('collection_no', '')}",
         "BODY": _target_body(model),
         "NOTE": _esc(
-            "状态/条件目标没有固定从者名单时显示说明；目标从者名单来自 fgo-wiki 目标集合。"
-            "查其他特攻从者：fgo特攻从者"),
+            "目标从者头像来自 fgo-wiki 目标集合；查清单：fgo特攻 · "
+            "查其他从者：fgo从者特攻 <从者>"),
         "FOOT": _esc(FOOT),
     })
 
 
 async def _get_png(html: str, prefix: str, quality: str,
-                   extra_images: dict | None = None) -> bytes | None:
+                   images_fn=None) -> bytes | None:
     if not render.available():
         return None
     key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]
@@ -255,6 +221,12 @@ async def _get_png(html: str, prefix: str, quality: str,
     path = folder / f"{prefix}_{key}.img"
     if path.is_file():
         return path.read_bytes()
+    extra_images = None
+    if images_fn is not None:
+        try:
+            extra_images = await images_fn()
+        except Exception:
+            extra_images = None
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
                                   extra_images=extra_images, width=WIDTH,
                                   bleed=BLEED, margin=MARGIN)
@@ -278,23 +250,20 @@ async def _get_png(html: str, prefix: str, quality: str,
 async def get_list_png(items: list[dict], quality: str = "hd") -> bytes | None:
     if not items:
         return None
-    return await _get_png(list_html(items), "tokou_list", pre_quality(quality, len(items)))
+    return await _get_png(
+        list_html(items), "tokou_list", pre_quality(quality, len(items)),
+        images_fn=lambda: fetch_faces(items))
 
 
 async def get_target_png(model: dict, quality: str = "hd") -> bytes | None:
     if not model or not model.get("item"):
         return None
     html = target_html(model)
-    weight = sum(int(t.get("count") or 0)
-                 for t in (model.get("targets") or {}).values())
-    sid = str(model["item"].get("id") or "")
-    extra = None
-    if sid:
-        try:
-            from ..card import fetch
-
-            extra = await asyncio.to_thread(
-                fetch.remote_images, {f"face_{sid}.png": FACE.format(sid)}, 4)
-        except Exception:
-            extra = None
-    return await _get_png(html, "tokou_target", pre_quality(quality, weight), extra)
+    targets = model.get("targets") or {}
+    weight = sum(int(t.get("count") or 0) for t in targets.values())
+    servants = [model["item"]]
+    for t in targets.values():
+        servants.extend(t.get("servants") or [])
+    return await _get_png(
+        html, "tokou_target", pre_quality(quality, weight),
+        images_fn=lambda: fetch_faces(servants))
