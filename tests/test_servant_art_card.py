@@ -18,8 +18,9 @@ def test_html_has_four_cells_and_info():
     assert "阿尔托莉雅" in html
     assert "No.002" in html
     assert "star5.png" in html and "cls_saber.png" in html
+    assert 'class="bar left"' in html and 'class="bar right"' in html
     assert "画师" in html and "声优" in html
-    assert "数据来源" in html
+    assert "数据来源" in html and "版权所有" in html
     assert "{{" not in html
 
 
