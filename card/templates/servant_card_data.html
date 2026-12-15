@@ -370,8 +370,8 @@ body{padding:40px;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-ser
 .hr2{height:1px;margin:14px 0 0;
   background:linear-gradient(90deg,var(--g32) 0%,var(--g12) 60%,rgba(201,162,39,0) 100%)}
 
-.nums{display:flex;align-items:flex-start;margin-top:16px}
-.nums .cell{padding-right:20px;margin-right:20px;border-right:1px solid var(--g16)}
+.nums{display:flex;align-items:stretch;margin-top:16px}
+.nums .cell{display:flex;flex-direction:column;padding-right:20px;margin-right:20px;border-right:1px solid var(--g16)}
 .nums .cell:last-child{border-right:0;margin-right:0;padding-right:0}
 .nums .lb{font-size:10.5px;color:#7E8CA2;letter-spacing:.22em;margin-bottom:3px}
 .nums .v{font-size:26px;line-height:1.1;color:var(--gold-hi);font-variant-numeric:tabular-nums}
@@ -380,8 +380,8 @@ body{padding:40px;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-ser
   line-height:1.4;color:#97A5B7;letter-spacing:.02em;white-space:nowrap}
 .nums .rk b{font-weight:500;color:var(--gold-hi);font-variant-numeric:tabular-nums}
 .nums .rk .sep{color:#5C697B}
-.nums .cards{display:flex;align-items:center;gap:8px;height:36px;margin-top:0;margin-bottom:1px}
-.nums .cards img{height:36px;width:auto;display:block;border-radius:5px}
+.nums .cards{display:flex;align-items:flex-end;gap:8px;height:46px;margin-top:auto;margin-bottom:0}
+.nums .cards img{height:46px;width:auto;display:block;border-radius:5px}
 
 .hex{display:flex;margin-top:12px}
 .hex .hx{flex:1 1 0;text-align:center;border-right:1px solid var(--g16)}
