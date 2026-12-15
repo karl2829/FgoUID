@@ -65,50 +65,52 @@ BOND_TERM_ALIAS = {
 
 
 def bond_terms(svt_id: str) -> set[str]:
-    """该从者能吃的羁绊加成礼装条件词（来自 bond_bonus 权威名单）。"""
+    """该从者能吃的羁绊加成礼装条件词：逐战斗形象匹配，不跨形态合并。"""
     try:
-        from .db import _conn, cond_matches, normalize_traits, svt_trait_set
+        from .db import _conn, cond_matches, svt_forms
 
-        ts = normalize_traits(svt_trait_set(svt_id))
+        forms = svt_forms(svt_id)
         con = _conn()
         try:
-            rows = list(con.execute(
-                "SELECT ce_no, cond FROM bond_bonus"))
-            listed = {str(r[0]) for r in con.execute(
-                "SELECT ce_no FROM bond_bonus_svt WHERE svt_id = ?", (str(svt_id),))}
+            rows = list(con.execute("SELECT ce_no, cond FROM bond_bonus"))
+            r = con.execute("SELECT name_cn FROM servant_entities WHERE id = ?",
+                            (str(svt_id),)).fetchone()
         finally:
             con.close()
+        name = str(r[0] or "") if r else ""
     except Exception:
         return set()
-    terms: set[str] = set()
-    for r in rows:
-        cond = str(r["cond"] or "")
-        if not (str(r["ce_no"]) in listed or cond_matches(cond, ts)):
-            continue
-        for clause in re.split(r"或", cond):
-            found = re.findall(r"〔([^〕]+)〕", clause)
-            if not found:
-                continue
-            # 「且」子句要全部命中才算，避免把「星属性」这类没命中的词也标亮
-            from .db import CLASS_GROUP_TERMS
+    if not forms:
+        return set()
+    from .db import CLASS_GROUP_TERMS
 
-            hit, ok = [], True
-            for t in found:
-                group = CLASS_GROUP_TERMS.get(str(t).strip())
-                if group is not None:          # 〔七骑士职阶〕这类集合词不上标签
-                    if not (ts & group):
+    terms: set[str] = set()
+    for bonus in rows:
+        cond = str(bonus["cond"] or "")
+        for form in forms:
+            ts = set(form.get("traits_set") or ())
+            if not cond_matches(cond, ts, name):
+                continue
+            for clause in re.split(r"或", cond):
+                found = re.findall(r"〔([^〕]+)〕", clause)
+                if not found:
+                    continue
+                hit, ok = [], True
+                for t in found:
+                    group = CLASS_GROUP_TERMS.get(str(t).strip())
+                    if group is not None:
+                        if not (ts & group):
+                            ok = False
+                            break
+                        continue
+                    if BOND_TERM_ALIAS.get(t, t) in ts or t in ts:
+                        hit.append(BOND_TERM_ALIAS.get(t, t))
+                    else:
                         ok = False
                         break
-                    continue
-                if BOND_TERM_ALIAS.get(t, t) in ts or t in ts:
-                    hit.append(BOND_TERM_ALIAS.get(t, t))
-                else:
-                    ok = False
-                    break
-            if ok:
-                terms.update(hit)
+                if ok:
+                    terms.update(hit)
     return terms
-
 
 def _card_cache_key(model: dict, lang: str = "zh", quality: str = "hd", skill: str = "compact") -> str:
     blob = (json.dumps(model, ensure_ascii=False, sort_keys=True) + "|" + lang
@@ -203,7 +205,7 @@ def skill_phase_blocks(model: dict) -> list[tuple[str, list[int]]]:
 
 
 def filter_skill_phase(skill: dict, block_idx: int, blocks: list[tuple[str, list[int]]]) -> dict:
-    """只保留指定灵基阶段那一块效果（去掉分段标题行）。"""
+    """只保留指定战斗形象阶段那一块效果（去掉分段标题行）。"""
     if not blocks:
         return skill
     label = blocks[min(block_idx, len(blocks) - 1)][0]
@@ -234,7 +236,7 @@ def apply_set(model: dict, set_no: int = 1) -> tuple[dict, int, int]:
     # 没有才回落到本地启发式
     sets_sk = model.get("skill_modules") or skill_sets(model)
     npv = model.get("np_variants") or np_variants(model)
-    # 形态（玛修）> 灵基阶段（所长）> 多套技能 > 多宝具
+    # 形态（玛修）> 战斗形象阶段（所长）> 多套技能 > 多宝具
     total = max(len(forms), len(blocks), len(sets_sk) if not forms else 1, len(npv), 1)
     idx = max(1, min(int(set_no or 1), total))
     v = dict(model)
@@ -246,12 +248,12 @@ def apply_set(model: dict, set_no: int = 1) -> tuple[dict, int, int]:
     if blocks:
         stages = blocks[min(idx - 1, len(blocks) - 1)][1]
         if len(npv) <= 1:            # 宝具也要切时，标签让给「宝具 N」，免得两套东西抢标题
-            v["_form_label"] = "灵基 " + "·".join(str(x) for x in stages)
+            v["_form_label"] = "、".join(f"战斗形象「第{int(x)}阶段」" for x in stages)
     if len(sets_sk) > 1:
         # 多套技能（所长 6 条 = 3 条 × 2 套）：先选套
         v["skills"] = sets_sk[min(idx, len(sets_sk)) - 1]
     if blocks:
-        # 再按灵基阶段过滤每条的形态分段
+        # 再按战斗形象阶段过滤每条的形态分段
         v["skills"] = [filter_skill_phase(sk, idx - 1, blocks) for sk in v["skills"]]
     if len(npv) > 1:
         chosen = dict(npv[min(idx, len(npv)) - 1])
@@ -352,42 +354,29 @@ def _pick_art(model: dict, servant_id: str) -> None:
 
 
 def _attach_ascension(model: dict, servant_id: str) -> None:
-    """多灵基属性/阵营变化（svt_ascension）：给卡片补一行「灵基 1·2 秩序·恶」之类的说明。"""
+    """多战斗形象属性/阵营变化：给从者卡补一行 Mooncell 口径的形态说明。"""
     if model.get("ascension_specs"):
         return
     try:
-        from .db import _conn
+        from .db import svt_forms
 
-        con = _conn()
-        try:
-            rows = con.execute(
-                "SELECT asc, alignment FROM svt_ascension WHERE svt_id = ? ORDER BY asc",
-                (str(servant_id),)).fetchall()
-        finally:
-            con.close()
+        forms = svt_forms(servant_id)
     except Exception:
         return
-    groups: list[dict] = []
-    for r in rows:
-        al = str(r["alignment"] or "").strip()
-        asc = int(r["asc"])
-        # FGO 的「灵基 1/2/3」指战斗形象，只有三套；asc 0 是基础状态，
-        # 再临数据里的 asc 3/4 都归到第三形象，避免出现「灵基 4」
-        if not al or asc < 1:
+    groups: dict[str, dict] = {}
+    for f in forms:
+        al = str(f.get("alignment") or "").strip()
+        if not al:
             continue
-        stage = min(asc, 3)
-        if groups and groups[-1]["alignment"] == al and stage <= groups[-1]["last"] + 1:
-            # 同一形象的 asc 3/4 会落到同一个 stage，合并成一组
-            groups[-1]["last"] = max(groups[-1]["last"], stage)
-        else:
-            groups.append({"alignment": al, "first": stage, "last": stage})
+        label = str(f.get("label") or "").strip()
+        g = groups.setdefault(al, {"alignment": al, "labels": []})
+        if label and label not in g["labels"]:
+            g["labels"].append(label)
     if len(groups) < 2:
         return
     model["ascension_specs"] = [
-        {"label": f"灵基 {g['first']}" if g["first"] == g["last"]
-                  else f"灵基 {g['first']}·{g['last']}",
-         "alignment": g["alignment"]}
-        for g in groups
+        {"label": "、".join(g["labels"]), "alignment": g["alignment"]}
+        for g in groups.values()
     ]
 
 

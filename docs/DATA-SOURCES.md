@@ -115,7 +115,7 @@ fgo<功能>
 ### 3.7A 羁绊户口 / 羁绊加成 / 羁绊礼装（公共 wiki，不读个人快照）
 | 数据 | 来源 |
 |---|---|
-| 从者特性/阵营/属性/性别/职阶 | `servant_entities`（wiki）+ `svt_ascension`（Atlas 按灵基）|
+| 从者特性/阵营/属性/性别/职阶 | `servant_entities`（wiki）+ `svt_forms`（战斗形象：阶段/灵衣；`svt_ascension` 兼容旧查询）|
 | 礼装条件文本/服务器/达标名单 | `bond_bonus`（wiki 羁绊礼装 MD）+ `bond_bonus_svt`（Mooncell 特性页 + Atlas CN 校验）|
 | 从者↔羁绊礼装 | `bond_ce`（wiki）|
 | 头像（日服从者）| Atlas JP Faces `Faces/f_{id}0.png` |
@@ -222,7 +222,7 @@ fgo<功能>
 | `bond_bonus` / `bond_bonus_svt` | `bond_bonus`：wiki 羁绊礼装 MD；`bond_bonus_svt`：**wiki `data/bond_bonus_svt.json`**（Mooncell 校订）；区服/译名：**wiki `data/ce_regions.json`** | `sync_bond_bonus` / `sync_bond_bonus_svt` / `verify_bond_bonus` |
 | `bond_ce` | **wiki `data/bond_ce.json`**（原 Atlas basic_equip）| `tools/sync_bond_ce.py` |
 | `svt_voice` | wiki 从者召唤台词 | `tools/sync_voice.py` |
-| `svt_ascension` | **wiki `data/ascension.json`**（原 Atlas nice）| `tools/sync_ascension.py` |
+| `svt_ascension` / `svt_forms` | **wiki `data/ascension.json`**（原 Atlas nice；`forms` 含阶段/灵衣/属性覆盖）| `tools/sync_ascension.py` |
 | `aliases` | wiki alias_map + 例外表 + 自定义 | `fix_default_aliases` / `aliases.py` |
 | `item_names` | 历史脚本（当前流水线未更新）| — |
 | `weekly_sets` | 历史脚本（当前流水线未更新）| — |

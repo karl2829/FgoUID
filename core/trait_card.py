@@ -88,7 +88,12 @@ def _cell_badges(s: dict) -> str:
     marks = []
     note = str(s.get("note") or "")
     if "仅部分形态" in note:
-        marks.append('<span class="asc">部</span>')
+        try:
+            from .db import form_labels_from_note
+            flabel = form_labels_from_note(s.get("id"), note)
+        except Exception:
+            flabel = ""
+        marks.append(f'<span class="asc">{_esc(flabel or "部")}</span>')
     if "Mooncell" in note:
         marks.append('<span class="asc">补</span>')
     ascs = f'<div class="ascs">{"".join(marks)}</div>' if marks else ""
@@ -229,7 +234,7 @@ def members_html(item: dict, cls_key: str | None = None,
         "PILL": f"前 {sel['shown']} 位" if sel["truncated"] else f"{count} 位",
         "BODY": _members_body(sel),
         "NOTE": _esc(
-            "日服 = 仅日服实装 · 部 = 仅部分形态 · 补 = Mooncell 补充 · "
+            "日服 = 仅日服实装 · 战斗形象「…」= 仅该形态拥有 · 补 = Mooncell 补充 · "
             "查其他特性：fgo特性 · 职阶筛选：" + FILTER_HINT),
         "FOOT": _esc(FOOT),
     })

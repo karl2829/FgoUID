@@ -225,7 +225,12 @@ def format_targets(model: dict, cls_key: str | None = None,
                     if s.get("jp_only"):
                         mark += "*"
                     if "仅部分形态" in note:
-                        mark += "[部分形态]"
+                        try:
+                            from .db import form_labels_from_note
+                            flabel = form_labels_from_note(s.get("id"), note)
+                        except Exception:
+                            flabel = ""
+                        mark += f"[{flabel}]" if flabel else "[部分形态]"
                     if "Mooncell" in note:
                         mark += "[Mooncell补充]"
                     names.append(f"{s.get('name', '')}(#{s.get('collection_no')}){mark}")

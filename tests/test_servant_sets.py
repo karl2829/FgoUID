@@ -48,7 +48,8 @@ def test_olga_has_two_skill_sets_single_np():
     assert [s["name"] for s in v2["skills"]][:1] == ["究极宣言"]
     assert v1["np"]["name"] == v2["np"]["name"]
     assert "技能 2 套" in v1["_set_hint"]
-    assert "灵基 1·2" == v1["_form_label"] and "灵基 3" == v2["_form_label"]
+    assert v1["_form_label"] == "战斗形象「第1阶段」、战斗形象「第2阶段」"
+    assert v2["_form_label"] == "战斗形象「第3阶段」"
 
 
 def test_ptolemy_switches_np_and_filters_skill_phase():

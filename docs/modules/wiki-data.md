@@ -118,7 +118,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | 礼装 | `craft_essences`（2725，单行 `name`/`name_jp`/`cn_released`）| 同 ID 一行 |
 | 礼装详情 | `ce_details`（2735，单行）| 卡面/效果/解说，国服优先、日服补空 |
 | 活动/卡池（旧）| `events` / `gacha` / `gacha_names` | 保留给抽卡记录/历史归属，**不再用于活动/卡池展示** |
-| 别名/派生 | `aliases`（仅真实别名，一别名一条目）、`servant_cno`、`bond_ce`、`bond_bonus*`、`svt_ascension`、`svt_strengthening`、`quest_names`、`shop_names`、`mystic_codes`、`craft_essences`… | 由各 sync 脚本写入 |
+| 别名/派生 | `aliases`（仅真实别名，一别名一条目）、`servant_cno`、`bond_ce`、`bond_bonus*`、`svt_ascension` / `svt_forms`、`svt_strengthening`、`quest_names`、`shop_names`、`mystic_codes`、`craft_essences`… | 由各 sync 脚本写入 |
 | 特性卡 | PNG 1080 宽；`data/FGOUID/cards/trait_*.img` | 特性索引（列表+人数）或持有某特性的从者（按职阶）；失败降级文字 |
 | 特攻卡 | PNG 1080 宽；`data/FGOUID/cards/tokou_*.img` | 特攻从者（按职阶，万物/多重标签）或某从者的特攻对象（按职阶）；失败降级文字 |
 
@@ -197,7 +197,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | 15 | `sync_bond_bonus.py` | `bond_bonus` |
 | 16 | `sync_voice.py` | `svt_voice` |
 | 17 | `fix_default_aliases.py` | 修正 `aliases` 指向 |
-| 18 | `sync_ascension.py` | `svt_ascension` |
+| 18 | `sync_ascension.py` | `svt_ascension` / `svt_forms` |
 | 19 | `sync_strengthenings.py` | `svt_strengthening` |
 | 20 | `sync_bond_bonus_svt.py` | `bond_bonus_svt` |
 | 21 | `verify_bond_bonus.py` | 校正 `bond_bonus` 服务器/译名 |
