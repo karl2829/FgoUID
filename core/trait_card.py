@@ -42,6 +42,13 @@ def class_asset(cls: str) -> str:
     return "cls_13.png"
 
 
+def pre_quality(quality: str, weight: int) -> str:
+    """大卡预估：HD 直接改用 std，省掉「先渲染 HD 再超限重渲染」的一次耗时。"""
+    if quality == "hd" and weight > 150:
+        return "std"
+    return quality
+
+
 def _class_groups(servants: list[dict]):
     groups = {}
     for s in servants:
@@ -200,11 +207,12 @@ async def get_index_png(items: list[dict], total_servants: int = 0,
     if not items:
         return None
     html = index_html(items, total_servants)
-    return await _get_png(html, "trait_index", quality)
+    return await _get_png(html, "trait_index", pre_quality(quality, len(items)))
 
 
 async def get_members_png(item: dict, quality: str = "hd") -> bytes | None:
     if not item:
         return None
     html = members_html(item)
-    return await _get_png(html, "trait_members", quality)
+    weight = int(item.get("count") or len(item.get("servants") or []))
+    return await _get_png(html, "trait_members", pre_quality(quality, weight))

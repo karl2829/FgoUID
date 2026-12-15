@@ -305,8 +305,7 @@ async def _send_tokou_target_card(bot: Bot, ev: Event, row) -> None:
         return await bot.send(f"「{row['name']}」没有技能/宝具特攻。")
     if image_on(ev):
         try:
-            png = await asyncio.wait_for(
-                tokou_card.get_target_png(model, quality_of(ev)), timeout=60)
+            png = await tokou_card.get_target_png(model, quality_of(ev))
         except Exception as e:
             logger.warning(f"[FGOUID] 从者特攻对象卡渲染失败，降级文字：{e}")
             png = None
