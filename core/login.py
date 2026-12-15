@@ -219,10 +219,11 @@ def login_game(access_key: str, uid: str, nickname: str = "", region: str = "and
 
 def session_from_rg(rguid: str, rgusk: str, region: str = "android",
                     date_ver: str = "0", data_ver: str = "0",
-                    device_id: str = "") -> dict:
+                    device_id: str = "", return_raw: bool = False) -> dict:
     """诊断用：跳过 member，直接用 rguid/rgusk 换会话（会顶掉手机上的游戏）。
 
     尽量传入当初 member 用的 device_id / dateVer / dataVer，否则服务端可能拒绝。
+    ``return_raw=True`` 时额外返回 login.php 的 success 原始字典（看字段用）。
     """
     common, conf = _common(region)
     if device_id:
@@ -234,10 +235,13 @@ def session_from_rg(rguid: str, rgusk: str, region: str = "android",
         assetbundleFolder="", userAgent="1", t="20399", s="1", rksdkid="1"))
     if not sess.get("sguid"):
         raise ValueError(f"游戏登录失败：{str(sess)[:120]}")
-    return {"sguid": str(sess["sguid"]), "sgusk": str(sess["sgusk"]),
-            "sgtype": str(sess.get("sgtype", "")), "sgtag": str(sess.get("sgtag", "")),
-            "dateVer": common["dateVer"], "dataVer": common["dataVer"],
-            "deviceid": common["deviceid"], "region": region}
+    st = {"sguid": str(sess["sguid"]), "sgusk": str(sess["sgusk"]),
+          "sgtype": str(sess.get("sgtype", "")), "sgtag": str(sess.get("sgtag", "")),
+          "dateVer": common["dateVer"], "dataVer": common["dataVer"],
+          "deviceid": common["deviceid"], "region": region}
+    if return_raw:
+        return st, sess
+    return st
 
 
 def probe_region(access_key: str, uid: str, nickname: str = "",

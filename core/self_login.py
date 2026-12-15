@@ -158,10 +158,10 @@ def available(qq: str | None = None) -> bool:
 
 def renew(qq: str, expected_uid: int | str | None = None,
           expected_region: str | None = None) -> dict | None:
-    """换一份新会话；失败返回 None，不抛异常。
+    """用保存的 access_key 换一份新会话；失败返回 None，不抛异常。
 
-    顺序：**先 `rguid/rgusk`**（不调 member、不会轮换它）→ 失败再回退 `access_key`
-    （会调 member 并顺手更新 rgusk）。每一步的成功/失败都会打日志（失败带原因）。
+    `rguid/rgusk` 实测是**一次性**的（被 login.php 用一次就失效），所以续期只用
+    access_key。每一步成功/失败都打日志（失败带原因）。
     续期会顶掉手机上的游戏会话，所以「凭据和当前档案不是同一个号 / 同一个区服」时
     在发请求前就返回 None，避免白踢一次。
     """
@@ -171,7 +171,6 @@ def renew(qq: str, expected_uid: int | str | None = None,
     if not rec or str(rec.get("qq")) != str(qq):
         logger.info("[FGOUID] 续期跳过：没有管理员凭据或 QQ 不匹配")
         return None
-    sess, by = None, ""
     try:
         game_uid = int(rec.get("game_uid") or 0)
         if expected_uid and game_uid and int(expected_uid) != game_uid:
@@ -181,68 +180,27 @@ def renew(qq: str, expected_uid: int | str | None = None,
         if expected_region and expected_region != region:
             logger.warning(f"[FGOUID] 续期跳过：凭据区服 {region} 与当前 {expected_region} 不一致")
             return None          # 区服不一致：别用安卓会话去顶苹果账号
-        if rec.get("rguid") and rec.get("rgusk"):
-            try:
-                sess = login.session_from_rg(
-                    str(rec["rguid"]), str(rec["rgusk"]), region,
-                    str(rec.get("dateVer") or "0"), str(rec.get("dataVer") or "0"),
-                    str(rec.get("deviceid") or ""))
-                by = "rg"
-                logger.info("[FGOUID] 续期：用 rguid/rgusk 申请会话成功")
-            except Exception as err:
-                logger.warning(f"[FGOUID] 续期：用 rguid/rgusk 申请会话失败："
-                               f"{type(err).__name__}: {err}；回退 access_key")
-                sess = None
-        if not sess:
-            try:
-                sess, member = login.login_game(
-                    str(rec["access_key"]),
-                    str(rec.get("bili_uid") or ""),
-                    str(rec.get("nickname") or rec.get("uname") or ""),
-                    region, with_member=True,
-                )
-                by = "access"
-                logger.info("[FGOUID] 续期：用 access_key 申请会话成功")
-                try:
-                    store_rg(rec, member)
-                except Exception:
-                    pass
-            except Exception as err:
-                logger.warning(f"[FGOUID] 续期：用 access_key 申请会话失败："
-                               f"{type(err).__name__}: {err}")
-                return None
+        logger.info("[FGOUID] 续期：用 access_key 申请会话中…")
+        sess = login.login_game(
+            str(rec["access_key"]),
+            str(rec.get("bili_uid") or ""),
+            str(rec.get("nickname") or rec.get("uname") or ""),
+            region,
+        )
     except Exception as err:
-        logger.warning(f"[FGOUID] 续期异常：{type(err).__name__}: {err}")
+        logger.warning(f"[FGOUID] 续期：用 access_key 申请会话失败："
+                       f"{type(err).__name__}: {err}")
         return None
     if not sess:
         logger.warning("[FGOUID] 续期失败：没有拿到会话")
         return None
-    logger.info("[FGOUID] 自用登录：续期方式="
-                + ("rgusk" if by == "rg" else "access_key"))
-    _mark_ok(rec, by)
+    logger.info("[FGOUID] 续期：用 access_key 申请会话成功")
+    _mark_ok(rec, "access")
     return sess
 
 
-def remember_rg(qq: str, bili_uid: str, access_key: str,
-                uname: str = "", region: str = "android") -> bool:
-    """管理员扫码后补一次 member，把 rguid/rgusk 存下来（供 rgusk 续期测试）。"""
-    try:
-        info = login.login_game(str(access_key), str(bili_uid), uname or "",
-                                region or "android", member_only=True)
-    except Exception:
-        return False
-    rec = load()
-    if not rec or str(rec.get("qq")) != str(qq):
-        return False
-    try:
-        store_rg(rec, info)
-    except Exception:
-        return False
-    return True
-
-
 def _mark_ok(rec: dict, by: str = "") -> None:
-    """记「最近一次续期成功」的时间和方式（rl/access_key），用来推算凭据寿命。"""
+    """记「最近一次续期成功」的时间和方式，用来推算凭据寿命。"""
     now = int(time.time())
     need = False
     if by and str(rec.get("last_renew_by") or "") != by:

@@ -228,10 +228,13 @@ def cmd_probe(args) -> int:
             return _fail("还没记录 rguid/rgusk，先跑 capture-rg")
         print("⚠ 这一步会用 rguid/rgusk 建会话，会顶掉手机上的游戏", file=sys.stderr)
         try:
-            login.session_from_rg(str(rec["rguid"]), str(rec["rgusk"]), region,
-                                  str(rec.get("dateVer") or "0"),
-                                  str(rec.get("dataVer") or "0"),
-                                  str(rec.get("deviceid") or ""))
+            _sess, raw = login.session_from_rg(
+                str(rec["rguid"]), str(rec["rgusk"]), region,
+                str(rec.get("dateVer") or "0"),
+                str(rec.get("dataVer") or "0"),
+                str(rec.get("deviceid") or ""), return_raw=True)
+            print("  login.php 返回字段：" + ",".join(sorted(raw.keys())))
+            print("  提示：rgusk 实测是一次性的，这次用掉后就作废")
         except Exception as err:
             print(f"✗ 旧 rguid/rgusk 换会话失败：{type(err).__name__}：{err}"
                   f"（已保存 {self_login.status().get('rg_days', 0)} 天）")
@@ -298,7 +301,7 @@ def cmd_status(_args) -> int:
     if by:
         print(f"最近续期方式：{'rguid/rgusk' if by == 'rg' else 'access_key'}")
     if info.get("has_rg"):
-        print(f"rguid/rgusk 已保存 {info.get('rg_days', 0)} 天（续期会优先用它们）")
+        print(f"rguid/rgusk 已保存 {info.get('rg_days', 0)} 天（诊断用；续期已不使用）")
     if self_login.disabled():
         print("⚠ 环境变量 FGOUID_SELF_LOGIN 已关闭自动续期")
     return 0
@@ -312,6 +315,21 @@ def cmd_renew(args) -> int:
     if not sess:
         return _fail("续期失败：access_key 可能已过期或与绑定档案不一致，重新 scan/login")
     print(f"✓ 会话已刷新（区服 {REGIONS.get(str(sess.get('region')), sess.get('region'))}）")
+    return 0
+
+
+def cmd_forget_rg(_args) -> int:
+    """清掉诊断用的 rguid/rgusk 字段（rgusk 是一次性的，留着也没用）。"""
+    rec = self_login.load()
+    if not rec:
+        return _fail("没有凭据")
+    keys = ("rguid", "rgusk", "rg_saved_at", "deviceid", "dateVer", "dataVer",
+            "last_renew_by", "last_renew_at")
+    removed = [k for k in keys if k in rec]
+    for k in keys:
+        rec.pop(k, None)
+    self_login.save(rec)
+    print(f"✓ 已清掉 rguid/rgusk 等字段（{', '.join(removed) or '本来就没有'}）")
     return 0
 
 
@@ -361,6 +379,9 @@ def main(argv=None) -> int:
 
     p_forget = sub.add_parser("forget", help="删掉保存的 access_key")
     p_forget.set_defaults(func=cmd_forget)
+
+    p_forget_rg = sub.add_parser("forget-rg", help="清掉诊断用的 rguid/rgusk 字段")
+    p_forget_rg.set_defaults(func=cmd_forget_rg)
 
     args = parser.parse_args(argv)
     return args.func(args)
