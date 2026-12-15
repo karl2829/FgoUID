@@ -3,8 +3,8 @@ module: wiki-data
 title: wiki 数据与卡片
 status: stable
 updated: 2026-12-15
-code: [tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_ce.py, tools/daily_sync.py, data/manual_servant_cards.json, core/card.py, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py]
-tests: [tests/test_sync_all.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py]
+code: [tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, data/manual_servant_cards.json, core/card.py, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py]
+tests: [tests/test_sync_all.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py]
 depends: []
 ---
 
@@ -16,6 +16,7 @@ depends: []
 - 给谁用：所有卡片/查询的底座；用户不直接看到。
   2026-12-10 起新增三条从者资料卡：`fgo从者技能`、`fgo从者宝具`、`fgo从者追加技能`（见 6.6）。
   2026-12-11 新增第四条从者资料卡：`fgo从者职阶技能`，见 6.7。
+  2026-12-15 新增特性/特攻查询四类输出（`fgo特性索引`、`fgo持有<特性>从者`/`fgo<特性>从者`、`fgo特攻从者`、`fgo从者特攻对象 <从者>` / `fgo<从者>特攻对象`），见 6.9。
 - 关键文件：`tools/sync_all.py`（编排）、`tools/sync_from_wiki.py`（从者/礼装/活动/卡池/别名）、
   `tools/sync_cards_all.py`（从者卡模型）、`tools/sync_ce.py`（礼装详情）、`tools/daily_sync.py`（每日自动同步）。
 - **不要做**：运行期写 `data/fgo.db`；构建期直连 Atlas/Mooncell；让 CN/JP 目录复活。
@@ -26,6 +27,7 @@ depends: []
 
 本模块所有查询/卡片只读 `data/fgo.db` + 本地素材，**不读登录快照**。
 `fgo待强化` 是“国服未开的强化清单”，不是“我的从者还差什么强化”；不要给它加个人数据时间。
+2026-12-15 新增的特性/特攻查询同样只读公共 wiki，不读登录快照。
 
 ## 0.2 覆盖指令
 
@@ -44,6 +46,10 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | `fgo待强化` | 强化列表、强化待办 | 国服未开的强化清单 | `core/strengthen_card.py` |
 | `fgo强化 <名>` | 强化详情 | 某从者强化细则 | `core/strengthen_card.py` |
 | `fgo羁绊礼装` | 羁绊礼装从者 | 从者 ↔ 羁绊礼装对照（`bond_ce`）| `__init__.py::fgo_bond_ce` |
+| `fgo特性索引` | — | 特性索引卡（当前收录特性 + 命中从者数）| `core/trait.py`、`core/trait_card.py` |
+| `fgo持有<特性>从者` / `fgo<特性>从者` | — | 持有该特性的从者列表（按职阶；支持特性别名）| 同上 |
+| `fgo特攻从者` | — | 当前有特攻的从者列表（按职阶，标万物/多重）| `core/tokou.py`、`core/tokou_card.py` |
+| `fgo从者特攻对象 <从者>` / `fgo<从者>特攻对象` | — | 指定从者的特攻目标命中列表（按职阶）；完整式支持名称/别名/编号（编号优先），简化式只认名称/别名 | 同上 |
 
 > 只做“wiki 实体 → 卡片”；用户账号数据卡片（个人数据/抽卡记录/数据汇总）不在这里。
 > `fgo待强化` 属于本模块的公共 wiki 清单，不是个人数据。
@@ -60,6 +66,11 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
   2. 三条指令只读公共 wiki（`data/fgo.db`），不读登录快照、不掺个人数据。
   3. 身份头（这是谁）保持一致；详情只出单一维度：3 技能 / 1 宝具 / 5 追加技能。
   4. 多宝具/多套技能的从者不能硬塞一张；先出第 1 套并提示，用户可用套号看第 2 套。
+- **2026-12-15 新需求（特性 / 特攻）**：
+  1. 从者卡上已有特性，但没有「有哪些特性」和「谁持有某特性」的输出；技能/宝具中有特攻效果，但没有特攻清单和对象查询。
+  2. 新增 `fgo特性索引`、`fgo持有<特性>从者`/`fgo<特性>从者`、`fgo特攻从者`、`fgo从者特攻对象 <从者>`（及简化式 `fgo<从者>特攻对象`）；全部输出图片，参照公共卡片模板。
+  3. 数据与判定全部以 fgo-wiki 为准：特性用反向索引，特攻从技能（含职阶技能）/宝具功能判定；FGOUID 不自行推断、不解析展示文本。
+  4. 结果按职阶展示；查不到或非从者常驻特性显示未知/特殊说明，不编造。
 - 非目标：在 FGOUID 里解析 MD/爬 Mooncell（都在 wiki 仓完成）。
 
 ## 2. 前置知识
@@ -69,6 +80,9 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 - 契约文件：`data/servant_cards.json`（schema_version=1，`items[id].regions.CN/JP`）、
   `data/progress.json`（`cn_progress` 日期）、`data/servant_cno.json`、`data/alias_map.json`、
   `data/ce_names.json`、`data/ce_names_jp.json`、`data/strengthenings.json` 等。
+- 特性/特攻契约：`data/traits.json`（特性索引 + 每个特性的从者成员/职阶）、
+  `data/tokou.json`（特攻从者 + 技能/宝具来源 + 目标集合 + 万物/多重标记），均为
+  `schema_version=1`；字段口径见 fgo-wiki 的 `rules/traits.md`、`rules/tokou.md`。
 - 手工卡：玛修 800100 不自动解析，模型在 `data/manual_servant_cards.json`，同步时注入。
 - 详见 [`../DATA-SOURCES.md`](../DATA-SOURCES.md)、[`../WIKI-FIRST.md`](../WIKI-FIRST.md)。
 
@@ -81,9 +95,11 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | 从者名/编号 | 用户 | 正式名、别名、`2` / `No.2` / `#2` / `002` / `图鉴2`；精确式允许编号，简略式不允许 |
 | 套号 | 用户 | 仅技能/宝具支持末尾数字；`fgo从者技能 玛修 2`、`fgo蓝呆技能 2`；追加技能/职阶技能无套号 |
 | 职阶技能 | 用户 | `fgo从者职阶技能 蓝呆` / `fgo蓝呆职阶技能` / `fgo蓝呆 职阶技能`；名称或别名；精确式兼容编号 |
+| 特性/特攻指令 | 用户 | `fgo特性索引`；`fgo持有龙从者` / `fgo龙从者`；`fgo特攻从者`；`fgo从者特攻对象 紫式部` / `fgo紫式部特攻对象`；完整式特性名/别名/编号精确匹配（编号优先），简化式只认从者名/别名 |
 | 数据 | `fgo.db` | `servant_card_entities`（技能/宝具/形态/追加技能/职阶技能）；数据来源见 6.6/6.7 |
 | canonical MD | `<wiki>/entities/{servants,craft-essences,events,gacha}/*.md` | 人类可读 + 机器解析 |
 | 机器契约 JSON | `<wiki>/data/*.json` | 优先于 MD 解析（schema_version 校验）|
+| 特性/特攻契约 | `<wiki>/data/traits.json`、`data/tokou.json` | 特性索引与特攻清单；schema_version=1；FGOUID 只读契约 |
 | 官网公告数据 | `<wiki>/data/official_announcements.json` | 活动/卡池；导出时合并旧数据、保留 365 天 |
 | raw 抓取 | `<wiki>/raw/**` | 卡面/图标/详情兜底（如 `ce_details`）|
 | 环境 | `FGO_WIKI` | wiki 仓库路径，默认 `~/fgo-wiki` |
@@ -101,6 +117,8 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | 礼装详情 | `ce_details`（2735，单行）| 卡面/效果/解说，国服优先、日服补空 |
 | 活动/卡池（旧）| `events` / `gacha` / `gacha_names` | 保留给抽卡记录/历史归属，**不再用于活动/卡池展示** |
 | 别名/派生 | `aliases`（仅真实别名，一别名一条目）、`servant_cno`、`bond_ce`、`bond_bonus*`、`svt_ascension`、`svt_strengthening`、`quest_names`、`shop_names`、`mystic_codes`、`craft_essences`… | 由各 sync 脚本写入 |
+| 特性卡 | PNG 1080 宽；`data/FGOUID/cards/trait_*.img` | 特性索引（列表+人数）或持有某特性的从者（按职阶）；失败降级文字 |
+| 特攻卡 | PNG 1080 宽；`data/FGOUID/cards/tokou_*.img` | 特攻从者（按职阶，万物/多重标签）或某从者的特攻对象（按职阶）；失败降级文字 |
 
 ## 5. 核心规则
 
@@ -138,34 +156,47 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 23. **不补位**：`classPassive` 为空 → 显示「该从者没有职阶技能数据（NPC/未实装从者常见）」；不足数量不补占位、不编造。
 24. **样式调整**：沿用 `templates/servant_detail_card.html` 的 `sk` 面板，但不显示追加技能的 Lv.1–10 数值格；把固定效果值插在对应效果短语后；分节标题「职阶技能」后显示「共 N 个」，不是「共 N 套技能」。
 
+### 5.2 特性与特攻（2026-12-15 已实现）
+
+25. **只读公共 wiki，不读登录快照**：四类指令只读 `data/fgo.db` 的 `trait_entities` / `tokou_entities` / `tokou_targets`（`trait_meta` 只提供计数摘要），不加「数据截至」个人时间。
+26. **特性索引以契约为准**：`fgo特性索引` 只显示 `data/traits.json` 的索引特性及 `count`；FGOUID 不按 raw 重算人数。当前特性集合为常规 + 组合特性，并补齐 `混沌`、`中庸`；属性/性别/职阶等条件不进特性索引，由特攻目标集合解析。
+27. **特性反查**：`fgo持有<X>从者` / `fgo<X>从者` 以特性名或别名精确匹配（去首尾空白），不模糊联想；未知特性回复提示。结果按职阶固定顺序分组，保留 `日`、`部`、`补` 标记。两式中的 `持有` 前缀可省略；先试完整特性名（兼容「兽科从者」「Saber职阶从者」等以「从者」结尾的名称），再按「持有…」「…从者」拆分；固定指令（`fgo从者`、`fgo特攻从者`、`fgo从者特攻对象`）优先，不得被后缀规则吞掉。
+28. **特攻不解析展示文本**：`fgo特攻从者` / `fgo从者特攻对象` / `fgo<从者>特攻对象` 只读 `data/tokou.json` 的 `items`/`targets`；不从从者卡或技能/宝具说明文字反推。
+29. **标签口径**：契约 `multiple=true` = 当前技能/宝具中有 2 个及以上不同目标组；`universal=true` = fgo-wiki 人工核对的万物特攻特殊分类。展示时 `万物` 优先于 `多重`（按 万物 → 多重 顺序显示），顶部同时显示计数。
+30. **目标列表**：`trait`/`condition` 目标按契约 `servants` 按职阶分组展示；`state`/`unknown` 没有固定从者名单，显示目标名 + 说明，不硬凑名单；无成员显示「无匹配从者」；万物特攻显示为特殊说明（任意从者需战斗内附加状态），不列全部 487 人。
+31. **从者解析**：完整式 `fgo从者特攻对象 <从者>` 复用 `find_servants`（名称/别名/图鉴编号；编号优先，`No.237` 可直接用），简化式 `fgo<从者>特攻对象` 只认名称/别名、不认编号。多候选列候选，不替用户猜；无参/未找到给用法提示；没有特攻时显示空状态说明。
+32. **不做/边界**：不提供职阶筛选、分页、套号参数；不改从者卡立绘/技能/宝具版式；不改 `art_urls` / `servant_card_entities` 结构；运行期不写 `fgo.db`。
+33. **缓存**：按 HTML 哈希缓存；改模板/样式清 `cards/*.img`；超高/超大卡自动降 `std` WebP。当前列表不截断、不分页；有效高度数据见 6.9 验收记录，后续若过长只加筛选，不加分页。
+
 ## 6. 实现方案
 
 ### 6.1 编排 `tools/sync_all.py`
 
-`STEPS` 顺序（19 步，2026-12）：
+`STEPS` 顺序（21 步，2026-12）：
 
 | # | 脚本 | 写入表 |
 |---|---|---|
 | 1 | `sync_from_wiki.py` | `servant_entities`、`craft_essences`、`events`、`gacha`、`aliases`、`item_names` |
-| 1.1 | `sync_official.py` | `official_events` / `official_gacha`（官网公告，最近一年）|
-| 2 | `sync_quests.py` | `quest_names` |
-| 3 | `sync_shops.py` | `shop_names` |
-| 4 | `sync_gacha.py` | 回填 `gacha`（banner/UP）|
-| 5 | `sync_gacha_ids.py` | `gacha_names` |
-| 5.1 | `sync_official.py` | `official_events` / `official_gacha`（官网公告，保留 1 年）|
-| 6 | `sync_cards_all.py` | `servant_card_entities` |
-| 7 | `sync_mystic.py` | `mystic_codes` |
-| 8 | `sync_ce.py` | `ce_details` |
-| 9 | `sync_ce_names.py` | `ce_names` |
-| 10 | `sync_servant_cno.py` | `servant_cno` |
-| 11 | `sync_bond_ce.py` | `bond_ce` |
-| 12 | `sync_bond_bonus.py` | `bond_bonus` |
-| 13 | `sync_voice.py` | `svt_voice` |
-| 14 | `fix_default_aliases.py` | 修正 `aliases` 指向 |
-| 15 | `sync_ascension.py` | `svt_ascension` |
-| 16 | `sync_strengthenings.py` | `svt_strengthening` |
-| 17 | `sync_bond_bonus_svt.py` | `bond_bonus_svt` |
-| 18 | `verify_bond_bonus.py` | 校正 `bond_bonus` 服务器/译名 |
+| 2 | `sync_official.py` | `official_events` / `official_gacha`（官网公告，最近一年）|
+| 3 | `sync_quests.py` | `quest_names` |
+| 4 | `sync_shops.py` | `shop_names` |
+| 5 | `sync_gacha.py` | 回填 `gacha`（banner/UP）|
+| 6 | `sync_gacha_ids.py` | `gacha_names` |
+| 7 | `sync_cards_all.py` | `servant_card_entities` |
+| 8 | `sync_traits.py` | `trait_entities`、`trait_meta` |
+| 9 | `sync_tokou.py` | `tokou_entities`、`tokou_targets` |
+| 10 | `sync_mystic.py` | `mystic_codes` |
+| 11 | `sync_ce.py` | `ce_details` |
+| 12 | `sync_ce_names.py` | `ce_names` |
+| 13 | `sync_servant_cno.py` | `servant_cno` |
+| 14 | `sync_bond_ce.py` | `bond_ce` |
+| 15 | `sync_bond_bonus.py` | `bond_bonus` |
+| 16 | `sync_voice.py` | `svt_voice` |
+| 17 | `fix_default_aliases.py` | 修正 `aliases` 指向 |
+| 18 | `sync_ascension.py` | `svt_ascension` |
+| 19 | `sync_strengthenings.py` | `svt_strengthening` |
+| 20 | `sync_bond_bonus_svt.py` | `bond_bonus_svt` |
+| 21 | `verify_bond_bonus.py` | 校正 `bond_bonus` 服务器/译名 |
 
 - `--check` 只读库对比条数；传关键词只跑匹配步骤。
 - 每步统计前后行数，失败汇总但不静默。
@@ -381,6 +412,88 @@ fgo-wiki raw/servants/{CN,JP}/{id}.json
 3. 0~3 张立绘：缺的格子用「立绘暂缺」占位；
 4. 信息加入从者名。
 
+### 6.9 特性与特攻（2026-12-15 已实现）
+
+> 改前核对（2026-12-15）：`entities/traits/` 有 87 个特性页，`index.md` 有 26 处计数与文件不一致且没有生成脚本；`entities/tokou/特攻一览.md` 只看 189 人，按 MD 文本正则提取，会漏状态特攻/多目标写法，且没有 `万物特攻.md`、`data/traits.json`、`data/tokou.json`。因此先补上游契约，FGOUID 只读契约，不自行推断。
+>
+> 实现生成（2026-12-15）：特性 **89** 个 / **487** 位从者（新增 `混沌`、`中庸`）；特攻从者 **226**（CN 202 + JP-only 24），其中多重特攻 71、万物特攻 32；目标组 88；礼装 94 / 纹章 38。数字以当次 `data/artifacts_meta.json` / `data/tokou.json` 为准。
+
+**上游 fgo-wiki（先行）**
+
+| 层 | 文件 | 实现 |
+|---|---|---|
+| 特性生成 | `scripts/gen_trait_stats.py` | 从 raw 生成 `entities/traits/*` + `index.md` + `data/traits.json`；补齐 `混沌`/`中庸`；计数/成员/日服标记自检 |
+| 特攻生成 | `scripts/gen_tokou_overview.py` | 改从技能（`skills`/`classPassive`/`appendPassive`）/宝具 `noblePhantasms` 的 `functions` 解析（NP 用 `TargetList`/`Target`、技能用 `upDamage*` 的 `tvals`/`ckOpIndv`）；生成 `特攻一览.md`、`万物特攻.md`、`data/tokou.json` |
+| 万物特攻 | `overrides/tokou_universal.json` | 人工名单；写清从者/状态/技能宝具来源；脚本校验后生成，不自动推断 |
+| 编排 | `scripts/sync_all.py` | 登记 traits/tokou 两个生成步骤，位于从者 canonical/契约之后；生成脚本各自更新 `artifacts_meta.json` |
+| 契约 | `data/traits.json` / `data/tokou.json` | `schema_version=1`；字段见 fgo-wiki `rules/traits.md`、`rules/tokou.md`；不手改 |
+
+**下游入库**
+
+| 层 | 文件 / 表 | 说明 |
+|---|---|---|
+| 同步 | `tools/sync_traits.py` → `trait_entities(key, ord, name, aliases, kind, count, jp_only, data, built_at)` + `trait_meta(key, value)` | 读 `data/traits.json`，校验 `schema_version`；`data` 存完整 JSON（含 servants）；`trait_meta` 存 counts/generated_at |
+| 同步 | `tools/sync_tokou.py` → `tokou_entities(id, collection_no, name, class, data, built_at)`、`tokou_targets(key, name, kind, count, data, built_at)` | 读 `data/tokou.json`，校验 `schema_version`；全量重建 |
+| 编排 | `tools/sync_all.py::STEPS` | 在 `sync_cards_all.py` 之后加入两个步骤（共 21 步）；`test_data_contract.py` 同步登记契约与 `schema_version` 检查 |
+| 模型 | `core/trait.py` | `index()`、`total_servants()`、`find(name_or_alias)`、`format_index`、`format_members`；只读 DB |
+| 模型 | `core/tokou.py` | `list_servants()`、`for_servant(sid)`、`group_sources`、`format_list`、`format_targets`；只读 DB |
+| 渲染 | `core/trait_card.py` / `core/tokou_card.py` | `index_html/members_html`、`list_html/target_html` 与 `get_*_png`；HTML 哈希缓存 `trait_index_<hash>.img`、`trait_members_<hash>.img`、`tokou_list_<hash>.img`、`tokou_target_<hash>.img` |
+
+**指令与路由**
+
+- `fgo特性索引`：固定指令（`on_fullmatch("特性索引")`）；无参数；无数据给文字提示。
+- `fgo持有<X>从者` / `fgo<X>从者`：`fgo_any` 在自由查询前解析；先试完整特性名（兼容「兽科从者」「Saber职阶从者」等以「从者」结尾的名称），再拆分 `持有` 前缀 / `从者` 后缀，按特性名/别名精确匹配；未知特性给「未收录特性」+ `fgo特性索引` 提示。`X` 去首尾空白。
+- `fgo特攻从者`：固定指令（`on_fullmatch("特攻从者")`）；无参数。
+- `fgo从者特攻对象 <从者>`：走既有 `fgo从者` 指令（`on_command("从者")`），在 `fgo_servant` 中识别 `特攻对象` 前缀；复用 `find_servants`（编号优先），支持名称/别名/编号；多候选列候选；无参/未找到给用法提示。
+- `fgo<从者>特攻对象`：简化式，`fgo_any` 在自由查询前解析；只认名称/别名、不认编号；多候选列候选。
+- `特性索引`、`特攻从者` 加入 `KNOWN_SUBCOMMANDS`，防止 `fgo_any` 重复响应；`fgo从者特攻对象` 走既有 `从者` 前缀（fgo_any 已因「从者」跳过），不新增独立 `on_command`；`fgo从者`/`fgo从者技能` 等既有指令不改变。`HELP_TEXT` 与 `core/help_card.py` 已增加入口。
+
+**卡片版式（参照公共模板；不改个人数据卡）**
+
+- 画布 1080 宽；外框/页眉/页脚/`.rule`/`.orn` 沿用公共暗金模板（`templates/trait_card.html` / `templates/tokou_card.html`）；页脚 `数据来源  fgo-wiki`；**不加个人数据时间**。长列表不依赖 flex-wrap，按固定列宽由 Python 计算行高。
+- 特性索引卡：标题「特性索引」；副标题「N 个特性 · 收录 M 位从者」；正文 **3 列** `特性名` + `N 人`（顺序以契约 `items` 为准）；无个人时间。
+- 特性成员卡：标题「持有特性 · <特性名>」；副标题「N 位从者 · 按职阶」；按 `class_rank` 分节（职阶图标 + 中文职阶 + 数量）；段内 3 列紧凑名单 `名称 (#No.)`；日服标 `日`、部分形态标 `部`、Mooncell 补充标 `补`；**全部展示不截断**。
+- 特攻从者卡：标题「特攻从者」；副标题「N 位从者 · 万物 x · 多重 y」；按职阶分节；每人 `名称 (#No.)` + 标签 `日`/`万物`/`多重`（按 万物 → 多重 顺序）；底部提示 `查对象：fgo从者特攻对象 <从者> / fgo<从者>特攻对象`。
+- 从者特攻对象卡：从者身份头（头像/名称/职阶图标/星级/No.，与公共资料卡一致）+ `从者特攻对象` 标题；每个目标组一节：目标名 + 来源（技能/宝具名）+ 人数/无固定名单 + 按职阶分组的命中从者名单。`万物特攻` 用特殊块显示状态及说明（任意从者，需战斗内附加状态），不列 487 人；非从者特性的状态/未知目标显示说明；没有特攻时提示。
+- 超高/超大卡沿用自动降 `std` WebP 保护；模板改动后清 `cards/*.img`。当前不分页、不截断；过长时后续只加筛选，不加分页。
+
+**数据流**
+
+```text
+fgo特性索引                    → trait.index()         → trait_card
+fgo持有<X>从者 / fgo<X>从者    → trait.find(name/alias) → trait_card
+fgo特攻从者                    → tokou.list_servants() → tokou_card
+fgo从者特攻对象 <从者>         → find_servants（编号优先）→ tokou.for_servant(id) → tokou_card
+fgo<从者>特攻对象              → find_servants（只名称/别名）→ tokou.for_servant(id) → tokou_card
+```
+
+**验收 / 测试计划**
+
+1. 上游：`data/traits.json` 的 index/成员/计数与 `entities/traits` 完全一致；`data/tokou.json` 样本：
+   Archetype：Earth（2300500）→ 混沌；迦摩（复仇者，1101100）→ 爱炎/魅惑且 `universal=true`；
+   吉娜可·加里吉利（2300300）→ 秩序；紫式部（术，504200）→ 混沌/善/魔性且 `multiple=true`；
+   千子村正（104900）→ 王（职阶技能）；Kazuradrop（1001800）→ 樱系列/职阶（职阶技能）；
+   `fgo-wiki` 的 `gen_machine_data.py --check` 通过。
+2. 入库：`trait_entities` 89 / `trait_meta` counts / `tokou_entities` 226 / `tokou_targets` 88（当次契约）一致；
+   `schema_version` 不匹配时同步脚本失败；改契约后重跑 `FGO_WIKI=... python3 tools/sync_all.py`。
+3. 指令：`fgo特性索引`；`fgo持有龙从者`、`fgo龙从者`、`fgo持有秩序从者`、别名
+   （如 `fgo持有动物特性从者`）、以从者结尾的特性名（`fgo持有兽科从者` / `fgo兽科从者`）；
+   `fgo特攻从者`；`fgo从者特攻对象 Archetype：Earth`、`fgo从者特攻对象 No.237`、
+   `fgo从者特攻对象 紫式部`、`fgo从者特攻对象 迦摩`、`fgo从者特攻对象 吉娜可·加里吉利`；
+   简化式 `fgo紫式部特攻对象`、`fgoNo.237特攻对象`（后者应不匹配/提示只认名称别名）；
+   未知特性、未找到从者、多候选、无特攻从者均有正确提示。
+4. 卡片：按职阶分组、数量/标签正确；大卡 `人型`/`善`/紫式部多目标全部渲染不截断；
+   无未填占位符；文字降级与图片同源；改模板后清缓存复测。
+   实测（2026-12-15，hd 输出，dpr=2；超阈值自动切 std WebP）：特性索引 2192×3427 PNG、
+   持有特性·龙 2192×2867 PNG、持有特性·人型 2192×10921 WebP、特攻从者 2192×6080 WebP、
+   迦摩（复仇者）目标 2192×1486 PNG、紫式部（术）目标 2192×12816 WebP、Archetype：Earth 目标 2192×5768 WebP。
+   按约定不分页、不筛选；长图后续只加筛选选项。
+5. 回归：不改从者卡/资料卡/立绘卡既有版式；`bash tools/test.sh` 全绿；
+   `python3 tools/check_docs.py` 通过；实测用 `WS_GROUP=888888888` 的 `ws_test.sh`，
+   前后清 `coreuser`/`coregroup` 的 `TestAdapter-%` 测试行。
+6. 环境：不使用登录快照；不直连 Atlas/Mooncell；不手改 `data/*.json` 或 `fgo.db`。
+7. 已加测试：`tests/test_traits.py`、`tests/test_tokou.py`、`tests/test_data_contract.py::test_traits_and_tokou_tables_loaded`；`tests/test_templates.py` 覆盖新模板占位符。
+
 ## 7. 配置与开关
 
 | 配置 | 默认 | 影响 |
@@ -394,7 +507,7 @@ fgo-wiki raw/servants/{CN,JP}/{id}.json
 
 ```bash
 cd /home/user/fgo/FGOUID
-FGO_WIKI=/home/user/fgo-wiki python3 tools/sync_all.py          # 19/19
+FGO_WIKI=/home/user/fgo-wiki python3 tools/sync_all.py          # 21/21
 FGO_WIKI=/home/user/fgo-wiki python3 tools/sync_all.py --check  # 只读对比
 bash tools/test.sh                                              # 含契约门禁
 ```
@@ -462,6 +575,11 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 - 多套提示只在数据确实有多套时出现；数据缺失时按单套出图并在页脚说明，不假装有第 2 套。
 - 职阶技能只读 `class_skills` 契约；契约缺字段时提示，不回落成追加技能/通用技能。职阶技能没有等级，任何 Lv./CD 文案都是错的；固定效果值只在能确认语义时显示，并嵌回描述句。
 - raw `classPassive` 对复合类职阶技能（如逆光）只给子技能 ID，不是数值；必须展开 `raw/skills` 缓存，不能直接把 Value 当百分比。
+- **特性/特攻先做上游再做下游**：特性索引/特攻清单一律由 fgo-wiki 脚本生成，不能为了赶进度在 FGOUID 里解析 MD/raw 或手改 `data/*.json`。
+- **特性收录口径**：canonical 487 位含 JP 先行与不可获得/NPC；卡片头写「收录/命中从者数」，不要写「可召唤」。
+- **特攻不代表必定生效**：状态特攻（魅惑/爱炎/灼伤等）要求敌人处于对应状态；就业内约定归入 `万物特攻` 的特殊分类只认 `overrides/tokou_universal.json`，不要按「状态特攻」自动推断。
+- **目标集合边界**：`state`/`unknown`/活动场地类目标无固定从者名单，卡片显示说明；`servants=[]` 不当成「全是从者」。
+- **长列表**：特性/特攻卡不带头像、不做分页/职阶筛选（第一版）；极端长名单走紧凑多列 + 自动 `std` WebP，实测最长约 2192×12816（紫式部目标卡，hd/std 自动切换）；后续若嫌过长只加筛选，不加分页。
 
 ## 10. 变更记录
 
@@ -497,6 +615,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 | 2026-12-15 | 记录从者卡 HP/ATK 排名方案（待确认）：数据源、区服/可获取范围、并列规则、模板与缓存影响、测试计划（ADR 0007） | 本次 |
 | 2026-12-15 | 实现从者卡 HP/ATK 排名：JP 可获取 475 口径、职阶/全从者竞赛排名、简洁版每项一行带总数、不可获得显示 `-`；新增 `core/servant_rank.py`、模板/CSS、离线工具与测试 | 本次 |
 | 2026-12-15 | 排名样式收敛为简洁版：每项一行 `职阶 x/y · 全从者 x/y`，去掉细线/标签层级/「第」 | 本次 |
+| 2026-12-15 | 特性/特攻已实现：上游 `gen_trait_stats.py` / `gen_tokou_overview.py` 生成 89 特性 / 226 特攻从者 / 32 万物特攻，新增 `data/traits.json`、`data/tokou.json` 契约；下游 `sync_traits.py` / `sync_tokou.py`、`trait_entities` / `trait_meta` / `tokou_entities` / `tokou_targets`、四类卡与完整式/简化式指令；补 `tests/test_traits.py`、`tests/test_tokou.py`、契约测试与帮助入口 | 本次 |
 
 ## 11. 从者卡 HP/ATK 排名（已实现）
 

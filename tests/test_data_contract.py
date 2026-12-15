@@ -30,6 +30,8 @@ def test_sync_tools_read_wiki_artifacts():
         "sync_bond_bonus_svt.py": "bond_bonus_svt.json",
         "verify_bond_bonus.py": "ce_regions.json",
         "sync_cards_all.py": "servant_cards.json",
+        "sync_traits.py": "traits.json",
+        "sync_tokou.py": "tokou.json",
         "sync_strengthenings.py": "strengthenings.json",
     }
     for name, artifact in expected.items():
@@ -61,6 +63,60 @@ def test_no_region_compat_views():
         con.close()
     assert "servants" not in views, "servants 兼容视图还在"
     assert "servant_cards" not in views, "servant_cards 兼容视图还在"
+
+
+def test_traits_and_tokou_tables_loaded():
+    import json
+    import sqlite3
+
+    from core.db import DB_PATH
+
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+
+    def col(name):
+        return con.execute(f"PRAGMA table_info({name})").fetchall()
+
+    try:
+        assert col("trait_entities")
+        assert col("trait_meta")
+        assert col("tokou_entities")
+        assert col("tokou_targets")
+        n_traits = con.execute("SELECT COUNT(*) FROM trait_entities").fetchone()[0]
+        n_tokou = con.execute("SELECT COUNT(*) FROM tokou_entities").fetchone()[0]
+        assert n_traits == 89, f"trait_entities 应为 89 条，实际 {n_traits}"
+        assert n_tokou >= 200, f"tokou_entities 条数异常：{n_tokou}"
+        counts_raw = con.execute(
+            "SELECT value FROM trait_meta WHERE key='counts'").fetchone()
+        assert counts_raw is not None
+        counts = json.loads(counts_raw[0])
+        assert int(counts.get("servants") or 0) > 400
+        truth = con.execute(
+            "SELECT kind, count FROM tokou_targets WHERE key='burningLove'"
+        ).fetchone()
+        assert truth == ("state", 0)
+        item_raw = con.execute(
+            "SELECT data FROM tokou_entities WHERE id='1101100'").fetchone()
+        assert item_raw is not None
+        item = json.loads(item_raw[0])
+        assert item.get("universal") is True
+        assert "burningLove" in item.get("target_groups", [])
+    finally:
+        con.close()
+
+
+def test_trait_tokou_data_is_readonly_and_not_region_copies():
+    import sqlite3
+
+    from core.db import DB_PATH
+
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+    try:
+        cols = {r[1] for r in con.execute("PRAGMA table_info(trait_entities)")}
+        assert {"key", "name", "aliases", "count", "data"} <= cols
+        cols = {r[1] for r in con.execute("PRAGMA table_info(tokou_entities)")}
+        assert {"id", "collection_no", "data"} <= cols
+    finally:
+        con.close()
 
 
 def test_craft_essence_tables_are_single_row():
