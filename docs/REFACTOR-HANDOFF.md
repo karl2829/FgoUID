@@ -60,6 +60,8 @@ cd /home/user/fgo/FGOUID && bash tools/test.sh
 - 四个 active 生成器全部从 raw 直出，不再写 CN/JP 目录：`gen_canonical_servants.py`、
   `gen_canonical_ce.py`、`gen_canonical_events.py`、`gen_gacha_md.py`；
 - `references/lore|voices/{id}.md` 改为内部 ID、一个文件内中/日两段；`generate.py` 不再写 references；
+- `references/skills` 与 `skills_jp` 合并为按技能名的中/日双语单文件，删除 `skills_jp`；
+- 删除仓库里遗留的试点目录 `entities/servants_canonical/`、`servants_canonical_v2/`；
 - `sync_all` 接入 references / 礼装 canonical / 活动 canonical；
 - `daily_sync` 提交范围加 `references/`；
 - 删除旧 `gen_cards_jp.py`、`data/servant_cards_jp.json`、`generate_all_servants.py`、
