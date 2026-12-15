@@ -56,6 +56,7 @@ def test_html_renders_without_missing_keys():
         assert label in html
     assert "{{" not in html
     assert 'class="nf">0</div>' in html   # 没五星显示 0，不是破折号
+    assert f'<div class="v" style="color:{m["tier_color"]}">{m["window"]["rate"]:.2f}<s>%</s></div>' in html
 
 
 def test_december_end_rolls_into_january():

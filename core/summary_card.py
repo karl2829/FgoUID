@@ -41,13 +41,18 @@ def _bars(model: dict) -> tuple[str, str]:
 
 def _kpi(model: dict) -> str:
     items = [
-        ("总 抽 数", f'{model["draws"]:,}<s>抽</s>', "本年度开池的卡池合计"),
-        ("五 星 获 得", f'{model["five"]:,}<s>个</s>', f'不重复 {model["unique"]} 位'),
-        ("出 货 率", f'{model["rate"]:.2f}<s>%</s>', "扣除福袋与自选后同口径"),
-        ("平 均 出 货", f'{model["avg"]:.1f}<s>抽 / 五星</s>', "与上图同一口径"),
+        ("总 抽 数", f'{model["draws"]:,}<s>抽</s>', "本年度开池的卡池合计", ""),
+        ("五 星 获 得", f'{model["five"]:,}<s>个</s>', f'不重复 {model["unique"]} 位', ""),
+        ("出 货 率", f'{model["rate"]:.2f}<s>%</s>', "扣除福袋与自选后同口径",
+         model.get("tier_color") or ""),
+        ("平 均 出 货", f'{model["avg"]:.1f}<s>抽 / 五星</s>', "与上图同一口径", ""),
     ]
-    return "".join(f'<div class="b"><div class="k">{k}</div><div class="v">{v}</div>'
-                   f'<div class="d">{d}</div></div>' for k, v, d in items)
+    out = []
+    for k, v, d, color in items:
+        style = f' style="color:{color}"' if color else ""
+        out.append(f'<div class="b"><div class="k">{k}</div><div class="v"{style}>{v}</div>'
+                   f'<div class="d">{d}</div></div>')
+    return "".join(out)
 
 
 def _pool_box(p: dict, title: str, hot: bool) -> str:

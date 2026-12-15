@@ -73,9 +73,8 @@ CLASS_ORDER = {"saber": 1, "archer": 2, "lancer": 3, "rider": 4, "caster": 5,
                "assassin": 6, "berserker": 7, "ruler": 8, "avenger": 9,
                "alterEgo": 10, "moonCancer": 11, "foreigner": 12, "pretender": 13}
 
-# 欧非评级（FGO 化）
-# 出货率（五星 / 石抽）相对官方 1% 的比值 → 评级
-from .rating import TIERS  # noqa: E402  (评级阈值抽到 core/rating.py，时间轴共用)
+# 欧非评级（FGO 化）：统一入口 core/rating.py
+from .rating import rating as _rating_of  # noqa: E402
 
 
 def _class_rows(cnt, totals: dict) -> list[dict]:
@@ -90,13 +89,6 @@ def _class_rows(cnt, totals: dict) -> list[dict]:
             "total": tot, "pct": round(int(v) / max(tot, 1) * 100),
         })
     return rows
-
-
-def _rating(ratio: float) -> tuple[str, str, str]:
-    for limit, name, desc, color in TIERS:
-        if ratio >= limit:
-            return name, desc, color
-    return TIERS[-1][1], TIERS[-1][2], TIERS[-1][3]
 
 
 # 国服可获得五星的口径：剔除「不可获得」的 NPC 兽 / 所罗门，以及日服口的 enemyCollectionDetail
@@ -438,7 +430,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
     avg = pure_draws / pure_five               # 平均每五星（纯抽卡口径）
     rate = (pure_five / pure_draws * 100) if pure_draws else 0.0
     ratio = rate / 1.0                         # 相对官方 1%
-    tier, desc, tier_color = _rating(ratio)
+    tier, desc, tier_color = _rating_of(rate)
 
     # 五星网格：限定/常驻简单用是否在常驻卡池近似不了，先按职阶+宝具等级排
     owned_ids = {int(r["svtId"]) for r in (rep.get("userSvt") or [])}

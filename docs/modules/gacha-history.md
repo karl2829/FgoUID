@@ -243,7 +243,7 @@ depends: [login-import, gacha-event]
 | 抽卡明细 | `core/draw_ledger.py` + `core/draw_ledger_card.py` + `templates/draw_ledger_card.html` | hist ∪ userGacha、逐池统计状态、默认最近 50 |
 | 抽卡排行 | `core/gacha_rank.py` | 本群成员 QQ + 汇总档 → 门槛/排序/前 10/自己 |
 | 排行卡面 | `core/gacha_rank_card.py` + `templates/gacha_rank_card.html` | 群头像横幅 / 榜单 / 你的排名 / 页脚 |
-| 评级 | `core/rating.py` | 出货率 → S/A/B/C |
+| 评级 | `core/rating.py::rating` | 出货率 → 评级/说明/等级色（唯一入口，颜色与群排行同表） |
 | 池名 | `core/poolname.py` | 短名/展示名 |
 
 ## 7. 配置与开关
@@ -388,6 +388,10 @@ depends: [login-import, gacha-event]
   （冠位是蓝金特例）。
   该行 4 个数据（出货率 / 平均 / 五星总数 / 总抽数）和等级标签都用这个纯色，
   单位保持灰色。不写「欧非分界线 1.00%」——各档阈值见 `TIERS`，例如迦勒底欧皇是 1.05%。
+- **统一入口（2026-12-15）**：所有卡片只从 `core/rating.py::rating(rate)` 取
+  (评级, 说明, 等级色)；颜色表 `PROGRESSIVE` 就是原群排行规则。抽卡记录、年记录、
+  全部记录、时间轴、年终总结、档案的评级标签和出货率数字统一使用该色，模板统一
+  接收 `TIER_COLOR`，不要再在各卡里写色值副本。`progressive()` 仅保留兼容调用。
 
 | 等级 | 纯色 | 含义 |
 |---|---|---|
@@ -472,3 +476,4 @@ depends: [login-import, gacha-event]
 | 2026-12-14 | 账号键改「区服:UID」；排行 UID 展示剥离区服前缀，卡片/排行仍读汇总档 | 本次 |
 | 2026-12-14 | 时间轴近一年出货率修正：用窗口五星/抽数（不再混用 `year_stat` 的当年 up/off），福袋从分子分母同时剔除、分母按福袋次数×11 | 本次 |
 | 2026-12-14 | 时间轴抽数从 gacha_raw+卡池表重算并排除友情点（修复旧模型 6906→2596 这类虚高）；有 hist 的月份取 max(grid,hist)，不再被部分逐抽覆盖 | 本次 |
+| 2026-12-15 | 欧非评级与出货率颜色统一到群排行 PROGRESSIVE：`rating()` 返回统一等级色，抽卡记录/年记录/全部记录/时间轴/年终总结/档案的评级标签和出货率数字共用 `TIER_COLOR`；移除 account_card 的重复评级实现 | 本次 |
