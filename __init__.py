@@ -2693,9 +2693,11 @@ async def _renew_self_session(qq: str, account: str | int | None) -> dict | None
 
     if not self_login.available(qq):
         return None
+    logger.info("[FGOUID] 会话过期，开始自动续期（管理员凭据）")
     sess = await asyncio.to_thread(
         self_login.renew, qq, _bound_uid(account) or None, _bound_region(account) or None)
     if not sess:
+        logger.warning("[FGOUID] 自用登录：自动续期失败")
         return None
     _save_session(qq, sess)
     logger.info("[FGOUID] 自用登录：会话已自动续期")
