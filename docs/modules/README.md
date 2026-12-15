@@ -21,7 +21,7 @@
 | 模块 | 对应功能 | 数据来源 |
 |---|---|---|
 | 礼装羁绊加成 [bond-bonus.md](bond-bonus.md) | `fgo羁绊加成`、`fgo羁绊户口` | 公共 wiki：`bond_bonus` / `bond_bonus_svt` / `servant_entities` |
-| wiki 数据与卡片 [wiki-data.md](wiki-data.md) | `fgo从者`、`fgo立绘`、`fgo从者技能`、`fgo从者宝具`、`fgo从者追加技能`、`fgo从者职阶技能`、`fgo礼装`、`fgo御主衣服`、`fgo待强化`、`fgo强化`、`fgo羁绊礼装` | 公共 wiki / Atlas CDN；不读登录快照 |
+| wiki 数据与卡片 [wiki-data.md](wiki-data.md) | `fgo从者`、`fgo立绘`、`fgo从者技能`、`fgo从者宝具`、`fgo从者追加技能`、`fgo从者职阶技能`、`fgo礼装`、`fgo御主衣服`、`fgo待强化`、`fgo强化`、`fgo羁绊礼装`、`fgo特性索引`、`fgo持有<特性>从者`/`fgo<特性>从者`、`fgo特攻从者`、`fgo从者特攻对象`/`fgo<从者>特攻对象` | 公共 wiki / Atlas CDN；不读登录快照 |
 | Chaldea 阵容 [chaldea.md](chaldea.md) | `fgo阵容`（别名 `fgo配队`/`fgo队伍`） | Chaldea 社区接口 |
 
 > `fgo羁绊户口` 和 `fgo待强化` **不是个人数据**；`fgo阵容` **不是登录快照**。
@@ -45,7 +45,7 @@
 
 ## 模块边界速记
 
-- **wiki 数据**：把 wiki 变成 fgo.db，并提供所有 wiki 实体卡（从者/礼装/御主衣服/待强化/强化/羁绊礼装）；不碰用户数据。
+- **wiki 数据**：把 wiki 变成 fgo.db，并提供所有 wiki 实体卡（从者/礼装/御主衣服/待强化/强化/羁绊礼装/特性/特攻）；不碰用户数据。
 - **礼装羁绊加成**：公共 wiki 判定（羁绊加成/户口），不读登录快照；不要把 `fgo羁绊户口` 当个人数据。
 - **Chaldea 阵容**：只读 Chaldea 社区接口，不读登录快照；不要把 `fgo阵容` 当个人数据。
 - **登录/导入**：把抓包变成用户目录，不查 wiki 数据。

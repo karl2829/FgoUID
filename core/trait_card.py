@@ -1,0 +1,210 @@
+# -*- coding: utf-8 -*-
+"""特性索引 / 特性成员卡（公共 wiki，不读登录快照）。"""
+from __future__ import annotations
+
+import hashlib
+import html as _html
+from pathlib import Path
+
+from . import render, store
+
+PKG = Path(__file__).resolve().parent.parent
+TEMPLATE = PKG / "templates" / "trait_card.html"
+ASSETS = PKG / "assets"
+WIDTH, BLEED, MARGIN = 1080, 30, 8
+FOOT = "数据来源　fgo-wiki　｜　版权所有　TYPE-MOON / FGO PROJECT"
+EYEBROW = "特 性"
+
+# 模板占位符：TYPO? 下面是固定文案；测试会检查模板每个 {{KEY}} 在代码里出现
+_FILL_KEYS = ("EYEBROW_RIGHT", "TITLE", "SUB", "PILL", "BODY", "NOTE", "FOOT")
+
+
+def _esc(v) -> str:
+    return _html.escape(str(v or ""), quote=True)
+
+
+def _png_height(png: bytes) -> int:
+    if len(png) >= 24 and png[:8] == b"\x89PNG\r\n\x1a\n" and png[12:16] == b"IHDR":
+        return int.from_bytes(png[20:24], "big")
+    return 0
+
+
+def class_asset(cls: str) -> str:
+    low = str(cls or "").lower()
+    candidates = [low]
+    if low.startswith("beast") or low.startswith("u") or low in (
+            "unbeastolgamarie", "loregrandcaster"):
+        candidates.append("beast")
+    candidates.append("13")
+    for c in candidates:
+        if (ASSETS / f"cls_{c}.png").is_file():
+            return f"cls_{c}.png"
+    return "cls_13.png"
+
+
+def _class_groups(servants: list[dict]):
+    groups = {}
+    for s in servants:
+        key = ((int(s.get("class_rank")) if s.get("class_rank") is not None else 999), str(s.get("class") or "unknown"))
+        groups.setdefault(key, []).append(s)
+    return [(k, groups[k]) for k in sorted(groups)]
+
+
+def _badges(s: dict) -> str:
+    out = []
+    if s.get("jp_only"):
+        out.append('<span class="bd jp">日</span>')
+    note = str(s.get("note") or "")
+    if "仅部分形态" in note:
+        out.append('<span class="bd part">部</span>')
+    if "Mooncell" in note:
+        out.append('<span class="bd moon">补</span>')
+    return "".join(out)
+
+
+def _member_cell(s: dict) -> str:
+    return (
+        f'<div class="it"><span class="nm">{_esc(s.get("name"))}</span>'
+        f'<span class="no">#{_esc(s.get("collection_no"))}</span>{_badges(s)}</div>'
+    )
+
+
+def _member_rows(servants: list[dict], cols: int = 3) -> str:
+    cells = [_member_cell(s) for s in servants]
+    while len(cells) % cols:
+        cells.append('<div class="it"></div>')
+    rows = []
+    for i in range(0, len(cells), cols):
+        rows.append('<div class="row">' + "".join(cells[i:i + cols]) + "</div>")
+    return '<div class="rows">' + "".join(rows) + "</div>"
+
+
+def _fill(values: dict) -> str:
+    tpl = TEMPLATE.read_text(encoding="utf-8")
+    for key in _FILL_KEYS:
+        tpl = tpl.replace("{{%s}}" % key, values.get(key, ""))
+    return tpl
+
+
+def _index_body(items: list[dict]) -> str:
+    rows = []
+    for i in range(0, len(items), 3):
+        chunk = list(items[i:i + 3])
+        while len(chunk) < 3:
+            chunk.append(None)
+        cells = []
+        for it in chunk:
+            if not it:
+                cells.append('<div class="ii"></div>')
+                continue
+            cells.append(
+                f'<div class="ii"><div class="in">{_esc(it.get("name"))}</div>'
+                f'<div class="ic">{int(it.get("count") or 0)} 人</div></div>'
+            )
+        rows.append('<div class="irow">' + "".join(cells) + "</div>")
+    return '<div class="igrid">' + "".join(rows) + "</div>"
+
+
+def index_html(items: list[dict], total_servants: int = 0) -> str:
+    if not items:
+        body = '<div class="empty">尚未同步特性数据。</div>'
+    else:
+        body = _index_body(items)
+    sub = f"共 {len(items)} 个特性 · 收录 {total_servants} 位从者"
+    return _fill({
+        "EYEBROW_RIGHT": EYEBROW,
+        "TITLE": "特性索引",
+        "SUB": _esc(sub),
+        "PILL": f"{len(items)} 个特性",
+        "BODY": body,
+        "NOTE": _esc(
+            "查持有某特性的从者：fgo持有<特性>从者 / fgo<特性>从者；"
+            "特性页与成员数来自 fgo-wiki 反向索引。"),
+        "FOOT": _esc(FOOT),
+    })
+
+
+def _members_body(item: dict) -> str:
+    servants = item.get("servants") or []
+    if not servants:
+        return '<div class="empty">暂无收录从者。</div>'
+    out = []
+    for (_, cls), rows in _class_groups(servants):
+        cls_cn = rows[0].get("class_cn") or cls
+        icon = (
+            f'<img class="cic" src="../assets/{class_asset(cls)}">' if cls else ""
+        )
+        out.append(
+            f'<div class="sec"><div class="bar"></div>{icon}'
+            f'<div class="t">{_esc(cls_cn)}</div><div class="line"></div>'
+            f'<div class="n">{len(rows)} 位</div></div>'
+            + _member_rows(rows)
+        )
+    return "".join(out)
+
+
+def members_html(item: dict) -> str:
+    if not item:
+        return _fill({
+            "EYEBROW_RIGHT": EYEBROW, "TITLE": "持有特性", "SUB": "",
+            "PILL": "", "BODY": '<div class="empty">未找到特性。</div>',
+            "NOTE": "", "FOOT": _esc(FOOT),
+        })
+    count = int(item.get("count") or 0)
+    jp = int(item.get("jp_only") or 0)
+    sub = f"{count} 位从者 · 按职阶"
+    if jp:
+        sub += f" · 仅日服 {jp} 位"
+    return _fill({
+        "EYEBROW_RIGHT": EYEBROW,
+        "TITLE": f"持有特性 · {item.get('name', '')}",
+        "SUB": _esc(sub),
+        "PILL": f"{count} 位",
+        "BODY": _members_body(item),
+        "NOTE": _esc(
+            "日 = 仅日服实装 · 部 = 仅部分形态 · 补 = Mooncell 补充 · "
+            "查其他特性：fgo特性索引"),
+        "FOOT": _esc(FOOT),
+    })
+
+
+async def _get_png(html: str, prefix: str, quality: str) -> bytes | None:
+    if not render.available():
+        return None
+    key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]
+    folder = store.file("cards")
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{prefix}_{key}.img"
+    if path.is_file():
+        return path.read_bytes()
+    png = await render.render_png(html, TEMPLATE.parent, quality=quality,
+                                  width=WIDTH, bleed=BLEED, margin=MARGIN)
+    if quality == "hd" and (_png_height(png) > 3600 or len(png) > 2 * 1024 * 1024):
+        try:
+            png = await render.render_png(html, TEMPLATE.parent, quality="std",
+                                          width=WIDTH, bleed=BLEED, margin=MARGIN)
+        except Exception:
+            pass
+    try:
+        path.write_bytes(png)
+        for stale in folder.glob(f"{prefix}_*.img"):
+            if stale.name != path.name:
+                stale.unlink(missing_ok=True)
+    except Exception:
+        pass
+    return png
+
+
+async def get_index_png(items: list[dict], total_servants: int = 0,
+                        quality: str = "hd") -> bytes | None:
+    if not items:
+        return None
+    html = index_html(items, total_servants)
+    return await _get_png(html, "trait_index", quality)
+
+
+async def get_members_png(item: dict, quality: str = "hd") -> bytes | None:
+    if not item:
+        return None
+    html = members_html(item)
+    return await _get_png(html, "trait_members", quality)

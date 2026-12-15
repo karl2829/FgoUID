@@ -13,7 +13,7 @@
 | 抽卡记录 `gacha-history` | `fgo抽卡记录`、`fgo全部抽卡记录`、`fgo时间轴`（`fgo抽卡时间轴`） | 登录快照 + 逐抽历史 + 卡池表 |
 | 数据汇总 `summary` | `fgo旅程记录`、`fgo年终总结` | 登录快照 + 抽卡记录 + 个人数据 |
 | 礼装羁绊加成 `bond-bonus` | `fgo羁绊加成`、`fgo羁绊户口` | **公共 wiki**，不读快照 |
-| wiki 数据 `wiki-data` | `fgo从者`、`fgo礼装`、`fgo御主衣服`、`fgo待强化`、`fgo强化`、`fgo羁绊礼装` | **公共 wiki/Atlas CDN**，不读快照 |
+| wiki 数据 `wiki-data` | `fgo从者`、`fgo礼装`、`fgo御主衣服`、`fgo待强化`、`fgo强化`、`fgo羁绊礼装`、`fgo特性索引`、`fgo<特性>从者`、`fgo特攻从者`、`fgo从者特攻对象` | **公共 wiki/Atlas CDN**，不读快照 |
 | Chaldea 阵容 `chaldea` | `fgo阵容`（`fgo配队`/`fgo队伍`） | **Chaldea 社区接口**，不读快照 |
 
 > 记忆点：`fgo羁绊户口`、`fgo待强化` 是公共 wiki；`fgo阵容` 是 Chaldea。
@@ -169,6 +169,14 @@ fgo<功能>
 | 冠位编队 | `userSvtGrand`（模型 `grand`）|
 | 头像 / 职阶图标 | Atlas CDN Faces / 本地 `cls_*.png` |
 
+### 3.14 特性 / 特攻
+
+| 数据 | 来源 |
+|---|---|
+| 特性索引 / 成员 / 别名 / 计数 | **wiki `data/traits.json`**（由 `raw/servants` traits + Mooncell 显式补充生成；含 `混沌`、`中庸`）→ `trait_entities`（计数摘要 `trait_meta`）|
+| 特攻从者 / 目标组 / 命中名单 / 多重、万物标记 | **wiki `data/tokou.json`**（由 raw 技能/职阶技能/宝具的 `functions` 生成；万物特攻见 `overrides/tokou_universal.json`）→ `tokou_entities` / `tokou_targets` |
+| 特性/特攻卡片 | `trait_entities` / `tokou_entities` / `tokou_targets`；目标从者头像 = Atlas Faces；不读登录快照 |
+
 ## 四、图片素材清单
 
 | 素材 | URL 模板 | 使用方 | 缓存 |
@@ -192,12 +200,14 @@ fgo<功能>
 **缓存**：大图在 `data/FGOUID/art_v2/`（LRU，默认 800MB，`FGOUID_ART_CACHE_MB` 可调）；JP 优先、CN 兜底。
 卡片图在 `data/FGOUID/cards/*.img`（HTML 哈希）。
 
-## 五、数据库表来源清单（`data/fgo.db`，20 张）
+## 五、数据库表来源清单（`data/fgo.db`，27 张）
 
 | 表 | 来源 | 生成方 |
 |---|---|---|
 | `servant_entities` | wiki 从者 MD（Atlas CN/JP，单行 + `cn_released`）| `tools/sync_from_wiki.py` |
 | `servant_card_entities` | **wiki `data/servant_cards.json`**（CN/JP 两投影，单行 `current_data`/`latest_data`）| `tools/sync_cards_all.py`（旧 `sync_cards*.py` 仅转调）|
+| `trait_entities` / `trait_meta` | **wiki `data/traits.json`**（特性索引+成员；`trait_meta` 存 counts/generated_at）| `tools/sync_traits.py` |
+| `tokou_entities` / `tokou_targets` | **wiki `data/tokou.json`**（特攻从者/目标集合；含状态与条件目标）| `tools/sync_tokou.py` |
 | `svt_strengthening` | **wiki `data/strengthenings.json`**（CN/JP raw 强化版本对比）| `tools/sync_strengthenings.py` |
 | `servant_cno` | **wiki `data/servant_cno.json`**（原 Atlas basic_servant）| `tools/sync_servant_cno.py` |
 | `craft_essences` | wiki 礼装 MD（**单行**：`name`/`name_jp`/`cn_released`/`effect`）| `sync_from_wiki` |
