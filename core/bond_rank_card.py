@@ -35,7 +35,9 @@ def _esc(s) -> str:
 def _group_html(g: dict, top: int) -> tuple[str, int]:
     ces = g["ces"]
     svts = g["svts"]
-    per_row = max(1, (1000 - AV_LEFT - 8) // (AV + AV_GAP))
+    # 礼装区宽度随户口数增长；5 户口起不能再让头像固定在 430px 压到第 5 张礼装
+    av_left = max(AV_LEFT, 72 + len(ces) * CE_W + 12)
+    per_row = max(1, (1000 - av_left - 8) // (AV + AV_GAP))
     rows = max(1, (len(svts) + per_row - 1) // per_row)
     h = max(ROW_CE_H + 10, rows * ROW_AV_H + 12)
 
@@ -46,7 +48,7 @@ def _group_html(g: dict, top: int) -> tuple[str, int]:
            if str(c.get("server") or "").startswith("日") else "")
         + f'<div class="cn">{_esc(c["name"])}'
         + f'<span>{_esc(c["cond"])}</span></div></div>'
-        for i, c in enumerate(ces[:5]))
+        for i, c in enumerate(ces))
     avs = "".join(
         f'<div class="avw" style="left:{(i % per_row) * (AV + AV_GAP)}px;'
         f'top:{(i // per_row) * ROW_AV_H}px">'
@@ -60,7 +62,7 @@ def _group_html(g: dict, top: int) -> tuple[str, int]:
             f'<div class="num" style="top:{top + 8}px"><b>{g["count"]}</b>'
             f'<span>户口 · {len(svts)}位</span></div>'
             f'<div class="chips" style="left:72px;top:{top + 6}px">{chips}</div>'
-            f'<div class="avs" style="left:{AV_LEFT}px;top:{top + 8}px">{avs}</div>'
+            f'<div class="avs" style="left:{av_left}px;top:{top + 8}px">{avs}</div>'
             f'{asc_line}'), h
 
 
