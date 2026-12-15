@@ -161,7 +161,7 @@ def renew(qq: str, expected_uid: int | str | None = None,
     """换一份新会话；失败返回 None，不抛异常。
 
     顺序：**先 `rguid/rgusk`**（不调 member、不会轮换它）→ 失败再回退 `access_key`
-    （会调 member 并顺手更新 rgusk）。两条成功路径都会记到 `last_renew_by`。
+    （会调 member 并顺手更新 rgusk）。每一步的成功/失败都会打日志（失败带原因）。
     续期会顶掉手机上的游戏会话，所以「凭据和当前档案不是同一个号 / 同一个区服」时
     在发请求前就返回 None，避免白踢一次。
     """
@@ -169,14 +169,17 @@ def renew(qq: str, expected_uid: int | str | None = None,
         return None
     rec = load()
     if not rec or str(rec.get("qq")) != str(qq):
+        logger.info("[FGOUID] 续期跳过：没有管理员凭据或 QQ 不匹配")
         return None
     sess, by = None, ""
     try:
         game_uid = int(rec.get("game_uid") or 0)
         if expected_uid and game_uid and int(expected_uid) != game_uid:
+            logger.warning(f"[FGOUID] 续期跳过：凭据 UID {game_uid} 与当前档案 {expected_uid} 不一致")
             return None          # 单账号绑定：凭据和当前档案必须同一个号
         region = str(rec.get("region") or "android")
         if expected_region and expected_region != region:
+            logger.warning(f"[FGOUID] 续期跳过：凭据区服 {region} 与当前 {expected_region} 不一致")
             return None          # 区服不一致：别用安卓会话去顶苹果账号
         if rec.get("rguid") and rec.get("rgusk"):
             try:
@@ -185,24 +188,34 @@ def renew(qq: str, expected_uid: int | str | None = None,
                     str(rec.get("dateVer") or "0"), str(rec.get("dataVer") or "0"),
                     str(rec.get("deviceid") or ""))
                 by = "rg"
+                logger.info("[FGOUID] 续期：用 rguid/rgusk 申请会话成功")
             except Exception as err:
-                logger.warning(f"[FGOUID] rgusk 续期失败：{type(err).__name__}: {err}；回退 access_key")
+                logger.warning(f"[FGOUID] 续期：用 rguid/rgusk 申请会话失败："
+                               f"{type(err).__name__}: {err}；回退 access_key")
                 sess = None
         if not sess:
-            sess, member = login.login_game(
-                str(rec["access_key"]),
-                str(rec.get("bili_uid") or ""),
-                str(rec.get("nickname") or rec.get("uname") or ""),
-                region, with_member=True,
-            )
-            by = "access"
             try:
-                store_rg(rec, member)
-            except Exception:
-                pass
-    except Exception:
+                sess, member = login.login_game(
+                    str(rec["access_key"]),
+                    str(rec.get("bili_uid") or ""),
+                    str(rec.get("nickname") or rec.get("uname") or ""),
+                    region, with_member=True,
+                )
+                by = "access"
+                logger.info("[FGOUID] 续期：用 access_key 申请会话成功")
+                try:
+                    store_rg(rec, member)
+                except Exception:
+                    pass
+            except Exception as err:
+                logger.warning(f"[FGOUID] 续期：用 access_key 申请会话失败："
+                               f"{type(err).__name__}: {err}")
+                return None
+    except Exception as err:
+        logger.warning(f"[FGOUID] 续期异常：{type(err).__name__}: {err}")
         return None
     if not sess:
+        logger.warning("[FGOUID] 续期失败：没有拿到会话")
         return None
     logger.info("[FGOUID] 自用登录：续期方式="
                 + ("rgusk" if by == "rg" else "access_key"))
