@@ -229,6 +229,11 @@ fgo从者技能 摩根 / fgo从者技能2 / fgo摩根技能
 | 宝具 | 1 条：名称、读音、等级、卡色/类型/范围、效果（desc + 数值/fixed） | `.sec-h` 标题「宝具详情」后紧跟 `共 N 套技能 · 当前第 X 套` |
 | 追加技能 | 5 条：图标、名称、效果描述（游戏原文）；有 Lv1~10 数值就显示，没有只显示描述 | 固定 5 条；不显示套数 |
 
+2026-12-15 试点：**技能卡（`mode=skills`）** 的身份头 `.info` 右侧新增 ATK/HP 与排名，
+数据来自 `servant_rank.ranks_for`（JP 可获取 475；简洁版每项一行 `职阶 x/y · 全从者 x/y`；
+不可获得显示 `-`），字段为 `brief.atk/hp/level`。`servant_detail_card.STATS_MODES={"skills"}`，
+宝具 / 追加技能 / 职阶技能暂不显示，等技能卡版式确认后再同步。
+
 ### 6.7 职阶技能（2026-12-11）
 
 > 已实现：wiki 契约新增 `class_skills`，FGOUID `mode="class"`；边界按本节执行。
@@ -430,4 +435,4 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
   `model["stat_ranks"]`；`card/build.py::_rank_cell`、模板 `.rk`、离线
   `tools/render_card.py`；缓存 key 随 model 变化自动失效。
 - 测试：`tests/test_servant_rank.py`、`tests/test_servant_card.py`。
-
+| 2026-12-15 | 技能资料卡试点：头部右侧 ATK/HP + 简洁版职阶/全从者排名（JP 475，不可获得 `-`）；`STATS_MODES` 暂只开 `skills`，其余资料卡待确认后同步 | 本次 |
