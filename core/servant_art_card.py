@@ -40,9 +40,9 @@ def build_html(built: dict, failed: set[str] | None = None) -> str:
     cv = _html.escape(str(built.get("cv") or "—"))
     cls = _html.escape(str(built.get("class_icon") or "cls_13.png"))
     stars = str(built.get("stars_html") or "")
-    # 左下栏（第三张下面）：职阶图标 → 星级 → 名称 → 编号 → 画师 → 声优
+    # 第三张立绘底部（透明叠加）：职阶图标 → 星级 → 名称 → 编号 → 画师 → 声优
     left = (
-        '<div class="bar left">'
+        '<div class="info-left">'
         f'<img class="cls" src="../assets/{cls}">'
         f'{stars}'
         f'<span class="nm">{name}</span>'
@@ -51,11 +51,11 @@ def build_html(built: dict, failed: set[str] | None = None) -> str:
         f'<span class="by"><b>声优</b> {cv}</span>'
         '</div>'
     )
-    # 右下栏（第四张下面）：数据来源 + 版权
-    right = f'<div class="bar right">{_html.escape(FOOT)}</div>'
+    # 第四张立绘底部（透明叠加）：数据来源 + 版权
+    right = f'<div class="info-right">{_html.escape(FOOT)}</div>'
     bars = left + right
     html = TEMPLATE.read_text(encoding="utf-8")
-    html = html.replace("{{CELLS}}", cells).replace("{{BARS}}", bars)
+    html = html.replace("{{CELLS}}", cells).replace("{{OVERLAY}}", bars)
     left = [m for m in html.split("{{") if "}}" in m and m.split("}}")[0].isupper()]
     if left:
         raise ValueError(f"立绘卡模板还有未填充占位符：{left[:3]}")
