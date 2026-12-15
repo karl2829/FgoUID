@@ -1,7 +1,7 @@
-# 新会话交接（2026-12-10）
+# 新会话交接（2026-12-15）
 
 > 给「完全没有上下文的下一个自己」。读完这一页再动代码。
-> 当前对应提交 **`98dd1fd`**；更细的运维步骤见 [`MAINTENANCE.md`](MAINTENANCE.md)，
+> 当前对应提交 **`c6168a1`**（立绘卡定版；文档随后续提交更新）；更细的运维步骤见 [`MAINTENANCE.md`](MAINTENANCE.md)，
 > 数据口径见 [`DATA-RULES.md`](DATA-RULES.md)，视觉规范见 [`CARD-STYLE.md`](CARD-STYLE.md)。
 
 ## 1. 六十秒现状
@@ -9,10 +9,10 @@
 - FGOUID 是 **GsCore（早柚核心）** 的 FGO 国服查询插件：**只做指令，不接 AI 对话**，
   一条指令返回一张图。用户是真实玩家（测试期 9 人绑定），**数据准确性第一**。
 - 仓库：`/home/user/fgo/FGOUID`，分支 `master`，当前 HEAD `98dd1fd`。
-- 远端：`origin`（GitHub `karl2829/FgoUID`）和 `server`（服务器裸仓库）都在 `98dd1fd`。
+- 远端：`origin`（GitHub `karl2829/FgoUID`）和 `server`（服务器裸仓库）均已同步到本次定版。
 - 服务器：`karl@YOUR_SERVER_HOST`，容器 `ng-gscore`，插件目录 `/opt/ng-data/gscore/plugins/FGOUID`。
-- 测试：`bash tools/test.sh` → **304 passed**；`python3 tools/check_docs.py` → 通过。
-- 最近一次部署（2026-12-09）：已 reset、已清 `cards/*.img`、已重启容器。
+- 测试：`bash tools/test.sh` → **470 passed, 1 skipped**；`python3 tools/check_docs.py` → 通过。
+- 最近一次部署（2026-12-15）：已 reset、已清 `cards/*.img`、已重启容器。
 
 ## 2. 东西都在哪
 
@@ -52,7 +52,7 @@
 
 **公共 wiki / Chaldea（不读登录快照）**：
 
-- `fgo羁绊户口`、`fgo待强化`、`fgo从者`、`fgo礼装`、`fgo御主衣服` → 公共 wiki
+- `fgo羁绊户口`、`fgo待强化`、`fgo从者`、`fgo立绘`、`fgo礼装`、`fgo御主衣服` → 公共 wiki
 - `fgo阵容` → Chaldea 社区接口
 
 > 不要因为「看起来像个人数据」就把 `fgo羁绊户口` / `fgo待强化` / `fgo阵容` 归进个人数据。
@@ -66,6 +66,7 @@
 | `fgo登录` / `fgo确认` / `fgo刷新` / `fgo登出` | ✅ | 扫码登录、首同步、增量、解绑；`登陆` 也认 |
 | `fgo档案` | ✅ | 御主档案卡（等级、御主礼装、资源、数据统计）|
 | `fgo从者 <名> [套号]` | ✅ | 详情卡；多套技能/宝具/形态可切换（`fgo玛修 2`）|
+| `fgo立绘 <名/编号>` / `fgo<名>立绘` | ✅ | 从者 4 张原立绘 2×2 卡；底部透明叠加信息（职阶/星级/名称/No./画师/声优/来源） |
 | `fgo礼装` `fgo御主衣服` | ✅ | 礼装卡、御主礼装卡 |
 | `fgo活动` `fgo卡池` | ✅ | 活动 / 卡池卡（含 UP、福袋标记）|
 | `fgo日历` | ✅ | 活动日历 |
