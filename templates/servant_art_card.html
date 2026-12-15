@@ -20,22 +20,22 @@ body{padding:40px;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-ser
 .cell.ph{display:flex;align-items:center;justify-content:center;
   background:radial-gradient(70% 55% at 50% 45%,rgba(201,162,39,.08),rgba(15,23,41,.96) 78%);
   color:#7C8AA0;font-size:16px;letter-spacing:.16em}
-.bar{display:flex;align-items:center;min-width:0;height:34px;padding:0 14px;
-  background:#0C1524;border-top:1px solid rgba(201,162,39,.28);
-  color:var(--text-2);font-size:10px;letter-spacing:.01em;white-space:nowrap;overflow:hidden}
-.bar.left{gap:8px}
-.bar.left .cls{height:18px;width:18px;flex:0 0 18px;object-fit:contain;
-  filter:drop-shadow(0 1px 4px rgba(0,0,0,.5))}
-.bar.left .nm{min-width:0;color:var(--text-1);font-size:11px;
-  overflow:hidden;text-overflow:ellipsis}
-.bar.left .no{color:#D8CDB6;flex:0 0 auto}
-.bar.left .by{color:#7E8CA2;flex:0 0 auto}
-.bar.left .by b{font-weight:400;color:var(--gold-mid);letter-spacing:.04em}
-.bar.left .star0{color:var(--gold);font-size:12px;letter-spacing:1px}
-.bar.right{justify-content:flex-end;color:#6C7A90;font-size:9px;text-align:right}
+.info-left,.info-right{position:absolute;bottom:11px;z-index:5;display:flex;align-items:center;
+  color:var(--text-1);font-size:10px;letter-spacing:.01em;white-space:nowrap;overflow:hidden;
+  text-shadow:0 1px 3px rgba(0,0,0,.96), 0 0 9px rgba(0,0,0,.88)}
+.info-left{left:14px;right:calc(50% + 14px);gap:8px}
+.info-right{left:calc(50% + 14px);right:14px;justify-content:flex-end;color:#E8E2D4;font-size:9px}
+.info-left .cls{height:18px;width:18px;flex:0 0 18px;object-fit:contain;
+  filter:drop-shadow(0 1px 4px rgba(0,0,0,.75))}
+.info-left .nm{min-width:0;color:var(--text-1);font-size:11px;overflow:hidden;text-overflow:ellipsis}
+.info-left .no{color:#F0E4C2;flex:0 0 auto}
+.info-left .by{color:#E3DAC8;flex:0 0 auto}
+.info-left .by b{font-weight:400;color:#F0D98A;letter-spacing:.04em}
+.info-left .star0{color:#FFE9A8;font-size:12px;letter-spacing:1px}
+.info-left img,.info-right{filter:drop-shadow(0 1px 3px rgba(0,0,0,.65))}
 </style></head><body>
 <div class="card"><div class="grid">
 {{CELLS}}
-{{BARS}}
+{{OVERLAY}}
 </div></div>
 </body></html>
