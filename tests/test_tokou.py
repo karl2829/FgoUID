@@ -55,23 +55,20 @@ def test_tokou_unknown_servant_and_text_fallback():
     assert "【特攻从者】" in text and "[万物]" in text and "[多重]" in text
     model = tokou.for_servant("1101100")
     text = tokou.format_targets(model)
-    assert "【从者特攻对象】" in text and "迦摩" in text
+    assert "【从者特攻】" in text and "迦摩" in text
     assert "爱炎" in text and "魅惑" in text and "万物特攻" in text
 
 
-def test_tokou_command_parser_and_registration():
+def test_tokou_command_registration():
     from pathlib import Path
 
-    assert tokou.parse_target_query("紫式部特攻对象") == "紫式部"
-    assert tokou.parse_target_query("No.237特攻对象") == "No.237"
-    assert tokou.parse_target_query("特攻对象") is None
-    assert tokou.parse_target_query("紫式部") is None
     src = (Path(__file__).resolve().parent.parent / "__init__.py").read_text(encoding="utf-8")
-    assert '@sv.on_fullmatch("特攻从者", block=True)' in src
+    assert '@sv.on_fullmatch("特攻", block=True)' in src
+    assert '@sv.on_fullmatch("特攻从者"' not in src
     # 完全式由既有「从者」指令承接，避免与从者卡指令抢匹配
     assert '@sv.on_command("从者特攻对象"' not in src
-    assert 'name.startswith("特攻对象")' in src
-    assert "tokou.parse_target_query" in src
+    assert 'name.startswith("特攻")' in src
+    assert "tokou.parse_target_query" not in src
 
 
 def test_tokou_cards_have_no_placeholders_or_personal_time():
@@ -80,6 +77,8 @@ def test_tokou_cards_have_no_placeholders_or_personal_time():
     assert "{{" not in html
     assert "特攻从者" in html and "万物" in html and "多重" in html
     assert "cls_mooncancer.png" in html
+    assert '<div class="grid">' in html and '<div class="cell">' in html
+    assert "../assets/face_" in html
     assert "数据截至" not in html
     assert "fgo-wiki" in html and "TYPE-MOON" in html
     assert '<div class="orn"><i></i><b></b><i></i></div>' in html
@@ -87,7 +86,7 @@ def test_tokou_cards_have_no_placeholders_or_personal_time():
     model = tokou.for_servant("1101100")
     html = tokou_card.target_html(model)
     assert "{{" not in html
-    assert "从者特攻对象" in html
+    assert "从者特攻" in html
     assert "face_1101100.png" in html
     assert "万物特攻" in html and "爱炎" in html and "魅惑" in html
     assert "无固定名单" in html
@@ -100,3 +99,4 @@ def test_tokou_cards_have_no_placeholders_or_personal_time():
     # 特性目标有按职阶名单
     html = tokou_card.target_html(tokou.for_servant("2300500"))
     assert "混沌" in html and "剑士" in html and "cls_saber.png" in html
+    assert '<div class="grid">' in html and "../assets/face_" in html

@@ -21,6 +21,7 @@ def test_trait_find_exact_alias_and_parentheses():
     zebra = trait.find("动物特性")
     assert zebra and zebra["name"] == "兽科从者"
     assert trait.find("兽科从者")["name"] == "兽科从者"
+    assert trait.find("兽科")["name"] == "兽科从者"
     assert trait.find("性别不明(凯妮斯型)")["name"] == "性别不明（凯妮斯型）"
     assert trait.find("不存在的特性") is None
 
@@ -49,34 +50,24 @@ def test_trait_text_fallback():
     assert "【特性：龙】" in members and "弓兵" in members and "仅日服" in members
 
 
-def test_trait_query_parser_supports_holding_and_从者_ending_names():
-    def resolve(q):
-        req = trait.parse_query(q)
-        assert req is not None, q
-        for cand in req[1]:
-            item = trait.find(cand)
-            if item:
-                return item
-        return None
-
-    assert resolve("龙从者")["name"] == "龙"
-    assert resolve("持有龙从者")["name"] == "龙"
-    assert resolve("兽科从者")["name"] == "兽科从者"
-    assert resolve("持有兽科从者")["name"] == "兽科从者"
-    assert resolve("Saber职阶从者")["name"] == "Saber职阶从者"
-    assert resolve("持有Saber职阶从者")["name"] == "Saber职阶从者"
-    assert trait.parse_query("从者") is None
-    assert trait.parse_query("特攻从者") is None
+def test_trait_query_parser_supports_new_suffix():
+    assert trait.parse_query("兽科特性从者") == "兽科"
+    assert trait.parse_query("龙特性从者") == "龙"
+    assert trait.parse_query("特性从者") is None
+    assert trait.parse_query("龙从者") is None
+    assert trait.parse_query("持有龙从者") is None
 
 
 def test_trait_command_registration_and_known_subcommands():
     from pathlib import Path
 
     src = (Path(__file__).resolve().parent.parent / "__init__.py").read_text(encoding="utf-8")
-    assert '@sv.on_fullmatch("特性索引", block=True)' in src
-    assert '"特性索引"' in src and '"特攻从者"' in src
+    assert '@sv.on_fullmatch("特性", block=True)' in src
+    assert '@sv.on_fullmatch("特性索引"' not in src
+    assert '"特性", "特攻"' in src
     assert '@sv.on_command("从者特攻对象"' not in src
-    assert 'name.startswith("特攻对象")' in src
+    assert 'name.startswith("特性")' in src
+    assert 'name.startswith("特攻")' in src
     assert "trait.parse_query" in src
 
 
@@ -98,7 +89,10 @@ def test_trait_cards_have_no_placeholders_or_personal_time():
 
     html = trait_card.members_html(trait.find("龙"))
     assert "{{" not in html
-    assert "持有特性 · 龙" in html
+    assert "从者特性 · 龙" in html
     assert "弓兵" in html and "cls_archer.png" in html
-    assert "日 = 仅日服实装" in html
+    assert '<div class="grid">' in html and '<div class="cell">' in html
+    assert "../assets/face_" in html
+    assert "日服 = 仅日服实装" in html
+    assert "fgo特性" in html and "fgo持有" not in html
     assert "数据截至" not in html
