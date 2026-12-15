@@ -1,7 +1,7 @@
 # 新会话交接（2026-12-15）
 
 > 给「完全没有上下文的下一个自己」。读完这一页再动代码。
-> 当前对应提交 **`c6168a1`**（立绘卡定版；文档随后续提交更新）；更细的运维步骤见 [`MAINTENANCE.md`](MAINTENANCE.md)，
+> 当前对应提交 **`dc9d3e9`**（羁绊户口定版；文档随后续提交更新）；更细的运维步骤见 [`MAINTENANCE.md`](MAINTENANCE.md)，
 > 数据口径见 [`DATA-RULES.md`](DATA-RULES.md)，视觉规范见 [`CARD-STYLE.md`](CARD-STYLE.md)。
 
 ## 1. 六十秒现状
@@ -11,7 +11,7 @@
 - 仓库：`/home/user/fgo/FGOUID`，分支 `master`，当前 HEAD `98dd1fd`。
 - 远端：`origin`（GitHub `karl2829/FgoUID`）和 `server`（服务器裸仓库）均已同步到本次定版。
 - 服务器：`karl@YOUR_SERVER_HOST`，容器 `ng-gscore`，插件目录 `/opt/ng-data/gscore/plugins/FGOUID`。
-- 测试：`bash tools/test.sh` → **470 passed, 1 skipped**；`python3 tools/check_docs.py` → 通过。
+- 测试：`bash tools/test.sh` → **476 passed, 1 skipped**；`python3 tools/check_docs.py` → 通过。
 - 最近一次部署（2026-12-15）：已 reset、已清 `cards/*.img`、已重启容器。
 
 ## 2. 东西都在哪
