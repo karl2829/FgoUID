@@ -31,12 +31,15 @@
 
 - `/home/user/fgo-wiki` 是**独立仓库**（`main`，`origin git@github.com:karl2829/fgo-wiki.git`），不是 FGOUID 的子目录。
 - FGOUID 的公共 wiki 卡只读自己的 `data/fgo.db`，不直连 Atlas/Mooncell；数据由 fgo-wiki 生成后，经 FGOUID `tools/sync_*.py` 入库。
+- **无区服 canonical（2026-12-15 收尾）**：`entities/{servants,craft-essences,events,gacha}/<id>.md` 都是单文件，
+  没有 CN/JP 目录；中文/日文是字段，国服实装写 `## 进度`。旧 `entities/*/CN|JP` 不允许再生成。
+- 生成链：`raw` → `gen_canonical_servants.py` / `gen_canonical_ce.py` / `gen_canonical_events.py`；
+  从者资料/语音在 `references/lore|voices/<内部ID>.md`（一文件内中/日两段）。
 - 若需求涉及知识库/从者卡契约：
   1. 先读 fgo-wiki 的 `README.md`、`RULES.md`、`SCHEMA.md`，以及 FGOUID [wiki-data.md](modules/wiki-data.md)；
-  2. fgo-wiki 的 `data/*.json` 是生成物，不手改；按仓库脚本/生成流程走（从者卡管线在 `card-render/build_data.py`）；
-  3. 回到 FGOUID 重新同步、跑 `bash tools/test.sh` 与 `check_docs.py`。
-- 截至 2026-12-15，`/home/user/fgo-wiki` 本地工作树有未提交改动（`references/lore/`、`scripts/` 等）；动前先 `git status`，不要顺手提交他人的改动。
-- 本次 FGOUID 会话没有修改 fgo-wiki，只消费其产物。
+  2. `data/*.json` 是生成物，不手改；从者卡管线是 `scripts/gen_servant_cards.py`（raw 直出）；
+  3. 修改后跑 fgo-wiki `scripts/sync_all.py`（或对应 `--only`），再回 FGOUID 同步、测试、`check_docs.py`；
+  4. 旧 `gen_cards_jp.py` / `data/servant_cards_jp.json` / CN/JP 目录已退役，不要恢复。
 
 ## 3. 新会话先读什么
 

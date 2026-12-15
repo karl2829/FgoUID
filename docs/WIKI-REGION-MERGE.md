@@ -1,3 +1,7 @@
+> **历史方案（2026-12-07 已执行，后续善后在 2026-12-15 收尾）。** 当前规范以
+> [`modules/wiki-data.md`](modules/wiki-data.md)、`docs/HANDOFF.md` 和 fgo-wiki 的 `RULES.md`/`SCHEMA.md` 为准；
+> 本文保留两轮调研记录。
+
 # fgo-wiki 国服/日服合并 —— 完整调研与可行性方案
 
 > 2026-12-07 第二轮调研（用户决定「一步到位」重构）。

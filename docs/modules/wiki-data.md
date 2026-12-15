@@ -97,8 +97,8 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | **官网活动** | `official_events` | 官网公告清洗后的活动（title/start/end/kind/url）|
 | **官网卡池** | `official_gacha` | 官网公告清洗后的卡池（title/start/end/banner）|
 | 从者卡模型 | `servant_card_entities`（487，`current_data`/`latest_data`）| zlib JSON；含 `art_urls`（四再临+灵衣，来自 raw），玛修手工注入 |
-| 礼装 | `craft_essences`（2723，单行 `name`/`name_jp`/`cn_released`）| 同 ID 一行 |
-| 礼装详情 | `ce_details`（2733，单行）| 卡面/效果/解说，国服优先、日服补空 |
+| 礼装 | `craft_essences`（2725，单行 `name`/`name_jp`/`cn_released`）| 同 ID 一行 |
+| 礼装详情 | `ce_details`（2735，单行）| 卡面/效果/解说，国服优先、日服补空 |
 | 活动/卡池（旧）| `events` / `gacha` / `gacha_names` | 保留给抽卡记录/历史归属，**不再用于活动/卡池展示** |
 | 别名/派生 | `aliases`（仅真实别名，一别名一条目）、`servant_cno`、`bond_ce`、`bond_bonus*`、`svt_ascension`、`svt_strengthening`、`quest_names`、`shop_names`、`mystic_codes`、`craft_essences`… | 由各 sync 脚本写入 |
 
@@ -195,11 +195,13 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 
 ### 6.5 每日自动同步 `tools/daily_sync.py`（cron 20:00）
 
-1. wiki `scripts/sync_all.py`（增量拉取 → 生成 canonical/契约）
+1. wiki `scripts/sync_all.py`（增量拉取 → canonical 从者/礼装/活动 + references + 卡契约）
 2. FGOUID `tools/export_official.py`（官网公告 → wiki `data/official_announcements.json`；与旧文件合并、按 365 天裁剪）
 3. FGOUID `tools/sync_all.py`（含 `sync_official.py` → `fgo.db`）
-4. 校验（从者/五星/卡片/玛修/官网活动与卡池非空）→ 提交两仓 → push origin+server → 服务器 reset（**不重启容器**）
+4. 校验（从者/五星/卡片/玛修/官网活动与卡池非空）→ 提交两仓（wiki 含 `references/`）→ push origin+server → 服务器 reset（**不重启容器**）
 - cron 无代理变量：脚本内补 `HTTP(S)_PROXY=127.0.0.1:7890`。
+- `references/lore|voices/{id}.md` 按内部 ID、一个文件内中/日两段；FGOUID 不消费 references。
+- 旧 `gen_cards_jp.py` / `data/servant_cards_jp.json` 已退役；从者卡契约只保留 `data/servant_cards.json`。
 
 ### 6.6 从者资料细分卡（2026-12-10）
 
@@ -424,8 +426,8 @@ SAVE_IMG=1 bash /home/user/fgo/tools/ws_test.sh 'fgo从者追加技能 玛修' 3
 ```sql
 SELECT COUNT(*) FROM servant_entities;        -- 487
 SELECT COUNT(*) FROM servant_card_entities;   -- 487
-SELECT COUNT(*) FROM craft_essences;          -- 2723
-SELECT COUNT(*) FROM ce_details;              -- 2733
+SELECT COUNT(*) FROM craft_essences;          -- 2725
+SELECT COUNT(*) FROM ce_details;              -- 2735
 SELECT COUNT(*) FROM official_events;         -- 16（活动+维护）
 SELECT COUNT(*) FROM official_gacha;          -- 12
 ```

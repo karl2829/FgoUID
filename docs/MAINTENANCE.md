@@ -20,12 +20,15 @@
 维护者（AI 助手）**同时负责两边**。wiki 侧不需要切账号，直接用：
 
 ```bash
-# 单个从者重生成 MD（generate.py 已支持 FGO_WIKI）
+# 单个从者重生成 canonical MD + references（无区服目录）
 cd /home/user/fgo-wiki
-FGO_WIKI=/home/user/fgo-wiki .venv/bin/python generate.py <从者id>
+FGO_WIKI=/home/user/fgo-wiki .venv/bin/python scripts/gen_canonical_servants.py --ids <从者id>
+FGO_WIKI=/home/user/fgo-wiki .venv/bin/python scripts/gen_references.py
+# 需要更新机器契约时
+FGO_WIKI=/home/user/fgo-wiki .venv/bin/python scripts/gen_servant_cards.py
 
 # 提交（只加自己改的文件）
-git add entities/servants/CN/<id>.md generate.py
+git add entities/servants/<id>.md references/lore/<id>.md references/voices/<id>.md
 git commit -m "data(servant): ..."
 git push origin main
 ```

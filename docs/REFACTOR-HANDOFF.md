@@ -1,4 +1,4 @@
-# 无区服重构交接（2026-12-07 · 已完成）
+# 无区服重构交接（2026-12-07；2026-12-15 善后收尾）
 
 ## 结论
 
@@ -11,8 +11,8 @@ FGOUID 从者/卡模型改单行存储，`servants` / `servant_cards` 兼容视�
 | 类型 | canonical 文件 | 字段 |
 |---|---|---|
 | 从者 | 487 | 中文/日文、数值一份、进度、强化历史 |
-| 礼装 | 2723 | 双语效果/解说、进度 |
-| 活动 | 395 | 双语、国服/日服档期 |
+| 礼装 | 2725 | 双语效果/解说、进度 |
+| 活动 | 396 | 双语、国服/日服档期 |
 | 卡池 | 89 | 单 ID（CN/JP ID 不同，不跨区合并）、进度 |
 
 - 生成器：`scripts/gen_canonical_servants.py` / `gen_canonical_ce.py` / `gen_canonical_events.py` / `gen_canonical_gacha.py`
@@ -22,7 +22,7 @@ FGOUID 从者/卡模型改单行存储，`servants` / `servant_cards` 兼容视�
 
 ### FGOUID
 - 单行表：`servant_entities`（487，`cn_released`）、`servant_card_entities`（487，`current_data/latest_data`）、
-  `craft_essences`（2723，`name`/`name_jp`/`cn_released`）、`ce_details`（2733，同 ID 一行）
+  `craft_essences`（2725，`name`/`name_jp`/`cn_released`）、`ce_details`（2735，同 ID 一行）
 - 视图：`servants` / `servant_cards` 已删除（`tests/test_data_contract.py::test_no_region_compat_views` 守卫）
 - 手工玛修：`data/manual_servant_cards.json`（全量重建时注入，不覆盖）
 - 设置：`数据进度 国服/最新`，`fgo<名> 最新`
@@ -55,6 +55,18 @@ cd /home/user/fgo/FGOUID && bash tools/test.sh
 - 礼装已收成单行（批次 D）：`craft_essences`/`ce_details` 同一 ID 一行，`name`/`name_jp`/`cn_released`；
 - 活动/卡池仍按 CN/JP 投影行：这两类国服/日服 ID 本身就不同、档期独立，不是重复副本。
 
+## 2026-12-15 善后收尾
+
+- 四个 active 生成器全部从 raw 直出，不再写 CN/JP 目录：`gen_canonical_servants.py`、
+  `gen_canonical_ce.py`、`gen_canonical_events.py`、`gen_gacha_md.py`；
+- `references/lore|voices/{id}.md` 改为内部 ID、一个文件内中/日两段；`generate.py` 不再写 references；
+- `sync_all` 接入 references / 礼装 canonical / 活动 canonical；
+- `daily_sync` 提交范围加 `references/`；
+- 删除旧 `gen_cards_jp.py`、`data/servant_cards_jp.json`、`generate_all_servants.py`、
+  `regen_all_servants.py`、`update_kb.py`、`gen_canonical_gacha.py`；
+- `card-render/build_data.py` 改 raw → 内存 MD，`FGO_WIKI` 生效；
+- wiki 文档（README/RULES/SCHEMA/card-render）同步为无区服模型。
+
 ## 部署记录（2026-12-07）
 
 - 批次 C `a1704a8` 已 reset 到服务器并重启（`ng-gscore`），插件导入成功。
@@ -62,4 +74,4 @@ cd /home/user/fgo/FGOUID && bash tools/test.sh
 - ws 实测：`fgo从者 摩根`、`fgo从者 玛修`（手工卡）、`fgo从者 摩根 最新`、`fgo我的图鉴`、`fgo设置`、
   `fgo设置 数据进度 最新/国服` 均正常；设置卡状态条 8 项单行显示。
 - 批次 D 后 ws 实测：`fgo礼装 万华镜`、`fgo礼装 英霊極点：蘆屋道満`（国服未实装）正常，
-  解说/效果不再为空，帮助卡计数 2515 / 2723。
+  解说/效果不再为空，帮助卡计数 2515 / 2725。

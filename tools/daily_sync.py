@@ -113,10 +113,10 @@ def _sanity() -> tuple[bool, str]:
 def deploy() -> None:
     """提交数据变更并推到服务器。只提交数据文件，不碰代码。"""
     wiki_changed = bool(subprocess.run(
-        ["git", "status", "--porcelain", "entities", "data"],
+        ["git", "status", "--porcelain", "entities", "data", "references"],
         cwd=str(WIKI), capture_output=True, text=True).stdout.strip())
     if wiki_changed:
-        subprocess.run(["git", "add", "entities", "data"], cwd=str(WIKI))
+        subprocess.run(["git", "add", "entities", "data", "references"], cwd=str(WIKI))
         if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=str(WIKI)).returncode != 0:
             msg = f"data: 每日同步 {time.strftime('%Y-%m-%d')}"
             subprocess.run(["git", "commit", "-q", "-m", msg], cwd=str(WIKI))
@@ -183,7 +183,7 @@ def main() -> int:
     # 只看实体（MD）与官网公告数据：每日同步脚本会刷新 data/*_sync_state.json 的时间戳，
     # 那不是新数据，不能因此触发整库重建
     wiki_changed = bool(subprocess.run(
-        ["git", "status", "--porcelain", "entities", "data/official_announcements.json"],
+        ["git", "status", "--porcelain", "entities", "data/official_announcements.json", "references"],
         cwd=str(WIKI), capture_output=True, text=True).stdout.strip())
     if a.dry_run:
         log(f"(dry-run) wiki 是否有变更：{wiki_changed}")

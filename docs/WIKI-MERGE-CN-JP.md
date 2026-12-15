@@ -1,3 +1,7 @@
+> **历史方案（2026-12-07 已按「无区服 canonical」一步到位完成）。** 当前规范以
+> [`modules/wiki-data.md`](modules/wiki-data.md)、`docs/HANDOFF.md` 和 fgo-wiki 的 `RULES.md`/`SCHEMA.md` 为准；
+> 本文保留当时的选择过程。
+
 # 从者 MD 合并（国服/日服单文件）可行性分析
 
 > 现状：同一个从者维护 **两份 MD**（`entities/servants/CN/{id}.md` 和 `JP/{id}.md`），
