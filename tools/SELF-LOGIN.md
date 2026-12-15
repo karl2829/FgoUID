@@ -227,6 +227,14 @@ python3 tools/self_login.py probe --rg
 | `probe --rg` 隔 N 天仍成功 | 旧 `rgusk` 长期可用 |
 | access_key 过期后 `probe` 失败、但 `probe --rg` 成功 | **rgusk 能接手长期续期**（关键结论） |
 
+**续期顺序（2026-12-15 起，管理员实机测试用）**
+
+- 管理员 `fgo登录` 扫码时，除 `access_key` 外会再存一份 `rguid/rgusk`；
+- `fgo刷新` 续期**先试 `rguid/rgusk`**（不调 `member`，不会自己把 `rgusk` 换掉）；
+  失败再回退 `access_key`（会调 `member`，并顺手把最新 `rgusk` 存回来）；
+- 日志：`自用登录：续期方式=rgusk` 或 `=access_key`；失败会打 `rgusk 续期失败：…`
+- `status` 的「最近续期方式」直接显示上一次走的是哪条路。
+
 **首轮观察（2026-12-14 16:57，维护者自己的号）**
 
 - `rguid`：两次 `member` **未变** ⇒ 稳定账号 ID；
@@ -282,3 +290,4 @@ T+7d     probe --rg 测 B → 记结果 → capture-rg 换 C
 | 2026-12-14 | access_key 定为「账号级」；新增 `capture-rg` / `probe` 两个诊断命令 |
 | 2026-12-14 | 首轮观察：rguid 稳定、rgusk 每次轮换、旧值轮换后立刻仍可用 |
 | 2026-12-15 | 第二轮：隔 1 天旧 rgusk 已失效 → 结论：不可作为长期凭据，仅保留 access_key |
+| 2026-12-15 | 管理员续期改为「先 rgusk、失败回退 access_key」，用于实机测 rgusk 有效期 |
