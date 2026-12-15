@@ -20,7 +20,7 @@
 
 | 模块 | 文档 | 覆盖的指令 |
 |---|---|---|
-| wiki 数据与卡片 | [modules/wiki-data.md](modules/wiki-data.md) | `fgo从者`、`fgo礼装`、`fgo御主衣服`、`fgo待强化`、`fgo强化`、`fgo羁绊礼装` |
+| wiki 数据与卡片 | [modules/wiki-data.md](modules/wiki-data.md) | `fgo从者`、`fgo立绘`、`fgo礼装`、`fgo御主衣服`、`fgo待强化`、`fgo强化`、`fgo羁绊礼装` |
 | 别名系统 | [modules/alias.md](modules/alias.md) | `fgo别名`、自由查询的别名部分 |
 | 礼装羁绊加成 | [modules/bond-bonus.md](modules/bond-bonus.md) | `fgo羁绊户口`、`fgo羁绊加成` |
 | 卡池与活动 | [modules/gacha-event.md](modules/gacha-event.md) | `fgo卡池`、`fgo活动`、`fgo日历` |
@@ -42,6 +42,7 @@
 | `fgo测试` | — | ops（链路自检）|
 | `fgo帮助` | — | ops |
 | `fgo从者 <名/编号>` | — | wiki-data（从者卡；检索见 search-routing）|
+| `fgo立绘 <名/编号>` / `fgo<名>立绘` | — | wiki-data（从者 4 张原立绘 2×2 卡）|
 | `fgo礼装 <名/编号>` | — | wiki-data（礼装卡；检索见 search-routing）|
 | `fgo御主衣服 <名>` | — | wiki-data（御主衣服卡；检索见 search-routing）|
 | `fgo活动` / `fgo卡池` / `fgo日历` | 活动日历 | gacha-event |
