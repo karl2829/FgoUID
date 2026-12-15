@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import render, store
 from . import stars
-from .trait_card import class_asset
+from .trait_card import class_asset, pre_quality
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "tokou_card.html"
@@ -278,13 +278,15 @@ async def _get_png(html: str, prefix: str, quality: str,
 async def get_list_png(items: list[dict], quality: str = "hd") -> bytes | None:
     if not items:
         return None
-    return await _get_png(list_html(items), "tokou_list", quality)
+    return await _get_png(list_html(items), "tokou_list", pre_quality(quality, len(items)))
 
 
 async def get_target_png(model: dict, quality: str = "hd") -> bytes | None:
     if not model or not model.get("item"):
         return None
     html = target_html(model)
+    weight = sum(int(t.get("count") or 0)
+                 for t in (model.get("targets") or {}).values())
     sid = str(model["item"].get("id") or "")
     extra = None
     if sid:
@@ -295,4 +297,4 @@ async def get_target_png(model: dict, quality: str = "hd") -> bytes | None:
                 fetch.remote_images, {f"face_{sid}.png": FACE.format(sid)}, 4)
         except Exception:
             extra = None
-    return await _get_png(html, "tokou_target", quality, extra)
+    return await _get_png(html, "tokou_target", pre_quality(quality, weight), extra)

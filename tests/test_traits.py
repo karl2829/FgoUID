@@ -80,6 +80,13 @@ def test_trait_command_registration_and_known_subcommands():
     assert "trait.parse_query" in src
 
 
+def test_heavy_cards_pre_use_std_to_avoid_double_render():
+    assert trait_card.pre_quality("hd", 89) == "hd"
+    assert trait_card.pre_quality("hd", 151) == "std"
+    assert trait_card.pre_quality("std", 500) == "std"
+    assert trait_card.pre_quality("lite", 500) == "lite"
+
+
 def test_trait_cards_have_no_placeholders_or_personal_time():
     items = trait.index()
     html = trait_card.index_html(items, trait.total_servants())
