@@ -21,6 +21,9 @@ WIDTH, BLEED, MARGIN = 1080, 30, 8
 
 FOOT = "数据来源　fgo-wiki · Atlas　｜　版权所有　TYPE-MOON / FGO PROJECT"
 
+# 目前只在技能卡展示 ATK/HP 排名；版式确认后再扩到 np/append/class。
+STATS_MODES = {"skills"}
+
 
 def _cw(t: str) -> float:
     """字宽估算：中日文字符 1，其余 0.55。"""
@@ -131,7 +134,40 @@ def _png_height(png: bytes) -> int:
     return 0
 
 
-def _brief_html(b: dict, card_title: str) -> str:
+def _stat_block(b: dict) -> str:
+    """资料卡头右侧的 ATK/HP + 排名（简洁版，与大从者卡一致）。"""
+    try:
+        from .servant_rank import ranks_for
+
+        ranks = ranks_for(str(b.get("servant_id") or "")) or {}
+    except Exception:
+        ranks = {}
+    cells = []
+    for key, label in (("atk", "A T K"), ("hp", "H P")):
+        try:
+            val = int(b.get(key) or 0)
+        except (TypeError, ValueError):
+            val = 0
+        value = f"{val:,}" if val else "-"
+        lvl = _html.escape(str(b.get("level") or "90"))
+        r = ranks.get(key) or {}
+        if r:
+            try:
+                rk = (f'职阶 <b>{int(r["class_rank"])}</b>/{int(r["class_total"])}'
+                      f' · 全从者 <b>{int(r["all_rank"])}</b>/{int(r["all_total"])}')
+            except (KeyError, TypeError, ValueError):
+                rk = "-"
+        else:
+            rk = "-"
+        cells.append(
+            f'<div class="ist"><div class="lb">{label}</div>'
+            f'<div class="v">{value}<small>Lv.{lvl}</small></div>'
+            f'<div class="rk">{rk}</div></div>'
+        )
+    return '<div class="info-stats">' + "".join(cells) + "</div>"
+
+
+def _brief_html(b: dict, card_title: str, stats_html: str = "") -> str:
     face_name = b.get("face_name") or f"face_CN_{b.get('servant_id') or '0'}.png"
     cls_icon = str(b.get("class_icon") or "")
     if cls_icon:
@@ -155,7 +191,8 @@ def _brief_html(b: dict, card_title: str) -> str:
                 values.append(v)
     except Exception:
         pass
-    name, name_size = _fit_name(str(b.get("name") or ""))
+    name, name_size = _fit_name(str(b.get("name") or ""),
+                                 max_width=520.0 if stats_html else 840.0)
     lines = _wrap_traits(values, max_units=64.0)
     traits_html = ('<div class="tlines">'
                    + "".join(f'<div class="tline">{_html.escape(line)}</div>' for line in lines)
@@ -174,7 +211,9 @@ def _brief_html(b: dict, card_title: str) -> str:
         f'<div class="name" style="font-size:{name_size}px">{_html.escape(name)}</div>'
         f'<div class="traits-text">{traits_html}</div>'
         '</div></div>'
-        '</div></div>'
+        '</div>'
+        + stats_html +
+        '</div>'
     )
 
 def _skill_card(sk: dict) -> str:
@@ -400,8 +439,11 @@ def build_html(built: dict) -> str:
               "np": _np_html}[d["kind"]](d)
     if d.get("missing"):
         detail = f'<div class="empty">{_html.escape(d["missing"])}</div>'
+    stats_html = ""
+    if built.get("mode") in STATS_MODES:
+        stats_html = _stat_block(built["brief"])
     values = {
-        "BRIEF": _brief_html(built["brief"], built.get("card_title") or ""),
+        "BRIEF": _brief_html(built["brief"], built.get("card_title") or "", stats_html),
         "SECTION_TITLE": _html.escape(built.get("title") or ""),
         "SET_LINE": _html.escape(built.get("set_line") or ""),
         "DETAIL": detail,
