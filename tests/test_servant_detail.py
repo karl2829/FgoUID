@@ -286,3 +286,25 @@ def test_append_skills_have_japanese_names():
 def test_class_skills_have_japanese_names():
     html = sc.build_html(sd.build("100100", "class"))
     assert "対魔力 A" in html and "騎乗 B" in html
+
+
+def test_skill_card_has_atk_hp_stats_and_ranks():
+    b = sd.build("100100", "skills")
+    assert b["brief"]["atk"] == 11221 and b["brief"]["hp"] == 15150
+    html = sc.build_html(b)
+    assert 'class="info-stats"' in html
+    assert "11,221" in html and "15,150" in html
+    assert "职阶" in html and "全从者" in html and "475" in html
+
+
+def test_stats_only_on_skill_card_for_now():
+    for mode in ("np", "append", "class"):
+        html = sc.build_html(sd.build("100100", mode))
+        assert 'class="info-stats"' not in html
+
+
+def test_unobtainable_skill_card_rank_shows_dash():
+    b = sd.build("1700100", "skills")     # 所罗门：不可获得
+    html = sc.build_html(b)
+    assert 'class="info-stats"' in html
+    assert '<div class="rk">-</div>' in html
