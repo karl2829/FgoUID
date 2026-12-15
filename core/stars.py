@@ -31,7 +31,11 @@ def text(rarity) -> str:
     return f"★{n}" if n > 0 else ""
 
 
-def _px(extra: str, default: int = 14) -> int:
+# 星级图统一高度：与从者卡「No. 编号」字高对齐（No. 字号 10.5px 的可见字高 ≈ 17px 图高）
+STAR_PX = 17
+
+
+def _px(extra: str, default: int = STAR_PX) -> int:
     """从 ``extra`` 里抠出字号，图片星级按同尺寸渲染。"""
     import re
     m = re.search(r"font-size\s*:\s*(\d+(?:\.\d+)?)px", extra or "")
@@ -47,7 +51,7 @@ def span(rarity, extra: str = "") -> str:
     n = int(rarity or 0)
     if n <= 0:
         return ""
-    px = _px(extra)
+    px = _px(extra, STAR_PX)
     n = max(1, min(5, n))
     style = "line-height:1;white-space:nowrap"
     if extra:

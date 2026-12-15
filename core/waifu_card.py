@@ -112,7 +112,7 @@ def waifu_html(model: dict) -> str:
         "NAME_JP": esc(model["name_jp"] or "&nbsp;") if model["name_jp"] else "&nbsp;",
         "ICON": esc(model["icon"]),
         "CLASS": esc(model["class"]),
-        "STARS": _stars.span(model["stars"], "font-size:19px"),
+        "STARS": _stars.span(model["stars"]),
         "QUOTE": esc(model["quote"]),
         "POOL": str(model["pool"]),
         "DAY_NO": "D A I L Y　W I F U",
