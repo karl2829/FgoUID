@@ -233,8 +233,10 @@ def cmd_probe(args) -> int:
                                   str(rec.get("dataVer") or "0"),
                                   str(rec.get("deviceid") or ""))
         except Exception as err:
-            print(f"✗ 旧 rguid/rgusk 换会话失败：{type(err).__name__}"
+            print(f"✗ 旧 rguid/rgusk 换会话失败：{type(err).__name__}：{err}"
                   f"（已保存 {self_login.status().get('rg_days', 0)} 天）")
+            print("  说明：每次 member 都会换一把新 rgusk，旧值可能已被后续刷新顶掉；"
+                  "也可能是旧值到期。")
             return 2
         print(f"✓ 旧 rgusk 仍能换会话（已保存 {self_login.status().get('rg_days', 0)} 天）")
         return 0
