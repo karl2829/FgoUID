@@ -170,3 +170,13 @@ def test_login_shows_all_records_by_default():
     body = src[i:i + 6000]
     assert 'userprofile_load(account, "all")' in body
     assert "已导出全部抽卡记录" in body
+
+
+def test_art_command_registered_and_routed():
+    src = _src()
+    assert '@sv.on_command("立绘", block=True)' in src
+    assert 'query.endswith("立绘")' in src
+    assert 'name.endswith("立绘")' in src
+    assert "async def _send_servant_art" in src
+    block = src[src.index("KNOWN_SUBCOMMANDS = ("):src.index(")", src.index("KNOWN_SUBCOMMANDS = ("))]
+    assert '"立绘"' in block
