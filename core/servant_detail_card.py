@@ -175,7 +175,8 @@ def _brief_html(b: dict, card_title: str, stats_html: str = "") -> str:
                     f'src="../assets/{_html.escape(cls_icon)}"></span>')
     else:
         cls_chip = f'<span class="cls">{_html.escape(b.get("class_cn") or b.get("class") or "")}</span>'
-    stars = f'<span class="stars">★{b["rarity"]}</span>' if b.get("rarity") else ""
+    from . import stars as _stars
+    stars = _stars.span(b.get("rarity")) if b.get("rarity") else ""
     values = []
     for v in [str(b.get("camp") or "")] + [str(t) for t in (b.get("traits") or [])]:
         v = v.strip()
