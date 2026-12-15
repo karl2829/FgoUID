@@ -142,6 +142,15 @@ def test_tier_colors_progress():
     assert rating.progressive(1.50) == "#4FC3F7"
 
 
+def test_rating_uses_rank_palette_for_every_tier():
+    from core import rating
+
+    for rate in (0.50, 0.75, 0.90, 1.00, 1.10, 1.30, 1.50):
+        tier, _, color = rating.rating(rate)
+        assert color == rating.progressive(rate)
+        assert tier in rating.PROGRESSIVE
+
+
 def test_row_uses_tier_color_for_all_stats(monkeypatch):
     members = _patch(monkeypatch, {"1": 1}, {"u1": _model(7000, 1.36, name="甲")})
     h = gacha_rank_card.html(_build(members), set())

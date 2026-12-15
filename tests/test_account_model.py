@@ -17,6 +17,14 @@ def test_minimal_rep_does_not_crash():
     assert m["five_owned"] == 0
 
 
+def test_account_card_rate_uses_unified_tier_color():
+    from core.account_card import card_html, card_model
+
+    m = card_model(_rep(), {}, "year")
+    html = card_html(m)
+    assert f'.verdict .rate{{font-size:30px;color:{m["tier_color"]}' in html
+
+
 def test_grail_drops_goes_into_base_and_note():
     items = [{"itemId": 7998, "num": 15}, {"itemId": 7999, "num": 3}]
     m = card_model(_rep(userItem=items), {}, "year")

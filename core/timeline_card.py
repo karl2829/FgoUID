@@ -58,15 +58,19 @@ def _kpi(model: dict) -> str:
               f'<div class="mtx"><div class="mname">{nickname.to_html(str(m.get("name") or "未知御主"))}</div>'
               f'<div class="muid">UID {_html.escape(str(m.get("uid") or ""))}</div></div></div>')
     items = [
-        ("五 星 出 货", f'{w["five"]:,}<s>骑</s>', "含重复，只算实际抽到"),
-        ("近一年图鉴", f'{w["unique"]:,}<s>位</s>', "不重复的五星从者"),
-        ("总 抽 数", f'{w["draws"]:,}<s>抽</s>', "按卡池开卡时间归入近一年"),
-        ("近一年出货率", f'{w["rate"]:.2f}<s>%</s>', "（五星−福袋）÷（抽数−福袋抽数）"),
-        ("福 袋", f'{w.get("bag_times", w["bag"])}<s>次</s>', "本期开出次数"),
+        ("五 星 出 货", f'{w["five"]:,}<s>骑</s>', "含重复，只算实际抽到", ""),
+        ("近一年图鉴", f'{w["unique"]:,}<s>位</s>', "不重复的五星从者", ""),
+        ("总 抽 数", f'{w["draws"]:,}<s>抽</s>', "按卡池开卡时间归入近一年", ""),
+        ("近一年出货率", f'{w["rate"]:.2f}<s>%</s>', "（五星−福袋）÷（抽数−福袋抽数）",
+         model.get("tier_color") or ""),
+        ("福 袋", f'{w.get("bag_times", w["bag"])}<s>次</s>', "本期开出次数", ""),
     ]
-    return master + "".join(f'<div class="b"><div class="k">{k}</div>'
-                            f'<div class="v">{v}</div></div>'
-                            for k, v, d in items)
+    out = []
+    for k, v, d, color in items:
+        style = f' style="color:{color}"' if color else ""
+        out.append(f'<div class="b"><div class="k">{k}</div>'
+                   f'<div class="v"{style}>{v}</div></div>')
+    return master + "".join(out)
 
 
 def _analysis(model: dict) -> str:
