@@ -1183,20 +1183,16 @@ async def _bond_rank_impl(bot: Bot, ev: Event, arg: str = ""):
     """按「能吃几张羁绊加成礼装」给从者排序；带职阶就是该职阶全量。"""
     from .core import bond_rank, bond_rank_card
 
-    # 数字 = 显示多少组（默认 10 组）；否则当职阶
-    top_n, cls_arg = 10, arg
-    if arg.isdigit():
-        top_n, cls_arg = max(1, min(int(arg), 20)), ""
-    cls_key = bond_rank.parse_class(cls_arg) if cls_arg else ""
-    if cls_arg and not cls_key:
-        return await bot.send(
-            "职阶认不出来，可以写：fgo羁绊户口 术阶\n"
-            "支持的写法：剑/弓/枪/骑/术/杀/狂/额外，或 saber/caster 这种英文\n"
-            "也可以给数字：fgo羁绊户口 15（显示前 15 组）")
+    # 空 = 默认展示前 15 组；数字 = 户口数量；职阶/EX1/EX2 可加数量
+    cls_key, count, top, err = bond_rank.parse_query(arg)
+    if err:
+        return await bot.send(err)
 
-    model = bond_rank.rank_grouped(cls_key, top=0 if cls_key else top_n)
+    model = bond_rank.rank_grouped(cls_key, top=top, count=count)
     if not model["groups"]:
-        return await bot.send("没有符合条件的从者")
+        what = f"{model['cls_cn']} · " if model.get("cls_cn") else ""
+        what += f"{count} 户口" if count is not None else "户口"
+        return await bot.send(f"没有符合条件的从者（{what}）")
 
     if image_on(ev):
         png = await bond_rank_card.get_png(model, quality_of(ev))
@@ -1204,7 +1200,11 @@ async def _bond_rank_impl(bot: Bot, ev: Event, arg: str = ""):
             return await bot.send(MessageSegment.image(png))
 
     jp_txt = f"（含日服 {model['jp_total']} 位）" if model.get("jp_total") else ""
-    lines = [f"【羁绊户口】{model['cls_cn'] or '户口最多'}"
+    label = (f"{model['cls_cn']} · {count} 户口" if model.get("count") is not None
+             and model.get("cls_cn") else
+             (f"{count} 户口" if model.get("count") is not None else
+              (model["cls_cn"] or "户口最多")))
+    lines = [f"【羁绊户口】{label}"
              f"　{model['total_groups']} 种组合 / {model['total_svts']} 位{jp_txt}"]
     for g in model["groups"]:
         ces = "、".join(c["name"] for c in g["ces"][:5])

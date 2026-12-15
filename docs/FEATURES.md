@@ -52,7 +52,7 @@
 | `fgo我的羁绊` | 羁绊一览/羁绊查询 | profile |
 | `fgo我的从者` / `fgo我的百级从者` | —（两条同输出）| profile |
 | `fgo我的硬币 [从者]` | 硬币/币/金币 | profile |
-| `fgo羁绊户口` | 户口 | bond-bonus |
+| `fgo羁绊户口 [职阶/EX1/EX2/户口数]` | 户口 | bond-bonus |
 | `fgo羁绊加成 <礼装>` | 羁绊加成礼装 | bond-bonus |
 | `fgo羁绊礼装` | 羁绊礼装从者 | wiki-data |
 | `fgo抽卡记录` | 召唤记录/记录抽卡 | gacha-history |
