@@ -57,18 +57,29 @@ def test_tokou_unknown_servant_and_text_fallback():
     text = tokou.format_targets(model)
     assert "【从者特攻】" in text and "迦摩" in text
     assert "爱炎" in text and "魅惑" in text and "万物特攻" in text
+    # 默认列表最多 100 位，顶部标明未展示完全
+    listed = tokou.format_list(items)
+    assert "仅展示前 100 位" in listed and "未展示完全" in listed
+    # 按职阶筛选 + 目标卡每个目标最多 100 位
+    earth = tokou.for_servant("2300500")
+    text = tokou.format_targets(earth)
+    assert "仅展示前 100 位" in text and "混沌" in text
+    filtered = tokou.format_targets(earth, "saber", "剑士")
+    assert "已按职阶筛选：剑士" in filtered
 
 
 def test_tokou_command_registration():
     from pathlib import Path
 
     src = (Path(__file__).resolve().parent.parent / "__init__.py").read_text(encoding="utf-8")
-    assert '@sv.on_fullmatch("特攻", block=True)' in src
+    assert '@sv.on_command("特攻", block=True)' in src
+    assert '@sv.on_fullmatch("特攻", block=True)' not in src
     assert '@sv.on_fullmatch("特攻从者"' not in src
     # 完全式由既有「从者」指令承接，避免与从者卡指令抢匹配
     assert '@sv.on_command("从者特攻对象"' not in src
     assert 'name.startswith("特攻")' in src
     assert "tokou.parse_target_query" not in src
+    assert "split_class_filter" in src
 
 
 def test_tokou_cards_have_no_placeholders_or_personal_time():
@@ -76,12 +87,19 @@ def test_tokou_cards_have_no_placeholders_or_personal_time():
     html = tokou_card.list_html(items)
     assert "{{" not in html
     assert "特攻从者" in html and "万物" in html and "多重" in html
-    assert "cls_mooncancer.png" in html
+    assert "cls_saber.png" in html
     assert '<div class="grid">' in html and '<div class="cell">' in html
-    assert "../assets/face_" in html
+    assert html.count("../assets/face_") == 100
+    assert '<div class="warn">' in html and "未展示完全" in html
+    assert "仅展示前 100 位" in html
     assert "数据截至" not in html
     assert "fgo-wiki" in html and "TYPE-MOON" in html
     assert '<div class="orn"><i></i><b></b><i></i></div>' in html
+    ex1 = tokou_card.list_html(items, "ex1", "EX1")
+    assert "仅看 EX1" in ex1 and "cls_mooncancer.png" in ex1
+    assert ex1.count("../assets/face_") == sum(
+        1 for it in items if str(it.get("class")).lower() in
+        {"shielder", "ruler", "avenger", "mooncancer"})
 
     model = tokou.for_servant("1101100")
     html = tokou_card.target_html(model)
@@ -96,7 +114,12 @@ def test_tokou_cards_have_no_placeholders_or_personal_time():
     html = tokou_card.target_html(tokou.for_servant("504200"))
     assert "混沌" in html and "善" in html and "魔性" in html
     assert "多重特攻" in html
-    # 特性目标有按职阶名单
+    # 特性目标有按职阶名单；每个目标最多展示 100 位并顶部提醒
     html = tokou_card.target_html(tokou.for_servant("2300500"))
     assert "混沌" in html and "剑士" in html and "cls_saber.png" in html
     assert '<div class="grid">' in html and "../assets/face_" in html
+    assert html.count("../assets/face_") == 101  # 身份头像 + 前 100 位目标
+    assert '<div class="warn">' in html and "仅展示前 100 位" in html
+    filtered = tokou_card.target_html(tokou.for_servant("2300500"), "saber", "剑士")
+    assert "已按职阶筛选：剑士" in filtered and "仅看 剑士" in filtered
+    assert filtered.count("../assets/face_") <= 101

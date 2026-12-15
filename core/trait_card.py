@@ -8,6 +8,7 @@ import html as _html
 from pathlib import Path
 
 from . import render, store
+from .parsing import FILTER_HINT, MAX_SERVANTS, select_servants
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "trait_card.html"
@@ -46,7 +47,7 @@ def class_asset(cls: str) -> str:
 
 def pre_quality(quality: str, weight: int) -> str:
     """大卡预估：HD 直接改用 std，省掉「先渲染 HD 再超限重渲染」的一次耗时。"""
-    if quality == "hd" and weight > 150:
+    if quality == "hd" and weight > 80:
         return "std"
     return quality
 
@@ -113,6 +114,12 @@ def _fill(values: dict) -> str:
     return tpl
 
 
+def _display_name(it: dict) -> str:
+    name = str(it.get("name") or "")
+    aliases = it.get("aliases") or []
+    return f"{name}（{'／'.join(str(a) for a in aliases)}）" if aliases else name
+
+
 def _index_body(items: list[dict]) -> str:
     rows = []
     for i in range(0, len(items), 3):
@@ -125,38 +132,62 @@ def _index_body(items: list[dict]) -> str:
                 cells.append('<div class="ii"></div>')
                 continue
             cells.append(
-                f'<div class="ii"><div class="in">{_esc(it.get("name"))}</div>'
+                f'<div class="ii"><div class="in">{_esc(_display_name(it))}</div>'
                 f'<div class="ic">{int(it.get("count") or 0)} 人</div></div>'
             )
         rows.append('<div class="irow">' + "".join(cells) + "</div>")
     return '<div class="igrid">' + "".join(rows) + "</div>"
 
 
-def index_html(items: list[dict], total_servants: int = 0) -> str:
+def index_html(items: list[dict], total_servants: int = 0,
+               hidden_count: int = 0) -> str:
     if not items:
         body = '<div class="empty">尚未同步特性数据。</div>'
     else:
         body = _index_body(items)
-    sub = f"共 {len(items)} 个特性 · 收录 {total_servants} 位从者"
+    hidden = int(hidden_count or 0)
+    total = len(items) + hidden
+    sub = f"共 {total} 个特性 · 收录 {total_servants} 位从者"
+    if hidden:
+        sub += f" · {hidden} 个特性未展示"
+    note = (f"未展示 {hidden} 个特性仍可按名查询。"
+            "查持有某特性的从者：fgo从者特性 <特性> [职阶] / fgo<特性>特性从者 [职阶]；"
+            "特性页与成员数来自 fgo-wiki 反向索引。")
     return _fill({
         "EYEBROW_RIGHT": EYEBROW,
         "TITLE": "特性索引",
         "SUB": _esc(sub),
-        "PILL": f"{len(items)} 个特性",
+        "PILL": f"{total} 个特性" if hidden else f"{len(items)} 个特性",
         "BODY": body,
-        "NOTE": _esc(
-            "查持有某特性的从者：fgo从者特性 <特性> / fgo<特性>特性从者；"
-            "特性页与成员数来自 fgo-wiki 反向索引。"),
+        "NOTE": _esc(note),
         "FOOT": _esc(FOOT),
     })
 
 
-def _members_body(item: dict) -> str:
-    servants = item.get("servants") or []
-    if not servants:
-        return '<div class="empty">暂无收录从者。</div>'
-    out = []
-    for (_, cls), rows in _class_groups(servants):
+def servant_notice(sel: dict, *, total_label: str = "该特性") -> str:
+    if sel["truncated"]:
+        return (
+            f'<div class="warn">⚠ 未展示完全：符合条件 {sel["matched"]} 位，'
+            f'仅展示前 {sel["shown"]} 位（另有 {sel["hidden"]} 位未展示）。'
+            f'可按职阶筛选：{_esc(FILTER_HINT)}</div>'
+        )
+    if sel["cls_key"]:
+        return (
+            f'<div class="warn">已按职阶筛选：{_esc(sel["cls_label"])}'
+            f'（{total_label}共 {sel["total"]} 位，其余 '
+            f'{max(0, sel["total"] - sel["matched"])} 位未展示）。'
+            f'可换用其他职阶筛选：{_esc(FILTER_HINT)}</div>'
+        )
+    return ""
+
+
+def _members_body(sel: dict) -> str:
+    out = [servant_notice(sel, total_label="该特性")]
+    if not sel["servants"]:
+        out.append('<div class="empty">' + (
+            "该职阶没有持有此特性的从者。" if sel["cls_key"] else "暂无收录从者。"
+        ) + "</div>")
+    for (_, cls), rows in _class_groups(sel["servants"]):
         cls_cn = rows[0].get("class_cn") or cls
         icon = (
             f'<img class="cic" src="../assets/{class_asset(cls)}">' if cls else ""
@@ -170,27 +201,36 @@ def _members_body(item: dict) -> str:
     return "".join(out)
 
 
-def members_html(item: dict) -> str:
+def members_html(item: dict, cls_key: str | None = None,
+                 cls_label: str | None = None, sel: dict | None = None) -> str:
     if not item:
         return _fill({
             "EYEBROW_RIGHT": EYEBROW, "TITLE": "从者特性", "SUB": "",
             "PILL": "", "BODY": '<div class="empty">未找到特性。</div>',
             "NOTE": "", "FOOT": _esc(FOOT),
         })
-    count = int(item.get("count") or 0)
+    if sel is None:
+        sel = select_servants(item.get("servants") or [], cls_key, MAX_SERVANTS)
+    count = sel["matched"]
+    total = sel["total"]
     jp = int(item.get("jp_only") or 0)
-    sub = f"{count} 位从者 · 按职阶"
-    if jp:
-        sub += f" · 仅日服 {jp} 位"
+    if sel["cls_key"]:
+        sub = f"仅看 {sel['cls_label']} · {count} 位 / 共 {total} 位"
+    else:
+        sub = f"{count} 位从者 · 按职阶"
+        if jp:
+            sub += f" · 仅日服 {jp} 位"
+    if sel["truncated"]:
+        sub += f" · 仅展示前 {sel['shown']} 位"
     return _fill({
         "EYEBROW_RIGHT": EYEBROW,
         "TITLE": f"从者特性 · {item.get('name', '')}",
         "SUB": _esc(sub),
-        "PILL": f"{count} 位",
-        "BODY": _members_body(item),
+        "PILL": f"前 {sel['shown']} 位" if sel["truncated"] else f"{count} 位",
+        "BODY": _members_body(sel),
         "NOTE": _esc(
             "日服 = 仅日服实装 · 部 = 仅部分形态 · 补 = Mooncell 补充 · "
-            "查其他特性：fgo特性"),
+            "查其他特性：fgo特性 · 职阶筛选：" + FILTER_HINT),
         "FOOT": _esc(FOOT),
     })
 
@@ -232,18 +272,21 @@ async def _get_png(html: str, prefix: str, quality: str,
 
 
 async def get_index_png(items: list[dict], total_servants: int = 0,
+                        hidden_count: int = 0,
                         quality: str = "hd") -> bytes | None:
     if not items:
         return None
-    html = index_html(items, total_servants)
+    html = index_html(items, total_servants, hidden_count)
     return await _get_png(html, "trait_index", pre_quality(quality, len(items)))
 
 
-async def get_members_png(item: dict, quality: str = "hd") -> bytes | None:
+async def get_members_png(item: dict, quality: str = "hd",
+                          cls_key: str | None = None,
+                          cls_label: str | None = None) -> bytes | None:
     if not item:
         return None
-    html = members_html(item)
-    weight = int(item.get("count") or len(item.get("servants") or []))
+    sel = select_servants(item.get("servants") or [], cls_key, MAX_SERVANTS)
+    html = members_html(item, cls_key, cls_label, sel=sel)
     return await _get_png(
-        html, "trait_members", pre_quality(quality, weight),
-        images_fn=lambda: fetch_faces(item.get("servants") or []))
+        html, "trait_members", pre_quality(quality, sel["shown"]),
+        images_fn=lambda: fetch_faces(sel["servants"]))

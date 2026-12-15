@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 
-from .db import bond_bonus_list, bond_bonus_one
+from .db import CLASS_TOKENS, bond_bonus_list, bond_bonus_one
 from . import search as searcher
 
 BOND_CLS = {
@@ -38,6 +38,121 @@ BOND_GROUPS = {
     "ex2": EX2,
     "常规": NORMAL7, "七骑": NORMAL7, "7骑": NORMAL7,
 }
+
+# ---- 特性/特攻列表的职阶筛选（与冠位 EX1/EX2 规则一致）----
+# EX1 = 盾兵+裁定者+复仇者+MoonCancer；EX2 = Alterego+Pretender+Foreigner+Beast*
+MAX_SERVANTS = 100
+FILTER_HINT = (
+    "常规七骑 / 剑 / 弓 / 枪 / 骑 / 术 / 杀 / 狂 / "
+    "ex / ex1 / ex2 / 盾 / 仇 / 尺 / 月癌 / 丑 / 伪 / 外 / 兽"
+)
+_FILTER_NORMAL7 = {"saber", "archer", "lancer", "rider", "caster", "assassin", "berserker"}
+_FILTER_EX1 = {"shielder", "ruler", "avenger", "mooncancer"}
+_FILTER_EX2_BASE = {"alterego", "pretender", "foreigner"}
+_CLASS_FILTER_ALIASES: dict[str, str] = {
+    tok.lower(): cid.lower() for tok, cid in CLASS_TOKENS
+}
+_CLASS_FILTER_ALIASES.update({
+    "ae": "alterego", "月癌": "mooncancer", "月癌阶": "mooncancer",
+    "丑阶": "alterego", "伪阶": "pretender", "外星人": "foreigner",
+    "外星人阶": "foreigner", "复仇": "avenger", "复仇阶": "avenger",
+    "尺阶": "ruler", "盾阶": "shielder", "兽阶": "beast",
+    "常规七骑": "normal7", "常规": "normal7", "七骑": "normal7",
+    "7骑": "normal7", "ex": "ex", "ex1": "ex1", "ex2": "ex2",
+    "extra": "ex", "额外": "ex",
+})
+_CLASS_FILTER_LABELS = {
+    "normal7": "常规七骑", "ex": "EX", "ex1": "EX1", "ex2": "EX2",
+    "saber": "剑士", "archer": "弓兵", "lancer": "枪兵", "rider": "骑兵",
+    "caster": "魔术师", "assassin": "暗杀者", "berserker": "狂战士",
+    "shielder": "盾兵", "ruler": "裁定者", "avenger": "复仇者",
+    "mooncancer": "MoonCancer", "alterego": "Alterego", "foreigner": "降临者",
+    "pretender": "Pretender", "beast": "兽",
+}
+
+
+def parse_class_filter(token: str) -> str | None:
+    """把职阶/分组别名统一成内部筛选键；认不出返回 None。
+
+    认：常规七骑/七骑/常规；剑/弓/枪/骑/术/杀/狂及全称、英文、日文；
+    盾/仇/尺/月癌/丑/伪/外/兽；ex / ex1 / ex2（EX1=盾仇尺月癌，EX2=丑伪外兽）。
+    """
+    t = (token or "").strip()
+    if not t:
+        return None
+    return _CLASS_FILTER_ALIASES.get(t.lower())
+
+
+def class_filter_label(key: str) -> str:
+    return _CLASS_FILTER_LABELS.get(key or "", key or "")
+
+
+def class_filter_matches(cls: str, key: str | None) -> bool:
+    """从者的合同 class 键是否命中筛选键。"""
+    if not key:
+        return True
+    low = str(cls or "").lower()
+    if key == "normal7":
+        return low in _FILTER_NORMAL7
+    if key == "ex1":
+        return low in _FILTER_EX1
+    if key == "ex2":
+        return low in _FILTER_EX2_BASE or low.startswith("beast")
+    if key == "ex":
+        return (low in _FILTER_EX1 or low in _FILTER_EX2_BASE
+                or low.startswith("beast"))
+    if key == "beast":
+        return low.startswith("beast")
+    return low == key
+
+
+def split_class_filter(text: str) -> tuple[str, str | None, str | None]:
+    """拆末尾的职阶筛选词：'兽科从者 常规七骑' → ('兽科从者','normal7','常规七骑')。"""
+    t = (text or "").strip()
+    if not t:
+        return "", None, None
+    parts = t.rsplit(None, 1)
+    if len(parts) == 2:
+        key = parse_class_filter(parts[1])
+        if key:
+            return parts[0].strip(), key, class_filter_label(key)
+    return t, None, None
+
+
+def select_servants(servants, cls_key: str | None = None,
+                    limit: int = MAX_SERVANTS) -> dict:
+    """筛选 + 排序 + 截断；返回模型（servants 为展示行）。"""
+    rows = [s for s in (servants or []) if isinstance(s, dict)]
+    total = len(rows)
+    if cls_key:
+        rows = [s for s in rows if class_filter_matches(s.get("class"), cls_key)]
+
+    def _key(s):
+        rank = s.get("class_rank")
+        cno = s.get("collection_no")
+        try:
+            r = int(rank) if rank is not None else 999
+        except Exception:
+            r = 999
+        try:
+            c = int(cno) if cno is not None else 999999
+        except Exception:
+            c = 999999
+        return (r, c, str(s.get("name") or ""))
+
+    rows.sort(key=_key)
+    matched = len(rows)
+    if limit and limit > 0:
+        shown = rows[:limit]
+    else:
+        shown = rows
+    return {
+        "servants": shown, "total": total, "matched": matched,
+        "shown": len(shown), "truncated": matched > len(shown),
+        "hidden": max(0, matched - len(shown)),
+        "cls_key": cls_key or "",
+        "cls_label": class_filter_label(cls_key) if cls_key else "",
+    }
 
 
 def bond_ce_lookup(word: str, scope: str = ""):
