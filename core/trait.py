@@ -202,13 +202,18 @@ def format_members(item: dict, cls_key: str | None = None,
                 extra += "*"
             note = str(s.get("note") or "")
             if "仅部分形态" in note:
-                extra += "[部分形态]"
+                try:
+                    from .db import form_labels_from_note
+                    flabel = form_labels_from_note(s.get("id"), note)
+                except Exception:
+                    flabel = ""
+                extra += f"[{flabel}]" if flabel else "[部分形态]"
             if "Mooncell" in note:
                 extra += "[Mooncell补充]"
             names.append(f"{s.get('name', '')}(#{s.get('collection_no')}){extra}")
         lines.append(f"{cls_cn}（{len(rows)}）：" + "、".join(names))
     if jp and not cls_key:
-        lines.append("（* = 仅日服实装；[部分形态] = 仅特定灵基/灵衣拥有）")
+        lines.append("（* = 仅日服实装；[] 内为仅特定战斗形象拥有的形态）")
     lines.append("查其他特性：fgo特性")
     return "\n".join(lines)
 

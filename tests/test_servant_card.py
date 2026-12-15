@@ -62,13 +62,16 @@ def test_ce_effect_servant_placeholder_cleaned():
 
 
 def test_multi_ascension_specs_rendered():
-    """灵基 1·2 秩序·恶 / 灵基 3·4 秩序·善（所长）。"""
+    """战斗形象口径：第1/2阶段+地球总统灵衣 秩序·恶；第3阶段 秩序·善（所长）。"""
     model = dict(db.load_card_model("4000100"))
     _attach_ascension(model, "4000100")
     html = build.build_html(model)
-    assert "灵基 1·2" in html and "秩序·恶" in html
-    assert "灵基 3" in html and "秩序·善" in html
-    assert "灵基 4" not in html
+    body = html.split("</style>", 1)[1]
+    assert "战斗形象「第1阶段」" in body and "战斗形象「第2阶段」" in body
+    assert "战斗形象「简易灵衣：地球总统」" in body
+    assert "战斗形象「第3阶段」" in body
+    assert "秩序·恶" in body and "秩序·善" in body
+    assert "灵基 1·2" not in body and "灵基 4" not in body
 
 
 def test_form_hint_is_structured():

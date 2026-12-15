@@ -2,9 +2,9 @@
 module: bond-bonus
 title: 礼装羁绊加成
 status: stable
-updated: 2026-12-15
-code: [core/bond_rank.py, core/bond_rank_card.py, core/bond_card.py, core/db.py, tools/sync_bond_bonus.py, tools/sync_bond_bonus_svt.py, tools/verify_bond_bonus.py]
-tests: [tests/test_bond_cond.py, tests/test_bond_card.py, tests/test_bond_card_pages.py, tests/test_bond_rank_card.py]
+updated: 2026-12-16
+code: [core/bond_rank.py, core/bond_rank_card.py, core/bond_card.py, core/db.py, tools/sync_bond_bonus.py, tools/sync_bond_bonus_svt.py, tools/verify_bond_bonus.py, tools/sync_ascension.py]
+tests: [tests/test_bond_cond.py, tests/test_bond_card.py, tests/test_bond_card_pages.py, tests/test_bond_rank_card.py, tests/test_servant_card.py]
 depends: [wiki-data]
 ---
 
@@ -15,7 +15,7 @@ depends: [wiki-data]
 - 是什么：**羁绊加成礼装**的条件判定、达标名单、组合（户口）与卡片。
 - 给谁用：`fgo羁绊加成 <礼装>`、`fgo羁绊户口`。
 - 关键文件：`core/bond_rank.py`（构建/缓存）、`core/bond_rank_card.py`、`core/bond_card.py`、
-  `core/db.py::cond_matches/svt_trait_set`、`tools/sync_bond_bonus*.py`。
+  `core/db.py::cond_matches/svt_forms/svt_cond_form_label`、`tools/sync_bond_bonus*.py`。
 - **不要做**：把「我的羁绊等级」放进来（profile）；把 `fgo羁绊礼装` 放进来（wiki-data）；只看条件不看名单（或反过来）。
   把 `fgo羁绊户口` 当个人数据（它是公共 wiki 判定，不读登录快照）。
 
@@ -25,8 +25,8 @@ depends: [wiki-data]
 
 | 功能 | 读什么 | 不读什么 |
 |---|---|---|
-| `fgo羁绊加成 <礼装>` | `bond_bonus` / `bond_bonus_svt` / `servant_entities` / `svt_ascension` | 用户快照 |
-| `fgo羁绊户口 [职阶/分组] [户口数]` | 同上 + 特性/灵基判定 | 用户快照、`meta.bonds` |
+| `fgo羁绊加成 <礼装>` | `bond_bonus` / `bond_bonus_svt` / `servant_entities` / `svt_forms` | 用户快照 |
+| `fgo羁绊户口 [职阶/分组] [户口数]` | 同上 + 逐战斗形象判定 | 用户快照、`meta.bonds` |
 
 `fgo我的羁绊` 读 `meta.bonds`，属于个人数据，不在本模块。
 
@@ -36,14 +36,14 @@ depends: [wiki-data]
 - 目标：
   1. 一张礼装 → 列出所有达标从者（按职阶分组）。
   2. 一个从者 → 能吃多少张加成礼装（户口数）与具体组合。
-  3. 多灵基从者按灵基分别判定，不抹平差异。
+  3. 多形态从者按战斗形象（第1/2/3阶段 + 灵衣）分别判定，不抹平差异。
 - 非目标：计算羁绊点数收益；替玩家配队。
 
 ## 2. 前置知识
 
 - 条件文本 `cond`：如 `〔秩序〕且〔女性〕`、`特指从者「摩根」`、`〔七骑士职阶〕`。
-- 从者特性集合 = `traits` + 阵营 + 属性 + 性别 + 职阶中文（`svt_trait_set`）。
-- 多灵基：`svt_ascension` 每档的 `traits`/`alignment`。
+- 从者特性集合 = `traits` + 阵营 + 属性 + 性别 + 职阶中文（`svt_trait_set`，只用于快速判断/降级）。
+- 战斗形象：`svt_forms` 每形态的 `label`/`traits`/`alignment`/`attribute`（第1/2/3阶段 + 各灵衣 + Jekyll/Hyde 特殊形态）。
 - 数据表：`bond_bonus`（礼装条件）、`bond_bonus_svt`（权威达标名单）、`bond_ce`（从者↔羁绊礼装）。
 - 术语见 [`../GLOSSARY.md`](../GLOSSARY.md)。
 
@@ -53,7 +53,7 @@ depends: [wiki-data]
 |---|---|---|
 | 礼装条件 | `bond_bonus.cond` | 文本条件 + 星级/服务器 |
 | 达标名单 | `bond_bonus_svt` | wiki 名单（含灵衣追加特性）|
-| 从者特性 | `servant_entities.traits` + `svt_ascension` | 按灵基 |
+| 从者特性 | `servant_entities.traits` + `svt_forms`/`svt_ascension` | 按战斗形象（阶段+灵衣） |
 | 指令 | 用户 | `fgo羁绊加成 迦勒底之人`、`fgo羁绊户口`、`fgo羁绊户口 5`、`fgo羁绊户口 术 5`、`fgo羁绊户口 ex1` |
 
 ## 4. 输出
@@ -61,13 +61,15 @@ depends: [wiki-data]
 | 输出 | 形式 | 说明 |
 |---|---|---|
 | 加成礼装卡 | PNG/文字 | 条件 + 达标从者（职阶分组，分页）|
-| 户口卡 | PNG/文字 | 每个从者的加成礼装数/组合（灵基1、灵基2·3…）|
+| 户口卡 | PNG/文字 | 每个从者的加成礼装数/组合（战斗形象「第1阶段」、战斗形象「穿刺兔女郎」…）|
 
 ## 5. 核心规则
 
 1. **条件匹配** `cond_matches`：支持〔七骑士职阶〕集合词、`特指从者「X」`、特性词、`或/且`。
-2. **名单兜底**：`bond_bonus_svt` 只在所有灵基都判不出来时追加，避免抹平灵基差异。
-3. **多灵基**：每档灵基各算一遍；`count` = 并集，`combos` = 不同组合（如灵基1 一套、灵基2·3 另一套）。
+2. **名单定位**：2026-12-16 校准后，逐战斗形象 raw 判定为主；`bond_bonus_svt` 只用于校验/显示
+   （名单里与 raw 不符的条目会被过滤；Mooncell 已知错误 #413 苍崎青子已从 `异星之神` 剔除）。
+3. **逐形态**：每个战斗形象独立匹配条件；`count` = 各形态命中礼装的并集（排序/筛选用），
+   `combos` = 不同礼装组合，只对部分形态显示的组带 `form_label`（如 `战斗形象「第1阶段」`）。
 4. **日服前瞻**：只统计 JP 独有从者（`cn_released=0`），卡片标「日」角标；国服从者按国服名单。
 5. **服务器/译名**：`verify_bond_bonus.py` 按 `data/ce_regions.json` 校正 `bond_bonus.server/name`（name_cn 优先）。
 6. **分页**：按职阶边界断开，每页最多 N 个头像。
@@ -76,20 +78,21 @@ depends: [wiki-data]
 
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
-| 条件 | `core/db.py::cond_matches`、`normalize_traits` | 文本条件 → 布尔 |
-| 特性 | `core/db.py::svt_trait_set` | traits + 阵营/属性/性别/职阶 + 灵基 |
-| 构建 | `core/bond_rank.py::build` | 启动一次性 + TTL 缓存；多灵基并集 |
+| 条件 | `core/db.py::cond_matches`、`normalize_traits`、`TERM_ALIAS` | 文本条件 → 布尔（含拥有/持有灵衣别名） |
+| 形态 | `core/db.py::svt_forms`、`svt_cond_form_label` | 逐战斗形象特性/标签；`svt_trait_set` 仅作并集/降级 |
+| 构建 | `core/bond_rank.py::build` | 启动一次性 + TTL 缓存；逐战斗形象匹配，组合按 CE 集合分组 |
 | 卡片 | `core/bond_rank_card.py` | 户口卡：礼装区宽按 `len(ces)` 动态计算，头像起点 `max(430, 72+len(ces)*78+12)`；5 户口及以上显示全部礼装并让每行头像数自适应；`core/bond_card.py` | 加成礼装卡 |
-| 同步 | `tools/sync_bond_bonus.py`、`sync_bond_bonus_svt.py`、`verify_bond_bonus.py` | 条件/名单/校正 |
+| 同步 | `tools/sync_ascension.py`、`sync_bond_bonus.py`、`sync_bond_bonus_svt.py`、`verify_bond_bonus.py` | 形态/条件/名单/校正 |
 | 指令 | `__init__.py::fgo_bond_rank/fgo_bond_bonus` | 入口 |
 
 数据流：
 
 ```text
+wiki ascension.json → sync_ascension → svt_forms（阶段/灵衣/属性覆盖）
 wiki bond-bonus MD → sync_bond_bonus → bond_bonus
 wiki bond_bonus_svt.json → sync_bond_bonus_svt → bond_bonus_svt
                  ↓
-bond_rank.build（条件 + 特性 + 灵基）→ 卡片
+bond_rank.build（条件 + 逐战斗形象特性）→ 卡片
 ```
 
 ## 7. 配置与开关
@@ -104,17 +107,21 @@ bond_rank.build（条件 + 特性 + 灵基）→ 卡片
 
 ## 8. 验证
 
-- 测试：`tests/test_bond_cond.py`（条件/特性/多灵基）、`tests/test_bond_card.py`、`tests/test_bond_card_pages.py`
+- 测试：`tests/test_bond_cond.py`（条件/特性/逐战斗形象）、`tests/test_bond_card.py`、`tests/test_bond_card_pages.py`
 - 手工：
   - `fgo羁绊加成 迦勒底之人` → 混沌七骑士 + 所罗门
   - `fgo羁绊户口 术` → 该职阶的户口分组
 
 ## 9. 已知限制与坑
 
-- **条件文本与名单两条都要看**：只按文本会漏灵衣追加特性，只按名单会漏条件可推的从者。
+- **条件文本与逐形态 raw 判定为主**：`bond_bonus_svt` 是人工校准名单，不能覆盖 raw 的矛盾条目；
+  2026-12 已核实 Mooncell `副属性：星` 误收 #413 苍崎青子，`异星之神` 不收录。
 - 迦勒底之人礼装是「混沌七骑士 或 所罗门」，别按单一条件写死。
 - `sync_bond_bonus` 必须写显式列名（`bond_bonus` 被 verify 加过 `verified` 列，按位置插入会炸）。
-- 多灵基从者的名单兜底只在所有灵基都判不出时追加；提前追加会抹平灵基差异。
+- `ascensionAdd.attribute` 会改写个别灵基的属性（所长第3阶段→人、响&千键第3阶段→星等）；
+  只读 `individuality` 会错误给所有形态加基础属性。形态数据由上游 `ascension.json` 的 `forms` 提供。
+- 全形态都命中条件时不显示形态角标；部分形态命中才显示 `战斗形象「…」`。
+- Jekyll/Hyde 是特殊形态（`灵基为〔杰基尔〕`/`战斗形象「未知灵基11」`），由上游生成脚本显式校准。
 - 日服从者只用于前瞻，不参与国服户口统计。
 
 ## 9.1 边界
@@ -150,3 +157,4 @@ bond_rank.build（条件 + 特性 + 灵基）→ 卡片
 | 2026-12-15 | 户口卡动态排版：礼装区显示全部礼装，头像起点按礼装数量右移（5 户口起不再压第 5 张），每行头像数自适应；新增 `tests/test_bond_rank_card.py` | 本次 |
 | 2026-12-15 | 羁绊户口查询升级：数字改为户口数量；默认前 15 组；支持尺/盾/月癌/复仇/丑/外星人/伪/兽 + ex1/ex2；移除额外/ex | 本次 |
 | 2026-12-15 | 测试补充：`parse_query` 默认 15 / 数字户口 / ex1/ex2 / 移除额外；`rank_grouped` count 过滤 | 本次 |
+| 2026-12-16 | 逐战斗形象（第1/2/3阶段+灵衣+特殊形态）判定；显示 Mooncell 形态标签；修正属性覆盖/兽科/traitAdd；剔除 Mooncell #413 错误；去掉名单扩展到全形态的兜底 | 本次 |

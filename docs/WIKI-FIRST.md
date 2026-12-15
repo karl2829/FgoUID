@@ -58,7 +58,7 @@
 **可解析资产**：
 - 从者 MD 头部有 `图鉴编号` → `servant_cno` 可派生（无需网络）。
 - 礼装 MD 有名称 → `ce_names` 可派生。
-- 从者 raw 的 `ascensionAdd`（attribute/individuality 按 0-4 灵基）→ `svt_ascension` 可派生。
+- 从者 raw 的 `ascensionAdd`（attribute/individuality/ascension+costume 按形态）→ `svt_forms` 可派生。
 - 其余 5 项（basic_equip / nice_gacha / nice_war / nice_shop / Mooncell 特性页）wiki 没有现成产物，
   需要新增「抓取 → 版本化产物」。
 
@@ -69,7 +69,7 @@
 │ fgo-wiki（唯一基准）                                  │
 │  entities/*.md        ← 人读                          │
 │  data/*.json          ← 机器读（版本化契约）            │
-│    ├ ascension.json       （按灵基数据）                │
+│    ├ ascension.json       （战斗形象/阶段/灵衣数据）      │
 │    ├ gacha_ids.json       （游戏 gachaId→池名/UP/时间） │
 │    ├ quests.json          （关卡名）                   │
 │    ├ shops.json           （商店名）                   │
@@ -101,7 +101,7 @@
 |---|---|---|---|---|---|
 | 1 | `servant_cno` | Atlas basic_servant | 解析从者 MD 头部「图鉴编号」 | 否 | 0.5 天 |
 | 2 | `ce_names` | Atlas nice_equip | 解析礼装 MD 名称 | 否 | 0.5 天 |
-| 3 | `svt_ascension` | Atlas nice/servant | wiki 生成 `data/ascension.json`（从 raw 的 `ascensionAdd`）| 否（raw 已有）| 0.5 天 |
+| 3 | `svt_ascension` / `svt_forms` | Atlas nice/servant | wiki 生成 `data/ascension.json`（从 raw 的 `ascensionAdd` + costume + 属性覆盖）| 否（raw 已有）| 0.5 天 |
 | 4 | `bond_ce` | Atlas basic_equip | wiki 生成 `data/bond_ce.json`（`bondEquipOwner`）| 是（basic_equip 2 请求/天）| 1 天 |
 | 5 | `gacha_names` | Atlas nice_gacha | wiki 生成 `data/gacha_ids.json`（id/名/类型/时间/featured）| 是（2 请求/天）| 1 天 |
 | 6 | `quest_names` | Atlas nice_war | wiki 生成 `data/quests.json` | 是（1-2 请求/天，~15k 行/1MB）| 1 天 |

@@ -95,23 +95,27 @@ def test_bond_rank_counts_costume_ce_from_list():
 
 
 def test_multi_ascension_matches_all_stages_and_shows_combos():
-    """梣：灵基1 秩序·善、灵基2 中庸、灵基3 夏 —— 三档都要匹配，组合都列出来。"""
+    """梣：第1阶段 秩序·善、第2阶段 中庸、第3阶段 夏 —— 逐形态匹配。"""
     rows = {r["svt_id"]: r for r in bond_rank.build()}
     ash = rows.get(505300)
     assert ash is not None
     names = {c["name"] for c in ash["ces"]}
     assert {"检查报告", "献给幸福的新娘", "手稿之翼"} <= names
-    assert ash["count"] == 3                      # 并集
-    labels = {cb["stage_label"]: [c["name"] for c in cb["ces"]] for cb in ash["combos"]}
-    assert "灵基1" in labels and "灵基2·3" in labels
-    assert "检查报告" in labels["灵基1"]           # 只有灵基1（秩序·善）吃得到
+    assert ash["count"] == 3                      # 并集（排序/筛选用）
+    labels = {cb["form_label"]: [c["name"] for c in cb["ces"]] for cb in ash["combos"]}
+    assert "战斗形象「第1阶段」" in labels
+    assert "战斗形象「第2阶段」、战斗形象「第3阶段」" in labels
+    assert "检查报告" in labels["战斗形象「第1阶段」"]  # 只有第1阶段（秩序·善）
 
 
 def test_multi_ascension_servant_appears_in_each_combo_group():
     model = bond_rank.rank_grouped("caster")
     hits = [s for g in model["groups"] for s in g["svts"] if s["svt_id"] == 505300]
-    assert len(hits) >= 2                          # 灵基1 与 灵基2·3 两组都出现
-    assert {h["asc"] for h in hits} == {"灵基1", "灵基2·3"}
+    assert len(hits) >= 2
+    assert {h["form_label"] for h in hits} == {
+        "战斗形象「第1阶段」",
+        "战斗形象「第2阶段」、战斗形象「第3阶段」",
+    }
 
 
 def test_jp_only_servants_included():
@@ -148,10 +152,61 @@ def test_bond_query_grouped_count_and_default():
     m = bond_rank.rank_grouped("", top=15)
     assert len(m["groups"]) == 15
     assert m["total_groups"] > 15
-    m5 = bond_rank.rank_grouped("", count=5)
-    assert m5["groups"] and all(g["count"] == 5 for g in m5["groups"])
-    assert m5["total_groups"] == len(m5["groups"])
+    m4 = bond_rank.rank_grouped("", count=4)
+    assert m4["groups"] and all(g["count"] == 4 for g in m4["groups"])
+    assert m4["total_groups"] == len(m4["groups"])
+    # 修正属性覆盖后，不再存在「单形态 5 户口」组合（旧 bug 的假 5 户口）
+    assert bond_rank.rank_grouped("", count=5)["groups"] == []
     for key in ("ex1", "ex2", "beast"):
         m = bond_rank.rank_grouped(key)
         assert m["groups"], key
         assert m["cls_cn"], key
+
+
+def test_olga_attribute_override_per_battle_form():
+    """U-奥尔加玛丽 asc3/4 属性被人为覆盖为「人」：第3阶段不再命中星属性/异星之神。"""
+    rows = {r["svt_id"]: r for r in bond_rank.build(force=True)}
+    olga = rows[4000100]
+    by_label = {cb["form_label"]: {c["name"] for c in cb["ces"]}
+                for cb in olga["combos"]}
+    assert "战斗形象「第3阶段」" in by_label
+    assert "异星之神" not in by_label["战斗形象「第3阶段」"]
+    assert "检查报告" in by_label["战斗形象「第3阶段」"]
+    assert any("简易灵衣：地球总统" in lab and "异星之神" in ces
+               for lab, ces in by_label.items())
+    assert bond_rank.rank_grouped("", count=5)["groups"] == []
+
+
+def test_costume_changes_trait_in_bond_rank():
+    """斯卡哈 Lancer 只有穿「穿刺兔女郎」灵衣才有兽科从者。"""
+    rows = {r["svt_id"]: r for r in bond_rank.build(force=True)}
+    skadi = rows[301300]
+    assert "来自ＮＦＦ的爱" in {c["name"] for c in skadi["ces"]}
+    labels = {cb["form_label"]: {c["name"] for c in cb["ces"]}
+              for cb in skadi["combos"]}
+    assert "来自ＮＦＦ的爱" in labels["战斗形象「穿刺兔女郎」"]
+    assert all("来自ＮＦＦ的爱" not in ces
+               for lab, ces in labels.items() if lab != "战斗形象「穿刺兔女郎」")
+
+
+def test_mooncell_aoko_error_excluded():
+    """Mooncell 副属性:星页误收 #413 苍崎青子；异星之神不应包含她。"""
+    from core import db
+
+    ids = db.bond_bonus_ids_for_svt("2501400")
+    assert "2437" not in ids
+    rows = {r["svt_id"]: r for r in bond_rank.build(force=True)}
+    assert "异星之神" not in {c["name"] for c in rows[2501400]["ces"]}
+    names = {r["name"] for r in db.bond_bonus_servants("2437")}
+    assert "苍崎青子" not in names
+
+
+def test_jekyll_hyde_special_forms():
+    """Jekyll/Hyde：海德形态吃恶/混沌七骑士/兽科；杰基尔形态吃秩序善。"""
+    rows = {r["svt_id"]: r for r in bond_rank.build(force=True)}
+    jekyll = rows[600700]
+    labels = {cb["form_label"]: {c["name"] for c in cb["ces"]}
+              for cb in jekyll["combos"]}
+    assert "异星之神" in labels["战斗形象「未知灵基11」"]
+    assert "检查报告" in labels["灵基为〔杰基尔〕"]
+    assert "来自ＮＦＦ的爱" in labels["战斗形象「小红帽＆大坏狼」"]

@@ -18,7 +18,7 @@ FACE_JP = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 CE_FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 FACE_JP = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 
-AV = 58            # 从者头像（比礼装小，能放下灵基角标）
+AV = 58            # 从者头像（比礼装小，能放下战斗形象角标）
 AV_GAP = 6
 AV_LEFT = 430      # 头像区起点（礼装区右侧）
 CE_ICON = 58
@@ -54,7 +54,7 @@ def _group_html(g: dict, top: int) -> tuple[str, int]:
         f'top:{(i // per_row) * ROW_AV_H}px">'
         f'<img class="av" src="../assets/face_{s_["svt_id"]}.png">'
         + ('<span class="jpb">日</span>' if s_.get("jp") else "")
-        + (f'<span class="asc">{_esc(s_["asc"])}</span>' if s_.get("asc") else "")
+        + (f'<span class="asc">{_esc(s_["form_label"])}</span>' if s_.get("form_label") else "")
         + '</div>'
         for i, s_ in enumerate(svts))
     asc_line = ""

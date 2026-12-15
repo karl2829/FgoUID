@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """羁绊加成礼装卡：一张礼装 → 达标从者（按职阶分组，5★/4★ 默认，``全部`` 看全）。
 
+部分形态命中时显示 Mooncell 口径的形态标签（如 战斗形象「穿刺兔女郎」）。
+
 从者头像走 ``static.atlasacademy.io/JP/Faces``，和档案卡同一套缓存。
 放不下就分页：每页最多 ``PER_PAGE`` 个头像，且尽量在「职阶」之间断开。
 """
@@ -23,7 +25,7 @@ CE_FACE_JP = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 
 FACE_URL_JP = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"   # 日服限定从者国服图库里没有
 
-RENDER_VERSION = 10      # 改渲染/预缩逻辑时 +1，强制作废旧卡
+RENDER_VERSION = 11      # 改渲染/预缩逻辑时 +1，强制作废旧卡
 PER_PAGE = 96          # 每页头像上限（8 个/行 × 12 行）
 COLS = 9
 WIDTH, BLEED, MARGIN = 1080, 32, 8
@@ -96,54 +98,17 @@ def pages_for(ce_no: str, show_all: bool = False,
                          "cls": x["cls"], "rarity": x["rarity"], "count": 0})
     except Exception:
         pass
-    # 按灵基区分的从者：标出「哪几档灵基能达标」（全档都达标就不标）
+    # 逐战斗形象判定：只在部分形态命中时显示 Mooncell 形态标签（全形态命中不标）
     try:
-        from .db import _conn, asc_label
-        from .db import cond_matches as _cm
+        from .db import bond_bonus_one, svt_cond_form_label
 
-        con = _conn()
-        try:
-            ce_row = con.execute("SELECT cond FROM bond_bonus WHERE ce_no = ?",
-                                 (str(ce_no),)).fetchone()
-            cond = str(ce_row["cond"] or "") if ce_row else ""
-            asc_map: dict[str, dict[int, set[str]]] = {}
-            for r in con.execute("SELECT svt_id, asc, traits FROM svt_ascension"):
-                hit = asc_map.setdefault(str(r[0]), {})
-                hit[int(r[1])] = {p.strip() for p in str(r[2] or "").split("、") if p.strip()}
-        finally:
-            con.close()
+        ce_row = bond_bonus_one(str(ce_no))
+        cond = str(ce_row["cond"] or "") if ce_row else ""
         if cond:
             for r in rows:
-                hit = asc_map.get(str(r["svt_id"]))
-                if not hit:
-                    continue
-                ok = {asc_label(a) for a, ts in hit.items() if _cm(cond, ts)}
-                all_l = {asc_label(a) for a in hit}
-                if ok and ok != all_l:
-                    r["asc"] = "灵基" + "·".join(str(a) for a in sorted(ok))
-    except Exception:
-        pass
-
-    # 用条件文本校验一遍 wiki 名单（wiki 名单会混入不满足条件的从者）
-    try:
-        from .db import cond_matches as _cm2, svt_trait_set
-
-        con = _conn()
-        try:
-            ce2 = con.execute(
-                "SELECT cond, COALESCE(verified, 0) AS verified FROM bond_bonus"
-                " WHERE ce_no = ?", (str(ce_no),)).fetchone()
-        finally:
-            con.close()
-        cond2 = str(ce2["cond"] or "") if ce2 else ""
-        verified = int(ce2["verified"]) if ce2 else 0
-        if cond2 and "〔" in cond2 and not verified:
-            keep = []
-            for r in rows:
-                ts2 = svt_trait_set(r["svt_id"])
-                if not ts2 or _cm2(cond2, ts2, str(r.get("name") or "")):
-                    keep.append(r)
-            rows = keep
+                label = svt_cond_form_label(r["svt_id"], cond, str(r.get("name") or ""))
+                if label:
+                    r["form_label"] = label
     except Exception:
         pass
 
@@ -205,9 +170,9 @@ def _srv_tag(ce) -> str:
 
 
 def _asc_tag(row) -> str:
-    """灵基标注（只有「部分灵基达标」时才显示）。"""
+    """战斗形象标注（只有「部分形态达标」时才显示）。"""
     try:
-        label = row["asc"]
+        label = row["form_label"]
     except (KeyError, IndexError, TypeError):
         return ""
     return f'<div class="asc">{_html.escape(str(label))}</div>' if label else ""

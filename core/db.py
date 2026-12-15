@@ -450,35 +450,22 @@ def format_servant(row: sqlite3.Row) -> str:
         lines.append(f"HP {row['hp_base']} → {row['hp_max']}（Lv.{row['max_level'] or 90}）")
     if row["traits"]:
         lines.append(f"特性：{row['traits'][:120]}")
-        # 按灵基变化的属性（fgo-wiki 只记基础灵基，这里补上每档）
-        try:
-            con = _conn()
-            try:
-                asc = list(con.execute(
-                    "SELECT asc, alignment, attribute, traits FROM svt_ascension"
-                    " WHERE svt_id = ? ORDER BY asc", (str(row["id"]),)))
-            finally:
-                con.close()
-        except sqlite3.Error:
-            asc = []
-        if asc:
-            # 归并成官方 3 档灵基：连续相同的合并成「灵基1-2」
-            seq = []
-            for a in asc:
-                stage = asc_label(int(a["asc"]))
-                text = (f"{a['alignment']}（{a['attribute']}）" if a["alignment"]
-                        else str(a["attribute"] or ""))
-                if seq and seq[-1][0] == text and seq[-1][2] == stage:
-                    seq[-1] = (text, seq[-1][1], stage)          # 同一档重复索引
-                elif seq and seq[-1][0] == text and seq[-1][2] + 1 == stage:
-                    seq[-1] = (text, seq[-1][1], stage)          # 连续两档相同 → 合并
-                else:
-                    seq.append((text, stage, stage))
-            if len(seq) > 1:
-                lines.append("灵基属性：" + "　".join(
-                    f"{t} 灵基{a if a == b else f'{a}-{b}'}" for t, a, b in seq))
-        else:
-            lines.append("　（部分从者特性随灵基变化，这里按基础灵基展示）")
+        # 按战斗形象变化的属性/阵营（阶段 + 灵衣；Mooncell 标签）
+        forms = svt_forms(row["id"])
+        grouped: dict[str, list[str]] = {}
+        for f in forms:
+            al = str(f.get("alignment") or "").strip()
+            at = str(f.get("attribute") or "").strip()
+            if not al and not at:
+                continue
+            text = f"{al}（{at}）" if al and at else (al or at)
+            label = str(f.get("label") or "").strip()
+            if label and label not in grouped.setdefault(text, []):
+                grouped[text].append(label)
+        seq = list(grouped.items())
+        if len(seq) > 1:
+            lines.append("战斗形象属性：" + "；".join(
+                f"{t} {'、'.join(labels)}" for t, labels in seq))
     if row["gacha"]:
         lines.append(f"卡池：{row['gacha']}")
     lines.append(f"（{row['region']} 数据｜ID {row['id']}）")
@@ -852,12 +839,40 @@ _CLASS_CN_MAP = {
 }
 
 
-def svt_trait_set(sid) -> set[str]:
-    """从者的「特性集合」：特性字段 + 阵营（秩序/善…）+ 性别 + 职阶中文名。
+def svt_forms(sid) -> list[dict]:
+    """该从者的全部战斗形象（第1/2/3阶段 + 灵衣 + 特殊形态）。"""
+    try:
+        con = _conn()
+        try:
+            rows = con.execute(
+                "SELECT form_key, kind, label, stage, costume_id, alignment, attribute, traits"
+                " FROM svt_forms WHERE svt_id = ? ORDER BY ord, form_key",
+                (str(sid),)).fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return []
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["traits_set"] = {p.strip() for p in str(d.get("traits") or "").split("、")
+                           if p.strip()}
+        out.append(d)
+    return out
 
-    羁绊加成礼装的条件（〔秩序〕且〔女性〕）会用到阵营和性别，
-    而这两项不在 traits 字段里，只按 traits 匹配会漏人（如山鲁佐德）。
+
+def svt_trait_set(sid) -> set[str]:
+    """从者的特性集合（所有战斗形象的并集，仅用于“能否吃某条件”的快速判断）。
+
+    条件判定本身必须逐形态：用 svt_forms + cond_form_label/match_forms。
+    没有 forms 数据（旧库/测试）时才回退旧的 base + svt_ascension 合并逻辑。
     """
+    forms = svt_forms(sid)
+    if forms:
+        out: set[str] = set()
+        for f in forms:
+            out |= f["traits_set"]
+        return out
     asc_traits: list[str] = []
     try:
         con = _conn()
@@ -891,11 +906,10 @@ def svt_trait_set(sid) -> set[str]:
     camp = str(r["camp"] or "").strip()
     if camp:
         out.add(camp)
-        out.add(f"{camp}属性")          # 条件里写的是「星属性」这种
+        out.add(f"{camp}属性")
     cls_cn = _CLASS_CN_MAP.get(str(r["servant_class"] or "").lower())
     if cls_cn:
         out.add(cls_cn)
-    # 按灵基变化的属性/特性：任一灵基命中就算达标（fgo-wiki 只记基础灵基，会漏）
     for blob in asc_traits:
         for part in blob.split("、"):
             if part.strip():
@@ -906,6 +920,10 @@ def svt_trait_set(sid) -> set[str]:
 # 同一特性在不同数据源里的叫法（从者 MD 用「魔兽型从者」，礼装条件写「兽科从者」）
 TRAIT_ALIAS = {
     "魔兽型从者": "兽科从者",
+}
+# 礼装条件里的用词与特性标准名的差异
+TERM_ALIAS = {
+    "拥有灵衣之人": "持有灵衣之人",
 }
 
 
@@ -940,7 +958,8 @@ def cond_matches(cond: str, traits: set[str], name: str = "") -> bool:
         if terms:
             ok = True
             for t in terms:
-                group = CLASS_GROUP_TERMS.get(t.strip())
+                t = TERM_ALIAS.get(t.strip(), t.strip())
+                group = CLASS_GROUP_TERMS.get(t)
                 if group is not None:
                     if not (traits & group):
                         ok = False
@@ -990,22 +1009,87 @@ def svt_asc_traits(sid) -> dict[int, set[str]]:
     return out
 
 
-def bond_bonus_ids_for_svt(sid) -> set[str]:
-    """这个从者能吃哪些羁绊加成礼装（编号集合）。
+def form_matches_cond(form: dict, cond: str, name: str = "") -> bool:
+    return cond_matches(str(cond or ""), set(form.get("traits_set") or ()), name)
 
-    以 wiki 名单（bond_bonus_svt）为准，条件文本作兜底：
-    兽科/灵衣这类条件光靠 traits 判不出来，名单里是人工核对过的。
+
+def svt_cond_forms(sid, cond: str, name: str = "") -> list[dict]:
+    forms = svt_forms(sid)
+    if not forms:
+        return []
+    return [f for f in forms if form_matches_cond(f, cond, name)]
+
+
+def svt_cond_form_label(sid, cond: str, name: str = "") -> str:
+    """部分形态命中时返回 Mooncell 战斗形象标签；全部命中或全不命中返回空。"""
+    forms = svt_forms(sid)
+    if not forms:
+        return ""
+    hit = [f for f in forms if form_matches_cond(f, cond, name)]
+    if not hit or len(hit) == len(forms):
+        return ""
+    return "、".join(str(f.get("label") or "") for f in hit)
+
+
+def form_labels_from_note(sid, note: str) -> str:
+    """把 traits/tokou 契约里的「仅部分形态:第N阶段、灵衣<id>」转成 Mooncell 形态标签。
+
+    - 第N阶段（Atlas asc N-1，1~5）→ 官方战斗形象第1/2/3阶段
+    - 灵衣<raw costume id> → Mooncell 灵衣名
+    - 映射后覆盖所有形态时返回空（按最新口径：全形态满足不显示形态角标）
     """
-    traits = svt_trait_set(sid)
-    if not traits:
+    note = str(note or "")
+    if "仅部分形态" not in note:
+        return ""
+    m = re.search(r"仅部分形态[:：]([^；;]+)", note)
+    if not m:
+        return ""
+    forms = svt_forms(sid)
+    if not forms:
+        return ""
+    labels: list[str] = []
+    by_stage = {int(f.get("stage") or 0): str(f.get("label") or "")
+                for f in forms if f.get("kind") == "stage"}
+    by_costume = {str(f.get("costume_id") or ""): str(f.get("label") or "")
+                  for f in forms if f.get("kind") == "costume"}
+    for raw in m.group(1).split("、"):
+        raw = raw.strip()
+        if not raw:
+            continue
+        mm = re.match(r"^第(\d+)阶段$", raw)
+        if mm:
+            stage = asc_label(int(mm.group(1)) - 1)
+            lab = by_stage.get(stage)
+            if lab:
+                labels.append(lab)
+            continue
+        mm = re.match(r"^灵衣(\w+)$", raw)
+        if mm:
+            lab = by_costume.get(mm.group(1))
+            if lab:
+                labels.append(lab)
+    labels = list(dict.fromkeys(labels))
+    if not labels:
+        return ""
+    all_labels = [str(f.get("label") or "") for f in forms]
+    if all(x in labels for x in all_labels):
+        return ""
+    return "、".join(labels)
+
+
+def bond_bonus_ids_for_svt(sid) -> set[str]:
+    """这个从者能吃哪些羁绊加成礼装（编号集合）：逐战斗形象匹配条件。
+
+    不再信任 Mooncell 名单里可能与 raw 不符的条目（例如 #413 苍崎青子）；
+    名单只用于校验/显示兜底由上游校准处理。
+    """
+    forms = svt_forms(sid)
+    if not forms:
         return set()
-    out: set[str] = set()
     try:
         con = _conn()
         try:
             rows = con.execute("SELECT ce_no, cond FROM bond_bonus").fetchall()
-            listed = {str(r[0]) for r in con.execute(
-                "SELECT ce_no FROM bond_bonus_svt WHERE svt_id = ?", (str(sid),))}
             row = con.execute(
                 "SELECT name_cn FROM servant_entities WHERE id = ?",
                 (str(sid),)).fetchone()
@@ -1014,17 +1098,16 @@ def bond_bonus_ids_for_svt(sid) -> set[str]:
     except sqlite3.Error:
         return set()
     name = str(row[0] or "") if row else ""
+    out: set[str] = set()
     for r in rows:
-        if str(r["ce_no"]) in listed or cond_matches(str(r["cond"] or ""), traits, name):
+        cond = str(r["cond"] or "")
+        if any(form_matches_cond(f, cond, name) for f in forms):
             out.add(str(r["ce_no"]))
     return out
 
 
 def bond_bonus_extra_servants(ce_no: str) -> list[dict]:
-    """wiki 名单漏掉的达标从者：按条件文本 + 特性/阵营/性别 重新算一遍。
-
-    返回 [{svt_id, name, cls, rarity}]，与 bond_bonus_svt 行结构对齐（取用到的字段）。
-    """
+    """raw 战斗形象判定达标、但不在 wiki 名单里的从者（名单只做校验）。"""
     try:
         con = _conn()
         try:
@@ -1034,63 +1117,67 @@ def bond_bonus_extra_servants(ce_no: str) -> list[dict]:
                 return []
             if not re.search(r"〔[^〕]+〕", str(ce["cond"] or "")):
                 return []
+            cond = str(ce["cond"] or "")
             rows = con.execute(
-                "SELECT id, name_cn AS name, servant_class, rarity, traits, alignment, gender, camp"
-                " FROM servant_entities WHERE cn_released=1"
-                "   AND gacha NOT IN ('enemyCollectionDetail', '不可获得')").fetchall()
-            asc = {}
-            try:
-                for a in con.execute("SELECT svt_id, traits FROM svt_ascension"):
-                    asc.setdefault(str(a[0]), []).append(str(a[1] or ""))
-            except sqlite3.Error:
-                asc = {}
+                "SELECT e.id, e.name_cn, e.name_jp, e.servant_class, e.rarity,"
+                "       e.cn_released, e.gacha"
+                " FROM servant_entities e"
+                " WHERE e.gacha NOT IN ('enemyCollectionDetail', '不可获得')").fetchall()
+            listed = {str(r[0]) for r in con.execute(
+                "SELECT svt_id FROM bond_bonus_svt WHERE ce_no = ?", (str(ce_no),))}
+            forms: dict[str, list[dict]] = {}
+            for a in con.execute(
+                    "SELECT svt_id, label, traits FROM svt_forms ORDER BY svt_id, ord"):
+                forms.setdefault(str(a[0]), []).append({
+                    "label": a[1], "traits_set": {
+                        p.strip() for p in str(a[2] or "").split("、") if p.strip()}})
         finally:
             con.close()
     except sqlite3.Error:
         return []
     out = []
     for r in rows:
-        ts = set()
-        for part in str(r["traits"] or "").split("、"):
-            if part.strip():
-                ts.add(part.strip())
-        for part in str(r["alignment"] or "").replace("・", "·").split("·"):
-            if part.strip():
-                ts.add(part.strip())
-        g = str(r["gender"] or "").strip()
-        if g:
-            ts.add(g)
-        camp = str(r["camp"] or "").strip()
-        if camp:
-            ts.add(camp)
-            ts.add(f"{camp}属性")
-        cls_cn = _CLASS_CN_MAP.get(str(r["servant_class"] or "").lower())
-        if cls_cn:
-            ts.add(cls_cn)
-        for blob in asc.get(str(r["id"]), []):
-            for part in blob.split("、"):
-                if part.strip():
-                    ts.add(part.strip())
-        if cond_matches(str(ce["cond"] or ""), ts, str(r["name"] or "")):
-            out.append({"svt_id": str(r["id"]), "name": r["name"],
-                        "cls": cls_cn or "", "rarity": int(r["rarity"] or 0),
-                        "jp": 0, "count": 0})
+        sid = str(r["id"])
+        if sid in listed:
+            continue
+        name = str(r["name_cn"] or r["name_jp"] or "")
+        if not any(form_matches_cond(f, cond, name) for f in forms.get(sid, [])):
+            continue
+        cls_cn = _CLASS_CN_MAP.get(str(r["servant_class"] or "").lower(), "")
+        out.append({"svt_id": sid, "name": name, "cls": cls_cn,
+                    "rarity": int(r["rarity"] or 0),
+                    "jp": 0 if r["cn_released"] else 1, "count": 0})
     return out
 
 
-def bond_bonus_servants(ce_no: str) -> list[sqlite3.Row]:
+def bond_bonus_servants(ce_no: str) -> list[dict]:
+    """wiki 名单（保留原顺序/名称），但用逐形态 raw 判定过滤掉名单里不达标的人。"""
     try:
         con = _conn()
         try:
-            rows = con.execute(
+            rows = [dict(r) for r in con.execute(
                 "SELECT * FROM bond_bonus_svt WHERE ce_no = ?"
-                " ORDER BY rarity DESC, CAST(svt_id AS INTEGER)", (str(ce_no),)).fetchall()
+                " ORDER BY rarity DESC, CAST(svt_id AS INTEGER)", (str(ce_no),))]
+            ce = con.execute("SELECT cond FROM bond_bonus WHERE ce_no = ?",
+                             (str(ce_no),)).fetchone()
         finally:
             con.close()
     except sqlite3.Error:
         return []
+    cond = str(ce["cond"] or "") if ce else ""
     bad = _unobtainable_ids()
-    return [r for r in rows if str(r["svt_id"] or "") not in bad]
+    out = []
+    for r in rows:
+        if str(r["svt_id"] or "") in bad:
+            continue
+        if cond:
+            forms = svt_forms(r["svt_id"])
+            # 名单里有人但 raw 所有形态都不命中：以 raw 为准，不展示
+            if forms and not any(form_matches_cond(f, cond, str(r.get("name") or ""))
+                                 for f in forms):
+                continue
+        out.append(r)
+    return out
 
 
 def _unobtainable_ids() -> set[str]:

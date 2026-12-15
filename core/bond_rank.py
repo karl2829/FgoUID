@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """从者羁绊户口：一个从者能吃多少张羁绊加成礼装。
 
-「户口」= 命中的羁绊加成礼装数量。判定用礼装条件文本 + 从者特性集合：
-特性字段 + 阵营（秩序/善…）+ 性别 + 职阶中文名。
+「户口」= 命中的羁绊加成礼装数量。按战斗形象逐形态判定：
+每个形态使用自己的特性/属性/阵营（含灵衣追加和属性覆盖）。
 例：梣（术阶·秩序·善·女性）→ 秩序女 + 秩序善 + 术阶 = 3 户口。
 """
 from __future__ import annotations
@@ -82,11 +82,13 @@ def _traits_set(row) -> set[str]:
 
 
 def build(force: bool = False) -> list[dict]:
-    """全量算一遍并缓存：每个从者能吃到的羁绊加成礼装。
+    """全量算一遍并缓存：每个从者按「战斗形象」逐形态匹配羁绊加成礼装。
 
-    多灵基从者按「每档灵基各算一遍，再取并集」：
-      * count = 所有灵基命中过的礼装并集（灵基1 是秩序·善、灵基3 是秩序·夏时，两边都算）
-      * combos = 不同的礼装组合；灵基之间组合不一样时都列出来（灵基1 一套、灵基2·3 另一套）
+    - 形态 = 第1/2/3阶段 + 各灵衣 + Mooncell 特殊形态（如 Jekyll/Hyde）
+    - 每个形态独立匹配条件，不跨形态合并 traits
+    - count = 所有形态命中礼装的并集（只用于排序/筛选视图）
+    - combos = 相同礼装组合的形态合并；只在部分形态命中该组合时带 form_label
+      （全形态同一组合不显示角标）
     日服已实装、国服还没上的从者一起算（jp 标记，卡片上挂「日」）。
     """
     if not force and _cache["data"] is not None and time.time() - _cache["at"] < TTL:
@@ -108,23 +110,17 @@ def build(force: bool = False) -> list[dict]:
             "        camp, 'JP' AS region"
             " FROM servant_entities WHERE cn_released=0"
             "   AND gacha NOT IN ('enemyCollectionDetail', '不可获得')")]
-        asc: dict[int, dict[int, str]] = {}
-        try:
-            for a in con.execute("SELECT svt_id, asc, traits FROM svt_ascension"):
-                asc.setdefault(int(a[0]), {})[int(a[1])] = str(a[2] or "")
-        except Exception:
-            asc = {}
-        # wiki 人工名单：兽科/灵衣这类条件光看 traits 判不出来，名单是权威来源
-        listed_by_svt: dict[int, set[str]] = {}
-        try:
-            for r in con.execute("SELECT svt_id, ce_no FROM bond_bonus_svt"):
-                listed_by_svt.setdefault(int(r[0]), set()).add(str(r[1]))
-        except Exception:
-            listed_by_svt = {}
+        form_rows: dict[int, list[dict]] = {}
+        for a in con.execute(
+                "SELECT svt_id, label, traits FROM svt_forms ORDER BY svt_id, ord"):
+            form_rows.setdefault(int(a[0]), []).append({
+                "label": str(a[1] or ""),
+                "traits_set": {p.strip() for p in str(a[2] or "").split("、")
+                               if p.strip()}})
     finally:
         con.close()
 
-    from .db import asc_label, cond_matches
+    from .db import cond_matches
 
     parsed = [ce for ce in ces if re.search(r"〔[^〕]+〕", str(ce.get("cond") or ""))]
 
@@ -135,54 +131,34 @@ def build(force: bool = False) -> list[dict]:
 
     out = []
     for s in svts:
-        listed = listed_by_svt.get(int(s["id"]), set())
-        name = str(s["name"] or "")
-        base_ts = _traits_set(s)          # 基础灵基特性（不含各档灵基）
-        ts = set(base_ts)
-        # 每档灵基 = 基础 + 该档追加（按官方 3 档归并：0→1，1/2→2，3/4→3）
-        stage_ts: dict[int, set[str]] = {}
-        for a_i, blob in (asc.get(int(s["id"])) or {}).items():
-            st = {p.strip() for p in blob.split("、") if p.strip()}
-            ts |= st
-            # 基础灵基的阵营词（善/恶/中庸…）不能带进其它灵基，否则每档都会命中
-            core_no_align = base_ts - ALIGN_WORDS
-            stage_ts.setdefault(asc_label(a_i), set()).update(core_no_align | st)
-        if not ts:
+        forms = form_rows.get(int(s["id"])) or []
+        if not forms:
             continue
-        # 逐档灵基各算一遍
-        if stage_ts:
-            stage_hits = {lab: [_ent(ce) for ce in parsed
-                                if cond_matches(str(ce.get("cond") or ""), st, name)]
-                          for lab, st in sorted(stage_ts.items())}
-        else:
-            stage_hits = {0: [_ent(ce) for ce in parsed
-                              if cond_matches(str(ce.get("cond") or ""), ts, name)]}
-        matched_any = {c["ce_no"] for got in stage_hits.values() for c in got}
-        # 名单兜底：所有灵基都判不出来的礼装（兽科从者 / 拥有灵衣 / 点名）
-        fallback = [_ent(ce) for ce in parsed
-                    if str(ce["ce_no"]) in listed and str(ce["ce_no"]) not in matched_any]
-        if fallback:
-            for lab in stage_hits:
-                stage_hits[lab].extend(fallback)
+        name = str(s["name"] or "")
+        form_hits: list[tuple[dict, list[dict]]] = []
+        for f in forms:
+            got = [_ent(ce) for ce in parsed
+                   if cond_matches(str(ce.get("cond") or ""), f["traits_set"], name)]
+            form_hits.append((f, got))
 
-        # 并集（户口数）与不同的组合（每个灵基一套）
         union: dict[str, dict] = {}
-        for got in stage_hits.values():
+        for _, got in form_hits:
             for c in got:
                 union[c["ce_no"]] = c
-        all_labs = sorted(stage_hits)
+
         combos: dict[frozenset, dict] = {}
-        for lab, got in stage_hits.items():
+        for f, got in form_hits:
             key = frozenset(c["ce_no"] for c in got)
-            cb = combos.setdefault(key, {"ces": got, "stages": []})
-            cb["stages"].append(lab)
+            cb = combos.setdefault(key, {"ces": got, "forms": []})
+            cb["forms"].append(f)
         combo_list = []
+        partial = len(combos) > 1
         for cb in combos.values():
-            stages = sorted(cb["stages"])
-            label = "" if stages == all_labs else "灵基" + "·".join(str(x) for x in stages)
-            combo_list.append({"ces": cb["ces"], "stages": stages,
-                               "stage_label": label, "count": len(cb["ces"])})
-        combo_list.sort(key=lambda c: (-c["count"], c["stages"]))
+            labels = [str(f.get("label") or "") for f in cb["forms"]]
+            form_label = "、".join(labels) if partial else ""
+            combo_list.append({"ces": cb["ces"], "forms": cb["forms"],
+                               "form_label": form_label, "count": len(cb["ces"])})
+        combo_list.sort(key=lambda c: (-c["count"], [f.get("label") for f in c["forms"]]))
 
         out.append({
             "svt_id": int(s["id"]), "name": s["name"],
@@ -258,7 +234,7 @@ def rank_grouped(cls_key: str = "", top: int = 0,
     groups: dict[tuple, dict] = {}
     for r in rows:
         # 一个从者可能有几套「灵基组合」，每套都单独成组展示
-        combos = r.get("combos") or [{"ces": r["ces"], "stage_label": ""}]
+        combos = r.get("combos") or [{"ces": r["ces"], "form_label": ""}]
         for cb in combos:
             key = tuple(sorted(str(c.get("ce_id") or c["ce_no"]) for c in cb["ces"]))
             g = groups.get(key)
@@ -268,7 +244,7 @@ def rank_grouped(cls_key: str = "", top: int = 0,
             g["svts"].append({"svt_id": r["svt_id"], "name": r["name"],
                               "rarity": r["rarity"], "cls_cn": r["cls_cn"],
                               "jp": r.get("jp", False),
-                              "asc": cb.get("stage_label", "")})
+                              "form_label": cb.get("form_label", "")})
     out = sorted(groups.values(), key=lambda g: (-g["count"], -len(g["svts"])))
     for g in out:
         g["svts"].sort(key=lambda x: (-x["rarity"], x["name"]))

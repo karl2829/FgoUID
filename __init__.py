@@ -1322,6 +1322,16 @@ async def _bond_text(bot, ev, ce_no: str, show_all: bool = False, only_cls=""):
         svts = [r for r in svts if r["cls"] in want]
     if not show_all:
         svts = [r for r in svts if int(r["rarity"] or 0) >= 4]
+    cond_txt = str(ce["cond"] or "")
+    if cond_txt:
+        try:
+            from .core.db import svt_cond_form_label
+            for r in svts:
+                lab = svt_cond_form_label(r["svt_id"], cond_txt, str(r.get("name") or ""))
+                if lab:
+                    r["form_label"] = lab
+        except Exception:
+            pass
     head = (f"No.{ce['ce_no']}　{ce['name']}\n"
             f"条件：{ce['cond']}　加成：{ce['base']} → {ce['mx']}（满破）"
             f"　达标 {ce['total']} 名" + ("　·　日服限定" if ce["server"] == "日服" else ""))
@@ -1331,7 +1341,10 @@ async def _bond_text(bot, ev, ce_no: str, show_all: bool = False, only_cls=""):
     parts = []
     for cls in sorted(by, key=lambda c: CLS_ORDER.index(c) if c in CLS_ORDER else 99):
         rows = by[cls]
-        names = "、".join(f"{r['name']}{'*' if r['jp'] else ''}" for r in rows[:5])
+        names = "、".join(
+            f"{r['name']}{'*' if r['jp'] else ''}"
+            + (f"（{r['form_label']}）" if r.get("form_label") else "")
+            for r in rows[:5])
         more = f" 等 {len(rows)} 名" if len(rows) > 5 else ""
         parts.append(f"[{cls}] {names}{more}")
     await bot.send(head + "\n\n" + "\n".join(parts))
@@ -1374,7 +1387,7 @@ async def _bond_rank_impl(bot: Bot, ev: Event, arg: str = ""):
     for g in model["groups"]:
         ces = "、".join(c["name"] for c in g["ces"][:5])
         who = "、".join(
-            s["name"] + (f"（{s['asc']}）" if s.get("asc") else "")
+            s["name"] + (f"（{s['form_label']}）" if s.get("form_label") else "")
             + ("（日服）" if s.get("jp") else "")
             for s in g["svts"][:8])
         lines.append(f"{g['count']} 户口　{ces}\n　　{len(g['svts'])} 位：{who}")
