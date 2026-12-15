@@ -2,7 +2,7 @@
 module: wiki-data
 title: wiki 数据与卡片
 status: stable
-updated: 2026-12-15
+updated: 2026-12-16
 code: [tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, data/manual_servant_cards.json, core/card.py, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py]
 tests: [tests/test_sync_all.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py]
 depends: []
@@ -614,7 +614,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 | 2026-12-15 | 记录从者卡 HP/ATK 排名方案（待确认）：数据源、区服/可获取范围、并列规则、模板与缓存影响、测试计划（ADR 0007） | 本次 |
 | 2026-12-15 | 实现从者卡 HP/ATK 排名：JP 可获取 475 口径、职阶/全从者竞赛排名、简洁版每项一行带总数、不可获得显示 `-`；新增 `core/servant_rank.py`、模板/CSS、离线工具与测试 | 本次 |
 | 2026-12-15 | 排名样式收敛为简洁版：每项一行 `职阶 x/y · 全从者 x/y`，去掉细线/标签层级/「第」 | 本次 |
-| 2026-12-15 | 特性/特攻指令改版 + 头像墙：`fgo特性`/`fgo从者特性 <特性>`/`fgo<特性>特性从者`/`fgo特攻`/`fgo从者特攻 <从者>`；废弃旧指令；从者条目统一按 `fgo羁绊加成 迦勒底之人` 的头像墙展示，按职阶排序、名字覆盖层、日服/部/补角标 | 本次 |
+| 2026-12-16 | 特性/特攻指令改版 + 头像墙：`fgo特性`/`fgo从者特性 <特性>`/`fgo<特性>特性从者`/`fgo特攻`/`fgo从者特攻 <从者>`；废弃旧指令；从者条目统一按 `fgo羁绊加成 迦勒底之人` 的头像墙展示，按职阶排序、名字覆盖层、日服/部/补角标 | 本次 |
 | 2026-12-15 | 特性/特攻上线后优化：>150 位列表预估直接 `std` 渲染，去掉特攻对象卡 60s 超时，避免大卡渲染失败降级文字 | 本次 |
 | 2026-12-15 | 特性/特攻已实现：上游 `gen_trait_stats.py` / `gen_tokou_overview.py` 生成 89 特性 / 226 特攻从者 / 32 万物特攻，新增 `data/traits.json`、`data/tokou.json` 契约；下游 `sync_traits.py` / `sync_tokou.py`、`trait_entities` / `trait_meta` / `tokou_entities` / `tokou_targets`、四类卡与完整式/简化式指令；补 `tests/test_traits.py`、`tests/test_tokou.py`、契约测试与帮助入口 | 本次 |
 

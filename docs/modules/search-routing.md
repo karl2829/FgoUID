@@ -3,7 +3,7 @@ type: cross-cutting
 module: search-routing
 title: 检索与指令路由
 status: stable
-updated: 2026-12-15
+updated: 2026-12-16
 code: [__init__.py, core/search.py, core/parsing.py, core/db.py]
 tests: [tests/test_search_resolve.py, tests/test_command_merge.py, tests/test_query_rules.py]
 depends: [alias, wiki-data]
@@ -168,3 +168,4 @@ depends: [alias, wiki-data]
 | 2026-12-13 | 新增 `fgo抽卡排行`（欧/非后缀）显式命令；`fgo_any` 跳过 | 本次 |
 | 2026-12-14 | `fgo导入` 支持区服前缀；登录/刷新/登出账号键改区服:UID，路由不变 | 本次 |
 | 2026-12-15 | 新增 `fgo立绘` 命令、`fgo<名>立绘` 后缀、`fgo从者 <名> 立绘` 尾部分流；`立绘` 加入 `KNOWN_SUBCOMMANDS` | 本次 |
+| 2026-12-16 | 特性/特攻路由改版：`特性`/`特攻` 根命令、`从者特性`/`从者特攻` 前缀、`<特性>特性从者` 后缀；旧命令给迁移提示；`KNOWN_SUBCOMMANDS` 更新 | 本次 |
