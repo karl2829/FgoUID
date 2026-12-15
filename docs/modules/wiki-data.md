@@ -351,7 +351,7 @@ fgo-wiki raw/servants/{CN,JP}/{id}.json
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
 | 模型 | `core/servant_art.py` | `build(servant_id, region)`：读 `load_card_model`，取 `art_urls[:4]`，补 0/1~3 张边界、No./星级/画师/声优/职阶/名称、区服；只读 |
-| 渲染 | `core/servant_art_card.py` | `build_html` + `get_png`；用 `card.fetch.remote_images` 拉 4 张（缓存名含 URL 哈希，避免和 `art_<sid>.png` 冲突）；HTML 哈希缓存 `cards/art_*.img` |
+| 渲染 | `core/servant_art_card.py` | `build_html` + `get_png`；用 `card.fetch.remote_images` 拉 4 张（缓存名含 URL 哈希，避免和 `art_<sid>.png` 冲突）；HTML 哈希缓存 `cards/art_*.img`；hd 图 >2MB/高 >3600 自动降 std |
 | 模板 | `templates/servant_art_card.html` | 1080 宽 2×2 + 左下信息底板（从者名/职阶/No./星级/画师/声优/来源）；不改成 `servant_card_data.html` |
 | 入口 | `__init__.py` | 注册 `@sv.on_command("立绘")`；`fgo_any` 末尾识别 `立绘`；`fgo_servant` 支持尾部 `立绘`；`KNOWN_SUBCOMMANDS` 加 `立绘`；复用 `find_servants` / `_split_region` |
 | 帮助 | `core/help_card.py` | 已补 `fgo立绘` 入口 |

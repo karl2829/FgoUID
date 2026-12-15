@@ -12,6 +12,13 @@ from .servant_art import FOOT
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "servant_art_card.html"
+WIDTH, BLEED, MARGIN = 1080, 30, 8
+
+
+def _png_height(png: bytes) -> int:
+    if len(png) >= 24 and png[:8] == b"\x89PNG\r\n\x1a\n" and png[12:16] == b"IHDR":
+        return int.from_bytes(png[20:24], "big")
+    return 0
 
 
 def _cell(a: dict, failed: set[str]) -> str:
@@ -71,7 +78,15 @@ async def get_png(built: dict, quality: str = "hd") -> bytes | None:
     path = folder / f"art_{built.get('servant_id')}_{key}.img"
     if path.is_file():
         return path.read_bytes()
-    png = await render.render_png(html, TEMPLATE.parent, extra_images=extra, quality=quality)
+    png = await render.render_png(html, TEMPLATE.parent, extra_images=extra,
+                                  quality=quality, width=WIDTH, bleed=BLEED, margin=MARGIN)
+    # 4 张立绘的 hd PNG 体积很大；超过 2MB 时同资料卡一样降 std，避免聊天发送过重
+    if quality == "hd" and (_png_height(png) > 3600 or len(png) > 2 * 1024 * 1024):
+        try:
+            png = await render.render_png(html, TEMPLATE.parent, extra_images=extra,
+                                          quality="std", width=WIDTH, bleed=BLEED, margin=MARGIN)
+        except Exception:
+            pass
     try:
         if not failed:
             path.write_bytes(png)
