@@ -3,8 +3,8 @@ module: wiki-data
 title: wiki 数据与卡片
 status: stable
 updated: 2026-12-15
-code: [tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_ce.py, tools/daily_sync.py, data/manual_servant_cards.json, core/card.py, core/servant_rank.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py]
-tests: [tests/test_sync_all.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py]
+code: [tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_ce.py, tools/daily_sync.py, data/manual_servant_cards.json, core/card.py, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py]
+tests: [tests/test_sync_all.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py]
 depends: []
 ---
 
@@ -38,7 +38,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | `fgo从者宝具 <名/编号> [套号]` / `fgo<名>宝具 [套号]` | — | 只出 1 个宝具详情（多宝具可查第 N 套）| 同上 |
 | `fgo从者追加技能 <名/编号>` / `fgo<名>追加技能` | — | 只出 5 个追加技能 | 同上 |
 | `fgo从者职阶技能 <名/编号>` / `fgo<名>职阶技能` / `fgo<名> 职阶技能` | — | 出全部职阶技能（数量不固定、无等级）| 同上 |
-| `fgo立绘 <名/别名/编号>` / `fgo<名>立绘` | — | 从者 4 张立绘 2x2 卡（**方案稿，待实现**，见 6.8）| 计划 `core/servant_art.py`、`core/servant_art_card.py` |
+| `fgo立绘 <名/别名/编号>` / `fgo<名>立绘` / `fgo从者 <名> 立绘` | — | 从者 4 张原始立绘 2×2 卡（见 6.8）| `core/servant_art.py`、`core/servant_art_card.py` |
 | `fgo礼装 <名/编号>` | — | 概念礼装卡 | `core/ce_card.py` |
 | `fgo御主衣服 <名>` | — | 御主礼装卡 | `core/mystic_card.py` |
 | `fgo待强化` | 强化列表、强化待办 | 国服未开的强化清单 | `core/strengthen_card.py` |
@@ -304,16 +304,16 @@ fgo-wiki raw/servants/{CN,JP}/{id}.json
 - 测试：扩展 `tests/test_servant_detail.py`；`bash tools/test.sh` 全绿；`python3 tools/check_docs.py` 通过。
 - 手工：wiki 重新生成 `servant_cards.json` → `sync_cards_all.py` → 清 `cards/*.img` → 跑 4 种指令形式核对。
 
-### 6.8 从者立绘（方案稿，待确认）
+### 6.8 从者立绘（2026-12-15 已实现）
 
-> **状态：仅方案文档，未改代码。** 用户确认版式/职阶图标位置后再实现。
 > 独立功能：只读 `data/fgo.db` 的从者模型 + Atlas 立绘 CDN，不读登录快照，不改从者卡/资料卡的现有样式。
+> 已确认：**信息叠加在左下角第三张立绘上；职阶图标在信息底板最左；缺图格「立绘暂缺」；信息含从者名**。
 
 **需求与命令**
 
 - `fgo立绘 <从者名/别名/编号No.>`：精确式，`find_servants` 允许编号。
 - `fgo<从者名/别名>立绘`：简略式后缀（`fgo_any`，名称/别名，`allow_cno=False`）。
-- 建议同时支持 `fgo从者 <名/别名> 立绘`（从者命令尾部后缀），与现有资料卡简略式手感一致。
+- 支持 `fgo从者 <名/别名/编号> 立绘`（从者命令尾部后缀），与资料卡简略式手感一致。
 - 多候选走现有候选列表；未找到给提示；不加前缀的裸「立绘」不响应。
 - 支持现有区服后缀（`日` / `国`），默认 CN；不提供套号/星级/职阶筛选。
 - 输出：**一张 1080 宽的 2×2 立绘拼图**，不是四条消息：
@@ -331,30 +331,30 @@ fgo-wiki raw/servants/{CN,JP}/{id}.json
 - **不新增数据表/契约字段**；不修改 `sync_cards_all.py` 的 `art_urls` 语义。
 - 不使用 `fgo登录` 数据；不使用 `art_urls` 之外的立绘顺序。
 
-**卡片版式（推荐方案，待确认）**
+**卡片版式（已确认）**
 
 - 画布：参考附件，2×2 **全幅拼接**；每格 540 宽、按 512×724 比例（约 764 高），总高约 1528；2px 深色/金色细缝，不裁切立绘。
 - 信息位置：**左下角叠加**在第三张立绘的左下角，深色半透明底板 + 顶部细金线，保证文字可读；不增加整张立绘高度。
-  - 备选：四格下方一整条信息栏（不遮挡立绘，但总高 +约 64px）。
-- 信息内容（按用户清单，**不显示从者名**；如需再加）：
-  - **职阶图标**（推荐放在信息底板最左侧；按稀有度取金/银/铜职阶图标，缺图回退 `cls_13.png`）；
+- 信息内容：
+  - **从者名**（已确认加入）；
+  - **职阶图标**（**信息底板最左侧**；按稀有度取金/银/铜职阶图标，缺图回退 `cls_13.png`）；
   - `No.002`；
   - 星级图标（复用 `core/stars.span` / `starN.png`；0★ 用 `★0` 文字或占位，不伪造星级图）；
   - `画师 武内崇`；
-  - `声优 川澄绫子`。
-- 职阶图标位置备选：信息底板最左（推荐）/ 整张拼图左上角 / 信息底板右端 / 单独底栏；确认后定稿。
-- 页脚：`数据来源　fgo-wiki · Atlas　｜　版权所有　TYPE-MOON / FGO PROJECT`（按项目硬规则放在底部，可用小字放在信息底板第二行或底部右侧）。
+  - `声优 川澄绫子`；
+  - 数据来源页脚。
+- 页脚：`数据来源　fgo-wiki · Atlas　｜　版权所有　TYPE-MOON / FGO PROJECT`（按项目硬规则放在信息底板内的小字行）。
 - 底图与文案：暗色/暗金从者卡语言；不引入新头像、不改变立绘原图比例；信息不压在立绘脸部。
 
-**实现计划（确认后）**
+**实现（已落地）**
 
-| 层 | 计划文件 / 函数 | 说明 |
+| 层 | 文件 / 函数 | 说明 |
 |---|---|---|
-| 模型 | `core/servant_art.py` | `build(servant_id, region)`：读 `load_card_model`，取 `art_urls[:4]`，补 0/1~3 张边界、No./星级/画师/声优/职阶、区服；只读 |
-| 渲染 | `core/servant_art_card.py` | 新卡：`build_html` + `get_png`；用 `card.fetch.remote_images` 拉 4 张（缓存名含 URL 哈希，避免和 `art_<sid>.png` 冲突）；HTML 哈希缓存 `cards/art_*.img` |
-| 模板 | `templates/servant_art_card.html` | 1080 宽 2×2 + 左下信息底板/页脚；不改成 `servant_card_data.html` |
+| 模型 | `core/servant_art.py` | `build(servant_id, region)`：读 `load_card_model`，取 `art_urls[:4]`，补 0/1~3 张边界、No./星级/画师/声优/职阶/名称、区服；只读 |
+| 渲染 | `core/servant_art_card.py` | `build_html` + `get_png`；用 `card.fetch.remote_images` 拉 4 张（缓存名含 URL 哈希，避免和 `art_<sid>.png` 冲突）；HTML 哈希缓存 `cards/art_*.img` |
+| 模板 | `templates/servant_art_card.html` | 1080 宽 2×2 + 左下信息底板（从者名/职阶/No./星级/画师/声优/来源）；不改成 `servant_card_data.html` |
 | 入口 | `__init__.py` | 注册 `@sv.on_command("立绘")`；`fgo_any` 末尾识别 `立绘`；`fgo_servant` 支持尾部 `立绘`；`KNOWN_SUBCOMMANDS` 加 `立绘`；复用 `find_servants` / `_split_region` |
-| 帮助 | `core/help_card.py` | 方案确认后补 `fgo立绘` 入口（不改现有帮助文案结构） |
+| 帮助 | `core/help_card.py` | 已补 `fgo立绘` 入口 |
 | 测试 | `tests/test_servant_art.py`、`tests/test_servant_art_card.py` | 见下 |
 
 - 独立实现，**不改** `card/fetch.py` 的既有 `_url_for`；用其公开的 `remote_images`/缓存目录。
@@ -370,12 +370,12 @@ fgo-wiki raw/servants/{CN,JP}/{id}.json
 4. 回归：不改从者卡/技能/宝具/追加/职阶技能卡；`bash tools/test.sh` 全绿；`python3 tools/check_docs.py` 通过。
 5. 实测：`ws_test.sh` 出图后检查 2×2 位置、信息可读、不裁切立绘；清 `cards/*.img` 后复测；另出赠送四星与所罗门边界图。
 
-**待确认（请拍板）**
+**已确认（2026-12-15）**
 
-1. 信息位置：**左下角叠加在第三张立绘上**（推荐），还是四格下方整条底栏？
-2. 职阶图标：**信息底板最左**（推荐）、拼图左上角、信息底板右端，还是单独底栏？
-3. 0~3 张立绘：缺的格子用「立绘暂缺」占位（推荐）还是重复已有图？
-4. 卡片信息不显示从者名（按你的清单）；如果希望加名字，放信息栏左侧还是左上角？
+1. 信息位置：左下角叠加在第三张立绘上；
+2. 职阶图标：信息底板最左；
+3. 0~3 张立绘：缺的格子用「立绘暂缺」占位；
+4. 信息加入从者名。
 
 ## 7. 配置与开关
 
@@ -512,3 +512,4 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 | 2026-12-15 | 技能资料卡试点：头部右侧 ATK/HP + 简洁版职阶/全从者排名（JP 475，不可获得 `-`）；`STATS_MODES` 暂只开 `skills`，其余资料卡待确认后同步 | 本次 |
 | 2026-12-15 | 版式确认后把 ATK/HP 排名同步到宝具、追加技能、职阶技能四张资料卡（`STATS_MODES` 全开） | 本次 |
 | 2026-12-15 | 记录从者立绘方案（待确认）：fgo立绘/fgo<名>立绘、4 张原立绘 2×2、赠送四星重复保留、左下信息（No./星级/画师/声优/职阶图标）、职阶图标位置与占位边界；暂未改代码 | 本次 |
+| 2026-12-15 | 实现从者立绘：`fgo立绘` / `fgo<名>立绘` / `fgo从者 <名> 立绘`；2×2 前 4 张原立绘、赠送四星重复保留、左下角信息含从者名/职阶/No./星级/画师/声优/来源；缺图占位；新增 `core/servant_art.py`、`core/servant_art_card.py`、模板与测试 | 本次 |

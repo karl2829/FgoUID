@@ -3,7 +3,7 @@ type: cross-cutting
 module: search-routing
 title: 检索与指令路由
 status: stable
-updated: 2026-12-14
+updated: 2026-12-15
 code: [__init__.py, core/search.py, core/parsing.py, core/db.py]
 tests: [tests/test_search_resolve.py, tests/test_command_merge.py, tests/test_query_rules.py]
 depends: [alias, wiki-data]
@@ -77,6 +77,8 @@ depends: [alias, wiki-data]
 
 **从者资料细分卡（2026-12-10）**：`fgo从者技能/宝具/追加技能` 是 `fgo从者` 的子路由，
 在通用「末尾数字 = 套号」之前先拆：
+**从者立绘（2026-12-15）**：`fgo立绘 <名/别名/编号>` 是显式命令；`fgo<名>立绘` 走 `fgo_any` 后缀（只认名称/别名）；`fgo从者 <名> 立绘` 走从者命令尾部；`立绘` 已加入 `KNOWN_SUBCOMMANDS`，避免 `fgo_any` 二次回复。
+
 - `fgo从者技能2` / `fgo从者技能 2` / `fgo从者技能 No.2` → 图鉴编号；
 - `fgo从者技能 蓝呆 2` → 名字 + 第 2 套；
 - `fgo从者技能蓝呆`（无空格接名字）→ 明确不响应；
@@ -165,3 +167,4 @@ depends: [alias, wiki-data]
 | 2026-12-12 | 抽卡记录路由：`fgo抽卡记录`→最近，新增 `fgo最近抽卡记录` / `fgo年抽卡记录` / `fgo2026抽卡记录`；`fgo全部抽卡记录` 不变 | 本次 |
 | 2026-12-13 | 新增 `fgo抽卡排行`（欧/非后缀）显式命令；`fgo_any` 跳过 | 本次 |
 | 2026-12-14 | `fgo导入` 支持区服前缀；登录/刷新/登出账号键改区服:UID，路由不变 | 本次 |
+| 2026-12-15 | 新增 `fgo立绘` 命令、`fgo<名>立绘` 后缀、`fgo从者 <名> 立绘` 尾部分流；`立绘` 加入 `KNOWN_SUBCOMMANDS` | 本次 |

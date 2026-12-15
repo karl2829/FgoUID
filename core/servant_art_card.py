@@ -1,0 +1,80 @@
+# -*- coding: utf-8 -*-
+"""从者立绘卡：2×2 原始立绘 + 左下信息（No./星级/画师/声优/职阶图标）。"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import html as _html
+from pathlib import Path
+
+from . import render, store
+from .servant_art import FOOT
+
+PKG = Path(__file__).resolve().parent.parent
+TEMPLATE = PKG / "templates" / "servant_art_card.html"
+
+
+def _cell(a: dict, failed: set[str]) -> str:
+    idx = int(a.get("index") or 0)
+    name = str(a.get("name") or "")
+    if name and name not in failed and a.get("url"):
+        return f'<div class="cell" data-art="{idx}"><img src="../assets/{_html.escape(name)}"></div>'
+    return f'<div class="cell ph" data-art="{idx}"><span>立绘暂缺</span></div>'
+
+
+def build_html(built: dict, failed: set[str] | None = None) -> str:
+    if not built or built.get("missing"):
+        raise ValueError("立绘模型为空")
+    failed = set(failed or ())
+    cells = "".join(_cell(a, failed) for a in (built.get("arts") or []))
+    name = _html.escape(str(built.get("name") or "未知"))
+    no = _html.escape(str(built.get("no") or "—"))
+    artist = _html.escape(str(built.get("artist") or "—"))
+    cv = _html.escape(str(built.get("cv") or "—"))
+    cls = _html.escape(str(built.get("class_icon") or "cls_13.png"))
+    stars = str(built.get("stars_html") or "")
+    info = (
+        '<div class="info">'
+        f'<img class="cls" src="../assets/{cls}">'
+        '<div class="tx">'
+        f'<div class="nm">{name}</div>'
+        f'<div class="meta"><span>No.{no}</span>{stars}'
+        f'<span><b>画师</b> {artist}</span><span><b>声优</b> {cv}</span></div>'
+        f'<div class="src">{_html.escape(FOOT)}</div>'
+        '</div></div>'
+    )
+    html = TEMPLATE.read_text(encoding="utf-8")
+    html = html.replace("{{CELLS}}", cells).replace("{{INFO}}", info)
+    left = [m for m in html.split("{{") if "}}" in m and m.split("}}")[0].isupper()]
+    if left:
+        raise ValueError(f"立绘卡模板还有未填充占位符：{left[:3]}")
+    return html
+
+
+async def get_png(built: dict, quality: str = "hd") -> bytes | None:
+    if not built or built.get("missing") or not render.available():
+        return None
+    try:
+        from ..card import fetch
+    except ImportError:
+        from card import fetch
+
+    arts = built.get("arts") or []
+    mapping = {str(a["name"]): str(a["url"]) for a in arts
+               if a.get("name") and a.get("url")}
+    extra = await asyncio.to_thread(fetch.remote_images, mapping, 4)
+    failed = {n for n in mapping if f"../assets/{n}" not in extra}
+    html = build_html(built, failed=failed)
+    key = hashlib.sha1((html + "|" + quality).encode("utf-8")).hexdigest()[:12]
+    folder = store.file("cards")
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"art_{built.get('servant_id')}_{key}.img"
+    if path.is_file():
+        return path.read_bytes()
+    png = await render.render_png(html, TEMPLATE.parent, extra_images=extra, quality=quality)
+    try:
+        if not failed:
+            path.write_bytes(png)
+    except Exception:
+        pass
+    return png

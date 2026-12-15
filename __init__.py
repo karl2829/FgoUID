@@ -213,6 +213,37 @@ async def _send_servant_detail(bot: Bot, ev: Event, row, mode: str,
     await bot.send(servant_detail.format_text(built))
 
 
+async def _send_servant_art(bot: Bot, ev: Event, row, region: str | None = None) -> None:
+    """发从者立绘 2×2 卡；出图失败/关闭时降级为 4 个立绘链接。"""
+    from .core import servant_art, servant_art_card
+
+    built = servant_art.build(str(row["id"]), region)
+    if built.get("missing"):
+        return await bot.send(f"没有找到「{row['name']}」的立绘数据。")
+    if image_on(ev):
+        try:
+            png = await asyncio.wait_for(servant_art_card.get_png(built, quality_of(ev)), timeout=60)
+        except Exception as e:
+            logger.warning(f"[FGOUID] 立绘卡渲染失败，降级文字：{e}")
+            png = None
+        if png:
+            return await bot.send(MessageSegment.image(png))
+    await bot.send(servant_art.format_text(built))
+
+
+async def _send_art_arg(bot: Bot, ev: Event, arg: str,
+                        region: str | None = None) -> None:
+    if not arg:
+        return await bot.send("用法：fgo立绘 <从者名/别名/编号>　例如 fgo立绘 摩根")
+    rows = find_servants(arg)
+    if not rows:
+        return await bot.send(f"未找到从者：{arg}")
+    if len(rows) > 1:
+        shown = parse_servant_query(arg)[0] or arg
+        return await bot.send(candidate_text(rows, shown))
+    await _send_servant_art(bot, ev, rows[0], region)
+
+
 async def _send_detail_arg(bot: Bot, ev: Event, arg: str, mode: str,
                            set_no: int = 1, region: str | None = None,
                            silent: bool = False) -> None:
@@ -404,6 +435,11 @@ async def fgo_servant(bot: Bot, ev: Event):
                     "职阶技能没有套号。\n用法：fgo从者职阶技能 <从者名/编号>")
             return
         return await _send_detail_arg(bot, ev, arg, mode, dset, region)
+    # 从者尾部「立绘」：fgo从者 摩根 立绘 / fgo从者 002 立绘
+    if name.endswith("立绘") and len(name) > 2:
+        base = name[:-2].strip(" 　·・,，。")
+        if base:
+            return await _send_art_arg(bot, ev, base, region)
     # 末尾数字 = 第几套技能/宝具：fgo从者 所长 2
     set_no = 1
     m_set = re.search(r"\s(\d{1,2})$", name)
@@ -425,6 +461,15 @@ async def fgo_servant(bot: Bot, ev: Event):
         shown = parse_servant_query(name)[0] or name
         return await bot.send(candidate_text(rows, shown))
     await send_servant_card(bot, ev, rows[0], set_no=set_no, region=region)
+
+
+@sv.on_command("立绘", block=True)
+async def fgo_art(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
+    arg = (ev.text or "").strip()
+    arg, region = _split_region(arg)
+    await _send_art_arg(bot, ev, arg, region)
 
 
 @sv.on_command("礼装", block=True)
@@ -1554,7 +1599,7 @@ TYPE_WORDS = {
 KNOWN_SUBCOMMANDS = (
     "确认", "继续", "登录确认", "登出", "解绑", "刷新", "增量", "登陆", "登陆确认",
     "从者", "礼装", "活动", "卡池", "御主衣服", "测试", "帮助", "今日老婆", "老婆",
-    "每日一抽", "一抽", "抽卡", "图鉴", "下载资源", "设置", "别名", "羁绊",
+    "每日一抽", "一抽", "抽卡", "图鉴", "下载资源", "设置", "别名", "羁绊", "立绘",
     "最近抽卡记录", "最近召唤记录", "抽卡明细", "召唤明细",
     "年抽卡记录", "年度抽卡记录", "当年抽卡记录",
     "我的羁绊", "羁绊户口", "我的从者", "我的百级从者", "我的硬币", "我的图鉴",
@@ -1689,6 +1734,11 @@ async def fgo_any(bot: Bot, ev: Event):
             if base:
                 query, detail_mode = base, mode
                 break
+    art_mode = False
+    if query.endswith("立绘") and len(query) > 2:
+        base = query[:-2].strip(" 　·・,，。")
+        if base:
+            query, art_mode = base, True
     # 「名字 + 职阶」也认（fgo玉藻前 术）：拆出职阶后按职阶过滤
     cls_filter = ""
     m_cls = re.search(r"\s+([^\s]{1,4})$", query)
@@ -1717,6 +1767,14 @@ async def fgo_any(bot: Bot, ev: Event):
         if len(rows) > 1:
             return await bot.send(candidate_text(rows, parse_servant_query(query)[0] or query))
         return await _send_servant_detail(bot, ev, rows[0], detail_mode, set_no, region)
+    if art_mode:
+        matches = [(et, rows) for et, rows in matches if et == "servant"]
+        if not matches:
+            return
+        rows = matches[0][1]
+        if len(rows) > 1:
+            return await bot.send(candidate_text(rows, parse_servant_query(query)[0] or query))
+        return await _send_servant_art(bot, ev, rows[0], region)
     # 别名命中（「C呆」→ 阿尔托莉雅·卡斯特、「黑杯」→ 黑之圣杯）直接放行，
     # 自定义别名和内置别名表都算
     from .core.db import alias_targets
