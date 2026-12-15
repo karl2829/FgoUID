@@ -1,18 +1,18 @@
 # 新会话交接（2026-12-15）
 
 > 给「完全没有上下文的下一个自己」。读完这一页再动代码。
-> 当前对应提交 **`dc9d3e9`**（羁绊户口定版；文档随后续提交更新）；更细的运维步骤见 [`MAINTENANCE.md`](MAINTENANCE.md)，
+> 当前以 `git log -1` 为准；本页最后按 **`a801205`** 的同步状态维护。更细的运维步骤见 [`MAINTENANCE.md`](MAINTENANCE.md)，
 > 数据口径见 [`DATA-RULES.md`](DATA-RULES.md)，视觉规范见 [`CARD-STYLE.md`](CARD-STYLE.md)。
 
 ## 1. 六十秒现状
 
 - FGOUID 是 **GsCore（早柚核心）** 的 FGO 国服查询插件：**只做指令，不接 AI 对话**，
   一条指令返回一张图。用户是真实玩家（测试期 9 人绑定），**数据准确性第一**。
-- 仓库：`/home/user/fgo/FGOUID`，分支 `master`，当前 HEAD `98dd1fd`。
-- 远端：`origin`（GitHub `karl2829/FgoUID`）和 `server`（服务器裸仓库）均已同步到本次定版。
+- 仓库：`/home/user/fgo/FGOUID`，分支 `master`；本页校准时最近同步提交为 `a801205`。
+- 远端：`origin`（GitHub `karl2829/FgoUID`）和 `server`（服务器裸仓库）均已同步到 `a801205`。
 - 服务器：`karl@YOUR_SERVER_HOST`，容器 `ng-gscore`，插件目录 `/opt/ng-data/gscore/plugins/FGOUID`。
 - 测试：`bash tools/test.sh` → **476 passed, 1 skipped**；`python3 tools/check_docs.py` → 通过。
-- 最近一次部署（2026-12-15）：已 reset、已清 `cards/*.img`、已重启容器。
+- 最近一次部署（2026-12-15）：数据同步，已 reset 到 `a801205`；只改 DB/文档/工具，**未重启容器**。
 
 ## 2. 东西都在哪
 
@@ -135,6 +135,14 @@
 - `FEATURES.md` / `DATA-SOURCES.md` / `AGENTS.md` / `ARCHITECTURE.md` / `_TEMPLATE.md` 同步。
 - 新模块文档必须写清「本模块是否读登录快照」。
 
+### 6.4 fgo-wiki 无区服收尾（2026-12-15）
+
+- 从者/礼装/活动/卡池 canonical MD 全部单文件，`entities/*/CN|JP` 不再生成；
+- 礼装补全 CN/JP 双语文档（2725 份 canonical），活动补 `80652`、修 `80594`；
+- `references/lore|voices/{id}.md` 与 `references/skills/{class,append}/<技能>.md` 均为「一文件内中/日两段」；
+- 生成器不再写 references；删除 `gen_cards_jp.py`、`data/servant_cards_jp.json` 和试点目录；
+- FGOUID 侧 `sync_all` 19/19 通过，`craft_essences` 2725、`ce_details` 2735；测试 476 passed。
+
 ## 7. 下一个新功能怎么开（照这个顺序）
 
 ### 第 0 步：先定模块
@@ -187,7 +195,7 @@
 
 ```bash
 cd /home/user/fgo/FGOUID
-bash tools/test.sh                 # 304 passed 起步，新增功能要加用例
+bash tools/test.sh                 # 476 passed 起步，新增功能要加用例
 python3 tools/check_docs.py        # 模块文档日期与代码提交一致
 ```
 

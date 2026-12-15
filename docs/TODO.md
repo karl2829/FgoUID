@@ -1,6 +1,14 @@
 # FGOUID 待办与现状
 
-> 最后更新：2026-12-11（最近抽卡记录）
+> 最后更新：2026-12-15（fgo-wiki canonical 收尾）
+
+## fgo-wiki 无区服收尾（2026-12-15）
+
+- [x] 从者/礼装/活动/卡池全部单文件 canonical；不再生成 `entities/*/CN|JP`
+- [x] 礼装 canonical 补全 CN/JP 双语，活动补 `80652`、修 `80594`，卡池单文件
+- [x] `references/lore|voices/{id}.md`、`references/skills/{class,append}/<技能>.md` 一文件内中/日两段
+- [x] 删除 `skills_jp`、试点目录、旧生成器和 `data/servant_cards_jp.json`
+- [x] FGOUID 侧 `sync_all` 19/19、测试 476 passed；wiki 文档同步
 
 ## 文档驱动开发（2026-12-08）
 

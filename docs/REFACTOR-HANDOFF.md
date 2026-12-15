@@ -28,7 +28,7 @@ FGOUID 从者/卡模型改单行存储，`servants` / `servant_cards` 兼容视�
 - 设置：`数据进度 国服/最新`，`fgo<名> 最新`
 - 已迁移：搜索/图鉴/账号卡/羁绊/老婆池/chaldea/waifu/hot_assets/diag/同步工具全部单行
 - 旧 `tools/sync_cards.py`、`sync_cards_jp.py` 已退役为转调 `sync_cards_all.py`
-- 稳定性：全量同步 18/18，测试 **236 passed**
+- 稳定性：全量同步 19/19，测试 **476 passed**
 
 ## 批次记录
 
