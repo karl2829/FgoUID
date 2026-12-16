@@ -481,3 +481,4 @@ depends: [login-import, gacha-event]
 | 2026-12-16 | 冠位欧皇改用蓝金文字渐变（`180deg`、`#446cff → #fbe546`、`background-clip:text`）；新增统一渲染入口 `rating.style(rate)` 与 `TIER_STYLE`，普通等级仍用纯色 | 本次 |
 | 2026-12-16 | 冠位欧皇蓝金渐变角度由 `180deg` 微调为 `200deg`（左下方金色更多，贴近群友参考图） | 本次 |
 | 2026-12-16 | 冠位欧皇改为橙红→金（`183deg`，`#ff5a2a → #fbe546`）；记录卡把评级与百分比合并进 `.verdict-line`，百分比放 `span.rate-num` 只控字号，渐变只加外层 | 本次 |
+| 2026-12-16 | 记录卡恢复竖排：评级标题在上、出货率在下；同一 `.verdict-line` 外层用 `<br>` + 内联 span 保持共用一份渐变 | 本次 |
