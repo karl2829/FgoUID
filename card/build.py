@@ -369,6 +369,8 @@ def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str
         "NAME": _name,
         "NAME_SIZE": str(_nsize),
         "NAME_JP": _name_jp,
+        "TL_BADGE": ('<div class="tl-badge">日服试译 · 非官方</div>'
+                     if data.get("translated") and lang != "jp" else ""),
         "CLASS_EN": klass.upper(),
         "CLASS_ICON": "%s_%s.png" % (klass, "gold" if rarity >= 4 else ("silver" if rarity == 3 else "bronze")) if klass else "saber_gold.png",
         "ATK": f'{int(data["atk"]):,}' if isinstance(data.get("atk"), int) else data.get("atk", ""),

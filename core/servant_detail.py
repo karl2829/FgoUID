@@ -146,6 +146,7 @@ def _brief(model: dict, sid: str, idx: int, total: int) -> dict:
         "face_name": f"face_{str(model.get('_region') or 'CN')}_{sid}.png",
         "face_url": f"https://static.atlasacademy.io/{str(model.get('_region') or 'CN')}/"
                     f"Faces/f_{sid}0.png",
+        "translated": bool(model.get("translated")),
     }
 
 
@@ -228,6 +229,8 @@ def format_text(built: dict) -> str:
     b = built["brief"]
     head = f"【{b['name']}】{b['class_cn']} {('★' + str(b['rarity'])) if b['rarity'] else ''} No.{b['no']}".rstrip()
     lines = [head]
+    if b.get("translated"):
+        lines.append("日服试译 · 非官方")
     if b.get("set_label"):
         lines.append(b["set_label"])
     d = built["detail"]

@@ -210,7 +210,8 @@ def _brief_html(b: dict, card_title: str, stats_html: str = "") -> str:
         '<div class="who-tx">'
         f'<div class="classline">{cls_chip}{stars}</div>'
         f'<div class="name" style="font-size:{name_size}px">{_html.escape(name)}</div>'
-        f'<div class="traits-text">{traits_html}</div>'
+        + ('<div class="tl-badge">日服试译 · 非官方</div>' if b.get("translated") else '')
+        + f'<div class="traits-text">{traits_html}</div>'
         '</div></div>'
         '</div>'
         + stats_html +

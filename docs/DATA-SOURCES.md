@@ -205,7 +205,7 @@ fgo<功能>
 | 表 | 来源 | 生成方 |
 |---|---|---|
 | `servant_entities` | wiki 从者 MD（Atlas CN/JP，单行 + `cn_released`）| `tools/sync_from_wiki.py` |
-| `servant_card_entities` | **wiki `data/servant_cards.json`**（CN/JP 两投影，单行 `current_data`/`latest_data`）| `tools/sync_cards_all.py`（旧 `sync_cards*.py` 仅转调）|
+| `servant_card_entities` | **wiki `data/servant_cards.json`**（CN/JP 两投影；JP-only 可选 `CN_TL` 试译投影；单行 `current_data`/`latest_data`，CN_TL 仅在无官方 CN 时进 `current_data`）| `tools/sync_cards_all.py`（旧 `sync_cards*.py` 仅转调）|
 | `trait_entities` / `trait_meta` | **wiki `data/traits.json`**（特性索引+成员；`trait_meta` 存 counts/generated_at）| `tools/sync_traits.py` |
 | `tokou_entities` / `tokou_targets` | **wiki `data/tokou.json`**（特攻从者/目标集合；含状态与条件目标）| `tools/sync_tokou.py` |
 | `svt_strengthening` | **wiki `data/strengthenings.json`**（CN/JP raw 强化版本对比）| `tools/sync_strengthenings.py` |
@@ -245,7 +245,7 @@ fgo<功能>
 1. **同一数据多来源**：
    - 卡池名/UP 名单：Mooncell（wiki 卡池 MD）与 Atlas `featuredSvtIds` 两条链，最终以 `gacha_names.featured` 为准；
      官方/Atlas 都没名单的池用 `overrides/gacha_featured.json` 手工补。
-   - 从者中文名：Atlas CN 名称（wiki MD）；日服独有从者的中文名需人工补。
+   - 从者中文名：国服已实装用 Atlas CN 名称（wiki MD）；日服独有从者使用 fgo-wiki 中文试译（人工覆盖/记忆库/离线 AI 缓存，随 wiki `CN_TL` 契约同步），卡片标「日服试译 · 非官方」，官方 CN 实装后自动切换。
 2. **截图类快照可能滞后**：礼装获取途径来自 Mooncell 快照 `raw/acquisition/ces.json`，礼装新出时可能缺。
 3. **CDN 依赖**：头像/立绘全在 `static.atlasacademy.io`，抽风时卡片会黑块（已做 LRU + 预热 + 失败退本地图标）。
 4. **历史表**：`item_names` / `weekly_sets` 当前没有同步工具（`daily` 会用 `weekly_sets`），需要时补 `tools/sync_items.py`。

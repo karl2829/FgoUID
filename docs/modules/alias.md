@@ -35,7 +35,9 @@ depends: [wiki-data, search-routing]
   先跑 `<wiki>/scripts/clean_aliases.py` 清理，再经 `sync_from_wiki.py` 写入
   `aliases(alias, entity_type, entity_id, region)`。
 - **正式名不写别名表**：从者/礼装/御主衣服/活动的正式名走各自 `name` 字段查询，
-  别名表只放真正的叫法。
+  别名表只放真正的叫法。2026-12-16 起正式名集合也包含 JP-only 从者的中文试译名
+  （canonical 标题 `# 中文译名｜日文原名`；fgo-wiki `clean_aliases.py` 纳入），因此「代达罗斯」等
+  中文试译正式名直接从内置别名表删除，不能再作为别名重复命中。
 - 自定义别名：`<data>/FGOUID/user_aliases.json`，全局 `bot` 桶（老的 `g:`/`u:` 分桶会自动并入）。
 - 编号规则见 [`../GLOSSARY.md`](../GLOSSARY.md) 第三节。
 
