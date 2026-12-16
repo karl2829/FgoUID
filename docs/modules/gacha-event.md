@@ -2,7 +2,7 @@
 module: gacha-event
 title: 卡池与活动
 status: stable
-updated: 2026-12-09
+updated: 2026-12-16
 code: [core/gacha_card.py, core/calendar_card.py, core/db.py, core/poolname.py]
 tests: [tests/test_official.py, tests/test_year_pools.py, tests/test_pool_window.py]
 depends: [wiki-data]

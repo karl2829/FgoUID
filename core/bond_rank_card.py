@@ -7,9 +7,11 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import math
 from pathlib import Path
 
 from . import render, store
+from .form_ui import assign_markers
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "bond_rank.html"
@@ -32,14 +34,27 @@ def _esc(s) -> str:
             .replace(">", "&gt;").replace('"', "&quot;"))
 
 
+def _legend_lines(mapping: dict[str, str]) -> int:
+    """粗略估算图例换行数（用于绝对布局的面板高度）。"""
+    total = 0
+    for lab, m in mapping.items():
+        units = sum(1.0 if ord(ch) > 0x2E80 else 0.55 for ch in f"{m} {lab}")
+        total += max(1, math.ceil(units / 100.0))
+    return total
+
+
 def _group_html(g: dict, top: int) -> tuple[str, int]:
     ces = g["ces"]
     svts = g["svts"]
+    labels = [str(s_.get("form_label") or "") for s_ in svts]
+    markers = assign_markers(labels)
     # 礼装区宽度随户口数增长；5 户口起不能再让头像固定在 430px 压到第 5 张礼装
     av_left = max(AV_LEFT, 72 + len(ces) * CE_W + 12)
     per_row = max(1, (1000 - av_left - 8) // (AV + AV_GAP))
     rows = max(1, (len(svts) + per_row - 1) // per_row)
-    h = max(ROW_CE_H + 10, rows * ROW_AV_H + 12)
+    base_h = max(ROW_CE_H + 10, rows * ROW_AV_H + 12)
+    legend_h = (sum(13 for _ in range(_legend_lines(markers))) + 8) if markers else 0
+    h = base_h + legend_h
 
     chips = "".join(
         f'<div class="chip" style="left:{i * CE_W}px">'
@@ -54,16 +69,23 @@ def _group_html(g: dict, top: int) -> tuple[str, int]:
         f'top:{(i // per_row) * ROW_AV_H}px">'
         f'<img class="av" src="../assets/face_{s_["svt_id"]}.png">'
         + ('<span class="jpb">日</span>' if s_.get("jp") else "")
-        + (f'<span class="asc">{_esc(s_["form_label"])}</span>' if s_.get("form_label") else "")
+        + (f'<span class="fm">{_esc(markers.get(str(s_.get("form_label") or ""), ""))}</span>'
+           if s_.get("form_label") else "")
         + '</div>'
         for i, s_ in enumerate(svts))
-    asc_line = ""
+    legend = ""
+    if markers:
+        items = "".join(
+            f'<div class="fl"><b>{_esc(m)}</b>{_esc(lab)}</div>'
+            for lab, m in markers.items())
+        legend = (f'<div class="legend" style="left:72px;right:18px;'
+                  f'top:{top + base_h}px">{items}</div>')
     return (f'<div class="panel" style="top:{top}px;height:{h}px"></div>'
             f'<div class="num" style="top:{top + 8}px"><b>{g["count"]}</b>'
             f'<span>户口 · {len(svts)}位</span></div>'
             f'<div class="chips" style="left:72px;top:{top + 6}px">{chips}</div>'
             f'<div class="avs" style="left:{av_left}px;top:{top + 8}px">{avs}</div>'
-            f'{asc_line}'), h
+            f'{legend}'), h
 
 
 def build_html(model: dict) -> str:

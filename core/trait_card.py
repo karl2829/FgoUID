@@ -8,6 +8,7 @@ import html as _html
 from pathlib import Path
 
 from . import render, store
+from .form_ui import assign_markers, legend_html
 from .parsing import FILTER_HINT, MAX_SERVANTS, select_servants
 
 PKG = Path(__file__).resolve().parent.parent
@@ -83,33 +84,44 @@ async def fetch_faces(servants) -> dict | None:
         return None
 
 
-def _cell_badges(s: dict) -> str:
+def _form_label_for(s: dict) -> str:
+    note = str(s.get("note") or "")
+    if "仅部分形态" not in note:
+        return ""
+    try:
+        from .db import form_labels_from_note
+        return form_labels_from_note(s.get("id"), note)
+    except Exception:
+        return ""
+
+
+def _cell_badges(s: dict, marker: str = "") -> str:
     jp = '<div class="jpb">日服</div>' if s.get("jp_only") else ""
     marks = []
     note = str(s.get("note") or "")
     if "仅部分形态" in note:
-        try:
-            from .db import form_labels_from_note
-            flabel = form_labels_from_note(s.get("id"), note)
-        except Exception:
-            flabel = ""
-        marks.append(f'<span class="asc">{_esc(flabel or "部")}</span>')
+        marks.append(f'<span class="fm">{_esc(marker or "部")}</span>')
     if "Mooncell" in note:
         marks.append('<span class="asc">补</span>')
     ascs = f'<div class="ascs">{"".join(marks)}</div>' if marks else ""
     return jp + ascs
 
 
-def avatar_cell(s: dict) -> str:
+def avatar_cell(s: dict, marker: str = "") -> str:
     return (
         f'<div class="cell"><img src="../assets/face_{_esc(s.get("id"))}.png">'
-        f'{_cell_badges(s)}'
+        f'{_cell_badges(s, marker)}'
         f'<div class="nm">{_esc(s.get("name"))}</div></div>'
     )
 
 
 def avatar_grid(servants: list[dict]) -> str:
-    return '<div class="grid">' + "".join(avatar_cell(s) for s in servants) + "</div>"
+    labels = [_form_label_for(s) for s in servants]
+    markers = assign_markers(labels)
+    cells = "".join(
+        avatar_cell(s, markers.get(lab, ""))
+        for s, lab in zip(servants, labels))
+    return '<div class="grid">' + cells + "</div>" + legend_html(markers, _esc)
 
 
 def _fill(values: dict) -> str:

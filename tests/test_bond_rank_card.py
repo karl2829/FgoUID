@@ -28,3 +28,16 @@ def test_six_plus_ce_groups_show_all_and_reflow():
     assert "礼装5" in html
     m = re.search(r'class="avs" style="left:(\d+)px', html)
     assert m and int(m.group(1)) == 552
+
+
+def test_form_markers_use_legend_not_avatar_overlay():
+    g = _g(1, 2)
+    g["svts"][0]["form_label"] = "战斗形象「第1阶段」、战斗形象「第2阶段」、战斗形象「简易灵衣：地球总统」"
+    g["svts"][1]["form_label"] = "战斗形象「穿刺兔女郎」"
+    html, _ = bond_rank_card._group_html(g, 0)
+    assert '<span class="fm">①</span>' in html
+    assert '<span class="fm">②</span>' in html
+    assert 'class="legend"' in html
+    assert "①" in html and "战斗形象「第1阶段」" in html
+    assert "②" in html and "战斗形象「穿刺兔女郎」" in html
+    assert "战斗形象「第1阶段」（" not in html   # 完整标签不应压在头像文案里
