@@ -54,3 +54,21 @@ def test_single_stage_pattern_uses_fixed_marker_without_legend():
     assert '<span class="fm">③</span>' in html
     assert '<span class="fm">①</span>' in html
     assert 'class="legend"' not in html
+
+
+def test_nonstage_markers_continue_across_groups():
+    def g(form_labels, n_ce=1):
+        x = _g(n_ce, 1)
+        x["svts"][0]["form_labels"] = form_labels
+        return x
+    groups = [
+        g(["战斗形象「第1阶段」", "战斗形象「第2阶段」"]),
+        g(["战斗形象「第1阶段」", "战斗形象「第2阶段」"]),
+    ]
+    model = {"groups": groups, "jp_total": 0, "cls_cn": "", "count": None,
+             "total_groups": len(groups), "total_svts": 2}
+    html = bond_rank_card.build_html(model)
+    assert '<span class="fm">④</span>' in html
+    assert '<span class="fm">⑤</span>' in html
+    assert html.count('<span class="fm">④</span>') == 1
+    assert html.count('<span class="fm">⑤</span>') == 1

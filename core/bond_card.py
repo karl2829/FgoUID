@@ -15,8 +15,7 @@ from pathlib import Path
 
 from . import render, store
 from .db import bond_bonus_servants, bond_bonus_one
-from .form_ui import (assign_pattern_markers, pattern_badge,
-                       pattern_legend_html)
+from .form_ui import MarkerAllocator, pattern_badge, pattern_legend_html
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "bond_card.html"
@@ -186,9 +185,11 @@ def _form_marker(row, markers: dict[tuple, str]) -> str:
     return f'<div class="fm">{_html.escape(badge)}</div>' if badge else ""
 
 
-def _markers_and_legend(rows: list) -> tuple[dict[tuple, str], str]:
+def _markers_and_legend(rows: list, markers: dict[tuple, str] | None = None
+                        ) -> tuple[dict[tuple, str], str]:
     label_lists = [_row_labels(r) for r in rows]
-    markers = assign_pattern_markers(label_lists)
+    if markers is None:
+        markers = MarkerAllocator().assign(label_lists)
     return markers, pattern_legend_html(label_lists, markers, _html.escape)
 
 
@@ -200,9 +201,10 @@ def _jp(row) -> bool:
         return False
 
 
-def _sec_html(title: str, rows: list, icon: str = "", sub: str = "") -> str:
+def _sec_html(title: str, rows: list, icon: str = "", sub: str = "",
+              markers: dict[tuple, str] | None = None) -> str:
     esc = _html.escape
-    markers, legend = _markers_and_legend(rows)
+    markers, legend = _markers_and_legend(rows, markers)
     cells = "".join(
         f'<div class="cell"><img src="../assets/face_{r["svt_id"]}.png">'
         + ('<div class="jp">日服</div>' if _jp(r) else "")
@@ -267,10 +269,10 @@ def class_pages(classes, page: int = 0) -> tuple[list[list[tuple[str, list]]], d
     return pages or [[]], meta
 
 
-def _ce_row(ce: dict, rows: list) -> str:
+def _ce_row(ce: dict, rows: list, markers: dict[tuple, str] | None = None) -> str:
     """左边礼装卡面，右边达标从者头像（形态用编号 + 下方图例）。"""
     esc = _html.escape
-    markers, legend = _markers_and_legend(rows)
+    markers, legend = _markers_and_legend(rows, markers)
     cid = ce["ce_id"] if "ce_id" in ce.keys() else ""
     art = (f'<div class="art"><img src="../assets/ce_{cid}.png"></div>'
            if cid else '<div class="art"></div>')
@@ -344,14 +346,16 @@ def bond_html(model: dict) -> str:
         title, no = ce["name"], f"No.{ce['ce_no']}"
 
     body = ""
+    alloc = MarkerAllocator()
     for item in page_secs:
         sec_title, rows = item[0], item[1]
         ce_info = item[2] if len(item) > 2 else None
+        markers = alloc.assign([_row_labels(r) for r in rows])
         if ce_info:
-            body += _ce_row(ce_info, rows)
+            body += _ce_row(ce_info, rows, markers)
         else:
             key = CLS_KEY.get(sec_title, "saber")
-            body += _sec_html(sec_title, rows, f"cls_{key}.png")
+            body += _sec_html(sec_title, rows, f"cls_{key}.png", markers=markers)
     if not body:
         body = '<div class="grid"><div class="empty">这个星级段没有达标从者</div></div>'
 

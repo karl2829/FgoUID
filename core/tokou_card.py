@@ -9,8 +9,9 @@ from pathlib import Path
 from . import render, store
 from . import stars
 from .parsing import FILTER_HINT, MAX_SERVANTS, select_servants
-from .trait_card import (avatar_grid, class_asset, fetch_faces, pre_quality,
-                         servant_notice)
+from .trait_card import (_form_labels_for, avatar_grid, class_asset, fetch_faces,
+                         pre_quality, servant_notice)
+from .form_ui import MarkerAllocator
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "tokou_card.html"
@@ -177,6 +178,7 @@ def _target_body(model: dict, cls_key: str | None = None,
             f'（其他职阶未展示）；可换用其他职阶筛选：{_esc(FILTER_HINT)}</div>'
         )
     any_target = False
+    alloc = MarkerAllocator()
     for ginfo in info["groups"]:
         t = ginfo["target"]
         g = ginfo["key"]
@@ -204,11 +206,12 @@ def _target_body(model: dict, cls_key: str | None = None,
                 )
             for (_, cls2), rows in _class_groups(sel["servants"]):
                 cls_cn = rows[0].get("class_cn") or cls2
+                markers = alloc.assign([_form_labels_for(s) for s in rows])
                 out.append(
                     f'<div class="csec"><img class="cic" src="../assets/{class_asset(cls2)}">'
                     f'<div class="ct">{_esc(cls_cn)}</div><div class="cl"></div>'
                     f'<div class="cn2">{len(rows)} 位</div></div>'
-                    + avatar_grid(rows)
+                    + avatar_grid(rows, markers)
                 )
         elif kind == "state":
             if item.get("universal") and g in (item.get("universal_states") or []):

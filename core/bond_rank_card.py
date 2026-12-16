@@ -11,7 +11,7 @@ import math
 from pathlib import Path
 
 from . import render, store
-from .form_ui import (assign_pattern_markers, pattern_badge,
+from .form_ui import (MarkerAllocator, pattern_badge,
                        pattern_legend_items)
 
 PKG = Path(__file__).resolve().parent.parent
@@ -52,11 +52,12 @@ def _svt_labels(s: dict) -> list[str]:
     return [x.strip() for x in fl.split("、") if x.strip()] if fl else []
 
 
-def _group_html(g: dict, top: int) -> tuple[str, int]:
+def _group_html(g: dict, top: int, markers: dict[tuple, str] | None = None) -> tuple[str, int]:
     ces = g["ces"]
     svts = g["svts"]
     labels_by_svt = [_svt_labels(s_) for s_ in svts]
-    markers = assign_pattern_markers(labels_by_svt)
+    if markers is None:
+        markers = MarkerAllocator().assign(labels_by_svt)
     legend_items = pattern_legend_items(labels_by_svt, markers)
     # 礼装区宽度随户口数增长；5 户口起不能再让头像固定在 430px 压到第 5 张礼装
     av_left = max(AV_LEFT, 72 + len(ces) * CE_W + 12)
@@ -101,8 +102,11 @@ def _group_html(g: dict, top: int) -> tuple[str, int]:
 def build_html(model: dict) -> str:
     tpl = TEMPLATE.read_text(encoding="utf-8")
     parts, y = [], 0
+    alloc = MarkerAllocator()
     for g in model.get("groups") or []:
-        html, h = _group_html(g, y)
+        label_lists = [_svt_labels(s_) for s_ in (g.get("svts") or [])]
+        markers = alloc.assign(label_lists)
+        html, h = _group_html(g, y, markers)
         parts.append(html)
         y += h + 8
     jp_n = int(model.get("jp_total") or 0)
