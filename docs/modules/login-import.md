@@ -2,9 +2,9 @@
 module: login-import
 title: 登录 / 导入
 status: stable
-updated: 2026-12-16
-code: [core/login.py, core/import_json.py, core/snapshot.py, core/userprofile.py, core/profile_store.py, __init__.py]
-tests: [tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py, tests/test_account_region.py]
+updated: 2026-12-17
+code: [core/login.py, core/import_json.py, core/import_stage.py, core/snapshot.py, core/userprofile.py, core/profile_store.py, __init__.py]
+tests: [tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py, tests/test_account_region.py, tests/test_import_stage.py]
 depends: []
 ---
 
@@ -15,7 +15,7 @@ depends: []
 - 是什么：把游戏账号数据（扫码登录或抓包导入）落成本地快照，供后续所有个人卡片使用。
 - 给谁用：`fgo登录`、`fgo确认`、`fgo刷新`、`fgo导入`、`fgo登出`。
 - 关键文件：`core/login.py`（扫码/游戏登录/topLogin）、`core/import_json.py`（抓包解码）、
-  `core/snapshot.py`（快照模型）、`core/userprofile.py`（落盘）。
+  `core/import_stage.py`（私聊抓包文件暂存）、`core/snapshot.py`（快照模型）、`core/userprofile.py`（落盘）。
 - **不要做**：把登录数据写进 `fgo.db`；在同步任务里阻塞事件循环；猜缺失字段。
 
 ## 1. 需求背景与目标
@@ -42,7 +42,8 @@ depends: []
 |---|---|---|
 | `fgo登录` | 用户 | 生成二维码，等待扫码 |
 | `fgo确认 [苹果/安卓/渠道]` | 用户 | 扫码后确认平台并开始同步 |
-| `fgo导入 [苹果/安卓/渠道] <链接>` | 用户 | Reqable/Charles 抓包原文（可多层 base64/gzip/zlib）；区服省略按安卓 |
+| `fgo导入 [苹果/安卓/渠道] <链接/JSON>` | 用户 | Reqable/Charles 抓包的 login 响应正文（可多层 base64/gzip/zlib）；区服省略按安卓 |
+| `fgo导入 [苹果/安卓/渠道]`（先私聊发文件）| 用户 | 先私聊发 `.txt` / `.json` 抓包响应文件，再发本命令；文件暂存 5 分钟，命令才解析建档；群聊不支持文件 |
 | `fgo刷新` | 用户 | 只拉抽数变化的池子；成功后出「抽卡记录」图（不是档案卡）|
 | 游戏 `topLogin` | B站 SDK / 导入包 | 从者/图鉴/礼装/御主礼装/抽卡/羁绊 |
 
@@ -79,7 +80,11 @@ depends: []
 5. **刷新可重跑**：对比 `meta.sync.nums` 与当前抽数，只拉变化的池；中断后重跑不重复计。
 6. **导入与扫码同构**：`import_json.decode_payload` 层层解 base64/gzip/zlib，最终交给同一套 `snapshot` 逻辑。  
 7. **账号键 = 区服:UID**：安卓/苹果同 UID 分开存档；`fgo导入` 可用 `苹果/安卓/渠道` 指定，省略按安卓。
-7. **数据不猜**：快照缺字段就留空，卡片显示「未知」；不根据名字反推 ID。
+8. **文件导入必须二次指令**：收到私聊 `.txt/.json` 只暂存（按发送者、5 分钟 TTL、只保留最新一份），
+   回复提示后**不解析、不建档**；用户再发 `fgo导入 [区服]` 才读取文件；群聊文件不暂存、不响应。
+   读取后仍校验 `topLogin`（需有 `userGame`），`gacha_draw_history` 等响应拒绝并提示，不覆盖已有档案。
+   文件读取上限 64MB（`FGOUID_IMPORT_FILE_MAX_MB`），QQ 下载链接过期时提示重发文件。
+9. **数据不猜**：快照缺字段就留空，卡片显示「未知」；不根据名字反推 ID。
 
 ## 6. 实现方案
 
@@ -88,6 +93,8 @@ depends: []
 | 扫码 | `core/login.py` | 二维码生成、轮询、B站 SDK、access_key、游戏登录 |
 | 指令 | `__init__.py::fgo_login/fgo_login_confirm/fgo_refresh/fgo_import/fgo_logout` | 入口、锁、后台任务 |
 | 抓包解码 | `core/import_json.py::decode_payload/to_replaced/parse` | 多层解码，输出统一结构 |
+| 文件暂存 | `core/import_stage.py::stage_file/take_file/load_bytes` | 私聊文件 URL/base64 暂存、TTL、大小限制 |
+| 文件接收 | `__init__.py::fgo_import_file`（`sv.on_file("txt"/"json")`）| 仅私聊、只暂存并提示，不自动建档 |
 | 快照 | `core/snapshot.py` | `topLogin` → 模型（从者/图鉴/礼装/抽卡/羁绊）|
 | 落盘 | `core/userprofile.py::save/load/load_meta/update_meta` | gzip JSON；`prev_model` 归档 |
 | 绑定 | `core/userprofile.py` + `core/profile_store.py` + `__init__.py` | QQ ↔ 区服:UID；登出解绑 |
@@ -108,14 +115,17 @@ depends: []
 | 代理 | cron/环境变量 | 拉取游戏接口 |
 | 平台 | 自动探测 | `fgo确认 苹果/安卓/渠道` 覆盖 |
 | 会话有效期 | 游戏侧 | 过期需重登 |
+| `FGOUID_IMPORT_FILE_TTL` | 300 秒 | 私聊文件暂存有效期（最少 30 秒） |
+| `FGOUID_IMPORT_FILE_MAX_MB` | 64 MB | 私聊文件下载/读取大小上限 |
 
 ## 8. 验证
 
-- 测试：`tests/test_snapshot.py`、`tests/test_userprofile_archive.py`、`tests/test_command_merge.py`
+- 测试：`tests/test_snapshot.py`、`tests/test_userprofile_archive.py`、`tests/test_command_merge.py`、`tests/test_import_stage.py`
 - 手工：
   - `fgo登录` → 扫码 → `fgo确认` → 收到「全部抽卡记录」
   - `fgo刷新` → 只补新池；重复跑不重复
-  - `fgo导入`（Reqable 原文）→ 与扫码同结构
+  - `fgo导入`（Reqable 响应）→ 与扫码同结构
+  - 私聊发 `topLogin` 响应 `.txt` → 收到暂存提示 → `fgo导入` → 与扫码同结构；发 `gacha_draw_history` 文件则提示不是 topLogin
   - `fgo登出` → 解绑并删除本地数据
 
 ## 9. 已知限制与坑
@@ -126,6 +136,8 @@ depends: []
   在安卓/苹果都有号，另一个区服要单独登录/导入一次才会生成自己的档案。
 - 登录同步耗时较长，重启容器会打断；部署前先看同步日志。
 - 导入包可能是多层 base64（最多 5 层）+ gzip/zlib 混合，解码失败先看原始响应是不是登录接口。
+- 文件导入只支持私聊 `.txt` / `.json`；群聊不支持（防误触发/误覆盖）。QQ 文件下载链接会过期，过期需重发文件；暂存只保留 5 分钟内最后一份。
+- `fgo引用` 不是现有功能：GsCore 事件只带被引用消息 id，不传被引用文件内容；需要引用文件时应改用“先发文件，再发 fgo导入”。
 - `userSvt.createdAt` 是单只副本时间，不是首次获得（详见 DATA-RULES）。
 
 ## 9.1 自用登录（脚本触发，无指令）

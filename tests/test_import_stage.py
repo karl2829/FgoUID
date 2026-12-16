@@ -1,0 +1,75 @@
+# -*- coding: utf-8 -*-
+"""私聊抓包文件暂存与读取。"""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from core import import_json, import_stage
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def setup_function():
+    import_stage.reset_for_tests()
+
+
+def test_stage_and_take_latest_and_expiry():
+    import_stage.stage_file("100", "https://example/1.txt", "a.txt", "url", now=100)
+    import_stage.stage_file("100", "https://example/2.txt", "b.txt", "url", now=110)
+    e = import_stage.take_file("100", now=111)
+    assert e is not None and e["file_name"] == "b.txt"
+    assert import_stage.take_file("100", now=112) is None
+
+    import_stage.stage_file("100", "https://example/3.txt", "c.txt", "url", now=200)
+    assert import_stage.take_file("100", now=200 + import_stage.TTL + 1) is None
+
+
+def test_stage_is_scoped_and_private_key():
+    import_stage.stage_file("100", "https://example/a", "a.txt", "url", scope="direct", now=10)
+    assert import_stage.take_file("100", scope="group", now=11) is None
+    assert import_stage.take_file("200", scope="direct", now=11) is None
+    assert import_stage.take_file("100", scope="direct", now=11)["file_name"] == "a.txt"
+
+
+def test_load_bytes_url_limit_and_base64(monkeypatch):
+    class _Resp:
+        def __init__(self, data): self.data = data
+        def read(self, n=-1): return self.data[:n] if n >= 0 else self.data
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+
+    monkeypatch.setattr(import_stage.urllib.request, "urlopen",
+                        lambda req, timeout=60: _Resp(b"x" * 20))
+    entry = {"file": "https://example/response.txt", "file_type": "url"}
+    assert import_stage.load_bytes(entry, max_bytes=20) == b"x" * 20
+    with pytest.raises(ValueError):
+        import_stage.load_bytes(entry, max_bytes=19)
+
+    e2 = {"file": "base64://eyJjYWNoZSI6e319", "file_type": "base64"}
+    assert import_stage.load_bytes(e2).startswith(b"eyJ")
+
+
+def test_import_json_parses_wrapped_toplogin():
+    raw = b'{"cache":{"replaced":{"userGame":[{"userId":123}]}}}'
+    rep = import_json.parse(raw)
+    assert rep["userGame"][0]["userId"] == 123
+    with pytest.raises(ValueError):
+        import_json.parse(b'{"cache":{"replaced":{"userGachaDrawHistory":[]}}}')
+
+
+def test_only_private_file_handler_and_staged_consumption_exist():
+    src = (ROOT / "__init__.py").read_text(encoding="utf-8")
+    assert '@sv.on_file("txt", block=False, prefix=False)' in src
+    assert '@sv.on_file("json", block=False, prefix=False)' in src
+    # 文件处理器只接收私聊
+    start = src.index("async def fgo_import_file")
+    body = src[start:src.index('@sv.on_command(("导入"', start)]
+    assert 'ev.user_type) != "direct"' in body or "ev.user_type != \"direct\"" in body
+    assert "import_stage.stage_file" in body
+    assert "import_json" not in body and "userprofile" not in body  # 文件到达时不解析、不建档
+    # 导入命令消费暂存文件
+    imp = src[src.index("async def fgo_import("):]
+    assert "import_stage.take_file" in imp
+    assert "import_stage.load_bytes" in imp
