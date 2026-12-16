@@ -2,6 +2,7 @@
 """私聊抓包文件暂存与读取。"""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -49,6 +50,36 @@ def test_load_bytes_url_limit_and_base64(monkeypatch):
 
     e2 = {"file": "base64://eyJjYWNoZSI6e319", "file_type": "base64"}
     assert import_stage.load_bytes(e2).startswith(b"eyJ")
+
+
+def test_import_json_strips_http_response_headers():
+    import base64
+    import gzip
+
+    payload = json.dumps({"cache": {"replaced": {"userGame": [{"userId": 123}]}}},
+                         separators=(",", ":")).encode()
+    b64 = base64.b64encode(payload)
+    # 抓包工具导出：保留 HTTP 头，正文已经是解码后的 base64（截图里的格式）
+    raw = (b"HTTP/1.1 200 OK\r\nServer: Tengine\r\n"
+           b"Transfer-Encoding: chunked\r\nContent-Encoding: gzip\r\n\r\n" + b64)
+    assert import_json.parse(raw)["userGame"][0]["userId"] == 123
+
+    # 原始 chunked + gzip 的 HTTP 响应
+    gz = gzip.compress(payload)
+    chunked = f"{len(gz):x}\r\n".encode() + gz + b"\r\n0\r\n\r\n"
+    raw2 = (b"HTTP/1.1 200 OK\nTransfer-Encoding: chunked\n"
+            b"Content-Encoding: gzip\n\n" + chunked)
+    assert import_json.parse(raw2)["userGame"][0]["userId"] == 123
+
+    # 换行折行的 base64 也要能解
+    wrapped = b"HTTP/1.1 200 OK\n\n" + base64.encodebytes(payload)
+    assert import_json.parse(wrapped)["userGame"][0]["userId"] == 123
+
+    # HTTP 包装的非 login JSON：解码成功但不是 topLogin
+    bad = (b"HTTP/1.1 200 OK\n\n" +
+           base64.b64encode(b'{"cache":{"replaced":{"userGachaDrawHistory":[]}}}'))
+    with pytest.raises(ValueError):
+        import_json.parse(bad)
 
 
 def test_import_json_parses_wrapped_toplogin():
