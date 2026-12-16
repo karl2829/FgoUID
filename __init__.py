@@ -102,7 +102,7 @@ HELP_TEXT = (
     "fgo从者 剑 伊吹童子 — 从者卡（重名加职阶）\n"
     "fgo从者技能 ／ fgo从者宝具 ／ fgo从者追加技能 ／ fgo从者职阶技能 — 资料细分（No./套号）\n"
     "fgo特性 ／ fgo从者特性 <特性> [职阶] ／ fgo<特性>特性从者 [职阶] — 特性索引与持有从者（最多 100 位，可按常规七骑/剑/ex1 等筛选）\n"
-    "fgo特攻 [职阶] ／ fgo从者特攻 <从者> [职阶] — 特攻从者清单与某从者的特攻对象（最多 100 位）\n"
+    "fgo特攻 ／ fgo从者特攻 <类别> [职阶] ／ fgo从者特攻对象 <从者> [类别] — 特攻索引、某类特攻从者与某从者特攻对象\n"
     "fgo礼装 黑杯 ／ fgo御主衣服 决战用迦勒底制服\n"
     "fgo活动 ／ fgo卡池 ／ fgo日历 — 活动、卡池、公告\n"
     "fgo阵容 弓冠 ／ fgo阵容 ex1冠 / ex2冠 — Chaldea 共享阵容（下一页 翻页）\n"
@@ -315,61 +315,113 @@ async def _send_trait_arg(bot: Bot, ev: Event, arg: str) -> None:
     await _send_trait_members_arg(bot, ev, rest, cls_key, cls_label)
 
 
-async def _send_tokou_list_card(bot: Bot, ev: Event,
-                                cls_key: str | None = None,
-                                cls_label: str | None = None) -> None:
+async def _send_tokou_index_card(bot: Bot, ev: Event) -> None:
     from .core import tokou, tokou_card
 
-    items = tokou.list_servants()
-    if not items:
+    entries = tokou.categories()
+    if not entries:
         return await bot.send("尚未同步特攻数据。")
     if image_on(ev):
         try:
-            png = await tokou_card.get_list_png(
-                items, quality_of(ev), cls_key, cls_label)
+            png = await tokou_card.get_index_png(entries, quality_of(ev))
         except Exception as e:
-            logger.warning(f"[FGOUID] 特攻清单卡渲染失败，降级文字：{e}")
+            logger.warning(f"[FGOUID] 特攻索引卡渲染失败，降级文字：{e}")
             png = None
         if png:
             return await bot.send(MessageSegment.image(png))
-    await bot.send(tokou.format_list(items, cls_key, cls_label))
+    await bot.send(tokou.format_index(entries))
 
 
-async def _send_tokou_target_card(bot: Bot, ev: Event, row,
-                                  cls_key: str | None = None,
-                                  cls_label: str | None = None) -> None:
+async def _send_tokou_category_card(bot: Bot, ev: Event, category: dict,
+                                    cls_key: str | None = None,
+                                    cls_label: str | None = None) -> None:
+    from .core import tokou, tokou_card
+
+    items = category.get("servants") or []
+    if image_on(ev):
+        try:
+            png = await tokou_card.get_list_png(
+                items, quality_of(ev), cls_key, cls_label,
+                category_name=category.get("name"))
+        except Exception as e:
+            logger.warning(f"[FGOUID] 特攻类别卡渲染失败，降级文字：{e}")
+            png = None
+        if png:
+            return await bot.send(MessageSegment.image(png))
+    await bot.send(tokou.format_category_list(category, cls_key, cls_label))
+
+
+async def _send_tokou_category_arg(bot: Bot, ev: Event, arg: str) -> None:
+    from .core import tokou
+    from .core.parsing import split_class_filter
+
+    rest, cls_key, cls_label = split_class_filter((arg or "").strip())
+    if not rest:
+        return await bot.send(
+            "用法：fgo从者特攻 <特攻类别> [职阶]　"
+            "例如 fgo从者特攻 魔性 / fgo从者特攻 万物 狂")
+    cat = tokou.find_category(rest)
+    if not cat:
+        return await bot.send(
+            f"未找到特攻类别「{rest}」。\n"
+            "查特攻索引：fgo特攻\n"
+            "查某从者特攻对象：fgo从者特攻对象 <从者> [类别]")
+    await _send_tokou_category_card(bot, ev, cat, cls_key, cls_label)
+
+
+async def _send_tokou_object_card(bot: Bot, ev: Event, row,
+                                  category: dict | None = None) -> None:
     from .core import tokou, tokou_card
 
     model = tokou.for_servant(str(row["id"]))
     if not model:
         return await bot.send(f"「{row['name']}」没有技能/宝具特攻。")
-    if image_on(ev):
+    item = model.get("item") or {}
+    sv = model.get("servant") or {}
+    name = item.get("name") or sv.get("name") or row.get("name") or ""
+    if item.get("universal"):
+        return await bot.send(f"{name}是万物特攻从者")
+    combos = tokou.combo_groups(model, category=category)
+    if combos.get("error") == "not_for_servant":
+        return await bot.send(
+            f"{name}没有「{(category or {}).get('name', '')}」特攻。")
+    if image_on(ev) and (combos.get("groups") or combos.get("notes")):
         try:
             png = await tokou_card.get_target_png(
-                model, quality_of(ev), cls_key, cls_label)
+                model, quality_of(ev), category=category)
         except Exception as e:
-            logger.warning(f"[FGOUID] 从者特攻卡渲染失败，降级文字：{e}")
+            logger.warning(f"[FGOUID] 从者特攻对象卡渲染失败，降级文字：{e}")
             png = None
         if png:
             return await bot.send(MessageSegment.image(png))
-    await bot.send(tokou.format_targets(model, cls_key, cls_label))
+    await bot.send(tokou.format_targets(model, category=category))
 
 
-async def _send_tokou_target_arg(bot: Bot, ev: Event, arg: str) -> None:
-    from .core.parsing import parse_class_filter, split_class_filter
+async def _send_tokou_object_arg(bot: Bot, ev: Event, arg: str) -> None:
+    from .core import tokou
 
-    rest, cls_key, cls_label = split_class_filter(arg)
-    if not rest or (not cls_key and parse_class_filter(arg)):
+    raw = (arg or "").strip()
+    if not raw:
         return await bot.send(
-            "用法：fgo从者特攻 <从者名/别名/编号> [职阶/分组]　"
-            "例如 fgo从者特攻 No.237 剑")
-    rows = find_servants(rest)
+            "用法：fgo从者特攻对象 <从者> [特攻类别]　"
+            "例如 fgo从者特攻对象 迦摩 / fgo从者特攻对象 阿尔托莉雅·卡斯特 混沌")
+    rows = []
+    category = None
+    tokens = raw.split()
+    if len(tokens) >= 2:
+        cat = tokou.find_category(tokens[-1])
+        if cat:
+            rows = find_servants(" ".join(tokens[:-1]))
+            if rows:
+                category = cat
     if not rows:
-        return await bot.send(f"未找到从者：{rest}（可用「职阶 + 名称」区分重名）")
+        rows = find_servants(raw)
+    if not rows:
+        return await bot.send(f"未找到从者：{raw}（可用「职阶 + 名称」区分重名）")
     if len(rows) > 1:
-        shown = parse_servant_query(rest)[0] or rest
+        shown = parse_servant_query(raw)[0] or raw
         return await bot.send(candidate_text(rows, shown))
-    await _send_tokou_target_card(bot, ev, rows[0], cls_key, cls_label)
+    await _send_tokou_object_card(bot, ev, rows[0], category)
 
 
 async def _send_detail_arg(bot: Bot, ev: Event, arg: str, mode: str,
@@ -629,14 +681,13 @@ async def fgo_servant(bot: Bot, ev: Event):
         return
     name = (ev.text or "").strip()
     name, region = _split_region(name)
-    # 旧「fgo从者特攻对象」给迁移提示；新式见下方
-    if name.startswith("特攻对象"):
-        return await bot.send("旧指令已废弃，请用：fgo从者特攻 <从者>")
-    # fgo从者特性 / fgo从者特攻：由既有「从者」指令承接，避免与 on_command("从者") 抢匹配
+    # fgo从者特性 / fgo从者特攻 / fgo从者特攻对象：由既有「从者」指令承接
     if name.startswith("特性"):
         return await _send_trait_arg(bot, ev, name[len("特性"):])
+    if name.startswith("特攻对象"):
+        return await _send_tokou_object_arg(bot, ev, name[len("特攻对象"):])
     if name.startswith("特攻"):
-        return await _send_tokou_target_arg(bot, ev, name[len("特攻"):])
+        return await _send_tokou_category_arg(bot, ev, name[len("特攻"):])
     # 从者资料细分卡：fgo从者技能 / fgo从者宝具 / fgo从者追加技能
     detail = servant_detail.parse_query(name)
     if detail is not None:
@@ -696,21 +747,12 @@ async def fgo_tokou_list(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
     arg = (ev.text or "").strip()
-    if arg.startswith("从者"):
-        return await bot.send(
-            "旧指令已废弃，请用：fgo特攻 [职阶] / fgo从者特攻 <从者> [职阶]")
-    from .core.parsing import class_filter_label, parse_class_filter
-
     if arg:
-        cls_key = parse_class_filter(arg)
-        if not cls_key:
-            return await bot.send(
-                "用法：fgo特攻 [职阶/分组]　"
-                "例如 fgo特攻 常规七骑 / fgo特攻 ex2 / fgo特攻 兽")
-        cls_label = class_filter_label(cls_key)
-    else:
-        cls_key = cls_label = None
-    await _send_tokou_list_card(bot, ev, cls_key, cls_label)
+        return await bot.send(
+            "用法：fgo特攻（查看特攻索引，不带参数）\n"
+            "查某类特攻从者：fgo从者特攻 <类别> [职阶]\n"
+            "查某从者特攻对象：fgo从者特攻对象 <从者> [类别]")
+    await _send_tokou_index_card(bot, ev)
 
 
 @sv.on_command("礼装", block=True)
@@ -1967,7 +2009,7 @@ async def fgo_any(bot: Bot, ev: Event):
     if text == "特性索引":
         return await bot.send(
             "旧指令已废弃，请用：fgo特性 / fgo从者特性 <特性> / fgo<特性>特性从者；"
-            "fgo特攻 / fgo从者特攻 <从者>")
+            "fgo特攻 / fgo从者特攻 <类别> / fgo从者特攻对象 <从者> [类别]")
     if text.startswith(KNOWN_SUBCOMMANDS):
         return
     # 末尾数字 = 第几套技能/宝具（fgo所长 2）；只有从者卡用得到
@@ -1991,7 +2033,7 @@ async def fgo_any(bot: Bot, ev: Event):
         return await _send_trait_members_arg(bot, ev, trait_arg, cls_key, cls_label)
     # 旧自由查询写法只给迁移提示，不再出图
     if query.endswith("特攻对象"):
-        return await bot.send("旧指令已废弃，请用：fgo从者特攻 <从者>")
+        return await bot.send("旧指令已废弃，请用：fgo从者特攻对象 <从者>")
     if query.endswith("从者"):
         return await bot.send(
             "旧指令已废弃，请用：fgo从者特性 <特性> 或 fgo<特性>特性从者")
