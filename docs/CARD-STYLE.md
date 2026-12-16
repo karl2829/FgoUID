@@ -185,7 +185,7 @@ flex 子元素**禁止用百分比高度**，一律算 px。
   「生成日期 + 数据截至 YYYY-MM-DD HH:MM」，让用户知道数字是哪次的；超过 24 小时变琥珀色。
 - 欧非评级/出货率样式唯一入口：`core/rating.py::style(rate)`（数据取 `rating(rate)`，
   与群排行同表）。普通等级为纯色；冠位欧皇例外，用蓝金文字渐变
-  `linear-gradient(180deg,#446cff,#fbe546)` + `background-clip:text` + `color:transparent`。
+  `linear-gradient(200deg,#446cff,#fbe546)` + `background-clip:text` + `color:transparent`。
   抽卡记录、年记录、全部记录、时间轴、年终总结、档案的评级标签与出货率数字统一用
   `TIER_STYLE`，不要在卡片内另写色值/渐变色副本。
 - 公共 wiki 卡 / Chaldea 阵容卡**不加**个人数据时间。

@@ -30,9 +30,9 @@ PROGRESSIVE = {
     "冠位欧皇": "#4FC3F7",   # 兜底纯色（旧版；实际渲染用蓝金渐变）
 }
 
-# 冠位欧皇专属蓝金文字渐变（群友给的参考：180deg，蓝 → 金）
+# 冠位欧皇专属蓝金文字渐变（群友微调：200deg，蓝 → 金）
 TEXT_GRADIENTS = {
-    "冠位欧皇": ("180deg", "#446cff", "#fbe546"),
+    "冠位欧皇": ("200deg", "#446cff", "#fbe546"),
 }
 
 
@@ -66,7 +66,7 @@ def style(rate: float) -> str:
     """渲染入口：出货率（百分数）→ 可直接放进 style 属性的 CSS 声明。
 
     普通等级返回 ``color:#xxxxxx``；冠位欧皇返回蓝金文字渐变
-    （``background:linear-gradient(180deg,#446cff,#fbe546)`` +
+    （``background:linear-gradient(200deg,#446cff,#fbe546)`` +
     ``background-clip:text`` + ``color:transparent``）。
     """
     tier = _tier(rate)[0]
