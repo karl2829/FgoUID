@@ -8,7 +8,7 @@ import html as _html
 from pathlib import Path
 
 from . import render, store
-from .form_ui import (assign_pattern_markers, pattern_badge,
+from .form_ui import (MarkerAllocator, pattern_badge,
                        pattern_legend_html)
 from .parsing import FILTER_HINT, MAX_SERVANTS, select_servants
 
@@ -116,9 +116,10 @@ def avatar_cell(s: dict, badge: str = "") -> str:
     )
 
 
-def avatar_grid(servants: list[dict]) -> str:
+def avatar_grid(servants: list[dict], markers: dict[tuple, str] | None = None) -> str:
     labels_by_svt = [_form_labels_for(s) for s in servants]
-    markers = assign_pattern_markers(labels_by_svt)
+    if markers is None:
+        markers = MarkerAllocator().assign(labels_by_svt)
     cells = "".join(
         avatar_cell(s, pattern_badge(labs, markers))
         for s, labs in zip(servants, labels_by_svt))
@@ -206,16 +207,18 @@ def _members_body(sel: dict) -> str:
         out.append('<div class="empty">' + (
             "该职阶没有持有此特性的从者。" if sel["cls_key"] else "暂无收录从者。"
         ) + "</div>")
+    alloc = MarkerAllocator()
     for (_, cls), rows in _class_groups(sel["servants"]):
         cls_cn = rows[0].get("class_cn") or cls
         icon = (
             f'<img class="cic" src="../assets/{class_asset(cls)}">' if cls else ""
         )
+        markers = alloc.assign([_form_labels_for(s) for s in rows])
         out.append(
             f'<div class="sec"><div class="bar"></div>{icon}'
             f'<div class="t">{_esc(cls_cn)}</div><div class="line"></div>'
             f'<div class="n">{len(rows)} 位</div></div>'
-            + avatar_grid(rows)
+            + avatar_grid(rows, markers)
         )
     return "".join(out)
 

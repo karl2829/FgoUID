@@ -42,20 +42,29 @@ def pattern_key(labels) -> tuple:
     return ("forms", tuple(labs))
 
 
+class MarkerAllocator:
+    """跨组/跨区块连续分配非阶段编号（同一组内相同组合共用编号）。"""
+
+    def __init__(self) -> None:
+        self._next_idx = 3                         # 0-based；3 = ④
+
+    def assign(self, label_lists) -> dict[tuple, str]:
+        out: dict[tuple, str] = {}
+        for labels in label_lists or ():
+            key = pattern_key(labels)
+            if not key or key in out:
+                continue
+            if key[0] == "stage":
+                out[key] = marker(key[1] - 1)      # ①/②/③ 固定
+            else:
+                out[key] = marker(self._next_idx)  # ④ 起连续、跨组不重复
+                self._next_idx += 1
+        return out
+
+
 def assign_pattern_markers(label_lists) -> dict[tuple, str]:
-    """给本组/本区出现的形态组合分配编号；相同组合共用编号。"""
-    out: dict[tuple, str] = {}
-    nxt = 3
-    for labels in label_lists or ():
-        key = pattern_key(labels)
-        if not key or key in out:
-            continue
-        if key[0] == "stage":
-            out[key] = marker(key[1] - 1)          # ①/②/③
-        else:
-            out[key] = marker(nxt)                 # ④ 起
-            nxt += 1
-    return out
+    """单个区块内分配编号（跨区块请用 MarkerAllocator）。"""
+    return MarkerAllocator().assign(label_lists)
 
 
 def pattern_badge(labels, mapping: dict[tuple, str]) -> str:
