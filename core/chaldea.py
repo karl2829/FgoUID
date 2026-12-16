@@ -354,7 +354,8 @@ def _class_group(text: str) -> str:
     c = _canon(str(text or ""))
     if not c:
         return ""
-    for k, words in GRAND_WORDS.items():
+    words_map = globals().get("VARIANT_CLASS_WORDS") or GRAND_WORDS
+    for k, words in words_map.items():
         ck = _canon(k)
         if c == ck or any(c == _canon(w) for w in words):
             return ck
@@ -388,12 +389,35 @@ def match_schedule(query: str) -> Optional[dict]:
         rest = q[len(nm):].strip(" \t:：/-_，,。")
         variants = row.get("variants") or {}
         if rest and isinstance(variants, dict):
-            v = _variant_for(row, rest)
-            if v is not None:
+            vk = None
+            tier = ""
+            if _variant_for(row, rest) is not None:
                 vk = next((k for k in variants
-                           if _class_group(str(k)) == _class_group(rest)), rest)
+                           if _class_group(str(k)) == _class_group(rest)), None)
+            else:
+                toks = rest.replace("　", " ").split()
+                if toks and _variant_for(row, toks[0]) is not None:
+                    vk = next((k for k in variants
+                               if _class_group(str(k)) == _class_group(toks[0])), None)
+                    tier = "".join(toks[1:])
+                else:
+                    mm = re.match(r"^(.*?)([αβγδεζΑΒΓΔΕΖ]+)$", rest)
+                    if mm and _variant_for(row, mm.group(1)) is not None:
+                        vk = next((k for k in variants
+                                   if _class_group(str(k)) == _class_group(mm.group(1))), None)
+                        tier = mm.group(2)
+            if vk is not None:
+                v = variants[vk] if isinstance(variants.get(vk), dict) else {}
+                qid = v.get("qid") or row.get("qid")
+                tiers = v.get("tiers")
+                if isinstance(tiers, dict) and tiers:
+                    t = (tier or v.get("default_tier") or row.get("default_tier") or "ζ").strip()
+                    # 允许输入小写希腊字母/首字母
+                    t = {"ζ": "ζ", "ε": "ε", "δ": "δ", "γ": "γ", "β": "β", "α": "α"}.get(t, t)
+                    t = {"z": "ζ", "e": "ε", "d": "δ", "g": "γ", "b": "β", "a": "α"}.get(t.lower(), t)
+                    qid = tiers.get(t, qid)
                 return {"entry": row, "variant": str(vk), "name": str(row.get("name") or nm),
-                        "qid": v.get("qid") or row.get("qid"),
+                        "qid": qid,
                         "query": v.get("query") or row.get("query") or q}
         if not rest:
             key = row.get("default")
@@ -460,11 +484,16 @@ def current_quest(region: str = "CN") -> Optional[dict]:
             except Exception:
                 pass
         else:
+            variants = ev.get("variants") if isinstance(ev.get("variants"), dict) else {}
+            if variants:
+                msg = (f"当前排期活动「{ev.get('name') or '未命名活动'}」分职阶，"
+                       f"请用 fgo阵容 {ev.get('name') or ''} <职阶> 查询"
+                       f"（{'/'.join(str(k) for k in variants)}）")
+            else:
+                msg = (f"当前排期活动「{ev.get('name') or '未命名活动'}」已登记，"
+                       f"但还没有可用的关卡数据/ID；请稍后再试")
             return {"pending": True, "qid": None,
-                    "event": str(ev.get("name") or ""),
-                    "message": f"当前排期活动「{ev.get('name') or '未命名活动'}」已登记，"
-                               f"但还没有可用的关卡数据/ID；请稍后再试，"
-                               f"或用 fgo阵容 {ev.get('name') or ''} <职阶> 查询"}
+                    "event": str(ev.get("name") or ""), "message": msg}
 
     cf = cache_dir() / f"__current_v2_{region}.json"
     try:
@@ -628,6 +657,10 @@ GRAND_WORDS = {
     "ex2": ("额外职阶Ⅱ",), "exii": ("额外职阶Ⅱ",), "extra2": ("额外职阶Ⅱ",),
     "额外2": ("额外职阶Ⅱ",), "额外ii": ("额外职阶Ⅱ",), "额外Ⅱ": ("额外职阶Ⅱ",),
 }
+
+
+VARIANT_CLASS_WORDS = {**GRAND_WORDS,
+                       "伪": ("伪阶", "pretender", "プリテンダー")}
 
 
 def grand_quest(query: str, region: str = "CN") -> Optional[dict]:
