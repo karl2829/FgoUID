@@ -160,9 +160,7 @@ async def get_png(model: dict, quality: str = "std") -> bytes | None:
                                   extra_images=images, bleed=24, margin=8)
     try:
         path.write_bytes(png)
-        for stale in d.glob("bondrank_*.img"):
-            if stale.name != path.name:
-                stale.unlink(missing_ok=True)
+        store.keep_recent(d, "bondrank_*.img", 20)
     except Exception:
         pass
     return png

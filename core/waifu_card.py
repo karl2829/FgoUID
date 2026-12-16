@@ -167,9 +167,7 @@ async def get_waifu_png(pick: dict, quality: str = "hd") -> bytes | None:
                                   bleed=BLEED, margin=MARGIN)
     try:
         path.write_bytes(png)
-        for stale in folder.glob("waifu_*.img"):
-            if stale.name != path.name:
-                stale.unlink(missing_ok=True)
+        store.keep_recent(folder, "waifu_*.img", 50)
     except Exception:
         pass
     return png

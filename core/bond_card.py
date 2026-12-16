@@ -439,9 +439,7 @@ async def get_class_png(classes, page: int = 0, quality: str = "std"):
                                   bleed=BLEED, margin=MARGIN)
     try:
         path.write_bytes(png)
-        for stale in folder.glob("bondc_*.img"):
-            if stale.name != path.name:
-                stale.unlink(missing_ok=True)
+        store.keep_recent(folder, "bondc_*.img", 20)
     except Exception:
         pass
     return png, model
@@ -490,9 +488,7 @@ async def get_bond_png(ce_no: str, page: int = 0, show_all: bool = False,
                                   bleed=BLEED, margin=MARGIN)
     try:
         path.write_bytes(png)
-        for stale in folder.glob("bond_*.img"):
-            if stale.name != path.name:
-                stale.unlink(missing_ok=True)
+        store.keep_recent(folder, "bond_*.img", 20)
     except Exception:
         pass
     return png, model

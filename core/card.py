@@ -336,8 +336,22 @@ async def render_cards(servant_id: str, lang: str = "zh", quality: str = "hd",
     _attach_ascension(model, servant_id)
     _attach_stat_ranks(model, servant_id)
     variant, _idx, _total = apply_set(model, set_no)
-    _pick_art(variant, servant_id)
-    one = await render_card_from_model(servant_id, variant, suffix=f"_s{_idx}" if _total > 1 else "",
+    suffix = f"_s{_idx}" if _total > 1 else ""
+    urls = [str(u) for u in (variant.get("art_urls") or []) if u]
+    if urls:
+        # 立绘池随机：优先复用已有的任一立绘缓存；全未命中才随机选一张渲染
+        order = list(urls)
+        random.shuffle(order)
+        for url in order:
+            cand = _with_art(variant, servant_id, url)
+            key = _card_cache_key(cand, lang, quality, skill)
+            path = cache_dir() / f"{servant_id}{suffix}_{key}.img"
+            if path.is_file():
+                return [path.read_bytes()]
+        variant = _with_art(variant, servant_id, order[0])
+    else:
+        _pick_art(variant, servant_id)
+    one = await render_card_from_model(servant_id, variant, suffix=suffix,
                                        lang=lang, quality=quality, skill=skill)
     return [one] if one else []
 
@@ -353,8 +367,40 @@ def _pick_art(model: dict, servant_id: str) -> None:
         servant_id, hashlib.sha1(url.encode("utf-8")).hexdigest()[:10])
 
 
+def _with_art(model: dict, servant_id: str, url: str) -> dict:
+    """复制模型并指定立绘 URL（不改原模型，供缓存键/渲染使用）。"""
+    out = dict(model)
+    out["art_url"] = url
+    out["art_name"] = "art_%s_%s.png" % (
+        servant_id, hashlib.sha1(url.encode("utf-8")).hexdigest()[:10])
+    return out
+
+
+def _compact_form_labels(labels) -> str:
+    """从者卡形态说明用短标签：阶段合并「第1/2阶段」+ 灵衣/特殊形态名。"""
+    stages: list[int] = []
+    others: list[str] = []
+    for raw in labels or ():
+        lab = str(raw or "").strip()
+        if not lab:
+            continue
+        m = re.match(r"^战斗形象「第(\d+)阶段」$", lab)
+        if m:
+            n = int(m.group(1))
+            if n not in stages:
+                stages.append(n)
+            continue
+        m = re.match(r"^战斗形象「(.+)」$", lab)
+        others.append((m.group(1) if m else lab).replace("简易灵衣：", "简易灵衣·"))
+    parts = []
+    if stages:
+        parts.append("第" + "/".join(str(n) for n in sorted(stages)) + "阶段")
+    parts.extend(others)
+    return "、".join(parts)
+
+
 def _attach_ascension(model: dict, servant_id: str) -> None:
-    """多战斗形象属性/副属性变化：给从者卡补一行 Mooncell 口径的形态说明。"""
+    """多战斗形象属性/副属性变化：只把相对基础形态的差异补在从者卡上。"""
     if model.get("ascension_specs"):
         return
     try:
@@ -363,6 +409,8 @@ def _attach_ascension(model: dict, servant_id: str) -> None:
         forms = svt_forms(servant_id)
     except Exception:
         return
+    base_al = str(model.get("alignment") or "").strip()
+    base_at = str(model.get("camp") or "").strip()
     groups: dict[tuple[str, str], dict] = {}
     for f in forms:
         al = str(f.get("alignment") or "").strip()
@@ -373,16 +421,17 @@ def _attach_ascension(model: dict, servant_id: str) -> None:
         g = groups.setdefault((al, at), {"alignment": al, "attribute": at, "labels": []})
         if label and label not in g["labels"]:
             g["labels"].append(label)
-    if len(groups) < 2:
-        return
-    attrs = {g["attribute"] for g in groups.values() if g["attribute"]}
-    vary_attr = len(attrs) > 1
-    model["ascension_specs"] = [
-        {"label": "、".join(g["labels"]),
-         "alignment": g["alignment"] + (
-             f"（{g['attribute']}）" if vary_attr and g["attribute"] else "")}
-        for g in groups.values()
-    ]
+    # 顶部已有基础属性/副属性，只列与基础值不同的形态组；不再重复长「战斗形象「…」」
+    specs = []
+    for (al, at), g in groups.items():
+        if al == base_al and at == base_at:
+            continue
+        text = al
+        if at and at != base_at:
+            text += f"（{at}）"
+        specs.append({"label": _compact_form_labels(g["labels"]), "alignment": text})
+    if specs:
+        model["ascension_specs"] = specs
 
 
 def _attach_stat_ranks(model: dict, servant_id: str) -> None:
@@ -430,9 +479,11 @@ async def render_card_from_model(servant_id: str, model: dict, suffix: str = "",
     png = await render.render_png(html, CARD / "templates", extra_images=extra, quality=quality)
     try:
         path.write_bytes(png)
-        for stale in path.parent.glob(f"{servant_id}{suffix}_*.img"):
-            if stale.name != path.name:
-                stale.unlink(missing_ok=True)
+        # 保留同一从者/配置的多张立绘变体，别让随机立绘每次都删旧缓存
+        files = sorted(path.parent.glob(f"{servant_id}{suffix}_*.img"),
+                       key=lambda p: p.stat().st_mtime, reverse=True)
+        for stale in files[16:]:
+            stale.unlink(missing_ok=True)
     except Exception:
         pass
     return png
@@ -465,9 +516,10 @@ async def render_card(servant_id: str, lang: str = "zh", quality: str = "hd",
     png = await render.render_png(html, CARD / "templates", extra_images=extra, quality=quality)
     try:
         path.write_bytes(png)
-        for stale in path.parent.glob(f"{servant_id}_*.img"):
-            if stale.name != path.name:
-                stale.unlink(missing_ok=True)
+        files = sorted(path.parent.glob(f"{servant_id}_*.img"),
+                       key=lambda p: p.stat().st_mtime, reverse=True)
+        for stale in files[16:]:
+            stale.unlink(missing_ok=True)
     except Exception:
         pass
     return png

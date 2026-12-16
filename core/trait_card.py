@@ -285,9 +285,7 @@ async def _get_png(html: str, prefix: str, quality: str,
             pass
     try:
         path.write_bytes(png)
-        for stale in folder.glob(f"{prefix}_*.img"):
-            if stale.name != path.name:
-                stale.unlink(missing_ok=True)
+        store.keep_recent(folder, f"{prefix}_*.img", 20)
     except Exception:
         pass
     return png
@@ -310,5 +308,5 @@ async def get_members_png(item: dict, quality: str = "hd",
     sel = select_servants(item.get("servants") or [], cls_key, MAX_SERVANTS)
     html = members_html(item, cls_key, cls_label, sel=sel)
     return await _get_png(
-        html, "trait_members", pre_quality(quality, sel["shown"]),
+        html, "trait_members", pre_quality(quality, sel["shown"] * 2),
         images_fn=lambda: fetch_faces(sel["servants"]))

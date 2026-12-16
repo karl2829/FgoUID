@@ -1329,22 +1329,48 @@ def entity_name_exists(word: str) -> bool:
     return False
 
 
+def _alias_lookup_queries(alias: str) -> list[str]:
+    """查询用别名：原文 + 手工 override 后的正式名。
+
+    ``_resolve`` 会把「所长」这类 overrides/aliases.json 里的叫法提前转成
+    「Ｕ－奥尔加玛丽」，如果只拿转换后的名字查 aliases 表就查不到原始叫法。
+    """
+    raw = (alias or "").strip()
+    if not raw:
+        return []
+    out = [raw]
+    resolved = _resolve(raw)
+    if resolved and resolved != raw:
+        out.append(resolved)
+    return out
+
+
 def alias_targets(alias: str) -> list[tuple[str, str]]:
     """内置别名表里某条叫法指向哪些条目（用于添加时判重/判冲突）。"""
-    q = _resolve((alias or "").strip())
-    if not q:
+    queries = _alias_lookup_queries(alias)
+    if not queries:
         return []
+    rows = []
     try:
         con = _conn()
         try:
-            rows = con.execute(
-                "SELECT DISTINCT entity_type, entity_id FROM aliases WHERE alias = ?",
-                (q,)).fetchall()
+            for q in queries:
+                rows.extend(con.execute(
+                    "SELECT DISTINCT entity_type, entity_id FROM aliases WHERE alias = ?",
+                    (q,)).fetchall())
         finally:
             con.close()
     except sqlite3.Error:
         return []
-    return [(str(r[0]), str(r[1])) for r in rows if r[0]]
+    seen, out = set(), []
+    for r in rows:
+        if not r[0]:
+            continue
+        pair = (str(r[0]), str(r[1]))
+        if pair not in seen:
+            seen.add(pair)
+            out.append(pair)
+    return out
 
 
 def alias_total() -> int:
@@ -1361,17 +1387,23 @@ def alias_total() -> int:
 
 def alias_types(query: str) -> set[str]:
     """查询词在内置别名表里精确命中的实体类型集合（servant / ce / mystic）。"""
-    q = _resolve(query).strip()
-    if not q:
+    queries = _alias_lookup_queries(query)
+    if not queries:
         return set()
-    con = _conn()
+    out: set[str] = set()
     try:
-        rows = con.execute(
-            "SELECT DISTINCT entity_type FROM aliases WHERE alias = ?", (q,)
-        ).fetchall()
-        return {r[0] for r in rows if r[0]}
-    finally:
-        con.close()
+        con = _conn()
+        try:
+            for q in queries:
+                rows = con.execute(
+                    "SELECT DISTINCT entity_type FROM aliases WHERE alias = ?", (q,)
+                ).fetchall()
+                out.update(str(r[0]) for r in rows if r[0])
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return out
+    return out
 
 
 def load_entity(etype: str, eid: str) -> dict | None:
