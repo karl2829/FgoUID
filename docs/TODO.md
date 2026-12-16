@@ -25,6 +25,7 @@
 - [x] Chaldea 提前排期（2026-12-17）：`event_schedule.json` 支持宽日期/aliases/职阶 variants；`fgo阵容 终章击退战 剑`、`终章柱子战 弓` 已登记，未到 start 也可提前解析；默认活动到期自动切下一条；未同步关卡 ID 时明确提示；排除常驻冠位占位 event；JP 前瞻支持按关卡名搜索。
 - [x] 终章追忆战柱战映射（2026-12-17）：8 职阶（剑/弓/枪/骑/术/杀/狂/伪）直接映射最高难度 α → JP questId 4000806/812/818/824/830/836/842/848；`fgo阵容 终章击退战 剑`、`终章柱子战 狂` 可直接查 Chaldea 阵容（剑 α 16 队）。
 - [x] 预排花之盛放（2026-12-17）：`カルデアン・フロラリア あなたの花が咲く頃に`，宽窗口 2027-01-01~02-28，最高难度 94152910；简称 `カルデアン・フロラリア` / `フロラリア` 可提前查。
+- [x] Chaldea 详细操作出图（2026-12-17）：`N操作`/回复序号输出暗金操作卡，含关卡敌方配置、队伍、逐回合技能图标/目标/出卡/宝具/暴击；无图时按同模型文字降级；支持 1 面/3 面 wave 推断。
 - [x] 测试：`tests/test_jp_translation.py`、`tests/test_import_stage.py`、`tests/test_command_merge.py`、`tests/test_calendar_card.py`、`tests/test_chaldea_pure.py`；全量 `bash tools/test.sh` 通过。
 
 已知限制（未做）：

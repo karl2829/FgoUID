@@ -927,6 +927,8 @@ def _slot(svt: dict) -> dict:
         "np": int(svt.get("tdLv") or 0),
         "lv": int(svt.get("lv") or 0),
         "skills": [int(x) for x in (svt.get("skillLvs") or []) if x is not None],
+        "skill_ids": [int(x) for x in (svt.get("skillIds") or []) if x is not None],
+        "td_id": int(svt.get("tdId") or 0),
         "append": [int(x or 0) for x in (svt.get("appendLvs") or [])][:5],
         "ces": equips,                        # 全部礼装（1~3 个）
         "ce": int(first.get("id") or 0),
@@ -1009,6 +1011,33 @@ def wrap_tokens(tokens: list[str], width: int = 22) -> list[str]:
 
 # ---------------------------------------------------------------- 一步到位
 
+def quest_battle(qid: int, phase: Optional[int] = None, region: str = "CN") -> dict:
+    """关卡战斗详情：优先带敌方配置的那一版（国服常缺，自动回落日服）。"""
+    first = None
+    for r in [region] + [x for x in ("JP",) if x != region]:
+        try:
+            q = fetch_quest(qid, phase, r)
+        except Exception:
+            continue
+        if first is None:
+            first = q
+        if any((st.get("enemies") or []) for st in (q.get("stages") or [])):
+            return q
+    if first is not None:
+        return first
+    return fetch_quest(qid, phase, region)
+
+
+def skill_info(skill_id: int, region: str = "JP") -> dict:
+    """单个技能详情（图标/目标类型等），走 7 天缓存。"""
+    return _get(f"{ATLAS}/nice/{region}/skill/{int(skill_id)}?lore=true", TTL["quest"])
+
+
+def mc_detail(mc_id: int, region: str = "JP") -> dict:
+    """御主礼装详情（含技能图标/目标类型），走 7 天缓存。"""
+    return _get(f"{ATLAS}/nice/{region}/MC/{int(mc_id)}?lore=true", TTL["quest"])
+
+
 def build(qid: Optional[int] = None, phase: Optional[int] = None,
           n: int = 3, region: str = "CN", offset: int = 0,
           svt_ids: tuple = (), next_event: bool = False,
@@ -1049,6 +1078,7 @@ def build(qid: Optional[int] = None, phase: Optional[int] = None,
             "mc": mc_info(mid) if mid else {"name": "", "icon_url": ""},
             "mc_lv": int(mc.get("level") or 0),
             "ops": wrap_tokens(action_tokens(payload)),
+            "actions": list(payload.get("actions") or []),
         })
     return {
         "auto": auto and not preview,

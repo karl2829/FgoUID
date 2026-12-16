@@ -3,8 +3,8 @@ module: chaldea
 title: Chaldea 阵容
 status: stable
 updated: 2026-12-17
-code: [core/chaldea.py, core/teams_ui.py]
-tests: [tests/test_chaldea_pure.py]
+code: [core/chaldea.py, core/teams_ui.py, core/teams_action.py, __init__.py]
+tests: [tests/test_chaldea_pure.py, tests/test_teams_action.py]
 depends: []
 ---
 
@@ -14,7 +14,7 @@ depends: []
 
 - 是什么：查 Chaldea 玩家共享的周回阵容，按关卡/难度给前几队。
 - 给谁用：`fgo阵容`、`fgo配队`、`fgo队伍`。
-- 关键文件：`core/chaldea.py`（取数/解析）、`core/teams_ui.py`（卡片模型）、`templates/teams_card2.html`。
+- 关键文件：`core/chaldea.py`（取数/解析）、`core/teams_ui.py`（阵容卡模型）、`core/teams_action.py`（详细操作卡模型）、`templates/teams_card2.html`、`templates/teams_action.html`。
 - **不要做**：把 Chaldea 数据写进 `fgo.db`；把接口失败伪装成“没有阵容”；
   把 `fgo阵容` 算成个人数据（它不读登录快照）。
 
@@ -26,7 +26,7 @@ depends: []
 ## 1. 需求背景与目标
 
 - 问题：玩家想知道当前活动最高难度本用什么队。
-- 目标：给前 3/4 队（可指定 N）、每队从者/礼装/操作；接口异常有明确提示。
+- 目标：给前 3/4 队（可指定 N）、每队从者/礼装/操作；有图时 `N操作` 出操作流程图（无图降级为同模型文字）；接口异常有明确提示。
 - 非目标：自动配队/计算伤害。
 
 ## 2. 前置知识
@@ -62,7 +62,7 @@ depends: []
 | 输出 | 形式 | 说明 |
 |---|---|---|
 | 阵容卡 | PNG/文字 | 每队一列：职阶/宝具/星级/名字/技能/礼装 |
-| 操作说明 | 文字 | `N操作` |
+| 操作说明 | PNG/文字 | `N操作` / 回复队伍序号：关卡敌方配置、队伍、逐回合技能/目标/指令卡/宝具；无图时同一模型出文字 |
 | 翻页 | 卡片 | `下一页` |
 
 ## 5. 核心规则
@@ -78,15 +78,23 @@ depends: []
    裸 `fgo阵容` 返回 pending 提示；不退回已过期的常驻占位活动。
 8. 自动回退 Atlas 时排除 `endedAt` 超过 400 天的常驻占位（如冠位戴冠战本体）；
    日服前瞻按关卡名扫描超前的非国服 JP war，兼容击退战这类多关卡活动。
+9. 详细操作卡（`N操作` / 回复序号）：
+   - 关卡敌方按 `stages` 全部 wave 展示：头像、职阶、名字、Lv、HP（CN 缺敌方数据回落 JP）；
+   - 队伍区显示头像/职阶/宝具数/等级/技能等级/礼装/御主礼装/作者；
+   - 操作按 `attack` 切回合，每回合展示技能图标/名称/Lv/单体目标，以及出卡顺序（B/A/Q 图标、宝具、暴击、敌方目标）；
+   - Chaldea actions 没有显式 wave 字段：按「回合数 vs 关卡 wave 数」推断，常见 3 wave=3 回合、1 wave=1 回合；多于 wave 的回合归最后一 wave；
+   - 不计算伤害/HP 预测（载荷里没有模拟结果）；目标判定来自本地技能效果文字（己方单体/敌方单体），缺数据回落 Atlas functions。
 
 ## 6. 实现方案
 
 | 层 | 文件 | 说明 |
 |---|---|---|
 | 取数 | `core/chaldea.py` | 请求/解析/缓存/超时 |
-| 模型 | `core/teams_ui.py` | 队伍 → 卡片模型 |
+| 模型 | `core/teams_ui.py` | 队伍 → 阵容卡模型 |
 | 模板 | `templates/teams_card2.html` | 面板/列/礼装小图 |
-| 指令 | `__init__.py::fgo_teams` | 参数解析、翻页、`N操作` |
+| 操作模型 | `core/teams_action.py` | actions 扁平载荷 → 回合/目标/卡序/敌方/技能 |
+| 操作模板 | `templates/teams_action.html` | 暗金通用 UI 操作流程图 |
+| 指令 | `__init__.py::fgo_teams` / `_teams_ops` | 参数解析、翻页、`N操作` 出图/文字降级 |
 
 ## 7. 配置与开关
 
@@ -99,14 +107,16 @@ depends: []
 
 ## 8. 验证
 
-- 测试：`tests/test_chaldea_pure.py`（解析/模型纯函数）
-- 手工：`fgo阵容`、`fgo阵容 <关卡> 6`、`fgo阵容 2操作`、`fgo阵容 下一页`、
+- 测试：`tests/test_chaldea_pure.py`（解析/模型纯函数）、`tests/test_teams_action.py`（回合/目标/卡序/文字）
+- 手工：`fgo阵容`、`fgo阵容 <关卡> 6`、`fgo阵容 2操作`、回复 `1`、`fgo阵容 下一页`、
   `fgo阵容 ex1冠`、`fgo阵容 ex2冠`
 
 ## 9. 已知限制与坑
 
 - Chaldea 接口仍必须带 `questId`；排期只能让指令提前识别/宽窗口生效，不能凭空生成关卡 ID；
   新活动真实 ID 需等 Atlas/日服/Chaldea 数据或人工补 `qid`。
+- 操作卡不模拟伤害/血量；目标标记依赖技能效果文字/Atlas functions，缺少时可能不显示目标；wave 归属按回合数推断（非精确战斗模拟）。
+- 队伍从者/技能元数据本地 `servant_card_entities` 优先，缺项回落 Atlas skill/MC 接口（7 天缓存）；技能图标/头像/礼装/敌方头像按需下载并缓存。
 - 接口偶尔抽风，必须给明确提示；不要静默。
 - 队伍数越多图越高，6 队以上必须 WebP，否则 base64 有截断风险。
 - 翻页状态存内存，重启后失效（提示重新查）。
@@ -119,6 +129,7 @@ depends: []
 | 2026-12-17 | 活动排期支持宽日期窗口、aliases、职阶 variants 与提前按名查询；排除常驻占位 event；JP 前瞻支持关卡名 | 本次 |
 | 2026-12-17 | 终章追忆战 8 职阶映射改为直接查最高难度 α（4000806/812/818/824/830/836/842/848）；`fgo阵容 终章击退战 剑` 等可直接查询 | 本次 |
 | 2026-12-17 | 预排花之盛放活动（2027-01-01~02-28 宽窗口，94152910），可提前查询 | 本次 |
+| 2026-12-17 | 新增详细操作图（`N操作`/回复序号）：关卡敌方/队伍/逐回合技能目标/出卡宝具；同模型文字降级 | 本次 |
 | 2026-12-15 | 阵容卡星级改用图片星级（`stars.span`）；职阶席规则与 `grand_view` 统一 | 本次 |
 | 2026-12-08 | 建立模块文档（P1）| 本次 |
 | 2026-12-09 | 随立绘/头像改日服原版核对（展示口径未变）| 本次 |
