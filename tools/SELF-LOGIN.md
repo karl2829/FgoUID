@@ -28,10 +28,22 @@
         └─ 会话过期 → self_login.renew(): access_key → member → login.php → 新会话
 ```
 
-- 条件：`fgo确认` 的文字里含「记住我」，且 QQ 在 `FGOUID_REMEMBER_UIDS`（逗号分隔）白名单里；
+- 条件：`fgo确认` 的文字里含「记住我」，且 QQ 在白名单里；
   **管理员不再特殊**，不在白名单的人照样只能扫码/导入；
 - 扫码那次会提示「已记住授权：约 30 天内免扫码；本机保存的是账号级授权，发 fgo登出 可清除。」；
 - 凭据按 QQ 分开存（文件 v2，兼容旧单条记录）；`fgo登出` **只删自己那条**。
+
+### 白名单怎么维护
+
+两种来源合并生效：
+
+- **机器人指令**（仅 GsCore `masters` 里的管理员）：
+  - `fgo添加白名单 <QQ>`（别名 加白名单 / 加入白名单；多个 QQ 用空格或逗号）
+  - `fgo删除白名单 <QQ>`（别名 移除白名单 / 取消白名单 / 解白）
+  - `fgo白名单列表`（别名 记住列表 / 记住白名单）
+  - 存 `<数据目录>/FGOUID/remember_uids.json`（600），改完立即生效、不用重启；
+- **环境变量** `FGOUID_REMEMBER_UIDS=QQ1,QQ2`：只读兜底；指令加不了（提示已在环境变量里），
+  指令也删不掉（提示改环境变量），列表里会标「（环境变量）」。
 
 ### 为什么不用密码
 
@@ -102,7 +114,7 @@ python3 tools/self_login.py scan --qq 123456
 
 | 文件 | 职责 |
 |---|---|
-| `__init__.py` | `fgo确认 记住我`（白名单）里 `remember()`；首次同步 `set_game_uid()`；`fgo刷新` 触发续期；`fgo登出` 清理自己 |
+| `__init__.py` | `fgo确认 记住我`（白名单）里 `remember()`；管理员指令 `fgo添加白名单`/`fgo删除白名单`/`fgo白名单列表`；首次同步 `set_game_uid()`；`fgo刷新` 触发续期；`fgo登出` 清理自己 |
 | `core/self_login.py` | 凭据存取（字段白名单、按 QQ 分开）、`remember/adopt/set_game_uid/renew`、单账号/区服校验 |
 | `core/passport.py` | 账号密码 → `access_key`（仅 CLI `login` 用）；验证码即停 |
 | `tools/self_login.py` | CLI：`scan` / `login` / `check` / `status` / `renew` / `forget` |
@@ -138,7 +150,8 @@ python3 tools/self_login.py scan --qq 123456
 
 | 约束 | 落点 | 守护测试 |
 |---|---|---|
-| 白名单 + 记住我 | `remember_allowed(qq)` 且 `fgo确认` 文字含「记住我」才 `remember` | `test_remember_allowed_reads_env` |
+| 白名单 + 记住我 | `remember_allowed(qq)` 且 `fgo确认` 文字含「记住我」才 `remember` | `test_remember_allowed_reads_env`、`test_allowlist_file_ops` |
+| 白名单维护仅管理员 | 三个白名单指令都先查 `blacklist_mod.is_admin` | 人工核对 |
 | 多人隔离 | 按 QQ 存取；`clear(qq)` 只删自己 | `test_multi_user_remember_and_isolation` |
 | 不注册指令 | 三个文件都没有 `sv` / `on_command` | `test_no_command_registration` |
 | 密码不落盘 | 凭据白名单无 `password` | `test_save_drops_unknown_fields` |
@@ -153,7 +166,7 @@ python3 tools/self_login.py scan --qq 123456
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| `fgo确认 记住我` 后没说「已记住」 | QQ 不在 `FGOUID_REMEMBER_UIDS` 白名单里 | 把 QQ 加进 `FGOUID_REMEMBER_UIDS`（逗号分隔）并重启 |
+| `fgo确认 记住我` 后没说「已记住」 | QQ 不在白名单里 | 管理员发 `fgo添加白名单 <QQ>`（立即生效）或加进 `FGOUID_REMEMBER_UIDS` |
 | `fgo刷新` 说「本机的自动登录没成功」 | access_key 过期 / UID 或区服不符 | `status` 看天数与 UID；`renew` 定位；重新扫码 |
 | 手机游戏被踢下线 | 续期就是重新登录 | 正常现象，别边挂机边刷 |
 | `scan` 打出网址不是二维码 | 没装 `qrcode` | 进容器跑 / `pip install qrcode` / `--qr-png` |
@@ -280,4 +293,5 @@ python3 tools/self_login.py probe --rg
 | 2026-12-15 | 管理员续期改为「先 rgusk、失败回退 access_key」，用于实机测 rgusk 有效期 |
 | 2026-12-16 | 实机：21:37 rgusk 成功；00:46、02:04 均失败(resCode 88)回退 access_key |
 | 2026-12-16 | **定案：rgusk 一次性，续期改回只用 access_key**；新增 `forget-rg` |
-| 2026-12-16 | **白名单 + `记住我`**：`FGOUID_REMEMBER_UIDS` 里的 QQ 才记；管理员不再特殊；多人按 QQ 分开存；`fgo登出` 只删自己 |
+| 2026-12-16 | **白名单 + `记住我`**：白名单里的 QQ 才记；管理员不再特殊；多人按 QQ 分开存；`fgo登出` 只删自己 |
+| 2026-12-16 | 白名单可用管理员指令维护：`fgo添加白名单` / `fgo删除白名单` / `fgo白名单列表`（`remember_uids.json`）；环境变量为只读兜底 |

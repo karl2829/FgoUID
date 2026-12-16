@@ -35,6 +35,7 @@ logger = logging.getLogger("FGOUID")
 CRED_ENV = "FGOUID_SELF_LOGIN_CRED"
 DISABLE_ENV = "FGOUID_SELF_LOGIN"
 REMEMBER_ENV = "FGOUID_REMEMBER_UIDS"
+ALLOW_NAME = "remember_uids.json"
 CRED_VERSION = 2
 DEFAULT_NAME = "credentials.json"
 # 容器/裸机共用：GsCore 数据目录里放这个名字也能读到（部署者自己放进去）
@@ -81,13 +82,112 @@ def disabled() -> bool:
     return os.environ.get(DISABLE_ENV, "").strip().lower() in {"0", "off", "false", "no"}
 
 
+def _allow_file() -> Path:
+    """指令维护的白名单文件（与环境变量合并使用）。"""
+    from . import store
+
+    return store.data_dir() / ALLOW_NAME
+
+
+def _env_uids() -> list[str]:
+    env = os.environ.get(REMEMBER_ENV) or ""
+    return [x.strip() for x in env.split(",") if x.strip()]
+
+
+def _file_uids() -> list[str]:
+    try:
+        file = _allow_file()
+        if not file.is_file():
+            return []
+        raw = json.loads(file.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    if isinstance(raw, dict):
+        raw = raw.get("uids") or []
+    if not isinstance(raw, list):
+        return []
+    out: list[str] = []
+    for x in raw:
+        q = str(x or "").strip()
+        if q and q not in out:
+            out.append(q)
+    return out
+
+
+def _save_file_uids(uids: list[str]) -> bool:
+    try:
+        file = _allow_file()
+        file.parent.mkdir(parents=True, exist_ok=True)
+        tmp = file.with_name(file.name + ".tmp")
+        tmp.write_text(json.dumps({"uids": list(uids)}, ensure_ascii=False, indent=2),
+                       encoding="utf-8")
+        try:
+            os.chmod(tmp, 0o600)
+        except OSError:
+            pass
+        os.replace(tmp, file)
+        return True
+    except Exception:
+        return False
+
+
+def allowed_uids() -> list[str]:
+    """白名单 = 环境变量 + 指令维护的文件（合并去重，保持顺序）。"""
+    out: list[str] = []
+    for q in _env_uids() + _file_uids():
+        if q not in out:
+            out.append(q)
+    return out
+
+
 def remember_allowed(qq: str | None) -> bool:
     """这个 QQ 是否在白名单里（允许使用「记住我」）。"""
     q = str(qq or "").strip()
-    if not q:
-        return False
-    env = os.environ.get(REMEMBER_ENV) or ""
-    return q in {x.strip() for x in env.split(",") if x.strip()}
+    return bool(q) and q in allowed_uids()
+
+
+def allow_add(qq: str | None) -> str:
+    """把 QQ 加进白名单文件；返回 ok / exists / env / bad / fail。"""
+    q = str(qq or "").strip()
+    if not (q.isdigit() and 5 <= len(q) <= 12):
+        return "bad"
+    if q in _env_uids():
+        return "env"
+    uids = _file_uids()
+    if q in uids:
+        return "exists"
+    if not _save_file_uids(uids + [q]):
+        return "fail"
+    return "ok"
+
+
+def allow_remove(qq: str | None) -> str:
+    """把 QQ 从白名单文件移除；返回 ok / env / missing / bad / fail。"""
+    q = str(qq or "").strip()
+    if not (q.isdigit() and 5 <= len(q) <= 12):
+        return "bad"
+    uids = _file_uids()
+    if q in uids:
+        return "ok" if _save_file_uids([x for x in uids if x != q]) else "fail"
+    if q in _env_uids():
+        return "env"          # 环境变量里的只能在部署配置里改
+    return "missing"
+
+
+def describe_allow() -> str:
+    """白名单列表（给指令用）。"""
+    items = allowed_uids()
+    env = set(_env_uids())
+    if not items:
+        return ("记住登录白名单是空的。\n"
+                "添加：fgo添加白名单 <QQ>　删除：fgo删除白名单 <QQ>")
+    lines = [f"记住登录白名单（{len(items)} 个），这些 QQ 可在 fgo确认 后带「记住我」："]
+    for i, q in enumerate(items[:50], 1):
+        lines.append(f"{i}. {q}" + ("（环境变量）" if q in env else ""))
+    if len(items) > 50:
+        lines.append(f"… 共 {len(items)} 个")
+    lines.append("添加：fgo添加白名单 <QQ>　删除：fgo删除白名单 <QQ>")
+    return "\n".join(lines)
 
 
 def _mask(value: str) -> str:

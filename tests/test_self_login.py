@@ -280,6 +280,34 @@ def test_remember_allowed_reads_env(monkeypatch):
     assert not self_login.remember_allowed("99999")
 
 
+def test_allowlist_file_ops(monkeypatch):
+    """白名单文件：加/删/去重/校验，立即影响 remember_allowed。"""
+    monkeypatch.delenv("FGOUID_REMEMBER_UIDS", raising=False)
+    assert not self_login.remember_allowed("11111")
+    assert self_login.allow_add("11111") == "ok"
+    assert self_login.allow_add("11111") == "exists"
+    assert self_login.remember_allowed("11111")
+    assert self_login.allow_add("abc") == "bad"
+    assert self_login.allow_add("1234567890123") == "bad"
+    assert self_login.allow_remove("22222") == "missing"
+    assert self_login.allow_remove("11111") == "ok"
+    assert not self_login.remember_allowed("11111")
+    assert "11111" not in self_login.allowed_uids()
+
+
+def test_allowlist_merges_env_and_commands(monkeypatch):
+    monkeypatch.setenv("FGOUID_REMEMBER_UIDS", "22222")
+    assert self_login.allow_add("22222") == "env"
+    assert self_login.allow_add("11111") == "ok"
+    assert self_login.allowed_uids() == ["22222", "11111"]
+    assert self_login.remember_allowed("22222") and self_login.remember_allowed("11111")
+    assert self_login.allow_remove("22222") == "env"
+    assert self_login.remember_allowed("22222")
+    assert self_login.allow_remove("11111") == "ok"
+    text = self_login.describe_allow()
+    assert "22222" in text and "环境变量" in text
+
+
 def test_multi_user_remember_and_isolation(monkeypatch):
     """多人记住后互不干扰：各自存取、各自续期、登出只删自己。"""
     a = _rec(qq="111", access_key="AK-111")
