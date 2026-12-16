@@ -25,3 +25,8 @@ def test_missing_dates_are_not_guessed():
     rec = official.to_record({"id": "1", "title": "「某活动」举办！", "kind": "活动",
                               "start_at": "", "end_at": ""})
     assert rec["start_at"] == "" and rec["end_at"] == ""
+
+
+def test_maintenance_after_open_is_not_a_maintenance_event():
+    assert official.classify("维护", "活动维护公告（2026年12月10日 14时）") == "maint"
+    assert official.classify("维护", "【公告PV公开中！】「第2部 终章」12月20日（周日）维护后开幕！") is None

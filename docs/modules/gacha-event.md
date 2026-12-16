@@ -2,9 +2,9 @@
 module: gacha-event
 title: 卡池与活动
 status: stable
-updated: 2026-12-16
-code: [core/gacha_card.py, core/calendar_card.py, core/db.py, core/poolname.py]
-tests: [tests/test_official.py, tests/test_year_pools.py, tests/test_pool_window.py]
+updated: 2026-12-17
+code: [core/gacha_card.py, core/calendar_card.py, core/db.py, core/poolname.py, core/news.py, core/official.py]
+tests: [tests/test_official.py, tests/test_calendar_card.py, tests/test_news.py, tests/test_year_pools.py, tests/test_pool_window.py]
 depends: [wiki-data]
 ---
 
@@ -66,6 +66,7 @@ depends: [wiki-data]
    等说明/福利公告不算活动/卡池。
 5. **不做预估**：不展示 `未来 ⚠预估`、不补日服进度；没有国服公告就不显示。
 6. **日历**：活动 + 维护两条泳道，读 `fgo.db`；不再实时抓官网。
+6.1 **维护按维护日过滤**（2026-12-17）：`official_calendar` 与 `calendar_card.build_model` 对 `kind=maint` 以 `start_at` 为维护日；`start_at < 今天` 即不再展示（即使公告 `end_at` 仍在未来），避免「维护后开幕」类公告把旧日期维护一直挂在时间轴末尾。分类兜底：标题为「维护后开幕/开启」的 PV 预告不归维护（`core/news.py`、`core/official.py`）。
 7. **订阅分离**：订阅公告只推送维护公告，不清洗、不写 `fgo.db`、不影响活动/卡池数据。
 
 ## 6. 实现方案
@@ -113,3 +114,4 @@ fgo活动 / fgo日历 ← calendar_card；fgo卡池 ← gacha_card
 | 2026-12-09 | `fgo活动` 直接指向 `fgo日历`，删除旧活动列表卡 | d45cec3 |
 | 2026-12-09 | 日历/卡池卡统一基础模板，页脚居中 | a5c91ee / dd973f1 |
 | 2026-12-09 | 重构：数据源改为官网公告（`official_*`），只读 `fgo.db`，订阅只推维护 | a327d8c |
+| 2026-12-17 | 日历维护按维护日开始日过滤，过期维护不显示；PV 预告不误判为维护公告 | 本次 |
