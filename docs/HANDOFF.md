@@ -11,7 +11,7 @@
 - 仓库：`/home/user/fgo/FGOUID`，分支 `master`；本页校准时最近同步提交为 `a801205`。
 - 远端：`origin`（GitHub `karl2829/FgoUID`）和 `server`（服务器裸仓库）均已同步到 `a801205`。
 - 服务器：`karl@YOUR_SERVER_HOST`，容器 `ng-gscore`，插件目录 `/opt/ng-data/gscore/plugins/FGOUID`。
-- 测试：`bash tools/test.sh` → **480 passed, 1 skipped**；`python3 tools/check_docs.py` → 通过。
+- 测试：`bash tools/test.sh` → **515 passed, 1 skipped**；`python3 tools/check_docs.py` → 通过。
 - 最近一次部署（2026-12-15）：数据同步，已 reset 到 `a801205`；只改 DB/文档/工具，**未重启容器**。
 
 ## 2. 东西都在哪
