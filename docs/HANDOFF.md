@@ -1,18 +1,18 @@
 # 新会话交接（2026-12-17）
 
 > 给「完全没有上下文的下一个自己」。读完这一页再动代码。
-> 当前以 `git log -1` 为准；本页最后按 **`22d7809`**（2026-12-17）的同步状态维护。更细的运维步骤见 [`MAINTENANCE.md`](MAINTENANCE.md)，
+> 当前以 `git log -1` 为准；本页最后按 **2026-12-17** 的同步状态维护。更细的运维步骤见 [`MAINTENANCE.md`](MAINTENANCE.md)，
 > 数据口径见 [`DATA-RULES.md`](DATA-RULES.md)，视觉规范见 [`CARD-STYLE.md`](CARD-STYLE.md)。
 
 ## 1. 六十秒现状
 
 - FGOUID 是 **GsCore（早柚核心）** 的 FGO 国服查询插件：**只做指令，不接 AI 对话**，
   一条指令返回一张图。用户是真实玩家（测试期 9 人绑定），**数据准确性第一**。
-- 仓库：`/home/user/fgo/FGOUID`，分支 `master`；本页校准时最近同步提交为 `22d7809`。
-- 远端：`origin`（GitHub `karl2829/FgoUID`）和 `server`（服务器裸仓库）均已同步到 `22d7809`。
+- 仓库：`/home/user/fgo/FGOUID`，分支 `master`；以 `git log -1` 为准（2026-12-17 已补导入 `journey`/`sync` 完整性）。
+- 远端：`origin`（GitHub `karl2829/FgoUID`）和 `server`（服务器裸仓库）均已同步到 `master` 最新提交。
 - 服务器：`karl@YOUR_SERVER_HOST`，容器 `ng-gscore`，插件目录 `/opt/ng-data/gscore/plugins/FGOUID`。
-- 测试：`bash tools/test.sh` → **533 个用例全通过**；`python3 tools/check_docs.py` → 通过。
-- 最近一次部署（2026-12-17）：导入解码/帮助/默认全部记录卡与 JP-only 试译相关代码已部署并重启容器（`22d7809`），插件导入成功。
+- 测试：`bash tools/test.sh` → 全量用例通过；`python3 tools/check_docs.py` → 通过。
+- 最近一次部署（2026-12-17）：导入解码/帮助/默认全部记录卡、导入 journey/sync 补齐与 JP-only 试译相关代码已部署并重启容器，插件导入成功。
 
 ## 2. 东西都在哪
 
@@ -159,7 +159,7 @@
   官方 CN 存在时上游不生成 `CN_TL`，`cn_released` 不变。
 - 导入支持私聊先发 `.txt`/`.json`/`.php` 抓包响应文件再发 `fgo导入`；补齐 HTTP 响应头/chunked/gzip、裸 gzip、
   国服 URL 编码 + base64 解码；新增 `fgo导入帮助`；导入后默认发「全部抽卡记录」卡；`.php` 后缀可收；
-  `fgo导入 [区服] {JSON}` 修复区服前缀混入 JSON。
+  `fgo导入 [区服] {JSON}` 修复区服前缀混入 JSON；导入建档补 `model.journey` 与 `meta.sync`（`nums`/`gacha_raw`，逐抽 hist 留空），修复导入用户旅程/全部卡池缺数据。
 
 ## 7. 下一个新功能怎么开（照这个顺序）
 
