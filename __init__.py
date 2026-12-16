@@ -902,25 +902,25 @@ async def _teams_ops(bot: Bot, ev: Event, idx: int):
     if team is None:
         rng = "/".join(str(x["idx"]) for x in model.get("teams") or [])
         return await bot.send(f"没有第 {idx} 队，这次查到的是 {rng}")
-    lines = [f"{NUM_CN[idx - 1]} {team['user']}　👍{team['up']}　{model['name']}"]
-    for s in team.get("seats") or []:
-        sk = "/".join(str(x) for x in s.get("skills") or [])
-        ap_ = s.get("append") or []
-        if any(ap_):
-            sk += "　追" + "/".join(str(x) for x in ap_)
-        tag = "（后备）" if s.get("backup") else ""
-        ce = "".join(f"　+{c['name']}" for c in (s.get("ces") or []))
-        lines.append(f"{s['name']}{tag}　宝{s['np']} Lv{s['lv']}　{sk}{ce}")
-    mc = (team.get("mc") or {}).get("name")
-    if mc:
-        lines.append(f"御主礼装　{mc}")
-    ops = team.get("ops") or []
-    lines.append("操作　" + (ops[0] if ops else "作者没写行动脚本"))
-    for more in ops[1:]:
-        lines.append("　　　" + more)
-    if ops:
-        lines.append("（名字后的数字＝技能编号，①②＝同名从者第几只，[宝具追追]＝该回合出卡）")
-    await bot.send("\n".join(lines))
+    from .core import chaldea, teams_action
+
+    if image_on(ev):
+        try:
+            png = await asyncio.wait_for(
+                teams_action.get_png(model, team, quality_of(ev)), timeout=90)
+            if png:
+                await bot.send(MessageSegment.image(png))
+                return
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"[FGOUID] 阵容操作图渲染失败，回退文字：{e}")
+    quest = {}
+    try:
+        quest = await asyncio.to_thread(
+            chaldea.quest_battle, int(model.get("qid") or 0), model.get("phase"), "CN")
+    except Exception:
+        pass
+    am = await asyncio.to_thread(teams_action.build_action_model, model, team, quest)
+    await bot.send(teams_action.format_text(am))
 
 
 async def _teams_query(bot: Bot, ev: Event, qid: int | None, phase: int | None = None,
