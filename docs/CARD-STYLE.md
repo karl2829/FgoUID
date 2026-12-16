@@ -2,6 +2,8 @@
 
 > 最后更新：2026-12-16　｜　适用版本：`fgo` 插件当前 master
 
+> **试译标识（2026-12-16）**：JP-only 从者使用 fgo-wiki `CN_TL` 中文试译时，主从者卡在日文名下方、四类资料细分卡在名字下方显示 `日服试译 · 非官方` 胶囊；JP 原文/最新区域视图和官方 CN 视图不显示。试译文本/数值来自上游契约，FGOUID 不改写原文。
+
 一句话：**所有卡片都是 1080 宽、暗金主题、pytakumi（HTML/CSS→Skia）渲染**。
 阵容卡 2026-12 起也已 HTML 化（`core/teams_ui.py` + `templates/teams_card2.html`），
 旧的 PIL 渲染器（`core/teams_card.py`）及专用素材已删除。

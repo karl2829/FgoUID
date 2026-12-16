@@ -3,8 +3,8 @@ module: wiki-data
 title: wiki 数据与卡片
 status: stable
 updated: 2026-12-16
-code: [tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, data/manual_servant_cards.json, core/card.py, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py]
-tests: [tests/test_sync_all.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py]
+code: [tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, data/manual_servant_cards.json, core/card.py, card/build.py, card/templates/servant_card_data.html, templates/servant_detail_card.html, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py]
+tests: [tests/test_sync_all.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py, tests/test_jp_translation.py]
 depends: []
 ---
 
@@ -18,6 +18,7 @@ depends: []
   2026-12-11 新增第四条从者资料卡：`fgo从者职阶技能`，见 6.7。
   2026-12-15 新增特性/特攻查询（`fgo特性`、`fgo从者特性 <特性>` / `fgo<特性>特性从者`、`fgo特攻`、`fgo从者特攻 <从者>`）；从者相关输出统一头像墙，见 6.9。
   2026-12-16 特性索引隐藏 16 个常用/可另查项并标注未展示数；`兽科` 作为 `魔兽型从者` 的别名；从者列表最多展示 100 位，支持按职阶/EX 分组筛选并在顶部提示未展示完全，见 6.9。
+  2026-12-16 JP-only 从者中文试译投影 `CN_TL`：默认查询用中文试译并在卡片/资料显示「日服试译 · 非官方」，日服/最新区域仍查看 JP 原文；不改变 `cn_released`，见 6.10。
 - 关键文件：`tools/sync_all.py`（编排）、`tools/sync_from_wiki.py`（从者/礼装/活动/卡池/别名）、
   `tools/sync_cards_all.py`（从者卡模型）、`tools/sync_ce.py`（礼装详情）、`tools/daily_sync.py`（每日自动同步）。
 - **不要做**：运行期写 `data/fgo.db`；构建期直连 Atlas/Mooncell；让 CN/JP 目录复活。
@@ -219,8 +220,9 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 
 ### 6.3 `sync_cards_all.py`
 
-- 读 `data/servant_cards.json`（schema_version=1），一项含 CN/JP 两个投影。
-- 写单行 `servant_card_entities(id, current_data, latest_data, built_at)`；缺一边互相回退由读取层处理。
+- 读 `data/servant_cards.json`（schema_version=1），一项含 CN/JP 两个投影；JP-only 另有可选 `regions.CN_TL` 中文试译投影。
+- 写单行 `servant_card_entities(id, current_data, latest_data, built_at)`：`current_data` 优先 `CN`，无 CN 时用 `CN_TL`（`translated: true`）；`latest_data` 始终 JP 原文；缺一边互相回退由读取层处理。
+- `CN_TL` 的 `art_urls` 从 JP raw 取（图标/立绘在 JP 桶）；官方 CN 存在时上游不生成 `CN_TL`，同步后自然让位。
 - 玛修 800100 跳过契约，从 `data/manual_servant_cards.json` 注入。
 - 旧 `sync_cards.py` / `sync_cards_jp.py` 已退役为转调包装。
 
@@ -502,6 +504,31 @@ fgo从者特攻对象 <从者> [类别]   → find_servants + tokou.combo_groups
 6. 环境：不使用登录快照；不直连 Atlas/Mooncell；不手改 `data/*.json` 或 `fgo.db`。
 7. 已加测试：`tests/test_traits.py`、`tests/test_tokou.py`、`tests/test_data_contract.py::test_traits_and_tokou_tables_loaded`；`tests/test_templates.py` 覆盖新模板占位符。
 
+
+### 6.10 JP-only 从者中文试译（`CN_TL`，2026-12-16）
+
+- **来源与分层**：fgo-wiki 对 28 位 JP-only 从者（JP raw 存在、CN raw 缺失）建立试译：
+  官方国服 CN raw > `overrides/jp_servant_translations.json`（人工）> 翻译记忆/离线 AI 缓存
+  `data/jp_translation_cache.json`（按 `jp_hash` 失效）> 日文回退。AI 只离线跑缓存，同步默认 `--no-ai`。
+- **可搜索中文名**：上游 canonical 标题为 `# 中文译名｜日文原名`，`sync_from_wiki.py` 把中文译名写入
+  `servant_entities.name_cn`，因此 `fgo从者 中文名` / `fgo从者技能 中文名` 等名称查询可直接命中；
+  `cn_released` 仍为 0，`国服实装` 仍显示 ❌。正式名从 `aliases` 移除（`clean_aliases.py` 纳入 canonical 标题）。
+- **模型与区域**：`load_card_model(id)` 默认读 `current_data` → JP-only 得到 `CN_TL`（`translated: true`，
+  技能/宝具/追加技能/职阶技能和函数标签为中文，攻击/血量/NP 数值仍由原 JP raw functions 计算）；
+  `load_card_model(id, "JP")` / 最新区域读 `latest_data`，返回 JP 原文且不带 `translated`。
+  `CN_TL` 的 `_region` 设为 `JP`，确保头像/立绘/图标继续走 JP 桶，不产生 CN 404。
+- **标识**：主从者卡、四类资料细分卡（图）在中文试译视图显示 `日服试译 · 非官方`，文字降级输出
+  （`format_servant` / `servant_detail.format_text`）同样标注；JP 原文视图与官方 CN 视图不显示。
+  官方 CN 实装后 `sync_cards_all` 的 `current_data` 自动切回 `CN`，下游页面不再使用试译模型。
+- **输入输出与代码**：上游 `data/servant_cards.json` 的 `regions.CN_TL`；`sync_cards_all.py` 落库；
+  `core/db.py::load_card_model`、`card/build.py`、`card/templates/servant_card_data.html`、
+  `core/servant_detail.py`、`core/servant_detail_card.py`、`templates/servant_detail_card.html`。
+- **验证**：`tests/test_jp_translation.py` 覆盖默认 CN_TL、JP 原文、中文搜索、`cn_released=0`、
+  current/latest 分离、卡/资料卡标识、官方 CN 不误用；实际出图用
+  `FGO_WIKI=/home/user/fgo-wiki bash tools/render_card.py 2501700` 与四类资料卡核对。
+- **限制**：试译为日服先行版本的 AI/记忆库译文，不替代官方 CN；canonical 的资料/语音、卡片羁绊礼装文本、
+  `traits.json`/`tokou.json` 中的 JP-only 名称仍保持原文/人工补，后续可按需接入同一翻译解析器。
+
 ## 7. 配置与开关
 
 | 配置 | 默认 | 影响 |
@@ -569,6 +596,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 ## 9. 已知限制与坑
 
 - **官网公告只保留一年**：更早的活动/卡池只在旧 `events`/`gacha` 历史表里，不用于展示。
+- **JP-only 试译范围**：资料/语音、羁绊礼装文本、特性/特攻索引中的 JP-only 名称未纳入首期试译；试译视图仅覆盖从者名、持有技能、宝具、追加技能、职阶技能与函数标签。人工覆盖优先且不随自动缓存被覆盖。
 - 官网没写日期就存空，卡片显示「未知」，**不推算**。
 - 旧 `events` 表来自 Atlas eventQuest，日期全空，只能给历史/归属用，不能拿来展示活动。
 - `fgo.db` 随插件更新，非订阅用户不更新插件就看不到新公告数据。
@@ -628,6 +656,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 | 2026-12-16 | 特攻别名与对象卡优化：支持特性别名（`兽科`）；单重组合头像末尾加 `… 等 N 位` 提示；多重组合不再被截断；对象卡头像加按星级着色的职阶图标、日服角标挪到左下角 | 本次 |
 | 2026-12-16 | `find_servants` 支持用户自定义从者别名（`user_aliases.json`，如 `汇呆`）；对象卡职阶图标按星级改金/银/铜；定版同步文档 | 本次 |
 | 2026-12-16 | 特性索引隐藏 16 个常用项并标注未展示数；`兽科` 作为 `魔兽型从者` 别名；从者列表最多 100 位，支持 `常规七骑`/单职阶/`ex`/`ex1`（盾尺仇月癌）/`ex2`（丑伪外兽）筛选，顶部提示未展示完全；`fgo特攻` 改 `on_command` 支持职阶参数 | 本次 |
+| 2026-12-16 | JP-only 中文试译：28 位 JP-only 从者接入 `regions.CN_TL` 兜底；中文译名/技能/宝具/追加/职阶技能可搜索展示，卡片与资料标「日服试译 · 非官方」；JP 原文/最新区域仍保留；官方 CN 存在时自动优先，`cn_released=0` 不变 | 本次 |
 | 2026-12-15 | 特性/特攻上线后优化：>150 位列表预估直接 `std` 渲染，去掉特攻对象卡 60s 超时，避免大卡渲染失败降级文字 | 本次 |
 | 2026-12-15 | 特性/特攻已实现：上游 `gen_trait_stats.py` / `gen_tokou_overview.py` 生成 89 特性 / 226 特攻从者 / 32 万物特攻，新增 `data/traits.json`、`data/tokou.json` 契约；下游 `sync_traits.py` / `sync_tokou.py`、`trait_entities` / `trait_meta` / `tokou_entities` / `tokou_targets`、四类卡与完整式/简化式指令；补 `tests/test_traits.py`、`tests/test_tokou.py`、契约测试与帮助入口 | 本次 |
 

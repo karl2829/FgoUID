@@ -36,6 +36,9 @@ depends: [alias, wiki-data]
 - 实体类型：`servant` / `ce` / `mystic`；检索顺序固定 从者 → 礼装 → 御主衣服。
 - 编号规则：只有 `fgo从者` / `fgo礼装` 支持图鉴编号（见 [`../GLOSSARY.md`](../GLOSSARY.md)）。
 - 别名：内置/自定义两套（见 [alias.md](alias.md)）。
+- JP-only 中文试译名：由 fgo-wiki 写入 `servant_entities.name_cn` 后即作为正式名参与检索；
+  名称/别名命中中文译名返回简体中文试译卡，带「日服试译 · 非官方」标识；带 `日/日服/最新` 后缀
+  走 JP 原始模型（日文名与日文技能/宝具），不发试译标识。官方 CN 实装后自动改走官方 CN 名称。
 - 指令注册：`@sv.on_command("从者")`，不带 `fgo` 前缀（框架自动加）。
 
 ## 3. 输入

@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "built_at": "2026-12-15T20:03:13+08:00",
+  "built_at": "2026-12-16T23:10:39+08:00",
   "source_wiki": "/home/user/fgo-wiki",
-  "source_commit": "96bc921603b8dfb3724cbc5263ac212f94310442",
+  "source_commit": "3b9f9b8986070a421d09fd0c488fa00e8278b5ea",
   "counts": {
     "servants": 487,
     "ce": 2725,
     "events": 426,
     "gacha": 89
   },
-  "db_size": 9322496,
+  "db_size": 11571200,
   "frozen": false
 }

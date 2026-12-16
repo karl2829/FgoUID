@@ -2,7 +2,8 @@
 """从者卡（单行存储，无区服副本）。
 
 存储：servant_card_entities(id, current_data, latest_data)
-数据源：fgo-wiki/data/servant_cards.json（CN/JP 两个投影）。
+数据源：fgo-wiki/data/servant_cards.json（CN/JP 两个投影；JP-only 试译投影 CN_TL）。
+current_data 优先官方 CN，其次 CN_TL；latest_data 始终 JP 原文。
 """
 from __future__ import annotations
 
@@ -67,14 +68,20 @@ def main() -> int:
         regions = it.get("regions") or {}
         if not regions:
             continue
-        for region in ("CN", "JP"):
-            if regions.get(region):
-                regions[region] = dict(regions[region])
-                regions[region]["art_urls"] = _art_urls(a.wiki, region, sid)
-        rows[sid] = (zlib.compress(json.dumps(regions.get("CN"), ensure_ascii=False).encode(), 9)
-                     if regions.get("CN") else None,
-                     zlib.compress(json.dumps(regions.get("JP"), ensure_ascii=False).encode(), 9)
-                     if regions.get("JP") else None,
+        current = regions.get("CN") or regions.get("CN_TL")
+        latest = regions.get("JP")
+        if current:
+            current = dict(current)
+            # CN_TL 是日服 raw 的中文试译投影：图标/立绘池仍取 JP raw
+            asset_region = "JP" if current.get("translated") else "CN"
+            current["art_urls"] = _art_urls(a.wiki, asset_region, sid)
+        if latest:
+            latest = dict(latest)
+            latest["art_urls"] = _art_urls(a.wiki, "JP", sid)
+        rows[sid] = (zlib.compress(json.dumps(current, ensure_ascii=False).encode(), 9)
+                     if current else None,
+                     zlib.compress(json.dumps(latest, ensure_ascii=False).encode(), 9)
+                     if latest else None,
                      now)
     # 手工模型文件（玛修）：跨全量重建持久保留
     manual_file = Path(__file__).resolve().parent.parent / "data" / "manual_servant_cards.json"

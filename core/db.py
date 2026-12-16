@@ -441,12 +441,17 @@ def load_card_model(servant_id: str, region: str | None = None) -> dict | None:
             return json.loads(zlib.decompress(blob)) if blob is not None else None
 
         cn, jp = _load(row[0]), _load(row[1])
-        model = (jp if want_latest else cn) or cn or jp
+        if want_latest:
+            model = jp if jp is not None else cn
+            used = "JP" if jp is not None else "CN"
+        else:
+            model = cn if cn is not None else jp
+            used = "CN" if cn is not None else "JP"
         if model is None:
             return None
-        used = "JP" if (want_latest and jp is not None) else "CN"
-        if (want_latest and jp is None) or (not want_latest and cn is None):
-            used = "CN" if used == "JP" else "JP"
+        # CN_TL 是日服 raw 的试译投影：技能/立绘/头像素材仍按 JP 区服取
+        if model.get("translated"):
+            used = "JP"
         # 立绘/灵衣：国服和谐过，展示优先用日服原版（数据技能仍按进度走）
         art_src = jp if (jp and jp.get("art_urls")) else (cn if (cn and cn.get("art_urls")) else None)
         if art_src:
@@ -483,6 +488,12 @@ def find_ce(query: str):
 def format_servant(row: sqlite3.Row) -> str:
     
     lines = [f"【{row['name']}】{_star_text(row['rarity'])} {row['servant_class']}"]
+    try:
+        _m = load_card_model(str(row["id"]))
+        if _m and _m.get("translated"):
+            lines.insert(1, "（日服试译 · 非官方）")
+    except Exception:
+        pass
     if row["name_jp"] and row["name_jp"] != row["name"]:
         lines.append(f"日文名：{row['name_jp']}")
     meta = [f"{label} {row[key]}" for label, key in (("属性", "alignment"), ("阵营", "camp"), ("性别", "gender")) if row[key]]
