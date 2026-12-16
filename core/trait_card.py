@@ -129,6 +129,8 @@ def avatar_grid(servants: list[dict], markers: dict[tuple, str] | None = None) -
 
 def _fill(values: dict) -> str:
     tpl = TEMPLATE.read_text(encoding="utf-8")
+    if not values.get("NOTE"):
+        tpl = tpl.replace('<div class="note">{{NOTE}}</div>\n', "")
     for key in _FILL_KEYS:
         tpl = tpl.replace("{{%s}}" % key, values.get(key, ""))
     return tpl
@@ -241,9 +243,7 @@ def index_html(items: list[dict], total_servants: int = 0,
     sub = f"共 {total} 个特性 · 收录 {total_servants} 位从者"
     if hidden:
         sub += f" · {hidden} 个特性未展示"
-    note = (f"未展示 {hidden} 个特性仍可按名查询。"
-            "查持有某特性的从者：fgo从者特性 <特性> [职阶] / fgo<特性>特性从者 [职阶]；"
-            "特性页与成员数来自 fgo-wiki 反向索引。")
+    note = ""
     return _fill({
         "EYEBROW_RIGHT": EYEBROW,
         "TITLE": "特性索引",
@@ -321,9 +321,7 @@ def members_html(item: dict, cls_key: str | None = None,
         "SUB": _esc(sub),
         "PILL": f"前 {sel['shown']} 位" if sel["truncated"] else f"{count} 位",
         "BODY": _members_body(sel),
-        "NOTE": _esc(
-            "日服 = 仅日服实装 · 战斗形象「…」= 仅该形态拥有 · 补 = Mooncell 补充 · "
-            "查其他特性：fgo特性 · 职阶筛选：" + FILTER_HINT),
+        "NOTE": "",
         "FOOT": _esc(FOOT),
     })
 

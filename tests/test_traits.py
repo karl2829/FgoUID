@@ -169,8 +169,8 @@ def test_trait_cards_have_no_placeholders_or_personal_time():
     assert "弓兵" in html and "cls_archer.png" in html
     assert '<div class="grid">' in html and '<div class="cell">' in html
     assert "../assets/face_" in html
-    assert "日服 = 仅日服实装" in html
-    assert "fgo特性" in html and "fgo持有" not in html
+    assert 'class="note"' not in html
+    assert "fgo持有" not in html
     assert "数据截至" not in html
 
     # 超过 100 位：只放前 100 个头像，顶部有未展示完全提醒
