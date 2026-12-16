@@ -215,11 +215,12 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .statwrap{display:flex;gap:26px;margin:18px var(--pad-x) 0;align-items:stretch}
 .verdict{flex:0 0 380px;padding:18px 24px;border-radius:12px;background:rgba(255,255,255,.035);
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
-.verdict .t{font-size:22px;color:var(--gold-hi);letter-spacing:.10em}
+.verdict-line{display:inline-block;margin:0;font-size:30px;line-height:1.08;
+  letter-spacing:.06em;white-space:nowrap}
+.verdict-line .rate-num{font-size:56px;line-height:1;letter-spacing:0;margin-left:8px}
+.verdict-line .rate-num s{font-size:22px;text-decoration:none;margin-left:2px}
 .verdict .desc{font-size:13px;color:#A9B8CC;line-height:1.75;margin-top:14px;
   padding-top:12px;border-top:1px solid rgba(255,255,255,.08);max-width:248px}
-.verdict .rate{font-size:56px;line-height:1.08;color:var(--num);margin-top:6px}
-.verdict .rate s{font-size:22px;text-decoration:none;color:var(--gold);margin-left:2px}
 .verdict .avg{font-size:14px;color:var(--text-2);margin-top:8px}
 .kvlist{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:10px 26px;align-content:center}
 .kv{display:flex;align-items:baseline;gap:10px;font-size:15px;color:#AEBACB}
@@ -400,8 +401,7 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   <div class="line"></div><div class="n">SUMMARY</div></div>
 <div class="statwrap">
   <div class="verdict">
-    <div class="t" style="{{TIER_STYLE}}">{{TIER}}</div>
-    <div class="rate" style="{{TIER_STYLE}}">{{RATE}}<s>%</s></div>
+    <p class="verdict-line" style="{{TIER_STYLE}}">{{TIER}}<span class="rate-num">{{RATE}}<s>%</s></span></p>
     <div class="avg">平均 {{AVG}}{{AVG_UNIT}}</div>
     <div class="desc">{{TIER_DESC}}</div>
   </div>

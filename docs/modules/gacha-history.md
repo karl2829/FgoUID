@@ -216,8 +216,8 @@ depends: [login-import, gacha-event]
   **QQ 昵称**、UID、评级、出货率、平均抽/五星、五星总数、总抽数；四个数据 +
   等级标签统一用该等级的 **统一文字样式**（`core/rating.py::style`）：
   普通等级为唯一纯色，按欧非程度红 → 白 → 金递进：终局勃艮第红、迦勒底非酋红、
-  平稳纯白、人理白中带金、迦勒底金、异闻带亮金；**冠位欧皇**改用蓝金文字渐变
-  （`200deg`，`#446cff` → `#fbe546`，`background-clip:text`）。单位仍用灰色小字。
+  平稳纯白、人理白中带金、迦勒底金、异闻带亮金；**冠位欧皇**改用橙红→金文字渐变
+  （`183deg`，`#ff5a2a` → `#fbe546`，`background-clip:text`）。单位仍用灰色小字。
 - **自身**：请求者已绑定且达标时，榜内那行标「你」并高亮；不在前 10 时在榜单
   底部单独补一行「你的排名」（名次 / 出货率 / 平均 / 总抽数）；未满 3000、
   无汇总、未绑定也在这行说明。
@@ -244,7 +244,7 @@ depends: [login-import, gacha-event]
 | 抽卡明细 | `core/draw_ledger.py` + `core/draw_ledger_card.py` + `templates/draw_ledger_card.html` | hist ∪ userGacha、逐池统计状态、默认最近 50 |
 | 抽卡排行 | `core/gacha_rank.py` | 本群成员 QQ + 汇总档 → 门槛/排序/前 10/自己 |
 | 排行卡面 | `core/gacha_rank_card.py` + `templates/gacha_rank_card.html` | 群头像横幅 / 榜单 / 你的排名 / 页脚 |
-| 评级 | `core/rating.py::rating/style` | 出货率 → 评级/说明 + CSS 文字样式（唯一入口，与群排行同表；冠位为蓝金渐变） |
+| 评级 | `core/rating.py::rating/style` | 出货率 → 评级/说明 + CSS 文字样式（唯一入口，与群排行同表；冠位为橙红→金渐变） |
 | 池名 | `core/poolname.py` | 短名/展示名 |
 
 ## 7. 配置与开关
@@ -386,7 +386,7 @@ depends: [login-import, gacha-event]
      本群已绑定 < 3 位 →「群友在本群发送任意 fgo 指令即可加入排行」。
   5. **页脚**：数据来源「游戏登录快照（各账号最近一次同步）」+ 版权行。
 - 颜色：**每个等级只有一个颜色**，不做字体渐变；跨等级按欧非程度红 → 白 → 金递进
-  （冠位是蓝金特例）。
+  （冠位是橙红→金特例）。
   该行 4 个数据（出货率 / 平均 / 五星总数 / 总抽数）和等级标签都用这个纯色，
   单位保持灰色。不写「欧非分界线 1.00%」——各档阈值见 `TIERS`，例如迦勒底欧皇是 1.05%。
 - **统一入口（2026-12-15）**：所有卡片只从 `core/rating.py::rating(rate)` 取
@@ -402,7 +402,7 @@ depends: [login-import, gacha-event]
 | 人理守护者 | `#FFF0C4` | 白中带金 |
 | 迦勒底欧皇 | `#E3C36B` | 金 |
 | 异闻带欧皇 | `#FFE17A` | 亮金 |
-| 冠位欧皇 | 蓝金文字渐变 | `200deg`：`#446cff` → `#fbe546`（兜底纯色 `#4FC3F7`） |
+| 冠位欧皇 | 橙红→金文字渐变 | `183deg`：`#ff5a2a` → `#fbe546`（兜底纯色 `#4FC3F7`） |
 - 高度：横幅 278 + 行高 114 × 前 10 + 补充行/你的排名/页脚；最多前 10 行 +
   一条「你的排名」（自己不在前 10 时）。
 - 文件：`core/gacha_rank.py`（数据）+ `core/gacha_rank_card.py`（渲染）+
@@ -480,3 +480,4 @@ depends: [login-import, gacha-event]
 | 2026-12-15 | 欧非评级与出货率颜色统一到群排行 PROGRESSIVE：`rating()` 返回统一等级色，抽卡记录/年记录/全部记录/时间轴/年终总结/档案的评级标签和出货率数字共用 `TIER_COLOR`；移除 account_card 的重复评级实现 | 本次 |
 | 2026-12-16 | 冠位欧皇改用蓝金文字渐变（`180deg`、`#446cff → #fbe546`、`background-clip:text`）；新增统一渲染入口 `rating.style(rate)` 与 `TIER_STYLE`，普通等级仍用纯色 | 本次 |
 | 2026-12-16 | 冠位欧皇蓝金渐变角度由 `180deg` 微调为 `200deg`（左下方金色更多，贴近群友参考图） | 本次 |
+| 2026-12-16 | 冠位欧皇改为橙红→金（`183deg`，`#ff5a2a → #fbe546`）；记录卡把评级与百分比合并进 `.verdict-line`，百分比放 `span.rate-num` 只控字号，渐变只加外层 | 本次 |
