@@ -96,6 +96,24 @@ blacklist_mod.bind(sv)   # 黑名单直接写进 GsCore 的 SV 配置
 # 预渲染兜底图：pytakumi 不可用 / 渲染失败时发这个（构建期生成，随仓库分发）
 HELP_IMG = Path(__file__).resolve().parent / "assets" / "help.png"
 
+IMPORT_HELP_TEXT = (
+    "【fgo导入 抓包导入步骤】\n"
+    "前提：私聊机器人操作；群聊不支持文件；抓包文件含账号数据，不要发群里或公共网盘。\n"
+    "1. 抓包：用 Reqable / Charles 抓取游戏请求（HTTPS）。\n"
+    "2. 找请求：找 ac.php 里带 _key=toplogin 的 POST 请求。\n"
+    "   不要选 /message 接口，也不要复制请求 URL 或 curl 命令。\n"
+    "3. 存响应：复制/导出这条请求的 Response 响应正文，保存为 .txt / .json / .php。\n"
+    "   带不带 HTTP 响应头都行；国服 URL 编码 + base64 机器人会自动解码。\n"
+    "4. 先私聊发文件：把文件私聊发给机器人，等待回复「已收到文件」。\n"
+    "5. 再发导入指令：收到提示后发送 fgo导入。\n"
+    "   苹果服发 fgo导入 苹果；渠道服发 fgo导入 渠道；安卓服可不写区服。\n"
+    "   文件 5 分钟内有效，只使用你最后发送的一份；成功会发送「全部抽卡记录」卡片。\n"
+    "其他方式：fgo导入 <响应直链> 或少量时直接贴 JSON。\n"
+    "失败不覆盖已有档案；更省事可用 fgo登录 → 扫码 → fgo确认。\n"
+    "常见失败：抓了 /message 接口、发了请求 URL/curl，或发了 gacha_draw_history 等非 topLogin 响应。"
+)
+
+
 HELP_TEXT = (
     "【FGOUID 指令】\n"
     "— 查询 —\n"
@@ -109,7 +127,7 @@ HELP_TEXT = (
     "fgo阵容 弓冠 ／ fgo阵容 ex1冠 / ex2冠 — Chaldea 共享阵容（下一页 翻页）\n"
     "fgoC呆别名 — 反查叫法；fgo别名 添加 <名称> <叫法>\n"
     "— 个人数据 —\n"
-    "fgo登录 → fgo确认 ／ fgo刷新 ／ fgo导入 ／ fgo登出\n"
+    "fgo登录 → fgo确认 ／ fgo刷新 ／ fgo导入 ／ fgo导入帮助 ／ fgo登出\n"
     "fgo档案 ／ fgo抽卡记录 ／ fgo抽卡明细 ／ fgo年抽卡记录 ／ fgo周常\n"
     "fgo我的从者 ／ fgo我的百级从者 — 百级从者等级（120 / 101–119 / 100）\n"
     "— 趣味 / 设置 —\n"
@@ -1903,7 +1921,8 @@ TYPE_WORDS = {
 # 「fgo<词>」这种裸查询要避开的内置指令，否则会跟专门的命令抢
 KNOWN_SUBCOMMANDS = (
     "确认", "继续", "登录确认", "登出", "解绑", "刷新", "增量", "登陆", "登陆确认",
-    "从者", "礼装", "活动", "卡池", "御主衣服", "测试", "帮助", "今日老婆", "老婆",
+    "从者", "礼装", "活动", "卡池", "御主衣服", "测试", "帮助", "导入", "导入帮助",
+    "导入教程", "导入说明", "今日老婆", "老婆",
     "每日一抽", "一抽", "抽卡", "图鉴", "下载资源", "设置", "别名", "羁绊", "立绘",
     "特性", "特攻",
     "最近抽卡记录", "最近召唤记录", "抽卡明细", "召唤明细",
@@ -3323,6 +3342,10 @@ async def fgo_import(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
     """导入抓包/导出数据（A 路线）：不扫码也能出卡。"""
+    # fgo导入帮助 / fgo导入教程 / fgo导入 帮助：返回抓包导入步骤
+    _arg = (ev.text or "").strip()
+    if _arg in ("帮助", "教程", "说明", "怎么用", "怎么导入", "步骤") or _arg.startswith(("帮助", "教程")):
+        return await bot.send(IMPORT_HELP_TEXT)
     import urllib.request
 
     from .core import import_json, profile_store, userprofile
@@ -3411,12 +3434,17 @@ async def fgo_import(bot: Bot, ev: Event):
     region_cn = {"android": "安卓", "ios": "苹果", "uo": "渠道"}.get(region, region)
     await bot.send(f"导入成功：{model['name']} Lv.{model['lv']} · 五星 {model['five_owned']} 骑"
                    f"（{region_cn}区）")
+    # 导入后默认展示「全部抽卡记录」（与扫码登录一致）
+    try:
+        all_model = userprofile_load(account, "all") or model
+    except Exception:
+        all_model = model
     if not image_on(ev):
-        return await bot.send(_summon_text(model, "year"))
-    png = await get_card_png(model, quality_of(ev))
+        return await bot.send(_summon_text(all_model, "all"))
+    png = await get_card_png(all_model, quality_of(ev))
     if png:
         return await bot.send(MessageSegment.image(png))
-    await bot.send(_summon_text(model, "year"))
+    await bot.send(_summon_text(all_model, "all"))
 
 
 @sv.on_fullmatch(("日常", "状态", "待办", "周常", "月常"), block=True)
