@@ -7,6 +7,7 @@ QQ 文件消息不能附带指令文本；这里只保存「该私聊用户最�
 """
 from __future__ import annotations
 
+import base64
 import os
 import time
 import urllib.request
@@ -85,9 +86,15 @@ def load_bytes(entry: dict, max_bytes: int | None = None,
         if len(data) > limit:
             raise ValueError(f"文件超过 {max(1, limit // 1024 // 1024)}MB 上限")
         return data
-    if val.startswith("base64://"):
-        val = val[len("base64://"):]
-    data = val.encode("utf-8")
+    if val.startswith("base64://") or entry.get("file_type") == "base64":
+        if val.startswith("base64://"):
+            val = val[len("base64://"):]
+        try:
+            data = base64.b64decode(val, validate=False)
+        except Exception:
+            data = val.encode("utf-8")
+    else:
+        data = val.encode("utf-8")
     if len(data) > limit:
         raise ValueError(f"文件超过 {max(1, limit // 1024 // 1024)}MB 上限")
     return data
