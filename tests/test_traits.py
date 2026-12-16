@@ -175,3 +175,12 @@ def test_trait_cards_have_no_placeholders_or_personal_time():
     assert '<div class="warn">' in sword
     assert "已按职阶筛选：剑士" in sword and "仅看 剑士" in sword
     assert "常规七骑" in sword and "ex2" in sword
+
+
+def test_trait_card_form_marker_and_legend_not_avatar_overlay():
+    it = trait.find("兽科从者")
+    s = next(x for x in it["servants"] if x["name"] == "斯卡哈")
+    html = trait_card.avatar_grid([s])
+    assert '<span class="fm">①</span>' in html
+    assert 'class="legend"' in html
+    assert "战斗形象「穿刺兔女郎」" in html

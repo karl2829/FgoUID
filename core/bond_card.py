@@ -15,6 +15,7 @@ from pathlib import Path
 
 from . import render, store
 from .db import bond_bonus_servants, bond_bonus_one
+from .form_ui import assign_markers, legend_html
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "bond_card.html"
@@ -169,13 +170,17 @@ def _srv_tag(ce) -> str:
     return ""
 
 
-def _asc_tag(row) -> str:
-    """战斗形象标注（只有「部分形态达标」时才显示）。"""
-    try:
-        label = row["form_label"]
-    except (KeyError, IndexError, TypeError):
+def _form_marker(row, markers: dict[str, str]) -> str:
+    label = str(row.get("form_label") or "")
+    if not label:
         return ""
-    return f'<div class="asc">{_html.escape(str(label))}</div>' if label else ""
+    return f'<div class="fm">{_html.escape(markers.get(label, ""))}</div>'
+
+
+def _markers_and_legend(rows: list) -> tuple[dict[str, str], str]:
+    labels = [str(r.get("form_label") or "") for r in rows]
+    markers = assign_markers(labels)
+    return markers, legend_html(markers, _html.escape)
 
 
 def _jp(row) -> bool:
@@ -188,10 +193,11 @@ def _jp(row) -> bool:
 
 def _sec_html(title: str, rows: list, icon: str = "", sub: str = "") -> str:
     esc = _html.escape
+    markers, legend = _markers_and_legend(rows)
     cells = "".join(
         f'<div class="cell"><img src="../assets/face_{r["svt_id"]}.png">'
         + ('<div class="jp">日服</div>' if _jp(r) else "")
-        + _asc_tag(r)
+        + _form_marker(r, markers)
         + f'<div class="nm">{esc(r["name"])}</div></div>'
         for r in rows)
     icon_html = f'<img src="../assets/{icon}">' if icon else ""
@@ -199,7 +205,7 @@ def _sec_html(title: str, rows: list, icon: str = "", sub: str = "") -> str:
     return (f'<div class="sec"><div class="bar"></div>{icon_html}'
             f'<div class="t">{esc(title)}</div>{sub_html}<div class="line"></div>'
             f'<div class="n">{len(rows)} 名</div></div>'
-            f'<div class="grid">{cells}</div>')
+            f'<div class="grid">{cells}</div>{legend}')
 
 
 def class_pages(classes, page: int = 0) -> tuple[list[list[tuple[str, list]]], dict]:
@@ -253,8 +259,9 @@ def class_pages(classes, page: int = 0) -> tuple[list[list[tuple[str, list]]], d
 
 
 def _ce_row(ce: dict, rows: list) -> str:
-    """左边礼装卡面，右边达标从者头像。"""
+    """左边礼装卡面，右边达标从者头像（形态用编号 + 下方图例）。"""
     esc = _html.escape
+    markers, legend = _markers_and_legend(rows)
     cid = ce["ce_id"] if "ce_id" in ce.keys() else ""
     art = (f'<div class="art"><img src="../assets/ce_{cid}.png"></div>'
            if cid else '<div class="art"></div>')
@@ -262,11 +269,12 @@ def _ce_row(ce: dict, rows: list) -> str:
     if not rows and cls_only:
         cells = ('<div class="cell big"><img src="../assets/all_gold.png">'
                  f'<div class="nm">{esc(cls_only)}</div></div>')
+        legend = ""
     else:
         cells = "".join(
             f'<div class="cell"><img src="../assets/face_{r["svt_id"]}.png">'
             + ('<div class="jp">日服</div>' if _jp(r) else "")
-            + _asc_tag(r)
+            + _form_marker(r, markers)
             + f'<div class="nm">{esc(r["name"])}</div></div>'
             for r in rows)
     cnt_label = "ALL" if cls_only else f"{len(rows)} 名"
@@ -277,7 +285,7 @@ def _ce_row(ce: dict, rows: list) -> str:
             + f'<span class="cd">{esc(ce["cond"] or "")}</span>'
             f'<span class="mx">{esc(ce["base"] or "")} → {esc(ce["mx"] or "")}</span>'
             f'<span class="n">{cnt_label}</span></div>'
-            f'<div class="grid">{cells}</div></div></div>')
+            f'<div class="grid">{cells}</div>{legend}</div></div>')
 
 
 def class_model(classes, page: int = 0) -> dict:
