@@ -3,8 +3,10 @@
 
 所有卡的欧非评级和出货率颜色都只从这里取：
 ``rating(rate)`` 返回 (评级, 说明, 等级色)；``style(rate)`` 返回渲染用的 CSS 声明
-（普通等级为 ``color:#xxxxxx``，冠位欧皇为蓝金文字渐变）。
+（普通等级为 ``color:#xxxxxx``，冠位欧皇为橙红→金文字渐变）。
 各卡模板统一用 ``TIER_STYLE``（评级标签 + 出货率数字），不要再在各卡里写色值副本。
+记录卡的「评级 + 百分比」放在同一个外层元素上，百分比用内层 span 控制字号；
+渐变只加外层，不要分别给百分比再加渐变。
 """
 from __future__ import annotations
 
@@ -27,12 +29,12 @@ PROGRESSIVE = {
     "人理守护者": "#FFF0C4", # 白中带金
     "迦勒底欧皇": "#E3C36B", # 金（原异闻带色）
     "异闻带欧皇": "#FFE17A", # 亮金（原冠位色）
-    "冠位欧皇": "#4FC3F7",   # 兜底纯色（旧版；实际渲染用蓝金渐变）
+    "冠位欧皇": "#4FC3F7",   # 兜底纯色（旧版；实际渲染用橙红→金渐变）
 }
 
-# 冠位欧皇专属蓝金文字渐变（群友微调：200deg，蓝 → 金）
+# 冠位欧皇专属文字渐变（群友最终参考：183deg，橙红 → 金）
 TEXT_GRADIENTS = {
-    "冠位欧皇": ("200deg", "#446cff", "#fbe546"),
+    "冠位欧皇": ("183deg", "#ff5a2a", "#fbe546"),
 }
 
 
@@ -65,8 +67,8 @@ def rating(rate: float) -> tuple[str, str, str]:
 def style(rate: float) -> str:
     """渲染入口：出货率（百分数）→ 可直接放进 style 属性的 CSS 声明。
 
-    普通等级返回 ``color:#xxxxxx``；冠位欧皇返回蓝金文字渐变
-    （``background:linear-gradient(200deg,#446cff,#fbe546)`` +
+    普通等级返回 ``color:#xxxxxx``；冠位欧皇返回橙红→金文字渐变
+    （``background:linear-gradient(183deg,#ff5a2a,#fbe546)`` +
     ``background-clip:text`` + ``color:transparent``）。
     """
     tier = _tier(rate)[0]

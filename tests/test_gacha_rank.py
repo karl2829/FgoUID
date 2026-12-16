@@ -151,11 +151,11 @@ def test_rating_uses_rank_palette_for_every_tier():
         assert tier in rating.PROGRESSIVE
 
 
-def test_grand_tier_uses_blue_gold_gradient():
+def test_grand_tier_uses_orange_gold_gradient():
     from core import rating
 
     s = rating.style(1.50)
-    assert "linear-gradient(200deg,#446cff,#fbe546)" in s
+    assert "linear-gradient(183deg,#ff5a2a,#fbe546)" in s
     assert "display:inline-block" in s
     assert "background-clip:text" in s
     assert "color:transparent" in s
@@ -172,10 +172,10 @@ def test_row_uses_tier_color_for_all_stats(monkeypatch):
 
 
 def test_special_tiers_solid_colors(monkeypatch):
-    # 冠位：蓝金文字渐变（群友参考样式）
+    # 冠位：橙红→金文字渐变（群友参考样式）
     members = _patch(monkeypatch, {"1": 1}, {"u1": _model(9000, 1.50)})
     h = gacha_rank_card.html(_build(members), set())
-    assert "linear-gradient(200deg,#446cff,#fbe546)" in h
+    assert "linear-gradient(183deg,#ff5a2a,#fbe546)" in h
     assert "background-clip:text" in h
     assert "color:transparent" in h
 
