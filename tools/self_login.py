@@ -186,19 +186,31 @@ def cmd_login(args) -> int:
     return _adopt(qq, auth, args.region)
 
 
-def _require_cred():
-    rec = self_login.load()
-    if not rec:
-        _fail("还没配置凭据：先在机器人里 fgo登录 扫码，或跑 scan")
+def _pick_cred(args):
+    """选一个要操作的 QQ 凭据：--qq 指定，或唯一那个；多个时报错。"""
+    users = self_login.load_all()
+    if not users:
+        _fail("还没有已记住的凭据（机器人里 fgo登录 → fgo确认 记住我，或跑 scan）")
         return None
-    return rec
+    q = getattr(args, "qq", None)
+    if q:
+        if str(q) not in users:
+            _fail(f"QQ {q} 还没记住授权")
+            return None
+        return str(q), users[str(q)]
+    if len(users) == 1:
+        qq = next(iter(users))
+        return qq, users[qq]
+    _fail("有多个已记住的用户，请加 --qq 指定：" + "、".join(sorted(users)))
+    return None
 
 
-def cmd_capture_rg(_args) -> int:
-    """诊断：把 member 返回的 rguid/rgusk 存下来，供「rgusk 能活多久」实测。"""
-    rec = _require_cred()
-    if not rec:
+def cmd_capture_rg(args) -> int:
+    """诊断：把 member 返回的 rguid/rgusk 存下来（rgusk 实测是一次性的）。"""
+    picked = _pick_cred(args)
+    if not picked:
         return 2
+    _qq, rec = picked
     try:
         info = login.login_game(
             str(rec["access_key"]), str(rec.get("bili_uid") or ""),
@@ -218,9 +230,10 @@ def cmd_capture_rg(_args) -> int:
 
 def cmd_probe(args) -> int:
     """诊断：member 是否还能用 / rguid 有没有变 / 旧 rgusk 还能不能换会话。"""
-    rec = _require_cred()
-    if not rec:
+    picked = _pick_cred(args)
+    if not picked:
         return 2
+    qq, rec = picked
     region = str(rec.get("region") or "android")
 
     if args.rg:
@@ -237,11 +250,11 @@ def cmd_probe(args) -> int:
             print("  提示：rgusk 实测是一次性的，这次用掉后就作废")
         except Exception as err:
             print(f"✗ 旧 rguid/rgusk 换会话失败：{type(err).__name__}：{err}"
-                  f"（已保存 {self_login.status().get('rg_days', 0)} 天）")
+                  f"（已保存 {self_login.status(qq).get('rg_days', 0)} 天）")
             print("  说明：每次 member 都会换一把新 rgusk，旧值可能已被后续刷新顶掉；"
                   "也可能是旧值到期。")
             return 2
-        print(f"✓ 旧 rgusk 仍能换会话（已保存 {self_login.status().get('rg_days', 0)} 天）")
+        print(f"✓ 旧 rgusk 仍能换会话（已保存 {self_login.status(qq).get('rg_days', 0)} 天）")
         return 0
 
     try:
@@ -284,24 +297,32 @@ def cmd_check(_args) -> int:
     return 0
 
 
-def cmd_status(_args) -> int:
-    info = self_login.status()
-    if not info.get("configured"):
+def cmd_status(args) -> int:
+    users = self_login.load_all()
+    wanted = getattr(args, "qq", None)
+    if wanted:
+        users = {str(wanted): users[str(wanted)]} if str(wanted) in users else {}
+    if not users:
+        info = self_login.status()
         print(f"未配置。凭据文件：{info['path']}")
         return 1
-    print(f"凭据文件：{info['path']}")
-    print(f"QQ {info['qq']} · 账号 {info['account']} · 区服 {info['region']} · "
-          f"游戏 UID {info['game_uid'] or '未知'}")
-    ok = info.get("last_ok_at") or 0
-    print(f"保存于 {info['age_days']} 天前"
-          f"{'（约 30 天会过期，过期后重新 scan/login）' if info['age_days'] >= 25 else ''}")
-    print(f"最近一次续期成功：{info['ok_days']} 天前" if ok
-          else "最近一次续期成功：还没有（等第一次 fgo刷新 或 renew）")
-    by = info.get("last_renew_by") or ""
-    if by:
-        print(f"最近续期方式：{'rguid/rgusk' if by == 'rg' else 'access_key'}")
-    if info.get("has_rg"):
-        print(f"rguid/rgusk 已保存 {info.get('rg_days', 0)} 天（诊断用；续期已不使用）")
+    for i, qq in enumerate(sorted(users)):
+        info = self_login.status(qq)
+        if i:
+            print("---")
+        print(f"凭据文件：{info['path']}")
+        print(f"QQ {info['qq']} · 账号 {info['account']} · 区服 {info['region']} · "
+              f"游戏 UID {info['game_uid'] or '未知'}")
+        ok = info.get("last_ok_at") or 0
+        print(f"保存于 {info['age_days']} 天前"
+              f"{'（约 30 天会过期，过期后重新 fgo登录）' if info['age_days'] >= 25 else ''}")
+        print(f"最近一次续期成功：{info['ok_days']} 天前" if ok
+              else "最近一次续期成功：还没有（等第一次 fgo刷新 或 renew）")
+        by = info.get("last_renew_by") or ""
+        if by:
+            print(f"最近续期方式：{'rguid/rgusk' if by == 'rg' else 'access_key'}")
+        if info.get("has_rg"):
+            print(f"rguid/rgusk 已保存 {info.get('rg_days', 0)} 天（诊断用；续期已不使用）")
     if self_login.disabled():
         print("⚠ 环境变量 FGOUID_SELF_LOGIN 已关闭自动续期")
     return 0
@@ -318,25 +339,31 @@ def cmd_renew(args) -> int:
     return 0
 
 
-def cmd_forget_rg(_args) -> int:
+def cmd_forget_rg(args) -> int:
     """清掉诊断用的 rguid/rgusk 字段（rgusk 是一次性的，留着也没用）。"""
-    rec = self_login.load()
-    if not rec:
-        return _fail("没有凭据")
+    picked = _pick_cred(args)
+    if not picked:
+        return 2
+    qq, rec = picked
     keys = ("rguid", "rgusk", "rg_saved_at", "deviceid", "dateVer", "dataVer",
             "last_renew_by", "last_renew_at")
     removed = [k for k in keys if k in rec]
     for k in keys:
         rec.pop(k, None)
     self_login.save(rec)
-    print(f"✓ 已清掉 rguid/rgusk 等字段（{', '.join(removed) or '本来就没有'}）")
+    print(f"✓ 已清掉 QQ {self_login._mask(qq)} 的 rguid/rgusk 等字段"
+          f"（{', '.join(removed) or '本来就没有'}）")
     return 0
 
 
-def cmd_forget(_args) -> int:
-    file = self_login.path()
-    self_login.clear()
-    print(f"✓ 已删除凭据：{file}")
+def cmd_forget(args) -> int:
+    qq = getattr(args, "qq", None)
+    if qq:
+        self_login.clear(str(qq))
+        print(f"✓ 已删除 QQ {self_login._mask(str(qq))} 的凭据")
+    else:
+        self_login.clear()
+        print(f"✓ 已删除所有凭据（{self_login.path()}）")
     print("  已缓存的登录会话不会自动作废；需要的话再发一次 fgo登出。")
     return 0
 
@@ -359,28 +386,33 @@ def main(argv=None) -> int:
                          help="角色所在区服，默认 android")
     p_login.set_defaults(func=cmd_login)
 
-    p_cap = sub.add_parser("capture-rg", help="诊断：记下 rguid/rgusk（测寿命用）")
+    p_cap = sub.add_parser("capture-rg", help="诊断：记下 rguid/rgusk")
+    p_cap.add_argument("--qq", help="多个已记住用户时指定")
     p_cap.set_defaults(func=cmd_capture_rg)
 
     p_probe = sub.add_parser("probe", help="诊断：access_key 是否有效 / rguid 是否变化 / 旧 rgusk 是否可用")
     p_probe.add_argument("--member", action="store_true", help="只调 member（默认；不顶号）")
     p_probe.add_argument("--rg", action="store_true", help="用存下的 rguid/rgusk 换会话（会顶号）")
+    p_probe.add_argument("--qq", help="多个已记住用户时指定")
     p_probe.set_defaults(func=cmd_probe)
 
     p_check = sub.add_parser("check", help="自检：签名、接口、加密依赖（不需要账号）")
     p_check.set_defaults(func=cmd_check)
 
     p_status = sub.add_parser("status", help="看有没有配置、保存了多久")
+    p_status.add_argument("--qq", help="只看这个 QQ")
     p_status.set_defaults(func=cmd_status)
 
     p_renew = sub.add_parser("renew", help="手动续期一次（排查用）")
     p_renew.add_argument("--qq")
     p_renew.set_defaults(func=cmd_renew)
 
-    p_forget = sub.add_parser("forget", help="删掉保存的 access_key")
+    p_forget = sub.add_parser("forget", help="删掉保存的 access_key（--qq 只删一个人）")
+    p_forget.add_argument("--qq", help="只删这个 QQ 的凭据")
     p_forget.set_defaults(func=cmd_forget)
 
     p_forget_rg = sub.add_parser("forget-rg", help="清掉诊断用的 rguid/rgusk 字段")
+    p_forget_rg.add_argument("--qq", help="多个已记住用户时指定")
     p_forget_rg.set_defaults(func=cmd_forget_rg)
 
     args = parser.parse_args(argv)

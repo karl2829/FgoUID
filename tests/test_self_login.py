@@ -271,6 +271,73 @@ def test_clear_removes_file():
     assert self_login.load() is None
 
 
+def test_remember_allowed_reads_env(monkeypatch):
+    monkeypatch.delenv("FGOUID_REMEMBER_UIDS", raising=False)
+    assert not self_login.remember_allowed("12345")
+    monkeypatch.setenv("FGOUID_REMEMBER_UIDS", "12345, 54321 ")
+    assert self_login.remember_allowed("12345")
+    assert self_login.remember_allowed("54321")
+    assert not self_login.remember_allowed("99999")
+
+
+def test_multi_user_remember_and_isolation(monkeypatch):
+    """多人记住后互不干扰：各自存取、各自续期、登出只删自己。"""
+    a = _rec(qq="111", access_key="AK-111")
+    b = _rec(qq="222", access_key="AK-222", bili_uid="888", game_uid=200200)
+    self_login.save(a)
+    self_login.save(b)
+    users = self_login.load_all()
+    assert set(users) == {"111", "222"}
+    assert self_login.load("111")["access_key"] == "AK-111"
+    assert self_login.load("222")["access_key"] == "AK-222"
+    assert self_login.load() is None          # 多个用户时不猜
+    assert self_login.available("111") and self_login.available("222")
+    assert self_login.current_file("111") == self_login.current_file("222")
+
+    seen = {}
+
+    def fake(access_key, uid, nickname="", region="android", **kw):
+        seen[access_key] = uid
+        return {"sguid": "sg", "sgusk": "sk", "region": region}
+
+    monkeypatch.setattr(self_login.login, "login_game", fake)
+    assert self_login.renew("111")["sguid"] == "sg"
+    assert seen == {"AK-111": "999"}
+
+    assert self_login.clear("111") is True
+    assert set(self_login.load_all()) == {"222"}
+    assert self_login.load("111") is None
+
+
+def test_clear_all_removes_every_user(monkeypatch):
+    self_login.save(_rec(qq="111"))
+    self_login.save(_rec(qq="222"))
+    file = self_login.current_file("111")
+    assert self_login.clear() is True
+    assert not file.exists()
+    assert self_login.load_all() == {}
+
+
+def test_legacy_single_record_file_still_reads(tmp_path, monkeypatch):
+    """旧版凭据文件是单条记录，升级后不用手动迁移也能读。"""
+    legacy = tmp_path / "self_credentials.json"
+    legacy.write_text(json.dumps(_rec(qq="12345")), encoding="utf-8")
+    monkeypatch.setattr(self_login, "_data_file", lambda: legacy)
+    users = self_login.load_all()
+    assert "12345" in users
+    assert self_login.load("12345")["access_key"] == "AK-abcdef"
+
+
+def test_save_keeps_other_users_in_same_file(tmp_path, monkeypatch):
+    file = tmp_path / "creds.json"
+    monkeypatch.setenv("FGOUID_SELF_LOGIN_CRED", str(file))
+    self_login.save(_rec(qq="111"))
+    self_login.save(_rec(qq="222"))
+    raw = json.loads(file.read_text(encoding="utf-8"))
+    assert raw["version"] == 2
+    assert set(raw["users"]) == {"111", "222"}
+
+
 def test_no_command_registration():
     """这个模块只能被 CLI/插件内部调用，不能注册任何指令。"""
     import inspect

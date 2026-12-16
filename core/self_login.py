@@ -1,16 +1,23 @@
 # -*- coding: utf-8 -*-
-"""自用登录：存 access_key（不是密码），会话失效时免扫码续期。
+"""记住登录：存 access_key（不是密码），会话失效时免扫码续期。
 
 设计边界（重要）：
-- **只服务部署者本人**：没有任何指令入口，插件也不会要求用户输入任何凭据；
+- **白名单熟人 + 显式开关**：只有 `FGOUID_REMEMBER_UIDS` 里的 QQ，在 `fgo确认`
+  后带「记住我」才会记住 access_key；其他人一律不落盘（管理员也走白名单）；
 - 密码只在 `tools/self_login.py` 里用一次，本模块从不接触密码；
 - 存的只有 `access_key`（约 30 天）、区服、UID，文件在仓库外、权限 600；
-- 单账号绑定：凭据里的游戏 UID 必须和当前绑定的档案一致，否则拒绝续期；
-- 续期失败一律返回 `None`，由调用方退回「需要重新登录」的老流程。
+- 凭据按 QQ 分开存（多人互不影响）；单账号绑定：凭据里的游戏 UID 必须和当前
+  绑定的档案一致，否则拒绝续期；
+- 续期失败一律返回 `None`，由调用方退回「需要重新登录」的老流程；
+- `rguid/rgusk` 实测是一次性的（被 login.php 用一次就失效），续期只用 access_key。
 
 环境变量：
 - `FGOUID_SELF_LOGIN=off`：总开关，关掉后完全按老逻辑走；
-- `FGOUID_SELF_LOGIN_CRED`：凭据文件路径（默认 `~/.config/fgouid/credentials.json`）。
+- `FGOUID_SELF_LOGIN_CRED`：凭据文件路径（默认 `~/.config/fgouid/credentials.json`）；
+- `FGOUID_REMEMBER_UIDS`：允许「记住我」的 QQ 白名单（逗号分隔）。
+
+文件格式（v2，兼容旧版单条记录）：
+    {"version": 2, "users": {"<qq>": {"access_key": ..., "region": ...}}}
 """
 from __future__ import annotations
 
@@ -27,9 +34,16 @@ logger = logging.getLogger("FGOUID")
 
 CRED_ENV = "FGOUID_SELF_LOGIN_CRED"
 DISABLE_ENV = "FGOUID_SELF_LOGIN"
+REMEMBER_ENV = "FGOUID_REMEMBER_UIDS"
+CRED_VERSION = 2
 DEFAULT_NAME = "credentials.json"
 # 容器/裸机共用：GsCore 数据目录里放这个名字也能读到（部署者自己放进去）
 DATA_NAME = "self_credentials.json"
+
+KEEP = ("qq", "bili_uid", "username", "uname", "nickname", "access_key",
+        "region", "game_uid", "saved_at", "last_ok_at",
+        "rguid", "rgusk", "rg_saved_at", "deviceid", "dateVer", "dataVer",
+        "last_renew_by", "last_renew_at")
 
 
 def path() -> Path:
@@ -67,6 +81,15 @@ def disabled() -> bool:
     return os.environ.get(DISABLE_ENV, "").strip().lower() in {"0", "off", "false", "no"}
 
 
+def remember_allowed(qq: str | None) -> bool:
+    """这个 QQ 是否在白名单里（允许使用「记住我」）。"""
+    q = str(qq or "").strip()
+    if not q:
+        return False
+    env = os.environ.get(REMEMBER_ENV) or ""
+    return q in {x.strip() for x in env.split(",") if x.strip()}
+
+
 def _mask(value: str) -> str:
     value = (value or "").strip()
     if len(value) <= 4:
@@ -74,55 +97,40 @@ def _mask(value: str) -> str:
     return value[:2] + "*" * (len(value) - 4) + value[-2:]
 
 
-def load() -> dict | None:
-    """读凭据记录；任何异常都当作「没有配置」。"""
-    for file in read_paths():
-        if not file.is_file():
-            continue
-        try:
-            rec = json.loads(file.read_text(encoding="utf-8"))
-        except Exception:
-            continue
-        if not isinstance(rec, dict):
-            continue
-        if not str(rec.get("qq") or "").strip():
-            continue
-        if not str(rec.get("access_key") or "").strip():
-            continue
-        return rec
-    return None
+def _read_file(file: Path) -> dict[str, dict]:
+    """读一个凭据文件 → {qq: rec}；兼容旧的单条记录格式。坏文件当空。"""
+    try:
+        raw = json.loads(file.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    users: dict[str, dict] = {}
+    if not isinstance(raw, dict):
+        return users
+    if isinstance(raw.get("users"), dict):
+        for key, rec in raw["users"].items():
+            if not isinstance(rec, dict):
+                continue
+            if not str(rec.get("access_key") or "").strip():
+                continue
+            qq = str(rec.get("qq") or key).strip()
+            if not qq:
+                continue
+            users[qq] = dict(rec, qq=qq)
+        return users
+    # 旧格式：整个文件就是一条记录
+    qq = str(raw.get("qq") or "").strip()
+    if qq and str(raw.get("access_key") or "").strip():
+        users[qq] = raw
+    return users
 
 
-def _locate() -> Path | None:
-    """返回真正存着凭据的那个文件（用于原地更新，避免写出两份）。"""
-    for file in read_paths():
-        if not file.is_file():
-            continue
-        try:
-            rec = json.loads(file.read_text(encoding="utf-8"))
-        except Exception:
-            continue
-        if isinstance(rec, dict) and str(rec.get("access_key") or "").strip():
-            return file
-    return None
-
-
-def current_file() -> Path:
-    return _locate() or path()
-
-
-def save(rec: dict, file: Path | None = None) -> Path:
-    """原子写入 0600 文件；只允许写本模块认识的字段。"""
-    file = file or _locate() or _data_file() or path()
+def _write_file(file: Path, users: dict[str, dict]) -> None:
+    """原子写入 0600 文件。"""
     file.parent.mkdir(parents=True, exist_ok=True)
-    keep = ("qq", "bili_uid", "username", "uname", "nickname", "access_key",
-            "region", "game_uid", "saved_at", "last_ok_at",
-            "rguid", "rgusk", "rg_saved_at", "deviceid", "dateVer", "dataVer",
-            "last_renew_by", "last_renew_at")
-    data = {k: rec[k] for k in keep if k in rec}
-    data["saved_at"] = int(data.get("saved_at") or time.time())
+    body = json.dumps({"version": CRED_VERSION, "users": users},
+                      ensure_ascii=False, indent=2)
     tmp = file.with_name(file.name + ".tmp")
-    tmp.write_bytes(json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8"))
+    tmp.write_bytes(body.encode("utf-8"))
     try:
         os.chmod(tmp, 0o600)
         os.replace(tmp, file)
@@ -132,14 +140,84 @@ def save(rec: dict, file: Path | None = None) -> Path:
                 tmp.unlink()
             except OSError:
                 pass
+
+
+def load_all() -> dict[str, dict]:
+    """读出所有已记住的 QQ 凭据（多路径按优先级合并，第一条生效）。"""
+    users: dict[str, dict] = {}
+    for file in read_paths():
+        if not file.is_file():
+            continue
+        for qq, rec in _read_file(file).items():
+            users.setdefault(qq, rec)
+    return users
+
+
+def load(qq: str | None = None) -> dict | None:
+    """按 QQ 读一条凭据；不传 QQ 时只有「恰好一个用户」才返回它。"""
+    users = load_all()
+    if qq is not None:
+        return users.get(str(qq))
+    if len(users) == 1:
+        return next(iter(users.values()))
+    return None
+
+
+def _file_of(qq: str) -> Path | None:
+    """返回存着这个 QQ 的文件（用于原地更新，避免写出两份）。"""
+    q = str(qq)
+    for file in read_paths():
+        if file.is_file() and q in _read_file(file):
+            return file
+    return None
+
+
+def current_file(qq: str | None = None) -> Path:
+    if qq is None:
+        users = load_all()
+        if len(users) == 1:
+            qq = next(iter(users))
+    found = _file_of(str(qq)) if qq is not None else None
+    return found or _data_file() or path()
+
+
+def save(rec: dict, file: Path | None = None) -> Path:
+    """原子写入 0600 文件（按 QQ 合并，不动其他人的记录）；只写认识的字段。"""
+    qq = str(rec.get("qq") or "").strip()
+    if not qq:
+        raise ValueError("凭据缺少 qq")
+    file = file or _file_of(qq) or _data_file() or path()
+    data = {k: rec[k] for k in KEEP if k in rec}
+    data["qq"] = qq
+    data["saved_at"] = int(data.get("saved_at") or time.time())
+    users = _read_file(file) if file.is_file() else {}
+    users[qq] = data
+    _write_file(file, users)
     return file
 
 
-def clear() -> bool:
+def clear(qq: str | None = None) -> bool:
+    """删除凭据：传 QQ 只删这个人；不传 QQ 清空所有文件（维护用）。"""
     ok = False
     for file in read_paths():
+        if not file.is_file():
+            continue
+        if qq is None:
+            try:
+                file.unlink(missing_ok=True)
+                ok = True
+            except OSError:
+                pass
+            continue
+        users = _read_file(file)
+        if str(qq) not in users:
+            continue
+        users.pop(str(qq), None)
         try:
-            file.unlink(missing_ok=True)
+            if users:
+                _write_file(file, users)
+            else:
+                file.unlink(missing_ok=True)
             ok = True
         except OSError:
             pass
@@ -150,10 +228,10 @@ def available(qq: str | None = None) -> bool:
     """有没有可用配置（可按 QQ 过滤）。"""
     if disabled():
         return False
-    rec = load()
-    if not rec:
-        return False
-    return qq is None or str(rec.get("qq")) == str(qq)
+    users = load_all()
+    if qq is None:
+        return bool(users)
+    return str(qq) in users
 
 
 def renew(qq: str, expected_uid: int | str | None = None,
@@ -167,9 +245,9 @@ def renew(qq: str, expected_uid: int | str | None = None,
     """
     if disabled():
         return None
-    rec = load()
-    if not rec or str(rec.get("qq")) != str(qq):
-        logger.info("[FGOUID] 续期跳过：没有管理员凭据或 QQ 不匹配")
+    rec = load(qq)
+    if not rec:
+        logger.info("[FGOUID] 续期跳过：没有该 QQ 的已记住凭据")
         return None
     try:
         game_uid = int(rec.get("game_uid") or 0)
@@ -200,7 +278,7 @@ def renew(qq: str, expected_uid: int | str | None = None,
 
 
 def _mark_ok(rec: dict, by: str = "") -> None:
-    """记「最近一次续期成功」的时间和方式，用来推算凭据寿命。"""
+    """记「最近一次续期成功」的时间和方式。"""
     now = int(time.time())
     need = False
     if by and str(rec.get("last_renew_by") or "") != by:
@@ -247,7 +325,7 @@ def adopt(qq: str, auth: dict, region: str = "android") -> dict:
 
 def remember(qq: str, bili_uid: str, access_key: str,
              uname: str = "", region: str = "android") -> Path:
-    """管理员扫码登录后，把本次拿到的 access_key 记下来（不改密码，不额外发请求）。"""
+    """把这次扫码拿到的 access_key 记下来（不改密码，不额外发请求）。"""
     rec = {
         "qq": str(qq),
         "bili_uid": str(bili_uid),
@@ -262,21 +340,21 @@ def remember(qq: str, bili_uid: str, access_key: str,
 
 def set_game_uid(qq: str, game_uid: int | str) -> None:
     """首次同步拿到游戏 UID 后补写，保证单账号绑定生效。"""
-    rec = load()
-    if not rec or str(rec.get("qq")) != str(qq):
+    rec = load(qq)
+    if not rec:
         return
     uid = int(game_uid or 0)
     if not uid or int(rec.get("game_uid") or 0) == uid:
         return
     rec["game_uid"] = uid
     try:
-        save(rec, _locate())
+        save(rec)
     except Exception:
         pass
 
 
 def store_rg(rec: dict, info: dict) -> None:
-    """诊断用：把 member 返回的 rguid/rgusk 也存进凭据（供「rgusk 能活多久」实测）。"""
+    """诊断用：把 member 返回的 rguid/rgusk 也存进凭据（只用一次，见 README）。"""
     rguid = str(info.get("rguid") or "")
     rgusk = str(info.get("rgusk") or "")
     if not rguid or not rgusk:
@@ -287,15 +365,11 @@ def store_rg(rec: dict, info: dict) -> None:
     rec["dateVer"] = str(info.get("dateVer") or "0")
     rec["dataVer"] = str(info.get("dataVer") or "0")
     rec["deviceid"] = str(info.get("__deviceid") or "")
-    save(rec, _locate())
+    save(rec)
 
 
-def status() -> dict:
-    """给 CLI 用；不返回 access_key 本身。"""
-    rec = load()
-    if not rec:
-        return {"configured": False, "path": str(path())}
-    used = next((f for f in read_paths() if f.is_file()), path())
+def _status_one(qq: str, rec: dict) -> dict:
+    used = _file_of(qq) or path()
     saved_at = int(rec.get("saved_at") or 0)
     return {
         "configured": True,
@@ -315,3 +389,19 @@ def status() -> dict:
         "last_renew_by": str(rec.get("last_renew_by") or ""),
         "last_renew_at": int(rec.get("last_renew_at") or 0),
     }
+
+
+def status(qq: str | None = None) -> dict:
+    """给 CLI 用；不返回 access_key 本身。"""
+    users = load_all()
+    if qq is None:
+        if len(users) == 1:
+            qq = next(iter(users))
+        else:
+            return {"configured": False, "path": str(_data_file() or path()),
+                    "users": sorted(users)}
+    rec = users.get(str(qq))
+    if not rec:
+        return {"configured": False, "path": str(_data_file() or path()),
+                "users": sorted(users)}
+    return _status_one(str(qq), rec)

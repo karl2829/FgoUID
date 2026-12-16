@@ -2657,8 +2657,8 @@ async def fgo_refresh(bot: Bot, ev: Event):
         if not info:
             from .core import self_login
 
-            hint = ("\n本机的自动登录没成功（授权可能过期了），"
-                    "重新运行 tools/self_login.py login 后再试。"
+            hint = ("\n本机记住的授权自动续期没成功（可能过期了），"
+                    "重新发 fgo登录 扫码即可；想清掉记录可以发 fgo登出。"
                     if self_login.available(ev.user_id) else "")
             return await bot.send(
                 "登录会话已失效（约 1 小时），需要重新 fgo登录 一次。" + hint)
@@ -2727,10 +2727,10 @@ async def _refresh_job(bot: Bot, ev: Event, info: dict, account: str | None,
 
         rep, model, meta, latest_usk = await _sync_account(info["sess"], _prog, info.get("usk"))
         fgo_uid = int((rep.get("userGame") or [{}])[0].get("userId") or info["sess"]["sguid"])
-        if is_admin(ev):
-            from .core import self_login
+        # 记住过授权的用户都在这里补游戏 UID；没记录的人调用是无害的空操作
+        from .core import self_login
 
-            self_login.set_game_uid(ev.user_id, fgo_uid)
+        self_login.set_game_uid(ev.user_id, fgo_uid)
         if not account:
             account = userprofile.account_key(region, fgo_uid)
             profile_store.bind(ev.user_id, fgo_uid, region)
@@ -2880,6 +2880,19 @@ def _bound_region(account: str | int | None) -> str:
     return text.split(":", 1)[0] if ":" in text else ""
 
 
+def self_login_remember_allowed(qq: str) -> bool:
+    from .core import self_login
+
+    return self_login.remember_allowed(qq)
+
+
+def self_login_remember(qq: str, bili_uid: str, access_key: str,
+                        uname: str, region: str) -> None:
+    from .core import self_login
+
+    self_login.remember(qq, bili_uid, access_key, uname, region)
+
+
 async def _renew_self_session(qq: str, account: str | int | None) -> dict | None:
     """自用登录：本机存了 access_key 时，会话过期可免扫码续期；没配置返回 None。
 
@@ -2988,12 +3001,12 @@ async def fgo_login_confirm(bot: Bot, ev: Event):
             fgo_login_core.probe_region, access_key, uid, nickname, order)
         region_cn = {"android": "安卓", "ios": "苹果", "uo": "渠道"}.get(region, region)
         logger.info(f"[FGOUID] 登录区服：{region}（userGacha {pools} 个池，指定={want or '自动'}）")
-        if is_admin(ev):
-            # 只对管理员：把这次扫码拿到的 access_key 留下来，之后 fgo刷新 免扫码
-            from .core import self_login
-
-            self_login.remember(qq, uid, access_key, nickname, region)
-            await bot.send("已记住这次授权（仅管理员）：之后直接发 fgo刷新 即可，不用再扫码。")
+        # 「记住我」：白名单里的 QQ（FGOUID_REMEMBER_UIDS）在 fgo确认 后带这三个字才记住
+        if "记住我" in (ev.text or "") and self_login_remember_allowed(qq):
+            self_login_remember(qq, uid, access_key, nickname, region)
+            await bot.send(
+                "已记住授权：约 30 天内免扫码；本机保存的是账号级授权，"
+                "发 fgo登出 可清除。")
         if pools == 0:
             await bot.send(
                 "⚠ 这个账号在这几个入口都没拿到抽卡记录。\n"
@@ -3051,10 +3064,9 @@ async def _login_sync_job(bot: Bot, ev: Event, qq: str, sess: dict,
 
         rep, model, meta, latest_usk = await _sync_account(sess, _prog)
         fgo_uid = int((rep.get("userGame") or [{}])[0].get("userId") or sess["sguid"])
-        if is_admin(ev):
-            from .core import self_login
+        from .core import self_login
 
-            self_login.set_game_uid(qq, fgo_uid)
+        self_login.set_game_uid(qq, fgo_uid)
         region = str(sess.get("region") or "")
         account = userprofile.account_key(region, fgo_uid)
         userprofile.save(account, model, meta)
@@ -3145,7 +3157,7 @@ async def fgo_logout(bot: Bot, ev: Event):
     try:
         from .core import self_login
 
-        self_login.clear()
+        self_login.clear(qq)
     except Exception:
         pass
     _PENDING_CONFIRM.pop(qq, None)
