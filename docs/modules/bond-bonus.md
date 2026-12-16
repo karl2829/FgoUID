@@ -2,7 +2,7 @@
 module: bond-bonus
 title: 礼装羁绊加成
 status: stable
-updated: 2026-12-16
+updated: 2026-12-17
 code: [core/bond_rank.py, core/bond_rank_card.py, core/bond_card.py, core/db.py, tools/sync_bond_bonus.py, tools/sync_bond_bonus_svt.py, tools/verify_bond_bonus.py, tools/sync_ascension.py]
 tests: [tests/test_bond_cond.py, tests/test_bond_card.py, tests/test_bond_card_pages.py, tests/test_bond_rank_card.py, tests/test_servant_card.py]
 depends: [wiki-data]

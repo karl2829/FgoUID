@@ -945,7 +945,7 @@ async def _teams_query(bot: Bot, ev: Event, qid: int | None, phase: int | None =
     if not model.get("teams"):
         if offset:
             return await bot.send("没有更多阵容了（已经到底）")
-        if svt_ids:
+        if svt_ids and model.get("name"):
             return await bot.send(f"{model['name']} 里暂时没有用过 {model.get('svt_name')} 的共享阵容")
         return await bot.send(model.get("empty") or "这个关卡还没有人上传阵容")
 
@@ -1003,6 +1003,14 @@ async def _teams_for(bot: Bot, ev: Event, qpart: str, svt_ids: tuple = (),
         await _teams_query(bot, ev, spec[0], spec[1], svt_ids, per_page=per_page)
         return True
 
+    from .core import chaldea as _ch
+    sched_hit = _ch.match_schedule(qpart)
+    if sched_hit:
+        if sched_hit.get("qid"):
+            await _teams_query(bot, ev, int(sched_hit["qid"]), None, svt_ids, per_page=per_page)
+            return True
+        qpart = sched_hit.get("query") or qpart
+
     rows = chaldea.search_quests(qpart)
     if rows:
         wars = {int(r["war_id"] or 0) for r in rows}
@@ -1031,6 +1039,10 @@ async def _teams_for(bot: Bot, ev: Event, qpart: str, svt_ids: tuple = (),
     nxt = chaldea.search_next_quests(qpart)
     if nxt:
         await _teams_query(bot, ev, int(nxt["qid"]), None, svt_ids, preview=True)
+        return True
+    if sched_hit:
+        await bot.send(f"「{sched_hit['name']}」已排期，但当前还没有可用的关卡数据/ID；"
+                       f"等上游数据同步后这条指令会自动生效，也可用 fgo阵容 <关卡ID> 先查。")
         return True
     return False
 
