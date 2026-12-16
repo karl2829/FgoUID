@@ -124,7 +124,8 @@ def test_only_private_file_handler_and_staged_consumption_exist():
     assert 'ev.user_type) != "direct"' in body or "ev.user_type != \"direct\"" in body
     assert "import_stage.stage_file" in body
     assert "import_json" not in body and "userprofile" not in body  # 文件到达时不解析、不建档
-    # 导入命令消费暂存文件
+    # 导入命令消费暂存文件；直接贴 JSON 时区服前缀不能再塞进正文
     imp = src[src.index("async def fgo_import("):]
     assert "import_stage.take_file" in imp
     assert "import_stage.load_bytes" in imp
+    assert 'raw = text[text.index("{"):].encode()' in imp

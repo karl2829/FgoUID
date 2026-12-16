@@ -3380,7 +3380,8 @@ async def fgo_import(bot: Bot, ev: Event):
             with urllib.request.urlopen(req, timeout=60) as r:
                 raw = r.read()
         elif "{" in text:
-            raw = text.encode()
+            # 允许 fgo导入 苹果 {...}：区服前缀已经解析，正文从第一个 { 开始
+            raw = text[text.index("{"):].encode()
         else:
             raw = await asyncio.to_thread(import_stage.load_bytes, staged)
     except Exception as e:
