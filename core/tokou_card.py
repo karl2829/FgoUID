@@ -41,6 +41,8 @@ def _class_groups(servants: list[dict]):
 
 def _fill(values: dict) -> str:
     tpl = TEMPLATE.read_text(encoding="utf-8")
+    if not values.get("NOTE"):
+        tpl = tpl.replace('<div class="note">{{NOTE}}</div>\n', "")
     for key in _FILL_KEYS:
         tpl = tpl.replace("{{%s}}" % key, values.get(key, ""))
     return tpl
@@ -121,9 +123,7 @@ def list_html(items: list[dict], cls_key: str | None = None,
         "SUB": _esc(sub),
         "PILL": _esc(pill),
         "BODY": body,
-        "NOTE": _esc(
-            "日服 = 仅日服实装 · 万物 = 状态特攻可对任意敌人附加 · 多重 = 2 个以上目标组 · "
-            "查某从者的特攻对象：fgo从者特攻 <从者> [职阶] · 职阶筛选：" + FILTER_HINT),
+        "NOTE": "",
         "FOOT": _esc(FOOT),
     })
 
@@ -254,9 +254,7 @@ def target_html(model: dict, cls_key: str | None = None,
         "SUB": _esc(sub),
         "PILL": f"No.{item.get('collection_no', '')}",
         "BODY": _target_body(model, cls_key, cls_label, info=info),
-        "NOTE": _esc(
-            "目标从者头像来自 fgo-wiki 目标集合；查清单：fgo特攻 · "
-            "查其他从者：fgo从者特攻 <从者> [职阶] · 职阶筛选：" + FILTER_HINT),
+        "NOTE": "",
         "FOOT": _esc(FOOT),
     })
 
