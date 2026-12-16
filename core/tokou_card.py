@@ -200,7 +200,7 @@ def _target_body(model: dict, category: dict | None = None,
         '<div class="info">'
         f'<div class="nm2">{_esc(item.get("name"))}</div>'
         '<div class="meta">'
-        f'<img class="cic" src="../assets/{class_asset(cls)}">'
+        f'<img class="cic" src="../assets/{class_asset(cls, rarity)}">'
         f'<span>{_esc(item.get("class_cn") or cls)}</span>'
         f'{f"<span>{star_html}</span>" if star_html else ""}'
         f'<span>No.{_esc(item.get("collection_no"))}</span>'

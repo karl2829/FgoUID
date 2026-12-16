@@ -283,6 +283,31 @@ def _row_sort_key(row: dict):
     return (r, c, str(row.get("name") or ""))
 
 
+def _servant_rarities() -> dict[str, int]:
+    con = _conn()
+    try:
+        rows = con.execute("SELECT id, rarity FROM servant_entities").fetchall()
+    finally:
+        con.close()
+    out = {}
+    for r in rows:
+        try:
+            out[str(r["id"])] = int(r["rarity"] or 0)
+        except Exception:
+            out[str(r["id"])] = 0
+    return out
+
+
+def _with_rarity(rows, rarities: dict[str, int]) -> list[dict]:
+    out = []
+    for r in rows:
+        d = dict(r)
+        if "rarity" not in d:
+            d["rarity"] = int(rarities.get(str(d.get("id") or ""), 0) or 0)
+        out.append(d)
+    return out
+
+
 def _sorted_unique(rows) -> list[dict]:
     seen, out = set(), []
     for row in sorted((r for r in rows or [] if isinstance(r, dict)),
@@ -310,6 +335,7 @@ def combo_groups(model: dict, category: dict | None = None,
     if item.get("universal"):
         return {"universal": True, "name": name, "groups": [], "notes": []}
     keys = [k for k in (item.get("target_groups") or []) if k in targets]
+    rarities = _servant_rarities() if not item.get("universal") else {}
 
     if category is not None:
         key = str(category.get("key") or "")
@@ -317,7 +343,7 @@ def combo_groups(model: dict, category: dict | None = None,
             return {"error": "not_for_servant", "name": name,
                     "category": category, "groups": [], "notes": []}
         t = targets.get(key) or {}
-        rows = _sorted_unique(t.get("servants") or [])
+        rows = _with_rarity(_sorted_unique(t.get("servants") or []), rarities)
         note = ""
         if not rows:
             note = str(t.get("note") or (
@@ -358,7 +384,7 @@ def combo_groups(model: dict, category: dict | None = None,
 
     groups = []
     for sub in sorted(buckets, key=lambda s: (-len(s), tuple(usable.index(k) for k in s))):
-        rows = _sorted_unique(buckets[sub])
+        rows = _with_rarity(_sorted_unique(buckets[sub]), rarities)
         names = [str((targets.get(k) or {}).get("name") or k) for k in sub]
         groups.append({
             "keys": list(sub), "names": names,

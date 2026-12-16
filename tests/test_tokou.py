@@ -190,6 +190,8 @@ def test_target_object_cards_and_text_fallback():
     assert html.count('class="cic"') == 1 + 190
     assert "省略" not in html and 'class="more"' not in html
     assert "../assets/cls_saber.png" in html
+    # 职阶图标按星级着色：3 星银、1/2 星铜
+    assert "cls_" in html and ("_silver.png" in html) and ("_bronze.png" in html)
     # 文字版
     text = tokou.format_targets(model)
     assert "【从者特攻】阿尔托莉雅·卡斯特" in text
@@ -210,6 +212,30 @@ def test_universal_and_state_target_texts():
     assert "状态特攻" in chiyo_html and "诅咒" in chiyo_html
     # 全形态/普通卡片通用：未知从者
     assert tokou.for_servant("999999") is None
+
+
+def test_custom_servant_alias_resolution():
+    from core import aliases, db
+
+    assert aliases.add(aliases.SCOPE, "汇呆", "servant", "704700",
+                       "阿尔托莉雅·卡斯特") == "ok"
+    assert [r["id"] for r in db.find_servants("汇呆")] == ["704700"]
+    # 带星级/职阶前缀也能走自定义别名
+    assert [r["id"] for r in db.find_servants("五星狂汇呆")] == ["704700"]
+    # 内置别名仍正常
+    assert [r["id"] for r in db.find_servants("C呆")] == ["504500"]
+
+
+def test_class_asset_rarity_colors():
+    from core.trait_card import class_asset
+
+    assert class_asset("saber", 5) == "cls_saber.png"
+    assert class_asset("saber", 4) == "cls_saber.png"
+    assert class_asset("saber", 3) == "cls_saber_silver.png"
+    assert class_asset("saber", 2) == "cls_saber_bronze.png"
+    assert class_asset("saber", 1) == "cls_saber_bronze.png"
+    # 无对应彩色文件时回退原版
+    assert class_asset("dummy-class", 3) == "cls_13.png"
 
 
 def test_tokou_command_registration():
