@@ -108,7 +108,7 @@ depends: []
 ## 8. 验证
 
 - 测试：`tests/test_chaldea_pure.py`（解析/模型纯函数）、`tests/test_teams_action.py`（回合/目标/卡序/文字）
-- 手工：`fgo阵容`、`fgo阵容 <关卡> 6`、`fgo阵容 2操作`、回复 `1`、`fgo阵容 下一页`、
+- 手工：`fgo阵容`、`fgo阵容 <关卡> 6`、`fgo阵容 2操作`、`fgo阵容 1`、`fgo阵容 下一页`、
   `fgo阵容 ex1冠`、`fgo阵容 ex2冠`
 
 ## 9. 已知限制与坑
