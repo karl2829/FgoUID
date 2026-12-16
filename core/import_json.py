@@ -2,7 +2,7 @@
 """导入外部抓包/导出数据（A 路线）：不扫码也能出卡。
 
 支持的输入：
-1. Reqable/Charles 抓到的 login 响应原文（base64，可能带 gzip/zlib 包多层）；
+1. Reqable/Charles 抓到的 login 响应原文（国服/台服常见 URL 编码 + base64，可能带多层 gzip/zlib）；
    也支持带 HTTP 响应头的抓包导出（Transfer-Encoding: chunked / Content-Encoding: gzip）
 2. 已解码的 JSON：{"cache": {"replaced": ...}} 或 {"response": [...]}
 3. 我们自己的 topLogin 缓存（直接是 replaced 字典）
@@ -13,6 +13,7 @@ import base64
 import gzip
 import json
 import re
+from urllib.parse import unquote_to_bytes
 import zlib
 
 
@@ -91,6 +92,13 @@ def _decode_payload_inner(raw: bytes) -> dict:
         data = _try_json(cur)
         if data:
             return data
+        if b"%" in cur:
+            try:
+                data = _try_json(unquote_to_bytes(cur))
+                if data:
+                    return data
+            except Exception:
+                pass
         if re.match(rb"(?i)^HTTP/\d(?:\.\d)?\s+\d{3}", cur):
             try:
                 return decode_payload(cur)
@@ -111,44 +119,91 @@ def _decode_payload_inner(raw: bytes) -> dict:
 def decode_payload(raw: bytes) -> dict:
     """尽量把任意包装的响应解成 dict。
 
-    支持裸 JSON / 多层 base64 / gzip / zlib，也支持带 HTTP 响应头的
+    支持裸 JSON / URL 编码 / 多层 base64 / gzip / zlib，也支持带 HTTP 响应头的
     抓包导出文件（Transfer-Encoding: chunked、Content-Encoding: gzip 等）。
+    国服/台服的原始响应通常是「URL 编码 + Base64」，这里补齐 URL 解码层。
     """
     body, headers = _split_http(raw)
-    first_err: ValueError | None = None
-    # 常见：抓包工具已经解好 body，只是保留了响应头
-    try:
-        return _decode_payload_inner(body)
-    except ValueError as e:
-        first_err = e
-        if not headers:
-            raise
-    candidates = [body]
-    if "chunked" in (headers.get("transfer-encoding", "").lower()):
-        try:
-            if _looks_chunked(body):
-                candidates.append(_dechunk(body))
-        except ValueError:
-            pass
-    more = []
+    te = (headers.get("transfer-encoding") or "").lower()
     enc = (headers.get("content-encoding") or "").lower()
-    for c in list(candidates):
-        if c[:2] == b"\x1f\x8b" or "gzip" in enc:
+
+    queue: list[bytes] = []
+    seen: set[bytes] = set()
+
+    def _add(blob: bytes) -> None:
+        if blob and blob not in seen:
+            seen.add(blob)
+            queue.append(blob)
+
+    _add(body)
+    # URL 编码（国服/台服抓包常见）：%2F %2B %3D 等；最多剥两层
+    for start in list(queue):
+        cur = start
+        for _ in range(2):
+            if b"%" not in cur:
+                break
             try:
-                more.append(gzip.decompress(c))
+                nxt = unquote_to_bytes(cur)
+            except Exception:
+                break
+            if nxt == cur:
+                break
+            _add(nxt)
+            cur = nxt
+    # chunked / gzip / zlib 传输层解包；再补一次 URL 解码
+    for start in list(queue):
+        variants = [start]
+        if "chunked" in te:
+            try:
+                if _looks_chunked(start):
+                    variants.append(_dechunk(start))
+            except ValueError:
+                pass
+        for v in variants:
+            _add(v)
+            if v[:2] == b"\x1f\x8b" or "gzip" in enc:
+                try:
+                    _add(gzip.decompress(v))
+                except Exception:
+                    pass
+            if v[:1] == b"x" or "deflate" in enc:
+                try:
+                    _add(zlib.decompress(v))
+                except Exception:
+                    pass
+    for start in list(queue):
+        if b"%" in start:
+            try:
+                _add(unquote_to_bytes(start))
             except Exception:
                 pass
-        if "deflate" in enc:
-            try:
-                more.append(zlib.decompress(c))
-            except Exception:
-                pass
-    for c in candidates + more:
+
+    first_err: ValueError | None = None
+    for blob in queue:
         try:
-            return _decode_payload_inner(c)
+            return _decode_payload_inner(blob)
+        except ValueError as e:
+            if first_err is None:
+                first_err = e
+        # 有时最外层是 base64，里面才是 URL 编码/HTTP 响应
+        if blob[:2] == b"\x1f\x8b":
+            pass
+    # 若 URL 解码后是 gzip/base64 套娃，最后再按原 inner 规则尝试
+    for blob in queue:
+        try:
+            b64 = base64.b64decode(blob + b"==", validate=False)
+        except Exception:
+            continue
+        if b"%" in b64:
+            try:
+                b64 = unquote_to_bytes(b64)
+            except Exception:
+                continue
+        try:
+            return _decode_payload_inner(b64)
         except ValueError:
             continue
-    raise first_err
+    raise first_err or ValueError("无法解析这段数据，请确认是召唤记录/login 的响应")
 
 
 def to_replaced(data: dict) -> dict:

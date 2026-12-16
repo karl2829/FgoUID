@@ -82,6 +82,29 @@ def test_import_json_strips_http_response_headers():
         import_json.parse(bad)
 
 
+def test_import_json_url_encoded_base64_and_bare_gzip():
+    import base64
+    import gzip
+    import urllib.parse
+
+    payload = b'{"cache":{"replaced":{"userGame":[{"userId":456}]}}}'
+    # 国服/台服：base64 后整体 URL 编码（Chaldea decoder: URL decode -> base64）
+    raw = urllib.parse.quote_from_bytes(base64.b64encode(payload), safe="").encode()
+    assert import_json.parse(raw)["userGame"][0]["userId"] == 456
+
+    # 带 HTTP 响应头 + URL 编码 base64
+    http_raw = (b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\n\r\n" + raw)
+    assert import_json.parse(http_raw)["userGame"][0]["userId"] == 456
+
+    # 裸 gzip（下载代理已给压缩内容、没有 HTTP 头）也要能解
+    assert import_json.parse(gzip.compress(payload))["userGame"][0]["userId"] == 456
+    # chunked + gzip 的裸 HTTP 响应
+    gz = gzip.compress(payload)
+    chunked = f"{len(gz):x}\r\n".encode() + gz + b"\r\n0\r\n\r\n"
+    raw2 = b"HTTP/1.1 200 OK\nTransfer-Encoding: chunked\nContent-Encoding: gzip\n\n" + chunked
+    assert import_json.parse(raw2)["userGame"][0]["userId"] == 456
+
+
 def test_import_json_parses_wrapped_toplogin():
     raw = b'{"cache":{"replaced":{"userGame":[{"userId":123}]}}}'
     rep = import_json.parse(raw)
