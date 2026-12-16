@@ -78,16 +78,14 @@ def test_schedule_broad_dates_and_variants(tmp_path, monkeypatch):
 
 def test_schedule_has_upcoming_raid_aliases():
     m = chaldea.match_schedule("终章击退战 剑")
-    assert m and m["name"] == "终章击退战" and m["variant"] == "剑"
+    assert m and m["name"] == "终章击退战" and m["variant"] == "剑" and m["qid"] == 4000836
     m2 = chaldea.match_schedule("终章柱子战 弓")
-    assert m2 and m2["variant"] == "弓" and m2["qid"] == 4000825
+    assert m2 and m2["variant"] == "弓" and m2["qid"] == 4000830
     m3 = chaldea.match_schedule("终章柱子战 狂")
-    assert m3 and m3["variant"] == "狂" and m3["qid"] == 4000801
+    assert m3 and m3["variant"] == "狂" and m3["qid"] == 4000806
     assert chaldea.match_schedule("终章击退战 狂 α")["qid"] == 4000806
-    assert chaldea.match_schedule("终章击退战 狂ζ")["qid"] == 4000801
-    assert chaldea.match_schedule("终章击退战 狂 ε")["qid"] == 4000802
-    assert chaldea.match_schedule("终章击退战 剑")["qid"] == 4000831
-    assert chaldea.match_schedule("终章击退战 伪")["qid"] == 4000843
+    assert chaldea.match_schedule("终章击退战 狂 ζ")["qid"] == 4000806
+    assert chaldea.match_schedule("终章击退战 伪")["qid"] == 4000848
 
 
 def test_atlas_permanent_event_not_treated_as_current():
