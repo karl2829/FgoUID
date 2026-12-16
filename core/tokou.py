@@ -1,12 +1,37 @@
 # -*- coding: utf-8 -*-
-"""特攻从者 / 目标（只读 fgo.db 的 tokou_entities、tokou_targets）。"""
+"""特攻索引 / 特攻从者 / 从者特攻对象（只读 fgo.db 的 tokou_entities、tokou_targets）。
+
+口径：
+- 索引条目是「特攻类别」（魔性/秩序/万物/爱炎…），数字是拥有该特攻的从者数；
+- ``万物`` 单独归组，状态类目标（爱炎/魅惑/毒/灼伤…）放在万物组下；
+- 多重特攻从者的对象按「能同时触发几重」精确分桶：三重、二重、一重，
+  每个目标只出现在命中的最高重组合里，不重复画头像。
+"""
 from __future__ import annotations
 
+import collections
 import json
 
 from .db import _conn
-from .parsing import (FILTER_HINT, MAX_SERVANTS, class_filter_label,
-                      select_servants)
+from .parsing import (MAX_SERVANTS, class_filter_label, select_servants)
+
+# 索引卡分组（和特性索引相同的四段粗分 + 万物组）
+INDEX_ORDER = ("0–9 / A–G", "H–N", "O–T", "U–Z", "万物", "其他")
+
+# 目标类别名首字拼音首字母（新目标出现未收录首字时落「其他」）
+_TARGET_INITIAL = {
+    "七": "Q", "中": "Z", "亚": "Y", "人": "R", "从": "C", "兽": "S",
+    "剑": "J", "即": "J", "善": "S", "回": "H", "圆": "Y", "地": "D",
+    "复": "F", "天": "T", "女": "N", "巨": "J", "布": "B", "希": "X",
+    "弓": "G", "弱": "R", "影": "Y", "恐": "K", "恶": "E", "技": "J",
+    "拥": "Y", "无": "W", "星": "X", "暗": "A", "机": "J", "束": "S",
+    "枪": "Q", "樱": "Y", "死": "S", "毒": "D", "活": "H", "混": "H",
+    "源": "Y", "灼": "Z", "爱": "A", "狂": "K", "猛": "M", "王": "W",
+    "男": "N", "目": "M", "神": "S", "秩": "Z", "精": "J", "罗": "L",
+    "蛇": "S", "被": "B", "裁": "C", "诅": "Z", "超": "C", "过": "G",
+    "防": "F", "阿": "A", "降": "J", "非": "F", "额": "E", "骑": "Q",
+    "鬼": "G", "魅": "M", "魔": "M", "龙": "L", "万": "W",
+}
 
 
 def _loads(raw) -> dict:
@@ -25,6 +50,20 @@ def list_servants() -> list[dict]:
     finally:
         con.close()
     return [_loads(r["data"]) for r in rows if _loads(r["data"])]
+
+
+def all_targets() -> dict[str, dict]:
+    con = _conn()
+    try:
+        rows = con.execute("SELECT key, data FROM tokou_targets").fetchall()
+    finally:
+        con.close()
+    out = {}
+    for r in rows:
+        t = _loads(r["data"])
+        if t:
+            out[str(t.get("key") or r["key"])] = t
+    return out
 
 
 def _targets_for(keys: list[str]) -> dict[str, dict]:
@@ -88,12 +127,235 @@ def group_sources(item: dict, group_key: str) -> list[tuple[str, str]]:
     return out
 
 
-def _group_servants(servants: list[dict]):
-    groups = {}
-    for s in servants:
-        key = ((int(s.get("class_rank")) if s.get("class_rank") is not None else 999), str(s.get("class") or "unknown"))
-        groups.setdefault(key, []).append(s)
-    return [(k, groups[k]) for k in sorted(groups)]
+def _initial_of(name: str) -> str:
+    first = str(name or "").strip()[:1]
+    if not first:
+        return "其他"
+    if first.isdigit():
+        return "0"
+    if first.isascii() and first.isalpha():
+        return first.upper()
+    return _TARGET_INITIAL.get(first, "其他")
+
+
+def _bucket_of(name: str) -> str:
+    ini = _initial_of(name)
+    if ini == "其他":
+        return "其他"
+    if ini == "0" or "A" <= ini <= "G":
+        return "0–9 / A–G"
+    if "H" <= ini <= "N":
+        return "H–N"
+    if "O" <= ini <= "T":
+        return "O–T"
+    if "U" <= ini <= "Z":
+        return "U–Z"
+    return "其他"
+
+
+def categories(items: list[dict] | None = None,
+               targets: dict[str, dict] | None = None) -> list[dict]:
+    """全部特攻类别（攻击者为条目）；索引/类别查询都用这一份。"""
+    items = items if items is not None else list_servants()
+    targets = targets if targets is not None else all_targets()
+    attackers: dict[str, list[dict]] = collections.defaultdict(list)
+    for it in items:
+        for k in it.get("target_groups") or []:
+            attackers[str(k)].append(it)
+
+    out: list[dict] = []
+    # 常规目标：特性/条件/组合条件/未知目标，按唯一实体类别列出
+    for key, t in targets.items():
+        if t.get("kind") == "state":
+            continue
+        rows = attackers.get(key) or []
+        if not rows:
+            continue
+        out.append({
+            "key": key, "name": str(t.get("name") or key),
+            "kind": str(t.get("kind") or "unknown"), "group": "",
+            "count": len(rows), "servants": list(rows),
+            "target_count": int(t.get("count") or 0),
+        })
+    # 万物：独立条目，数量=万物特攻从者数
+    universal = [it for it in items if it.get("universal")]
+    out.append({
+        "key": "universal", "name": "万物", "kind": "universal", "group": "万物",
+        "count": len(universal), "servants": universal, "target_count": 0,
+    })
+    # 状态目标归入万物组，但每个状态仍是可查询条目（爱炎/魅惑/毒/灼伤…）
+    states = []
+    for key, t in targets.items():
+        if t.get("kind") != "state":
+            continue
+        rows = attackers.get(key) or []
+        if not rows:
+            continue
+        states.append({
+            "key": key, "name": str(t.get("name") or key),
+            "kind": "state", "group": "万物",
+            "count": len(rows), "servants": list(rows),
+            "target_count": int(t.get("count") or 0),
+        })
+    states.sort(key=lambda e: (_initial_of(e["name"]), e["name"]))
+    out.extend(states)
+    return out
+
+
+def _norm_query(s: str) -> str:
+    t = str(s or "").strip().replace("（", "(").replace("）", ")")
+    return "".join(t.split()).casefold()
+
+
+def find_category(query: str, entries: list[dict] | None = None) -> dict | None:
+    q = _norm_query(query)
+    if not q:
+        return None
+    entries = entries if entries is not None else categories()
+    for e in entries:
+        if q in (_norm_query(e["name"]), _norm_query(e["key"])):
+            return e
+    return None
+
+
+def index_groups(entries: list[dict]) -> list[tuple[str, list[dict]]]:
+    """索引分组：四段拼音区间 + 万物组；组内按首字母/名称排序。"""
+    buckets: dict[str, list[dict]] = {k: [] for k in INDEX_ORDER}
+    for e in entries:
+        if e.get("group") == "万物":
+            buckets["万物"].append(e)
+        else:
+            buckets[_bucket_of(e["name"])].append(e)
+    out = []
+    for label in INDEX_ORDER:
+        rows = buckets.get(label) or []
+        if not rows:
+            continue
+        if label == "万物":
+            rows.sort(key=lambda e: (0 if e.get("kind") == "universal" else 1,
+                                     _initial_of(e["name"]), e["name"]))
+        else:
+            rows.sort(key=lambda e: (_initial_of(e["name"]), e["name"]))
+        out.append((label, rows))
+    return out
+
+
+def category_servants(category: dict, cls_key: str | None = None,
+                      limit: int = MAX_SERVANTS) -> dict:
+    return select_servants(category.get("servants") or [], cls_key, limit)
+
+
+def _row_sort_key(row: dict):
+    rank = row.get("class_rank")
+    try:
+        r = int(rank) if rank is not None else 999
+    except Exception:
+        r = 999
+    cno = row.get("collection_no")
+    try:
+        c = int(cno) if cno is not None else 999999
+    except Exception:
+        c = 999999
+    return (r, c, str(row.get("name") or ""))
+
+
+def _sorted_unique(rows) -> list[dict]:
+    seen, out = set(), []
+    for row in sorted((r for r in rows or [] if isinstance(r, dict)),
+                      key=_row_sort_key):
+        sid = str(row.get("id") or "")
+        if sid and sid in seen:
+            continue
+        if sid:
+            seen.add(sid)
+        out.append(row)
+    return out
+
+
+def combo_groups(model: dict, category: dict | None = None,
+                 limit: int = 100) -> dict:
+    """从者特攻对象：按命中的全部类别组合精确分桶。
+
+    - 默认：每个目标只落在它能触发的最高重组合（如三重/二重/一重），不重复；
+    - 传 category：只看该类别的全部对象，不截断；
+    - 默认总计超过 limit 时，优先从当前头像最多的组合里省略，并保留每组至少 1 位。
+    """
+    item = model.get("item") or {}
+    targets = model.get("targets") or {}
+    name = str(item.get("name") or (model.get("servant") or {}).get("name") or "")
+    if item.get("universal"):
+        return {"universal": True, "name": name, "groups": [], "notes": []}
+    keys = [k for k in (item.get("target_groups") or []) if k in targets]
+
+    if category is not None:
+        key = str(category.get("key") or "")
+        if key not in keys:
+            return {"error": "not_for_servant", "name": name,
+                    "category": category, "groups": [], "notes": []}
+        t = targets.get(key) or {}
+        rows = _sorted_unique(t.get("servants") or [])
+        note = ""
+        if not rows:
+            note = str(t.get("note") or (
+                "状态特攻；无固定从者列表" if t.get("kind") == "state" else "无固定从者名单"))
+        label = f"特攻从者--{t.get('name') or key}"
+        group = {"keys": [key], "names": [str(t.get("name") or key)],
+                 "label": label, "rows": rows, "shown": list(rows),
+                 "total": len(rows), "omitted": 0, "note": note}
+        return {"universal": False, "name": name, "groups": [group],
+                "notes": [note] if note else []}
+
+    usable = [k for k in keys
+              if (targets.get(k) or {}).get("kind") in ("trait", "condition", "unknown")
+              and (targets.get(k) or {}).get("servants")]
+    notes = []
+    for k in keys:
+        if k in usable:
+            continue
+        t = targets.get(k) or {}
+        if t.get("kind") == "state":
+            notes.append(f"{t.get('name') or k}：{t.get('note') or '状态特攻；无固定从者列表'}")
+        else:
+            notes.append(f"{t.get('name') or k}：{t.get('note') or '无固定从者名单'}")
+
+    member_keys: dict[str, list[str]] = collections.defaultdict(list)
+    row_by_sid: dict[str, dict] = {}
+    for k in usable:
+        for row in (targets.get(k) or {}).get("servants") or []:
+            sid = str(row.get("id") or "")
+            if not sid:
+                continue
+            row_by_sid.setdefault(sid, row)
+            member_keys[sid].append(k)
+    buckets: dict[tuple, list[dict]] = collections.defaultdict(list)
+    for sid, matched in member_keys.items():
+        sub = tuple(k for k in usable if k in matched)
+        buckets[sub].append(row_by_sid[sid])
+
+    groups = []
+    for sub in sorted(buckets, key=lambda s: (-len(s), tuple(usable.index(k) for k in s))):
+        rows = _sorted_unique(buckets[sub])
+        names = [str((targets.get(k) or {}).get("name") or k) for k in sub]
+        groups.append({
+            "keys": list(sub), "names": names,
+            "label": "特攻从者--" + "，".join(names),
+            "rows": rows, "shown": list(rows),
+            "total": len(rows), "omitted": 0,
+        })
+
+    if limit and limit > 0 and len(groups) <= limit:
+        total = sum(len(g["shown"]) for g in groups)
+        if total > limit:
+            while total > limit:
+                candidates = [i for i, g in enumerate(groups) if len(g["shown"]) > 1]
+                if not candidates:
+                    break
+                idx = max(candidates, key=lambda i: (len(groups[i]["shown"]), -i))
+                groups[idx]["shown"].pop()
+                total -= 1
+            for g in groups:
+                g["omitted"] = g["total"] - len(g["shown"])
+    return {"universal": False, "name": name, "groups": groups, "notes": notes}
 
 
 def _tag_text(item: dict) -> str:
@@ -105,152 +367,141 @@ def _tag_text(item: dict) -> str:
     return "".join(f"[{t}]" for t in tags)
 
 
-def format_list(items: list[dict], cls_key: str | None = None,
-                cls_label: str | None = None) -> str:
-    if not items:
-        return "尚未同步特攻数据。"
+def _group_by_class(servants: list[dict]):
+    groups = {}
+    for s in servants:
+        key = ((int(s.get("class_rank")) if s.get("class_rank") is not None else 999),
+               str(s.get("class") or "unknown"))
+        groups.setdefault(key, []).append(s)
+    return [(k, groups[k]) for k in sorted(groups)]
+
+
+def format_index(entries: list[dict] | None = None) -> str:
+    entries = entries if entries is not None else categories()
+    ids = {str(it.get("id")) for e in entries for it in (e.get("servants") or [])}
+    lines = [f"【特攻索引】共 {len(entries)} 个特攻 · 收录 {len(ids)} 位特攻从者"]
+    for label, rows in index_groups(entries):
+        lines.append(f"[{label}] " + "、".join(
+            f"{e['name']}（{int(e.get('count') or 0)}）" for e in rows))
+    lines.append("查某类特攻从者：fgo从者特攻 <类别> [职阶]")
+    lines.append("查某从者特攻对象：fgo从者特攻对象 <从者> [类别]")
+    return "\n".join(lines)
+
+
+def format_category_list(category: dict, cls_key: str | None = None,
+                         cls_label: str | None = None) -> str:
+    items = category.get("servants") or []
     sel = select_servants(items, cls_key, MAX_SERVANTS)
     label = cls_label or sel.get("cls_label") or ""
-    rows = sel["servants"]
-    u = sum(1 for x in rows if x.get("universal"))
-    m = sum(1 for x in rows if x.get("multiple"))
+    title = category.get("name") or ""
+    head = f"【特攻从者】{title} · {sel['matched']} 位"
     if sel["truncated"]:
-        head = (f"【特攻从者】共 {sel['matched']} 位 · 仅展示前 {sel['shown']} 位"
-                f"（本页万物 {u} · 多重 {m}）")
-    elif cls_key:
-        head = f"【特攻从者】仅看 {label}：{sel['matched']} 位（万物 {u} · 多重 {m}）"
-    else:
-        head = f"【特攻从者】{sel['matched']} 位（万物 {u} · 多重 {m}）"
+        head += f"（仅展示前 {sel['shown']} 位）"
     lines = [head]
     if sel["truncated"]:
         lines.append(
-            f"⚠ 未展示完全：另有 {sel['hidden']} 位未展示；可按职阶筛选：{FILTER_HINT}")
+            f"⚠ 未展示完全：另有 {sel['hidden']} 位未展示；可按职阶筛选：职阶词加在末尾")
     elif cls_key:
-        lines.append(
-            f"已按职阶筛选：{label}（该清单共 {sel['total']} 位，"
-            f"其余 {max(0, sel['total'] - sel['matched'])} 位未展示）；职阶筛选：{FILTER_HINT}")
-    if not rows:
-        lines.append("该职阶没有特攻从者。" if cls_key else "暂无特攻从者。")
-    for (_, cls), group_rows in _group_servants(rows):
+        lines.append(f"已按职阶筛选：{label}（该类别共 {sel['total']} 位）")
+    if not sel["servants"]:
+        lines.append("该职阶没有对应特攻从者。" if cls_key else "暂无特攻从者。")
+    for (_, cls), group_rows in _group_by_class(sel["servants"]):
         cls_cn = group_rows[0].get("class_cn") or cls
         names = []
         for it in group_rows:
             extra = "*" if it.get("jp_only") else ""
             names.append(f"{it.get('name', '')}(#{it.get('collection_no')}){extra}{_tag_text(it)}")
         lines.append(f"{cls_cn}（{len(group_rows)}）：" + "、".join(names))
-    if any(x.get("jp_only") for x in rows):
-        lines.append("（* = 仅日服实装；[万物] = 状态特攻特殊分类；[多重] = 2 个以上目标组）")
-    lines.append("查某从者的特攻对象：fgo从者特攻 <从者> [职阶]")
     return "\n".join(lines)
 
 
-def filtered_target_groups(model: dict, cls_key: str | None = None,
-                           limit: int = MAX_SERVANTS) -> dict:
-    """按职阶筛选并截断目标的命中从者（每个目标组最多 limit 位）。"""
-    item = model.get("item") or {}
-    targets = model.get("targets") or {}
-    groups = []
-    truncated = []
-    for g in item.get("target_groups") or []:
-        t = targets.get(g) or {}
-        if not t:
-            continue
-        kind = t.get("kind")
-        sel = None
-        if kind in ("trait", "condition"):
-            sel = select_servants(t.get("servants") or [], cls_key, limit)
-            if sel["truncated"]:
-                truncated.append(str(t.get("name") or g))
-        groups.append({
-            "key": g, "target": t, "kind": kind, "sel": sel,
-            "sources": group_sources(item, g),
-        })
-    return {
-        "groups": groups, "truncated": truncated, "cls_key": cls_key or "",
-        "cls_label": class_filter_label(cls_key) if cls_key else "",
-    }
+def format_list(items: list[dict], cls_key: str | None = None,
+                cls_label: str | None = None) -> str:
+    """兼容旧调用：列出拥有特攻的从者（新卡片入口走 format_category_list）。"""
+    if not items:
+        return "尚未同步特攻数据。"
+    sel = select_servants(items, cls_key, MAX_SERVANTS)
+    label = cls_label or sel.get("cls_label") or ""
+    if sel["truncated"]:
+        head = f"【特攻从者】共 {sel['matched']} 位 · 仅展示前 {sel['shown']} 位"
+    elif cls_key:
+        head = f"【特攻从者】仅看 {label}：{sel['matched']} 位"
+    else:
+        head = f"【特攻从者】{sel['matched']} 位"
+    lines = [head]
+    if sel["truncated"]:
+        lines.append(f"⚠ 未展示完全：另有 {sel['hidden']} 位未展示")
+    elif cls_key:
+        lines.append(f"已按职阶筛选：{label}（该清单共 {sel['total']} 位）")
+    for (_, cls), group_rows in _group_by_class(sel["servants"]):
+        cls_cn = group_rows[0].get("class_cn") or cls
+        names = []
+        for it in group_rows:
+            extra = "*" if it.get("jp_only") else ""
+            names.append(f"{it.get('name', '')}(#{it.get('collection_no')}){extra}{_tag_text(it)}")
+        lines.append(f"{cls_cn}（{len(group_rows)}）：" + "、".join(names))
+    return "\n".join(lines)
 
 
-def format_targets(model: dict, cls_key: str | None = None,
-                   cls_label: str | None = None) -> str:
+def _servant_marks(s: dict) -> str:
+    note = str(s.get("note") or "")
+    mark = "*" if s.get("jp_only") else ""
+    if "仅部分形态" in note:
+        try:
+            from .db import form_labels_from_note
+            flabel = form_labels_from_note(s.get("id"), note)
+        except Exception:
+            flabel = ""
+        mark += f"[{flabel}]" if flabel else "[部分形态]"
+    if "Mooncell" in note:
+        mark += "[Mooncell补充]"
+    return mark
+
+
+def format_targets(model: dict, category: dict | None = None) -> str:
     if not model:
         return "未找到从者特攻信息。"
     item = model.get("item") or {}
     sv = model.get("servant") or {}
-    info = filtered_target_groups(model, cls_key)
-    label = cls_label or info.get("cls_label") or ""
-    head = (f"【从者特攻】{item.get('name', sv.get('name', ''))}"
-            f"（{item.get('class_cn', '')} · No.{item.get('collection_no', '')}）")
-    lines = [head]
-    tags = []
+    name = item.get("name") or sv.get("name") or ""
     if item.get("universal"):
-        tags.append("万物特攻")
+        return f"{name}是万物特攻从者"
+    combos = combo_groups(model, category=category)
+    if combos.get("error") == "not_for_servant":
+        return f"{name}没有「{(combos.get('category') or {}).get('name', '')}」特攻。"
+    lines = [f"【从者特攻】{name}（{item.get('class_cn', '')} · No.{item.get('collection_no', '')}）"]
+    tags = []
     if item.get("multiple"):
         tags.append("多重特攻")
+    if category:
+        tags.append(f"筛选类别：{category.get('name')}")
     if tags:
         lines.append("标签：" + "、".join(tags))
-    if cls_key:
-        lines.append(f"已按职阶筛选：{label}（其他职阶未展示）")
-    if info["truncated"]:
-        lines.append(
-            f"⚠ 以下目标超过 {MAX_SERVANTS} 位，仅展示前 {MAX_SERVANTS} 位："
-            + "、".join(info["truncated"])
-            + f"；职阶筛选：{FILTER_HINT}")
-    for ginfo in info["groups"]:
-        t = ginfo["target"]
-        g = ginfo["key"]
-        kind = ginfo["kind"]
-        srcs = ginfo["sources"]
-        src_txt = "、".join(
-            f"{'宝具' if s == 'np' else '技能'}「{title}」" for s, title in srcs)
-        line = f"〔{t.get('name', g)}〕"
-        if src_txt:
-            line += f"（{src_txt}）"
-        if ginfo["sel"] is not None:
-            sel = ginfo["sel"]
-            line += f"　{sel['matched']} 位"
-            if sel["truncated"]:
-                line += f"（仅展示前 {sel['shown']} 位）"
-        lines.append(line)
-        if kind in ("trait", "condition"):
-            sel = ginfo["sel"]
-            if not sel["servants"]:
-                lines.append("  该职阶无匹配从者。" if cls_key else "  无匹配从者。")
-            for (_, cls), group_rows in _group_servants(sel["servants"]):
-                cls_cn = group_rows[0].get("class_cn") or cls
-                names = []
-                for s in group_rows:
-                    note = str(s.get("note") or "")
-                    mark = ""
-                    if s.get("jp_only"):
-                        mark += "*"
-                    if "仅部分形态" in note:
-                        try:
-                            from .db import form_labels_from_note
-                            flabel = form_labels_from_note(s.get("id"), note)
-                        except Exception:
-                            flabel = ""
-                        mark += f"[{flabel}]" if flabel else "[部分形态]"
-                    if "Mooncell" in note:
-                        mark += "[Mooncell补充]"
-                    names.append(f"{s.get('name', '')}(#{s.get('collection_no')}){mark}")
-                lines.append(f"  {cls_cn}（{len(group_rows)}）：" + "、".join(names))
-        elif kind == "state":
-            if item.get("universal") and g in (item.get("universal_states") or []):
-                lines.append("  万物特攻：自身可对敌方附加该状态，任意敌人均可成为对象。")
-                note = item.get("universal_note") or ""
-                if note:
-                    lines.append(f"  {note}")
+    for g in combos.get("groups") or []:
+        suffix = f"　{g['total']} 位"
+        if g.get("omitted"):
+            suffix += f"（省略 {g['omitted']} 位头像）"
+        lines.append(f"{g['label']}{suffix}")
+        if not g.get("shown"):
+            if g.get("note"):
+                lines.append("  " + str(g["note"]))
             else:
-                lines.append("  " + str(t.get("note") or "状态特攻；无固定从者列表"))
-        elif t.get("note"):
-            lines.append("  " + str(t["note"]))
+                lines.append("  无匹配从者。")
         else:
-            lines.append("  无匹配从者。")
+            for (_, cls), group_rows in _group_by_class(g["shown"]):
+                cls_cn = group_rows[0].get("class_cn") or cls
+                names = [f"{s.get('name', '')}(#{s.get('collection_no')}){_servant_marks(s)}"
+                         for s in group_rows]
+                lines.append(f"  {cls_cn}（{len(group_rows)}）：" + "、".join(names))
+    for note in combos.get("notes") or []:
+        if note:
+            lines.append("说明：" + note)
+    if not combos.get("groups") and not combos.get("notes"):
+        lines.append("没有找到该从者的技能/宝具特攻对象。")
     return "\n".join(lines)
 
 
 def format_targets_plain(model: dict, cls_key: str | None = None,
                          cls_label: str | None = None) -> str:
-    """给卡片/测试使用的纯文本摘要（保持与 format_targets 同源）。"""
-    return format_targets(model, cls_key, cls_label)
+    """兼容旧测试/调用的纯文本摘要。"""
+    return format_targets(model)

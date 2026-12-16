@@ -182,6 +182,28 @@ def _search_rows(con, query: str, limit: int = 12, allow_cno: bool = True):
             (pattern, pattern, limit))
         if rows:
             return rows
+    # 标点容错：用户常省略「·」/全角空格等（阿尔托莉雅卡斯特 → 阿尔托莉雅·卡斯特）
+    def _norm_name(s) -> str:
+        return re.sub(r"[·・\s\-－—–_]", "", str(s or "")).casefold()
+
+    nq = _norm_name(q)
+    if nq:
+        all_rows = _entity_rows(
+            con, "SELECT * FROM servant_entities ORDER BY cn_released DESC, id", ())
+        exact = [r for r in all_rows
+                 if nq in (_norm_name(r.get("name_cn")), _norm_name(r.get("name_jp")))]
+        if exact:
+            return exact[:limit]
+        pre = [r for r in all_rows
+               if _norm_name(r.get("name_cn")).startswith(nq)
+               or _norm_name(r.get("name_jp")).startswith(nq)]
+        if pre:
+            return pre[:limit]
+        contains = [r for r in all_rows
+                    if nq in _norm_name(r.get("name_cn"))
+                    or nq in _norm_name(r.get("name_jp"))]
+        if contains:
+            return contains[:limit]
     return []
 
 
