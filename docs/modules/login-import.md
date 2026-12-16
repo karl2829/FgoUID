@@ -42,7 +42,7 @@ depends: []
 |---|---|---|
 | `fgo登录` | 用户 | 生成二维码，等待扫码 |
 | `fgo确认 [苹果/安卓/渠道]` | 用户 | 扫码后确认平台并开始同步 |
-| `fgo导入 [苹果/安卓/渠道] <链接/JSON>` | 用户 | Reqable/Charles 抓包的 login 响应正文（可多层 base64/gzip/zlib）；区服省略按安卓 |
+| `fgo导入 [苹果/安卓/渠道] <链接/JSON>` | 用户 | Reqable/Charles 抓包的 login 响应正文（可多层 base64/gzip/zlib；也可带 HTTP 响应头/chunked/gzip，自动剥头解码）；区服省略按安卓 |
 | `fgo导入 [苹果/安卓/渠道]`（先私聊发文件）| 用户 | 先私聊发 `.txt` / `.json` / `.php` 抓包响应文件（抓包工具按 `ac.php` 路径存成 `.php` 也认），再发本命令；文件暂存 5 分钟，命令才解析建档；群聊不支持文件 |
 | `fgo刷新` | 用户 | 只拉抽数变化的池子；成功后出「抽卡记录」图（不是档案卡）|
 | 游戏 `topLogin` | B站 SDK / 导入包 | 从者/图鉴/礼装/御主礼装/抽卡/羁绊 |
@@ -78,7 +78,7 @@ depends: []
 3. **会话过期**（`SessionExpired` / `resCode 88`）→ 丢弃会话，提示重新登录。
 4. **平台必须匹配**：扫码后默认自动探测；失败提示 `fgo确认 苹果` / `fgo确认 安卓` / `fgo确认 渠道`。
 5. **刷新可重跑**：对比 `meta.sync.nums` 与当前抽数，只拉变化的池；中断后重跑不重复计。
-6. **导入与扫码同构**：`import_json.decode_payload` 层层解 base64/gzip/zlib，最终交给同一套 `snapshot` 逻辑。  
+6. **导入与扫码同构**：`import_json.decode_payload` 先剥离 HTTP 响应头（处理 `Transfer-Encoding: chunked`、`Content-Encoding: gzip/zlib`），再层层解 base64/gzip/zlib，最终交给同一套 `snapshot` 逻辑；裸 JSON/base64 仍兼容。
 7. **账号键 = 区服:UID**：安卓/苹果同 UID 分开存档；`fgo导入` 可用 `苹果/安卓/渠道` 指定，省略按安卓。
 8. **文件导入必须二次指令**：收到私聊 `.txt/.json` 只暂存（按发送者、5 分钟 TTL、只保留最新一份），
    回复提示后**不解析、不建档**；用户再发 `fgo导入 [区服]` 才读取文件；群聊文件不暂存、不响应。
@@ -92,7 +92,7 @@ depends: []
 |---|---|---|
 | 扫码 | `core/login.py` | 二维码生成、轮询、B站 SDK、access_key、游戏登录 |
 | 指令 | `__init__.py::fgo_login/fgo_login_confirm/fgo_refresh/fgo_import/fgo_logout` | 入口、锁、后台任务 |
-| 抓包解码 | `core/import_json.py::decode_payload/to_replaced/parse` | 多层解码，输出统一结构 |
+| 抓包解码 | `core/import_json.py::decode_payload/to_replaced/parse` | 剥离 HTTP 响应头（chunked/gzip）、多层 base64/gzip/zlib 解码，输出统一结构 |
 | 文件暂存 | `core/import_stage.py::stage_file/take_file/load_bytes` | 私聊文件 URL/base64 暂存、TTL、大小限制 |
 | 文件接收 | `__init__.py::fgo_import_file`（`sv.on_file("txt"/"json")`）| 仅私聊、只暂存并提示，不自动建档 |
 | 快照 | `core/snapshot.py` | `topLogin` → 模型（从者/图鉴/礼装/抽卡/羁绊）|
@@ -135,7 +135,7 @@ depends: []
 - 旧版裸 UID 没有区服信息：第一次用区服键登录/刷新时按本次区服归属并复制旧档；如果同一 UID
   在安卓/苹果都有号，另一个区服要单独登录/导入一次才会生成自己的档案。
 - 登录同步耗时较长，重启容器会打断；部署前先看同步日志。
-- 导入包可能是多层 base64（最多 5 层）+ gzip/zlib 混合，解码失败先看原始响应是不是登录接口。
+- 导入包可能是多层 base64（最多 5 层）+ gzip/zlib 混合，解码失败先看原始响应是不是登录接口；带 HTTP 响应头的整段导出（如 `HTTP/1.1 200 OK` + gzip/chunked）现已支持自动剥头。
 - 文件导入只支持私聊 `.txt` / `.json` / `.php`；群聊不支持（防误触发/误覆盖）。QQ 文件下载链接会过期，过期需重发文件；暂存只保留 5 分钟内最后一份。
 - `fgo引用` 不是现有功能：GsCore 事件只带被引用消息 id，不传被引用文件内容；需要引用文件时应改用“先发文件，再发 fgo导入”。
 - `userSvt.createdAt` 是单只副本时间，不是首次获得（详见 DATA-RULES）。
