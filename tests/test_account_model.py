@@ -23,6 +23,7 @@ def test_account_card_rate_uses_unified_tier_color():
     m = card_model(_rep(), {}, "year")
     html = card_html(m)
     assert f'<p class="verdict-line" style="{m["tier_style"]}">' in html
+    assert '<span class="tier-name">' in html and '<br>' in html
     assert '<span class="rate-num">' in html
     assert 'class="rate-num" style="' not in html
 

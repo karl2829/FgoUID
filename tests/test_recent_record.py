@@ -220,6 +220,7 @@ def test_html_marks_incomplete_and_escapes(monkeypatch):
     assert "抽卡记录不完整" in h and "仅供参考" in h
     style = data["rating"]["style"]
     assert f'<p class="verdict-line" style="{style}">' in h
+    assert '<span class="tier-name">' in h and '<br>' in h
     assert '<span class="rate-num">' in h
     assert 'class="rate-num" style="' not in h
     assert "{{" not in h

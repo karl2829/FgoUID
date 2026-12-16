@@ -187,7 +187,9 @@ flex 子元素**禁止用百分比高度**，一律算 px。
   与群排行同表）。普通等级为纯色；冠位欧皇例外，用橙红→金文字渐变
   `linear-gradient(183deg,#ff5a2a,#fbe546)` + `background-clip:text` + `color:transparent`。
   抽卡记录/年记录/全部记录的「评级 + 百分比」放在同一个 `.verdict-line` 外层元素，
-  百分比放内层 `.rate-num` span 只控制字号；渐变只加外层，不要让 span 重新起渐变。
+  百分比放内层 `.rate-num` span 只控制字号；**评级标题在上、出货率在下**（用 `<br>` +
+  内联 span，不要用 block 子元素，否则 background-clip:text 丢字）；渐变只加外层，
+  不要让 span 重新起渐变。
   抽卡记录、年记录、全部记录、时间轴、年终总结、档案的评级标签与出货率数字统一用
   `TIER_STYLE`，不要在卡片内另写色值/渐变色副本。
 - 公共 wiki 卡 / Chaldea 阵容卡**不加**个人数据时间。
