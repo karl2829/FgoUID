@@ -78,7 +78,11 @@ def build_model(items: list[dict], today: date | None = None) -> dict:
         if not start:
             continue
         end = _d(it.get("end_at") or "") or start
-        if end < today and it.get("kind") != "维护":
+        if it.get("kind") == "维护":
+            # 维护以 start_at 为维护日：过期即隐藏，不因 end_at 跨到未来而留在时间轴
+            if start < today:
+                continue
+        elif end < today:
             continue
         rows.append({**it, "_s": start, "_e": max(end, start)})
     if not rows:
@@ -109,7 +113,7 @@ def _axis(m: dict) -> str:
     """只在轴上标 3 个关键时刻：今天、即将开始、停机维护。"""
     rows = [r for r in m["rows"] if r.get("kind") == "活动"]
     upcoming = sorted([r for r in rows if r["_s"] > m["today"]], key=lambda r: r["_s"])
-    mnts = _maint_items(m["rows"])
+    mnts = [r for r in _maint_items(m["rows"]) if r["_s"] >= m["today"]]
 
     marks = [(m["today"], "today", f'{m["today"].month}-{m["today"].day:02d} 今天')]
     up_d = upcoming[0]["_s"] if upcoming else None

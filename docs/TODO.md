@@ -20,7 +20,9 @@
   `fgo导入 [区服] {JSON}` 区服前缀不再混入 JSON。
 - [x] 导入完整性（2026-12-17）：`fgo_import` 保存前补齐 `meta.sync`（`nums`/`gacha_raw`、空逐抽 hist）和 `model.journey`；
   修复导入后 `fgo旅程记录` 缺持有/百级/主线、`fgo全部抽卡记录` 缺 TOP 卡池的问题。旧导入档案需重新 `fgo导入` 一次生成完整字段。
-- [x] 测试：`tests/test_jp_translation.py`、`tests/test_import_stage.py`、`tests/test_command_merge.py`；全量 `bash tools/test.sh` 通过。
+- [x] 活动日历（2026-12-17）：维护条目按维护日 `start_at` 过滤（过期维护即使 `end_at` 在未来也不展示）；
+  修正「维护后开幕」PV 公告被误归类为维护公告的数据清洗规则；12-17 时不再显示 12-12 维护。
+- [x] 测试：`tests/test_jp_translation.py`、`tests/test_import_stage.py`、`tests/test_command_merge.py`、`tests/test_calendar_card.py`；全量 `bash tools/test.sh` 通过。
 
 已知限制（未做）：
 - 试译范围仅从者名/持有技能/宝具/追加技能/职阶技能/函数标签；资料/语音、羁绊礼装文本、`traits.json`/`tokou.json` 的 JP-only 名称保持原文/人工补。

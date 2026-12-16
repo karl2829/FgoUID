@@ -55,10 +55,19 @@ CREATE INDEX IF NOT EXISTS idx_news_kind ON news(kind);
 """
 
 KIND_RULES = (
-    ("维护", ("维护", "停机")),
     ("召唤", ("推荐召唤", "召唤")),
     ("活动", ("【限时】", "活动", "纪念")),
 )
+
+
+def _is_maint_notice(title: str) -> bool:
+    """只有真正的维护公告才归维护；「维护后开幕」这类 PV/预告不算。"""
+    t = title or ""
+    if any(k in t for k in ("维护公告", "停机维护", "维护通知", "停机公告", "维护时间")):
+        return True
+    if any(k in t for k in ("维护后", "维护前")):
+        return False
+    return "维护" in t or "停机" in t
 
 
 def _migrate_legacy() -> None:
@@ -101,6 +110,8 @@ def _strip_html(text: str) -> str:
 
 
 def classify(title: str) -> str:
+    if _is_maint_notice(title):
+        return "维护"
     for kind, keys in KIND_RULES:
         if any(k in title for k in keys):
             return kind

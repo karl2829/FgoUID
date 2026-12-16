@@ -57,6 +57,9 @@ def classify(raw_kind: str, title: str) -> str | None:
     if is_explainer(title):
         return None
     if raw_kind == "维护":
+        # 数据源分类粗糙时兜底：「维护后开幕/开启」是预告，不是停机维护时刻
+        if ("维护后" in title or "维护前" in title) and "维护公告" not in title and "停机" not in title:
+            return None
         return "maint"
     if raw_kind == "召唤":
         return "gacha"

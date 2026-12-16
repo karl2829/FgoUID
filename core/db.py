@@ -637,13 +637,19 @@ def search_official_gacha(query: str = "", limit: int = 5):
 
 
 def official_calendar(limit: int = 60) -> list[dict]:
-    """日历数据：活动 + 维护（official_events）+ 卡池（official_gacha）。"""
+    """日历数据：活动 + 维护（official_events）+ 卡池（official_gacha）。
+
+    维护按维护日 start_at 判断：已过维护日即使公告 end_at 还在未来也不再展示，
+    避免「维护后开幕」之类公告被误归到维护栏后一直挂在旧日期。
+    """
     con = _conn()
     today = date.today().isoformat()
     try:
         ev = [_official_event_dict(r) for r in con.execute(
-            "SELECT * FROM official_events WHERE end_at = '' OR end_at >= ?"
-            " ORDER BY start_at ASC LIMIT ?", (today, limit)).fetchall()]
+            "SELECT * FROM official_events WHERE "
+            "(kind = 'maint' AND start_at >= ?) OR "
+            "(COALESCE(kind, '') != 'maint' AND (end_at = '' OR end_at >= ?))"
+            " ORDER BY start_at ASC LIMIT ?", (today, today, limit)).fetchall()]
         ga = [_official_gacha_dict(r) for r in con.execute(
             "SELECT * FROM official_gacha WHERE end_at = '' OR end_at >= ?"
             " ORDER BY start_at ASC LIMIT ?", (today, limit)).fetchall()]
