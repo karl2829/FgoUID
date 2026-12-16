@@ -354,7 +354,7 @@ def _pick_art(model: dict, servant_id: str) -> None:
 
 
 def _attach_ascension(model: dict, servant_id: str) -> None:
-    """多战斗形象属性/阵营变化：给从者卡补一行 Mooncell 口径的形态说明。"""
+    """多战斗形象属性/副属性变化：给从者卡补一行 Mooncell 口径的形态说明。"""
     if model.get("ascension_specs"):
         return
     try:
@@ -363,19 +363,24 @@ def _attach_ascension(model: dict, servant_id: str) -> None:
         forms = svt_forms(servant_id)
     except Exception:
         return
-    groups: dict[str, dict] = {}
+    groups: dict[tuple[str, str], dict] = {}
     for f in forms:
         al = str(f.get("alignment") or "").strip()
-        if not al:
+        at = str(f.get("attribute") or "").strip()
+        if not al and not at:
             continue
         label = str(f.get("label") or "").strip()
-        g = groups.setdefault(al, {"alignment": al, "labels": []})
+        g = groups.setdefault((al, at), {"alignment": al, "attribute": at, "labels": []})
         if label and label not in g["labels"]:
             g["labels"].append(label)
     if len(groups) < 2:
         return
+    attrs = {g["attribute"] for g in groups.values() if g["attribute"]}
+    vary_attr = len(attrs) > 1
     model["ascension_specs"] = [
-        {"label": "、".join(g["labels"]), "alignment": g["alignment"]}
+        {"label": "、".join(g["labels"]),
+         "alignment": g["alignment"] + (
+             f"（{g['attribute']}）" if vary_attr and g["attribute"] else "")}
         for g in groups.values()
     ]
 

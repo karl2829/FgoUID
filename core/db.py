@@ -1020,18 +1020,23 @@ def svt_cond_forms(sid, cond: str, name: str = "") -> list[dict]:
     return [f for f in forms if form_matches_cond(f, cond, name)]
 
 
-def svt_cond_form_label(sid, cond: str, name: str = "") -> str:
-    """部分形态命中时返回 Mooncell 战斗形象标签；全部命中或全不命中返回空。"""
+def svt_cond_form_labels(sid, cond: str, name: str = "") -> list[str]:
+    """返回命中的 Mooncell 战斗形象标签列表；全形态命中或零命中返回空列表。"""
     forms = svt_forms(sid)
     if not forms:
-        return ""
+        return []
     hit = [f for f in forms if form_matches_cond(f, cond, name)]
     if not hit or len(hit) == len(forms):
-        return ""
-    return "、".join(str(f.get("label") or "") for f in hit)
+        return []
+    return [str(f.get("label") or "") for f in hit]
 
 
-def form_labels_from_note(sid, note: str) -> str:
+def svt_cond_form_label(sid, cond: str, name: str = "") -> str:
+    """部分形态命中时返回 Mooncell 战斗形象标签串；全部命中或全不命中返回空。"""
+    return "、".join(svt_cond_form_labels(sid, cond, name))
+
+
+def form_labels_list_from_note(sid, note: str) -> list[str]:
     """把 traits/tokou 契约里的「仅部分形态:第N阶段、灵衣<id>」转成 Mooncell 形态标签。
 
     - 第N阶段（Atlas asc N-1，1~5）→ 官方战斗形象第1/2/3阶段
@@ -1040,13 +1045,13 @@ def form_labels_from_note(sid, note: str) -> str:
     """
     note = str(note or "")
     if "仅部分形态" not in note:
-        return ""
+        return []
     m = re.search(r"仅部分形态[:：]([^；;]+)", note)
     if not m:
-        return ""
+        return []
     forms = svt_forms(sid)
     if not forms:
-        return ""
+        return []
     labels: list[str] = []
     by_stage = {int(f.get("stage") or 0): str(f.get("label") or "")
                 for f in forms if f.get("kind") == "stage"}
@@ -1070,11 +1075,18 @@ def form_labels_from_note(sid, note: str) -> str:
                 labels.append(lab)
     labels = list(dict.fromkeys(labels))
     if not labels:
-        return ""
+        return []
     all_labels = [str(f.get("label") or "") for f in forms]
     if all(x in labels for x in all_labels):
-        return ""
-    return "、".join(labels)
+        return []
+    return labels
+
+
+def form_labels_from_note(sid, note: str) -> str:
+    """文本版：把仅部分形态的 note 转成 Mooncell 标签串。"""
+    return "、".join(form_labels_list_from_note(sid, note))
+
+
 
 
 def bond_bonus_ids_for_svt(sid) -> set[str]:

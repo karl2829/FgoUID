@@ -11,7 +11,8 @@ import math
 from pathlib import Path
 
 from . import render, store
-from .form_ui import assign_markers
+from .form_ui import (assign_markers, badge_markers, is_stage_label,
+                       legend_html)
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "bond_rank.html"
@@ -43,17 +44,27 @@ def _legend_lines(mapping: dict[str, str]) -> int:
     return total
 
 
+def _svt_labels(s: dict) -> list[str]:
+    labs = s.get("form_labels")
+    if labs:
+        return [str(x) for x in labs if x]
+    fl = str(s.get("form_label") or "").strip()
+    return [x.strip() for x in fl.split("、") if x.strip()] if fl else []
+
+
 def _group_html(g: dict, top: int) -> tuple[str, int]:
     ces = g["ces"]
     svts = g["svts"]
-    labels = [str(s_.get("form_label") or "") for s_ in svts]
-    markers = assign_markers(labels)
+    labels_by_svt = [_svt_labels(s_) for s_ in svts]
+    all_labels = [lab for labs in labels_by_svt for lab in labs]
+    markers = assign_markers(all_labels)
+    nonstage = {lab: m for lab, m in markers.items() if not is_stage_label(lab)}
     # 礼装区宽度随户口数增长；5 户口起不能再让头像固定在 430px 压到第 5 张礼装
     av_left = max(AV_LEFT, 72 + len(ces) * CE_W + 12)
     per_row = max(1, (1000 - av_left - 8) // (AV + AV_GAP))
     rows = max(1, (len(svts) + per_row - 1) // per_row)
     base_h = max(ROW_CE_H + 10, rows * ROW_AV_H + 12)
-    legend_h = (sum(13 for _ in range(_legend_lines(markers))) + 8) if markers else 0
+    legend_h = (sum(13 for _ in range(_legend_lines(nonstage))) + 8) if nonstage else 0
     h = base_h + legend_h
 
     chips = "".join(
@@ -69,15 +80,15 @@ def _group_html(g: dict, top: int) -> tuple[str, int]:
         f'top:{(i // per_row) * ROW_AV_H}px">'
         f'<img class="av" src="../assets/face_{s_["svt_id"]}.png">'
         + ('<span class="jpb">日</span>' if s_.get("jp") else "")
-        + (f'<span class="fm">{_esc(markers.get(str(s_.get("form_label") or ""), ""))}</span>'
-           if s_.get("form_label") else "")
+        + (f'<span class="fm">{_esc(badge_markers(labels_by_svt[i], markers))}</span>'
+           if labels_by_svt[i] else "")
         + '</div>'
         for i, s_ in enumerate(svts))
     legend = ""
-    if markers:
+    if nonstage:
         items = "".join(
             f'<div class="fl"><b>{_esc(m)}</b>{_esc(lab)}</div>'
-            for lab, m in markers.items())
+            for lab, m in nonstage.items())
         legend = (f'<div class="legend" style="left:72px;right:18px;'
                   f'top:{top + base_h}px">{items}</div>')
     return (f'<div class="panel" style="top:{top}px;height:{h}px"></div>'

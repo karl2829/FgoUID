@@ -181,6 +181,7 @@ def test_trait_card_form_marker_and_legend_not_avatar_overlay():
     it = trait.find("兽科从者")
     s = next(x for x in it["servants"] if x["name"] == "斯卡哈")
     html = trait_card.avatar_grid([s])
-    assert '<span class="fm">①</span>' in html
+    assert '<span class="fm">④</span>' in html
     assert 'class="legend"' in html
     assert "战斗形象「穿刺兔女郎」" in html
+    assert "战斗形象「第1阶段」" not in html

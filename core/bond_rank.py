@@ -244,7 +244,9 @@ def rank_grouped(cls_key: str = "", top: int = 0,
             g["svts"].append({"svt_id": r["svt_id"], "name": r["name"],
                               "rarity": r["rarity"], "cls_cn": r["cls_cn"],
                               "jp": r.get("jp", False),
-                              "form_label": cb.get("form_label", "")})
+                              "form_label": cb.get("form_label", ""),
+                              "form_labels": [str(f.get("label") or "")
+                                              for f in cb.get("forms") or []]})
     out = sorted(groups.values(), key=lambda g: (-g["count"], -len(g["svts"])))
     for g in out:
         g["svts"].sort(key=lambda x: (-x["rarity"], x["name"]))
