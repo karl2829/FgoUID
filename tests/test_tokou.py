@@ -62,6 +62,10 @@ def test_tokou_categories_index_and_universal_group():
     assert by_name["魅惑"]["kind"] == "state" and by_name["魅惑"]["group"] == "万物"
     assert tokou.find_category("魔性")["key"] == "demonic"
     assert tokou.find_category("万物")["key"] == "universal"
+    # 特性简称别名也可查：兽科 → 魔兽型从者
+    assert tokou.find_category("兽科")["name"] == "魔兽型从者"
+    assert tokou.find_category("兽科")["key"] == "demonicBeastServant"
+    assert "兽科" in tokou.find_category("魔兽型从者")["aliases"]
     assert tokou.find_category("不存在") is None
     groups = tokou.index_groups(cats)
     assert [g[0] for g in groups] == ["0–9 / A–G", "H–N", "O–T", "U–Z", "万物"]
@@ -99,6 +103,10 @@ def test_category_list_card_and_text():
     assert 'class="note"' not in html
     text = tokou.format_category_list(cat)
     assert "【特攻从者】魔性 · 24 位" in text
+    # 别名查询（兽科 → 魔兽型从者）
+    alias_cat = tokou.find_category("兽科")
+    alias_text = tokou.format_category_list(alias_cat)
+    assert "【特攻从者】魔兽型从者" in alias_text
     # 类内职阶筛选
     filtered = tokou_card.list_html(cat["servants"], "caster", "魔术师",
                                     category_name=cat["name"])
@@ -125,12 +133,19 @@ def test_artoria_caster_exact_combo_groups_and_cap():
     assert len(groups[0]["shown"]) == 5
     shown_ids = [str(s["id"]) for g in groups for s in g["shown"]]
     assert len(shown_ids) == len(set(shown_ids))
-    # 默认整卡合计只展示 100 个头像；优先从大头像组合里省略，每组至少留 1 位
+    # 默认整卡合计只展示 100 个头像；只允许省略单重（单类别）组合，
+    # 二重/三重组合必须完整展示（混沌+神性 50 位不能被省略）
     assert sum(len(g["shown"]) for g in groups) == 100
     assert sum(g["omitted"] for g in groups) == 285 - 100
     assert all(len(g["shown"]) >= 1 for g in groups)
-    biggest = max(groups, key=lambda g: g["total"])
-    assert biggest["omitted"] > 0
+    for g in groups:
+        if len(g["keys"]) >= 2:
+            assert g["omitted"] == 0 and len(g["shown"]) == g["total"]
+    pair = next(g for g in groups if g["label"] == "特攻从者--混沌，神性")
+    assert pair["total"] == len(pair["shown"]) == 50
+    biggest_single = max((g for g in groups if len(g["keys"]) == 1),
+                         key=lambda g: g["total"])
+    assert biggest_single["omitted"] > 0
     # 指定类别：看该类别全部对象，不截断（混沌 190 位，含多 category 命中）
     chaos = tokou.find_category("混沌")
     one = tokou.combo_groups(model, chaos)
@@ -151,17 +166,30 @@ def test_target_object_cards_and_text_fallback():
     assert "{{" not in html
     assert "从者特攻对象" in html and "多重特攻" in html
     assert "特攻从者--人类威胁，混沌，神性" in html
+    assert "特攻从者--混沌，神性" in html and "50 位" in html
     assert "省略" in html
+    # 头像数量：1 身份 + 100 目标（含 class 图标，不再截断二重组合）
     assert html.count("../assets/face_") == 1 + 100
+    assert html.count('class="cic"') == 1 + 100
+    assert 'class="more"' in html and "等 114 位" in html and "等 71 位" in html
+    assert "等 22 位" not in html
     assert '<div class="grid">' in html
     assert 'class="note"' not in html
+    # 日服角标仍在头像上、职阶图标在左上角（模板样式约束）
+    from pathlib import Path as _P
+    tpl = (_P(__file__).resolve().parent.parent / "templates" / "tokou_card.html").read_text(
+        encoding="utf-8")
+    assert ".cell .cic{position:absolute;left:3px;top:3px" in tpl
+    assert "bottom:20px" in tpl
     # 类别筛选卡显示全部，不省略
     chaos = tokou.find_category("混沌")
     html = tokou_card.target_html(model, category=chaos)
     assert "筛选类别：混沌" in html
     assert "特攻从者--混沌" in html
     assert html.count("../assets/face_") == 1 + 190
-    assert "省略" not in html
+    assert html.count('class="cic"') == 1 + 190
+    assert "省略" not in html and 'class="more"' not in html
+    assert "../assets/cls_saber.png" in html
     # 文字版
     text = tokou.format_targets(model)
     assert "【从者特攻】阿尔托莉雅·卡斯特" in text

@@ -108,22 +108,27 @@ def _cell_badges(s: dict, badge: str = "") -> str:
     return jp + ascs
 
 
-def avatar_cell(s: dict, badge: str = "") -> str:
+def avatar_cell(s: dict, badge: str = "", show_class: bool = False) -> str:
+    cls = str(s.get("class") or "")
+    cls_icon = (f'<img class="cic" src="../assets/{class_asset(cls)}">'
+                if show_class and cls else "")
     return (
-        f'<div class="cell"><img src="../assets/face_{_esc(s.get("id"))}.png">'
+        f'<div class="cell">{cls_icon}'
+        f'<img src="../assets/face_{_esc(s.get("id"))}.png">'
         f'{_cell_badges(s, badge)}'
         f'<div class="nm">{_esc(s.get("name"))}</div></div>'
     )
 
 
-def avatar_grid(servants: list[dict], markers: dict[tuple, str] | None = None) -> str:
+def avatar_grid(servants: list[dict], markers: dict[tuple, str] | None = None,
+                show_class: bool = False, tail: str = "") -> str:
     labels_by_svt = [_form_labels_for(s) for s in servants]
     if markers is None:
         markers = MarkerAllocator().assign(labels_by_svt)
     cells = "".join(
-        avatar_cell(s, pattern_badge(labs, markers))
+        avatar_cell(s, pattern_badge(labs, markers), show_class=show_class)
         for s, labs in zip(servants, labels_by_svt))
-    return ('<div class="grid">' + cells + "</div>"
+    return ('<div class="grid">' + cells + (tail or "") + "</div>"
             + pattern_legend_html(labels_by_svt, markers, _esc))
 
 
