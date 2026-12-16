@@ -140,7 +140,52 @@ def _display_name(it: dict) -> str:
     return f"{name}（{'／'.join(str(a) for a in aliases)}）" if aliases else name
 
 
-def _index_body(items: list[dict]) -> str:
+# 中文特性名首字 → 拼音首字母。trait 索引卡按 A-G / H-N / O-T / U-Z 四段归档，
+# 避免 A-Z 全细分把卡片拉太长；新增特性出现未收录首字时归入「其他」。
+_INITIAL = {
+    "中": "Z", "亚": "Y", "人": "R", "伊": "Y", "信": "X", "兔": "T",
+    "兽": "S", "善": "S", "圆": "Y", "夏": "X", "天": "T", "太": "T",
+    "女": "N", "妖": "Y", "妨": "F", "孩": "H", "守": "S", "对": "D",
+    "屠": "T", "巨": "J", "布": "B", "希": "X", "性": "X", "恶": "E",
+    "拉": "L", "拥": "Y", "新": "X", "月": "Y", "机": "J", "梁": "L",
+    "樱": "Y", "死": "S", "浮": "F", "混": "H", "源": "Y", "狂": "K",
+    "猛": "M", "猪": "Z", "王": "W", "神": "S", "秩": "Z", "童": "T",
+    "罗": "L", "群": "Q", "虞": "Y", "被": "B", "超": "C", "酒": "J",
+    "阿": "A", "非": "F", "领": "L", "骑": "Q", "鬼": "G", "魔": "M",
+    "龙": "L",
+}
+_INDEX_GROUPS = (
+    ("0–9 / A–G", "A", "G"),
+    ("H–N", "H", "N"),
+    ("O–T", "O", "T"),
+    ("U–Z", "U", "Z"),
+)
+
+
+def _initial_of(it: dict) -> str:
+    name = str(it.get("name") or "").strip()
+    first = name[:1]
+    if not first:
+        return "其他"
+    if first.isdigit():
+        return "0"
+    if first.isascii() and first.isalpha():
+        return first.upper()
+    return _INITIAL.get(first, "其他")
+
+
+def _bucket_of(initial: str) -> str:
+    if initial == "其他":
+        return "其他"
+    if initial == "0" or ("A" <= initial <= "G"):
+        return "0–9 / A–G"
+    for label, lo, hi in _INDEX_GROUPS[1:]:
+        if lo <= initial <= hi:
+            return label
+    return "其他"
+
+
+def _index_grid(items: list[dict]) -> str:
     rows = []
     for i in range(0, len(items), 3):
         chunk = list(items[i:i + 3])
@@ -156,7 +201,33 @@ def _index_body(items: list[dict]) -> str:
                 f'<div class="ic">{int(it.get("count") or 0)} 人</div></div>'
             )
         rows.append('<div class="irow">' + "".join(cells) + "</div>")
-    return '<div class="igrid">' + "".join(rows) + "</div>"
+    return "".join(rows)
+
+
+def _index_body(items: list[dict]) -> str:
+    buckets: dict[str, list[tuple[str, int, dict]]] = {}
+    for idx, it in enumerate(items):
+        initial = _initial_of(it)
+        buckets.setdefault(_bucket_of(initial), []).append((initial, idx, it))
+    order = ["0–9 / A–G", "H–N", "O–T", "U–Z", "其他"]
+    parts = []
+    chips = []
+    for label in order:
+        group = buckets.get(label)
+        if not group:
+            continue
+        group.sort(key=lambda x: (x[0], x[1]))
+        rows = [it for _, _, it in group]
+        chips.append(
+            f'<span class="ti"><b>{_esc(label)}</b><em>{len(rows)}</em></span>')
+        parts.append(
+            f'<div class="tgrp"><span class="gb"></span>'
+            f'<span class="gn">{_esc(label)}</span><span class="gl"></span>'
+            f'<span class="gc">{len(rows)} 项</span></div>'
+            f'<div class="igrid">{_index_grid(rows)}</div>')
+    idx_bar = ('<div class="tidx"><span class="tl">索引</span>'
+               + "".join(chips) + "</div>") if chips else ""
+    return idx_bar + "".join(parts)
 
 
 def index_html(items: list[dict], total_servants: int = 0,
