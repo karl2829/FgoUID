@@ -49,7 +49,7 @@ def test_load_bytes_url_limit_and_base64(monkeypatch):
         import_stage.load_bytes(entry, max_bytes=19)
 
     e2 = {"file": "base64://eyJjYWNoZSI6e319", "file_type": "base64"}
-    assert import_stage.load_bytes(e2).startswith(b"eyJ")
+    assert import_stage.load_bytes(e2) == b'{"cache":{}}'
 
 
 def test_import_json_strips_http_response_headers():

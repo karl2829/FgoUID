@@ -91,6 +91,11 @@ def _decode_payload_inner(raw: bytes) -> dict:
         data = _try_json(cur)
         if data:
             return data
+        if re.match(rb"(?i)^HTTP/\d(?:\.\d)?\s+\d{3}", cur):
+            try:
+                return decode_payload(cur)
+            except ValueError:
+                pass
         for opener in (gzip.decompress, zlib.decompress):
             try:
                 inner = opener(cur)
