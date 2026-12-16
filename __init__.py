@@ -3297,8 +3297,10 @@ async def fgo_logout(bot: Bot, ev: Event):
 @sv.on_file("json", block=False, prefix=False)
 @sv.on_file("TXT", block=False, prefix=False)
 @sv.on_file("JSON", block=False, prefix=False)
+@sv.on_file("php", block=False, prefix=False)
+@sv.on_file("PHP", block=False, prefix=False)
 async def fgo_import_file(bot: Bot, ev: Event):
-    """私聊收到 .txt/.json 抓包响应文件：只暂存，不发指令不自动建档。"""
+    """私聊收到 .txt/.json/.php 抓包响应文件：只暂存，不发指令不自动建档。"""
     if str(ev.user_type) != "direct":
         return
     if _rate_limited(bot, ev):

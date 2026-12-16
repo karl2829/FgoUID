@@ -63,6 +63,7 @@ def test_only_private_file_handler_and_staged_consumption_exist():
     src = (ROOT / "__init__.py").read_text(encoding="utf-8")
     assert '@sv.on_file("txt", block=False, prefix=False)' in src
     assert '@sv.on_file("json", block=False, prefix=False)' in src
+    assert '@sv.on_file("php", block=False, prefix=False)' in src
     # 文件处理器只接收私聊
     start = src.index("async def fgo_import_file")
     body = src[start:src.index('@sv.on_command(("导入"', start)]
