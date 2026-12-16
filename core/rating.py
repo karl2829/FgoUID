@@ -2,8 +2,9 @@
 """欧非评级：出货率 ÷ 官方 1% → 评级 + 一句话说明。
 
 所有卡的欧非评级和出货率颜色都只从这里取：
-``rating(rate)`` 返回 (评级, 说明, 等级色)；等级色就是群排行的 PROGRESSIVE 纯色。
-各卡模板统一用这个颜色（评级标签 + 出货率数字），不要再在各卡里写色值副本。
+``rating(rate)`` 返回 (评级, 说明, 等级色)；``style(rate)`` 返回渲染用的 CSS 声明
+（普通等级为 ``color:#xxxxxx``，冠位欧皇为蓝金文字渐变）。
+各卡模板统一用 ``TIER_STYLE``（评级标签 + 出货率数字），不要再在各卡里写色值副本。
 """
 from __future__ import annotations
 
@@ -17,7 +18,7 @@ TIERS = (
     (0.0, "终局非酋", "抽卡记录已被编入异闻带。"),
 )
 
-# 全 FGOUID 唯一的等级色表：每个等级一个纯色，按欧非程度递进。
+# 全 FGOUID 唯一的等级色表：普通等级一个纯色，按欧非程度递进。
 # 群排行、抽卡记录、年记录、全部记录、时间轴、年终总结、档案共用。
 PROGRESSIVE = {
     "终局非酋": "#800020",   # 勃艮第红（比 Oxblood 亮一档）
@@ -26,7 +27,12 @@ PROGRESSIVE = {
     "人理守护者": "#FFF0C4", # 白中带金
     "迦勒底欧皇": "#E3C36B", # 金（原异闻带色）
     "异闻带欧皇": "#FFE17A", # 亮金（原冠位色）
-    "冠位欧皇": "#4FC3F7",   # 亮蓝金：单色亮蓝（金交给徽章/卡框）
+    "冠位欧皇": "#4FC3F7",   # 兜底纯色（旧版；实际渲染用蓝金渐变）
+}
+
+# 冠位欧皇专属蓝金文字渐变（群友给的参考：180deg，蓝 → 金）
+TEXT_GRADIENTS = {
+    "冠位欧皇": ("180deg", "#446cff", "#fbe546"),
 }
 
 
@@ -40,7 +46,7 @@ def _tier(rate: float) -> tuple[str, str]:
 
 
 def progressive(rate: float) -> str:
-    """出货率 → 该等级的唯一颜色（兼容旧调用；所有卡片统一走 rating()）。
+    """出货率 → 该等级的兜底纯色（兼容旧调用；渲染请用 style()）。
 
     每个等级一个纯色，不随文字位置变化；跨等级红 → 白 → 金递进。
     """
@@ -48,12 +54,30 @@ def progressive(rate: float) -> str:
 
 
 def rating(rate: float) -> tuple[str, str, str]:
-    """统一评级入口：出货率（百分数）→ (评级, 说明, 等级色)。
+    """评级数据入口：出货率（百分数）→ (评级, 说明, 兜底纯色)。
 
-    等级色与群排行完全一致；卡片不要自行另起色表。
+    渲染请用 :func:`style`；``color`` 仍保留给需要纯色兜底的旧调用/测试。
     """
     name, desc = _tier(rate)
     return name, desc, progressive(rate)
+
+
+def style(rate: float) -> str:
+    """渲染入口：出货率（百分数）→ 可直接放进 style 属性的 CSS 声明。
+
+    普通等级返回 ``color:#xxxxxx``；冠位欧皇返回蓝金文字渐变
+    （``background:linear-gradient(180deg,#446cff,#fbe546)`` +
+    ``background-clip:text`` + ``color:transparent``）。
+    """
+    tier = _tier(rate)[0]
+    g = TEXT_GRADIENTS.get(tier)
+    if g:
+        angle, c1, c2 = g
+        # pytakumi 下 inline span 需要 inline-block 才吃 background-clip:text；
+        # div 用 inline-block 也不会改变布局。
+        return (f"display:inline-block;background:linear-gradient({angle},{c1},{c2});"
+                "-webkit-background-clip:text;background-clip:text;color:transparent")
+    return f"color:{PROGRESSIVE.get(tier, PROGRESSIVE['终局非酋'])}"
 
 
 # 无数据/尚无五星的特殊状态（不属于 7 档评级，仍由这里统一维护）

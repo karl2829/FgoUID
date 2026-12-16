@@ -218,8 +218,9 @@ def test_html_marks_incomplete_and_escapes(monkeypatch):
     data = rr.build(meta, {"draws": 10, "rate": 1.0, "avg": 100})
     h = html(data, 0)
     assert "抽卡记录不完整" in h and "仅供参考" in h
-    assert f'<div class="t" style="color:{data["rating"]["color"]}">' in h
-    assert f'<div class="rate" style="color:{data["rating"]["color"]}">' in h
+    style = data["rating"]["style"]
+    assert f'<div class="t" style="{style}">' in h
+    assert f'<div class="rate" style="{style}">' in h
     assert "{{" not in h
 
 

@@ -70,7 +70,7 @@ def test_rate_uses_chaldea_formula():
     assert m["rate"] == pytest.approx(2 / 690 * 100, rel=1e-6)
     assert m["tier"]
     html = summary_html(m)
-    assert f'<div class="v" style="color:{m["tier_color"]}">{m["rate"]:.2f}<s>%</s></div>' in html
+    assert f'<div class="v" style="{m["tier_style"]}">{m["rate"]:.2f}<s>%</s></div>' in html
     assert "出 货 率" in html
 
 

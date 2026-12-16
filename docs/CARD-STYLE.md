@@ -1,6 +1,6 @@
 # FGOUID 出图标准
 
-> 最后更新：2026-12-15　｜　适用版本：`fgo` 插件当前 master
+> 最后更新：2026-12-16　｜　适用版本：`fgo` 插件当前 master
 
 一句话：**所有卡片都是 1080 宽、暗金主题、pytakumi（HTML/CSS→Skia）渲染**。
 阵容卡 2026-12 起也已 HTML 化（`core/teams_ui.py` + `templates/teams_card2.html`），
@@ -183,9 +183,11 @@ flex 子元素**禁止用百分比高度**，一律算 px。
 规则：
 - 3 个个人数据模块（个人数据 / 抽卡记录 / 数据汇总）的出图，右上角固定
   「生成日期 + 数据截至 YYYY-MM-DD HH:MM」，让用户知道数字是哪次的；超过 24 小时变琥珀色。
-- 欧非评级/出货率颜色唯一入口：`core/rating.py::rating(rate)` 返回的等级色（`PROGRESSIVE`，
-  与群排行同表）。抽卡记录、年记录、全部记录、时间轴、年终总结、档案的评级标签与出货率
-  数字统一用该色；模板用 `TIER_COLOR`，不要在卡片内另写色值副本。
+- 欧非评级/出货率样式唯一入口：`core/rating.py::style(rate)`（数据取 `rating(rate)`，
+  与群排行同表）。普通等级为纯色；冠位欧皇例外，用蓝金文字渐变
+  `linear-gradient(180deg,#446cff,#fbe546)` + `background-clip:text` + `color:transparent`。
+  抽卡记录、年记录、全部记录、时间轴、年终总结、档案的评级标签与出货率数字统一用
+  `TIER_STYLE`，不要在卡片内另写色值/渐变色副本。
 - 公共 wiki 卡 / Chaldea 阵容卡**不加**个人数据时间。
 - 数据来自 `<data>/FGOUID/users/<region>/<uid>.json.gz`（只存解析后的模型，不存逐抽）
 - 读的时候过一遍 `reconcile()`，把「口径类」字段（图鉴分母、无记名灵基折算）按当前标准重算，**老档案不用重新同步**

@@ -2,7 +2,7 @@
 module: profile
 title: 个人数据
 status: stable
-updated: 2026-12-15
+updated: 2026-12-16
 code: [core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/nickname.py]
 tests: [tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_nickname.py]
 depends: [login-import, wiki-data]
@@ -86,7 +86,7 @@ depends: [login-import, wiki-data]
   头像/昵称/礼装三行同宽 116px 且左对齐，礼装图标 36px、不写「礼装」二字；
   与旅程记录共用 `core/grand_view.py`，两处版式必须一致。
 - 五星图鉴分母：CN 可获得 5★（剔除「不可获得」和 enemyCollectionDetail）；2026-12 为 185。
-- 评级：出货率 ÷ 1% → 冠位欧皇…终局非酋，颜色取 `core/rating.py::rating`（与群排行同表）；档案卡的评级和出货率统一用等级色。
+- 评级：出货率 ÷ 1% → 冠位欧皇…终局非酋，样式取 `core/rating.py::style`（与群排行同表；普通纯色，冠位蓝金渐变）；档案卡的评级和出货率统一用该样式。
 - 纯抽卡口径：分子扣福袋五星和自选/赠送（历史修正 `NON_GACHA_FIVE=4`）。
 
 ### 5.2 图鉴
@@ -283,3 +283,4 @@ depends: [login-import, wiki-data]
 | 2026-12-11 | 我的图鉴：`144/192` 移到身份条下，身份条与头像墙之间加 `.rule` 金线 | 本次 |
 | 2026-12-14 | 身份条显示 UID · 区服；图鉴/羁绊/硬币等按「区服:UID」账号键读档 | 本次 |
 | 2026-12-15 | 档案/账号卡评级改用统一入口 `core/rating.py::rating`，评级标签与出货率数字同用群排行等级色 | 本次 |
+| 2026-12-16 | 档案/账号卡评级与出货率改用 `rating.style` 的 `TIER_STYLE`；冠位欧皇为蓝金文字渐变 | 本次 |

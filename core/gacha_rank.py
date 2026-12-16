@@ -19,6 +19,7 @@ TOP_N = 10            # 榜单展示前 10；自己不在前 10 时在底部单�
 def _row(qq: str, uid: str, model: dict, qq_name: str) -> dict:
     rate = float(model.get("rate") or 0)
     tier, _, color = rating.rating(rate)
+    tier_style = rating.style(rate)
     name = str(qq_name or "").strip() or f"群友{str(qq)[-4:]}"
     return {
         "qq": str(qq),
@@ -32,6 +33,7 @@ def _row(qq: str, uid: str, model: dict, qq_name: str) -> dict:
         "five": int(model.get("coll_five") or 0),
         "tier": tier,
         "color": color,
+        "style": tier_style,
         "rank": 0,
         "me": False,
     }

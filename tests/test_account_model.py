@@ -22,7 +22,7 @@ def test_account_card_rate_uses_unified_tier_color():
 
     m = card_model(_rep(), {}, "year")
     html = card_html(m)
-    assert f'.verdict .rate{{font-size:30px;color:{m["tier_color"]}' in html
+    assert f'.verdict .rate{{font-size:30px;{m["tier_style"]}' in html
 
 
 def test_grail_drops_goes_into_base_and_note():

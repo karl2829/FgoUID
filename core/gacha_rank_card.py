@@ -71,6 +71,7 @@ def _row_html(r: dict, avail: set[str]) -> str:
     me = " me" if r.get("me") else ""
     chip = '<span class="y">你</span>' if r.get("me") else ""
     color = esc(str(r.get("color") or "#E3C36B"))
+    tier_style = esc(str(r.get("style") or f"color:{color}"))
     rate_txt = f'{float(r.get("rate") or 0):.2f}'
     avg_txt = f'{float(r.get("avg") or 0):.1f}'
     five_txt = str(int(r.get("five") or 0))
@@ -79,7 +80,7 @@ def _row_html(r: dict, avail: set[str]) -> str:
 
     def _val(text: str, unit: str = "") -> str:
         unit_html = f'<s>{unit}</s>' if unit else ""
-        return f'<div class="v" style="color:{color}">{text}{unit_html}</div>'
+        return f'<div class="v" style="{tier_style}">{text}{unit_html}</div>'
 
     return (
         f'<div class="row{me}">'
@@ -88,7 +89,7 @@ def _row_html(r: dict, avail: set[str]) -> str:
         + f'<div class="who"><div class="nm">{esc(name)}{chip}</div>'
         + f'<div class="uid">UID {esc(str(r.get("code") or ""))}'
         + f'<span class="sep">　·　</span>'
-        + f'<span style="color:{color}">{tier_txt}</span>'
+        + f'<span style="{tier_style}">{tier_txt}</span>'
         + '</div></div>'
         + f'<div class="st rate"><div class="k">出货率</div>'
         + _val(rate_txt, "%") + '</div>'
@@ -113,6 +114,7 @@ def _self_html(data: dict, avail: set[str]) -> str:
     kind = s.get("kind")
     if kind == "rank":
         color = esc(str(s.get("color") or "#E3C36B"))
+        tier_style = esc(str(s.get("style") or f"color:{color}"))
         rank = int(s.get("rank") or 0)
         rate = f'{float(s.get("rate") or 0):.2f}'
         avg = f'{float(s.get("avg") or 0):.1f}'
@@ -121,9 +123,9 @@ def _self_html(data: dict, avail: set[str]) -> str:
             '<div class="selfbar">'
             f'<div class="savw">{av}</div>'
             '<div class="stx"><div class="sl">你的排名</div>'
-            f'<div class="sr"><b style="color:{color}">第 {rank} 名</b>'
+            f'<div class="sr"><b style="{tier_style}">第 {rank} 名</b>'
             f'<span class="sn">{esc(name)}</span></div></div>'
-            f'<div class="sv" style="color:{color}">{rate}<i>%</i></div>'
+            f'<div class="sv" style="{tier_style}">{rate}<i>%</i></div>'
             f'<div class="sv">{avg}<i>抽/五星</i></div>'
             f'<div class="sv">{draws}<i>抽</i></div>'
             '</div>'

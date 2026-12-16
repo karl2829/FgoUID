@@ -62,14 +62,14 @@ def _kpi(model: dict) -> str:
         ("近一年图鉴", f'{w["unique"]:,}<s>位</s>', "不重复的五星从者", ""),
         ("总 抽 数", f'{w["draws"]:,}<s>抽</s>', "按卡池开卡时间归入近一年", ""),
         ("近一年出货率", f'{w["rate"]:.2f}<s>%</s>', "（五星−福袋）÷（抽数−福袋抽数）",
-         model.get("tier_color") or ""),
+         model.get("tier_style") or ""),
         ("福 袋", f'{w.get("bag_times", w["bag"])}<s>次</s>', "本期开出次数", ""),
     ]
     out = []
-    for k, v, d, color in items:
-        style = f' style="color:{color}"' if color else ""
+    for k, v, d, style in items:
+        style_attr = f' style="{style}"' if style else ""
         out.append(f'<div class="b"><div class="k">{k}</div>'
-                   f'<div class="v"{style}>{v}</div></div>')
+                   f'<div class="v"{style_attr}>{v}</div></div>')
     return master + "".join(out)
 
 
@@ -92,14 +92,14 @@ def _analysis(model: dict) -> str:
         items.append(("平均出货", f'{model["avg_per_five"]:.1f} 抽/五星', "近一年内"))
     if model.get("tier"):
         items.append(("出货率评价", model["tier"], model.get("tier_desc", ""),
-                      model.get("tier_color", "")))
+                      model.get("tier_style", "")))
     out = []
     for it in items:
         k, v, d = it[0], it[1], it[2]
-        color = it[3] if len(it) > 3 else ""
-        style = f' style="color:{color}"' if color else ""
+        style = it[3] if len(it) > 3 else ""
+        style_attr = f' style="{style}"' if style else ""
         out.append(f'<div class="an"><div class="k">{k}</div>'
-                   f'<div class="v"{style}>{v}</div>'
+                   f'<div class="v"{style_attr}>{v}</div>'
                    f'<div class="d">{d}</div></div>')
     return "".join(out)
 

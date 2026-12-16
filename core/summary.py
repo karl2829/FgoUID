@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from .rating import rating as _rating
+from .rating import rating as _rating, style as _rating_style
 
 # 要比较「最欧 / 最非」的池，至少抽这么多才参与
 MIN_POOL_DRAWS = 30
@@ -147,6 +147,7 @@ def build(model: dict) -> dict:
     pure_five = max(five_total - bag_five - self_n, 1)
     rate = pure_five / pure_draws * 100
     tier, tier_desc, tier_color = _rating(rate)
+    tier_style = _rating_style(rate)
 
     # 最欧 / 最非：不比较福袋（出率机制不同），≥ MIN_POOL_DRAWS 抽才参与
     # 常驻 / 剧情池的五星不计入年度记录（口径同记录卡），抽数也是全历史累计，
@@ -192,6 +193,7 @@ def build(model: dict) -> dict:
         "tier": tier,
         "tier_desc": tier_desc,
         "tier_color": tier_color,
+        "tier_style": tier_style,
         "bag_times": bag_times,
         "bag_five": bag_five,
         "self_n": self_n,
