@@ -25,7 +25,7 @@
 | 礼装羁绊加成 | [modules/bond-bonus.md](modules/bond-bonus.md) | `fgo羁绊户口`、`fgo羁绊加成` |
 | 卡池与活动 | [modules/gacha-event.md](modules/gacha-event.md) | `fgo卡池`、`fgo活动`、`fgo日历` |
 | Chaldea 阵容 | [modules/chaldea.md](modules/chaldea.md) | `fgo阵容/配队/队伍` |
-| 登录 / 导入 | [modules/login-import.md](modules/login-import.md) | `fgo登录/确认/刷新/导入/登出` |
+| 登录 / 导入 | [modules/login-import.md](modules/login-import.md) | `fgo登录/确认/刷新/导入/导入帮助/登出` |
 | 抽卡记录 | [modules/gacha-history.md](modules/gacha-history.md) | `fgo抽卡记录`、`fgo抽卡明细`、`fgo全部抽卡记录`、`fgo时间轴`（`fgo抽卡时间轴`）、`fgo抽卡排行`（`fgo抽卡群排行`） |
 | 个人数据 | [modules/profile.md](modules/profile.md) | `fgo档案`（`fgo我的`）、`fgo周常`（`fgo日常`）、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊` |
 | 趣味模块 | [modules/fun.md](modules/fun.md) | `fgo今日老婆/老公` |
@@ -34,6 +34,8 @@
 | 运维与自检 | [modules/ops.md](modules/ops.md) | `fgo帮助`、`fgo测试`、`fgo诊断`、`fgo问题`、`fgo问题列表`、`fgo拉黑/解黑/黑名单` |
 | 渲染 / 素材 / 缓存（基础设施）| [RENDERING.md](RENDERING.md) | 所有卡片共用；不是业务模块 |
 | 检索与指令路由 | [modules/search-routing.md](modules/search-routing.md) | `fgo<词>`、`fgo从者`、`fgo礼装`、`fgo御主衣服` |
+
+**从者中文试译（JP-only `CN_TL`）**：日服先行、国服未实装的从者默认使用中文试译视图，卡片/资料显示「日服试译 · 非官方」；`fgo从者 ... 日/最新` 保持 JP 原文；不改变国服实装进度。详见 [wiki-data.md](modules/wiki-data.md) §6.10。
 
 ## 指令 → 模块速查
 
@@ -70,7 +72,8 @@
 | `fgo待强化` / `fgo强化 <名>` | 强化列表/强化待办/强化详情 | wiki-data |
 | `fgo登录` / `fgo确认` | 登陆/绑定/授权 | login-import |
 | `fgo刷新` | 增量 | login-import |
-| `fgo导入` | 导入数据 | login-import |
+| `fgo导入` | 导入数据 | login-import（成功后默认发全部抽卡记录卡）|
+| `fgo导入帮助` | 导入教程/导入说明 | login-import（抓包导入步骤）|
 | `fgo登出` | 解绑 | login-import |
 | `fgo问题` / `fgo问题列表` | 反馈/bug | ops |
 | `fgo诊断` | 自检 | ops |

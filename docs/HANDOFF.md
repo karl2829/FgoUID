@@ -1,18 +1,18 @@
-# 新会话交接（2026-12-15）
+# 新会话交接（2026-12-17）
 
 > 给「完全没有上下文的下一个自己」。读完这一页再动代码。
-> 当前以 `git log -1` 为准；本页最后按 **`a801205`** 的同步状态维护。更细的运维步骤见 [`MAINTENANCE.md`](MAINTENANCE.md)，
+> 当前以 `git log -1` 为准；本页最后按 **`22d7809`**（2026-12-17）的同步状态维护。更细的运维步骤见 [`MAINTENANCE.md`](MAINTENANCE.md)，
 > 数据口径见 [`DATA-RULES.md`](DATA-RULES.md)，视觉规范见 [`CARD-STYLE.md`](CARD-STYLE.md)。
 
 ## 1. 六十秒现状
 
 - FGOUID 是 **GsCore（早柚核心）** 的 FGO 国服查询插件：**只做指令，不接 AI 对话**，
   一条指令返回一张图。用户是真实玩家（测试期 9 人绑定），**数据准确性第一**。
-- 仓库：`/home/user/fgo/FGOUID`，分支 `master`；本页校准时最近同步提交为 `a801205`。
-- 远端：`origin`（GitHub `karl2829/FgoUID`）和 `server`（服务器裸仓库）均已同步到 `a801205`。
+- 仓库：`/home/user/fgo/FGOUID`，分支 `master`；本页校准时最近同步提交为 `22d7809`。
+- 远端：`origin`（GitHub `karl2829/FgoUID`）和 `server`（服务器裸仓库）均已同步到 `22d7809`。
 - 服务器：`karl@YOUR_SERVER_HOST`，容器 `ng-gscore`，插件目录 `/opt/ng-data/gscore/plugins/FGOUID`。
-- 测试：`bash tools/test.sh` → **515 passed, 1 skipped**；`python3 tools/check_docs.py` → 通过。
-- 最近一次部署（2026-12-15）：数据同步，已 reset 到 `a801205`；只改 DB/文档/工具，**未重启容器**。
+- 测试：`bash tools/test.sh` → **533 个用例全通过**；`python3 tools/check_docs.py` → 通过。
+- 最近一次部署（2026-12-17）：导入解码/帮助/默认全部记录卡与 JP-only 试译相关代码已部署并重启容器（`22d7809`），插件导入成功。
 
 ## 2. 东西都在哪
 
@@ -35,6 +35,13 @@
   没有 CN/JP 目录；中文/日文是字段，国服实装写 `## 进度`。旧 `entities/*/CN|JP` 不允许再生成。
 - 生成链：`raw` → `gen_canonical_servants.py` / `gen_canonical_ce.py` / `gen_canonical_events.py`；
   从者资料/语音在 `references/lore|voices/<内部ID>.md`（一文件内中/日两段）。
+- **JP-only 中文试译（2026-12-16）**：`scripts/jp_translation.py` + `gen_jp_translations.py` 为 28 位日服先行从者生成
+  `regions.CN_TL`（人工覆盖 `overrides/jp_servant_translations.json` > TM/离线 AI 缓存 `data/jp_translation_cache.json`）；
+  下游默认显示中文试译并标「日服试译 · 非官方」，`fgo从者 ... 日/最新` 保持 JP 原文；不改变 `cn_released`；
+  规则见 fgo-wiki `rules/jp_translation.md`，FGOUID 侧见 [`modules/wiki-data.md`](modules/wiki-data.md) §6.10。
+- **导入链路（2026-12-17）**：`fgo导入` 只接受 `topLogin` 响应正文；私聊 `.txt`/`.json`/`.php` 文件先暂存（5 分钟、只留最新一份），
+  再发 `fgo导入` 才建档；支持 HTTP 响应头/chunked/gzip/URL 编码+Base64；`fgo导入帮助` 返回步骤；导入成功后默认发送「全部抽卡记录」卡。
+  群聊文件不支持；详见 [`modules/login-import.md`](modules/login-import.md)。
 - 若需求涉及知识库/从者卡契约：
   1. 先读 fgo-wiki 的 `README.md`、`RULES.md`、`SCHEMA.md`，以及 FGOUID [wiki-data.md](modules/wiki-data.md)；
   2. `data/*.json` 是生成物，不手改；从者卡管线是 `scripts/gen_servant_cards.py`（raw 直出）；
@@ -78,6 +85,8 @@
 |---|---|---|
 | `fgo测试` `fgo帮助` `fgo诊断` | ✅ | 链路自检、帮助卡、自检 |
 | `fgo登录` / `fgo确认` / `fgo刷新` / `fgo登出` | ✅ | 扫码登录、首同步、增量、解绑；`登陆` 也认 |
+| `fgo导入` / `fgo导入帮助` | ✅ | 私聊抓包导入（HTTP 头/URL 编码/base64/gzip），默认发全部抽卡记录卡；帮助内置步骤；群聊不支持文件 |
+| JP-only 从者中文试译 | ✅ | 28 位日服先行从者默认 `CN_TL` 试译卡/资料，标「日服试译 · 非官方」；`日/最新` 保持 JP 原文；官方 CN 实装后自动让位 |
 | `fgo档案` | ✅ | 御主档案卡（等级、御主礼装、资源、数据统计）|
 | `fgo从者 <名> [套号]` | ✅ | 详情卡；多套技能/宝具/形态可切换（`fgo玛修 2`）|
 | `fgo立绘 <名/编号>` / `fgo<名>立绘` | ✅ | 从者 4 张原立绘 2×2 卡；底部透明叠加信息（职阶/星级/名称/No./画师/声优/来源） |
@@ -141,7 +150,16 @@
 - 礼装补全 CN/JP 双语文档（2725 份 canonical），活动补 `80652`、修 `80594`；
 - `references/lore|voices/{id}.md` 与 `references/skills/{class,append}/<技能>.md` 均为「一文件内中/日两段」；
 - 生成器不再写 references；删除 `gen_cards_jp.py`、`data/servant_cards_jp.json` 和试点目录；
-- FGOUID 侧 `sync_all` 19/19 通过，`craft_essences` 2725、`ce_details` 2735；测试 476 passed。
+- FGOUID 侧 `sync_all` 19/19 通过，`craft_essences` 2725、`ce_details` 2735；测试 476 passed（本次维护时已增至 533 个用例）。
+
+### 6.5 从者中文试译与抓包导入（2026-12-16 ~ 12-17）
+
+- JP-only 28 位从者接入 `CN_TL` 中文试译投影（上游 `data/servant_cards.json` → 下游 `servant_card_entities.current_data`）；
+  主卡/四类资料卡/文字降级显示「日服试译 · 非官方」；中文名可检索，`fgo从者 ... 日/最新` 保持 JP 原文；
+  官方 CN 存在时上游不生成 `CN_TL`，`cn_released` 不变。
+- 导入支持私聊先发 `.txt`/`.json`/`.php` 抓包响应文件再发 `fgo导入`；补齐 HTTP 响应头/chunked/gzip、裸 gzip、
+  国服 URL 编码 + base64 解码；新增 `fgo导入帮助`；导入后默认发「全部抽卡记录」卡；`.php` 后缀可收；
+  `fgo导入 [区服] {JSON}` 修复区服前缀混入 JSON。
 
 ## 7. 下一个新功能怎么开（照这个顺序）
 
@@ -195,7 +213,7 @@
 
 ```bash
 cd /home/user/fgo/FGOUID
-bash tools/test.sh                 # 476 passed 起步，新增功能要加用例
+bash tools/test.sh                 # 533 个用例起步，新增功能要加用例
 python3 tools/check_docs.py        # 模块文档日期与代码提交一致
 ```
 
