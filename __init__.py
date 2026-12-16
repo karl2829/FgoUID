@@ -407,18 +407,26 @@ async def _send_tokou_object_arg(bot: Bot, ev: Event, arg: str) -> None:
             "例如 fgo从者特攻对象 迦摩 / fgo从者特攻对象 阿尔托莉雅·卡斯特 混沌")
     rows = []
     category = None
+    name_query = raw
     tokens = raw.split()
     if len(tokens) >= 2:
         cat = tokou.find_category(tokens[-1])
         if cat:
-            rows = find_servants(" ".join(tokens[:-1]))
+            rest = " ".join(tokens[:-1])
+            rows = find_servants(rest)
             if rows:
                 category = cat
+                name_query = rest
     if not rows:
         rows = find_servants(raw)
     if not rows:
         return await bot.send(f"未找到从者：{raw}（可用「职阶 + 名称」区分重名）")
     if len(rows) > 1:
+        # 同名候选全是万物特攻（如迦摩 Avenger/Assassin）时直接文字提示；
+        # 否则仍列候选让用户用职阶/编号区分。
+        models = [tokou.for_servant(str(r["id"])) or {} for r in rows]
+        if models and all((m.get("item") or {}).get("universal") for m in models):
+            return await bot.send(f"{name_query}是万物特攻从者")
         shown = parse_servant_query(raw)[0] or raw
         return await bot.send(candidate_text(rows, shown))
     await _send_tokou_object_card(bot, ev, rows[0], category)
