@@ -547,7 +547,7 @@ async def fgo_block_list(bot: Bot, ev: Event):
     await bot.send(blacklist_mod.describe())
 
 
-@sv.on_command(("添加白名单", "加白名单", "加入白名单"), block=True)
+@sv.on_command(("添加白名单", "加白名单", "加入白名单", "加白"), block=True)
 async def fgo_allow_add(bot: Bot, ev: Event):
     """把 QQ 加进「记住我」白名单（管理员）。"""
     if _rate_limited(bot, ev):
@@ -565,7 +565,10 @@ async def fgo_allow_add(bot: Bot, ev: Event):
     ok, skipped = [], []
     for q in targets:
         r = self_login.allow_add(q)
-        (ok if r == "ok" else skipped).append((q, r))
+        if r == "ok":
+            ok.append(q)
+        else:
+            skipped.append((q, r))
     lines = []
     if ok:
         lines.append(f"已加入白名单 {len(ok)} 个：" + "、".join(ok))
@@ -593,7 +596,10 @@ async def fgo_allow_remove(bot: Bot, ev: Event):
     done, skipped = [], []
     for q in targets:
         r = self_login.allow_remove(q)
-        (done if r == "ok" else skipped).append((q, r))
+        if r == "ok":
+            done.append(q)
+        else:
+            skipped.append((q, r))
     lines = []
     if done:
         lines.append("已移出白名单：" + "、".join(done))
