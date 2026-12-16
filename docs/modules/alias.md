@@ -14,7 +14,7 @@ depends: [wiki-data, search-routing]
 
 - 是什么：把「玩家叫法」映射到从者/礼装/御主衣服实体；分**内置**与**自定义**两类。
   内置别名的硬规则：**一个别名只命中一个条目**；命中不了唯一目标的别名直接删掉。
-- 给谁用：自由查询 `fgo<词>`、`fgo别名`、别名添加/删除、卡片显示。
+- 给谁用：自由查询 `fgo<词>`、`fgo别名`、别名添加/删除、卡片显示，以及按从者名查询的指令（含 `fgo从者特攻对象 <从者>`，走 `find_servants`）。
 - 关键文件：`core/aliases.py`（自定义别名存储）、`core/alias_card.py`（别名卡）、
   `core/db.py`（内置别名查询）、`tools/sync_from_wiki.py`（内置别名落库）。
 - **不要做**：把图鉴编号当别名；把正式名当别名；保留拼音缩写；让内置别名可删。
@@ -106,7 +106,7 @@ depends: [wiki-data, search-routing]
 | 清理 | `<wiki>/scripts/clean_aliases.py` | 正式名/拼音/歧义清理，同角色指向本体 |
 | 正式名校验 | `core/db.py::entity_name_exists` | 添加别名时拒绝正式名 |
 | 内置修正 | `tools/fix_default_aliases.py` | 同名从者的别名按职阶/编号归位 |
-| 查询 | `core/db.py::alias_targets` / `alias_types` / `builtin_aliases` | 别名 → 实体；卡面显示 |
+| 查询 | `core/db.py::find_servants` / `alias_targets` / `alias_types` / `builtin_aliases` | 从者卡/特攻对象等指令先查自定义别名再查内置别名；别名 → 实体；卡面显示 |
 | 自定义 | `core/aliases.py::add/remove/list_of/for_target` | `user_aliases.json`，`bot` 桶，线程锁 |
 | 别名卡 | `core/alias_card.py::model_for/alias_html` | 内置+自定义两栏；数字别名过滤规则 |
 | 指令 | `__init__.py::fgo_alias`、`_alias_query` | 添加/删除/查询；查询 `allow_cno=False` |
@@ -135,6 +135,7 @@ wiki alias_map.json → sync_from_wiki → aliases 表 → alias_targets/alias_t
   - `fgo215` → 剑式（别名）；`fgo从者 215` → 斯卡蒂（No.215）
   - `fgo别名 剑 5星 两仪式` → 别名卡含 `215`
   - `fgo别名 添加 摩根 蛾子王` → 再发 `fgo蛾子王` 命中摩根
+  - `fgo别名 添加 阿尔托莉雅·卡斯特 汇呆` → `fgo从者特攻对象 汇呆` 命中该从者
 
 ## 9. 已知限制与坑
 
@@ -152,3 +153,4 @@ wiki alias_map.json → sync_from_wiki → aliases 表 → alias_targets/alias_t
 | 2026-12-08 | 建立模块文档（P1）| 本次 |
 | 2026-12-09 | 别名唯一化：清理正式名/拼音/跨角色歧义；同角色指向本体；正式名拒绝添加 | 本次 |
 | 2026-12-09 | 修正 Alter 别名：黑无毛→No.3，骑无毛→No.179 | 本次 |
+| 2026-12-16 | 从者名查询（`find_servants`）统一读取用户自定义别名；`fgo从者特攻对象` 等指令可用 `汇呆` 等别名 | 本次 |
