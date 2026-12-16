@@ -2,7 +2,7 @@
 module: summary
 title: 数据汇总
 status: stable
-updated: 2026-12-15
+updated: 2026-12-16
 code: [core/summary.py, core/summary_card.py, core/journey.py, core/journey_card.py, core/grand_view.py, core/nickname.py]
 tests: [tests/test_summary.py, tests/test_journey.py, tests/test_grand_view.py, tests/test_nickname.py]
 depends: [login-import, gacha-history, profile, wiki-data]
@@ -316,3 +316,4 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
 | 2026-12-14 | **修复**：`ce_art_for` 不再按快照有无 `art` 字段分流（新快照走卡面竖图导致裁切变形），统一 `EquipFaces` 横图；页脚加 `build <hash>` 便于对版本 | 本次 |
 | 2026-12-14 | 冠位编队改 **9 席一排竖卡版式**（1:1 复刻游戏内）：全身立绘 + 3 行礼装卡面遮挡下半身、职阶图标左上、宝具右上、等级金色居中在礼装上方；去掉职阶大徽记/技能行/生命攻击；`core/grand_view.py` 新增 `cards_html_board()`，档案仍用紧凑版 | 本次 |
 | 2026-12-15 | 年终总结评级标签与出货率 KPI 统一用 `core/rating.py` 的等级色（与群排行同表） | 本次 |
+| 2026-12-16 | 年终总结评级/出货率改用 `rating.style` 的 `TIER_STYLE`；冠位欧皇显示蓝金文字渐变 | 本次 |

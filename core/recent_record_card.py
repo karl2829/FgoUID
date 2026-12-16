@@ -189,7 +189,8 @@ def html(data: dict, saved_at: int = 0) -> str:
         repl = {
             "WARN": warn,
             "TIER": esc(rating.get("tier") or "—"),
-            "TIER_COLOR": esc(rating.get("color") or "#E3C36B"),
+            "TIER_STYLE": (rating.get("style")
+                           or f"color:{esc(rating.get('color') or '#E3C36B')}"),
             "TIER_DESC": esc(rating.get("desc") or ""),
             "PCT_OK": _pct(s.get("draws")),
             "PCT_UN": _pct(s.get("unverified_draws")),

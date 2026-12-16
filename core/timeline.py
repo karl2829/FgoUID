@@ -266,7 +266,7 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
     best_draw = max(draw_rows, key=lambda r: r["draws"]) if draw_rows else {"month": "", "draws": 0}
     five_month = max(rows, key=lambda r: r["five"]) if rows else {"month": "", "five": 0}
     hour_pref, hour_pct = _hour_pref(meta)
-    from .rating import rating as _rating_of
+    from .rating import rating as _rating_of, style as _rating_style
 
     # 窗口内的福袋：五星数取 grid_year 的 bag 五星；次数取 monthly_bag 的卡池次数。
     # 老档案没有 gy 时 monthly_bag 只有次数，按「一袋一五星」处理。
@@ -291,6 +291,7 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
     pure_draws_win = max(draws_total - bag_draws_win, 1)
     win_rate = _pure_rate(five_total, draws_total, bag_five_win, bag_times_win)
     tier, tier_desc, tier_color = _rating_of(win_rate)
+    tier_style = _rating_style(win_rate)
     # 福袋按「开池时间」归年：有些福袋是跟着主线进度慢慢放出来的，
     # ended_at 是 2038 这种占位值，不能用；按官方开池日期算，
     # 等价于按「已经打完主线的玩家」的进度。
@@ -317,6 +318,7 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
         "tier": tier,
         "tier_desc": tier_desc,
         "tier_color": tier_color,
+        "tier_style": tier_style,
         "hour_pref": hour_pref,
         "hour_pct": hour_pct,
         "avg_per_five": round(pure_draws_win / pure_five_win, 1) if pure_five_win else 0.0,

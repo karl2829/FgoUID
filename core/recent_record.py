@@ -511,6 +511,8 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
                              _rating.SPECIAL_COLORS["人理待续"])
     else:
         tier, desc, color = _rating.rating(rate)
+    rating_style = (f"color:{color}" if tier in _rating.SPECIAL_COLORS
+                    else _rating.style(rate))
     m = model or {}
     push = m.get("push") or {}
     display_uid = str(uid or "").split(":")[-1]
@@ -550,7 +552,7 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
                     "before_pools": len(before),
                     "bag_times": bag_times, "bag_four": bag_four,
                     "excluded_draws": missing_draws},
-        "rating": {"tier": tier, "desc": desc, "color": color},
+        "rating": {"tier": tier, "desc": desc, "color": color, "style": rating_style},
         "five_grid": five_grid,
         "sum_pools": sum_pools,
         "sum_stat": {"total": int(sum_stat["total"]), "up": int(sum_stat["up"]),

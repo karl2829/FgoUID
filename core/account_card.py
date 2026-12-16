@@ -74,7 +74,7 @@ CLASS_ORDER = {"saber": 1, "archer": 2, "lancer": 3, "rider": 4, "caster": 5,
                "alterEgo": 10, "moonCancer": 11, "foreigner": 12, "pretender": 13}
 
 # 欧非评级（FGO 化）：统一入口 core/rating.py
-from .rating import rating as _rating_of  # noqa: E402
+from .rating import rating as _rating_of, style as _rating_style  # noqa: E402
 
 
 def _class_rows(cnt, totals: dict) -> list[dict]:
@@ -431,6 +431,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
     rate = (pure_five / pure_draws * 100) if pure_draws else 0.0
     ratio = rate / 1.0                         # 相对官方 1%
     tier, desc, tier_color = _rating_of(rate)
+    tier_style = _rating_style(rate)
 
     # 五星网格：限定/常驻简单用是否在常驻卡池近似不了，先按职阶+宝具等级排
     owned_ids = {int(r["svtId"]) for r in (rep.get("userSvt") or [])}
@@ -1565,6 +1566,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         "tier": tier,
         "tier_desc": desc,
         "tier_color": tier_color,
+        "tier_style": tier_style,
         "res": res,
         "res_pct": res_pct,
         "apples": apples,
@@ -2573,6 +2575,7 @@ def card_html(model: dict) -> str:
         "TIER": esc(model["tier"]),
         "TIER_DESC": esc(model["tier_desc"]),
         "TIER_COLOR": model["tier_color"],
+        "TIER_STYLE": model.get("tier_style") or f'color:{model["tier_color"]}',
         "GRID": ((cells + year_sum + ("" if model.get("mode") == "all" else year_tile))
                  if cells
                  else '<div class="empty">今年还没有五星记录</div>'),
