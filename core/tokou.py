@@ -66,6 +66,25 @@ def all_targets() -> dict[str, dict]:
     return out
 
 
+def _trait_aliases() -> dict[str, list[str]]:
+    """特性索引里的简称/别名（如 兽科→魔兽型从者、动物特性→兽科从者）。"""
+    try:
+        con = _conn()
+        try:
+            rows = con.execute("SELECT key, data FROM trait_entities").fetchall()
+        finally:
+            con.close()
+    except Exception:
+        return {}
+    out: dict[str, list[str]] = {}
+    for r in rows:
+        d = _loads(r["data"])
+        aliases = [str(a) for a in (d.get("aliases") or []) if a]
+        if aliases:
+            out[str(d.get("key") or r["key"])] = aliases
+    return out
+
+
 def _targets_for(keys: list[str]) -> dict[str, dict]:
     if not keys:
         return {}
@@ -158,6 +177,7 @@ def categories(items: list[dict] | None = None,
     """全部特攻类别（攻击者为条目）；索引/类别查询都用这一份。"""
     items = items if items is not None else list_servants()
     targets = targets if targets is not None else all_targets()
+    trait_alias = _trait_aliases()
     attackers: dict[str, list[dict]] = collections.defaultdict(list)
     for it in items:
         for k in it.get("target_groups") or []:
@@ -173,6 +193,7 @@ def categories(items: list[dict] | None = None,
             continue
         out.append({
             "key": key, "name": str(t.get("name") or key),
+            "aliases": trait_alias.get(key, []),
             "kind": str(t.get("kind") or "unknown"), "group": "",
             "count": len(rows), "servants": list(rows),
             "target_count": int(t.get("count") or 0),
@@ -180,7 +201,8 @@ def categories(items: list[dict] | None = None,
     # 万物：独立条目，数量=万物特攻从者数
     universal = [it for it in items if it.get("universal")]
     out.append({
-        "key": "universal", "name": "万物", "kind": "universal", "group": "万物",
+        "key": "universal", "name": "万物", "aliases": [],
+        "kind": "universal", "group": "万物",
         "count": len(universal), "servants": universal, "target_count": 0,
     })
     # 状态目标归入万物组，但每个状态仍是可查询条目（爱炎/魅惑/毒/灼伤…）
@@ -193,6 +215,7 @@ def categories(items: list[dict] | None = None,
             continue
         states.append({
             "key": key, "name": str(t.get("name") or key),
+            "aliases": [],
             "kind": "state", "group": "万物",
             "count": len(rows), "servants": list(rows),
             "target_count": int(t.get("count") or 0),
@@ -213,7 +236,8 @@ def find_category(query: str, entries: list[dict] | None = None) -> dict | None:
         return None
     entries = entries if entries is not None else categories()
     for e in entries:
-        if q in (_norm_query(e["name"]), _norm_query(e["key"])):
+        names = [e.get("name"), e.get("key")] + list(e.get("aliases") or [])
+        if any(q == _norm_query(n) for n in names):
             return e
     return None
 
@@ -343,14 +367,22 @@ def combo_groups(model: dict, category: dict | None = None,
             "total": len(rows), "omitted": 0,
         })
 
-    if limit and limit > 0 and len(groups) <= limit:
+    if limit and limit > 0:
         total = sum(len(g["shown"]) for g in groups)
         if total > limit:
+            # 只能省略「单重」（只命中一个类别）的从者头像；二重/三重组合必须完整保留。
             while total > limit:
-                candidates = [i for i, g in enumerate(groups) if len(g["shown"]) > 1]
-                if not candidates:
-                    break
-                idx = max(candidates, key=lambda i: (len(groups[i]["shown"]), -i))
+                multi_left = [i for i, g in enumerate(groups)
+                              if len(g.get("keys") or []) == 1 and len(g["shown"]) > 1]
+                if multi_left:
+                    idx = max(multi_left, key=lambda i: (len(groups[i]["shown"]), -i))
+                else:
+                    # 单重都只剩 1 位仍超限时，才允许把单重组降到 0；绝不动多重组合
+                    only_one = [i for i, g in enumerate(groups)
+                                if len(g.get("keys") or []) == 1 and len(g["shown"]) > 0]
+                    if not only_one:
+                        break
+                    idx = max(only_one, key=lambda i: (len(groups[i]["shown"]), -i))
                 groups[idx]["shown"].pop()
                 total -= 1
             for g in groups:
@@ -493,6 +525,8 @@ def format_targets(model: dict, category: dict | None = None) -> str:
                 names = [f"{s.get('name', '')}(#{s.get('collection_no')}){_servant_marks(s)}"
                          for s in group_rows]
                 lines.append(f"  {cls_cn}（{len(group_rows)}）：" + "、".join(names))
+        if g.get("omitted"):
+            lines.append(f"  …… 等 {g['omitted']} 位（头像省略）")
     for note in combos.get("notes") or []:
         if note:
             lines.append("说明：" + note)

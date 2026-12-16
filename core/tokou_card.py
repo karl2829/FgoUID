@@ -233,7 +233,11 @@ def _target_body(model: dict, category: dict | None = None,
         )
         if g.get("shown"):
             markers = alloc.assign([_form_labels_for(s) for s in g["shown"]])
-            out.append(avatar_grid(g["shown"], markers))
+            tail = ""
+            if g.get("omitted"):
+                tail = (f'<div class="more"><b>…</b>'
+                        f'<span>等 {int(g["omitted"])} 位</span></div>')
+            out.append(avatar_grid(g["shown"], markers, show_class=True, tail=tail))
         elif g.get("note"):
             out.append(f'<div class="state-note">{_esc(g["note"])}</div>')
         else:
