@@ -27,3 +27,13 @@ def data_dir() -> Path:
 
 def file(name: str) -> Path:
     return data_dir() / name
+
+
+def keep_recent(folder: Path, pattern: str, keep: int = 20) -> None:
+    """同前缀卡片缓存保留最近 N 个（让切换礼装/特性/查询条件后能命中旧缓存）。"""
+    try:
+        files = sorted(folder.glob(pattern), key=lambda p: p.stat().st_mtime, reverse=True)
+        for p in files[max(0, int(keep)):]:
+            p.unlink(missing_ok=True)
+    except Exception:
+        pass

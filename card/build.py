@@ -220,13 +220,15 @@ def _cw(t: str) -> float:
 
 
 def build_asc_specs(data: dict) -> str:
-    """多灵基属性：同一从者不同再临阶段属性/阵营不同（如所长 1·2 秩序恶、3 秩序善）。"""
-    specs = data.get("ascension_specs") or []
-    if len(specs) < 2:
+    """战斗形象属性差异：只列相对基础形态有变化的形态，紧凑一行展示。"""
+    specs = [sp for sp in (data.get("ascension_specs") or []) if sp.get("alignment")]
+    if not specs:
         return ""
-    return "".join(
-        f'<span class="as-i"><b>{sp.get("label", "")}</b>{sp.get("alignment", "")}</span>'
-        for sp in specs if sp.get("alignment"))
+    items = "".join(
+        f'<span class="as-i"><b>{sp.get("label", "")}</b>'
+        f'<span>{sp.get("alignment", "")}</span></span>'
+        for sp in specs)
+    return '<span class="as-lead">形态差异</span>' + items
 
 
 def build_traits(data: dict, budget: float = 88.0) -> str:

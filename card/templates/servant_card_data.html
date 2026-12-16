@@ -364,10 +364,12 @@ body{padding:40px;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-ser
 .specs .sp i{font-style:normal;font-size:12.5px;letter-spacing:.04em;color:#6C7A90}
 .specs .sp b{font-weight:400;font-size:15.5px;color:var(--text-1);letter-spacing:.02em}
 .specs .sp b.gold{color:var(--gold-hi)}
-.asc-specs{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px;font-size:12.5px;color:var(--text-3)}
-.asc-specs .as-i{padding:2px 9px;border-radius:5px;background:rgba(255,255,255,.04);
-  border:1px solid rgba(255,255,255,.10);letter-spacing:.02em}
-.asc-specs .as-i b{font-weight:400;color:var(--gold-hi);margin-right:5px}
+.asc-specs{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px;margin-top:7px;font-size:12.5px;color:#A8B3C4;white-space:nowrap;letter-spacing:.02em}
+.asc-specs .as-lead{font-size:10.5px;color:#6C7A90;letter-spacing:.14em;margin-right:2px}
+.asc-specs .as-i{display:inline-flex;align-items:baseline;gap:6px;white-space:nowrap}
+.asc-specs .as-i b{font-weight:500;color:var(--gold-hi)}
+.asc-specs .as-i span{color:#DCE4EF}
+.asc-specs .as-i + .as-i::before{content:"｜";color:rgba(255,255,255,.18);margin-right:8px}
 .hr2{height:1px;margin:14px 0 0;
   background:linear-gradient(90deg,var(--g32) 0%,var(--g12) 60%,rgba(201,162,39,0) 100%)}
 

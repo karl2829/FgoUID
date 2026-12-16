@@ -62,15 +62,16 @@ def test_ce_effect_servant_placeholder_cleaned():
 
 
 def test_multi_ascension_specs_rendered():
-    """战斗形象口径：第1/2阶段+地球总统灵衣 秩序·恶；第3阶段 秩序·善（所长）。"""
+    """战斗形象差异：顶部已有基础属性，额外只列第3阶段 秩序·善（人）。"""
     model = dict(db.load_card_model("4000100"))
     _attach_ascension(model, "4000100")
     html = build.build_html(model)
     body = html.split("</style>", 1)[1]
-    assert "战斗形象「第1阶段」" in body and "战斗形象「第2阶段」" in body
-    assert "战斗形象「简易灵衣：地球总统」" in body
-    assert "战斗形象「第3阶段」" in body
-    assert "秩序·恶（星）" in body and "秩序·善（人）" in body
+    seg = re.search(r'<div class="asc-specs">(.*?)</div>', body, re.S)
+    assert seg and "形态差异" in seg.group(1)
+    assert "第3阶段" in seg.group(1) and "秩序·善（人）" in seg.group(1)
+    assert "第1阶段" not in seg.group(1) and "地球总统" not in seg.group(1)
+    assert "秩序·恶（星）" not in seg.group(1)
     assert "灵基 1·2" not in body and "灵基 4" not in body
 
 

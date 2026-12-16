@@ -289,9 +289,7 @@ async def _get_png(html: str, prefix: str, quality: str,
             pass
     try:
         path.write_bytes(png)
-        for stale in folder.glob(f"{prefix}_*.img"):
-            if stale.name != path.name:
-                stale.unlink(missing_ok=True)
+        store.keep_recent(folder, f"{prefix}_*.img", 20)
     except Exception:
         pass
     return png
@@ -305,7 +303,7 @@ async def get_list_png(items: list[dict], quality: str = "hd",
     sel = select_servants(items, cls_key, MAX_SERVANTS)
     html = list_html(items, cls_key, cls_label, sel=sel)
     return await _get_png(
-        html, "tokou_list", pre_quality(quality, sel["shown"]),
+        html, "tokou_list", pre_quality(quality, sel["shown"] * 2),
         images_fn=lambda: fetch_faces(sel["servants"]))
 
 
@@ -323,5 +321,5 @@ async def get_target_png(model: dict, quality: str = "hd",
         if g["sel"] is not None:
             servants.extend(g["sel"]["servants"])
     return await _get_png(
-        html, "tokou_target", pre_quality(quality, weight),
+        html, "tokou_target", pre_quality(quality, weight * 2),
         images_fn=lambda: fetch_faces(servants))

@@ -53,3 +53,11 @@ def test_pinyin_abbreviations_removed_but_numbers_kept():
     assert alias_targets("215")                          # 数字别名保留
     assert len(alias_targets("215")) == 1
     assert len(alias_targets("C呆")) == 1
+
+
+def test_override_alias_keeps_builtin_targets():
+    """「所长」这类 overrides 手工叫法也要能被内置别名检索/放行（fgo所长）。"""
+    from core.db import alias_types
+
+    assert alias_targets("所长") == [("servant", "4000100")]
+    assert alias_types("所长") == {"servant"}
