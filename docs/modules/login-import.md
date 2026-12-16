@@ -130,32 +130,33 @@ depends: []
 
 ## 9.1 自用登录（脚本触发，无指令）
 
-**定位**：给**部署者本人**省掉反复扫码的工具，不是面向用户的功能。
+**定位**：给**白名单里的熟人**（含部署者自己）省掉反复扫码的工具，不是面向公开用户的功能。
 实现细节、排查表和协议要点见 [`tools/SELF-LOGIN.md`](../../tools/SELF-LOGIN.md)。
 用户侧永远只有「扫码」和「导入」两条路，**没有任何地方会向用户索要账号密码**。
 
 | 层 | 文件 | 作用 |
 |---|---|---|
-| **管理员入口** | `__init__.py::fgo_login_confirm` | 管理员扫码成功后 `remember()` 记住 `access_key`；普通用户不落任何凭据 |
+| **记住入口** | `__init__.py::fgo_login_confirm` | `FGOUID_REMEMBER_UIDS` 白名单里的 QQ 在 `fgo确认` 后带「记住我」时 `remember()` 记住 `access_key`；其他用户不落任何凭据 |
 | 换 token | `core/passport.py` | 账号密码 → `access_key`（CLI 备选，RSA 加密上送，密码只在内存） |
-| 存续期 | `core/self_login.py` | 只存 `access_key` + 区服 + UID（600，仓库外）；`renew()` 免扫码换会话 |
-| 命令 | `tools/self_login.py` | `scan`（推荐）/ `login`（备选）/ `check` / `status` / `renew` / `forget` |
+| 存续期 | `core/self_login.py` | 只存 `access_key` + 区服 + UID（600，仓库外）；按 QQ 分开存；`renew()` 免扫码换会话 |
+| 命令 | `tools/self_login.py` | `scan`（推荐）/ `login`（备选）/ `check` / `status` / `renew` / `forget` / `forget-rg` |
 | 插件接入 | `__init__.py::_renew_self_session` | `fgo刷新` 发现会话过期时先尝试续期，失败才退回「请重新登录」 |
 
 **规则（硬）**
 
-1. **仅管理员**：只有 `is_admin(ev)` 才会在扫码后记住凭据；`fgo登出` 会一并删掉。
+1. **白名单 + 记住我**：只有 `FGOUID_REMEMBER_UIDS` 里的 QQ 且 `fgo确认` 文字含「记住我」才会记住凭据（管理员也走白名单）；`fgo登出` 只删自己那条。
 2. **不注册指令**：`self_login` / `passport` 不出现在任何 `@sv.on_command` / `on_fullmatch` 里，
    `tests/test_self_login.py::test_no_command_registration` 守着。
 3. **密码不落盘、不进日志**：只走 `getpass`；`save()` 有字段白名单，多塞的键写不进文件。
 4. **单账号绑定**：凭据里的 `game_uid` 必须与当前绑定档案一致，否则 `renew()` 直接返回 `None`。
 5. **不绕验证**：官方返回安全验证 / 风控时抛 `VerificationRequired`，脚本失败退出，不重试。
 6. **默认关闭**：没有凭据文件、或 `FGOUID_SELF_LOGIN=off` 时，行为与改动前逐字一致。
+7. **多人隔离**：凭据文件 v2 按 QQ 分开存（兼容旧单条记录）；`renew(qq)` 只读该 QQ 的记录。
 
 **用法**
 
 ```bash
-# 推荐：管理员自己在机器人里 fgo登录 → fgo确认 → 扫码，会自动记住 access_key
+# 推荐：白名单里的人在机器人里 fgo登录 → fgo确认 记住我 → 扫码，会记住 access_key
 # 下面是命令行备选（没有机器人环境时）：
 
 python tools/self_login.py scan --qq <QQ>      # 扫码换 access_key，不撞验证码
@@ -163,7 +164,7 @@ python tools/self_login.py login --account you@example.com --qq <QQ>   # 备选
 python tools/self_login.py check
 python tools/self_login.py status
 python tools/self_login.py renew --qq <QQ>     # 排查用
-python tools/self_login.py forget
+python tools/self_login.py forget --qq <QQ>     # 只删这个人的凭据（不传 --qq 清空全部）
 ```
 
 扫码和密码最后换到的是同一个 `access_key`，区别只是「怎么拿」：

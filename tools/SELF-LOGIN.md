@@ -1,13 +1,13 @@
-# 自用登录（管理员免扫码）
+# 记住登录（白名单免扫码）
 
-> **只对部署者（GsCore `masters` 里的 QQ）生效，不是插件功能。** 普通用户永远只有
-> 「扫码」和「导入」，插件不会向任何用户索要账号密码。本文和实现放在一起，改协议时两处一起改。
+> **只对 `FGOUID_REMEMBER_UIDS` 白名单里的 QQ 生效（部署者自己也要在里面），不是公开功能。**
+> 公开用户仍只有「扫码」和「导入」，插件不会向任何用户索要账号密码。本文和实现放在一起，改协议时两处一起改。
 
 ## 1. 两条路
 
 | 方式 | 做什么 | 需要什么 | 推荐度 |
 |---|---|---|---|
-| **管理员扫码**（默认） | 管理员发一次 `fgo登录` → `fgo确认`，插件**自动记住这次拿到的 `access_key`** | 无 | ✅ 首选 |
+| **机器人内「记住我」**（默认） | 白名单 QQ 发 `fgo登录` → `fgo确认 记住我`，插件**记住这次拿到的 `access_key`** | QQ 在 `FGOUID_REMEMBER_UIDS` 里 | ✅ 首选 |
 | **CLI 扫码/密码**（备选） | `tools/self_login.py scan` / `login`，手动换 `access_key` | `qrcode`（scan）/ `cryptography`（login） | 没有机器人环境时用 |
 
 两条路的产物一样：一份只含 `access_key`（约 30 天）、区服、UID 的凭据文件（600）。
@@ -15,10 +15,10 @@
 
 代价：续期 = 重新登录 = **顶掉手机上的游戏会话**。所以只在不在游戏里时刷新。
 
-## 2. 管理员扫码（最短路径）
+## 2. 机器人内「记住我」（最短路径）
 
 ```text
-管理员私聊：fgo登录 → fgo确认 → 手机扫码
+白名单 QQ 私聊：fgo登录 → fgo确认 记住我 → 手机扫码
         │
         ├─ SDK status 返回 access_key
         ├─ 插件顺手 self_login.remember(): 存 {qq, bili_uid, region, access_key}
@@ -28,9 +28,10 @@
         └─ 会话过期 → self_login.renew(): access_key → member → login.php → 新会话
 ```
 
-- 只有 `is_admin(ev)` 为真（GsCore `masters` 或 `FGOUID_ADMIN_UIDS`）才会记，普通用户不落任何凭据；
-- 扫码那次会顺带提示「已记住这次授权（仅管理员）」；
-- `fgo登出` 会连凭据一起删掉。
+- 条件：`fgo确认` 的文字里含「记住我」，且 QQ 在 `FGOUID_REMEMBER_UIDS`（逗号分隔）白名单里；
+  **管理员不再特殊**，不在白名单的人照样只能扫码/导入；
+- 扫码那次会提示「已记住授权：约 30 天内免扫码；本机保存的是账号级授权，发 fgo登出 可清除。」；
+- 凭据按 QQ 分开存（文件 v2，兼容旧单条记录）；`fgo登出` **只删自己那条**。
 
 ### 为什么不用密码
 
@@ -74,7 +75,7 @@ python3 tools/self_login.py scan --qq 123456
 
 | 命令 | 需要 | 缺了会怎样 |
 |---|---|---|
-| 管理员扫码（`fgo登录`） | 无 | — |
+| 白名单 QQ `fgo确认 记住我` | 无 | — |
 | `scan` | `qrcode`（插件容器自带） | 直接报错并给出安装方式 |
 | `login` | `cryptography` | 提示 `pip install cryptography` |
 | `check` | `cryptography`（只测加密） | 明确报出缺依赖 |
@@ -84,7 +85,7 @@ python3 tools/self_login.py scan --qq 123456
 
 | 方式 | 验证什么 |
 |---|---|
-| 管理员 `fgo登录` → `fgo刷新` | 端到端：扫码 → 记住 → 自动续期 → 同步 |
+| `fgo登录` → `fgo确认 记住我` → `fgo刷新` | 端到端：扫码 → 记住 → 自动续期 → 同步 |
 | `check` | 签名、SDK 接口可达、RSA 公钥可解析（不需要账号） |
 | `status` | 存了多久、游戏 UID、最近一次续期成功时间 |
 | `renew --qq <QQ>` | 已有 `access_key` 还能不能换会话 |
@@ -101,8 +102,8 @@ python3 tools/self_login.py scan --qq 123456
 
 | 文件 | 职责 |
 |---|---|
-| `__init__.py` | `fgo登录` 里给管理员 `remember()`；首次同步 `set_game_uid()`；`fgo刷新` 触发续期；`fgo登出` 清理 |
-| `core/self_login.py` | 凭据存取（字段白名单）、`remember/adopt/set_game_uid/renew`、单账号/区服校验 |
+| `__init__.py` | `fgo确认 记住我`（白名单）里 `remember()`；首次同步 `set_game_uid()`；`fgo刷新` 触发续期；`fgo登出` 清理自己 |
+| `core/self_login.py` | 凭据存取（字段白名单、按 QQ 分开）、`remember/adopt/set_game_uid/renew`、单账号/区服校验 |
 | `core/passport.py` | 账号密码 → `access_key`（仅 CLI `login` 用）；验证码即停 |
 | `tools/self_login.py` | CLI：`scan` / `login` / `check` / `status` / `renew` / `forget` |
 | `tests/test_passport.py` / `tests/test_self_login.py` | 加密回环、错误码、密码不落盘/不进日志、无指令注册 |
@@ -126,6 +127,7 @@ python3 tools/self_login.py scan --qq 123456
 | `saved_at` / `last_ok_at` | 保存时间 / 最近一次续期成功时间 |
 
 **没有密码字段。** `save()` 只写白名单里的键，多塞一个 `password` 也写不进文件。
+多个用户时文件是 `{"version": 2, "users": {"<qq>": {...}}}`，旧的单条记录仍能读。
 
 ### 30 天是估计，不是实测
 
@@ -136,7 +138,8 @@ python3 tools/self_login.py scan --qq 123456
 
 | 约束 | 落点 | 守护测试 |
 |---|---|---|
-| 仅管理员 | `is_admin(ev)` 才 `remember` | 人工核对 |
+| 白名单 + 记住我 | `remember_allowed(qq)` 且 `fgo确认` 文字含「记住我」才 `remember` | `test_remember_allowed_reads_env` |
+| 多人隔离 | 按 QQ 存取；`clear(qq)` 只删自己 | `test_multi_user_remember_and_isolation` |
 | 不注册指令 | 三个文件都没有 `sv` / `on_command` | `test_no_command_registration` |
 | 密码不落盘 | 凭据白名单无 `password` | `test_save_drops_unknown_fields` |
 | 密码不进日志 | `passport` 不打日志，异常不带密码 | `test_password_never_logged` |
@@ -144,13 +147,13 @@ python3 tools/self_login.py scan --qq 123456
 | 区服绑定 | `renew()` 校验 `region` | `test_renew_rejects_region_mismatch` |
 | 验证码即停 | `VerificationRequired` 只抛不重试 | `test_captcha_raises_and_does_not_retry` |
 | 默认关闭 | 没凭据 / `FGOUID_SELF_LOGIN=off` 时行为不变 | `test_disabled_switch` |
-| 登出清理 | `fgo登出` 调 `clear()` | 人工核对 |
+| 登出清理 | `fgo登出` 调 `clear(qq)` | `test_multi_user_remember_and_isolation` |
 
 ## 8. 失败排查
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| 管理员扫码后没说「已记住」 | 不是 `masters` 里的 QQ | 在 GsCore 配置或 `FGOUID_ADMIN_UIDS` 里加自己 |
+| `fgo确认 记住我` 后没说「已记住」 | QQ 不在 `FGOUID_REMEMBER_UIDS` 白名单里 | 把 QQ 加进 `FGOUID_REMEMBER_UIDS`（逗号分隔）并重启 |
 | `fgo刷新` 说「本机的自动登录没成功」 | access_key 过期 / UID 或区服不符 | `status` 看天数与 UID；`renew` 定位；重新扫码 |
 | 手机游戏被踢下线 | 续期就是重新登录 | 正常现象，别边挂机边刷 |
 | `scan` 打出网址不是二维码 | 没装 `qrcode` | 进容器跑 / `pip install qrcode` / `--qr-png` |
@@ -191,7 +194,7 @@ python3 tools/self_login.py scan --qq 123456
 - **结论**：按最大可能性当作「**B站账号级登录态**」——能读账号数据，写操作不能假设无效，
   约 30 天，改密码才会失效。
 
-⇒ **普通用户绝不存**；管理员存可以，但要知道这是账号级凭据，不是游戏钥匙。
+⇒ **公开用户绝不存**；只有白名单熟人（含部署者）能显式「记住我」，且要知道这是账号级凭据，不是游戏钥匙。
 
 ### 11.2 access_key 真实寿命（进行中）
 
@@ -248,7 +251,7 @@ python3 tools/self_login.py probe --rg
 **据此定案：**
 
 - `rgusk` 不能做长期凭据，也不能给用户存；续期**只能用 `access_key`**；
-- 管理员 `fgo登录` 不再额外存 `rgusk`；`fgo刷新` 续期直接走 `access_key`；
+- `fgo登录` 不再额外存 `rgusk`；`fgo刷新` 续期直接走 `access_key`；
 - `capture-rg` / `probe` 仅保留作排障工具；`forget-rg` 可清掉凭据里的 rg 字段；
 - `rguid` 稳定不变；手机登录游戏会顶掉会话（`resCode 88`），但**不会作废 `access_key`**。
 
@@ -259,7 +262,7 @@ python3 tools/self_login.py probe --rg
 
 | 实测结果 | 结论 |
 |---|---|
-| access_key ≥ 30 天 | 维持现状（管理员扫码即可，普通用户不值得存） |
+| access_key ≥ 30 天 | 维持现状（白名单扫码即可，公开用户不值得存） |
 | access_key 只有几天 | 缩短重扫周期（rgusk 不能替代） |
 | rgusk 一次性（**已证实**） | 不能替代 access_key；也不给用户 |
 
@@ -269,7 +272,7 @@ python3 tools/self_login.py probe --rg
 |---|---|
 | 2026-12-14 | 初版：CLI `check/login/status/renew/forget`、凭据白名单、单账号/区服校验、自动续期 |
 | 2026-12-14 | 实测服务器 `login` 必撞验证 → 新增 `scan`；缺 `qrcode` 时直接报错 |
-| 2026-12-14 | **改为主路径：管理员 `fgo登录` 扫码即记住 `access_key`**；CLI 降为备选；`fgo登出` 清理凭据 |
+| 2026-12-14 | **改为主路径：`fgo登录` 扫码即记住 `access_key`**；CLI 降为备选；`fgo登出` 清理凭据 |
 | 2026-12-14 | 增加「待实测」一节：access_key 寿命 / rgusk 稳定性，以及什么结果会改变结论 |
 | 2026-12-14 | access_key 定为「账号级」；新增 `capture-rg` / `probe` 两个诊断命令 |
 | 2026-12-14 | 首轮观察：rguid 稳定、rgusk 每次轮换、旧值轮换后立刻仍可用 |
@@ -277,3 +280,4 @@ python3 tools/self_login.py probe --rg
 | 2026-12-15 | 管理员续期改为「先 rgusk、失败回退 access_key」，用于实机测 rgusk 有效期 |
 | 2026-12-16 | 实机：21:37 rgusk 成功；00:46、02:04 均失败(resCode 88)回退 access_key |
 | 2026-12-16 | **定案：rgusk 一次性，续期改回只用 access_key**；新增 `forget-rg` |
+| 2026-12-16 | **白名单 + `记住我`**：`FGOUID_REMEMBER_UIDS` 里的 QQ 才记；管理员不再特殊；多人按 QQ 分开存；`fgo登出` 只删自己 |
