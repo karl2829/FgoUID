@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
-"""战斗形象标签的紧凑展示：头像只挂编号，非阶段形态再配图例。
+"""战斗形象标签的紧凑展示：一个形态组合只占一个编号。
 
-- ①/②/③ 固定保留给「战斗形象第1/2/3阶段」，玩家不需要看注释；
-- 灵衣/特殊形态从 ④ 起，按出现顺序编号，组内/职阶区底部列完整 `战斗形象「…」`。
-- 全形态都满足条件时不显示任何编号。
+- 只命中单个阶段时，①/②/③ 固定对应「战斗形象第1/2/3阶段」，不需要看注释；
+- 其余任何形态组合（多阶段、灵衣、特殊形态等）视为一种组合，从 ④ 起依次编号；
+- 右上角只显示一个编号；图例里把该组合包含的全部形态说明写全。
+- 全形态都满足条件时不显示任何编号（调用方不传标签即可）。
 """
 from __future__ import annotations
 
@@ -20,50 +21,61 @@ def marker(index: int) -> str:
     return f"({i + 1})"
 
 
-def is_stage_label(label: str) -> bool:
-    m = _STAGE_RE.match(str(label or "").strip())
-    return bool(m and int(m.group(1)) in (1, 2, 3))
-
-
-def assign_markers(labels) -> dict[str, str]:
-    """按出现顺序给非空标签分配编号。
-
-    - 第1/2/3阶段固定用 ①/②/③（与编号数字一一对应）
-    - 灵衣/特殊形态从 ④ 起顺序分配
-    - 相同标签共用编号
-    """
-    uniq: list[str] = []
+def _uniq(labels) -> list[str]:
+    out: list[str] = []
     for raw in labels or ():
         lab = str(raw or "").strip()
-        if lab and lab not in uniq:
-            uniq.append(lab)
-    out: dict[str, str] = {}
-    for lab in uniq:
-        m = _STAGE_RE.match(lab)
-        if m and int(m.group(1)) in (1, 2, 3):
-            out[lab] = marker(int(m.group(1)) - 1)
-    nxt = 3
-    for lab in uniq:
-        if lab in out:
-            continue
-        out[lab] = marker(nxt)
-        nxt += 1
+        if lab and lab not in out:
+            out.append(lab)
     return out
 
 
-def badge_markers(labels, mapping: dict[str, str]) -> str:
-    """一组标签 → 头像角标字符串（去重、保持顺序）。"""
-    seen: list[str] = []
-    for raw in labels or ():
-        lab = str(raw or "").strip()
-        if lab and lab not in seen:
-            seen.append(lab)
-    return "".join(mapping.get(lab, "") for lab in seen if mapping.get(lab))
+def pattern_key(labels) -> tuple:
+    """形态组合键：单阶段为 ('stage', N)，其余为 ('forms', 完整标签有序元组)。"""
+    labs = _uniq(labels)
+    if not labs:
+        return ()
+    if len(labs) == 1:
+        m = _STAGE_RE.match(labs[0])
+        if m and int(m.group(1)) in (1, 2, 3):
+            return ("stage", int(m.group(1)))
+    return ("forms", tuple(labs))
 
 
-def legend_html(mapping: dict[str, str], esc) -> str:
-    """mapping: {完整标签: 编号} → 非阶段形态图例（没有则返回空串）。"""
+def assign_pattern_markers(label_lists) -> dict[tuple, str]:
+    """给本组/本区出现的形态组合分配编号；相同组合共用编号。"""
+    out: dict[tuple, str] = {}
+    nxt = 3
+    for labels in label_lists or ():
+        key = pattern_key(labels)
+        if not key or key in out:
+            continue
+        if key[0] == "stage":
+            out[key] = marker(key[1] - 1)          # ①/②/③
+        else:
+            out[key] = marker(nxt)                 # ④ 起
+            nxt += 1
+    return out
+
+
+def pattern_badge(labels, mapping: dict[tuple, str]) -> str:
+    return mapping.get(pattern_key(labels), "")
+
+
+def pattern_legend_items(label_lists, mapping: dict[tuple, str]) -> list[tuple[str, str]]:
+    """非单阶段的形态组合 → [(编号, 完整形态说明)]，按首次出现顺序。"""
+    seen: list[tuple] = []
+    for labels in label_lists or ():
+        key = pattern_key(labels)
+        if not key or key in seen:
+            continue
+        if key in mapping and key[0] == "forms":
+            seen.append(key)
+    return [(mapping[key], "、".join(key[1])) for key in seen]
+
+
+def pattern_legend_html(label_lists, mapping: dict[tuple, str], esc) -> str:
     items = "".join(
-        f'<div class="fl"><b>{esc(m)}</b>{esc(lab)}</div>'
-        for lab, m in mapping.items() if not is_stage_label(lab))
+        f'<div class="fl"><b>{esc(m)}</b>{esc(text)}</div>'
+        for m, text in pattern_legend_items(label_lists, mapping))
     return f'<div class="legend">{items}</div>' if items else ""

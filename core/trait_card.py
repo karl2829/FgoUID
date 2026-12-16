@@ -8,8 +8,8 @@ import html as _html
 from pathlib import Path
 
 from . import render, store
-from .form_ui import (assign_markers, badge_markers, is_stage_label,
-                       legend_html)
+from .form_ui import (assign_pattern_markers, pattern_badge,
+                       pattern_legend_html)
 from .parsing import FILTER_HINT, MAX_SERVANTS, select_servants
 
 PKG = Path(__file__).resolve().parent.parent
@@ -118,11 +118,12 @@ def avatar_cell(s: dict, badge: str = "") -> str:
 
 def avatar_grid(servants: list[dict]) -> str:
     labels_by_svt = [_form_labels_for(s) for s in servants]
-    markers = assign_markers([lab for labs in labels_by_svt for lab in labs])
+    markers = assign_pattern_markers(labels_by_svt)
     cells = "".join(
-        avatar_cell(s, badge_markers(labs, markers))
+        avatar_cell(s, pattern_badge(labs, markers))
         for s, labs in zip(servants, labels_by_svt))
-    return '<div class="grid">' + cells + "</div>" + legend_html(markers, _esc)
+    return ('<div class="grid">' + cells + "</div>"
+            + pattern_legend_html(labels_by_svt, markers, _esc))
 
 
 def _fill(values: dict) -> str:
