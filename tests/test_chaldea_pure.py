@@ -98,3 +98,18 @@ def test_atlas_permanent_event_not_treated_as_current():
 
 def test_jp_term_translation_for_raid_names():
     assert chaldea._jp_name("終章 撃退戦 剣士") == "终章 击退战 剑士"
+
+
+def test_schedule_has_flower_event():
+    import datetime
+    ts = lambda s: datetime.datetime.strptime(s, "%Y-%m-%d %H:%M").timestamp()
+    assert chaldea.scheduled_event(ts("2027-01-01 00:00"))["name"] == \
+        "カルデアン・フロラリア あなたの花が咲く頃に"
+    assert chaldea.scheduled_event(ts("2027-02-28 23:59"))["name"] == \
+        "カルデアン・フロラリア あなたの花が咲く頃に"
+    assert chaldea.scheduled_event(ts("2027-03-01 00:00")) is None
+    m = chaldea.match_schedule("カルデアン・フロラリア")
+    assert m and m["qid"] == 94152910
+    m2 = chaldea.match_schedule("カルデアン･フロラリア あなたの花が咲く頃に")
+    assert m2 and m2["qid"] == 94152910
+    assert chaldea.match_schedule("フロラリア")["qid"] == 94152910
