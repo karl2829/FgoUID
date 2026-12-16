@@ -1,6 +1,30 @@
 # FGOUID 待办与现状
 
-> 最后更新：2026-12-15（fgo-wiki canonical 收尾）
+> 最后更新：2026-12-17（JP-only 中文试译 + 私聊抓包文件导入）
+
+## JP-only 从者中文试译与抓包导入（2026-12-16 ~ 2026-12-17）
+
+- [x] fgo-wiki 上游：`scripts/jp_translation.py` / `gen_jp_translations.py` / `overrides/jp_servant_translations.json` /
+  `data/jp_translation_cache.json`；28 位 JP-only 从者生成 `regions.CN_TL`（`translated: true`），官方 CN 存在时不生成；
+  默认 `--no-ai` 可重复同步，`JP_TRANSLATION_AI=1` 才允许同步调用 AI；旧缓存条目标 `superseded` 保留。
+- [x] fgo-wiki canonical：试译 MD 标题 `# 中文名｜日文名`、`- 中文名：…（日服试译，非官方）`、
+  技能/宝具/追加/职阶技能 `中文说明（日服试译）` + 日文说明；资料/语音只保留日文原文，不标中文；`cn_released` 仍为 0。
+- [x] FGOUID：`sync_cards_all.py` 写 `current_data`（CN > CN_TL）/ `latest_data`（JP）；
+  `load_card_model` 区分 current/latest 与 `translated`，CN_TL 的 `_region` 用 JP 避免素材 404；
+  主从者卡、四类资料卡（PNG + 文字降级）显示「日服试译 · 非官方」；`alias_map` / 搜索支持中文试译名，官方 CN 实装后自动让位。
+- [x] FGOUID 导入：私聊先发 `.txt`/`.json`/`.php` 抓包响应文件（只暂存 5 分钟/只留最新一份/群聊不支持），
+  再发 `fgo导入` 才解析建档；新增 `fgo导入帮助` / `fgo导入教程` / `fgo导入说明` 步骤指令；
+  导入成功后默认发送「全部抽卡记录」卡片（与扫码登录一致）。
+- [x] 导入解码：支持 HTTP 响应头、`Transfer-Encoding: chunked`、`Content-Encoding: gzip/zlib`、
+  裸 gzip、国服 URL 编码 + Base64（`url decode → base64 decode`）、多层 base64/gzip/zlib；`.php` 后缀可收；
+  `fgo导入 [区服] {JSON}` 区服前缀不再混入 JSON。
+- [x] 测试：`tests/test_jp_translation.py`、`tests/test_import_stage.py`、`tests/test_command_merge.py`；全量 `bash tools/test.sh` 通过。
+
+已知限制（未做）：
+- 试译范围仅从者名/持有技能/宝具/追加技能/职阶技能/函数标签；资料/语音、羁绊礼装文本、`traits.json`/`tokou.json` 的 JP-only 名称保持原文/人工补。
+- `fgo引用` 不支持：GsCore 事件只传被引用消息 id，不传被引用文件内容；需用“先私聊发文件，再发 fgo导入”。
+- 私聊文件导入不支持群聊；QQ 文件链接过期需重发文件；单文件上限 64MB（`FGOUID_IMPORT_FILE_MAX_MB`）。
+- 官方 CN 实装后试译自动让位；旧缓存条目标 `superseded`，可在需要时清理。
 
 ## fgo-wiki 无区服收尾（2026-12-15）
 

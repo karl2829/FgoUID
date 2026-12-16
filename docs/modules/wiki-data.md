@@ -2,7 +2,7 @@
 module: wiki-data
 title: wiki 数据与卡片
 status: stable
-updated: 2026-12-16
+updated: 2026-12-17
 code: [tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, data/manual_servant_cards.json, core/card.py, card/build.py, card/templates/servant_card_data.html, templates/servant_detail_card.html, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py]
 tests: [tests/test_sync_all.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py, tests/test_jp_translation.py]
 depends: []
@@ -520,14 +520,14 @@ fgo从者特攻对象 <从者> [类别]   → find_servants + tokou.combo_groups
 - **标识**：主从者卡、四类资料细分卡（图）在中文试译视图显示 `日服试译 · 非官方`，文字降级输出
   （`format_servant` / `servant_detail.format_text`）同样标注；JP 原文视图与官方 CN 视图不显示。
   官方 CN 实装后 `sync_cards_all` 的 `current_data` 自动切回 `CN`，下游页面不再使用试译模型。
-- **输入输出与代码**：上游 `data/servant_cards.json` 的 `regions.CN_TL`；`sync_cards_all.py` 落库；
+- **输入输出与代码**：上游 `data/servant_cards.json` 的 `regions.CN_TL`（生成规则见 fgo-wiki `rules/jp_translation.md`）；`sync_cards_all.py` 落库；
   `core/db.py::load_card_model`、`card/build.py`、`card/templates/servant_card_data.html`、
   `core/servant_detail.py`、`core/servant_detail_card.py`、`templates/servant_detail_card.html`。
 - **验证**：`tests/test_jp_translation.py` 覆盖默认 CN_TL、JP 原文、中文搜索、`cn_released=0`、
   current/latest 分离、卡/资料卡标识、官方 CN 不误用；实际出图用
   `FGO_WIKI=/home/user/fgo-wiki bash tools/render_card.py 2501700` 与四类资料卡核对。
-- **限制**：试译为日服先行版本的 AI/记忆库译文，不替代官方 CN；canonical 的资料/语音、卡片羁绊礼装文本、
-  `traits.json`/`tokou.json` 中的 JP-only 名称仍保持原文/人工补，后续可按需接入同一翻译解析器。
+- **限制**：试译为日服先行版本的 AI/记忆库译文，不替代官方 CN；canonical 的资料/语音只保留 `### 日文` 原文段（不标中文），
+  卡片羁绊礼装文本、`traits.json`/`tokou.json` 中的 JP-only 名称仍保持原文/人工补，后续可按需接入同一翻译解析器。
 
 ## 7. 配置与开关
 

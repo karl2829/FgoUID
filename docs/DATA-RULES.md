@@ -20,6 +20,19 @@
   不能把第 3 张顶到第 2 行；
 - 满破判定在渲染期统一：`limitCount >= 4` → 满破；羁绊礼装（`bond_ce` 表）恒为满破。
 
+### 0.2 导入快照与中文试译口径（2026-12-17）
+
+- **导入只认 `topLogin` 响应**：`fgo导入` 解析的是 `ac.php?_key=toplogin` 那条 POST 的响应正文（`cache.replaced.userGame` / `userSvt` / `userSvtCollection` / `userGacha` 等），和扫码登录产出的快照同构。
+  - `/message` 接口、`gacha_draw_history` 响应、请求 URL / curl 都不是登录快照，解析会明确拒绝；
+  - 国服/台服响应常见「URL 编码 + Base64」（Chaldea decoder 顺序：URL decode → base64 decode），也支持 HTTP 响应头 / `chunked` / `gzip` / 多层 base64/gzip/zlib；
+  - 私聊 `.txt`/`.json`/`.php` 文件只暂存 5 分钟（每人只留最新一份），必须再发 `fgo导入` 才解析建档；群聊文件不支持；失败不覆盖旧档案。
+  - 详细步骤见 `fgo导入帮助` 与 [`modules/login-import.md`](modules/login-import.md)。
+- **JP-only 中文试译不是官方 CN**：fgo-wiki 对日服先行、国服未实装（JP-only）从者生成的 `CN_TL` 仅作显示/检索兜底；
+  - 不改变 `cn_released` 与「国服实装」进度；官方 CN raw 存在时优先官方，实装后自动切回官方并停止生成 `CN_TL`；
+  - 默认中文查询命中试译名时显示「日服试译 · 非官方」标识；带 `日/日服/最新` 的查询仍返回 JP 原文，不显示试译标识；
+  - 试译范围：从者名、持有技能、宝具、追加技能、职阶技能与函数标签；资料/语音、羁绊礼装文本、`traits.json`/`tokou.json` 中的 JP-only 名称仍未纳入首期试译（保持原文/人工补）；
+  - 详细契约见 [`modules/wiki-data.md`](modules/wiki-data.md) §6.10 与 fgo-wiki `SCHEMA.md` / `rules/jp_translation.md`。
+
 ## 一、游戏接口的三个数据表
 
 | 表 | 语义 | 关键字段 |
