@@ -292,32 +292,139 @@ PKG = Path(__file__).resolve().parent.parent
 SCHEDULE = PKG / "overrides" / "event_schedule.json"
 
 
-def scheduled_event(now: float | None = None) -> Optional[dict]:
-    """我们自己的活动时间表里，此刻正在进行的那个活动（后开的优先）。"""
+def _schedule_dt(value: str, end: bool = False) -> Optional[float]:
+    """排期时间：支持 `YYYY-MM-DD`（整天）和 `YYYY-MM-DD HH:MM`（宽窗口够用）。"""
     import datetime as _dt
 
+    text = str(value or "").strip()
+    if not text:
+        return None
+    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d"):
+        try:
+            dt = _dt.datetime.strptime(text[:len(fmt) + 2] if fmt == "%Y-%m-%d" else text, fmt)
+        except ValueError:
+            continue
+        if fmt == "%Y-%m-%d" and end:
+            dt = dt.replace(hour=23, minute=59, second=59)
+        return dt.timestamp()
+    return None
+
+
+def schedule_rows() -> list[dict]:
     try:
         rows = json.loads(SCHEDULE.read_text(encoding="utf-8"))
     except Exception:
-        return None
+        return []
+    return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+
+
+def scheduled_event(now: float | None = None) -> Optional[dict]:
+    """我们自己的活动时间表里，此刻正在进行的那个活动（后开的优先）。"""
     now = now or time.time()
     live = []
-    for r in rows:
-        if not isinstance(r, dict) or not r.get("start"):
+    for r in schedule_rows():
+        if not r.get("start"):
             continue
-        try:
-            st = _dt.datetime.strptime(str(r["start"])[:16], "%Y-%m-%d %H:%M").timestamp()
-            en_s = str(r.get("end") or "")
-            en = (_dt.datetime.strptime(en_s[:16], "%Y-%m-%d %H:%M").timestamp()
-                  if en_s else now + 86400)
-        except ValueError:
+        st = _schedule_dt(r.get("start"))
+        if st is None:
             continue
+        en = _schedule_dt(r.get("end"), end=True)
+        if en is None:
+            en = now + 86400
         if st <= now < en:
             live.append((st, r))
     if not live:
         return None
     live.sort(key=lambda x: -x[0])
     return live[0][1]
+
+
+def _variant_for(entry: dict, key: str) -> Optional[dict]:
+    variants = entry.get("variants") or {}
+    if not isinstance(variants, dict):
+        return None
+    for k, v in variants.items():
+        if _class_group(str(k)) == _class_group(key):
+            return v if isinstance(v, dict) else {}
+    return None
+
+
+def _class_group(text: str) -> str:
+    """职阶叫法归一：剑/剑士/Saber → 剑；ex1/额外Ⅰ 保持区分。"""
+    c = _canon(str(text or ""))
+    if not c:
+        return ""
+    for k, words in GRAND_WORDS.items():
+        ck = _canon(k)
+        if c == ck or any(c == _canon(w) for w in words):
+            return ck
+    return c
+
+
+def match_schedule(query: str) -> Optional[dict]:
+    """显式活动名查询：`终章柱子战 剑` / `终章击退战 剑士` / `柱子战`。
+
+    排期条目即使还没到 start（活动未开）也认名字，方便提前支持指令；
+    start/end 只决定「裸 fgo阵容」的当前活动窗口。
+    """
+    q = (query or "").strip()
+    if not q:
+        return None
+    names = []
+    for row in schedule_rows():
+        nm = str(row.get("name") or "").strip()
+        if nm:
+            names.append((len(nm), row, nm, "name"))
+        for a in row.get("aliases") or []:
+            a = str(a or "").strip()
+            if a:
+                names.append((len(a), row, a, "alias"))
+    if not names:
+        return None
+    names.sort(key=lambda x: -x[0])
+    for _, row, nm, _src in names:
+        if not q.startswith(nm):
+            continue
+        rest = q[len(nm):].strip(" \t:：/-_，,。")
+        variants = row.get("variants") or {}
+        if rest and isinstance(variants, dict):
+            v = _variant_for(row, rest)
+            if v is not None:
+                vk = next((k for k in variants
+                           if _class_group(str(k)) == _class_group(rest)), rest)
+                return {"entry": row, "variant": str(vk), "name": str(row.get("name") or nm),
+                        "qid": v.get("qid") or row.get("qid"),
+                        "query": v.get("query") or row.get("query") or q}
+        if not rest:
+            key = row.get("default")
+            v = _variant_for(row, str(key)) if key and isinstance(variants, dict) else None
+            if v:
+                return {"entry": row, "variant": str(key), "name": str(row.get("name") or nm),
+                        "qid": v.get("qid") or row.get("qid"),
+                        "query": v.get("query") or row.get("query") or q}
+            return {"entry": row, "variant": None, "name": str(row.get("name") or nm),
+                    "qid": row.get("qid"), "query": row.get("query") or q}
+        # 排期里有该活动名，但这个后缀不是已登记职阶：仍标记为已排期，按原串试查
+        return {"entry": row, "variant": None, "name": str(row.get("name") or nm),
+                "qid": None, "query": q}
+    return None
+
+
+PERMANENT_EVENT_HORIZON = 400 * 86400
+
+
+def event_is_current(e: dict, now: float) -> bool:
+    """Atlas eventQuest 是否是当前限时活动（排除 endedAt=2029/2038 的常驻占位）。"""
+    try:
+        st = float(e.get("startedAt") or 0)
+        en = float(e.get("endedAt") or 9e18)
+    except (TypeError, ValueError):
+        return False
+    if not (st < now < en):
+        return False
+    if en - now > PERMANENT_EVENT_HORIZON:
+        return False
+    return True
 
 
 def current_quest(region: str = "CN") -> Optional[dict]:
@@ -335,8 +442,13 @@ def current_quest(region: str = "CN") -> Optional[dict]:
         ev = None
     if ev:
         qid = ev.get("qid")
-        if not qid and ev.get("query"):
-            rows = search_quests(str(ev["query"]), 30)
+        qtext = ev.get("query")
+        if not qid and not qtext and ev.get("default"):
+            v = _variant_for(ev, str(ev.get("default")))
+            if v:
+                qid, qtext = v.get("qid"), v.get("query")
+        if not qid and qtext:
+            rows = search_quests(str(qtext), 30)
             if rows:
                 qid = max(int(r["id"]) for r in rows)
         if qid:
@@ -347,6 +459,12 @@ def current_quest(region: str = "CN") -> Optional[dict]:
                         "scheduled": True}
             except Exception:
                 pass
+        else:
+            return {"pending": True, "qid": None,
+                    "event": str(ev.get("name") or ""),
+                    "message": f"当前排期活动「{ev.get('name') or '未命名活动'}」已登记，"
+                               f"但还没有可用的关卡数据/ID；请稍后再试，"
+                               f"或用 fgo阵容 {ev.get('name') or ''} <职阶> 查询"}
 
     cf = cache_dir() / f"__current_v2_{region}.json"
     try:
@@ -363,8 +481,7 @@ def current_quest(region: str = "CN") -> Optional[dict]:
         return None
 
     now = time.time()
-    live = [e for e in events
-            if (e.get("startedAt") or 0) < now < (e.get("endedAt") or 9e18)]
+    live = [e for e in events if event_is_current(e, now)]
     live.sort(key=lambda e: -(e.get("startedAt") or 0))
 
     war_index = [(w.get("id"), _canon(w.get("longName") or w.get("name") or "")) for w in wars]
@@ -416,14 +533,15 @@ def current_quest(region: str = "CN") -> Optional[dict]:
 
 JP_CLASS_CN = {"セイバー": "剑士", "アーチャー": "弓兵", "ランサー": "枪兵", "ライダー": "骑兵",
                "キャスター": "术士", "アサシン": "暗匿者", "バーサーカー": "狂战士",
-               "エクストラ": "额外职阶"}
+               "エクストラ": "额外职阶", "剣士": "剑士"}
 
 
 JP_TERM_CN = {"冠位戴冠戦": "冠位戴冠战", "冠位名代戦": "冠位名代战",
               "冠位研鑽戦": "冠位钻研战", "迎撃戦": "迎击战", "研鑽戦": "钻研战",
               "冠位解放戦": "冠位解放战", "冠位認定戦": "冠位认定战",
               "研鑽戦": "钻研战", "解放戦": "解放战", "認定戦": "认定战",
-              "戴冠戦": "戴冠战"}
+              "戴冠戦": "戴冠战", "終章": "终章", "撃退戦": "击退战",
+              "撃退": "击退", "柱戦": "柱战"}
 
 
 def _jp_name(text: str) -> str:
@@ -562,12 +680,15 @@ def grand_quest(query: str, region: str = "CN") -> Optional[dict]:
 
 
 def search_next_quests(query: str, region: str = "CN") -> Optional[dict]:
-    """关键词命中国服还没开、日服已有的 war（如「术冠」→ 冠位戴冠戦 キャスター）。
+    """关键词命中国服还没开、日服已有的活动（如未来活动/柱子战）。
 
-    返回和 next_quest 一样的结构（preview=True）。国服已经有的走本地库，不在这查。
+    先按日服 war 名匹配，再按非国服 JP war 的关卡名匹配（支持击退战这类
+    多关卡活动）；返回和 next_quest 一样的结构（preview=True）。
+    显式按活动名查询时，即使国服未开也可走日服前瞻。
     """
-    q = (query or "").strip()
-    if len(q) < 2:
+    q = _jp_name((query or "").strip())
+    chars = [c for c in q if not c.isspace()]
+    if len(chars) < 2:
         return None
     try:
         cn_ids = {int(w["id"]) for w in
@@ -576,28 +697,48 @@ def search_next_quests(query: str, region: str = "CN") -> Optional[dict]:
     except Exception:
         return None
 
+    def _pick(wid: int, nm: str, quest_filter=None):
+        try:
+            war = fetch_war(wid, "JP")
+        except Exception:
+            return None
+        pool = [x for x in _war_quests(war)
+                if x.get("type") in ("event", "free") and (x.get("consume") or 0) >= 20]
+        if quest_filter:
+            pool = [x for x in pool if quest_filter(_jp_name(x.get("name") or ""))]
+        if not pool:
+            return None
+        best = max(pool, key=lambda x: ((x.get("consume") or 0), int(x.get("id") or 0)))
+        return {"qid": int(best["id"]), "war_id": wid,
+                "name": _jp_name(best.get("name") or ""),
+                "ap": int(best.get("consume") or 0), "war": nm, "event": nm,
+                "preview": True}
+
     cands = []
     for w in jp_wars:
         wid = int(w["id"])
         if wid in cn_ids:
             continue
         nm = _jp_name(w.get("longName") or w.get("name") or "")
-        if nm and all(ch in nm for ch in q):
+        if nm and all(ch in nm for ch in chars):
             cands.append((wid, nm))
     for wid, nm in sorted(cands)[:4]:
-        try:
-            war = fetch_war(wid, "JP")
-        except Exception:
+        got = _pick(wid, nm)
+        if got:
+            return got
+
+    # 关卡名兜底：只扫日服比国服超前的 war（通常约 20 个），带磁盘缓存
+    extra = sorted((w for w in jp_wars
+                    if int(w["id"]) not in cn_ids and int(w["id"]) >= 4800),
+                   key=lambda w: -int(w["id"]))[:24]
+    for w in extra:
+        wid = int(w["id"])
+        nm = _jp_name(w.get("longName") or w.get("name") or "")
+        if not nm:
             continue
-        pool = [x for x in _war_quests(war)
-                if x.get("type") in ("event", "free") and (x.get("consume") or 0) >= 20]
-        if not pool:
-            continue
-        best = max(pool, key=lambda x: ((x.get("consume") or 0), int(x.get("id") or 0)))
-        return {"qid": int(best["id"]), "war_id": wid,
-                "name": _jp_name(best.get("name") or ""),
-                "ap": int(best.get("consume") or 0), "war": nm, "event": nm,
-                "preview": True}
+        got = _pick(wid, nm, lambda qn: all(ch in (qn + nm) for ch in chars))
+        if got:
+            return got
     return None
 
 
@@ -850,6 +991,8 @@ def build(qid: Optional[int] = None, phase: Optional[int] = None,
         cur = next_quest(region) if next_event else current_quest(region)
         if not cur:
             return {"empty": "没找到下一个活动关卡（日服也没有更新的进度）"}
+        if not cur.get("qid"):
+            return {"empty": cur.get("message") or "当前活动已排期，但还没有可用关卡数据/ID"}
         qid, ap, event_name = int(cur["qid"]), int(cur.get("ap") or 0), cur.get("event") or ""
         preview = bool(cur.get("preview")) or preview
     meta = resolve_quest(int(qid), phase, region)

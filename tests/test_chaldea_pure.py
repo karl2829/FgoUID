@@ -47,3 +47,51 @@ def test_grand_words_extra_1_2():
     assert chaldea.GRAND_WORDS["ex1"] == ("额外职阶Ⅰ",)
     assert chaldea.GRAND_WORDS["ex2"] == ("额外职阶Ⅱ",)
     assert chaldea.GRAND_WORDS["额外Ⅰ"] == ("额外职阶Ⅰ",)
+
+
+def test_schedule_broad_dates_and_variants(tmp_path, monkeypatch):
+    import datetime
+    rows = [{
+        "name": "测试击退战", "aliases": ["测试柱子战"],
+        "start": "2026-12-17", "end": "2026-12-31",
+        "query": "测试击退战",
+        "variants": {"剑": {"qid": 12345}, "ex1": {"qid": 67890},
+                     "额外": {"query": "测试额外"}},
+    }]
+    f = tmp_path / "schedule.json"
+    f.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr(chaldea, "SCHEDULE", f)
+    ts = lambda s: datetime.datetime.strptime(s, "%Y-%m-%d %H:%M").timestamp()
+    assert chaldea.scheduled_event(ts("2026-12-17 00:00"))["name"] == "测试击退战"
+    assert chaldea.scheduled_event(ts("2026-12-31 23:59"))["name"] == "测试击退战"
+    assert chaldea.scheduled_event(ts("2027-01-01 00:00")) is None
+
+    m = chaldea.match_schedule("测试柱子战 剑士")
+    assert m["variant"] == "剑" and m["qid"] == 12345
+    assert chaldea.match_schedule("测试击退战 saber")["qid"] == 12345
+    assert chaldea.match_schedule("测试击退战 ex1")["qid"] == 67890
+    m2 = chaldea.match_schedule("测试击退战 额外")
+    assert m2["query"] == "测试额外" and m2["qid"] is None
+    m3 = chaldea.match_schedule("测试击退战 弓")
+    assert m3["qid"] is None and m3["query"] == "测试击退战 弓"
+
+
+def test_schedule_has_upcoming_raid_aliases():
+    m = chaldea.match_schedule("终章击退战 剑")
+    assert m and m["name"] == "终章击退战" and m["variant"] == "剑"
+    m2 = chaldea.match_schedule("终章柱子战 弓")
+    assert m2 and m2["variant"] == "弓"
+    m3 = chaldea.match_schedule("终章柱子战 ex1")
+    assert m3 and m3["variant"] == "ex1" and "额外职阶Ⅰ" in m3["query"]
+
+
+def test_atlas_permanent_event_not_treated_as_current():
+    now = 1_000_000_000
+    assert not chaldea.event_is_current(
+        {"startedAt": now - 86400, "endedAt": 2_000_000_000}, now)
+    assert chaldea.event_is_current(
+        {"startedAt": now - 86400, "endedAt": now + 86400}, now)
+
+
+def test_jp_term_translation_for_raid_names():
+    assert chaldea._jp_name("終章 撃退戦 剣士") == "终章 击退战 剑士"
