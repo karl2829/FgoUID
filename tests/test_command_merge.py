@@ -172,6 +172,24 @@ def test_login_shows_all_records_by_default():
     assert "已导出全部抽卡记录" in body
 
 
+def test_import_defaults_to_all_records_and_has_help():
+    """导入成功后默认发「全部抽卡记录」卡；fgo导入帮助 返回步骤。"""
+    src = _src()
+    i = src.index("async def fgo_import(")
+    body = src[i:src.index('@sv.on_fullmatch(("日常"', i)]
+    assert 'userprofile_load(account, "all")' in body
+    assert '_summon_text(all_model, "all")' in body
+    assert '_summon_text(model, "year")' not in body
+    assert "IMPORT_HELP_TEXT" in body
+    hstart = src.index("IMPORT_HELP_TEXT = (")
+    help_text = src[hstart:src.index("\nHELP_TEXT = (", hstart)]
+    for needle in ("toplogin", "ac.php", "/message", "私聊", "已收到文件",
+                   "fgo导入", "全部抽卡记录", "fgo登录"):
+        assert needle in help_text, needle
+    hstart = src.index("\nHELP_TEXT = (", hstart)
+    assert "fgo导入帮助" in src[hstart:src.index("@sv.on_fullmatch", hstart)]
+
+
 def test_art_command_registered_and_routed():
     src = _src()
     assert '@sv.on_command("立绘", block=True)' in src

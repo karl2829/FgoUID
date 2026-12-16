@@ -13,7 +13,7 @@ depends: []
 ## 0. 30 秒摘要
 
 - 是什么：把游戏账号数据（扫码登录或抓包导入）落成本地快照，供后续所有个人卡片使用。
-- 给谁用：`fgo登录`、`fgo确认`、`fgo刷新`、`fgo导入`、`fgo登出`。
+- 给谁用：`fgo登录`、`fgo确认`、`fgo刷新`、`fgo导入`、`fgo导入帮助`、`fgo登出`。
 - 关键文件：`core/login.py`（扫码/游戏登录/topLogin）、`core/import_json.py`（抓包解码）、
   `core/import_stage.py`（私聊抓包文件暂存）、`core/snapshot.py`（快照模型）、`core/userprofile.py`（落盘）。
 - **不要做**：把登录数据写进 `fgo.db`；在同步任务里阻塞事件循环；猜缺失字段。
@@ -44,6 +44,7 @@ depends: []
 | `fgo确认 [苹果/安卓/渠道]` | 用户 | 扫码后确认平台并开始同步 |
 | `fgo导入 [苹果/安卓/渠道] <链接/JSON>` | 用户 | Reqable/Charles 抓包的 login 响应正文（国服/台服可 URL 编码 + base64 + gzip/zlib；也可带 HTTP 响应头/chunked/gzip，自动剥头解码）；区服省略按安卓 |
 | `fgo导入 [苹果/安卓/渠道]`（先私聊发文件）| 用户 | 先私聊发 `.txt` / `.json` / `.php` 抓包响应文件（抓包工具按 `ac.php` 路径存成 `.php` 也认），再发本命令；文件暂存 5 分钟，命令才解析建档；群聊不支持文件 |
+| `fgo导入帮助` / `fgo导入教程` / `fgo导入说明` | 用户 | 文字返回完整抓包导入步骤、区服写法、隐私提醒和常见错误（不涉及扫码/导入）|
 | `fgo刷新` | 用户 | 只拉抽数变化的池子；成功后出「抽卡记录」图（不是档案卡）|
 | 游戏 `topLogin` | B站 SDK / 导入包 | 从者/图鉴/礼装/御主礼装/抽卡/羁绊 |
 
@@ -53,7 +54,7 @@ depends: []
 |---|---|---|
 | 账号模型 | `users/<region>/<uid>.json.gz` | `model` + `meta`（含 region、bonds、monthly、sync）|
 | 绑定关系 | `users/index.json` + `meta.region/uid` | QQ ↔ 区服:UID |
-| 默认回复 | 消息 | 登录成功默认发「全部抽卡记录」卡 |
+| 默认回复 | 消息 | 登录/导入成功默认发「全部抽卡记录」卡 |
 | 归档 | `meta.prev_model` / 归档文件 | 年终总结跨年用 |
 
 ## 4.1 用户数据存哪
@@ -84,14 +85,16 @@ depends: []
    回复提示后**不解析、不建档**；用户再发 `fgo导入 [区服]` 才读取文件；群聊文件不暂存、不响应。
    读取后仍校验 `topLogin`（需有 `userGame`），`gacha_draw_history` 等响应拒绝并提示，不覆盖已有档案。
    文件读取上限 64MB（`FGOUID_IMPORT_FILE_MAX_MB`），QQ 下载链接过期时提示重发文件。
-9. **数据不猜**：快照缺字段就留空，卡片显示「未知」；不根据名字反推 ID。
+9. **导入后默认发全部记录卡**：与扫码登录一致，保存后取 `userprofile_load(account, "all") or model` 出「全部抽卡记录」卡片；图片关闭时发 `all` 文字摘要；不再发年度记录卡。
+10. **导入帮助内置**：`fgo导入帮助` / `fgo导入教程` / `fgo导入说明` 走 `fgo_import` 的参数分支（`ev.text` 为帮助/教程/说明），返回 `IMPORT_HELP_TEXT` 步骤：找准 `ac.php` 的 `_key=toplogin` 响应 → 私聊发文件 → 再发 `fgo导入`，并说明群聊不支持、隐私提醒和失败原因。
+11. **数据不猜**：快照缺字段就留空，卡片显示「未知」；不根据名字反推 ID。
 
 ## 6. 实现方案
 
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
 | 扫码 | `core/login.py` | 二维码生成、轮询、B站 SDK、access_key、游戏登录 |
-| 指令 | `__init__.py::fgo_login/fgo_login_confirm/fgo_refresh/fgo_import/fgo_logout` | 入口、锁、后台任务 |
+| 指令 | `__init__.py::fgo_login/fgo_login_confirm/fgo_refresh/fgo_import/fgo_logout` + `IMPORT_HELP_TEXT` | 入口、锁、后台任务、导入帮助步骤 |
 | 抓包解码 | `core/import_json.py::decode_payload/to_replaced/parse` | 剥离 HTTP 响应头（chunked/gzip）、多层 base64/gzip/zlib 解码，输出统一结构 |
 | 文件暂存 | `core/import_stage.py::stage_file/take_file/load_bytes` | 私聊文件 URL/base64 暂存、TTL、大小限制 |
 | 文件接收 | `__init__.py::fgo_import_file`（`sv.on_file("txt"/"json")`）| 仅私聊、只暂存并提示，不自动建档 |
@@ -124,8 +127,9 @@ depends: []
 - 手工：
   - `fgo登录` → 扫码 → `fgo确认` → 收到「全部抽卡记录」
   - `fgo刷新` → 只补新池；重复跑不重复
-  - `fgo导入`（Reqable 响应）→ 与扫码同结构
-  - 私聊发 `topLogin` 响应 `.txt` → 收到暂存提示 → `fgo导入` → 与扫码同结构；发 `gacha_draw_history` 文件则提示不是 topLogin
+  - `fgo导入帮助` / `fgo导入教程` → 返回完整步骤，不发卡
+  - `fgo导入`（Reqable 响应）→ 与扫码同结构，默认发「全部抽卡记录」卡
+  - 私聊发 `topLogin` 响应 `.txt` → 收到暂存提示 → `fgo导入` → 与扫码同结构并发送全部抽卡记录卡；发 `gacha_draw_history` 文件则提示不是 topLogin
   - `fgo登出` → 解绑并删除本地数据
 
 ## 9. 已知限制与坑
