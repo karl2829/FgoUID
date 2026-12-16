@@ -13,6 +13,7 @@ from gsuid_core.segment import MessageSegment
 from gsuid_core.sv import SV, Plugins
 
 from .core import aliases as alias_store
+from .core import import_stage
 from .core import news as news_mod
 from .core import search as searcher
 from .core.card import render_cards
@@ -3292,6 +3293,29 @@ async def fgo_logout(bot: Bot, ev: Event):
     await bot.send("已解绑，本地数据已删除，登录会话也已作废。\n需要重新使用时再发 fgo登录。")
 
 
+@sv.on_file("txt", block=False, prefix=False)
+@sv.on_file("json", block=False, prefix=False)
+@sv.on_file("TXT", block=False, prefix=False)
+@sv.on_file("JSON", block=False, prefix=False)
+async def fgo_import_file(bot: Bot, ev: Event):
+    """私聊收到 .txt/.json 抓包响应文件：只暂存，不发指令不自动建档。"""
+    if str(ev.user_type) != "direct":
+        return
+    if _rate_limited(bot, ev):
+        return
+    if not ev.file or not ev.file_name:
+        return
+    entry = import_stage.stage_file(
+        str(ev.user_id), str(ev.file), str(ev.file_name),
+        file_type=str(ev.file_type or ""), scope="direct")
+    safe_name = re.sub(r"[\r\n`]", "", str(entry.get("file_name") or ""))[:80]
+    mins = max(1, import_stage.TTL // 60)
+    await bot.send(
+        f"已收到文件「{safe_name}」。\n"
+        f"如需导入，请再私聊发送「fgo导入」或「fgo导入 苹果/安卓/渠道」"
+        f"（{mins} 分钟内有效，不会自动建档；只使用你最后发送的文件）。")
+
+
 @sv.on_command(("导入", "导入数据"), block=True)
 async def fgo_import(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
@@ -3310,6 +3334,21 @@ async def fgo_import(bot: Bot, ev: Event):
     region = _platform_region(text[:m.start()] if m else text)
     note_region = ""
     raw: bytes | None = None
+    staged = None
+    if not m and "{" not in text:
+        # 私聊抓包文件：只有「fgo导入」/「fgo导入 <区服>」才消费暂存文件
+        if str(ev.user_type) == "direct" and (not text or region):
+            staged = import_stage.take_file(ev.user_id, scope="direct")
+        if staged is None:
+            file_hint = (
+                "私聊也可以先发送 .txt/.json 抓包响应文件，再发 fgo导入 [苹果/安卓/渠道]。\n"
+                if str(ev.user_type) == "direct" else "")
+            return await bot.send(
+                "用法：fgo导入 [苹果/安卓/渠道] <链接>\n"
+                "链接指向抓包导出的 login 响应（base64 或已解码 JSON 都行）。\n"
+                "也可以把 JSON 内容直接跟在命令后面。\n"
+                + file_hint +
+                "区服不写时按安卓官服建档；苹果/渠道请显式写。")
     try:
         if m:
             req = urllib.request.Request(m.group(0), headers={"User-Agent": "FGOUID/0.1"})
@@ -3318,14 +3357,23 @@ async def fgo_import(bot: Bot, ev: Event):
         elif "{" in text:
             raw = text.encode()
         else:
+            raw = await asyncio.to_thread(import_stage.load_bytes, staged)
+    except Exception as e:
+        logger.warning(f"[FGOUID] 导入数据读取失败：{e}")
+        if staged is not None:
+            if isinstance(e, ValueError) and "上限" in str(e):
+                return await bot.send(str(e))
             return await bot.send(
-                "用法：fgo导入 [苹果/安卓/渠道] <链接>\n"
-                "链接指向抓包导出的 login 响应（base64 或已解码 JSON 都行）。\n"
-                "也可以把 JSON 内容直接跟在命令后面。\n"
-                "区服不写时按安卓官服建档；苹果/渠道请显式写。")
+                "文件读取失败（可能 QQ 文件链接已过期或文件为空），请重新发送文件后再发 fgo导入。")
+        return await bot.send("这份数据解析不了，请确认是召唤记录/login 的响应")
+    try:
         rep = await asyncio.to_thread(import_json.parse, raw)
     except Exception as e:
         logger.warning(f"[FGOUID] 导入解析失败：{e}")
+        if staged is not None:
+            return await bot.send(
+                "文件解析不了：需要 key=toplogin 的抓包响应正文（不是请求 URL / curl，"
+                "也不是 gacha_draw_history 等其它接口响应）。请重新抓包后私聊发送文件，再发 fgo导入。")
         return await bot.send("这份数据解析不了，请确认是召唤记录/login 的响应")
 
     try:
@@ -3347,7 +3395,7 @@ async def fgo_import(bot: Bot, ev: Event):
                 region = str((info.get("sess") or {}).get("region") or "")
         if region not in ("android", "ios", "uo"):
             region = "android"
-            note_region = "未指定区服，先按「安卓官服」建档；苹果/渠道请用 fgo导入 苹果|渠道 <链接>"
+            note_region = "未指定区服，先按「安卓官服」建档；苹果/渠道请写 fgo导入 苹果 / fgo导入 渠道 指定"
         account = userprofile.account_key(region, uid)
         meta["source"] = "import"
         userprofile.save(account, model, meta)
