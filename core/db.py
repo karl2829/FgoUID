@@ -218,18 +218,33 @@ def _dedupe(rows) -> list:
     return out
 
 
+def _custom_alias_servant_rows(con, q: str) -> list:
+    """用户自定义从者别名（user_aliases.json）优先解析。"""
+    try:
+        from . import aliases as alias_store
+        hit = alias_store.find(alias_store.SCOPE, q)
+    except Exception:
+        return []
+    if not hit or hit.get("type") != "servant" or not hit.get("id"):
+        return []
+    return _entity_rows(
+        con, "SELECT * FROM servant_entities WHERE id = ?", (str(hit["id"]),))
+
+
 def find_servants(query: str, allow_cno: bool = True) -> list:
     """从者查询：支持「职阶 + 名称」「名称 + 星级」，返回全部候选（重名不吃掉）。"""
     q = _resolve(query)
     con = _conn()
     try:
-        rows = _dedupe(_search_rows(con, q, allow_cno=allow_cno))
+        rows = _dedupe(_custom_alias_servant_rows(con, q)
+                       or _search_rows(con, q, allow_cno=allow_cno))
         if rows:
             return rows
         name, cls, star = _parse_servant_query(q)
         if not name or (cls is None and star is None):
             return []
-        rows = _dedupe(_search_rows(con, name, allow_cno=allow_cno))
+        rows = _dedupe(_custom_alias_servant_rows(con, name)
+                       or _search_rows(con, name, allow_cno=allow_cno))
         if cls:
             rows = [r for r in rows if (r["servant_class"] or "").lower() == cls]
         if star:
@@ -243,10 +258,17 @@ def _lookup(con, table: str, entity_type: str, query: str, name_col: str = "name
     if not q:
         return None
     if table == "servants":
+        try:
+            from . import aliases as alias_store
+            hit = alias_store.find(alias_store.SCOPE, q)
+        except Exception:
+            hit = None
+        if hit and hit.get("type") == "servant" and hit.get("id"):
+            q = str(hit["id"])
         row = con.execute(
-            "SELECT * FROM servant_entities WHERE id IN"
+            "SELECT * FROM servant_entities WHERE id = ? OR id IN"
             " (SELECT entity_id FROM aliases WHERE alias = ? AND entity_type = 'servant') LIMIT 1",
-            (q,)).fetchone()
+            (q, q)).fetchone()
         if row is None:
             for pattern in (q, f"{q}%", f"%{q}%"):
                 row = con.execute(
