@@ -15,8 +15,8 @@ from pathlib import Path
 
 from . import render, store
 from .db import bond_bonus_servants, bond_bonus_one
-from .form_ui import (assign_markers, badge_markers, is_stage_label,
-                       legend_html)
+from .form_ui import (assign_pattern_markers, pattern_badge,
+                       pattern_legend_html)
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "bond_card.html"
@@ -181,15 +181,15 @@ def _row_labels(r) -> list[str]:
     return [x.strip() for x in fl.split("、") if x.strip()] if fl else []
 
 
-def _form_marker(row, markers: dict[str, str]) -> str:
-    badge = badge_markers(_row_labels(row), markers)
+def _form_marker(row, markers: dict[tuple, str]) -> str:
+    badge = pattern_badge(_row_labels(row), markers)
     return f'<div class="fm">{_html.escape(badge)}</div>' if badge else ""
 
 
-def _markers_and_legend(rows: list) -> tuple[dict[str, str], str]:
-    labels = [lab for r in rows for lab in _row_labels(r)]
-    markers = assign_markers(labels)
-    return markers, legend_html(markers, _html.escape)
+def _markers_and_legend(rows: list) -> tuple[dict[tuple, str], str]:
+    label_lists = [_row_labels(r) for r in rows]
+    markers = assign_pattern_markers(label_lists)
+    return markers, pattern_legend_html(label_lists, markers, _html.escape)
 
 
 def _jp(row) -> bool:

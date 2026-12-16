@@ -32,15 +32,25 @@ def test_six_plus_ce_groups_show_all_and_reflow():
 
 def test_form_markers_use_legend_not_avatar_overlay():
     g = _g(1, 2)
-    g["svts"][0]["form_label"] = "战斗形象「第1阶段」、战斗形象「第2阶段」、战斗形象「简易灵衣：地球总统」"
-    g["svts"][1]["form_label"] = "战斗形象「穿刺兔女郎」"
+    g["svts"][0]["form_labels"] = [
+        "战斗形象「第1阶段」", "战斗形象「第2阶段」", "战斗形象「简易灵衣：地球总统」"]
+    g["svts"][1]["form_labels"] = ["战斗形象「穿刺兔女郎」"]
     html, _ = bond_rank_card._group_html(g, 0)
-    # 第1/2阶段固定 ①②，灵衣从 ④ 起；头像只显示编号
-    assert '<span class="fm">①②④</span>' in html
+    # 非单阶段的组合从 ④ 起，一组只给一个编号
+    assert '<span class="fm">④</span>' in html
     assert '<span class="fm">⑤</span>' in html
+    assert "①②" not in html and "④⑤" not in html
     assert 'class="legend"' in html
-    assert "④" in html and "战斗形象「简易灵衣：地球总统」" in html
-    assert "⑤" in html and "战斗形象「穿刺兔女郎」" in html
-    # 阶段标签进图例是冗余的；①/②/③ 本身已表示第1/2/3阶段
-    assert "战斗形象「第1阶段」" not in html
-    assert "战斗形象「第2阶段」" not in html
+    assert "战斗形象「第1阶段」" in html and "战斗形象「简易灵衣：地球总统」" in html
+    assert "战斗形象「穿刺兔女郎」" in html
+    assert "战斗形象「第1阶段」（" not in html
+
+
+def test_single_stage_pattern_uses_fixed_marker_without_legend():
+    g = _g(1, 2)
+    g["svts"][0]["form_labels"] = ["战斗形象「第3阶段」"]
+    g["svts"][1]["form_labels"] = ["战斗形象「第1阶段」"]
+    html, _ = bond_rank_card._group_html(g, 0)
+    assert '<span class="fm">③</span>' in html
+    assert '<span class="fm">①</span>' in html
+    assert 'class="legend"' not in html
