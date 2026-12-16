@@ -15,7 +15,8 @@ from pathlib import Path
 
 from . import render, store
 from .db import bond_bonus_servants, bond_bonus_one
-from .form_ui import assign_markers, legend_html
+from .form_ui import (assign_markers, badge_markers, is_stage_label,
+                       legend_html)
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "bond_card.html"
@@ -99,17 +100,19 @@ def pages_for(ce_no: str, show_all: bool = False,
                          "cls": x["cls"], "rarity": x["rarity"], "count": 0})
     except Exception:
         pass
-    # 逐战斗形象判定：只在部分形态命中时显示 Mooncell 形态标签（全形态命中不标）
+    # 逐战斗形象判定：只在部分形态命中时记录形态标签（全形态命中不标）
     try:
-        from .db import bond_bonus_one, svt_cond_form_label
+        from .db import bond_bonus_one, svt_cond_form_labels
 
         ce_row = bond_bonus_one(str(ce_no))
         cond = str(ce_row["cond"] or "") if ce_row else ""
         if cond:
             for r in rows:
-                label = svt_cond_form_label(r["svt_id"], cond, str(r.get("name") or ""))
-                if label:
-                    r["form_label"] = label
+                labels = svt_cond_form_labels(
+                    r["svt_id"], cond, str(r.get("name") or ""))
+                if labels:
+                    r["form_labels"] = labels
+                    r["form_label"] = "、".join(labels)
     except Exception:
         pass
 
@@ -170,15 +173,21 @@ def _srv_tag(ce) -> str:
     return ""
 
 
+def _row_labels(r) -> list[str]:
+    labs = r.get("form_labels")
+    if labs:
+        return [str(x) for x in labs if x]
+    fl = str(r.get("form_label") or "").strip()
+    return [x.strip() for x in fl.split("、") if x.strip()] if fl else []
+
+
 def _form_marker(row, markers: dict[str, str]) -> str:
-    label = str(row.get("form_label") or "")
-    if not label:
-        return ""
-    return f'<div class="fm">{_html.escape(markers.get(label, ""))}</div>'
+    badge = badge_markers(_row_labels(row), markers)
+    return f'<div class="fm">{_html.escape(badge)}</div>' if badge else ""
 
 
 def _markers_and_legend(rows: list) -> tuple[dict[str, str], str]:
-    labels = [str(r.get("form_label") or "") for r in rows]
+    labels = [lab for r in rows for lab in _row_labels(r)]
     markers = assign_markers(labels)
     return markers, legend_html(markers, _html.escape)
 

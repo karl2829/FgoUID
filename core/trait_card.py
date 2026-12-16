@@ -8,7 +8,8 @@ import html as _html
 from pathlib import Path
 
 from . import render, store
-from .form_ui import assign_markers, legend_html
+from .form_ui import (assign_markers, badge_markers, is_stage_label,
+                       legend_html)
 from .parsing import FILTER_HINT, MAX_SERVANTS, select_servants
 
 PKG = Path(__file__).resolve().parent.parent
@@ -84,43 +85,43 @@ async def fetch_faces(servants) -> dict | None:
         return None
 
 
-def _form_label_for(s: dict) -> str:
+def _form_labels_for(s: dict) -> list[str]:
     note = str(s.get("note") or "")
     if "仅部分形态" not in note:
-        return ""
+        return []
     try:
-        from .db import form_labels_from_note
-        return form_labels_from_note(s.get("id"), note)
+        from .db import form_labels_list_from_note
+        return form_labels_list_from_note(s.get("id"), note)
     except Exception:
-        return ""
+        return []
 
 
-def _cell_badges(s: dict, marker: str = "") -> str:
+def _cell_badges(s: dict, badge: str = "") -> str:
     jp = '<div class="jpb">日服</div>' if s.get("jp_only") else ""
     marks = []
     note = str(s.get("note") or "")
     if "仅部分形态" in note:
-        marks.append(f'<span class="fm">{_esc(marker or "部")}</span>')
+        marks.append(f'<span class="fm">{_esc(badge or "部")}</span>')
     if "Mooncell" in note:
         marks.append('<span class="asc">补</span>')
     ascs = f'<div class="ascs">{"".join(marks)}</div>' if marks else ""
     return jp + ascs
 
 
-def avatar_cell(s: dict, marker: str = "") -> str:
+def avatar_cell(s: dict, badge: str = "") -> str:
     return (
         f'<div class="cell"><img src="../assets/face_{_esc(s.get("id"))}.png">'
-        f'{_cell_badges(s, marker)}'
+        f'{_cell_badges(s, badge)}'
         f'<div class="nm">{_esc(s.get("name"))}</div></div>'
     )
 
 
 def avatar_grid(servants: list[dict]) -> str:
-    labels = [_form_label_for(s) for s in servants]
-    markers = assign_markers(labels)
+    labels_by_svt = [_form_labels_for(s) for s in servants]
+    markers = assign_markers([lab for labs in labels_by_svt for lab in labs])
     cells = "".join(
-        avatar_cell(s, markers.get(lab, ""))
-        for s, lab in zip(servants, labels))
+        avatar_cell(s, badge_markers(labs, markers))
+        for s, labs in zip(servants, labels_by_svt))
     return '<div class="grid">' + cells + "</div>" + legend_html(markers, _esc)
 
 

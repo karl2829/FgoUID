@@ -35,9 +35,12 @@ def test_form_markers_use_legend_not_avatar_overlay():
     g["svts"][0]["form_label"] = "战斗形象「第1阶段」、战斗形象「第2阶段」、战斗形象「简易灵衣：地球总统」"
     g["svts"][1]["form_label"] = "战斗形象「穿刺兔女郎」"
     html, _ = bond_rank_card._group_html(g, 0)
-    assert '<span class="fm">①</span>' in html
-    assert '<span class="fm">②</span>' in html
+    # 第1/2阶段固定 ①②，灵衣从 ④ 起；头像只显示编号
+    assert '<span class="fm">①②④</span>' in html
+    assert '<span class="fm">⑤</span>' in html
     assert 'class="legend"' in html
-    assert "①" in html and "战斗形象「第1阶段」" in html
-    assert "②" in html and "战斗形象「穿刺兔女郎」" in html
-    assert "战斗形象「第1阶段」（" not in html   # 完整标签不应压在头像文案里
+    assert "④" in html and "战斗形象「简易灵衣：地球总统」" in html
+    assert "⑤" in html and "战斗形象「穿刺兔女郎」" in html
+    # 阶段标签进图例是冗余的；①/②/③ 本身已表示第1/2/3阶段
+    assert "战斗形象「第1阶段」" not in html
+    assert "战斗形象「第2阶段」" not in html

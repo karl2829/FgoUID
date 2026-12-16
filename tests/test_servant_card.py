@@ -70,7 +70,7 @@ def test_multi_ascension_specs_rendered():
     assert "战斗形象「第1阶段」" in body and "战斗形象「第2阶段」" in body
     assert "战斗形象「简易灵衣：地球总统」" in body
     assert "战斗形象「第3阶段」" in body
-    assert "秩序·恶" in body and "秩序·善" in body
+    assert "秩序·恶（星）" in body and "秩序·善（人）" in body
     assert "灵基 1·2" not in body and "灵基 4" not in body
 
 
