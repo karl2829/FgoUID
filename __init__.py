@@ -888,7 +888,7 @@ def _teams_text(model: dict) -> str:
         mc = (t.get("mc") or {}).get("name") or "—"
         lines.append(f"{NUM_CN[t['idx'] - 1]} 👍{t['up']}　{seats}　｜ {mc}")
     rng = "/".join(str(t["idx"]) for t in model["teams"])
-    lines.append(f"回复 {rng} 看该队操作顺序")
+    lines.append(f"看操作：fgo阵容 {rng}（或 fgo阵容 1操作）")
 
     return "\n".join(lines)
 
