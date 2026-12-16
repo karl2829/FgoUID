@@ -136,7 +136,8 @@ depends: []
 
 | 层 | 文件 | 作用 |
 |---|---|---|
-| **记住入口** | `__init__.py::fgo_login_confirm` | `FGOUID_REMEMBER_UIDS` 白名单里的 QQ 在 `fgo确认` 后带「记住我」时 `remember()` 记住 `access_key`；其他用户不落任何凭据 |
+| **记住入口** | `__init__.py::fgo_login_confirm` | 白名单里的 QQ 在 `fgo确认` 后带「记住我」时 `remember()` 记住 `access_key`；其他用户不落任何凭据 |
+| **白名单维护** | `__init__.py::fgo_allow_add` / `fgo_allow_remove` / `fgo_allow_list` | 仅管理员（`masters`）：`fgo添加白名单 <QQ>` / `fgo删除白名单 <QQ>` / `fgo白名单列表`；存数据目录 `remember_uids.json`，与环境变量 `FGOUID_REMEMBER_UIDS` 合并 |
 | 换 token | `core/passport.py` | 账号密码 → `access_key`（CLI 备选，RSA 加密上送，密码只在内存） |
 | 存续期 | `core/self_login.py` | 只存 `access_key` + 区服 + UID（600，仓库外）；按 QQ 分开存；`renew()` 免扫码换会话 |
 | 命令 | `tools/self_login.py` | `scan`（推荐）/ `login`（备选）/ `check` / `status` / `renew` / `forget` / `forget-rg` |
@@ -144,7 +145,7 @@ depends: []
 
 **规则（硬）**
 
-1. **白名单 + 记住我**：只有 `FGOUID_REMEMBER_UIDS` 里的 QQ 且 `fgo确认` 文字含「记住我」才会记住凭据（管理员也走白名单）；`fgo登出` 只删自己那条。
+1. **白名单 + 记住我**：只有白名单里的 QQ 且 `fgo确认` 文字含「记住我」才会记住凭据（管理员也走白名单）；`fgo登出` 只删自己那条。白名单 = 管理员指令维护的 `remember_uids.json` + 环境变量 `FGOUID_REMEMBER_UIDS`（只读）。
 2. **不注册指令**：`self_login` / `passport` 不出现在任何 `@sv.on_command` / `on_fullmatch` 里，
    `tests/test_self_login.py::test_no_command_registration` 守着。
 3. **密码不落盘、不进日志**：只走 `getpass`；`save()` 有字段白名单，多塞的键写不进文件。
@@ -156,6 +157,9 @@ depends: []
 **用法**
 
 ```bash
+# 白名单维护（仅管理员，聊天里发）：
+#   fgo添加白名单 <QQ> / fgo删除白名单 <QQ> / fgo白名单列表
+
 # 推荐：白名单里的人在机器人里 fgo登录 → fgo确认 记住我 → 扫码，会记住 access_key
 # 下面是命令行备选（没有机器人环境时）：
 

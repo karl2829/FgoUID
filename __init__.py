@@ -547,6 +547,76 @@ async def fgo_block_list(bot: Bot, ev: Event):
     await bot.send(blacklist_mod.describe())
 
 
+@sv.on_command(("添加白名单", "加白名单", "加入白名单"), block=True)
+async def fgo_allow_add(bot: Bot, ev: Event):
+    """把 QQ 加进「记住我」白名单（管理员）。"""
+    if _rate_limited(bot, ev):
+        return
+    if not blacklist_mod.is_admin(ev.user_id):
+        return await bot.send("只有机器人管理员能用这个指令（GsCore 配置里的 masters）")
+    from .core import self_login
+
+    raw = (ev.text or "").strip()
+    if raw in ("", "列表", "名单", "list"):
+        return await bot.send(self_login.describe_allow())
+    targets = _qq_targets(ev, raw)
+    if not targets:
+        return await bot.send("用法：fgo添加白名单 <QQ号>　｜　fgo删除白名单 <QQ>　｜　fgo白名单列表")
+    ok, skipped = [], []
+    for q in targets:
+        r = self_login.allow_add(q)
+        (ok if r == "ok" else skipped).append((q, r))
+    lines = []
+    if ok:
+        lines.append(f"已加入白名单 {len(ok)} 个：" + "、".join(ok))
+        lines.append("他们发 fgo确认 记住我 时会记住 access_key")
+    for q, r in skipped:
+        lines.append({"exists": f"{q} 已经在白名单里了",
+                      "env": f"{q} 已在环境变量白名单里",
+                      "bad": f"{q} 不是有效 QQ 号",
+                      "fail": f"{q} 写入失败（数据目录不可写？）"}.get(r, f"{q} 失败"))
+    await bot.send("\n".join(lines))
+
+
+@sv.on_command(("删除白名单", "移除白名单", "取消白名单", "解白"), block=True)
+async def fgo_allow_remove(bot: Bot, ev: Event):
+    """把 QQ 移出「记住我」白名单（管理员）。"""
+    if _rate_limited(bot, ev):
+        return
+    if not blacklist_mod.is_admin(ev.user_id):
+        return await bot.send("只有机器人管理员能用这个指令（GsCore 配置里的 masters）")
+    from .core import self_login
+
+    targets = _qq_targets(ev, ev.text or "")
+    if not targets:
+        return await bot.send("用法：fgo删除白名单 <QQ号>　｜　fgo白名单列表")
+    done, skipped = [], []
+    for q in targets:
+        r = self_login.allow_remove(q)
+        (done if r == "ok" else skipped).append((q, r))
+    lines = []
+    if done:
+        lines.append("已移出白名单：" + "、".join(done))
+    for q, r in skipped:
+        lines.append({"env": f"{q} 在环境变量白名单里，指令删不掉（改 FGOUID_REMEMBER_UIDS）",
+                      "missing": f"{q} 不在白名单里",
+                      "bad": f"{q} 不是有效 QQ 号",
+                      "fail": f"{q} 写入失败（数据目录不可写？）"}.get(r, f"{q} 失败"))
+    await bot.send("\n".join(lines))
+
+
+@sv.on_command(("白名单列表", "记住列表", "记住白名单"), block=True)
+async def fgo_allow_list(bot: Bot, ev: Event):
+    """看「记住我」白名单（管理员）。"""
+    if _rate_limited(bot, ev):
+        return
+    if not blacklist_mod.is_admin(ev.user_id):
+        return await bot.send("只有机器人管理员能用这个指令（GsCore 配置里的 masters）")
+    from .core import self_login
+
+    await bot.send(self_login.describe_allow())
+
+
 @sv.on_command("从者", block=True)
 async def fgo_servant(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
