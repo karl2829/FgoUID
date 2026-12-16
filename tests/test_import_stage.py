@@ -105,6 +105,33 @@ def test_import_json_url_encoded_base64_and_bare_gzip():
     assert import_json.parse(raw2)["userGame"][0]["userId"] == 456
 
 
+def test_import_sync_meta_from_toplogin_user_gacha():
+    from core import import_meta
+
+    rep = {"userGacha": [
+        {"gachaId": 7, "num": 12, "tenNum": 1, "updatedAt": 100, "extra": "x"},
+        {"gachaId": 8, "num": 0},
+        {"gachaId": "bad", "num": 3},
+    ]}
+    meta = import_meta.sync_meta(rep, now=1234)
+    assert meta["at"] == 1234
+    assert meta["nums"] == {"7": 12, "8": 0}
+    assert meta["hist"] == {}
+    assert meta["hist_incomplete"] is False
+    assert meta["hist_range"]["rows"] == 0
+    assert meta["gacha_raw"][0]["gachaId"] == 7
+    assert "extra" not in meta["gacha_raw"][0]
+
+
+def test_import_writes_sync_meta_and_journey_before_save():
+    src = (ROOT / "__init__.py").read_text(encoding="utf-8")
+    i = src.index("async def fgo_import(")
+    body = src[i:src.index('@sv.on_fullmatch(("日常"', i)]
+    assert 'meta["sync"] = import_meta.sync_meta(rep)' in body
+    assert 'model["journey"] = journey_mod.build(rep, model, meta)' in body
+    assert body.index('model["journey"]') < body.index("userprofile.save(account, model, meta)")
+
+
 def test_import_json_parses_wrapped_toplogin():
     raw = b'{"cache":{"replaced":{"userGame":[{"userId":123}]}}}'
     rep = import_json.parse(raw)

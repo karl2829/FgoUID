@@ -18,12 +18,15 @@
 - [x] 导入解码：支持 HTTP 响应头、`Transfer-Encoding: chunked`、`Content-Encoding: gzip/zlib`、
   裸 gzip、国服 URL 编码 + Base64（`url decode → base64 decode`）、多层 base64/gzip/zlib；`.php` 后缀可收；
   `fgo导入 [区服] {JSON}` 区服前缀不再混入 JSON。
+- [x] 导入完整性（2026-12-17）：`fgo_import` 保存前补齐 `meta.sync`（`nums`/`gacha_raw`、空逐抽 hist）和 `model.journey`；
+  修复导入后 `fgo旅程记录` 缺持有/百级/主线、`fgo全部抽卡记录` 缺 TOP 卡池的问题。旧导入档案需重新 `fgo导入` 一次生成完整字段。
 - [x] 测试：`tests/test_jp_translation.py`、`tests/test_import_stage.py`、`tests/test_command_merge.py`；全量 `bash tools/test.sh` 通过。
 
 已知限制（未做）：
 - 试译范围仅从者名/持有技能/宝具/追加技能/职阶技能/函数标签；资料/语音、羁绊礼装文本、`traits.json`/`tokou.json` 的 JP-only 名称保持原文/人工补。
 - `fgo引用` 不支持：GsCore 事件只传被引用消息 id，不传被引用文件内容；需用“先私聊发文件，再发 fgo导入”。
 - 私聊文件导入不支持群聊；QQ 文件链接过期需重发文件；单文件上限 64MB（`FGOUID_IMPORT_FILE_MAX_MB`）。
+- 导入包是 `topLogin`，不含逐抽 `gachadrawhistory`；导入后 `fgo抽卡记录` / 抽卡明细 / 时间轴缺逐抽内容，需扫码登录或 `fgo刷新` 补齐。
 - 官方 CN 实装后试译自动让位；旧缓存条目标 `superseded`，可在需要时清理。
 
 ## fgo-wiki 无区服收尾（2026-12-15）

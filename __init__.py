@@ -13,7 +13,7 @@ from gsuid_core.segment import MessageSegment
 from gsuid_core.sv import SV, Plugins
 
 from .core import aliases as alias_store
-from .core import import_stage
+from .core import import_meta, import_stage
 from .core import news as news_mod
 from .core import search as searcher
 from .core.card import render_cards
@@ -3404,6 +3404,8 @@ async def fgo_import(bot: Bot, ev: Event):
 
     try:
         meta = _extra_meta(rep)
+        # 导入也要补齐 sync 元数据和旅程模型，否则旅程/全部抽卡记录等缺数据
+        meta["sync"] = import_meta.sync_meta(rep)
         model = card_model(rep, {}, "year", snapshots={})
         uid = int((rep.get("userGame") or [{}])[0].get("userId") or 0)
         if not uid:
@@ -3424,6 +3426,13 @@ async def fgo_import(bot: Bot, ev: Event):
             note_region = "未指定区服，先按「安卓官服」建档；苹果/渠道请写 fgo导入 苹果 / fgo导入 渠道 指定"
         account = userprofile.account_key(region, uid)
         meta["source"] = "import"
+        # 旅程需要的 userQuest / userSvtStorage / 羁绊等只在本次 rep 里，保存前算好
+        try:
+            from .core import journey as journey_mod
+
+            model["journey"] = journey_mod.build(rep, model, meta)
+        except Exception as e:
+            logger.warning(f"[FGOUID] 导入旅程数据计算失败：{e}")
         userprofile.save(account, model, meta)
         profile_store.bind(ev.user_id, uid, region)
     except Exception as e:
