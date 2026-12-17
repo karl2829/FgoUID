@@ -35,7 +35,7 @@
   没有 CN/JP 目录；中文/日文是字段，国服实装写 `## 进度`。旧 `entities/*/CN|JP` 不允许再生成。
 - 生成链：`raw` → `gen_canonical_servants.py` / `gen_canonical_ce.py` / `gen_canonical_events.py`；
   从者资料/语音在 `references/lore|voices/<内部ID>.md`（一文件内中/日两段）。
-- **JP-only 中文试译（2026-12-16）**：`scripts/jp_translation.py` + `gen_jp_translations.py` 为 28 位日服先行从者生成
+- **JP-only 中文试译（2026-12-16）**：`scripts/jp_translation.py` + `gen_jp_translations.py` 为 30 位日服先行从者生成
   `regions.CN_TL`（人工覆盖 `overrides/jp_servant_translations.json` > TM/离线 AI 缓存 `data/jp_translation_cache.json`）；
   下游默认显示中文试译并标「日服试译 · 非官方」，`fgo从者 ... 日/最新` 保持 JP 原文；不改变 `cn_released`；
   规则见 fgo-wiki `rules/jp_translation.md`，FGOUID 侧见 [`modules/wiki-data.md`](modules/wiki-data.md) §6.10。
@@ -86,7 +86,7 @@
 | `fgo测试` `fgo帮助` `fgo诊断` | ✅ | 链路自检、帮助卡、自检 |
 | `fgo登录` / `fgo确认` / `fgo刷新` / `fgo登出` | ✅ | 扫码登录、首同步、增量、解绑；`登陆` 也认 |
 | `fgo导入` / `fgo导入帮助` | ✅ | 私聊抓包导入（HTTP 头/URL 编码/base64/gzip），默认发全部抽卡记录卡；帮助内置步骤；群聊不支持文件 |
-| JP-only 从者中文试译 | ✅ | 28 位日服先行从者默认 `CN_TL` 试译卡/资料，标「日服试译 · 非官方」；`日/最新` 保持 JP 原文；官方 CN 实装后自动让位 |
+| JP-only 从者中文试译 | ✅ | 30 位日服先行从者默认 `CN_TL` 试译卡/资料，标「日服试译 · 非官方」；`日/最新` 保持 JP 原文；官方 CN 实装后自动让位 |
 | `fgo档案` | ✅ | 御主档案卡（等级、御主礼装、资源、数据统计）|
 | `fgo从者 <名> [套号]` | ✅ | 详情卡；多套技能/宝具/形态可切换（`fgo玛修 2`）|
 | `fgo立绘 <名/编号>` / `fgo<名>立绘` | ✅ | 从者 4 张原立绘 2×2 卡；底部透明叠加信息（职阶/星级/名称/No./画师/声优/来源） |
@@ -154,7 +154,7 @@
 
 ### 6.5 从者中文试译与抓包导入（2026-12-16 ~ 12-17）
 
-- JP-only 28 位从者接入 `CN_TL` 中文试译投影（上游 `data/servant_cards.json` → 下游 `servant_card_entities.current_data`）；
+- JP-only 30 位从者接入 `CN_TL` 中文试译投影（上游 `data/servant_cards.json` → 下游 `servant_card_entities.current_data`）；
   主卡/四类资料卡/文字降级显示「日服试译 · 非官方」；中文名可检索，`fgo从者 ... 日/最新` 保持 JP 原文；
   官方 CN 存在时上游不生成 `CN_TL`，`cn_released` 不变。
 - 导入支持私聊先发 `.txt`/`.json`/`.php` 抓包响应文件再发 `fgo导入`；补齐 HTTP 响应头/chunked/gzip、裸 gzip、

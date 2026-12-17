@@ -114,10 +114,10 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | 输出 | 位置 | 说明 |
 |---|---|---|
 | 从者资料细分卡 | `data/FGOUID/cards/*.img`、PNG 1080 宽 | 上图：身份头（头像/名称/职阶/星级/编号/套号）；下图：单一维度详情（3 技能 / 1 宝具 / 5 追加技能）。失败降级文字。 |
-| 从者主数据 | `servant_entities`（487，单行 + `cn_released`）| 名称/职阶/星级/属性/特性/卡池/进度 |
+| 从者主数据 | `servant_entities`（489，单行 + `cn_released`）| 名称/职阶/星级/属性/特性/卡池/进度 |
 | **官网活动** | `official_events` | 官网公告清洗后的活动（title/start/end/kind/url）|
 | **官网卡池** | `official_gacha` | 官网公告清洗后的卡池（title/start/end/banner）|
-| 从者卡模型 | `servant_card_entities`（487，`current_data`/`latest_data`）| zlib JSON；含 `art_urls`（四再临+灵衣，来自 raw），玛修手工注入 |
+| 从者卡模型 | `servant_card_entities`（489，`current_data`/`latest_data`）| zlib JSON；含 `art_urls`（四再临+灵衣，来自 raw），玛修手工注入 |
 | 礼装 | `craft_essences`（2725，单行 `name`/`name_jp`/`cn_released`）| 同 ID 一行 |
 | 礼装详情 | `ce_details`（2735，单行）| 卡面/效果/解说，国服优先、日服补空 |
 | 活动/卡池（旧）| `events` / `gacha` / `gacha_names` | 保留给抽卡记录/历史归属，**不再用于活动/卡池展示** |
@@ -424,7 +424,7 @@ fgo-wiki raw/servants/{CN,JP}/{id}.json
 
 > 改前核对（2026-12-15）：`entities/traits/` 有 87 个特性页，`index.md` 有 26 处计数与文件不一致且没有生成脚本；`entities/tokou/特攻一览.md` 只看 189 人，按 MD 文本正则提取，会漏状态特攻/多目标写法，且没有 `万物特攻.md`、`data/traits.json`、`data/tokou.json`。因此先补上游契约，FGOUID 只读契约，不自行推断。
 >
-> 实现生成（2026-12-15）：特性 **89** 个 / **487** 位从者（新增 `混沌`、`中庸`）；特攻从者 **226**（CN 202 + JP-only 24），其中多重特攻 71、万物特攻 32；目标组 88；礼装 94 / 纹章 38。数字以当次 `data/artifacts_meta.json` / `data/tokou.json` 为准。
+> 实现生成（2026-12-15）：特性 **89** 个 / **489** 位从者（新增 `混沌`、`中庸`）；特攻从者 **228**（CN 202 + JP-only 26），其中多重特攻 71、万物特攻 32；目标组 88；礼装 94 / 纹章 38。数字以当次 `data/artifacts_meta.json` / `data/tokou.json` 为准。
 
 **上游 fgo-wiki（先行）**
 
@@ -462,7 +462,7 @@ fgo-wiki raw/servants/{CN,JP}/{id}.json
 
 - 画布 1080 宽；外框/页眉/页脚/`.rule`/`.orn` 沿用公共暗金模板（`templates/trait_card.html` / `templates/tokou_card.html`）；页脚 `数据来源  fgo-wiki`；**不加个人数据时间**。
 - **从者展示规则**（参考 `fgo羁绊加成 迦勒底之人`）：按职阶排序；职阶图标 + 中文职阶 + 数量占一行；段内头像墙 `100×100` + 底部名字覆盖层；`日服` 角标区分 CN/JP，`部`/`补` 角标保留；不再用纯文字 `名称(#No.)` 三列。
-- 特性索引卡：标题「特性索引」；副标题「共 89 个特性 · 收录 487 位从者 · 16 个特性未展示」；正文 3 列 `特性名（别名）` + `N 人`（顺序以契约 `items` 为准，只列 73 个可见项）；无个人时间。
+- 特性索引卡：标题「特性索引」；副标题「共 89 个特性 · 收录 489 位从者 · 16 个特性未展示」；正文 3 列 `特性名（别名）` + `N 人`（顺序以契约 `items` 为准，只列 73 个可见项）；无个人时间。
 - 从者特性卡：标题「从者特性 · <特性名>」；副标题「N 位从者 · 按职阶」或「仅看 <职阶> · N 位 / 共 M 位」；按 `class_rank` 分节，段内头像墙；日服标 `日服`、部分形态标 `部`、Mooncell 补充标 `补`；默认最多 100 位，超过时正文顶部显示 `.warn` 提醒未展示完全与职阶筛选；按职阶筛选时顶部标明筛选范围与未展示数。
 - 特攻索引卡：标题「特攻索引」；副标题「共 N 个特攻 · 收录 M 位特攻从者」；顶部索引条 `索引 0–9/A–G · H–N · O–T · U–Z · 万物`；每项显示类别名 + 拥有该特攻的从者数；`万物` 组列万物 + 状态目标（爱炎/魅惑/毒/灼伤…）。
 - 某类特攻从者卡：标题「特攻从者 · <类别>」；副标题「N 位拥有该特攻的从者 · 按职阶」；按职阶分节、头像墙；头像角标 `日服`/`万物`/`多重`；最多 100 位；支持职阶筛选。
@@ -487,7 +487,7 @@ fgo从者特攻对象 <从者> [类别]   → find_servants + tokou.combo_groups
    吉娜可·加里吉利（2300300）→ 秩序；紫式部（术，504200）→ 混沌/善/魔性且 `multiple=true`；
    千子村正（104900）→ 王（职阶技能）；Kazuradrop（1001800）→ 樱系列/职阶（职阶技能）；
    `fgo-wiki` 的 `gen_machine_data.py --check` 通过。
-2. 入库：`trait_entities` 89 / `trait_meta` counts / `tokou_entities` 226 / `tokou_targets` 88（当次契约）一致；
+2. 入库：`trait_entities` 89 / `trait_meta` counts / `tokou_entities` 228 / `tokou_targets` 88（当次契约）一致；
    `schema_version` 不匹配时同步脚本失败；改契约后重跑 `FGO_WIKI=... python3 tools/sync_all.py`。
 3. 指令：`fgo特性`（73 项 + 未展示 16 个；`魔兽型从者（兽科）` 标注）；`fgo从者特性 兽科`、`fgo兽科特性从者`（→ 魔兽型从者）、`fgo从者特性 兽科从者`（→ 兽科从者 60 位）、`fgo从者特性 龙`、`fgo从者特性 动物特性`；
    `fgo从者特性 人型`（前 100 位 + 未展示提醒）、`fgo从者特性 人型 剑`、`fgo从者特性 人型 常规七骑`、`fgo从者特性 人型 ex1`、`fgo从者特性 人型 ex2`、`fgo从者特性 人型 盾`、`fgo从者特性 人型 仇`；
@@ -507,7 +507,7 @@ fgo从者特攻对象 <从者> [类别]   → find_servants + tokou.combo_groups
 
 ### 6.10 JP-only 从者中文试译（`CN_TL`，2026-12-16）
 
-- **来源与分层**：fgo-wiki 对 28 位 JP-only 从者（JP raw 存在、CN raw 缺失）建立试译：
+- **来源与分层**：fgo-wiki 对 30 位 JP-only 从者（JP raw 存在、CN raw 缺失）建立试译：
   官方国服 CN raw > `overrides/jp_servant_translations.json`（人工）> 翻译记忆/离线 AI 缓存
   `data/jp_translation_cache.json`（按 `jp_hash` 失效）> 日文回退。AI 只离线跑缓存，同步默认 `--no-ai`。
 - **可搜索中文名**：上游 canonical 标题为 `# 中文译名｜日文原名`，`sync_from_wiki.py` 把中文译名写入
@@ -572,8 +572,8 @@ SAVE_IMG=1 bash /home/user/fgo/tools/ws_test.sh 'fgo从者追加技能 玛修' 3
 手工核对：
 
 ```sql
-SELECT COUNT(*) FROM servant_entities;        -- 487
-SELECT COUNT(*) FROM servant_card_entities;   -- 487
+SELECT COUNT(*) FROM servant_entities;        -- 489
+SELECT COUNT(*) FROM servant_card_entities;   -- 489
 SELECT COUNT(*) FROM craft_essences;          -- 2725
 SELECT COUNT(*) FROM ce_details;              -- 2735
 SELECT COUNT(*) FROM official_events;         -- 16（活动+维护）
@@ -612,7 +612,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 - 职阶技能只读 `class_skills` 契约；契约缺字段时提示，不回落成追加技能/通用技能。职阶技能没有等级，任何 Lv./CD 文案都是错的；固定效果值只在能确认语义时显示，并嵌回描述句。
 - raw `classPassive` 对复合类职阶技能（如逆光）只给子技能 ID，不是数值；必须展开 `raw/skills` 缓存，不能直接把 Value 当百分比。
 - **特性/特攻先做上游再做下游**：特性索引/特攻清单一律由 fgo-wiki 脚本生成，不能为了赶进度在 FGOUID 里解析 MD/raw 或手改 `data/*.json`。
-- **特性收录口径**：canonical 487 位含 JP 先行与不可获得/NPC；卡片头写「收录/命中从者数」，不要写「可召唤」。
+- **特性收录口径**：canonical 489 位含 JP 先行与不可获得/NPC；卡片头写「收录/命中从者数」，不要写「可召唤」。
 - **特攻不代表必定生效**：状态特攻（魅惑/爱炎/灼伤等）要求敌人处于对应状态；就业内约定归入 `万物特攻` 的特殊分类只认 `overrides/tokou_universal.json`，不要按「状态特攻」自动推断。
 - **目标集合边界**：`state`/`unknown`/活动场地类目标无固定从者名单，卡片显示说明；`servants=[]` 不当成「全是从者」。
 - **长列表**：从者条目改为头像墙后高度更大；当前最多展示 100 位并支持职阶筛选（`常规七骑`/单职阶/`ex`/`ex1`/`ex2`），>80 位预估直接 `std`；实测示例 `从者特性·龙` 2192×4929 WebP；不分页，后续若嫌过长只加筛选，不加分页。
@@ -656,6 +656,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 | 2026-12-16 | 特攻别名与对象卡优化：支持特性别名（`兽科`）；单重组合头像末尾加 `… 等 N 位` 提示；多重组合不再被截断；对象卡头像加按星级着色的职阶图标、日服角标挪到左下角 | 本次 |
 | 2026-12-16 | `find_servants` 支持用户自定义从者别名（`user_aliases.json`，如 `汇呆`）；对象卡职阶图标按星级改金/银/铜；定版同步文档 | 本次 |
 | 2026-12-16 | 特性索引隐藏 16 个常用项并标注未展示数；`兽科` 作为 `魔兽型从者` 别名；从者列表最多 100 位，支持 `常规七骑`/单职阶/`ex`/`ex1`（盾尺仇月癌）/`ex2`（丑伪外兽）筛选，顶部提示未展示完全；`fgo特攻` 改 `on_command` 支持职阶参数 | 本次 |
+| 2026-12-17 | 新日服先行从者 306500/506100 接入 `CN_TL` 中文试译（30 位 JP-only）；修复日服 NP/星/HP 资源效果缺数值的通用解析，相关从者技能 MD/数据合同步补全，回归确认只补值不改旧值 | 本次 |
 | 2026-12-16 | JP-only 中文试译：28 位 JP-only 从者接入 `regions.CN_TL` 兜底；中文译名/技能/宝具/追加/职阶技能可搜索展示，卡片与资料标「日服试译 · 非官方」；JP 原文/最新区域仍保留；官方 CN 存在时自动优先，`cn_released=0` 不变 | 本次 |
 | 2026-12-15 | 特性/特攻上线后优化：>150 位列表预估直接 `std` 渲染，去掉特攻对象卡 60s 超时，避免大卡渲染失败降级文字 | 本次 |
 | 2026-12-15 | 特性/特攻已实现：上游 `gen_trait_stats.py` / `gen_tokou_overview.py` 生成 89 特性 / 226 特攻从者 / 32 万物特攻，新增 `data/traits.json`、`data/tokou.json` 契约；下游 `sync_traits.py` / `sync_tokou.py`、`trait_entities` / `trait_meta` / `tokou_entities` / `tokou_targets`、四类卡与完整式/简化式指令；补 `tests/test_traits.py`、`tests/test_tokou.py`、契约测试与帮助入口 | 本次 |

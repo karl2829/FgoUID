@@ -51,10 +51,10 @@ def test_combined_target_group_and_non_trait_target():
 def test_tokou_categories_index_and_universal_group():
     cats = tokou.categories()
     by_name = {c["name"]: c for c in cats}
-    # 89 = 69 常规 + 万物 + 19 状态；数量是拥有该特攻的从者数
-    assert len(cats) == 89
+    # 90 = 69 常规 + 万物 + 20 状态；数量是拥有该特攻的从者数
+    assert len(cats) == 90
     assert by_name["魔性"]["count"] == 24
-    assert by_name["秩序"]["count"] == 19
+    assert by_name["秩序"]["count"] == 20
     assert by_name["神性"]["count"] == 14
     assert by_name["万物"]["count"] == 32
     assert by_name["万物"]["kind"] == "universal"
@@ -69,10 +69,10 @@ def test_tokou_categories_index_and_universal_group():
     assert tokou.find_category("不存在") is None
     groups = tokou.index_groups(cats)
     assert [g[0] for g in groups] == ["0–9 / A–G", "H–N", "O–T", "U–Z", "万物"]
-    assert sum(len(rows) for _, rows in groups) == 89
+    assert sum(len(rows) for _, rows in groups) == 90
     # 文字版索引
     text = tokou.format_index(cats)
-    assert "【特攻索引】共 89 个特攻" in text and "226 位特攻从者" in text
+    assert "【特攻索引】共 90 个特攻" in text and "228 位特攻从者" in text
     assert "魔性（24）" in text and "万物（32）" in text and "爱炎（1）" in text
 
 
@@ -80,7 +80,7 @@ def test_tokou_index_card():
     cats = tokou.categories()
     html = tokou_card.index_html(cats)
     assert "{{" not in html
-    assert "特攻索引" in html and "共 89 个特攻" in html
+    assert "特攻索引" in html and "共 90 个特攻" in html
     assert 'class="tidx"' in html and "0–9 / A–G" in html and "万物" in html
     assert html.count('class="tgrp"') == 5
     assert "魔性" in html and "万物" in html and "爱炎" in html and "魅惑" in html
@@ -136,7 +136,7 @@ def test_artoria_caster_exact_combo_groups_and_cap():
     # 默认整卡合计只展示 100 个头像；只允许省略单重（单类别）组合，
     # 二重/三重组合必须完整展示（混沌+神性 50 位不能被省略）
     assert sum(len(g["shown"]) for g in groups) == 100
-    assert sum(g["omitted"] for g in groups) == 285 - 100
+    assert sum(g["omitted"] for g in groups) == 287 - 100
     assert all(len(g["shown"]) >= 1 for g in groups)
     for g in groups:
         if len(g["keys"]) >= 2:
@@ -152,7 +152,7 @@ def test_artoria_caster_exact_combo_groups_and_cap():
     assert len(one["groups"]) == 1
     g = one["groups"][0]
     assert g["label"] == "特攻从者--混沌"
-    assert g["total"] == len(g["shown"]) == 190 and g["omitted"] == 0
+    assert g["total"] == len(g["shown"]) == 192 and g["omitted"] == 0
     # 从者没有的类别
     assert tokou.combo_groups(model, tokou.find_category("秩序"))["error"] == "not_for_servant"
     # 用户常省略间隔号 + 星级/职阶前缀也能找到从者
@@ -171,7 +171,7 @@ def test_target_object_cards_and_text_fallback():
     # 头像数量：1 身份 + 100 目标（含 class 图标，不再截断二重组合）
     assert html.count("../assets/face_") == 1 + 100
     assert html.count('class="cic"') == 1 + 100
-    assert 'class="more"' in html and "等 114 位" in html and "等 71 位" in html
+    assert 'class="more"' in html and "等 116 位" in html and "等 71 位" in html
     assert "等 22 位" not in html
     assert '<div class="grid">' in html
     assert 'class="note"' not in html
@@ -186,8 +186,8 @@ def test_target_object_cards_and_text_fallback():
     html = tokou_card.target_html(model, category=chaos)
     assert "筛选类别：混沌" in html
     assert "特攻从者--混沌" in html
-    assert html.count("../assets/face_") == 1 + 190
-    assert html.count('class="cic"') == 1 + 190
+    assert html.count("../assets/face_") == 1 + 192
+    assert html.count('class="cic"') == 1 + 192
     assert "省略" not in html and 'class="more"' not in html
     assert "../assets/cls_saber.png" in html
     # 职阶图标按星级着色：3 星银、1/2 星铜
