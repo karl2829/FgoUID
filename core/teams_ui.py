@@ -151,30 +151,59 @@ def _seat_text(seat: dict, w: int, h: dict, include_meta: bool = True) -> str:
     return out
 
 
-def _normal_seat_html(seat: dict, x: int, y: int, ce_top: int, w: int,
-                      ce_w: int, ce_h: int, ce_src: dict | None = None,
-                      post_top: int = 0) -> str:
-    """普通模式一席：头像 → 等级/技能 → 礼装(与头像同宽) → 星级/名字。"""
+def _skill_line(seat: dict, h: dict) -> str:
+    parts = []
+    skills_txt = _num(seat.get("skills"), 3)
+    if skills_txt:
+        parts.append(skills_txt)
+    if any(seat.get("append") or []):
+        parts.append("追" + h["append"])
+    return "　".join(parts)
+
+
+def _info_html(sk_line: str, lv: int, w: int, bottom: int = 0) -> str:
+    lv_fs = max(11, min(16, int(round(w * 0.103))))
+    sk_fs = max(8, min(10.5, round(w * 0.066, 1)))
+    return (f'<div class="ginfo" style="bottom:{bottom}px">'
+            f'<div class="glv" style="font-size:{lv_fs}px">Lv{lv}</div>' +
+            (f'<div class="gskills" style="font-size:{sk_fs}px">{_esc(sk_line)}</div>'
+             if sk_line else "") + '</div>')
+
+
+def _normal_seat_html(seat: dict, x: int, y: int, w: int, ce_h: int,
+                      ce_src: dict | None = None) -> str:
+    """普通模式一席：头像（框内下方叠等级/技能）→ 紧接礼装（与头像同宽的长方形）
+    → 星级/名字；没有礼装时星级/名字紧接头像。
+    """
     h = _seat_head(seat)
-    sk_txt = h["skills"] + (f"　追{h['append']}" if any(seat.get("append") or []) else "")
-    out = (f'<div class="seat" style="left:{x}px;top:{y}px;width:{w}px">'
-           f'<div class="av" style="width:{w}px;height:{w}px">'
-           f'<img src="../assets/face_{h["sid"]}.png" style="width:{w}px;height:{w}px">'
-           f'<div class="cl"><img src="../assets/{h["icon"]}"></div>'
-           f'<div class="np {h["np_cls"]}">宝{h["np"]}</div>{h["tag"]}</div>'
-           f'<div class="ninfo" style="top:{w + 2}px;width:{w}px">'
-           f'<div class="lvl">Lv{h["lv"]}</div>'
-           f'<div class="sk">{_esc(sk_txt)}</div></div>')
-    for ce in display_ces(seat, False):
+    ces = display_ces(seat, False)
+    ce_html = ""
+    if ces:
+        ce = ces[0]
         cid = int(ce.get("id") or 0)
-        src_name = (ce_src or {}).get(cid) or f"ce_{cid}.png"
-        out += (f'<div class="ce" style="left:0;top:{ce_top}px;width:{ce_w}px;height:{ce_h}px">'
-                f'<img src="../assets/{src_name}" style="width:{ce_w}px;height:{ce_h}px">'
-                f'<span>{_ce_badge(ce, h["sid"])}</span></div>')
-    out += (f'<div class="nend" style="top:{post_top}px;width:{w}px">'
-            f'<div class="stars {h["tier"]}">{h["stars"]}</div>'
-            f'<div class="nm" style="width:{w}px">{h["name"]}</div></div>'
-            '</div>')
+        src_name = (ce_src or {}).get(cid) or f"ceface_{cid}.png"
+        bond = _is_bond(ce, h["sid"])
+        mb = bool(ce.get("mb")) or bond
+        icons = ('<img class="gbond" src="../assets/grand/bond_ce.png">' if bond else "") + \
+                ('<img class="gbstar" src="../assets/grand/ce_mb_star.png">' if mb else "")
+        ce_html = (
+            f'<div class="ce" style="top:{w}px;width:{w}px;height:{ce_h}px">'
+            f'<img src="../assets/{src_name}" style="width:{w}px;height:{ce_h}px">'
+            f'{icons}<span class="clv">{_ce_badge(ce, h["sid"], bond=bond)}</span></div>')
+    stack_h = w + (ce_h if ces else 0)
+    sk_line = _skill_line(seat, h)
+    out = (f'<div class="seat" style="left:{x}px;top:{y}px;width:{w}px">'
+           f'<div class="nwrap" style="width:{w}px;height:{stack_h}px">'
+           f'<div class="av" style="width:{w}px;height:{w}px">'
+           f'<img class="face" src="../assets/face_{h["sid"]}.png" style="width:{w}px;height:{w}px">'
+           f'<div class="cl"><img src="../assets/{h["icon"]}"></div>'
+           f'<div class="np {h["np_cls"]}">宝{h["np"]}</div>'
+           f'{_info_html(sk_line, h["lv"], w)}</div>'
+           f'{ce_html}</div>'
+           f'<div class="nend" style="top:{stack_h + 4}px;width:{w}px">'
+           f'<div class="stars {h["tier"]}">{h["stars"]}</div>'
+           f'<div class="nm" style="width:{w}px">{h["name"]}</div></div>'
+           '</div>')
     return out
 
 
@@ -215,19 +244,8 @@ def _grand_seat_html(seat: dict, x: int, y: int, w: int, frame_h: int,
             f'{icons}<span class="clv">{_ce_badge(ce, h["sid"], bond=bond)}</span></div>')
     ce_band_h = len(slots) * ce_row_h + max(0, len(slots) - 1) * 2
     ce_html = f'<div class="ces" style="height:{ce_band_h}px">{"".join(items)}</div>'
-    sk_parts = []
-    skills_txt = _num(seat.get("skills"), 3)
-    if skills_txt:
-        sk_parts.append(skills_txt)
-    if any(seat.get("append") or []):
-        sk_parts.append("追" + h["append"])
-    sk_line = "　".join(sk_parts)
-    lv_fs = max(11, min(16, int(round(w * 0.103))))
-    sk_fs = max(8, min(10.5, round(w * 0.066, 1)))
-    info = (f'<div class="ginfo" style="bottom:{ce_band_h}px">'
-            f'<div class="glv" style="font-size:{lv_fs}px">Lv{h["lv"]}</div>' +
-            (f'<div class="gskills" style="font-size:{sk_fs}px">{_esc(sk_line)}</div>'
-             if sk_line else "") + '</div>')
+    sk_line = _skill_line(seat, h)
+    info = _info_html(sk_line, h["lv"], w, ce_band_h)
     out = (f'<div class="seat" style="left:{x}px;top:{y}px;width:{w}px">'
            f'<div class="gw{" gd" if h["grand"] else " plain"}" '
            f'style="width:{w}px;height:{frame_h}px">'
@@ -242,12 +260,12 @@ def _grand_seat_html(seat: dict, x: int, y: int, w: int, frame_h: int,
 def _seat_html(seat: dict, x: int, y: int, ce_top: int, w: int,
                ce_w: int, ce_h: int, ce_src: dict | None = None, *,
                grand_mode: bool = False, art_src: dict | None = None,
-               frame_h: int = 0, ce_row_h: int = 0, post_top: int = 0) -> str:
+               frame_h: int = 0, ce_row_h: int = 0) -> str:
     """一个从者一列；宽高由本队人数算出来的 w 决定。"""
     if grand_mode:
         return _grand_seat_html(seat, x, y, w, frame_h, ce_row_h,
                                 art_src=art_src, ce_src=ce_src)
-    return _normal_seat_html(seat, x, y, ce_top, w, ce_w, ce_h, ce_src, post_top)
+    return _normal_seat_html(seat, x, y, w, ce_h, ce_src)
 
 
 GAP = 18
@@ -255,8 +273,7 @@ CE_TOP = 186
 MC_W = 170
 TEXT_H = 80                             # 旧常量保留兼容
 GRAND_TEXT_H = 46                       # 冠位模式：仅框下 星级/名字 两行
-NORMAL_META_H = 34                      # 普通模式：头像下 等级/技能两行
-NORMAL_END_H = 42                       # 普通模式：礼装下 星级/名字两行
+NORMAL_END_H = 42                       # 普通模式：头像/礼装下 星级/名字两行
 
 
 def _layout(team: dict, grand_mode: bool = False) -> dict:
@@ -274,15 +291,14 @@ def _layout(team: dict, grand_mode: bool = False) -> dict:
         return {"seats": seats, "n": n, "w": w, "xs": xs, "mc": mc,
                 "frame_h": frame_h, "ce_row_h": ce_row_h,
                 "height": height, "ce_top": frame_h}
-    ce_w = w                                # 普通模式：礼装方图与头像同宽
-    ce_h = w
-    max_ce = 1 if any(display_ces(s, False) for s in seats) else 0
-    ce_top = w + NORMAL_META_H
-    post_top = ce_top + (ce_h + 6 if max_ce else 0)
-    height = 52 + post_top + NORMAL_END_H + 22
+    ce_w = w                                # 普通模式：礼装与头像同宽
+    ce_h = int(round(w / 2.2))              # EquipFaces 横图长方形
+    max_stack = max((w + (ce_h if display_ces(s, False) else 0)
+                     for s in seats), default=w)
+    height = 52 + max_stack + 4 + NORMAL_END_H + 22
     return {"seats": seats, "n": n, "w": w, "xs": xs, "mc": mc,
-            "ce_w": ce_w, "ce_h": ce_h, "max_ce": max_ce, "ce_top": ce_top,
-            "post_top": post_top, "height": height, "frame_h": 0, "ce_row_h": 0}
+            "ce_w": ce_w, "ce_h": ce_h, "max_ce": 1 if any(display_ces(s, False) for s in seats) else 0,
+            "ce_top": w, "height": height, "frame_h": 0, "ce_row_h": 0}
 
 
 def _team_html(team: dict, top: int, ce_src: dict | None = None, *,
@@ -303,8 +319,7 @@ def _team_html(team: dict, top: int, ce_src: dict | None = None, *,
             seat, xs[i], top + 52, lay["ce_top"], w,
             lay.get("ce_w", 0), lay.get("ce_h", 0), ce_src,
             grand_mode=grand_mode, art_src=art_src,
-            frame_h=lay["frame_h"], ce_row_h=lay["ce_row_h"],
-            post_top=lay.get("post_top", 0)))
+            frame_h=lay["frame_h"], ce_row_h=lay["ce_row_h"]))
     if mc.get("name"):
         mx = 1000 - 130
         mid = int(mc.get("id") or 0)
@@ -417,7 +432,7 @@ def face_map(model: dict) -> dict[str, str]:
                 out[f"grandcls_{int(s['grand_cls'])}.png"] = GRAND_ICON.format(int(s["grand_cls"]))
             for c in display_ces(s, False):
                 cid = int(c.get("id") or 0)
-                out[f"ce_{cid}.png"] = CE_FACE.format(cid)
+                out[f"ceface_{cid}.png"] = CE_ROW_ART.format(cid)
         mc = t.get("mc") or {}
         mid = int(mc.get("id") or 0)
         if mid:
@@ -505,12 +520,20 @@ async def get_png(model: dict, quality: str = "std") -> bytes | None:
     else:
         images = await asyncio.to_thread(card_fetch.remote_images, face_map(model), 6)
         ce_src = {}
+        fb = {}
         for t0 in model.get("teams") or []:
             for s0 in t0.get("seats") or []:
                 for c0 in display_ces(s0, False):
                     cid0 = int(c0.get("id") or 0)
-                    if cid0:
+                    if not cid0:
+                        continue
+                    if f"../assets/ceface_{cid0}.png" in images:
+                        ce_src[cid0] = f"ceface_{cid0}.png"
+                    else:
                         ce_src[cid0] = f"ce_{cid0}.png"
+                        fb[f"ce_{cid0}.png"] = CE_FACE.format(cid0)
+        if fb:
+            images.update(await asyncio.to_thread(card_fetch.remote_images, fb, 6))
     html = build_html(model, ce_src, art_src=art_src, grand_mode=grand_mode)
     key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]
     d = store.file("cards")
