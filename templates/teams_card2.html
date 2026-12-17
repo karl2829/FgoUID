@@ -1,16 +1,53 @@
 <!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
 <style>
-:root{--gold-hi:#F5E3AE;--gold:#E3C36B;--num:#FFE9AE;--text-2:#A9B8CC;--pad-x:40px}
+:root{
+  --bg-top:#17243D; --bg-base:#131E33; --bg-bottom:#0C1524;
+  --text-1:#F2EDE3; --text-2:#A9B6CC; --text-3:#8B98AE; --num:#FFE9AE;
+  --gold-hi:#F5E3AE; --gold:#E3C36B; --gold-mid:#C9A227;
+  --metal-ring:linear-gradient(128deg,#6E5620 0%,#C9A227 9%,#F8EDCB 19%,#E8C877 31%,
+    #A8862F 47%,#C9A227 63%,#F5E3AE 79%,#8A6E1A 93%,#C9A227 100%);
+  --sp-1:8px; --sp-2:16px; --sp-3:24px; --sp-4:32px;
+  --pad-x:40px;
+  --line:rgba(201,162,39,.30);
+}
 *{margin:0;padding:0;box-sizing:border-box}
-body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-serif;color:#fff}
-.card{width:{{WIDTH}}px;padding:1.5px;border-radius:24px;
-  background:linear-gradient(128deg,#6E5620,#C9A227 9%,#F8EDCB 19%,#E8C877 31%,#A8862F 47%,#C9A227 63%,#F5E3AE 79%,#8A6E1A 93%,#C9A227)}
-.inner{border-radius:22.5px;overflow:hidden;background:linear-gradient(180deg,#17243D,#131E33 46%,#0C1524)}
-.head{position:relative;padding:26px var(--pad-x) 0}
-.eyebrow{font-size:12px;letter-spacing:.22em;color:var(--gold)}
-.now{position:absolute;right:40px;top:30px;font-size:11px;color:#7E8CA2}
+body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-serif;color:#fff;
+  -webkit-font-smoothing:antialiased}
+.card{width:1080px;padding:1.5px;border-radius:22px;background:var(--metal-ring);
+  box-shadow:0 0 0 1px rgba(227,195,107,.22),0 0 18px rgba(227,195,107,.30),
+             0 0 56px rgba(227,195,107,.16),0 26px 70px rgba(0,0,0,.66)}
+.inner{position:relative;width:100%;border-radius:20.5px;overflow:hidden;
+  background:linear-gradient(180deg,var(--bg-top) 0%,var(--bg-base) 46%,var(--bg-bottom) 100%);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.08),
+             inset 0 -1px 0 rgba(0,0,0,.55)}
+.top-gloss{position:absolute;left:0;right:0;top:0;height:1.5px;pointer-events:none;z-index:6;
+  border-radius:20px 20px 0 0;
+  background:linear-gradient(90deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.55) 20%,
+             rgba(255,255,255,.14) 48%,rgba(255,255,255,0) 74%)}
+.sheen{position:absolute;left:-10%;right:-10%;top:-14%;height:40%;pointer-events:none;
+  background:radial-gradient(112% 70% at 26% -8%,rgba(201,162,39,.15),rgba(201,162,39,0) 62%)}
+.corner{position:absolute;width:34px;height:34px;z-index:6;pointer-events:none;opacity:.85}
+.corner.tl{left:14px;top:14px;border-left:1.5px solid var(--gold);border-top:1.5px solid var(--gold);border-radius:4px 0 0 0}
+.corner.tr{right:14px;top:14px;border-right:1.5px solid var(--gold);border-top:1.5px solid var(--gold);border-radius:0 4px 0 0}
+.corner.bl{left:14px;bottom:14px;border-left:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);border-radius:0 0 0 4px}
+.corner.br{right:14px;bottom:14px;border-right:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);border-radius:0 0 4px 0}
+.rule{height:1px;margin:var(--sp-3) var(--pad-x) 0;
+  background:linear-gradient(90deg,rgba(201,162,39,0) 0%,rgba(201,162,39,.32) 10%,
+    rgba(245,227,174,.78) 50%,rgba(201,162,39,.32) 90%,rgba(201,162,39,0) 100%)}
+.orn{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:var(--sp-1);
+  margin:var(--sp-3) var(--pad-x) var(--sp-1)}
+.orn i{flex:1;height:1px;background:linear-gradient(90deg,rgba(201,162,39,0),rgba(201,162,39,.60))}
+.orn i:last-child{background:linear-gradient(90deg,rgba(201,162,39,.60),rgba(201,162,39,0))}
+.orn b{width:7px;height:7px;transform:rotate(45deg);background:var(--gold);
+  box-shadow:0 0 0 3px var(--bg-base),0 0 0 4px rgba(201,162,39,.60),0 0 12px rgba(227,195,107,.45)}
+.foot{position:relative;z-index:1;display:flex;justify-content:center;padding:var(--sp-1) var(--pad-x) var(--sp-3)}
+.foot .l1{font-size:13.5px;color:#6C7A90;letter-spacing:.02em;text-align:center}
+.head{position:relative;z-index:1;padding:26px var(--pad-x) 0}
+.eyebrow{font-size:13px;letter-spacing:.20em;color:#6C7A90}
+.eyebrow b{color:var(--gold-mid);font-weight:400}
+.now{position:absolute;right:var(--pad-x);top:30px;font-size:12px;color:#6C7A90}
 .filter{margin-top:6px;font-size:12px;color:#C9A227}
-.title{margin-top:8px;font-size:27px;color:var(--gold-hi);letter-spacing:.05em}
+.title{margin-top:8px;font-size:30px;color:var(--gold-hi);letter-spacing:.04em;line-height:1.3}
 .mode-badge{display:inline-block;margin-left:12px;vertical-align:middle;font-size:12px;white-space:nowrap;
   line-height:1.8;letter-spacing:.10em;border-radius:999px;text-align:center;box-sizing:border-box;
   overflow:visible}
@@ -21,7 +58,7 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .sub{margin-top:6px;font-size:13px;color:var(--text-2)}
 .stat{margin-top:10px;font-size:12px;color:#8FA2BC}
 .stat b{color:var(--gold);font-weight:400;font-size:15px}
-.board{position:relative;margin:18px var(--pad-x) 0;height:{{HEIGHT}}px}
+.board{position:relative;z-index:1;margin:18px var(--pad-x) 0;height:{{HEIGHT}}px}
 .panel{position:absolute;left:0;right:0;border-radius:16px;
   background:linear-gradient(180deg,rgba(28,44,72,.55),rgba(14,24,40,.55));
   box-shadow:inset 0 0 0 1.5px rgba(201,162,39,.30)}
@@ -122,18 +159,22 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .mc .av img{display:block;width:96px;height:96px}
 .mc .nm{margin-top:6px;font-size:11.5px;color:#B9C7DA;width:130px;white-space:nowrap;overflow:hidden}
 .mc .sub{font-size:10px;color:#7E8CA2}
-.foot{display:flex;justify-content:center;margin:14px 0 18px}
-.foot div{font-size:10.5px;color:#3C4657}
 </style></head><body>
 <div class="card"><div class="inner">
+<div class="top-gloss"></div>
+<div class="corner tl"></div><div class="corner tr"></div>
+<div class="corner bl"></div><div class="corner br"></div>
+<div class="sheen"></div>
   <div class="head">
-    <div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;Chaldea 共享阵容</div>
+    <div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>Chaldea 共享阵容</b></div>
     <div class="now">生成时间 {{NOW}}</div>
     <div class="title">{{TITLE}}<span class="mode-badge {{MODE_CLASS}}">{{MODE_LABEL}}</span></div>
     <div class="sub">{{SUB}}</div>
     <div class="stat">{{TAG}}　共 <b>{{COUNT}}</b> 队　{{AP}} AP　{{HINT}}</div>
     <div class="filter">{{FILTER}}</div>
   </div>
+  <div class="rule"></div>
   <div class="board">{{TEAMS}}</div>
-  <footer class="foot"><div>数据来源　Chaldea　｜　版权所有　TYPE-MOON / FGO PROJECT</div></footer>
+<div class="orn"><i></i><b></b><i></i></div>
+  <footer class="foot"><div class="l1">数据来源　Chaldea　｜　版权所有　TYPE-MOON / FGO PROJECT</div></footer>
 </div></div></body></html>
