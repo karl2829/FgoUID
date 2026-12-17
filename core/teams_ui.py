@@ -152,22 +152,30 @@ def _seat_text(seat: dict, w: int, h: dict, include_meta: bool = True) -> str:
 
 
 def _normal_seat_html(seat: dict, x: int, y: int, ce_top: int, w: int,
-                      ce_w: int, ce_h: int, ce_src: dict | None = None) -> str:
+                      ce_w: int, ce_h: int, ce_src: dict | None = None,
+                      post_top: int = 0) -> str:
+    """普通模式一席：头像 → 等级/技能 → 礼装(与头像同宽) → 星级/名字。"""
     h = _seat_head(seat)
+    sk_txt = h["skills"] + (f"　追{h['append']}" if any(seat.get("append") or []) else "")
     out = (f'<div class="seat" style="left:{x}px;top:{y}px;width:{w}px">'
            f'<div class="av" style="width:{w}px;height:{w}px">'
            f'<img src="../assets/face_{h["sid"]}.png" style="width:{w}px;height:{w}px">'
            f'<div class="cl"><img src="../assets/{h["icon"]}"></div>'
            f'<div class="np {h["np_cls"]}">宝{h["np"]}</div>{h["tag"]}</div>'
-           + _seat_text(seat, w, h))
-    for i, ce in enumerate(display_ces(seat, False)):
+           f'<div class="ninfo" style="top:{w + 2}px;width:{w}px">'
+           f'<div class="lvl">Lv{h["lv"]}</div>'
+           f'<div class="sk">{_esc(sk_txt)}</div></div>')
+    for ce in display_ces(seat, False):
         cid = int(ce.get("id") or 0)
         src_name = (ce_src or {}).get(cid) or f"ce_{cid}.png"
-        cy = ce_top + i * (ce_h + 8)
-        out += (f'<div class="ce" style="left:0;top:{cy}px;width:{ce_w}px;height:{ce_h}px">'
+        out += (f'<div class="ce" style="left:0;top:{ce_top}px;width:{ce_w}px;height:{ce_h}px">'
                 f'<img src="../assets/{src_name}" style="width:{ce_w}px;height:{ce_h}px">'
                 f'<span>{_ce_badge(ce, h["sid"])}</span></div>')
-    return out + "</div>"
+    out += (f'<div class="nend" style="top:{post_top}px;width:{w}px">'
+            f'<div class="stars {h["tier"]}">{h["stars"]}</div>'
+            f'<div class="nm" style="width:{w}px">{h["name"]}</div></div>'
+            '</div>')
+    return out
 
 
 def _grand_seat_html(seat: dict, x: int, y: int, w: int, frame_h: int,
@@ -234,19 +242,21 @@ def _grand_seat_html(seat: dict, x: int, y: int, w: int, frame_h: int,
 def _seat_html(seat: dict, x: int, y: int, ce_top: int, w: int,
                ce_w: int, ce_h: int, ce_src: dict | None = None, *,
                grand_mode: bool = False, art_src: dict | None = None,
-               frame_h: int = 0, ce_row_h: int = 0) -> str:
+               frame_h: int = 0, ce_row_h: int = 0, post_top: int = 0) -> str:
     """一个从者一列；宽高由本队人数算出来的 w 决定。"""
     if grand_mode:
         return _grand_seat_html(seat, x, y, w, frame_h, ce_row_h,
                                 art_src=art_src, ce_src=ce_src)
-    return _normal_seat_html(seat, x, y, ce_top, w, ce_w, ce_h, ce_src)
+    return _normal_seat_html(seat, x, y, ce_top, w, ce_w, ce_h, ce_src, post_top)
 
 
 GAP = 18
 CE_TOP = 186
 MC_W = 170
-TEXT_H = 80                             # 普通模式：星级/名字/等级/技能 四行
+TEXT_H = 80                             # 旧常量保留兼容
 GRAND_TEXT_H = 46                       # 冠位模式：仅框下 星级/名字 两行
+NORMAL_META_H = 34                      # 普通模式：头像下 等级/技能两行
+NORMAL_END_H = 42                       # 普通模式：礼装下 星级/名字两行
 
 
 def _layout(team: dict, grand_mode: bool = False) -> dict:
@@ -264,14 +274,15 @@ def _layout(team: dict, grand_mode: bool = False) -> dict:
         return {"seats": seats, "n": n, "w": w, "xs": xs, "mc": mc,
                 "frame_h": frame_h, "ce_row_h": ce_row_h,
                 "height": height, "ce_top": frame_h}
-    ce_w = int(round(w * 0.62))            # 普通模式：礼装方图约头像 62%
-    ce_h = ce_w
+    ce_w = w                                # 普通模式：礼装方图与头像同宽
+    ce_h = w
     max_ce = 1 if any(display_ces(s, False) for s in seats) else 0
-    ce_top = w + TEXT_H
-    height = 52 + ce_top + max_ce * (ce_h + 8) + 22
+    ce_top = w + NORMAL_META_H
+    post_top = ce_top + (ce_h + 6 if max_ce else 0)
+    height = 52 + post_top + NORMAL_END_H + 22
     return {"seats": seats, "n": n, "w": w, "xs": xs, "mc": mc,
             "ce_w": ce_w, "ce_h": ce_h, "max_ce": max_ce, "ce_top": ce_top,
-            "height": height, "frame_h": 0, "ce_row_h": 0}
+            "post_top": post_top, "height": height, "frame_h": 0, "ce_row_h": 0}
 
 
 def _team_html(team: dict, top: int, ce_src: dict | None = None, *,
@@ -292,7 +303,8 @@ def _team_html(team: dict, top: int, ce_src: dict | None = None, *,
             seat, xs[i], top + 52, lay["ce_top"], w,
             lay.get("ce_w", 0), lay.get("ce_h", 0), ce_src,
             grand_mode=grand_mode, art_src=art_src,
-            frame_h=lay["frame_h"], ce_row_h=lay["ce_row_h"]))
+            frame_h=lay["frame_h"], ce_row_h=lay["ce_row_h"],
+            post_top=lay.get("post_top", 0)))
     if mc.get("name"):
         mx = 1000 - 130
         mid = int(mc.get("id") or 0)

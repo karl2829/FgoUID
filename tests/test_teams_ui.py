@@ -47,6 +47,12 @@ def test_normal_mode_avatar_one_ce_and_badge():
     assert html.count('<div class="ce"') == 2
     assert "ce_9407800.png" in html and "ce_9407801.png" not in html
     assert "ce_9407810.png" in html and "ce_9407811.png" not in html
+    # 顺序：头像 → 等级/技能 → 礼装（与头像同宽 150×150）→ 星级/名字
+    assert html.index("face_300800.png") < html.index('class="ninfo"') < html.index('class="ce"') < html.index('class="nend"')
+    assert 'class="ce" style="left:0;top:184px;width:150px;height:150px"' in html
+    assert 'class="ninfo" style="top:152px;width:150px"' in html
+    assert 'class="nend" style="top:340px;width:150px"' in html
+    assert "10/10/10　追1/0/0/1/1" in html
 
 
 def test_grand_mode_portrait_ces_and_badge():
@@ -132,3 +138,13 @@ def test_grand_bond_ce_np_label_vs_normal_bond_icon():
     normal_html = _html(False)
     assert "grand/bond_ce.png" in normal_html
     assert "gbond gnp" not in normal_html
+
+
+def test_normal_mode_np_gold_only_at_five():
+    m = _model(False)
+    seats = m["teams"][0]["seats"]
+    seats[0]["np"] = 5
+    seats[1]["np"] = 4
+    html = tu.build_html(m)
+    assert 'class="np max">宝5</div>' in html
+    assert 'class="np plain">宝4</div>' in html
