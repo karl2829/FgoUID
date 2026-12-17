@@ -264,7 +264,7 @@ flex 子元素**禁止用百分比高度**，一律算 px。
 | 模块 | `core/teams_action.py` + `templates/teams_action.html` |
 | 队伍区 | 直接复用 `teams_card2.html` 的队伍面板 HTML 与 CSS（`.lu` 作用域），自动匹配普通/冠位模式 |
 | 操作流程 | `回合N` 标题下逐行展示；操作者/目标统一用 `一号位/二号位/三号位`，技能名仍标 `技能1/2/3` |
-| 目标 | 与技能/出卡内容同一行，靠右对齐，不再另起一行 |
+| 目标 | 技能目标紧跟技能名右侧同一行（不另起行、不推到最右）；出卡目标放在回合头 `WAVE 回合N` 后放大显示（头像 32px、13.5px 文字胶囊）；操作者/目标头像统一 28px 与技能图标同大 |
 | 出卡 | 文案为「出卡」；宝具/暴击使用 `assets/cards/np_{buster,arts,quick}.png` / `crit_{buster,arts,quick}.png` 合成卡图，不再叠加文字角标；普通卡用 `card_A/B/Q.png` |
 
 ---
