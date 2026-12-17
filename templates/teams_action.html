@@ -26,30 +26,12 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .einfo{min-width:0}
 .ename{font-size:13px;color:#E7EEF9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .esub{margin-top:5px;font-size:11px;color:#9FB0C6;display:flex;gap:10px}
-.team{display:flex;flex-wrap:wrap;align-items:flex-start;gap:18px;padding:14px 16px;border-radius:14px;background:linear-gradient(180deg,rgba(28,44,72,.62),rgba(14,24,40,.62));box-shadow:inset 0 0 0 1px rgba(201,162,39,.26)}
-.seats{display:flex;gap:22px;flex:1}
-.tseat{width:190px}
-.tav{position:relative;width:66px;height:66px;border-radius:12px;overflow:hidden;background:#0F1729;box-shadow:0 0 0 1.5px rgba(201,162,39,.5)}
-.tav .face{width:66px;height:66px;object-fit:cover;display:block}
-.tav .gcl{position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:rgba(8,14,24,.65)}
-.tav .npb{position:absolute;right:3px;top:3px;font-size:10px;padding:0 5px;border-radius:4px;color:#13233B;background:linear-gradient(180deg,#F8EDCB,#C9A227)}
-.tname{margin-top:5px;font-size:12px;color:#E7EEF9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tsub{margin-top:3px;font-size:10.5px;color:#9FB0C6;white-space:nowrap}
-.tces{display:flex;gap:5px;margin-top:6px;flex-wrap:wrap}
-.tce{position:relative;width:36px;height:36px;border-radius:7px;overflow:hidden;background:#0F1729;box-shadow:0 0 0 1px rgba(201,162,39,.4)}
-.tce .ceimg{width:36px;height:36px;object-fit:cover;display:block}
-.tce span{position:absolute;left:0;right:0;bottom:0;font-size:8px;text-align:center;background:rgba(8,14,24,.8);color:#DCE6F3}
-.tmc{display:flex;align-items:center;gap:8px;flex:0 0 235px;padding-left:16px;border-left:1px solid var(--line)}
-.tmc .tname{white-space:normal;line-height:1.35;overflow:visible}
-.tmcav{width:58px;height:58px;border-radius:10px;overflow:hidden;background:#0F1729;box-shadow:0 0 0 1px rgba(201,162,39,.4)}
-.tmcav .mcimg{width:58px;height:58px;object-fit:cover;display:block}
-.team-meta{flex:1 0 100%;order:99;font-size:11px;color:#7E8CA2;text-align:right;margin-top:-2px}
 .turn{margin-bottom:14px;border-radius:14px;background:rgba(16,28,48,.58);box-shadow:inset 0 0 0 1px rgba(201,162,39,.20)}
 .turn-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid rgba(201,162,39,.16)}
 .wpill{font-size:11px;letter-spacing:.08em;padding:2px 8px;border-radius:999px;color:#13233B;background:linear-gradient(180deg,#F8EDCB,#C9A227)}
 .rpill{font-size:12px;color:var(--gold-hi)}
 .steps{padding:8px 14px 10px}
-.step{display:flex;align-items:center;gap:10px;padding:5px 0;min-height:38px}
+.step{display:flex;align-items:center;gap:10px;padding:5px 0;min-height:40px}
 .step+.step{border-top:1px dashed rgba(126,140,162,.16)}
 .actor{display:flex;align-items:center;gap:6px;width:176px;flex:0 0 176px;overflow:hidden}
 .actorav{width:24px;height:24px;border-radius:50%;object-fit:cover;background:#0F1729;box-shadow:0 0 0 1px rgba(201,162,39,.45)}
@@ -58,23 +40,21 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .sicon{width:28px;height:28px;flex:0 0 28px;border-radius:7px;overflow:hidden;background:#0F1729;box-shadow:0 0 0 1px rgba(201,162,39,.35)}
 .sicon-img{width:28px;height:28px;display:block;object-fit:cover}
 .sicoph{width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:11px;color:#C9A227}
-.sbody{flex:1;min-width:0}
-.sname{font-size:12px;color:#E7EEF9}
+.sbody{flex:1;min-width:0;display:flex;align-items:center;gap:10px}
+.sname{flex:1;min-width:0;font-size:12px;color:#E7EEF9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .slv{margin-left:6px;font-size:10.5px;color:#C9A227}
-.target{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:#9FB0C6;margin-top:3px}
+.target{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:#9FB0C6;margin-top:0;margin-left:auto;flex:0 0 auto;white-space:nowrap}
 .tavmini{width:17px;height:17px;border-radius:50%;object-fit:cover;background:#0F1729}
-.cards{display:flex;gap:8px;flex-wrap:wrap;flex:1}
-.acard{display:flex;align-items:center;gap:6px;padding:4px 8px 4px 5px;border-radius:8px;background:rgba(20,34,58,.72);box-shadow:inset 0 0 0 1px rgba(201,162,39,.20)}
-.cardimg{width:26px;height:36px;display:block;object-fit:contain}
+.cards{display:flex;gap:8px;flex-wrap:wrap;flex:1;align-items:center}
+.acard{display:flex;align-items:center;gap:7px;padding:4px 9px 4px 5px;border-radius:9px;background:rgba(20,34,58,.72);box-shadow:inset 0 0 0 1px rgba(201,162,39,.20)}
+.cardimg{width:34px;height:34px;display:block;object-fit:contain;flex:0 0 34px}
 .cinfo{display:flex;flex-direction:column;gap:3px}
 .cactor{display:flex;align-items:center;gap:4px;font-size:10.5px;color:#C7D3E4;white-space:nowrap}
 .cav{width:17px;height:17px;border-radius:50%;object-fit:cover}
-.cbadge{display:inline-block;font-size:9px;padding:0 5px;border-radius:4px;align-self:flex-start;color:#DCE6F3;background:rgba(126,140,162,.35)}
-.cbadge.np{color:#1c1208;background:linear-gradient(180deg,#F8EDCB,#E3C36B)}
-.cbadge.crit{color:#1c1208;background:#F2D98A}
 .other{padding-left:186px}
 .otherbadge{font-size:11px;color:#C7D3E4;padding:2px 8px;border-radius:999px;background:rgba(126,140,162,.25)}
 .foot{display:flex;justify-content:center;gap:10px;padding:16px 0 18px;font-size:10.5px;color:#6C788A}
+{{LINEUP_CSS}}
 </style></head><body>
 <div class="card"><div class="inner">
  <div class="head">
