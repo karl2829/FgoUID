@@ -1054,6 +1054,89 @@ async def _teams_for(bot: Bot, ev: Event, qpart: str, svt_ids: tuple = (),
     return False
 
 
+async def _teams_quest_config(bot: Bot, ev: Event, arg: str, kind: str = "配置"):
+    """`fgo阵容配置` / `fgo阵容敌方配置`：独立关卡配置卡（JP Atlas 数据）。"""
+    from .core import chaldea, quest_config_card
+
+    qid = None
+    phase = None
+    if arg:
+        spec = chaldea.parse_quest_spec(arg)
+        if spec:
+            qid, phase = spec
+        else:
+            hit = chaldea.match_schedule(arg)
+            if hit and hit.get("qid"):
+                qid = int(hit["qid"])
+            elif hit and isinstance((hit.get("entry") or {}).get("variants"), dict) \
+                    and (hit.get("entry") or {}).get("variants"):
+                variants = (hit.get("entry") or {}).get("variants") or {}
+                keys = "/".join(str(k) for k in variants)
+                return await bot.send(
+                    f"「{hit.get('name')}」分职阶，请用 fgo阵容{kind} {arg} <职阶> 查询（{keys}）")
+            if qid is None:
+                rows = chaldea.search_quests(arg)
+                if rows:
+                    if len(rows) == 1:
+                        qid = int(rows[0]["id"])
+                    else:
+                        wars = {int(r["war_id"] or 0) for r in rows}
+                        if len(wars) == 1:
+                            qid = max(int(r["id"]) for r in rows)
+                        else:
+                            lines = [f"「{arg}」命中 {len(rows)} 个关卡，请用 fgo阵容{kind} <关卡ID>："]
+                            for r in rows[:8]:
+                                where = chaldea.flat(r["war"] or r["type"] or "")
+                                lines.append(f"· {r['id']}　{chaldea.flat(r['name'])[:26]}　（{where[:16]}）")
+                            await bot.send("\n".join(lines))
+                            return
+                else:
+                    gq = await asyncio.to_thread(chaldea.grand_quest, arg)
+                    if gq:
+                        qid = int(gq["qid"])
+                    else:
+                        nxt = await asyncio.to_thread(chaldea.search_next_quests, arg)
+                        if nxt:
+                            qid = int(nxt["qid"])
+                        else:
+                            return await bot.send(
+                                f"没找到关卡「{arg}」。用法：fgo阵容{kind} <活动/关卡/关卡ID>\n"
+                                f"例：fgo阵容{kind} 终章击退战 狂")
+    else:
+        st = _TEAMS_STATE.get(str(ev.user_id))
+        if st and time.time() - st["ts"] <= TEAMS_TTL:
+            qid, phase = st.get("qid"), st.get("phase")
+        else:
+            cur = await asyncio.to_thread(chaldea.current_quest, "JP")
+            if not cur or not cur.get("qid"):
+                msg = (cur or {}).get("message") or "没找到当前关卡"
+                return await bot.send(msg + f"\n用法：fgo阵容{kind} <活动/关卡/关卡ID>")
+            qid = int(cur["qid"])
+
+    if not qid:
+        return await bot.send(f"没找到关卡。用法：fgo阵容{kind} <活动/关卡/关卡ID>")
+    if not image_on(ev):
+        try:
+            model = await asyncio.to_thread(quest_config_card.load_model, int(qid), phase)
+            await bot.send(quest_config_card.format_text(model))
+        except Exception as e:  # noqa: BLE001
+            await bot.send(f"关卡配置获取失败：{e}")
+        return
+    try:
+        png = await asyncio.wait_for(
+            quest_config_card.get_png(int(qid), phase, quality_of(ev)), timeout=120)
+        if png:
+            await bot.send(MessageSegment.image(png))
+            return
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"[FGOUID] 关卡配置图渲染失败，回退文字：{e}")
+    try:
+        model = await asyncio.to_thread(quest_config_card.load_model, int(qid), phase)
+        await bot.send(quest_config_card.format_text(model))
+    except Exception as e:  # noqa: BLE001
+        await bot.send(f"关卡配置获取失败：{e}")
+
+
 @sv.on_command(("阵容", "配队", "队伍"), block=True)
 async def fgo_teams(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
@@ -1061,6 +1144,13 @@ async def fgo_teams(bot: Bot, ev: Event):
     """Chaldea 玩家共享阵容：默认取当前活动最高难度周回本的前 3 队。"""
 
     arg = (ev.text or "").strip()
+
+    # ⓪ 关卡配置 / 敌方配置：fgo阵容配置 / fgo阵容敌方配置（可带关卡参数）
+    from .core import quest_config_card as _qcard
+
+    cfg_kind, cfg_arg = _qcard.parse_command_arg(arg)
+    if cfg_kind:
+        return await _teams_quest_config(bot, ev, cfg_arg, cfg_kind)
 
     # ① 查某队操作：fgo阵容 2操作 / fgo阵容 2详细操作
     m_ops = re.search(r"(\d{1,2})\s*(?:详细)?操作", arg)

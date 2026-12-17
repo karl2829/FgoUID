@@ -257,6 +257,16 @@ flex 子元素**禁止用百分比高度**，一律算 px。
 | 缓存 | key = 渲染 HTML + 画质 的 sha1 |
 | 历史 | PIL 版（`core/teams_card.py`）与专用素材已于 2026-12-07 删除，仅 HTML 版 |
 
+### E·补：关卡配置卡（2026-12-17）
+
+| 项 | 值 |
+|---|---|
+| 模块 | `core/quest_config_card.py` + `templates/quest_config_card.html` |
+| 指令 | `fgo阵容配置` / `fgo阵容敌方配置`（可跟活动/关卡/ID；无参数沿用上次阵容查询或当前 JP 关卡）|
+| 数据 | Atlas JP quest phase：`bond`/`exp`/`recommendLv`/`consume`、`restrictions`、`stages[].enemies`（头像/职阶/Lv/HP/ATK/技能/被动/宝具/特性）、`drops`（按 `(type,objectId)` 聚合，期望=Σ`dropExpected×num`）、`gifts`/`presents`/`phaseGifts`、`extraDetail` 等附加字段 |
+| 视觉 | 1080 暗金卡：基本信息网格 → 编队条件 → WAVE 敌方卡片（技能/宝具/特性）→ 战利品图标+期望 → 通关奖励 → 接口附加字段；素材图标 `JP/Items/{id}.png`，物品名本地 `item_names` 优先，无中文时保留日文/ID |
+| 边界 | 战斗效果长文不在 Atlas 接口中，只输出结构化字段；掉落为统计估算，非必掉；两个指令当前出同一张全量卡，后续按展示做减法 |
+
 ### E·补：详细操作卡（2026-12-17）
 
 | 项 | 值 |
