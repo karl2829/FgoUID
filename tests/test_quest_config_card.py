@@ -25,8 +25,11 @@ def _quest():
             "dialogMessage": "このクエストでは、\nグランドサーヴァントを\n6騎まで編成できます。",
             "frequencyType": "once", "priority": 0,
         }],
-        "extraDetail": {"isUseGrandBoard": 1, "useEventDeckNo": 95},
+        "extraDetail": {"isUseGrandBoard": 1, "useEventDeckNo": 95,
+                        "isUseGrandBoardInitPos": [1, 2, 3, 4, 5, 6],
+                        "ignoreSyncEquipGrand": 1},
         "individuality": [{"id": 2878, "name": "fieldAir"}],
+        "phaseIndividuality": [{"id": 94000180, "name": "unknown"}],
         "messages": [],
         "hints": [],
         "availableEnemyHashes": ["1_0105_664196c"],
@@ -85,17 +88,25 @@ def test_build_model_and_html_contains_all_sections(monkeypatch):
     assert m["restrictions"][0]["name"] == "グランドサーヴァント 6騎まで編成可能"
     assert len(m["drops"]) == 2 and len(m["other_drops"]) == 1
     assert any(g["name"] == "梦火" for g in m["gifts"] if g["type"] == "item")
+    assert m["restrictions"][0]["type_cn"] == "冠位编成限制"
+    assert m["restrictions"][0]["frequency_cn"] == "仅一次"
     html = qc.build_html(m)
     assert "{{" not in html
     for s in ("关卡信息", "编队条件 / 限制", "敌方配置", "战利品 / 掉落统计",
-              "通关奖励", "接口附加信息（JP phase）",
+              "通关奖励", "接口附加信息（日服）",
               "テスト追憶戦α", "グランドサーヴァント 6騎まで編成可能",
               "テスト敵", "狂战士", "HP 402,194", "イン・ジ・エア", "ハレーション",
               "赤铜果实", "量子", "item_102.png", "item_1.png",
-              "enemy_1_0.png", "skill_00600.png", "梦火", "servant #9570500",
-              "servant #9770500", "activeGrandBoard", "isUseGrandBoard",
+              "enemy_1_0.png", "skill_00600.png", "梦火", "从者 #9570500",
+              "从者类 #9770500", "冠位编成限制", "仅一次", "启用冠位编成",
+              "冠位编成初始站位", "空中", "未知特性 #94000180",
+              "超巨大", "人类威胁", "技（蓝）", "无",
               "1_0105_664196c"):
         assert s in html, s
+    assert "activeGrandBoard" not in html
+    assert "isUseGrandBoard" not in html
+    assert "superGiant" not in html
+    assert "servant #" not in html
     assert "数量档位 400K / 1M" in html
     assert "期望 <b>780K</b>/局" in html
     assert "无编队限制" not in html
