@@ -37,6 +37,10 @@ STRUCT_TRAIT_CN = {
     "genderFemale": "女性", "genderMale": "男性", "genderUnknown": "性别不明",
     "alignmentLawful": "秩序", "alignmentChaotic": "混沌", "alignmentNeutral": "中立",
     "alignmentGood": "善", "alignmentEvil": "恶", "alignmentBalanced": "中庸",
+    "undead": "死灵", "ghost": "幽灵", "demonUnused": "恶魔",
+    "oneStarServant": "一星从者", "twoStarServant": "二星从者",
+    "threeStarServant": "三星从者", "fourStarServant": "四星从者",
+    "fiveStarServant": "五星从者",
 }
 FIELD_TRAIT_CN = {
     "fieldAir": "空中", "fieldSunlight": "阳光照射", "fieldShore": "水边",
@@ -118,12 +122,20 @@ def _item_name(iid: int) -> str:
     return _item_names().get(int(iid)) or f"item #{int(iid)}"
 
 
-def _item_asset(model: dict, iid: int) -> str:
+def _item_asset(model: dict, iid: int, item_meta: dict | None = None) -> str:
     if not iid:
         return ""
-    name = f"item_{int(iid)}.png"
+    meta = (item_meta or {}).get(int(iid)) or {}
+    url = str(meta.get("icon") or "") or ITEM_ICON.format(int(iid))
+    default = ITEM_ICON.format(int(iid))
+    if url == default:
+        name = f"item_{int(iid)}.png"
+    else:
+        # 特殊道具（QP/圣晶石/魔力棱镜等）Atlas 的 icon 不是 Items/{id}.png；
+        # 文件名带上 URL 摘要，避免命中旧的同名缓存图。
+        name = f"item_{int(iid)}_{hashlib.sha1(url.encode()).hexdigest()[:6]}.png"
     if name not in model["assets"]:
-        model["assets"][name] = ITEM_ICON.format(int(iid))
+        model["assets"][name] = url
     return name
 
 
@@ -179,11 +191,23 @@ def _item_type(iid: int) -> str:
 def _fetch_item_meta(quest: dict) -> dict[int, dict]:
     """按需取 Atlas item 元数据（type/background/dropPriority），用于按游戏顺序排序。"""
     ids = set()
-    for d in quest.get("drops") or []:
-        if isinstance(d, dict) and d.get("type") == "item":
-            oid = int(d.get("objectId") or 0)
+
+    def _add_id(g):
+        if isinstance(g, dict) and g.get("type") == "item":
+            oid = int(g.get("objectId") or 0)
             if oid:
                 ids.add(oid)
+
+    for d in quest.get("drops") or []:
+        _add_id(d)
+    for g in quest.get("gifts") or []:
+        _add_id(g)
+    for p in quest.get("presents") or []:
+        if isinstance(p, dict):
+            for g in p.get("gifts") or []:
+                _add_id(g)
+    for g in quest.get("phaseGifts") or []:
+        _add_id(g)
     out: dict[int, dict] = {}
     for oid in sorted(ids):
         if oid in _ITEM_META_CACHE:
@@ -425,7 +449,8 @@ def _restrictions(quest: dict) -> list[dict]:
     return out
 
 
-def _gift_rows(quest: dict, model: dict) -> list[dict]:
+def _gift_rows(quest: dict, model: dict,
+               item_meta: dict[int, dict] | None = None) -> list[dict]:
     out: list[dict] = []
 
     def add(g, where: str = ""):
@@ -436,7 +461,7 @@ def _gift_rows(quest: dict, model: dict) -> list[dict]:
         num = int(g.get("num") or 0)
         if typ == "item":
             name = _item_name(oid)
-            icon = _item_asset(model, oid)
+            icon = _item_asset(model, oid, item_meta)
         else:
             svt_name = _svt_name(oid)
             name = svt_name or f"{GIFT_TYPE_CN.get(typ, typ)} #{oid}"
@@ -607,7 +632,7 @@ def build_model(qid: int, phase: int, quest: dict,
         oid = g["object_id"]
         if g["type"] == "item":
             g["name"] = _item_name(oid)
-            g["icon"] = _item_asset(model, oid)
+            g["icon"] = _item_asset(model, oid, item_meta)
             g["is_qp"] = oid == 1
         else:
             svt_name = _svt_name(oid)
@@ -620,7 +645,9 @@ def build_model(qid: int, phase: int, quest: dict,
     model["drops"] = _sort_drops(model["drops"], item_meta)
     model["runs"] = max([g["runs"] for g in drops] + [0])
 
-    model["gifts"] = _gift_rows(quest, model)
+    model["gifts"] = _gift_rows(quest, model, item_meta)
+    model["enemy_cols"] = 3 if max(
+        [len(w.get("enemies") or []) for w in model["waves"]] + [0]) > 3 else 2
     return model
 
 
@@ -740,7 +767,7 @@ def _waves_html(model: dict) -> str:
         parts.append(
             f'<div class="wave"><div class="whead"><span class="wtag">WAVE {int(w["idx"])}</span>'
             f'<span class="wcount">{len(w.get("enemies") or [])} 名敌方</span></div>'
-            f'<div class="enemies">{enemies}</div>'
+            f'<div class="enemies{" cols3" if model.get("enemy_cols") == 3 else ""}">{enemies}</div>'
             + (f'<div class="wmeta">{_esc("　".join(extra))}</div>' if extra else "")
             + '</div>')
     return "".join(parts)
