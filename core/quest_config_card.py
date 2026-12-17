@@ -153,6 +153,140 @@ def _svt_icon_asset(model: dict, oid: int) -> str:
     return name
 
 
+_ITEM_TYPES: dict[int, str] = {}
+_ITEM_META_CACHE: dict[int, dict] = {}
+
+
+def _item_type(iid: int) -> str:
+    iid = int(iid or 0)
+    if not iid:
+        return ""
+    if iid not in _ITEM_TYPES:
+        typ = ""
+        try:
+            con = sqlite3.connect(f"file:{chaldea.DB_PATH}?mode=ro", uri=True)
+            try:
+                row = con.execute("SELECT type FROM item_names WHERE id=?", (iid,)).fetchone()
+                typ = str(row[0] or "") if row else ""
+            finally:
+                con.close()
+        except Exception:
+            typ = ""
+        _ITEM_TYPES[iid] = typ
+    return _ITEM_TYPES[iid]
+
+
+def _fetch_item_meta(quest: dict) -> dict[int, dict]:
+    """按需取 Atlas item 元数据（type/background/dropPriority），用于按游戏顺序排序。"""
+    ids = set()
+    for d in quest.get("drops") or []:
+        if isinstance(d, dict) and d.get("type") == "item":
+            oid = int(d.get("objectId") or 0)
+            if oid:
+                ids.add(oid)
+    out: dict[int, dict] = {}
+    for oid in sorted(ids):
+        if oid in _ITEM_META_CACHE:
+            out[oid] = _ITEM_META_CACHE[oid]
+            continue
+        try:
+            d = chaldea._get(f"{chaldea.ATLAS}/nice/JP/item/{oid}", chaldea.TTL["quest"])
+            if isinstance(d, dict):
+                _ITEM_META_CACHE[oid] = d
+                out[oid] = d
+        except Exception:
+            pass
+    return out
+
+
+_SVT_RARITY: dict[int, int] = {}
+
+
+def _svt_rarity(oid: int) -> int:
+    oid = int(oid or 0)
+    if not oid:
+        return 0
+    if oid not in _SVT_RARITY:
+        try:
+            info = chaldea.svt_info(oid)
+            _SVT_RARITY[oid] = int((info or {}).get("rarity") or 0)
+        except Exception:
+            _SVT_RARITY[oid] = 0
+    return _SVT_RARITY[oid]
+
+
+# 掉落展示顺序：特殊道具 → 金/银/铜材料 → 秘石/魔石/辉石 → 金/银棋子 → 狗粮 → 量子
+DROP_CATEGORY_ORDER = {
+    "apple": 0, "beast_foot": 1,
+    "gold_mat": 2, "silver_mat": 3, "bronze_mat": 4,
+    "secret_gem": 5, "magic_gem": 6, "skill_gem": 7,
+    "gold_monument": 8, "silver_monument": 9,
+    "exp5": 10, "exp4": 11, "exp3": 12,
+    "other": 13, "qp": 14,
+}
+
+
+def _drop_category(g: dict, meta: dict | None = None) -> str:
+    oid = int(g.get("object_id") or 0)
+    name = str(g.get("name") or "")
+    it = meta or {}
+    itype = str(it.get("type") or _item_type(oid))
+    bg = str(it.get("background") or "").lower()
+    if oid == 1 or itype == "qp":
+        return "qp"
+    if itype in ("apAdd", "apRecover"):
+        return "apple"
+    if itype == "commandCardPrmUp" or name.startswith("兽之足迹"):
+        return "beast_foot"
+    if name.endswith("秘石"):
+        return "secret_gem"
+    if name.endswith("魔石"):
+        return "magic_gem"
+    if name.endswith("辉石"):
+        return "skill_gem"
+    if itype == "tdLvUp" or "金像" in name or "银棋" in name:
+        if "金像" in name or "金棋" in name:
+            return "gold_monument"
+        if "银棋" in name or "银像" in name:
+            return "silver_monument"
+    if itype == "combineMaterial" or name.startswith("睿智的"):
+        r = _svt_rarity(oid)
+        if r == 5 or "业火" in name:
+            return "exp5"
+        if r == 4 or "猛火" in name:
+            return "exp4"
+        if r == 3 or "大火" in name:
+            return "exp3"
+        return "other"
+    if bg == "gold":
+        return "gold_mat"
+    if bg == "silver":
+        return "silver_mat"
+    if bg == "bronze":
+        return "bronze_mat"
+    return "other"
+
+
+def _sort_drops(drops: list[dict], item_meta: dict[int, dict] | None = None) -> list[dict]:
+    meta = item_meta or {}
+
+    def key(pair):
+        idx, g = pair
+        it = meta.get(int(g.get("object_id") or 0)) or {}
+        cat = DROP_CATEGORY_ORDER.get(_drop_category(g, it), DROP_CATEGORY_ORDER["other"])
+        try:
+            dp = int(it.get("dropPriority") or 0)
+        except Exception:
+            dp = 0
+        try:
+            pr = int(it.get("priority") or 0)
+        except Exception:
+            pr = 0
+        return (cat, -dp, -pr, idx)
+
+    return [g for _, g in sorted(enumerate(drops), key=key)]
+
+
 def _trait_names() -> dict[str, str]:
     global _TRAIT_NAMES
     if _TRAIT_NAMES is None:
@@ -396,7 +530,8 @@ def _enemy_model(e: dict, wi: int, ei: int, model: dict) -> dict:
     }
 
 
-def build_model(qid: int, phase: int, quest: dict) -> dict:
+def build_model(qid: int, phase: int, quest: dict,
+                item_meta: dict[int, dict] | None = None) -> dict:
     """把 Atlas JP quest/phase 载荷整理成可渲染模型（纯函数，不联网）。"""
     model = {
         "qid": int(qid), "phase": int(phase or 0),
@@ -407,25 +542,16 @@ def build_model(qid: int, phase: int, quest: dict) -> dict:
         "chapter": str(quest.get("chapterSubStr") or ""),
         "assets": {}, "local_assets": set(),
         "drops": [], "gifts": [],
-        "waves": [], "restrictions": [], "info": [],
+        "waves": [], "restrictions": [], "info_rows": [],
     }
-    info = model["info"]
+    def _fmt_ts(ts) -> str:
+        if not ts:
+            return "—"
+        try:
+            return datetime.fromtimestamp(float(ts)).strftime("%Y-%m-%d %H:%M")
+        except Exception:
+            return str(ts)
 
-    def add_info(k, v, raw=None):
-        if v is None or v == "":
-            return
-        info.append({"k": k, "v": str(v)})
-
-    add_info("类型", QUEST_TYPE_CN.get(str(quest.get("type") or ""), quest.get("type")))
-    add_info("消费 AP", quest.get("consume"))
-    add_info("推荐 Lv", quest.get("recommendLv"))
-    add_info("羁绊", quest.get("bond"))
-    add_info("经验", quest.get("exp"))
-    add_info("地点", quest.get("spotName"))
-    add_info("章节", quest.get("warLongName"))
-    add_info("Battle 数", len(quest.get("stages") or []))
-    add_info("阶段列表", "/".join(str(x) for x in quest.get("phases") or []))
-    add_info("通关后", AFTER_CLEAR_CN.get(str(quest.get("afterClear") or ""), quest.get("afterClear")))
     field_bits: list[str] = []
     for x in list(quest.get("individuality") or []) + list(quest.get("phaseIndividuality") or []):
         if not isinstance(x, dict):
@@ -439,16 +565,25 @@ def build_model(qid: int, phase: int, quest: dict) -> dict:
             continue
         if label and label not in field_bits:
             field_bits.append(label)
-    if field_bits:
-        add_info("场地特性", "、".join(field_bits))
-    for fld, label in (("openedAt", "开放时间"), ("closedAt", "关闭时间"),
-                       ("noticeAt", "公告时间")):
-        ts = quest.get(fld)
-        if ts:
-            try:
-                add_info(label, datetime.fromtimestamp(float(ts)).strftime("%Y-%m-%d %H:%M"))
-            except Exception:
-                add_info(label, ts)
+
+    def _v(val) -> str:
+        return "—" if val is None or val == "" else str(val)
+
+    qtype = QUEST_TYPE_CN.get(str(quest.get("type") or ""), quest.get("type"))
+    after = AFTER_CLEAR_CN.get(str(quest.get("afterClear") or ""), quest.get("afterClear"))
+    stages = quest.get("stages") or []
+    phases = "/".join(str(x) for x in quest.get("phases") or []) or "—"
+    info_rows = [
+        [("开始时间", _fmt_ts(quest.get("openedAt"))), ("关闭时间", _fmt_ts(quest.get("closedAt")))],
+        [("推荐Lv", _v(quest.get("recommendLv"))), ("消费AP", _v(quest.get("consume"))),
+         ("羁绊", _v(quest.get("bond"))), ("经验", _v(quest.get("exp")))],
+        [("类型", _v(qtype)), ("章节", _v(quest.get("warLongName"))),
+         ("地点", _v(quest.get("spotName"))), ("场地特性", "、".join(field_bits) or "—")],
+        [("通关后", _v(after)), ("Battle数", str(len(stages))), ("阶段列表", phases)],
+    ]
+    model["info_rows"] = [
+        {"cells": [{"k": k, "v": v} for k, v in row]} for row in info_rows
+    ]
 
     model["restrictions"] = _restrictions(quest)
 
@@ -482,6 +617,7 @@ def build_model(qid: int, phase: int, quest: dict) -> dict:
         g["expected_text"] = _fmt_num(g["expected"])
         g["buckets_text"] = " / ".join(_fmt_num(x) for x in g["buckets"]) or "—"
         model["drops"].append(g)
+    model["drops"] = _sort_drops(model["drops"], item_meta)
     model["runs"] = max([g["runs"] for g in drops] + [0])
 
     model["gifts"] = _gift_rows(quest, model)
@@ -510,7 +646,7 @@ def load_model(qid: int, phase: int | None = None) -> dict:
             break
         except Exception:
             continue
-    return build_model(qid, phase_no, quest)
+    return build_model(qid, phase_no, quest, item_meta=_fetch_item_meta(quest))
 
 
 def _img(asset: str, cls: str = "") -> str:
@@ -520,11 +656,16 @@ def _img(asset: str, cls: str = "") -> str:
 
 
 def _info_html(model: dict) -> str:
-    if not model["info"]:
+    rows = model.get("info_rows") or []
+    if not rows:
         return '<div class="muted">无</div>'
-    return '<div class="info-grid">' + "".join(
-        f'<div class="ikv"><span>{_esc(x["k"])}</span><b>{_esc(x["v"])}</b></div>'
-        for x in model["info"]) + "</div>"
+    out = []
+    for row in rows:
+        cells = "".join(
+            f'<div class="ikv"><span>{_esc(x["k"])}</span><b>{_esc(x["v"])}</b></div>'
+            for x in row.get("cells") or [])
+        out.append(f'<div class="irow">{cells}</div>')
+    return '<div class="info-rows">' + "".join(out) + '</div>'
 
 
 def _restrictions_html(model: dict) -> str:
@@ -643,8 +784,8 @@ def build_html(model: dict) -> str:
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
     sub_bits = [x for x in (model.get("war"), model.get("spot"), model.get("chapter")) if x]
     chips = [
-        f'AP <b>{_esc(_chip_find(model, "消费 AP"))}</b>',
-        f'推荐 Lv <b>{_esc(_chip_find(model, "推荐 Lv"))}</b>',
+        f'消费AP <b>{_esc(_chip_find(model, "消费AP"))}</b>',
+        f'推荐Lv <b>{_esc(_chip_find(model, "推荐Lv"))}</b>',
         f'羁绊 <b>{_esc(_chip_find(model, "羁绊"))}</b>',
         f'经验 <b>{_esc(_chip_find(model, "经验"))}</b>',
         f'阶段 <b>{_esc(model.get("phase") or "")}</b>',
@@ -666,16 +807,17 @@ def build_html(model: dict) -> str:
 
 
 def _chip_find(model: dict, label: str) -> str:
-    for x in model.get("info") or []:
-        if x["k"] == label:
-            return x["v"]
+    for row in model.get("info_rows") or []:
+        for x in row.get("cells") or []:
+            if x.get("k") == label:
+                return x.get("v") or "—"
     return "—"
 
 
 def format_text(model: dict) -> str:
     lines = [f"{model.get('name')}　阶段 {model.get('phase')}　{qid_text(model)}"]
-    for x in model.get("info") or []:
-        if x["k"] not in ("关卡 ID",):
+    for row in model.get("info_rows") or []:
+        for x in row.get("cells") or []:
             lines.append(f"{x['k']}：{x['v']}")
     if model.get("restrictions"):
         lines.append("编队条件：")

@@ -93,6 +93,14 @@ def test_build_model_and_html_contains_all_sections(monkeypatch):
     assert any(g["name"] == "梦火" for g in m["gifts"] if g["type"] == "item")
     assert m["restrictions"][0]["type_cn"] == "冠位编成限制"
     assert m["restrictions"][0]["frequency_cn"] == "仅一次"
+    assert [[c["k"] for c in r["cells"]] for r in m["info_rows"]] == [
+        ["开始时间", "关闭时间"],
+        ["推荐Lv", "消费AP", "羁绊", "经验"],
+        ["类型", "章节", "地点", "场地特性"],
+        ["通关后", "Battle数", "阶段列表"],
+    ]
+    assert len(m["info_rows"][0]["cells"]) == 2
+    assert len(m["info_rows"][3]["cells"]) == 3
     html = qc.build_html(m)
     assert "{{" not in html
     for s in ("关卡信息", "编队条件 / 限制", "敌方配置", "战利品 / 掉落统计",
@@ -138,3 +146,51 @@ def test_command_wired_in_teams_handler():
     src = (Path(__file__).resolve().parent.parent / "__init__.py").read_text(encoding="utf-8")
     assert "parse_command_arg(arg)" in src
     assert "_teams_quest_config" in src
+
+
+def test_drop_sort_game_order(monkeypatch):
+    names = {
+        1: "量子", 102: "赤铜果实", 2107: "兽之足迹〔狂战士〕",
+        6518: "精灵根", 6528: "起源的胎毛",
+        6535: "永远结冰", 6514: "人工生命体幼体",
+        6534: "振荡火药", 6516: "祸骨",
+        6207: "狂之秘石", 6107: "狂之魔石", 6007: "狂之辉石",
+        7101: "剑阶金像", 7001: "剑阶银棋",
+    }
+    monkeypatch.setattr(qc, "_item_names", lambda: names)
+    svt_names = {9770500: "睿智的业火", 9770400: "睿智的猛火", 9770300: "睿智的大火"}
+    monkeypatch.setattr(qc, "_svt_name", lambda oid: svt_names.get(oid, ""))
+    rarities = {9770500: 5, 9770400: 4, 9770300: 3}
+    monkeypatch.setattr(qc, "_svt_rarity", lambda oid: rarities.get(oid, 0))
+    meta = {
+        1: {"type": "qp", "dropPriority": 517},
+        102: {"type": "apAdd", "dropPriority": 9012},
+        2107: {"type": "commandCardPrmUp", "dropPriority": 9012},
+        6518: {"type": "skillLvUp", "background": "gold", "dropPriority": 8502},
+        6528: {"type": "skillLvUp", "background": "gold", "dropPriority": 8405},
+        6535: {"type": "skillLvUp", "background": "silver", "dropPriority": 8311},
+        6514: {"type": "skillLvUp", "background": "silver", "dropPriority": 8304},
+        6534: {"type": "skillLvUp", "background": "bronze", "dropPriority": 8105},
+        6516: {"type": "skillLvUp", "background": "bronze", "dropPriority": 8101},
+        6207: {"type": "skillLvUp", "background": "gold", "dropPriority": 6294},
+        6107: {"type": "skillLvUp", "background": "silver", "dropPriority": 6194},
+        6007: {"type": "skillLvUp", "background": "bronze", "dropPriority": 6094},
+        7101: {"type": "tdLvUp", "background": "gold", "dropPriority": 5300},
+        7001: {"type": "tdLvUp", "background": "silver", "dropPriority": 5200},
+    }
+    drops = [{"type": "item", "objectId": i, "num": 1, "runs": 1,
+              "dropExpected": 1.0} for i in meta]
+    drops += [{"type": "servant", "objectId": i, "num": 1, "runs": 1,
+               "dropExpected": 1.0} for i in (9770500, 9770400, 9770300)]
+    m = qc.build_model(1, 1, {"name": "排序", "type": "event", "drops": drops},
+                       item_meta=meta)
+    assert [d["name"] for d in m["drops"]] == [
+        "赤铜果实", "兽之足迹〔狂战士〕",
+        "精灵根", "起源的胎毛",
+        "永远结冰", "人工生命体幼体",
+        "振荡火药", "祸骨",
+        "狂之秘石", "狂之魔石", "狂之辉石",
+        "剑阶金像", "剑阶银棋",
+        "睿智的业火", "睿智的猛火", "睿智的大火",
+        "量子",
+    ]
