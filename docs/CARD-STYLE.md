@@ -14,7 +14,7 @@
 ## 〇、数据来源（页尾硬规则）
 
 - **数据来源只写在页尾**；正文、提示行、副标题里不再重复写来源。
-- 页尾格式固定：`数据来源　<来源> · <来源>　｜　版权所有　TYPE-MOON / FGO PROJECT`
+- 页尾格式固定：`数据来源　<来源>・<来源>　｜　版权所有　TYPE-MOON / FGO PROJECT`（多来源用 `・` 连接，不要用 `·`）
 - 页尾必须居中（`justify-content:center`）；外框/页眉/页脚统一规范见 [`RENDERING.md`](RENDERING.md) §5.1
 - **只允许这 6 个来源名**，并**严格按官方写法区分大小写**（不要写成全小写/全大写）：
 
@@ -26,12 +26,14 @@
 - 按卡片**实际用到的数据**选，不相关的不写、不加括号解释：
   | 卡片 | 页尾来源 |
   |---|---|
-  | 从者卡 / 礼装 / 活动 / 待强化 | `fgo-wiki · Atlas Academy API` |
+  | 从者卡 / 礼装 / 活动 / 待强化 | `fgo-wiki・Atlas Academy API` |
   | 特性 / 特攻 | `fgo-wiki` |
-  | 我的羁绊 / 抽卡记录 / 年度总结 / 从者币 | `游戏登录快照 · fgo-wiki` |
-  | 图鉴 / 档案 / 今日老婆 | `游戏登录快照 · fgo-wiki · Atlas Academy API` |
-  | 卡池 / 活动日历 | `fgo-wiki · Mooncell` |
+  | 我的羁绊 / 抽卡记录 / 年度总结 / 从者币 | `游戏登录快照・fgo-wiki` |
+  | 图鉴 / 档案 / 今日老婆 | `游戏登录快照・fgo-wiki・Atlas Academy API` |
+  | 卡池 / 活动日历 | `fgo-wiki・Mooncell` |
   | 共享阵容 | `Chaldea` |
+| 关卡配置 | `fgo-wiki・Atlas Academy API` |
+| 阵容操作 | `Chaldea・fgo-wiki・Atlas Academy API` |
   | 公告 | `游戏官网` |
   | 帮助卡（数据规模页）| 全部 6 种 |
 - 反例（已清理）：`游戏登录快照（userSvtCollection.friendshipRank）`、`Chaldea 玩家共享`、
@@ -270,7 +272,7 @@ flex 子元素**禁止用百分比高度**，一律算 px。
 | 敌方排版 | 默认一排 2 个；任一 WAVE 敌方数 ≥3 时整卡敌方配置统一切一排 3 个（319px×3，余位留空；`枪冠` 的 3 敌也一排 3 个）；单条职阶被动 nowrap 不折行（如「气息遮断 D」）；敌方头像资源名带 URL 摘要，避免跨关卡旧缓存 |
 | 图标 | 素材/奖励图标优先用 Atlas item 元数据 `icon` URL（非默认 URL 文件名带摘要，防旧缓存），如魔力棱镜 id 3→`Items/7.png`；不能默认 `Items/{id}.png` 对所有道具都正确；敌方头像 `Enemys/*00.png` 缺失时回落 `01.png`，再缺才占位 |
 | 译名 | 特性取自 fgo-wiki 翻译契约（运行时 `fgo.db.trait_entities` + 场地 `fieldAir` 等映射）；属性/职阶/关卡类型/通关后/限制类型与频率/宝具 rank/card 中文化；内部技术特性隐藏；已知场地特性显示在关卡信息 |
-| 公共骨架 | 与其它卡统一：base 外框/内框、四角、top-gloss/sheen、页眉下 `.rule` 金线、结尾 `.orn`、居中 13.5px 页脚；`--pad-x:40px` 保留（信息 4×242px 网格）；标题 30px |
+| 公共骨架 | 与其它卡统一：base 外框/内框、四角、top-gloss/sheen、页眉下 `.rule` 金线、结尾 `.orn`、居中 13.5px 页脚（来源严格为 `fgo-wiki・Atlas Academy API`）；`--pad-x:40px` 保留（信息 4×242px 网格）；标题 30px |
 | 边界 | 战斗效果长文不在 Atlas 接口中；`场地效果/开场效果` 只有 ID 无名称，卡片显示「获取失败」；敌方技能/限制原文日文；掉落为统计估算，非必掉；两个指令当前出同一张全量卡，后续按展示做减法 |
 
 ### E·补：详细操作卡（2026-12-17）
@@ -281,7 +283,7 @@ flex 子元素**禁止用百分比高度**，一律算 px。
 | 队伍区 | 直接复用 `teams_card2.html` 的队伍面板 HTML 与 CSS（`.lu` 作用域），自动匹配普通/冠位模式 |
 | 操作流程 | `回合N` 标题下逐行展示；操作者/目标统一用 `一号位/二号位/三号位`，技能名仍标 `技能1/2/3` |
 | 目标 | 技能目标紧跟技能名右侧同一行（不另起行、不推到最右）；出卡目标放在回合头 `WAVE 回合N` 后放大显示（头像 32px、13.5px 文字胶囊）；操作者/目标头像统一 28px 与技能图标同大 |
-| 公共骨架 | 与其它卡统一：base 外框/内框、四角、top-gloss/sheen、页眉下 `.rule` 金线、结尾 `.orn`、居中 13.5px 页脚；页脚不再塞关卡 QID；`--pad-x:40px`、`.lu` 1000px 保持以复用阵容面板 |
+| 公共骨架 | 与其它卡统一：base 外框/内框、四角、top-gloss/sheen、页眉下 `.rule` 金线、结尾 `.orn`、居中 13.5px 页脚（来源严格为 `Chaldea・fgo-wiki・Atlas Academy API`）；页脚不再塞关卡 QID；`--pad-x:40px`、`.lu` 1000px 保持以复用阵容面板 |
 | 出卡 | 文案为「出卡」；宝具/暴击使用 `assets/cards/np_{buster,arts,quick}.png` / `crit_{buster,arts,quick}.png` 合成卡图，不再叠加文字角标；普通卡用 `card_A/B/Q.png` |
 
 ---

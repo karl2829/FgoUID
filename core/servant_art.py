@@ -16,7 +16,7 @@ from . import db
 from .stars import span as _star_span, tier as _star_tier
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
-FOOT = "数据来源　fgo-wiki · Atlas　｜　版权所有　TYPE-MOON / FGO PROJECT"
+FOOT = "数据来源　fgo-wiki・Atlas Academy API　｜　版权所有　TYPE-MOON / FGO PROJECT"
 
 
 def _hash_url(url: str) -> str:

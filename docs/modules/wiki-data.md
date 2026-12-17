@@ -386,7 +386,7 @@ fgo-wiki raw/servants/{CN,JP}/{id}.json
   - `画师 武内崇`；
   - `声优 川澄绫子`；
   - 右栏来源/版权。
-- 页脚：`数据来源　fgo-wiki · Atlas　｜　版权所有　TYPE-MOON / FGO PROJECT`（放右栏单行小字）。
+- 页脚：`数据来源　fgo-wiki・Atlas Academy API　｜　版权所有　TYPE-MOON / FGO PROJECT`（放右栏单行小字）。
 - 底图与文案：暗色/暗金从者卡语言；不引入新头像、不改变立绘原图比例；信息不压在立绘脸部。
 
 **实现（已落地）**
