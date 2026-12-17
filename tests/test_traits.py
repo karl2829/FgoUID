@@ -106,8 +106,8 @@ def test_class_filters_and_ex_groups():
 
     item = trait.find("人型")
     sel = parsing.select_servants(item["servants"])
-    assert sel["total"] == 474 and sel["matched"] == 474
-    assert sel["shown"] == 100 and sel["truncated"] and sel["hidden"] == 374
+    assert sel["total"] == 476 and sel["matched"] == 476
+    assert sel["shown"] == 100 and sel["truncated"] and sel["hidden"] == 376
     sword = parsing.select_servants(item["servants"], "saber")
     assert sword["matched"] > 0 and sword["matched"] < 100
     assert all(s["class"] == "saber" for s in sword["servants"])
@@ -146,7 +146,7 @@ def test_trait_cards_have_no_placeholders_or_personal_time():
     html = trait_card.index_html(items, trait.total_servants(), trait.hidden_count())
     assert "{{" not in html
     assert "特性索引" in html and "龙" in html
-    assert "收录 487 位从者" in html and "16 个特性未展示" in html
+    assert "收录 489 位从者" in html and "16 个特性未展示" in html
     assert "魔兽型从者（兽科）" in html
     assert "持有灵衣之人" not in html
     assert "数据截至" not in html
@@ -178,7 +178,7 @@ def test_trait_cards_have_no_placeholders_or_personal_time():
     assert big.count("../assets/face_") == 100
     assert '<div class="warn">' in big and "未展示完全" in big
     assert "仅展示前 100 位" in big
-    assert "另有 374 位未展示" in big
+    assert "另有 376 位未展示" in big
     # 按职阶筛选：顶部标明筛选范围
     sword = trait_card.members_html(trait.find("人型"), "saber", "剑士")
     assert sword.count("../assets/face_") == 58

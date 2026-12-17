@@ -5,7 +5,7 @@
 ## JP-only 从者中文试译与抓包导入（2026-12-16 ~ 2026-12-17）
 
 - [x] fgo-wiki 上游：`scripts/jp_translation.py` / `gen_jp_translations.py` / `overrides/jp_servant_translations.json` /
-  `data/jp_translation_cache.json`；28 位 JP-only 从者生成 `regions.CN_TL`（`translated: true`），官方 CN 存在时不生成；
+  `data/jp_translation_cache.json`；30 位 JP-only 从者生成 `regions.CN_TL`（`translated: true`），官方 CN 存在时不生成；
   默认 `--no-ai` 可重复同步，`JP_TRANSLATION_AI=1` 才允许同步调用 AI；旧缓存条目标 `superseded` 保留。
 - [x] fgo-wiki canonical：试译 MD 标题 `# 中文名｜日文名`、`- 中文名：…（日服试译，非官方）`、
   技能/宝具/追加/职阶技能 `中文说明（日服试译）` + 日文说明；资料/语音只保留日文原文，不标中文；`cn_released` 仍为 0。
@@ -384,7 +384,7 @@ Chaldea: (481 − 29) / (39,290 − 29) = 452 / 39,261 = 1.1506% → 1.15%
 - [x] **羁绊户口多灵基 / 日服**（2026-12-04，反馈后）
       - 多灵基：每档灵基各算一遍再取并集，户口数=并集；组合不同的在卡上分行显示
         （梣：灵基1 吃 检查报告+新娘+手稿，灵基2·3 吃 新娘+手稿，两行都出）
-      - 日服：户口纳入日服已实装、国服未上的从者（28 位），头像走 JP Faces，角标「日」
+      - 日服：户口纳入日服已实装、国服未上的从者（30 位），头像走 JP Faces，角标「日」
       - 名单兜底挪到「所有灵基都判不出来」时，避免把灵基差异抹平
 - [x] **多套技能/宝具从者卡收尾**（2026-12-04）
       - 修 `fgo<名> 2` 套号在别名捷径被丢弃（所有中文名基本都命中别名表 → 永远出第 1 套）

@@ -294,7 +294,7 @@ def test_skill_card_has_atk_hp_stats_and_ranks():
     html = sc.build_html(b)
     assert 'class="info-stats"' in html
     assert "11,221" in html and "15,150" in html
-    assert "职阶" in html and "全从者" in html and "475" in html
+    assert "职阶" in html and "全从者" in html and "477" in html
 
 
 def test_stats_on_all_detail_modes():
