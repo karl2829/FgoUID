@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Chaldea 阵容卡：普通/冠位助战双模式与礼装数量。"""
+"""Chaldea 阵容卡：普通/支持冠位从者双模式、礼装数量与框内信息。"""
 from core import teams_ui as tu
 
 
@@ -51,18 +51,23 @@ def test_normal_mode_avatar_one_ce_and_badge():
 def test_grand_mode_portrait_ces_and_badge():
     html = tu.build_html(_model(True))
     assert "{{" not in html
-    assert '<span class="mode-badge grand">冠位助战</span>' in html
+    assert '<span class="mode-badge grand">支持冠位从者</span>' in html
     assert 'mode-badge normal' not in html
     assert html.count('class="gw') == 2
-    assert 'class="gw gd"' in html
+    assert 'class="gw gd"' in html and 'class="gw plain"' in html
     assert "art_300800_n.png" in html and "art_2800100_n.png" in html
     assert "face_300800.png" not in html and "face_2800100.png" not in html
     # 冠位席 3 张 + 普通席 1 张（数据里普通席有 2 张也只取 1）
     assert html.count('class="gce"') == 4
+    # 满破用旅程卡同款图标，不再用「·满」文字
+    assert "·满" not in html and html.count("grand/ce_mb_star.png") == 4
+    # 等级/技能移入框内：等级在上，技能另起一行
+    assert "冠位 Lv" not in html and "Lv120" in html and "Lv90" in html
+    assert 'class="gskills"' in html and "10/10/10　追1/0/0/1/1" in html
     assert "ceface_9407800.png" in html and "ceface_9407802.png" in html
     assert "ceface_9407810.png" in html and "ceface_9407811.png" not in html
     assert 'src="../assets/ce_9407800.png"' not in html
-    assert "white-space:nowrap" in html  # 模式徽标不竖排折行
+    assert "width:130px" in html  # 模式徽标固定宽度，避免末字溢出/看不清
 
 
 def test_maps_for_fetcher():
@@ -74,3 +79,17 @@ def test_maps_for_fetcher():
     nm = tu.face_map(_model(False))
     assert nm["face_300800.png"].endswith("/Faces/f_3008000.png")
     assert "art_300800_n.png" not in nm
+
+
+def test_ordinary_no_ce_placeholder_and_np_badge():
+    m = _model(True)
+    seats = m["teams"][0]["seats"]
+    seats[1]["ces"] = []
+    seats[0]["np"] = 5
+    html = tu.build_html(m)
+    assert "无礼装要求" in html
+    assert 'class="np max">宝5</div>' in html
+    assert 'class="np plain">宝1</div>' in html
+    # 普通席无礼装时仍保留 1 个灰占位槽，且不计入礼装图
+    assert html.count('class="gce gempty-ce"') == 1
+    assert "ceface_9407810.png" not in html
