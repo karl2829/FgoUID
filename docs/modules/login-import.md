@@ -2,7 +2,7 @@
 module: login-import
 title: 登录 / 导入
 status: stable
-updated: 2026-12-17
+updated: 2026-12-18
 code: [core/login.py, core/import_json.py, core/import_stage.py, core/import_meta.py, core/journey.py, core/snapshot.py, core/userprofile.py, core/profile_store.py, __init__.py]
 tests: [tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py, tests/test_account_region.py, tests/test_import_stage.py]
 depends: []
@@ -87,7 +87,7 @@ depends: []
    文件读取上限 64MB（`FGOUID_IMPORT_FILE_MAX_MB`），QQ 下载链接过期时提示重发文件。
 9. **导入后默认发全部记录卡**：与扫码登录一致，保存后取 `userprofile_load(account, "all") or model` 出「全部抽卡记录」卡片；图片关闭时发 `all` 文字摘要；不再发年度记录卡。
 9.1 **导入也要算旅程和 sync**：`fgo导入` 保存前用 `import_meta.sync_meta(rep)` 写入 `meta["sync"]` 骨架（`nums`、`gacha_raw`、空 `hist`/`hist_gaps` 等），并用 `journey.build(rep, model, meta)` 写入 `model["journey"]`；
-   否则导入用户查 `fgo旅程记录` 会提示旧版快照、持有/百级/主线等空缺，`fgo全部抽卡记录` 的 TOP 卡池也可能缺失。`topLogin` 不包含逐抽 `gachadrawhistory`，所以 `fgo抽卡记录` / 抽卡明细的逐抽内容仍要等扫码登录或 `fgo刷新` 补。
+   否则导入用户查 `fgo旅程记录` 会提示旧版快照、持有/百级/主线等空缺，`fgo全部抽卡记录` 的 TOP 卡池也可能缺失。`topLogin` 不包含逐抽 `gachadrawhistory`：`fgo抽卡记录` 的逐抽内容仍要等扫码登录或 `fgo刷新` 补；`fgo抽卡明细` 可先显示导入的池抽数（新导入读 `meta.sync.nums`，旧档回退 `model.year_pool_draws`），全部标「未统计·无逐抽记录」，核实抽数=0、已统计卡池数=0。
 10. **导入帮助内置**：`fgo导入帮助` / `fgo导入教程` / `fgo导入说明` 走 `fgo_import` 的参数分支（`ev.text` 为帮助/教程/说明），返回 `IMPORT_HELP_TEXT` 步骤：找准 `ac.php` 的 `_key=toplogin` 响应 → 私聊发文件 → 再发 `fgo导入`，并说明群聊不支持、隐私提醒和失败原因。
 11. **数据不猜**：快照缺字段就留空，卡片显示「未知」；不根据名字反推 ID。
 
@@ -144,7 +144,7 @@ depends: []
 - 登录同步耗时较长，重启容器会打断；部署前先看同步日志。
 - 导入包可能是 URL 编码 + 多层 base64（最多 5 层）+ gzip/zlib 混合，解码失败先看原始响应是不是登录接口；带 HTTP 响应头的整段导出（如 `HTTP/1.1 200 OK` + gzip/chunked）现已支持自动剥头；也可以用 Chaldea decoder（URL decode -> base64 decode）手工验证，手工解出的 JSON 能导入即说明机器人也应支持该原始文件。
 - 文件导入只支持私聊 `.txt` / `.json` / `.php`；群聊不支持（防误触发/误覆盖）。QQ 文件下载链接会过期，过期需重发文件；暂存只保留 5 分钟内最后一份。
-- `topLogin` 响应不包含逐抽 `gachadrawhistory`：导入能完整得到图鉴/持有/抽数/主线/冠位/羁绊/旅程等快照字段，但 `fgo抽卡记录` / `fgo抽卡明细` / `fgo时间轴` 的逐抽明细仍需扫码登录或 `fgo刷新` 后由游戏接口补齐。
+- `topLogin` 响应不包含逐抽 `gachadrawhistory`：导入能完整得到图鉴/持有/抽数/主线/冠位/羁绊/旅程等快照字段，但 `fgo抽卡记录` / `fgo时间轴` 的逐抽明细仍需扫码登录或 `fgo刷新` 后由游戏接口补齐；`fgo抽卡明细` 可展示导入的池抽数，但全部未统计（无逐抽记录，核实抽数/已统计=0）。
 - `fgo引用` 不是现有功能：GsCore 事件只带被引用消息 id，不传被引用文件内容；需要引用文件时应改用“先发文件，再发 fgo导入”。
 - `userSvt.createdAt` 是单只副本时间，不是首次获得（详见 DATA-RULES）。
 
@@ -219,3 +219,4 @@ python tools/self_login.py forget --qq <QQ>     # 只删这个人的凭据（不
 | 2026-12-14 | 新增自用登录（`passport` / `self_login` / CLI）：脚本触发、无指令、密码不落盘 | 本次 |
 | 2026-12-15 | 路由新增 `fgo立绘` 等入口（`__init__.py`），账号登录/导入逻辑未变 | 本次 |
 | 2026-12-16 | 路由新增特性/特攻新指令、移除旧指令入口并接入职阶筛选/100 位上限（`__init__.py`），账号登录/同步逻辑未变 | 本次 |
+| 2026-12-18 | `fgo抽卡明细` 支持导入档：新导入用 `meta.sync.nums`，旧档回退 `model.year_pool_draws` / `year_pools`；核实抽数=0、已统计=0，原因「未统计·无逐抽记录」 | 本次 |
