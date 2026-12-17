@@ -12,10 +12,11 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .filter{margin-top:6px;font-size:12px;color:#C9A227}
 .title{margin-top:8px;font-size:27px;color:var(--gold-hi);letter-spacing:.05em}
 .mode-badge{display:inline-block;margin-left:12px;vertical-align:middle;font-size:12px;white-space:nowrap;
-  line-height:1.7;letter-spacing:.12em;padding:0 10px;border-radius:999px}
-.mode-badge.normal{color:#B9C7DA;background:rgba(126,140,162,.14);
+  line-height:1.8;letter-spacing:.10em;border-radius:999px;text-align:center;box-sizing:border-box;
+  overflow:visible}
+.mode-badge.normal{width:92px;color:#B9C7DA;background:rgba(126,140,162,.14);
   box-shadow:inset 0 0 0 1px rgba(201,162,39,.35)}
-.mode-badge.grand{color:#1B1405;background:linear-gradient(180deg,#F8EDCB,#C9A227);
+.mode-badge.grand{width:130px;color:#1B1405;background:linear-gradient(180deg,#F8EDCB,#C9A227);
   box-shadow:0 0 10px rgba(201,162,39,.35),inset 0 0 0 1px rgba(255,255,255,.35)}
 .sub{margin-top:6px;font-size:13px;color:var(--text-2)}
 .stat{margin-top:10px;font-size:12px;color:#8FA2BC}
@@ -42,27 +43,46 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   overflow:hidden;background:rgba(8,14,24,.65)}
 .seat .cl img{display:block;width:24px;height:24px}
 .seat .np{position:absolute;right:3px;top:3px;font-size:11px;line-height:1.5;padding:0 5px;
-  border-radius:4px;color:#13233B}
-.seat .np.gold{background:linear-gradient(180deg,#F8EDCB,#C9A227)}
-.seat .np.silver{background:linear-gradient(180deg,#E6ECF5,#A9B8CC)}
-.seat .np.bronze{background:linear-gradient(180deg,#E8C6A6,#B4814E)}
+  border-radius:4px;color:#E7EEF9;background:rgba(8,14,24,.78);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}
+.seat .np.max{color:#13233B;background:linear-gradient(180deg,#F8EDCB,#C9A227);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);font-weight:600}
 .seat .bk{position:absolute;left:0;right:0;bottom:0;font-size:10px;text-align:center;
   background:rgba(20,40,70,.85);color:#BFD2EA}
-/* 冠位助战：竖版立绘框 + 框底礼装（冠位 3 / 普通 1） */
-.seat .gw{position:relative;border-radius:10px;overflow:hidden;background:var(--slot);
-  box-shadow:0 0 0 1.5px rgba(201,162,39,.45)}
-.seat .gw.gd{box-shadow:0 0 0 2px rgba(248,237,203,.85),0 0 14px rgba(201,162,39,.40)}
+/* 支持冠位从者：竖版立绘框 + 框内 等级/技能/礼装（冠位 3 / 普通 1） */
+.seat .gw{position:relative;border-radius:8px;overflow:hidden;background:var(--slot)}
+.seat .gw.gd{background:linear-gradient(180deg,#eaf4ff,#cfe2f7 40%,#b9d3f0);
+  box-shadow:0 0 0 2px #7fb2e8,0 0 0 4px #eaf4ff,0 0 0 5px rgba(127,178,232,.55),
+    0 4px 12px rgba(20,40,80,.35),inset 0 0 0 1px rgba(255,255,255,.65)}
+.seat .gw.plain{background:#111a29;
+  box-shadow:0 0 0 1.5px rgba(143,162,188,.55),0 2px 8px rgba(0,0,0,.25),
+    inset 0 0 0 1px rgba(255,255,255,.05)}
+.seat .gw.plain .art{filter:grayscale(.35) brightness(.88)}
 .seat .gw .art{display:block;object-fit:cover;object-position:center}
 .seat .gw .cl{left:4px;top:4px;width:24px;height:24px}
 .seat .gw .np{right:4px;top:4px}
 .seat .gw .bk{top:34px;bottom:auto;left:4px;right:auto;width:auto;padding:0 4px;border-radius:3px}
+.seat .gw .ginfo{position:absolute;left:0;right:0;text-align:center;padding:5px 4px 4px;
+  background:linear-gradient(180deg,rgba(8,13,21,0),rgba(8,13,21,.68) 32%,rgba(8,13,21,.88));
+  z-index:2;pointer-events:none}
+.seat .gw .glv{line-height:1.2;color:#FFE9AE;letter-spacing:.04em;
+  text-shadow:0 1px 2px rgba(0,0,0,.85)}
+.seat .gw .gskills{margin-top:2px;line-height:1.3;color:#DCE6F3;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px rgba(0,0,0,.85)}
 .seat .gw .ces{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;
-  gap:2px}
+  gap:2px;z-index:2}
 .seat .gw .gce{position:relative;overflow:hidden;background:#0F1729;
   box-shadow:inset 0 0 0 1px rgba(201,162,39,.35)}
 .seat .gw .gce img{display:block;object-fit:cover;object-position:center}
-.seat .gw .gce .clv{position:absolute;right:3px;bottom:2px;font-size:9.5px;line-height:1.35;
-  color:#E7EEF9;padding:0 4px;border-radius:3px;background:rgba(8,14,24,.80)}
+.seat .gw .gce .clv{position:absolute;left:4px;bottom:3px;font-size:9.5px;line-height:1.35;
+  color:#E7EEF9;padding:0 4px;border-radius:3px;background:rgba(8,14,24,.80);z-index:2}
+.seat .gw .gce .gbstar{position:absolute;right:3px;bottom:3px;width:16px;height:16px;z-index:2;
+  filter:drop-shadow(0 1px 1px rgba(0,0,0,.7))}
+.seat .gw .gce .gbond{position:absolute;left:3px;top:3px;width:16px;height:16px;z-index:2;
+  filter:drop-shadow(0 1px 1px rgba(0,0,0,.7))}
+.seat .gw .gce.gempty-ce{display:flex;align-items:center;justify-content:center;
+  background:rgba(126,140,162,.12);box-shadow:inset 0 0 0 1px rgba(143,162,188,.35);
+  color:#8FA2BC;font-size:10px;letter-spacing:.05em}
 .seat .stars{margin-top:5px;font-size:14px;letter-spacing:1.5px;text-align:center}
 .seat .stars.gold{color:#F2D98A}
 .seat .stars.silver{color:#C9D6E6}

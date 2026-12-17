@@ -5,9 +5,10 @@
 - 每支队伍一个**带边框的面板**，队与队之间有明显分格；
 - 画面明确分两种模式：
   - **普通阵容**（全部队伍都没有冠位从者）：头像 + 礼装（每席最多 1 张）；
-  - **冠位助战**（任意队伍有 `grandSvt`）：统一改用竖版立绘框（`NarrowFigure`），
-    冠位从者框内展示 3 张礼装（EquipFaces 横图），普通从者框内展示 1 张；
-    礼装框内叠在立绘底部，样式对齐旅程记录卡的冠位编队；
+  - **支持冠位从者**（任意队伍有 `grandSvt`）：统一改用竖版立绘框（`NarrowFigure`），
+    冠位从者用冠位框并展示最多 3 张礼装（EquipFaces 横图）；普通从者用置灰框、
+    最多 1 张礼装，无礼装时显示「无礼装要求」占位；等级/技能追加技能/礼装同框；
+    样式对齐旅程记录卡的冠位编队；
 - 每从者一竖列：职阶图标 + 宝具数 + 星级 + 名字 + 等级/技能/追加；
 - 面板高度按模式/礼装数量自适应，不留大片空白；
 - 点赞用 card/assets/teams/thumb_up.png，作者名带「作者：」前缀；
@@ -77,13 +78,13 @@ def _num(values, limit: int = 5) -> str:
 
 
 def is_grand_mode(model: dict) -> bool:
-    """整张阵容图是否按冠位助战模式出图（任一队伍有冠位从者即启用）。"""
+    """整张阵容图是否按「支持冠位从者」模式出图（任一队伍有冠位从者即启用）。"""
     return any(bool(s.get("grand")) for t in (model.get("teams") or [])
                for s in (t.get("seats") or []))
 
 
 def display_ces(seat: dict, grand_mode: bool) -> list[dict]:
-    """本席展示的礼装：冠位助战的冠位从者 3 张，其余 1 张。"""
+    """本席展示的礼装：支持冠位从者模式下冠位从者 3 张，其余 1 张。"""
     limit = 3 if (grand_mode and seat.get("grand")) else 1
     return [c for c in (seat.get("ces") or [])[:limit]
             if isinstance(c, dict) and int(c.get("id") or 0)]
@@ -93,7 +94,7 @@ def _ce_badge(ce: dict, sid: int) -> str:
     cid = int(ce.get("id") or 0)
     if _is_bond_ce(cid, sid):
         return "Lv80"                       # 羁绊礼装恒 80 级
-    return f'Lv{int(ce.get("lv") or 0)}' + ("·满" if ce.get("mb") else "")
+    return f'Lv{int(ce.get("lv") or 0)}'
 
 
 def _seat_head(seat: dict) -> dict:
@@ -107,6 +108,7 @@ def _seat_head(seat: dict) -> dict:
         "sid": sid, "rarity": rarity, "tier": tier, "grand": grand, "icon": icon,
         "name": _esc(seat.get("name") or ""),
         "np": int(seat.get("np") or 0),
+        "np_cls": "max" if int(seat.get("np") or 0) >= 5 else "plain",
         "lv": int(seat.get("lv") or 0),
         "stars": _star_span(rarity),
         "skills": _num(seat.get("skills"), 3) or "-",
@@ -115,13 +117,15 @@ def _seat_head(seat: dict) -> dict:
     }
 
 
-def _seat_text(seat: dict, w: int, h: dict) -> str:
-    """星级 / 名字 / 等级 / 技能（普通与冠位模式共用）。"""
-    return (f'<div class="stars {h["tier"]}">{h["stars"]}</div>'
-            f'<div class="nm" style="width:{w}px">{h["name"]}</div>'
-            f'<div class="lvl">{"冠位 " if h["grand"] else ""}Lv{h["lv"]}</div>'
-            f'<div class="sk">{h["skills"]}'
-            + (f'　追{h["append"]}' if any(seat.get("append") or []) else "") + '</div>')
+def _seat_text(seat: dict, w: int, h: dict, include_meta: bool = True) -> str:
+    """星级 / 名字；普通模式还带 等级 / 技能（冠位模式这些移入立绘框）。"""
+    out = (f'<div class="stars {h["tier"]}">{h["stars"]}</div>'
+           f'<div class="nm" style="width:{w}px">{h["name"]}</div>')
+    if include_meta:
+        out += (f'<div class="lvl">{"冠位 " if h["grand"] else ""}Lv{h["lv"]}</div>'
+                f'<div class="sk">{h["skills"]}'
+                + (f'　追{h["append"]}' if any(seat.get("append") or []) else "") + '</div>')
+    return out
 
 
 def _normal_seat_html(seat: dict, x: int, y: int, ce_top: int, w: int,
@@ -131,7 +135,7 @@ def _normal_seat_html(seat: dict, x: int, y: int, ce_top: int, w: int,
            f'<div class="av" style="width:{w}px;height:{w}px">'
            f'<img src="../assets/face_{h["sid"]}.png" style="width:{w}px;height:{w}px">'
            f'<div class="cl"><img src="../assets/{h["icon"]}"></div>'
-           f'<div class="np {h["tier"]}">宝{h["np"]}</div>{h["tag"]}</div>'
+           f'<div class="np {h["np_cls"]}">宝{h["np"]}</div>{h["tag"]}</div>'
            + _seat_text(seat, w, h))
     for i, ce in enumerate(display_ces(seat, False)):
         cid = int(ce.get("id") or 0)
@@ -146,30 +150,56 @@ def _normal_seat_html(seat: dict, x: int, y: int, ce_top: int, w: int,
 def _grand_seat_html(seat: dict, x: int, y: int, w: int, frame_h: int,
                      ce_row_h: int, art_src: dict | None = None,
                      ce_src: dict | None = None) -> str:
-    """冠位助战模式的一席：竖版立绘框 + 礼装（冠位 3 / 普通 1）叠在底部。"""
+    """支持冠位从者模式的一席：竖版立绘框 + 框内 等级/技能/礼装。
+
+    冠位从者：冠位框（蓝白旅程卡框）+ 最多 3 张礼装；
+    普通从者：置灰框 + 最多 1 张礼装，无礼装时置灰占位「无礼装要求」。
+    """
     h = _seat_head(seat)
     art_name = (art_src or {}).get(h["sid"]) or f"art_{h['sid']}_n.png"
     art = (f'<img class="art" src="../assets/{_esc(art_name)}" '
            f'style="width:{w}px;height:{frame_h}px">') if art_name else ""
     ces = display_ces(seat, True)
-    ce_html = ""
-    if ces:
-        items = []
-        for ce in ces:
-            cid = int(ce.get("id") or 0)
-            src_name = (ce_src or {}).get(cid) or f"ceface_{cid}.png"
-            items.append(
-                f'<div class="gce" style="width:{w}px;height:{ce_row_h}px">'
-                f'<img src="../assets/{src_name}" style="width:{w}px;height:{ce_row_h}px">'
-                f'<span class="clv">{_ce_badge(ce, h["sid"])}</span></div>')
-        ce_html = f'<div class="ces">{"".join(items)}</div>'
+    items = []
+    for ce in ces:
+        cid = int(ce.get("id") or 0)
+        src_name = (ce_src or {}).get(cid) or f"ceface_{cid}.png"
+        bond = _is_bond_ce(cid, h["sid"])
+        mb = bool(ce.get("mb")) or bond
+        icons = ('<img class="gbond" src="../assets/grand/bond_ce.png">' if bond else "") + \
+                ('<img class="gbstar" src="../assets/grand/ce_mb_star.png">' if mb else "")
+        items.append(
+            f'<div class="gce" style="width:{w}px;height:{ce_row_h}px">'
+            f'<img src="../assets/{src_name}" style="width:{w}px;height:{ce_row_h}px">'
+            f'{icons}<span class="clv">{_ce_badge(ce, h["sid"])}</span></div>')
+    if not items and not h["grand"]:
+        items.append(
+            f'<div class="gce gempty-ce" style="width:{w}px;height:{ce_row_h}px">'
+            f'<span>无礼装要求</span></div>')
+    ce_html = f'<div class="ces">{"".join(items)}</div>' if items else ""
+    ce_rows = len(items)
+    ce_area_h = (ce_rows * ce_row_h + max(0, ce_rows - 1) * 2) if ce_rows else 0
+    sk_parts = []
+    skills_txt = _num(seat.get("skills"), 3)
+    if skills_txt:
+        sk_parts.append(skills_txt)
+    if any(seat.get("append") or []):
+        sk_parts.append("追" + h["append"])
+    sk_line = "　".join(sk_parts)
+    lv_fs = max(11, min(16, int(round(w * 0.103))))
+    sk_fs = max(8, min(10.5, round(w * 0.066, 1)))
+    info = (f'<div class="ginfo" style="bottom:{ce_area_h}px">'
+            f'<div class="glv" style="font-size:{lv_fs}px">Lv{h["lv"]}</div>' +
+            (f'<div class="gskills" style="font-size:{sk_fs}px">{_esc(sk_line)}</div>'
+             if sk_line else "") + '</div>')
     out = (f'<div class="seat" style="left:{x}px;top:{y}px;width:{w}px">'
-           f'<div class="gw{ " gd" if h["grand"] else ""}" '
+           f'<div class="gw{" gd" if h["grand"] else " plain"}" '
            f'style="width:{w}px;height:{frame_h}px">'
            f'{art}'
            f'<div class="cl"><img src="../assets/{h["icon"]}"></div>'
-           f'<div class="np {h["tier"]}">宝{h["np"]}</div>{h["tag"]}{ce_html}</div>'
-           + _seat_text(seat, w, h) + '</div>')
+           f'<div class="np {h["np_cls"]}">宝{h["np"]}</div>{h["tag"]}'
+           f'{info}{ce_html}</div>'
+           + _seat_text(seat, w, h, include_meta=False) + '</div>')
     return out
 
 
@@ -187,7 +217,8 @@ def _seat_html(seat: dict, x: int, y: int, ce_top: int, w: int,
 GAP = 18
 CE_TOP = 186
 MC_W = 170
-TEXT_H = 80                             # 星级/名字/等级/技能 四行
+TEXT_H = 80                             # 普通模式：星级/名字/等级/技能 四行
+GRAND_TEXT_H = 46                       # 冠位模式：仅框下 星级/名字 两行
 
 
 def _layout(team: dict, grand_mode: bool = False) -> dict:
@@ -201,7 +232,7 @@ def _layout(team: dict, grand_mode: bool = False) -> dict:
     if grand_mode:
         frame_h = int(round(w * 2.8))               # 竖版立绘框
         ce_row_h = int(round(w / 2.2))              # EquipFaces 约 2.2:1
-        height = 52 + frame_h + TEXT_H + 22
+        height = 52 + frame_h + GRAND_TEXT_H + 22
         return {"seats": seats, "n": n, "w": w, "xs": xs, "mc": mc,
                 "frame_h": frame_h, "ce_row_h": ce_row_h,
                 "height": height, "ce_top": frame_h}
@@ -271,7 +302,7 @@ def build_html(model: dict, ce_src: dict | None = None,
         "COUNT": str(len(teams)),
         "TAG": _esc(title),
         "MODE_CLASS": "grand" if grand_mode else "normal",
-        "MODE_LABEL": "冠位助战" if grand_mode else "普通阵容",
+        "MODE_LABEL": "支持冠位从者" if grand_mode else "普通阵容",
         "TEAMS": "".join(parts),
         "HEIGHT": str(max(y, 10)),
         "HINT": _esc(f'查操作：fgo阵容 1操作 ~ {len(teams)}操作'),
@@ -355,7 +386,7 @@ def face_map(model: dict) -> dict[str, str]:
 
 
 def grand_map(model: dict) -> dict[str, str]:
-    """冠位助战模式所需远程素材：立绘、EquipFaces 横图礼装、冠位职阶图标、御主礼装。"""
+    """支持冠位从者模式所需远程素材：立绘、EquipFaces 横图礼装、冠位职阶图标、御主礼装。"""
     out: dict[str, str] = {}
     for t in model.get("teams") or []:
         for s in t.get("seats") or []:
