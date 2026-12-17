@@ -16,8 +16,11 @@
 
 ## assets/cards/ —— 指令卡 / 宝具卡 / 暴击卡（解包卡底 + 自绘文字）
 
-`tools/make_card_assets.py` 生成（270×344，2 倍）：解包 `CommandAtlas` 的红/蓝/绿卡底 +
-**系统文泉驿正黑自绘文字**（金色渐变填充 + 深棕内描边 + 红/蓝/绿外描边，仿游戏字效）。
+`tools/make_card_assets.py` 生成（270×344，2 倍），**三层构图**（对齐官方卡）：
+1. 底板：解包 `CommandAtlas` 红/蓝/绿卡底（`card_buster_red` / `card_arts_blue` / `card_quick_green`）；
+2. **颜色图标层**（官方第二层）：`ef_cardsealed_burst`（红橙爆裂）/ `ef_star_burst_blue`（蓝星芒）/ `ef_ring_green_slash`（绿环斩），
+   裁 alpha 包围盒后按卡宽 100% 居中；
+3. 文字层：文泉驿正黑自绘（金色渐变 + 深棕内描边 + 红/蓝/绿外描边 + 右下投影）。
 
 | 文件 | 文字 |
 |---|---|

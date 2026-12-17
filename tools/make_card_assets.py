@@ -22,6 +22,12 @@ BASES = {
 }
 ACCENT = {"buster": (196, 26, 24), "arts": (28, 92, 200), "quick": (34, 140, 52)}
 TEXTS = {"np": "宝具", "crit": "暴击", "cmd_buster": "力击", "cmd_arts": "技击", "cmd_quick": "迅击"}
+# 第二层：颜色图标（解包 CommandAtlas 的特效图，官方卡面第二层）
+ICONS = {
+    "buster": "005__614-72_177x137.png",     # ef_cardsealed_burst 红橙爆裂
+    "arts": "018__215-179_173x132.png",      # ef_star_burst_blue 蓝色星芒
+    "quick": "026__759-255_157x118.png",     # ef_ring_green_slash 绿色环斩
+}
 
 FONT_CANDIDATES = [
     "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
@@ -56,14 +62,36 @@ def _text_mask(text: str, font_size: int, size: tuple[int, int], y_ratio: float 
     return render(0), render(4), render(9)
 
 
+def _icon_layer(card_type: str, size: tuple[int, int], width_ratio: float = 1.0, y_ratio: float = 0.48):
+    """颜色图标层：裁到 alpha 包围盒后按卡宽缩放，居中。"""
+    w, h = size
+    im = Image.open(Path(RAW) / ICONS[card_type]).convert("RGBA")
+    bb = im.getbbox()
+    if bb:
+        im = im.crop(bb)
+    tw = int(w * width_ratio)
+    th = max(1, int(im.height * tw / im.width))
+    im = im.resize((tw, th), Image.LANCZOS)
+    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    layer.alpha_composite(im, ((w - tw) // 2, int(h * y_ratio) - th // 2))
+    return layer
+
+
 def compose(base_name: str, card_type: str, text: str, scale: int = 2) -> Image.Image:
     base = Image.open(Path(RAW) / BASES[card_type]).convert("RGBA")
     SS = scale                                                    # 2x 超采样后缩回 2x
     w, h = base.width * SS, base.height * SS
     canvas = base.resize((w, h), Image.LANCZOS)
+    canvas.alpha_composite(_icon_layer(card_type, (w, h)))      # 第二层：颜色图标
     font_size = int(0.455 * w)                                  # 两个字 ≈ 卡宽 91%
     fill_m, inner_m, outer_m = _text_mask(text, font_size, (w, h))
     accent = ACCENT[card_type]
+    # 投影（文字右下暗影，贴近官方厚重感）
+    shadow = Image.new("RGBA", (w, h), (6, 4, 2, 170))
+    shadow.putalpha(outer_m.point(lambda v: int(v * 0.55)))
+    off = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    off.alpha_composite(shadow, (4, 6))
+    canvas.alpha_composite(off)
     # 外描边（红/蓝/绿）
     outer = Image.new("RGBA", (w, h), accent + (0,))
     outer.putalpha(outer_m)
