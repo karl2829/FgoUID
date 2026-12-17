@@ -91,6 +91,10 @@ def test_cards_and_text_fallback(monkeypatch):
     assert 'src="../assets/cards/crit_arts.png"' in html
     assert '<div class="sname">技能2 · 测试技能 <span class="slv">Lv.10</span></div><span class="target">' in html
     assert "目标 →" in html
+    # 出卡目标移到回合头 WAVE/回合 后，操作行不再带目标
+    assert '<span class="rpill">回合 1</span><span class="target head">目标 →' in html
+    assert html.count('class="target head"') == 1
+    assert '</div><div class="cards">' in html  # 出卡行 cards 后不再渲染 target
     text = ta.format_text(am)
     assert "WAVE 1 · 回合 1" in text
     assert "二号位 技能2 测试技能 Lv.10 目标→一号位" in text

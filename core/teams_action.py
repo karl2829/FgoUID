@@ -471,16 +471,23 @@ def _team_html(team: dict, ce_src: dict | None = None,
     return f'<div class="lu" style="height:{h}px">{frag}</div>'
 
 
-def _target_html(tgt: dict | None) -> str:
+def _target_html(tgt: dict | None, head: bool = False) -> str:
     if not tgt:
         return ""
     av = _img(str(tgt.get("asset") or ""), "tavmini") or _img(str(tgt.get("cls_icon") or ""), "tavmini")
-    return f'<span class="target">目标 → {av}{_esc(tgt.get("label"))}</span>'
+    cls = "target head" if head else "target"
+    return f'<span class="{cls}">目标 → {av}{_esc(tgt.get("label"))}</span>'
 
 
 def _turn_html(t: dict) -> str:
+    attack_tgt = None
+    for at in t.get("attacks") or []:
+        if at.get("target"):
+            attack_tgt = at.get("target")
+            break
     parts = [f'<div class="turn"><div class="turn-head"><span class="wpill">WAVE {int(t.get("wave") or 1)}</span>'
-             f'<span class="rpill">回合 {int(t.get("idx") or 1)}</span></div><div class="steps">']
+             f'<span class="rpill">回合 {int(t.get("idx") or 1)}</span>'
+             f'{_target_html(attack_tgt, head=True)}</div><div class="steps">']
     for sk in t.get("skills") or []:
         icon = _img(str(sk.get("icon") or ""), "sicon-img") or '<div class="sicoph">技</div>'
         actor_av = _img(str(sk.get("actor_asset") or ""), "actorav")
@@ -502,7 +509,7 @@ def _turn_html(t: dict) -> str:
                 f'</div></div>')
         parts.append(
             f'<div class="step attack"><div class="alabel attack-lbl">出卡</div>'
-            f'<div class="cards">{"".join(cards)}</div>{_target_html(at.get("target"))}</div>')
+            f'<div class="cards">{"".join(cards)}</div></div>')
     for o in t.get("other") or []:
         parts.append(f'<div class="step other"><span class="otherbadge">{_esc(o.get("label"))}</span></div>')
     parts.append("</div></div>")
