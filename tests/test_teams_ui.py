@@ -41,17 +41,18 @@ def test_normal_mode_avatar_one_ce_and_badge():
     assert '<span class="mode-badge normal">普通阵容</span>' in html
     assert 'mode-badge grand' not in html
     assert 'class="gw' not in html
-    assert "art_300800" not in html and "ceface_" not in html
+    assert "art_300800" not in html
     assert "face_300800.png" in html and "face_2800100.png" in html
     # 2 席各只显示 1 张礼装，即使数据里有多张
     assert html.count('<div class="ce"') == 2
-    assert "ce_9407800.png" in html and "ce_9407801.png" not in html
-    assert "ce_9407810.png" in html and "ce_9407811.png" not in html
-    # 顺序：头像 → 等级/技能 → 礼装（与头像同宽 150×150）→ 星级/名字
-    assert html.index("face_300800.png") < html.index('class="ninfo"') < html.index('class="ce"') < html.index('class="nend"')
-    assert 'class="ce" style="left:0;top:184px;width:150px;height:150px"' in html
-    assert 'class="ninfo" style="top:152px;width:150px"' in html
-    assert 'class="nend" style="top:340px;width:150px"' in html
+    assert "ceface_9407800.png" in html and "ceface_9407801.png" not in html
+    assert "ceface_9407810.png" in html and "ceface_9407811.png" not in html
+    # 顺序：头像（框内下方叠等级/技能）→ 紧接长方形礼装（150×68）→ 星级/名字
+    assert html.index("face_300800.png") < html.index('class="ginfo"') < html.index('class="ce"') < html.index('class="nend"')
+    assert 'class="ginfo" style="bottom:0px"' in html
+    assert 'class="ce" style="top:150px;width:150px;height:68px"' in html
+    assert 'class="nwrap" style="width:150px;height:218px"' in html
+    assert 'class="nend" style="top:222px;width:150px"' in html
     assert "10/10/10　追1/0/0/1/1" in html
 
 
