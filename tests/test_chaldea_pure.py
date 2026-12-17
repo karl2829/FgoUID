@@ -126,3 +126,13 @@ def test_slot_reads_grand_bond_skill_change(monkeypatch):
         })
         assert d["grand_bond_skill_change"] is flag
     assert chaldea._slot({"svtId": 100100})["grand_bond_skill_change"] is False
+
+
+def test_equips_preserve_slot_numbers(monkeypatch):
+    monkeypatch.setattr(chaldea, "ce_name", lambda cid: f"ce-{cid}")
+    equips = chaldea._equips({
+        "equip1": {"id": 1, "lv": 15, "limitBreak": True},
+        "equip2": {"id": None, "lv": 0},
+        "equip3": {"id": 3, "lv": 10, "limitBreak": False},
+    })
+    assert [(e["id"], e["slot"]) for e in equips] == [(1, 1), (3, 3)]

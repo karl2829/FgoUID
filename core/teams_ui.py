@@ -6,8 +6,9 @@
 - 画面明确分两种模式：
   - **普通阵容**（全部队伍都没有冠位从者）：头像 + 礼装（每席最多 1 张）；
   - **支持冠位从者**（任意队伍有 `grandSvt`）：统一改用竖版立绘框（`NarrowFigure`），
-    冠位从者用冠位框并展示最多 3 张礼装（EquipFaces 横图）；普通从者用置灰框、
-    最多 1 张礼装，无礼装时显示「无礼装要求」占位；等级/技能追加技能/礼装同框；
+    冠位从者用冠位框并固定展示 3 个礼装槽位（1/3 为普通礼装，2 为羁绊礼装；
+    空槽显示灰底「无礼装要求」）；普通从者用置灰框、固定 1 个礼装槽位，
+    无礼装时该 1 槽显示灰底「无礼装要求」；等级/技能追加技能/礼装同框；
     样式对齐旅程记录卡的冠位编队；
 - 每从者一竖列：职阶图标 + 宝具数 + 星级 + 名字 + 等级/技能/追加；
 - 面板高度按模式/礼装数量自适应，不留大片空白；
@@ -90,13 +91,31 @@ def display_ces(seat: dict, grand_mode: bool) -> list[dict]:
             if isinstance(c, dict) and int(c.get("id") or 0)]
 
 
+def slot_ces(seat: dict, grand_mode: bool) -> list[dict | None]:
+    """固定礼装槽位数组：冠位席 3 槽（槽 2 为羁绊礼装，空槽 None），普通席 1 槽。"""
+    if not grand_mode:
+        return [display_ces(seat, False)[0] if display_ces(seat, False) else None]
+    if seat.get("grand"):
+        sample = display_ces(seat, True)
+        by: dict[int, dict] = {}
+        for i, c in enumerate(sample):
+            slot = int(c.get("slot") or i + 1)
+            if 1 <= slot <= 3 and slot not in by:
+                by[slot] = c
+        return [by.get(1), by.get(2), by.get(3)]
+    sample = display_ces(seat, True)
+    return [sample[0] if sample else None]
+
+
 def _is_bond(ce: dict, sid: int) -> bool:
     cid = int(ce.get("id") or 0)
     return bool(ce.get("bond")) or _is_bond_ce(cid, sid)
 
 
-def _ce_badge(ce: dict, sid: int) -> str:
-    if _is_bond(ce, sid):
+def _ce_badge(ce: dict, sid: int, bond: bool | None = None) -> str:
+    if bond is None:
+        bond = _is_bond(ce, sid)
+    if bond:
         return "Lv80"                       # 羁绊礼装恒 80 级
     return f'Lv{int(ce.get("lv") or 0)}'
 
@@ -154,25 +173,28 @@ def _normal_seat_html(seat: dict, x: int, y: int, ce_top: int, w: int,
 def _grand_seat_html(seat: dict, x: int, y: int, w: int, frame_h: int,
                      ce_row_h: int, art_src: dict | None = None,
                      ce_src: dict | None = None) -> str:
-    """支持冠位从者模式的一席：竖版立绘框 + 框内 等级/技能/礼装。
+    """支持冠位从者模式的一席：竖版立绘框 + 框内 等级/技能/固定礼装槽。
 
-    冠位从者：冠位框 + 最多 3 张礼装；
-    普通从者：置灰框 + 最多 1 张礼装；无礼装时用不透明灰底占满 3 行礼装区并显示
-              「无礼装要求」，避免立绘比相邻冠位席位长太多。
+    冠位从者：蓝白冠位框 + 固定 3 槽（1/2/3，第 2 槽为羁绊礼装；空槽灰底占位）；
+    普通从者：置灰框 + 固定 1 槽；无礼装时该槽显示灰底「无礼装要求」。
     """
     h = _seat_head(seat)
     art_name = (art_src or {}).get(h["sid"]) or f"art_{h['sid']}_n.png"
     art = (f'<img class="art" src="../assets/{_esc(art_name)}" '
            f'style="width:{w}px;height:{frame_h}px">') if art_name else ""
-    ces = display_ces(seat, True)
-    ce_band_h = 3 * ce_row_h + 2 * 2       # 统一 3 行礼装区（与冠位 3 礼装对齐）
+    slots = slot_ces(seat, True)
     items = []
-    for ce in ces:
+    for slot_no, ce in enumerate(slots, 1):
+        if ce is None:
+            items.append(
+                f'<div class="gce gempty-ce" style="width:{w}px;height:{ce_row_h}px">'
+                f'<span>无礼装要求</span></div>')
+            continue
         cid = int(ce.get("id") or 0)
         src_name = (ce_src or {}).get(cid) or f"ceface_{cid}.png"
-        bond = _is_bond(ce, h["sid"])
+        bond = _is_bond(ce, h["sid"]) or (h["grand"] and slot_no == 2)
         mb = bool(ce.get("mb")) or bond
-        if bond and h["grand"] and seat.get("grand_bond_skill_change"):
+        if bond and h["grand"] and slot_no == 2 and seat.get("grand_bond_skill_change"):
             bond_icon = '<span class="gbond gnp">NP</span>'
         elif bond:
             bond_icon = '<img class="gbond" src="../assets/grand/bond_ce.png">'
@@ -182,16 +204,9 @@ def _grand_seat_html(seat: dict, x: int, y: int, w: int, frame_h: int,
         items.append(
             f'<div class="gce" style="width:{w}px;height:{ce_row_h}px">'
             f'<img src="../assets/{src_name}" style="width:{w}px;height:{ce_row_h}px">'
-            f'{icons}<span class="clv">{_ce_badge(ce, h["sid"])}</span></div>')
-    empty_plain = (not ces and not h["grand"])
-    if empty_plain:
-        ce_html = (f'<div class="ces plain" style="height:{ce_band_h}px">'
-                   f'<div class="gce gempty-ce" style="width:{w}px;height:{ce_band_h}px">'
-                   f'<span>无礼装要求</span></div></div>')
-    elif items:
-        ce_html = f'<div class="ces" style="height:{ce_band_h}px">{"".join(items)}</div>'
-    else:
-        ce_html = ""
+            f'{icons}<span class="clv">{_ce_badge(ce, h["sid"], bond=bond)}</span></div>')
+    ce_band_h = len(slots) * ce_row_h + max(0, len(slots) - 1) * 2
+    ce_html = f'<div class="ces" style="height:{ce_band_h}px">{"".join(items)}</div>'
     sk_parts = []
     skills_txt = _num(seat.get("skills"), 3)
     if skills_txt:

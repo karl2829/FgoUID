@@ -896,7 +896,7 @@ def resolve_quest(qid: int, phase: Optional[int] = None,
 def _equips(svt: dict) -> list[dict]:
     """礼装槽：普通从者只有 equip1；冠位从者（戴冠战）能带 equip1~3。"""
     out: list[dict] = []
-    for key in ("equip1", "equip2", "equip3"):
+    for slot, key in enumerate(("equip1", "equip2", "equip3"), 1):
         e = svt.get(key)
         if not isinstance(e, dict):
             continue
@@ -905,12 +905,12 @@ def _equips(svt: dict) -> list[dict]:
             continue
         out.append({"id": cid, "lv": int(e.get("lv") or 0),
                     "mb": bool(e.get("limitBreak")), "name": ce_name(cid),
-                    "bond": str(cid).startswith("93")})
+                    "bond": str(cid).startswith("93"), "slot": slot})
     if not out and svt.get("ceId"):          # 老格式兜底：只有 ceId
         cid = int(svt["ceId"])
         out.append({"id": cid, "lv": int(svt.get("ceLv") or 0),
                     "mb": bool(svt.get("ceLimitBreak")), "name": ce_name(cid),
-                    "bond": str(cid).startswith("93")})
+                    "bond": str(cid).startswith("93"), "slot": 1})
     return out
 
 

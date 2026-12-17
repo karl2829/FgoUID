@@ -985,6 +985,13 @@ def _split_quest_servant(arg: str) -> tuple[str, tuple]:
     parts = arg.split()
     if len(parts) < 2:
         return arg, ()
+    # 职阶词（如「终章击退战 骑」的「骑」）不是从者名：不能被模糊搜索
+    # 命中「骑士迪昂」而把活动+职阶拆成「活动 + 从者」，否则排期变体会丢失。
+    from .core import chaldea as _ch
+    from .core import parsing as _parsing
+
+    if _parsing.parse_class_filter(parts[-1]) is not None:
+        return arg, ()
     svts = find_servants(parts[-1])
     names = {r["name"] for r in svts} if svts else set()
     if len(names) == 1:
