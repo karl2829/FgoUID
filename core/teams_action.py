@@ -18,7 +18,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-from . import chaldea, render, store
+from . import chaldea, render, store, teams_ui
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "teams_action.html"
@@ -30,6 +30,9 @@ MC_ICON = "https://static.atlasacademy.io/JP/MysticCode/{}.png"
 CLASS_ICON = "https://static.atlasacademy.io/JP/ClassIcons/class1_{}.png"
 SKILL_ICON = "https://static.atlasacademy.io/JP/SkillIcons/{}"
 CARD_META = {1: ("A", "card_A.png"), 2: ("B", "card_B.png"), 3: ("Q", "card_Q.png")}
+CARD_COLOR = {1: "arts", 2: "buster", 3: "quick"}
+POS_LABEL = {0: "一号位", 1: "二号位", 2: "三号位", 3: "四号位", 4: "五号位", 5: "六号位"}
+_LINEUP_CSS: str | None = None
 
 _SKILL_CACHE: dict[tuple[int, int], dict] = {}
 _MC_CACHE: dict[int, list[dict]] = {}
@@ -237,6 +240,10 @@ def _build_waves(quest: dict) -> list[dict]:
     return waves or [{"idx": 1, "enemies": []}]
 
 
+def _pos_label(idx: int) -> str:
+    return POS_LABEL.get(int(idx), f"#{int(idx) + 1}号位")
+
+
 def _ally_target(idx, field: list[dict]) -> dict | None:
     try:
         i = int(idx)
@@ -246,7 +253,7 @@ def _ally_target(idx, field: list[dict]) -> dict | None:
         return None
     s = field[i]
     sid = int(s.get("svt") or 0)
-    return {"label": f"{i + 1}-{s.get('name') or sid}",
+    return {"label": _pos_label(i),
             "name": str(s.get("name") or sid),
             "asset": f"face_{sid}.png", "cid": sid}
 
@@ -323,7 +330,7 @@ def build_action_model(model: dict, team: dict, quest: dict | None = None) -> di
                 slvs = seat.get("skills") or []
                 if 0 <= si < len(slvs):
                     slv = int(slvs[si] or 0)
-                actor_label = f"{ai + 1}-{seat.get('name') or sid}" if seat else f"#{ai}"
+                actor_label = _pos_label(ai) if seat else f"#{ai}"
                 actor_asset = f"face_{sid}.png" if sid else ""
                 is_mc = False
             else:
@@ -363,14 +370,20 @@ def build_action_model(model: dict, team: dict, quest: dict | None = None) -> di
                 is_td = bool(at.get("isTD"))
                 ct = int(at.get("cardType") or 0)
                 code, icon = CARD_META.get(ct, ("?", "card_A.png"))
-                if icon:
+                is_crit = bool(at.get("critical"))
+                color = CARD_COLOR.get(ct, "arts")
+                if is_td:
+                    icon = f"cards/np_{color}.png"
+                elif is_crit:
+                    icon = f"cards/crit_{color}.png"
+                if icon and not icon.startswith("cards/"):
                     local_assets.add(icon)
                 cards.append({
-                    "actor_label": f"{si + 1}-{seat.get('name') or sid}" if seat else f"#{si}",
+                    "actor_label": _pos_label(si) if seat else f"#{si}",
                     "name": str(seat.get("name") or sid),
                     "asset": f"face_{sid}.png" if sid else "",
                     "np": is_td, "card_code": code, "card_icon": icon,
-                    "crit": bool(at.get("critical")),
+                    "crit": is_crit,
                 })
             attacks.append({"cards": cards,
                             "target": _enemy_target(opts.get("enemyTarget"), enemies)})
@@ -429,41 +442,33 @@ def _enemy_html(waves: list[dict]) -> str:
     return "".join(parts)
 
 
-def _team_html(team: dict) -> str:
-    seats = []
-    for s in team.get("seats") or []:
-        if s.get("backup"):
-            continue
-        sid = int(s.get("svt") or 0)
-        cls_icon = str(s.get("_cls_icon") or "")
-        grand = ''
-        if s.get("grand") and int(s.get("grand_cls") or 0):
-            grand = f'<img class="gcl" src="../assets/grandcls_{int(s.get("grand_cls"))}.png">'
-        else:
-            grand = _img(cls_icon, "gcl")
-        ces = ""
-        for c in (s.get("ces") or [])[:3]:
-            cid = int((c or {}).get("id") or 0)
-            if cid:
-                lv = c.get("lv")
-                ces += (f'<div class="tce">{_img(f"ce_{cid}.png", "ceimg")}'
-                        f'<span>Lv.{int(lv or 0)}</span></div>')
-        slv = "/".join(str(x) for x in (s.get("skills") or []))
-        seats.append(
-            f'<div class="tseat"><div class="tav">{_img(f"face_{sid}.png", "face")}'
-            f'{grand}<span class="npb">宝{int(s.get("np") or 0)}</span></div>'
-            f'<div class="tname">{_esc(s.get("name"))}</div>'
-            f'<div class="tsub">Lv.{int(s.get("lv") or 0)}　技能 {_esc(slv)}</div>'
-            f'<div class="tces">{ces}</div></div>')
-    mc = team.get("mc") or {}
-    mc_id = int(mc.get("id") or 0)
-    mc_html = ""
-    if mc_id:
-        mc_html = (f'<div class="tmc"><div class="tmcav">{_img(f"mc_{mc_id}.png", "mcimg")}</div>'
-                   f'<div><div class="tname">{_esc(mc.get("name"))}</div>'
-                   f'<div class="tsub">Lv.{int(team.get("mc_lv") or 0)}</div></div></div>')
-    return (f'<div class="team"><div class="seats">{"".join(seats)}</div>{mc_html}'
-            f'<div class="team-meta">作者：{_esc(team.get("user"))}　👍 {int(team.get("up") or 0)}</div></div>')
+def _lineup_css() -> str:
+    """从阵容卡模板提取队伍面板 CSS，并限定在 .lu 作用域内复用。"""
+    global _LINEUP_CSS
+    if _LINEUP_CSS is None:
+        tpl = (PKG / "templates" / "teams_card2.html").read_text(encoding="utf-8")
+        css = tpl[tpl.index("<style>") + len("<style>"):tpl.index("</style>")]
+        section = css[css.index(".panel{"):css.index(".foot{")]
+        rules = []
+        for chunk in section.split("}"):
+            if "{" not in chunk:
+                continue
+            sel, decl = chunk.split("{", 1)
+            sels = ",".join(".lu " + x.strip() for x in sel.split(","))
+            rules.append(f"{sels}{{{decl}}}")
+        _LINEUP_CSS = ".lu{position:relative;width:1000px;--slot:#0F1729}\n" + "\n".join(rules)
+    return _LINEUP_CSS
+
+
+def _team_html(team: dict, ce_src: dict | None = None,
+               art_src: dict | None = None,
+               grand_mode: bool | None = None) -> str:
+    """直接复用阵容卡（teams_card2.html）的队伍面板 HTML。"""
+    if grand_mode is None:
+        grand_mode = teams_ui.is_grand_mode({"teams": [team]})
+    frag, h = teams_ui._team_html(team, 0, ce_src,
+                                  grand_mode=grand_mode, art_src=art_src)
+    return f'<div class="lu" style="height:{h}px">{frag}</div>'
 
 
 def _target_html(tgt: dict | None) -> str:
@@ -490,15 +495,13 @@ def _turn_html(t: dict) -> str:
         cards = []
         for c in at.get("cards") or []:
             card = _img(str(c.get("card_icon") or ""), "cardimg")
-            badge = "宝具" if c.get("np") else ("暴击" if c.get("crit") else "")
-            badge_html = f'<span class="cbadge {"np" if c.get("np") else "crit" if c.get("crit") else ""}">{badge}</span>' if badge else ""
             cards.append(
                 f'<div class="acard">{card}<div class="cinfo">'
                 f'<span class="cactor">{_img(str(c.get("asset") or ""), "cav")}'
-                f'{_esc(c.get("actor_label"))}</span>{badge_html}'
+                f'{_esc(c.get("actor_label"))}</span>'
                 f'</div></div>')
         parts.append(
-            f'<div class="step attack"><div class="alabel attack-lbl">攻击</div>'
+            f'<div class="step attack"><div class="alabel attack-lbl">出卡</div>'
             f'<div class="cards">{"".join(cards)}</div>{_target_html(at.get("target"))}</div>')
     for o in t.get("other") or []:
         parts.append(f'<div class="step other"><span class="otherbadge">{_esc(o.get("label"))}</span></div>')
@@ -506,7 +509,9 @@ def _turn_html(t: dict) -> str:
     return "".join(parts)
 
 
-def build_html(model: dict) -> str:
+def build_html(model: dict, team_ce_src: dict | None = None,
+               team_art_src: dict | None = None,
+               team_grand_mode: bool | None = None) -> str:
     tpl = TEMPLATE.read_text(encoding="utf-8")
     q = model.get("quest") or {}
     chips = []
@@ -524,7 +529,9 @@ def build_html(model: dict) -> str:
         "SUB": _esc(" · ".join(sub_bits)),
         "CHIPS": "　".join(chips),
         "ENEMIES": _enemy_html(model.get("waves") or []),
-        "TEAM": _team_html(model.get("team") or {}),
+        "TEAM": _team_html(model.get("team") or {}, ce_src=team_ce_src,
+                           art_src=team_art_src, grand_mode=team_grand_mode),
+        "LINEUP_CSS": _lineup_css(),
         "TURNS": "".join(_turn_html(t) for t in model.get("turns") or []),
         "NOW": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "QID": str(q.get("id") or ""),
@@ -564,10 +571,36 @@ def format_text(model: dict) -> str:
                 f"{c.get('actor_label')}[{c.get('card_code')}{' 宝具' if c.get('np') else ''}"
                 f"{' 暴击' if c.get('crit') else ''}]" for c in (at.get("cards") or []))
             tgt = f" 目标→{at['target']['label']}" if at.get("target") else ""
-            lines.append(f"  攻击：{cards}{tgt}")
+            lines.append(f"  出卡：{cards}{tgt}")
         for o in t.get("other") or []:
             lines.append(f"  {o.get('label')}")
     return "\n".join(lines)
+
+
+async def _lineup_assets(team: dict, card_fetch) -> tuple[bool, dict, dict | None, dict | None]:
+    """为复用阵容卡队伍面板准备素材（含冠位/普通模式兜底）。"""
+    pseudo = {"teams": [team]}
+    grand = teams_ui.is_grand_mode(pseudo)
+    if grand:
+        images, art_src, ce_src = await teams_ui._grand_assets(pseudo, card_fetch)
+        return grand, images, art_src, ce_src
+    images = await asyncio.to_thread(card_fetch.remote_images,
+                                     teams_ui.face_map(pseudo), 6)
+    ce_src: dict[int, str] = {}
+    fb: dict[str, str] = {}
+    for s in team.get("seats") or []:
+        for c in teams_ui.display_ces(s, False):
+            cid = int(c.get("id") or 0)
+            if not cid:
+                continue
+            if f"../assets/ceface_{cid}.png" in images:
+                ce_src[cid] = f"ceface_{cid}.png"
+            else:
+                ce_src[cid] = f"ce_{cid}.png"
+                fb[f"ce_{cid}.png"] = teams_ui.CE_FACE.format(cid)
+    if fb:
+        images.update(await asyncio.to_thread(card_fetch.remote_images, fb, 6))
+    return grand, images, None, ce_src
 
 
 async def get_png(model: dict, team: dict, quality: str = "hd") -> bytes | None:
@@ -583,19 +616,25 @@ async def get_png(model: dict, team: dict, quality: str = "hd") -> bytes | None:
         except Exception:
             quest = {}
     am = await asyncio.to_thread(build_action_model, model, team, quest)
-    html = build_html(am)
+    try:
+        from ..card import fetch as card_fetch
+    except ImportError:
+        from card import fetch as card_fetch
+    team_obj = am.get("team") or {}
+    team_grand, team_images, team_art_src, team_ce_src = await _lineup_assets(
+        team_obj, card_fetch)
+    html = build_html(am, team_ce_src=team_ce_src, team_art_src=team_art_src,
+                      team_grand_mode=team_grand)
     key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]
     d = store.file("cards")
     d.mkdir(parents=True, exist_ok=True)
     path = d / f"ops_{key}.img"
     if path.is_file():
         return path.read_bytes()
-    try:
-        from ..card import fetch as card_fetch
-    except ImportError:
-        from card import fetch as card_fetch
+    images = dict(team_images)
     assets = am.get("assets") or {}
-    images = await asyncio.to_thread(card_fetch.remote_images, assets, 8) if assets else {}
+    if assets:
+        images.update(await asyncio.to_thread(card_fetch.remote_images, assets, 8))
     for name in am.get("local_assets") or []:
         p = CARD_ASSETS / name
         if p.is_file():
@@ -603,6 +642,10 @@ async def get_png(model: dict, team: dict, quality: str = "hd") -> bytes | None:
                 images[f"../assets/{name}"] = p.read_bytes()
             except OSError:
                 pass
+    for name in ("thumb_up.png",):
+        blob = teams_ui._local(name)
+        if blob:
+            images[f"../assets/{name}"] = blob
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
                                   extra_images=images, bleed=26, margin=8)
     try:

@@ -70,15 +70,61 @@ def test_cards_and_text_fallback(monkeypatch):
     am = ta.build_action_model({"qid": 123, "phase": 1, "ap": 40}, team, quest)
     assert [t["wave"] for t in am["turns"]] == [1]
     skill = am["turns"][0]["skills"][1]
-    assert skill["target"]["label"] == "1-从者A"
+    assert skill["actor_label"] == "二号位"
+    assert skill["target"]["label"] == "一号位"
     cards = am["turns"][0]["attacks"][0]["cards"]
     assert cards[0]["np"] and cards[0]["card_code"] == "B"
+    assert cards[0]["card_icon"] == "cards/np_buster.png"
     assert cards[1]["card_code"] == "A" and cards[1]["crit"]
+    assert cards[1]["card_icon"] == "cards/crit_arts.png"
     assert am["turns"][0]["attacks"][0]["target"]["label"] == "敌人一"
     html = ta.build_html(am)
     assert "测试关卡" in html and "从者A" in html and "敌人二" in html
+    # 队伍模块复用阵容卡面板与 CSS 作用域
+    assert '<div class="lu"' in html and 'class="panel"' in html
+    assert ".lu .panel{" in html
+    # 操作流程：位置标签、目标同行右侧、出卡与合并卡图
+    assert "1-从者A" not in html
+    assert "一号位" in html and "二号位" in html
+    assert "出卡" in html and "cbadge" not in html
+    assert 'src="../assets/cards/np_buster.png"' in html
+    assert 'src="../assets/cards/crit_arts.png"' in html
+    assert '<div class="sname">技能2 · 测试技能 <span class="slv">Lv.10</span></div><span class="target">' in html
+    assert "目标 →" in html
     text = ta.format_text(am)
     assert "WAVE 1 · 回合 1" in text
-    assert "技能2 测试技能 Lv.10 目标→1-从者A" in text
-    assert "从者A[B 宝具]" in text
-    assert "从者B[A 暴击]" in text
+    assert "二号位 技能2 测试技能 Lv.10 目标→一号位" in text
+    assert "出卡：一号位[B 宝具] / 二号位[A 暴击]" in text
+    assert "攻击：" not in text
+
+
+def test_card_icon_color_and_kind_mapping(monkeypatch):
+    monkeypatch.setattr(ta, "_servant_skill",
+                        lambda sid, idx, skill_id=0: {"name": "x", "icon": "",
+                                                      "icon_url": "", "target_kind": ""})
+    seat = {"svt": 100100, "name": "从者A", "cls_key": "saber", "rarity": 5,
+            "np": 3, "lv": 120, "skills": [10, 10, 10], "skill_ids": [1, 2, 3],
+            "ces": [], "grand": False, "grand_cls": 0}
+    combos = [
+        (1, True, False, "cards/np_arts.png"),
+        (2, True, False, "cards/np_buster.png"),
+        (3, True, False, "cards/np_quick.png"),
+        (1, False, True, "cards/crit_arts.png"),
+        (2, False, True, "cards/crit_buster.png"),
+        (3, False, True, "cards/crit_quick.png"),
+        (1, False, False, "card_A.png"),
+        (2, False, False, "card_B.png"),
+        (3, False, False, "card_Q.png"),
+    ]
+    team = {"idx": 1, "user": "t", "up": 1, "seats": [seat],
+            "mc": {}, "mc_lv": 0, "actions": [{
+                "type": "attack",
+                "attacks": [{"svt": 0, "cardType": ct, "isTD": td, "critical": cr}
+                            for ct, td, cr, _ in combos],
+            }]}
+    am = ta.build_action_model({"qid": 1}, team, {"stages": []})
+    cards = am["turns"][0]["attacks"][0]["cards"]
+    assert [c["card_icon"] for c in cards] == [x[3] for x in combos]
+    html = ta.build_html(am)
+    for _, _, _, icon in combos:
+        assert f'src="../assets/{icon}"' in html
