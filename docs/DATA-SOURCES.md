@@ -263,7 +263,8 @@ fgo<功能>
 | 星级（1★~5★ 整条） | `assets/star1.png`~`star5.png` + `card/assets/star*.png` | 解包 `CommonUIAtlas` 的 单星/★★/★★★/★★★★/★★★★★ 切片；3★ 染银、1★/2★ 染铜、4★/5★ 原始金 |
 | 职阶图标（卡片内） | `assets/cls_<class>{,_silver,_bronze}.png`、`card/assets/<class>_{gold,silver,bronze}.png` | 标准职阶用原有 CDN 版；**特殊职阶**（alterego / pretender / mooncancer / avenger / foreigner）从解包 `DownloadClassIconsAtlas` 重建，映射记在 `overrides/class_icons.json` |
 | 冠位卡用图标 | `assets/grand/bond_ce.png`、`assets/grand/ce_mb_star.png` | 解包 `CommonUIAtlas`（羁绊礼装圆章、满破星 `icon_star_small_gold`） |
-| 指令卡（从者卡） | `card/assets/card_Q.png` / `card_A.png` / `card_B.png` | 现有素材，**不替换**（解包里的 CommandAtlas 只有底纹、没有文字） |
+| 指令卡（从者卡） | `card/assets/card_Q.png` / `card_A.png` / `card_B.png` | 现有英文版（Quick/Arts/Buster）；**中文版已拼好放在 `assets/cards/cmd_*.png`**，要换随时可换 |
+| 指令卡 / 宝具卡（通用） | `assets/cards/cmd_{buster,arts,quick}.png`、`np_{buster,arts,quick}.png` | 解包 `CommandAtlas` 卡底 + `text_力击/技击/迅击` 文字、`CommonUIAtlas` 宝具字形，PIL 拼接（见 `assets/README.md`） |
 
 ### 4.2 远程（Atlas API，首次下载后缓存到 `art_v2/`）
 
