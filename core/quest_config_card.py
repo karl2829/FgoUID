@@ -495,7 +495,8 @@ def _enemy_model(e: dict, wi: int, ei: int, model: dict) -> dict:
     face_url = str(svt.get("face") or "")
     face = ""
     if face_url:
-        face = f"enemy_{wi}_{ei}.png"
+        # 头像按 URL 摘要命名，避免不同关卡/位置的同名缓存图互相覆盖
+        face = f"enemy_{wi}_{ei}_{hashlib.sha1(face_url.encode()).hexdigest()[:6]}.png"
         model["assets"][face] = face_url
     skills = []
     raw_skills = e.get("skills") if isinstance(e.get("skills"), dict) else {}
@@ -647,7 +648,7 @@ def build_model(qid: int, phase: int, quest: dict,
 
     model["gifts"] = _gift_rows(quest, model, item_meta)
     model["enemy_cols"] = 3 if max(
-        [len(w.get("enemies") or []) for w in model["waves"]] + [0]) > 3 else 2
+        [len(w.get("enemies") or []) for w in model["waves"]] + [0]) >= 3 else 2
     return model
 
 

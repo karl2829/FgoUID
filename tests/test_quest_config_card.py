@@ -108,7 +108,7 @@ def test_build_model_and_html_contains_all_sections(monkeypatch):
               "テスト追憶戦α", "グランドサーヴァント 6騎まで編成可能",
               "テスト敵", "狂战士", "HP 402,194", "イン・ジ・エア", "ハレーション",
               "赤铜果实", "量子", "item_102.png", "item_1.png",
-              "enemy_1_0.png", "skill_00600.png", "梦火", "测试从者",
+              "enemy_1_0_", "skill_00600.png", "梦火", "测试从者",
               "drop_9570500.png", "测试素材", "drop_9770500.png",
               "冠位编成限制", "仅一次", "场地特性", "空中",
               "场地效果：获取失败", "开场效果：获取失败",
@@ -234,9 +234,15 @@ def test_enemy_columns_switch_to_three_when_any_wave_exceeds_three():
     html = qc.build_html(m)
     assert html.count('class="enemies cols3"') == 2
     # 未超过 3 敌时保持两列
+    m3 = qc.build_model(1, 1, {
+        "name": "三敌", "type": "event",
+        "stages": [{"wave": 1, "enemies": [enemy("A"), enemy("B"), enemy("C")]}],
+    })
+    assert m3["enemy_cols"] == 3
+    assert 'class="enemies cols3"' in qc.build_html(m3)
     m2 = qc.build_model(1, 1, {
         "name": "两敌", "type": "event",
-        "stages": [{"wave": 1, "enemies": [enemy("A"), enemy("B"), enemy("C")]}],
+        "stages": [{"wave": 1, "enemies": [enemy("A"), enemy("B")]}],
     })
     assert m2["enemy_cols"] == 2
     assert 'class="enemies cols3"' not in qc.build_html(m2)
@@ -250,3 +256,22 @@ def test_passive_nowrap_css_and_new_trait_translations():
     assert qc._trait_label("undead") == "死灵"
     assert qc._trait_label("ghost") == "幽灵"
     assert qc._trait_label("oneStarServant") == "一星从者"
+
+
+def test_enemy_face_asset_names_include_url_hash():
+    def quest(face):
+        return {
+            "name": "头像", "type": "event",
+            "stages": [{"wave": 1, "enemies": [{
+                "name": "敌", "lv": 1, "hp": 1, "atk": 1,
+                "svt": {"className": "archer", "face": face},
+            }]}],
+        }
+    m1 = qc.build_model(1, 1, quest("https://static.atlasacademy.io/JP/Enemys/1.png"))
+    m2 = qc.build_model(1, 1, quest("https://static.atlasacademy.io/JP/Enemys/2.png"))
+    f1 = m1["waves"][0]["enemies"][0]["face"]
+    f2 = m2["waves"][0]["enemies"][0]["face"]
+    assert f1 != f2
+    assert f1.startswith("enemy_1_0_") and f2.startswith("enemy_1_0_")
+    assert m1["assets"][f1].endswith("/1.png")
+    assert m2["assets"][f2].endswith("/2.png")

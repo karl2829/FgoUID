@@ -266,7 +266,7 @@ flex 子元素**禁止用百分比高度**，一律算 px。
 | 数据 | Atlas JP quest phase：`bond`/`exp`/`recommendLv`/`consume`、`restrictions`、`stages[].enemies`（头像/职阶/属性/Lv/HP/ATK/技能/被动/宝具/特性）、`drops`（按 `(type,objectId)` 聚合，期望=Σ`dropExpected×num`；非 item 用 `svt_info` 解析名字/图标）、`gifts`/`presents`/`phaseGifts` |
 | 视觉 | 1080 暗金卡：关卡信息固定 4 行（开始/关闭时间；推荐Lv/消费AP/羁绊/经验；类型/章节/地点/场地特性；通关后/Battle数/阶段列表；不足 4 格右侧留空）→ 编队条件 → WAVE 敌方卡片（技能/宝具/特性）→ 战利品图标+期望（含 `svt_info` 解析的非 item 掉落）→ 通关奖励；无接口附加信息区；素材/奖励图标优先 Atlas item 元数据 `icon` URL（缺省回落 `JP/Items/{id}.png`），非 item 用 `Faces/f_{id}0.png`；名字本地 `item_names`/`svt_info` 优先 |
 | 掉落顺序 | 苹果 → 兽之足迹 → 金材料 → 银材料 → 铜材料 → 秘石 → 魔石 → 辉石 → 金棋子 → 银棋子 → 5★狗粮 → 4★狗粮 → 3★狗粮 → 量子；同类别按 Atlas `dropPriority` 降序 |
-| 敌方排版 | 默认一排 2 个；任一 WAVE 敌方数 >3 时整卡敌方配置统一切一排 3 个（319px×3，余位留空）；单条职阶被动 nowrap 不折行（如「气息遮断 D」） |
+| 敌方排版 | 默认一排 2 个；任一 WAVE 敌方数 ≥3 时整卡敌方配置统一切一排 3 个（319px×3，余位留空；`枪冠` 的 3 敌也一排 3 个）；单条职阶被动 nowrap 不折行（如「气息遮断 D」）；敌方头像资源名带 URL 摘要，避免跨关卡旧缓存 |
 | 图标 | 素材/奖励图标优先用 Atlas item 元数据 `icon` URL（非默认 URL 文件名带摘要，防旧缓存），如魔力棱镜 id 3→`Items/7.png`；不能默认 `Items/{id}.png` 对所有道具都正确 |
 | 译名 | 特性取自 fgo-wiki 翻译契约（运行时 `fgo.db.trait_entities` + 场地 `fieldAir` 等映射）；属性/职阶/关卡类型/通关后/限制类型与频率/宝具 rank/card 中文化；内部技术特性隐藏；已知场地特性显示在关卡信息 |
 | 边界 | 战斗效果长文不在 Atlas 接口中；`场地效果/开场效果` 只有 ID 无名称，卡片显示「获取失败」；敌方技能/限制原文日文；掉落为统计估算，非必掉；两个指令当前出同一张全量卡，后续按展示做减法 |
