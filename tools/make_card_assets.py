@@ -109,11 +109,13 @@ def _icon_layer(card_type: str, size: tuple[int, int], width_ratio: float = 1.0,
 
 def compose(base_name: str, card_type: str, text: str, scale: int = 2) -> Image.Image:
     base = Image.open(Path(RAW) / BASES[card_type]).convert("RGBA")
-    SS = scale                                                    # 2x 超采样后缩回 2x
+    # 卡面改正方形：整张竖版卡底等比压成正方形（保留四边金框和圆角），输出 2 倍
+    base = base.resize((min(base.width, base.height), min(base.width, base.height)), Image.LANCZOS)
+    SS = scale
     w, h = base.width * SS, base.height * SS
     canvas = base.resize((w, h), Image.LANCZOS)
-    canvas.alpha_composite(_icon_layer(card_type, (w, h)))      # 第二层：颜色图标
-    font_size = int(0.455 * w)                                  # 两个字 ≈ 卡宽 91%
+    canvas.alpha_composite(_icon_layer(card_type, (w, h), 1.0, 0.5))  # 第二层：颜色图标
+    font_size = int(0.44 * w)                                   # 两个字 ≈ 卡宽 88%
     fill_m, inner_m, outer_m = _text_mask(text, font_size, (w, h))
     accent = ACCENT[card_type]
     # 投影（文字右下暗影，贴近官方厚重感）
