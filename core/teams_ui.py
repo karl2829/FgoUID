@@ -1,13 +1,17 @@
 # -*- coding: utf-8 -*-
-"""阵容卡（HTML 版 v3）。
+"""阵容卡（HTML 版 v4）。
 
 设计要点（来自实测反馈）：
-- 每支队伍一个**带边框的面板**，4 队之间有明显分格
-- 每个从者一**竖列**：职阶图标（按星级金/银/铜）+ 宝具数 + 星级 + 名字 + 等级/技能/追加 + 礼装小图
-- 面板高度按该队礼装数量**自适应**，不留大片空白
-- 点赞用 card/assets/teams/thumb_up.png，作者名带「作者：」前缀
-- 冠位从者用官方冠位职阶图标 + 金框
-- 追加技能用 / 分隔（1/0/0/1/1/0），不再粘成一串
+- 每支队伍一个**带边框的面板**，队与队之间有明显分格；
+- 画面明确分两种模式：
+  - **普通阵容**（全部队伍都没有冠位从者）：头像 + 礼装（每席最多 1 张）；
+  - **冠位助战**（任意队伍有 `grandSvt`）：统一改用竖版立绘框（`NarrowFigure`），
+    冠位从者框内展示 3 张礼装（EquipFaces 横图），普通从者框内展示 1 张；
+    礼装框内叠在立绘底部，样式对齐旅程记录卡的冠位编队；
+- 每从者一竖列：职阶图标 + 宝具数 + 星级 + 名字 + 等级/技能/追加；
+- 面板高度按模式/礼装数量自适应，不留大片空白；
+- 点赞用 card/assets/teams/thumb_up.png，作者名带「作者：」前缀；
+- 追加技能用 / 分隔（1/0/0/1/1/0），不再粘成一串。
 """
 from __future__ import annotations
 
@@ -15,9 +19,8 @@ from .stars import span as _star_span
 
 import asyncio
 import hashlib
-from pathlib import Path
-
 from datetime import datetime
+from pathlib import Path
 
 from . import render, store
 
@@ -27,51 +30,33 @@ CARD_ASSETS = PKG / "card" / "assets"
 TEAM_ASSETS = CARD_ASSETS / "teams"
 
 FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
-CE_ART = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a.png"
-_bond_ids: set[int] | None = None
-
-
-def _is_bond_ce(ce_id: int, svt_id: int = 0) -> bool:
-    """是不是羁绊礼装（羁绊礼装在游戏里恒定 80 级）。"""
-    global _bond_ids
-    if _bond_ids is None:
-        try:
-            from .db import _conn
-
-            con = _conn()
-            try:
-                _bond_ids = {int(r[0]) for r in con.execute("SELECT ce_id FROM bond_ce")}
-            finally:
-                con.close()
-        except Exception:
-            _bond_ids = set()
-    return int(ce_id) in _bond_ids
 CE_FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 CE_ART = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a.png"
-_bond_ids: set[int] | None = None
-
-
-def _is_bond_ce(ce_id: int, svt_id: int = 0) -> bool:
-    """是不是羁绊礼装（羁绊礼装在游戏里恒定 80 级）。"""
-    global _bond_ids
-    if _bond_ids is None:
-        try:
-            from .db import _conn
-
-            con = _conn()
-            try:
-                _bond_ids = {int(r[0]) for r in con.execute("SELECT ce_id FROM bond_ce")}
-            finally:
-                con.close()
-        except Exception:
-            _bond_ids = set()
-    return int(ce_id) in _bond_ids
+# 旅程记录卡同款：窄立绘 + 最终再临兜底 + EquipFaces 横版礼装
+ART_NARROW = "https://static.atlasacademy.io/JP/NarrowFigure/{0}/{0}@0.png"
+ART_FALLBACK = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}b@2.png"
+CE_ROW_ART = "https://static.atlasacademy.io/JP/EquipFaces/f_{}0.png"
 GRAND_ICON = "https://static.atlasacademy.io/JP/ClassIcons/class1_{}.png"
 MC_ICON = "https://static.atlasacademy.io/JP/MysticCode/{}.png"
 
-SEAT_W = 126
-AVATAR = 112
-CE_W, CE_H = 112, 112
+_bond_ids: set[int] | None = None
+
+
+def _is_bond_ce(ce_id: int, svt_id: int = 0) -> bool:
+    """是不是羁绊礼装（羁绊礼装在游戏里恒定 80 级）。"""
+    global _bond_ids
+    if _bond_ids is None:
+        try:
+            from .db import _conn
+
+            con = _conn()
+            try:
+                _bond_ids = {int(r[0]) for r in con.execute("SELECT ce_id FROM bond_ce")}
+            finally:
+                con.close()
+        except Exception:
+            _bond_ids = set()
+    return int(ce_id) in _bond_ids
 
 
 def _esc(s) -> str:
@@ -91,74 +76,149 @@ def _num(values, limit: int = 5) -> str:
     return "/".join(out)
 
 
-def _seat_html(seat: dict, x: int, y: int, ce_top: int, w: int,
-               ce_w: int, ce_h: int, ce_src: dict | None = None) -> str:
-    """一个从者一列；宽高由本队人数算出来的 w 决定（缝隙不再忽大忽小）。"""
-    name = _esc(seat.get("name") or "")
-    np_ = int(seat.get("np") or 0)
-    lv = int(seat.get("lv") or 0)
+def is_grand_mode(model: dict) -> bool:
+    """整张阵容图是否按冠位助战模式出图（任一队伍有冠位从者即启用）。"""
+    return any(bool(s.get("grand")) for t in (model.get("teams") or [])
+               for s in (t.get("seats") or []))
+
+
+def display_ces(seat: dict, grand_mode: bool) -> list[dict]:
+    """本席展示的礼装：冠位助战的冠位从者 3 张，其余 1 张。"""
+    limit = 3 if (grand_mode and seat.get("grand")) else 1
+    return [c for c in (seat.get("ces") or [])[:limit]
+            if isinstance(c, dict) and int(c.get("id") or 0)]
+
+
+def _ce_badge(ce: dict, sid: int) -> str:
+    cid = int(ce.get("id") or 0)
+    if _is_bond_ce(cid, sid):
+        return "Lv80"                       # 羁绊礼装恒 80 级
+    return f'Lv{int(ce.get("lv") or 0)}' + ("·满" if ce.get("mb") else "")
+
+
+def _seat_head(seat: dict) -> dict:
     sid = int(seat.get("svt") or seat.get("svt_id") or 0)
-    cls = _esc(seat.get("cls_key") or "saber")
     rarity = int(seat.get("rarity") or 0)
     tier = _tier(rarity)
-    stars = _star_span(rarity)
-    skills = _num(seat.get("skills"), 3) or "-"
-    append = _num(seat.get("append"), 5)
     grand = bool(seat.get("grand"))
     icon = (f"grandcls_{int(seat.get('grand_cls') or 0)}.png" if grand
-            and seat.get("grand_cls") else f"{cls}_{tier}.png")
-    tag = '<span class="bk">后备</span>' if seat.get("backup") else ""
+            and seat.get("grand_cls") else f"{seat.get('cls_key') or 'saber'}_{tier}.png")
+    return {
+        "sid": sid, "rarity": rarity, "tier": tier, "grand": grand, "icon": icon,
+        "name": _esc(seat.get("name") or ""),
+        "np": int(seat.get("np") or 0),
+        "lv": int(seat.get("lv") or 0),
+        "stars": _star_span(rarity),
+        "skills": _num(seat.get("skills"), 3) or "-",
+        "append": _num(seat.get("append"), 5),
+        "tag": '<span class="bk">后备</span>' if seat.get("backup") else "",
+    }
+
+
+def _seat_text(seat: dict, w: int, h: dict) -> str:
+    """星级 / 名字 / 等级 / 技能（普通与冠位模式共用）。"""
+    return (f'<div class="stars {h["tier"]}">{h["stars"]}</div>'
+            f'<div class="nm" style="width:{w}px">{h["name"]}</div>'
+            f'<div class="lvl">{"冠位 " if h["grand"] else ""}Lv{h["lv"]}</div>'
+            f'<div class="sk">{h["skills"]}'
+            + (f'　追{h["append"]}' if any(seat.get("append") or []) else "") + '</div>')
+
+
+def _normal_seat_html(seat: dict, x: int, y: int, ce_top: int, w: int,
+                      ce_w: int, ce_h: int, ce_src: dict | None = None) -> str:
+    h = _seat_head(seat)
     out = (f'<div class="seat" style="left:{x}px;top:{y}px;width:{w}px">'
-           f'<div class="av{"" if not grand else " gd"}" style="width:{w}px;height:{w}px">'
-           f'<img src="../assets/face_{sid}.png" style="width:{w}px;height:{w}px">'
-           f'<div class="cl"><img src="../assets/{icon}"></div>'
-           f'<div class="np {tier}">宝{np_}</div>{tag}</div>'
-           f'<div class="stars {tier}">{stars}</div>'
-           f'<div class="nm" style="width:{w}px">{name}</div>'
-           f'<div class="lvl">{"冠位 " if grand else ""}Lv{lv}</div>'
-           f'<div class="sk">{skills}'
-           + (f'　追{append}' if any(seat.get("append") or []) else "") + '</div>')
-    ces = [c for c in (seat.get("ces") or [])[:3] if int((c or {}).get("id") or 0)]
-    for i, ce in enumerate(ces):
+           f'<div class="av" style="width:{w}px;height:{w}px">'
+           f'<img src="../assets/face_{h["sid"]}.png" style="width:{w}px;height:{w}px">'
+           f'<div class="cl"><img src="../assets/{h["icon"]}"></div>'
+           f'<div class="np {h["tier"]}">宝{h["np"]}</div>{h["tag"]}</div>'
+           + _seat_text(seat, w, h))
+    for i, ce in enumerate(display_ces(seat, False)):
         cid = int(ce.get("id") or 0)
-        # 羁绊礼装固定 80 级（游戏里就是满级，快照里可能记成 1 级）
-        if _is_bond_ce(cid, int(seat.get("svt") or 0)):
-            badge = "Lv80"                      # 羁绊礼装恒 80 级
-        else:
-            badge = f'Lv{int(ce.get("lv") or 0)}' + ("·满" if ce.get("mb") else "")
-        cy = ce_top + i * (ce_h + 8)
         src_name = (ce_src or {}).get(cid) or f"ce_{cid}.png"
+        cy = ce_top + i * (ce_h + 8)
         out += (f'<div class="ce" style="left:0;top:{cy}px;width:{ce_w}px;height:{ce_h}px">'
                 f'<img src="../assets/{src_name}" style="width:{ce_w}px;height:{ce_h}px">'
-                f'<span>{badge}</span></div>')
+                f'<span>{_ce_badge(ce, h["sid"])}</span></div>')
     return out + "</div>"
+
+
+def _grand_seat_html(seat: dict, x: int, y: int, w: int, frame_h: int,
+                     ce_row_h: int, art_src: dict | None = None,
+                     ce_src: dict | None = None) -> str:
+    """冠位助战模式的一席：竖版立绘框 + 礼装（冠位 3 / 普通 1）叠在底部。"""
+    h = _seat_head(seat)
+    art_name = (art_src or {}).get(h["sid"]) or f"art_{h['sid']}_n.png"
+    art = (f'<img class="art" src="../assets/{_esc(art_name)}" '
+           f'style="width:{w}px;height:{frame_h}px">') if art_name else ""
+    ces = display_ces(seat, True)
+    ce_html = ""
+    if ces:
+        items = []
+        for ce in ces:
+            cid = int(ce.get("id") or 0)
+            src_name = (ce_src or {}).get(cid) or f"ceface_{cid}.png"
+            items.append(
+                f'<div class="gce" style="width:{w}px;height:{ce_row_h}px">'
+                f'<img src="../assets/{src_name}" style="width:{w}px;height:{ce_row_h}px">'
+                f'<span class="clv">{_ce_badge(ce, h["sid"])}</span></div>')
+        ce_html = f'<div class="ces">{"".join(items)}</div>'
+    out = (f'<div class="seat" style="left:{x}px;top:{y}px;width:{w}px">'
+           f'<div class="gw{ " gd" if h["grand"] else ""}" '
+           f'style="width:{w}px;height:{frame_h}px">'
+           f'{art}'
+           f'<div class="cl"><img src="../assets/{h["icon"]}"></div>'
+           f'<div class="np {h["tier"]}">宝{h["np"]}</div>{h["tag"]}{ce_html}</div>'
+           + _seat_text(seat, w, h) + '</div>')
+    return out
+
+
+def _seat_html(seat: dict, x: int, y: int, ce_top: int, w: int,
+               ce_w: int, ce_h: int, ce_src: dict | None = None, *,
+               grand_mode: bool = False, art_src: dict | None = None,
+               frame_h: int = 0, ce_row_h: int = 0) -> str:
+    """一个从者一列；宽高由本队人数算出来的 w 决定。"""
+    if grand_mode:
+        return _grand_seat_html(seat, x, y, w, frame_h, ce_row_h,
+                                art_src=art_src, ce_src=ce_src)
+    return _normal_seat_html(seat, x, y, ce_top, w, ce_w, ce_h, ce_src)
+
 
 GAP = 18
 CE_TOP = 186
 MC_W = 170
+TEXT_H = 80                             # 星级/名字/等级/技能 四行
 
 
-def _layout(team: dict) -> dict:
-    """按人数算这一队的头像尺寸 / 位置 / 面板高度。"""
+def _layout(team: dict, grand_mode: bool = False) -> dict:
+    """按人数/模式算这一队的图块尺寸、位置、面板高度。"""
     seats = (team.get("seats") or [])[:6]
     n = max(len(seats), 1)
     mc = team.get("mc") or {}
     avail = 1000 - 76 - (MC_W if mc.get("name") else 0)
     w = int(min(150, max(92, (avail - (n - 1) * GAP) / n)))
-    ce_w = int(round(w * 0.62))            # 用礼装小图（方图），边长约为头像 62%
-    ce_h = ce_w
     xs = [76 + i * (w + GAP) for i in range(n)]     # 靠左排，不居中
-    max_ce = max([len([c for c in (s.get("ces") or []) if (c or {}).get("id")])
-                  for s in seats] or [0])
-    ce_top = w + 80                     # 头像 + 星级/名字/等级/技能 四行
+    if grand_mode:
+        frame_h = int(round(w * 2.8))               # 竖版立绘框
+        ce_row_h = int(round(w / 2.2))              # EquipFaces 约 2.2:1
+        height = 52 + frame_h + TEXT_H + 22
+        return {"seats": seats, "n": n, "w": w, "xs": xs, "mc": mc,
+                "frame_h": frame_h, "ce_row_h": ce_row_h,
+                "height": height, "ce_top": frame_h}
+    ce_w = int(round(w * 0.62))            # 普通模式：礼装方图约头像 62%
+    ce_h = ce_w
+    max_ce = 1 if any(display_ces(s, False) for s in seats) else 0
+    ce_top = w + TEXT_H
     height = 52 + ce_top + max_ce * (ce_h + 8) + 22
-    return {"seats": seats, "n": n, "w": w, "ce_w": ce_w, "ce_h": ce_h, "xs": xs,
-            "max_ce": max_ce, "ce_top": ce_top, "height": height, "mc": mc}
+    return {"seats": seats, "n": n, "w": w, "xs": xs, "mc": mc,
+            "ce_w": ce_w, "ce_h": ce_h, "max_ce": max_ce, "ce_top": ce_top,
+            "height": height, "frame_h": 0, "ce_row_h": 0}
 
 
-def _team_html(team: dict, top: int, ce_src: dict | None = None) -> tuple[str, int]:
-    lay = _layout(team)
-    seats, xs, w, ce_w = lay["seats"], lay["xs"], lay["w"], lay["ce_w"]
+def _team_html(team: dict, top: int, ce_src: dict | None = None, *,
+               grand_mode: bool = False, art_src: dict | None = None) -> tuple[str, int]:
+    lay = _layout(team, grand_mode)
+    seats, xs, w = lay["seats"], lay["xs"], lay["w"]
     mc = lay["mc"]
     h = lay["height"]
     parts = [
@@ -169,8 +229,11 @@ def _team_html(team: dict, top: int, ce_src: dict | None = None) -> tuple[str, i
         f'<span class="usr">作者：{_esc(team.get("user") or "匿名")}</span></div>',
     ]
     for i, seat in enumerate(seats):
-        parts.append(_seat_html(seat, xs[i], top + 52, lay["ce_top"], w,
-                                lay["ce_w"], lay["ce_h"], ce_src))
+        parts.append(_seat_html(
+            seat, xs[i], top + 52, lay["ce_top"], w,
+            lay.get("ce_w", 0), lay.get("ce_h", 0), ce_src,
+            grand_mode=grand_mode, art_src=art_src,
+            frame_h=lay["frame_h"], ce_row_h=lay["ce_row_h"]))
     if mc.get("name"):
         mx = 1000 - 130
         mid = int(mc.get("id") or 0)
@@ -183,18 +246,19 @@ def _team_html(team: dict, top: int, ce_src: dict | None = None) -> tuple[str, i
     return "".join(parts), h
 
 
-def build_html(model: dict, ce_src: dict | None = None) -> str:
+def build_html(model: dict, ce_src: dict | None = None,
+               art_src: dict | None = None, grand_mode: bool | None = None) -> str:
     tpl = TEMPLATE.read_text(encoding="utf-8")
     teams = model.get("teams") or []
+    if grand_mode is None:
+        grand_mode = is_grand_mode(model)
     gap = 18
     parts, y = [], 0
     for t in teams:
-        html, h = _team_html(t, y, ce_src)
+        html, h = _team_html(t, y, ce_src, grand_mode=grand_mode, art_src=art_src)
         parts.append(html)
         y += h + gap
     title = "日服前瞻" if model.get("preview") else ("当前活动" if model.get("auto") else "")
-    max_seats = max([len((t.get("seats") or [])[:6]) for t in teams] or [1])
-    has_mc = any((t.get("mc") or {}).get("name") for t in teams)
     width = 1080
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
     filter_note = ""
@@ -206,6 +270,8 @@ def build_html(model: dict, ce_src: dict | None = None) -> str:
         "AP": str(int(model.get("ap") or 0)),
         "COUNT": str(len(teams)),
         "TAG": _esc(title),
+        "MODE_CLASS": "grand" if grand_mode else "normal",
+        "MODE_LABEL": "冠位助战" if grand_mode else "普通阵容",
         "TEAMS": "".join(parts),
         "HEIGHT": str(max(y, 10)),
         "HINT": _esc(f'查操作：fgo阵容 1操作 ~ {len(teams)}操作'),
@@ -269,6 +335,7 @@ def _local(name: str) -> bytes | None:
 
 
 def face_map(model: dict) -> dict[str, str]:
+    """普通模式所需远程素材：头像、礼装方图、御主礼装、冠位职阶图标。"""
     out: dict[str, str] = {}
     for t in model.get("teams") or []:
         for s in t.get("seats") or []:
@@ -277,15 +344,76 @@ def face_map(model: dict) -> dict[str, str]:
                 out[f"face_{sid}.png"] = FACE.format(sid)
             if s.get("grand") and s.get("grand_cls"):
                 out[f"grandcls_{int(s['grand_cls'])}.png"] = GRAND_ICON.format(int(s["grand_cls"]))
-            for c in s.get("ces") or []:
-                cid = int((c or {}).get("id") or 0)
-                if cid:
-                    out[f"ce_{cid}.png"] = CE_FACE.format(cid)
+            for c in display_ces(s, False):
+                cid = int(c.get("id") or 0)
+                out[f"ce_{cid}.png"] = CE_FACE.format(cid)
         mc = t.get("mc") or {}
         mid = int(mc.get("id") or 0)
         if mid:
             out[f"mc_{mid}.png"] = mc.get("icon_url") or MC_ICON.format(mid)
     return out
+
+
+def grand_map(model: dict) -> dict[str, str]:
+    """冠位助战模式所需远程素材：立绘、EquipFaces 横图礼装、冠位职阶图标、御主礼装。"""
+    out: dict[str, str] = {}
+    for t in model.get("teams") or []:
+        for s in t.get("seats") or []:
+            sid = int(s.get("svt") or s.get("svt_id") or 0)
+            if sid:
+                out[f"art_{sid}_n.png"] = ART_NARROW.format(sid)
+            if s.get("grand") and s.get("grand_cls"):
+                out[f"grandcls_{int(s['grand_cls'])}.png"] = GRAND_ICON.format(int(s["grand_cls"]))
+            for c in display_ces(s, True):
+                cid = int(c.get("id") or 0)
+                out[f"ceface_{cid}.png"] = CE_ROW_ART.format(cid)
+        mc = t.get("mc") or {}
+        mid = int(mc.get("id") or 0)
+        if mid:
+            out[f"mc_{mid}.png"] = mc.get("icon_url") or MC_ICON.format(mid)
+    return out
+
+
+async def _grand_assets(model: dict, card_fetch) -> tuple[dict, dict, dict]:
+    """拉取冠位模式素材并处理立绘/礼装满破缺失兜底。"""
+    images = await asyncio.to_thread(card_fetch.remote_images, grand_map(model), 6)
+    fb: dict[str, str] = {}
+    for t in model.get("teams") or []:
+        for s in t.get("seats") or []:
+            sid = int(s.get("svt") or s.get("svt_id") or 0)
+            if sid and f"../assets/art_{sid}_n.png" not in images:
+                fb[f"art_{sid}_f.png"] = ART_FALLBACK.format(sid)
+            for c in display_ces(s, True):
+                cid = int(c.get("id") or 0)
+                if f"../assets/ceface_{cid}.png" not in images:
+                    fb[f"ce_{cid}.png"] = CE_FACE.format(cid)
+    if fb:
+        images.update(await asyncio.to_thread(card_fetch.remote_images, fb, 6))
+    art_src: dict[int, str] = {}
+    ce_src: dict[int, str] = {}
+    faces: dict[str, str] = {}
+    for t in model.get("teams") or []:
+        for s in t.get("seats") or []:
+            sid = int(s.get("svt") or s.get("svt_id") or 0)
+            if not sid:
+                continue
+            if f"../assets/art_{sid}_n.png" in images:
+                art_src[sid] = f"art_{sid}_n.png"
+            elif f"../assets/art_{sid}_f.png" in images:
+                art_src[sid] = f"art_{sid}_f.png"
+            else:
+                art_src[sid] = f"face_{sid}.png"
+                if f"../assets/face_{sid}.png" not in images:
+                    faces[f"face_{sid}.png"] = FACE.format(sid)
+            for c in display_ces(s, True):
+                cid = int(c.get("id") or 0)
+                if f"../assets/ceface_{cid}.png" in images:
+                    ce_src[cid] = f"ceface_{cid}.png"
+                else:
+                    ce_src[cid] = f"ce_{cid}.png"
+    if faces:
+        images.update(await asyncio.to_thread(card_fetch.remote_images, faces, 6))
+    return images, art_src, ce_src
 
 
 async def get_png(model: dict, quality: str = "std") -> bytes | None:
@@ -294,17 +422,25 @@ async def get_png(model: dict, quality: str = "std") -> bytes | None:
     # 6 队以上 hd PNG 会到 4~5MB（base64 有截断风险），改同分辨率 WebP
     if quality == "hd" and len(model.get("teams") or []) >= 6:
         quality = "std"
-    from ..card import fetch as card_fetch
+    try:
+        from ..card import fetch as card_fetch
+    except ImportError:
+        from card import fetch as card_fetch
 
-    images = await asyncio.to_thread(card_fetch.remote_images, face_map(model), 6)
-    ce_src = {}
-    for t0 in model.get("teams") or []:
-        for s0 in t0.get("seats") or []:
-            for c0 in s0.get("ces") or []:
-                cid0 = int((c0 or {}).get("id") or 0)
-                if cid0:
-                    ce_src[cid0] = f"ce_{cid0}.png"
-    html = build_html(model, ce_src)
+    grand_mode = is_grand_mode(model)
+    art_src: dict | None = None
+    if grand_mode:
+        images, art_src, ce_src = await _grand_assets(model, card_fetch)
+    else:
+        images = await asyncio.to_thread(card_fetch.remote_images, face_map(model), 6)
+        ce_src = {}
+        for t0 in model.get("teams") or []:
+            for s0 in t0.get("seats") or []:
+                for c0 in display_ces(s0, False):
+                    cid0 = int(c0.get("id") or 0)
+                    if cid0:
+                        ce_src[cid0] = f"ce_{cid0}.png"
+    html = build_html(model, ce_src, art_src=art_src, grand_mode=grand_mode)
     key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]
     d = store.file("cards")
     d.mkdir(parents=True, exist_ok=True)
@@ -315,8 +451,10 @@ async def get_png(model: dict, quality: str = "std") -> bytes | None:
     cls_names = {"thumb_up.png"}
     for t in model.get("teams") or []:
         for s0 in t.get("seats") or []:
-            if s0.get("grand") and s0.get("grand_cls"):
+            if not grand_mode and s0.get("grand") and s0.get("grand_cls"):
                 continue                     # 冠位图标走远程
+            if grand_mode and s0.get("grand") and s0.get("grand_cls"):
+                continue                     # 冠位图标走远程；普通席位仍用本地
             cls_names.add(f"{s0.get('cls_key') or 'saber'}_"
                           f"{_tier(int(s0.get('rarity') or 0))}.png")
     for nm in cls_names:
