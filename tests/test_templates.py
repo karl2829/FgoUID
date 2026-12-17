@@ -75,3 +75,19 @@ def test_render_builders_fill_everything():
     # 老公卡换蓝色主题
     model["title"] = "今 日 老 公"
     assert "card male" in waifu_card.waifu_html(model)
+
+
+def test_footer_sources_use_strict_official_names_and_middot():
+    """页尾数据来源只允许六个官方名，多来源用「・」连接（不用「·」/括号说明）。"""
+    allowed = {"fgo-wiki", "Atlas Academy API", "Mooncell", "Chaldea", "游戏登录快照", "游戏官网"}
+    for tpl in _templates():
+        for line in tpl.read_text(encoding="utf-8").splitlines():
+            if "数据来源" not in line or "{{SOURCES}}" in line:
+                continue
+            seg = line.split("数据来源", 1)[1].split("｜", 1)[0]
+            seg = re.sub(r"<[^>]*>", "", seg)
+            seg = seg.replace("\u3000", " ").strip()
+            assert "·" not in seg and "＋" not in seg and "（" not in seg, (tpl.name, line)
+            parts = [x.strip() for x in seg.split("・") if x.strip()]
+            assert parts, (tpl.name, line)
+            assert all(x in allowed for x in parts), (tpl.name, parts)

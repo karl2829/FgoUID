@@ -25,7 +25,7 @@ def test_card_html_sections_and_badge():
     assert "120 级" in html and "100 级" in html
     assert "Lv.120" in html and "Lv.100" in html
     assert "数据截至" in html
-    assert "游戏登录快照 · fgo-wiki" in html
+    assert "游戏登录快照・fgo-wiki" in html
     assert "{{" not in html
 
 

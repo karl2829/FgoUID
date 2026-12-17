@@ -81,7 +81,7 @@ depends: []
 | 分隔/结束 | 页眉与正文之间必须有 `.rule` 金线；正文结束必须有 `.orn`（两侧渐隐金线 + 中央 7px 金色菱形）；页脚前不要省 |
 | 页眉 | `.hd` 左右布局，左：eyebrow（15px，`.20em`，`F G O U I D ／ 模块`）+ h1（52px）+ sub（17px）；右：pill 或统计 |
 | 数据时间 | 仅 3 个个人数据模块；右上角两行：日期 12.5–13px + `数据截至 YYYY-MM-DD HH:MM` 11–12px；超过 24 小时加 `warn`，色 `#E8C877`；页脚不放时间 |
-| 页脚 | **居中**：`display:flex; justify-content:center;`，字号 13.5px、色 `#6C7A90`，一行写「数据来源…｜版权所有…」 |
+| 页脚 | **居中**：`display:flex; justify-content:center;`，字号 13.5px、色 `#6C7A90`，一行写「数据来源…｜版权所有…」。来源名**严格限定**为：`fgo-wiki`、`Atlas Academy API`、`Mooncell`、`Chaldea`、`游戏登录快照`、`游戏官网`；只能写卡片实际用到的来源，严格保持官方名称与大小写，**不得加括号说明、别名或额外说明**（如「玩家上传」「JP 关卡阶段接口」）；多个来源用 `・` 连接（不要用 `·`），完整规则见 `docs/CARD-STYLE.md` §〇。 |
 | 间距 | `--pad-x:48px`；间距用 8 的倍数（`--sp-1..4`），不要随手 14/26/30 |
 | 宽度 | 卡片 1080px，`body` padding 40px |
 
@@ -164,3 +164,4 @@ depends: []
 | 2026-12-09 | 头像/昵称/礼装三行同轴左对齐（昵称/礼装顶格）| cabf4d5 |
 | 2026-12-08 | 建立模块文档（P1）| 本次 |
 | 2026-12-18 | 阵容/关卡配置/操作三张 Chaldea 卡接入公共基础模板（外框/四角/top-gloss/sheen/.rule/.orn/居中页脚）；保留 40px 内容边距与固定坐标 | 本次 |
+| 2026-12-18 | 页脚数据来源硬规则写入通用模板说明与 `base_card.html` 注释/`templates/README.md`；三张 Chaldea 卡来源改为严格官方名（关卡配置 `fgo-wiki・Atlas Academy API`，操作 `Chaldea・fgo-wiki・Atlas Academy API`） | 本次 |

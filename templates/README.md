@@ -33,3 +33,15 @@
 | `waifu_card.html` | 今日老婆/老公 |
 
 新增卡片：先复制 `coins_card.html` 的 `:root` 与 `.card/.inner/.head/.foot` 结构，再改内容。
+
+
+### 页脚数据来源硬规则
+
+页脚 `数据来源` **只允许**这六个名称，严格区分大小写/官方写法：
+
+`fgo-wiki` · `Atlas Academy API` · `Mooncell` · `Chaldea` · `游戏登录快照` · `游戏官网`
+
+- 按卡片**实际使用的数据**列出；不相关的不写，不得添加括号说明、别名或「玩家上传」「JP 接口」等额外说明；
+- 多个来源用 `・` 连接（不要用 `·`）；格式：`数据来源　<来源>・<来源>　｜　版权所有　TYPE-MOON / FGO PROJECT`；
+- 完整规则见 `docs/RENDERING.md` §5.1 与 `docs/CARD-STYLE.md` §〇；当前三张 Chaldea 卡：
+  阵容=`Chaldea`，关卡配置=`fgo-wiki・Atlas Academy API`，阵容操作=`Chaldea・fgo-wiki・Atlas Academy API`。

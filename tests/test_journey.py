@@ -143,7 +143,7 @@ def test_journey_card_no_push_no_grand_placeholders():
 
 def test_footer_sources_match_used_data():
     html = journey_html(_model())
-    assert "游戏登录快照 · fgo-wiki · Atlas Academy API" in html
+    assert "游戏登录快照・fgo-wiki・Atlas Academy API" in html
     html2 = journey_html(_model(push={}, grand=[]))
     assert "数据来源　游戏登录快照　｜" in html2
 

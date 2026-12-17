@@ -102,7 +102,7 @@ def journey_html(model: dict, fallback: dict | None = None, art_override: dict |
         "PUSH": _push_block(j.get("push") or model.get("push") or {}),
         "MAIN_TITLE": _esc(main_title),
         "GRAND": _grand_block(grand, art_override),
-        "SOURCES": _esc(" · ".join(sources)),
+        "SOURCES": _esc("・".join(sources)),
         "STALE": stale,
         "TODAY": _esc(today),
         "AS_OF": _esc(as_of or "上次同步"),
