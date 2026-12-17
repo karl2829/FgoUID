@@ -103,3 +103,40 @@ def test_manual_gacha_name_override():
     info = _gacha_overrides().get(5003762)
     assert info and "英灵极点" in info["name"]
     assert info["gtype"] == "stone"
+
+
+def test_imported_ledger_falls_back_to_model_pool_draws(monkeypatch):
+    """fgo导入旧档无 sync：用 model.year_pool_draws 显示全部池，核实/已统计=0，原因走旧规则。"""
+    now = int(time.time())
+    _patch(monkeypatch, {})
+    model = {
+        "name": "导入御主", "lv": 150, "friend_code": "123456",
+        "start": "2020-01-01", "login_days": 10, "seq_days": 2,
+        "year_pool_draws": [
+            {"gid": 11, "name": "导入限定池", "kind": "限定", "draws": 33, "ts": now - 100},
+            {"gid": 12, "name": "导入常驻池", "kind": "常驻", "draws": 5, "ts": now - 50},
+            {"gid": 13, "name": "没抽的池", "kind": "限定", "draws": 0, "ts": now - 20},
+        ],
+    }
+    data = dl.build({"source": "import"}, 50, "android:123456", model)
+    assert data["total"] == 2 and data["shown"] == 2
+    assert data["counted"] == 0 and data["uncounted"] == 2
+    assert data["verified_draws"] == 0
+    by_gid = {p["gid"]: p for p in data["pools"]}
+    assert by_gid["11"]["draws"] == 33 and by_gid["11"]["recorded"] == 0
+    assert by_gid["11"]["counted"] is False and by_gid["11"]["reason"] == "无逐抽记录"
+    assert by_gid["12"]["draws"] == 5 and by_gid["12"]["reason"] == "无逐抽记录"
+    assert "13" not in by_gid
+    text = dl.text(data)
+    assert "共 2 个有明细的卡池" in text and "未统计·无逐抽记录" in text
+
+
+def test_imported_sync_nums_without_hist_is_unverified(monkeypatch):
+    """新导入有 meta.sync.nums 但无 hist：显示池行，核实抽数/已统计仍为 0。"""
+    _patch(monkeypatch, {})
+    meta = {"source": "import", "sync": {"hist": {}, "nums": {"21": 12}}}
+    data = dl.build(meta, 50, "android:123456", {})
+    assert data["total"] == 1 and data["pools"][0]["draws"] == 12
+    assert data["counted"] == 0 and data["verified_draws"] == 0
+    assert data["pools"][0]["counted"] is False
+    assert data["pools"][0]["reason"] == "无逐抽记录"

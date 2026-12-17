@@ -2,7 +2,7 @@
 module: gacha-history
 title: 抽卡记录
 status: stable
-updated: 2026-12-16
+updated: 2026-12-18
 code: [core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/rating.py, core/poolname.py, core/account_card.py]
 tests: [tests/test_hist_store.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_pool_window.py]
 depends: [login-import, gacha-event]
@@ -30,7 +30,7 @@ depends: [login-import, gacha-event]
 | 功能 | 读什么 | 不读什么 |
 |---|---|---|
 | `fgo抽卡记录` | `model` 主信息 + `meta.hist`（**只统计已核实池**）+ `userGacha.num` | 过期池、猜归属 |
-| `fgo抽卡明细` | `meta.hist` ∪ `userGacha.num`（逐池列抽数与核实状态） | 个人数据卡 |
+| `fgo抽卡明细` | `meta.hist` ∪ `userGacha.num`；`fgo导入` 旧档无 sync 时回退 `model.year_pool_draws`（逐池列抽数与核实状态） | 个人数据卡 |
 | `fgo年抽卡记录` | `model` 当年记录 + `meta.hist` + `gacha_names` | 个人数据卡 |
 | `fgo全部抽卡记录` | 历史 `grid` + 卡池表 | 档案/图鉴 |
 | `fgo时间轴` | 月度抽数/五星 + `meta.hist` | 年终总结逻辑 |
@@ -241,7 +241,7 @@ depends: [login-import, gacha-event]
 | 存储 | `core/hist_store.py` | 历史快照/逐抽 |
 | 最近记录 | `core/recent_record.py` | 核实池筛选 + 有效统计起点 + 统计汇总 |
 | 最近卡面 | `core/recent_record_card.py` + `templates/recent_record_card.html` | 身份卡 / 统计周期 / 数据汇总 / 抽卡总结 / 明细 |
-| 抽卡明细 | `core/draw_ledger.py` + `core/draw_ledger_card.py` + `templates/draw_ledger_card.html` | hist ∪ userGacha、逐池统计状态、默认最近 50 |
+| 抽卡明细 | `core/draw_ledger.py` + `core/draw_ledger_card.py` + `templates/draw_ledger_card.html` | hist ∪ userGacha；导入旧档回退 model.year_pool_draws；逐池统计状态、默认最近 50 |
 | 抽卡排行 | `core/gacha_rank.py` | 本群成员 QQ + 汇总档 → 门槛/排序/前 10/自己 |
 | 排行卡面 | `core/gacha_rank_card.py` + `templates/gacha_rank_card.html` | 群头像横幅 / 榜单 / 你的排名 / 页脚 |
 | 评级 | `core/rating.py::rating/style` | 出货率 → 评级/说明 + CSS 文字样式（唯一入口，与群排行同表；冠位为橙红→金渐变） |
@@ -316,6 +316,10 @@ depends: [login-import, gacha-event]
 
 - 数据源：`meta.sync.hist` ∪ `meta.sync.nums`（`userGacha.num > 0`）。
   没有逐抽记录、但有抽数的池也会展示，标「未统计 · 无逐抽记录」，不再整池漏掉。
+- **`fgo导入` 支持**：新导入在 `meta.sync.nums` 记录 `userGacha` 抽数（无 `hist`）；旧导入档若 `meta.sync` 缺失，
+  回退到 `model.year_pool_draws`（老模型无该字段时再回退 `year_pools` 中有抽数的已识别池）。
+  导入数据一律显示为「未统计 · 无逐抽记录」：顶部核实抽数=0、已统计卡池数=0，不伪造已核实统计；
+  逐抽核实仍需扫码登录或 `fgo刷新` 补齐 `hist`。
 - 友情点池整条不展示；没有逐抽记录的池无法参与核实，不计入任何统计。
 - 顶部身份卡：头像 / 御主名 / UID / 启程日 / 累计登录（不显示等级）；中间「核实抽数」、右侧「断档抽数」。
 - 每行：最近抽卡日期、池名、ID、开池区间、`userGacha.num` 累计抽数；记录不全时补「记录 N」。
@@ -413,6 +417,7 @@ depends: [login-import, gacha-event]
 ## 9. 已知限制与坑
 
 - 逐抽只有 60 天：更早的池只能靠累计次数 + 年度快照，归属会标「未确定」。
+- `fgo导入` 的 `topLogin` 不含逐抽明细：抽卡明细卡可展示导入/模型中的池抽数，但全部未统计、核实抽数为 0，直到扫码或 `fgo刷新` 补到 `hist`。
 - 最近抽卡明细同理：只能覆盖 60 天内还有卡行的池；因此明细池数通常少于年记录框数。
 - 断档不再清空旧数据，但精确统计从断档后重新起算；卡片会显式标「记录不完整」。
 - 逐抽行分卡/道具两种：`giftType=1` 才是抽数，`giftType=2`（魔力棱镜等）不能计入。
@@ -482,3 +487,4 @@ depends: [login-import, gacha-event]
 | 2026-12-16 | 冠位欧皇蓝金渐变角度由 `180deg` 微调为 `200deg`（左下方金色更多，贴近群友参考图） | 本次 |
 | 2026-12-16 | 冠位欧皇改为橙红→金（`183deg`，`#ff5a2a → #fbe546`）；记录卡把评级与百分比合并进 `.verdict-line`，百分比放 `span.rate-num` 只控字号，渐变只加外层 | 本次 |
 | 2026-12-16 | 记录卡恢复竖排：评级标题在上、出货率在下；同一 `.verdict-line` 外层用 `<br>` + 内联 span 保持共用一份渐变 | 本次 |
+| 2026-12-18 | 抽卡明细支持 `fgo导入`：无 sync 旧档回退 `model.year_pool_draws`（再退 `year_pools`），新导入用 `sync.nums`；全部池显示未统计·无逐抽记录，核实抽数=0、已统计=0；测试同步 | 本次 |

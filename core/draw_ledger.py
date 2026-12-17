@@ -78,7 +78,7 @@ def _approx_ts(gid: int, gacha: dict) -> int:
     return best
 
 
-def _pool_entries(meta: dict) -> list[dict]:
+def _pool_entries(meta: dict, model: dict | None = None) -> list[dict]:
     sync = (meta or {}).get("sync") or {}
     hist = sync.get("hist") or {}
     nums = sync.get("nums") or {}
@@ -147,6 +147,49 @@ def _pool_entries(meta: dict) -> list[dict]:
             "incomplete": True, "has_hist": False,
         })
 
+    # fgo导入 的旧汇总档可能没有 meta.sync（新导入会写入 nums，但仍无逐抽记录）。
+    # 没有逐抽记录可核实：用导入时落盘的年度池抽数补出明细行，全部标未统计·无逐抽记录。
+    # 这是 fgo抽卡明细 的兼容展示，不把导入数据当作已核实统计。
+    if not entries and str((meta or {}).get("source") or "") == "import" and model:
+        rows = (model or {}).get("year_pool_draws") or []
+        if not rows:
+            rows = [{"gid": p.get("gid"), "name": p.get("name"),
+                     "kind": p.get("kind"), "draws": p.get("draws"),
+                     "ts": p.get("ts")}
+                    for p in (model or {}).get("year_pools") or []
+                    if int(p.get("gid") or 0) > 0 and int(p.get("draws") or 0) > 0]
+        seen: set[int] = set()
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            try:
+                pid = int(row.get("gid") or 0)
+                num = int(row.get("draws") or 0)
+                ts = int(row.get("ts") or 0)
+            except (TypeError, ValueError):
+                continue
+            if pid <= 0 or num <= 0 or pid in seen:
+                continue
+            seen.add(pid)
+            ginfo = gacha.get(pid) or {}
+            if str(ginfo.get("gtype") or "") == "friendPoint":
+                continue
+            kind = str(row.get("kind") or "") or (_kind(ginfo) if ginfo else KIND_UNKNOWN)
+            entries.append({
+                "gid": str(pid),
+                "name": str(row.get("name") or ginfo.get("name") or f"未收录卡池 #{pid}"),
+                "kind": kind,
+                "draws": 0, "num": num,
+                "started_at": int(ginfo.get("started_at") or ts),
+                "period": _period(ginfo),
+                "last_ts": ts,
+                "date_ts": int(ginfo.get("started_at") or ts),
+                "first_ts": 0,
+                "verified": False, "counted": False,
+                "reason": "无逐抽记录",
+                "incomplete": True, "has_hist": False,
+            })
+
     # 有效统计起点 = 最早一个已核实池的开池日
     ok_starts = [int(e["started_at"] or 0) for e in entries
                  if e["verified"] and e.get("started_at")]
@@ -177,7 +220,7 @@ def _pool_entries(meta: dict) -> list[dict]:
 def build(meta: dict, limit: int = DEFAULT_LIMIT, uid: int | str | None = None,
           model: dict | None = None) -> dict:
     limit = max(1, min(int(limit or DEFAULT_LIMIT), MAX_LIMIT))
-    entries = _pool_entries(meta)
+    entries = _pool_entries(meta, model)
     entries.sort(key=lambda e: (int(e.get("last_ts") or 0), int(e.get("gid") or 0)),
                  reverse=True)
     total = len(entries)
