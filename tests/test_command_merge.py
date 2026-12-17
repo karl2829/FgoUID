@@ -198,3 +198,12 @@ def test_art_command_registered_and_routed():
     assert "async def _send_servant_art" in src
     block = src[src.index("KNOWN_SUBCOMMANDS = ("):src.index(")", src.index("KNOWN_SUBCOMMANDS = ("))]
     assert '"立绘"' in block
+
+
+def test_split_quest_servant_keeps_class_word_for_schedule_variant():
+    from core import parsing
+    assert parsing.parse_class_filter("骑") == "rider"
+    src = _src()
+    start = src.index("def _split_quest_servant(")
+    body = src[start:start + 1200]
+    assert "parse_class_filter(parts[-1])" in body

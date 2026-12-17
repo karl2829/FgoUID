@@ -9,7 +9,8 @@ def _seat(sid, name, grand=False, ces=0, grand_cls=0, ce_base=9407800):
         "rarity": 5, "np": 3 if grand else 1, "lv": 120 if grand else 90,
         "skills": [10, 10, 10], "append": [1, 0, 0, 1, 1],
         "grand": grand, "grand_cls": grand_cls, "backup": False,
-        "ces": [{"id": ce_base + i, "lv": 15, "mb": True} for i in range(ces)],
+        "ces": [{"id": ce_base + i, "lv": 15, "mb": True, "slot": i + 1}
+                for i in range(ces)],
     }
 
 
@@ -90,10 +91,27 @@ def test_ordinary_no_ce_placeholder_and_np_badge():
     assert "无礼装要求" in html
     assert 'class="np max">宝5</div>' in html
     assert 'class="np plain">宝1</div>' in html
-    # 普通席无礼装时用不透明灰底占满 3 行礼装区（w=150 时 3*68+2*2=208）
+    # 普通席严格 1 槽（w=150 时 ce_row_h=68），不占 3 槽高度；灰底仍不透明
     assert html.count('class="gce gempty-ce"') == 1
-    assert 'class="gce gempty-ce" style="width:150px;height:208px"' in html
+    assert 'class="gce gempty-ce" style="width:150px;height:68px"' in html
     assert "ceface_9407810.png" not in html
+    # 冠位席固定 3 槽，礼装区高度 3*68+2*2=208
+    assert '<div class="ces" style="height:208px">' in html
+    assert '<div class="ces" style="height:68px">' in html
+
+
+def test_grand_fixed_three_slots_missing_bond_slot_placeholder():
+    m = _model(True)
+    seat = m["teams"][0]["seats"][0]
+    seat["ces"] = [
+        {"id": 9407850, "lv": 15, "mb": True, "slot": 1},
+        {"id": 9403520, "lv": 15, "mb": True, "slot": 3},
+    ]
+    html = tu.build_html(m)
+    row_classes = __import__("re").findall(r'<div class="(gce[^"]*)"', html)
+    # 第一席：槽1 礼装、槽2 灰占位、槽3 礼装；第二席普通席 1 槽礼装
+    assert row_classes[:4] == ["gce", "gce gempty-ce", "gce", "gce"]
+    assert 'class="gce gempty-ce" style="width:150px;height:68px"' in html
 
 
 def test_grand_bond_ce_np_label_vs_normal_bond_icon():
@@ -102,9 +120,9 @@ def test_grand_bond_ce_np_label_vs_normal_bond_icon():
         seat = m["teams"][0]["seats"][0]
         seat["grand_bond_skill_change"] = flag
         seat["ces"] = [
-            {"id": 9407850, "lv": 15, "mb": True, "bond": False},
-            {"id": 9301480, "lv": 1, "mb": False, "bond": True},
-            {"id": 9403520, "lv": 15, "mb": True, "bond": False},
+            {"id": 9407850, "lv": 15, "mb": True, "bond": False, "slot": 1},
+            {"id": 9301480, "lv": 1, "mb": False, "bond": True, "slot": 2},
+            {"id": 9403520, "lv": 15, "mb": True, "bond": False, "slot": 3},
         ]
         return tu.build_html(m)
 
