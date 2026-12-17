@@ -3,8 +3,8 @@ module: chaldea
 title: Chaldea 阵容
 status: stable
 updated: 2026-12-17
-code: [core/chaldea.py, core/teams_ui.py, core/teams_action.py, __init__.py]
-tests: [tests/test_chaldea_pure.py, tests/test_teams_action.py, tests/test_teams_ui.py, tests/test_command_merge.py]
+code: [core/chaldea.py, core/teams_ui.py, core/teams_action.py, core/quest_config_card.py, __init__.py]
+tests: [tests/test_chaldea_pure.py, tests/test_teams_action.py, tests/test_teams_ui.py, tests/test_quest_config_card.py, tests/test_command_merge.py]
 depends: []
 ---
 
@@ -14,7 +14,7 @@ depends: []
 
 - 是什么：查 Chaldea 玩家共享的周回阵容，按关卡/难度给前几队。
 - 给谁用：`fgo阵容`、`fgo配队`、`fgo队伍`。
-- 关键文件：`core/chaldea.py`（取数/解析）、`core/teams_ui.py`（阵容卡模型）、`core/teams_action.py`（详细操作卡模型）、`templates/teams_card2.html`、`templates/teams_action.html`。
+- 关键文件：`core/chaldea.py`（取数/解析）、`core/teams_ui.py`（阵容卡模型）、`core/teams_action.py`（详细操作卡模型）、`core/quest_config_card.py`（关卡/敌方配置卡模型）、`templates/teams_card2.html`、`templates/teams_action.html`、`templates/quest_config_card.html`。
 - **不要做**：把 Chaldea 数据写进 `fgo.db`；把接口失败伪装成“没有阵容”；
   把 `fgo阵容` 算成个人数据（它不读登录快照）。
 
@@ -97,7 +97,22 @@ depends: []
 10. 活动名 + 职阶简称（`fgo阵容 终章击退战 骑` 等）不能把职阶词当从者名拆分：
     `_split_quest_servant` 先检查 `parsing.parse_class_filter(最后一段)`，命中职阶就保留整串交给
     `match_schedule`（避免「骑」模糊命中「骑士迪昂」导致排期变体 qid 丢失、误报无可用关卡）。
-10. 详细操作卡（`N操作` / 回复序号）：
+10. 关卡配置卡（`fgo阵容配置` / `fgo阵容敌方配置`，可跟活动名/关卡名/关卡 ID；无参数沿用上次阵容查询，否则取当前 JP 关卡）：
+   - 独立新卡：`templates/quest_config_card.html`，数据**统一取 Atlas JP 关卡 phase 接口**
+     （`fetch_quest(qid, phase, "JP")`，JP 缺失才回落 CN）；中文没有就显示日文；
+   - 输出接口可得内容：关卡基础信息（ID/phase/类型/AP/推荐 Lv/羁绊/经验/地点/章节/开放关闭时间）、
+     编队限制 `restrictions`（名称 + dialog/notice + 机制类型）、每个 WAVE 敌方（头像、名字、职阶、
+     Lv/HP/ATK/充能/npcId、技能名/CD、职阶被动、宝具、特性）；战利品 `drops` 按
+     `(type, objectId)` 聚合，期望 = Σ(`dropExpected` × `num`)，显示数量档位、样本局数，QP=objectId 1；
+     非 item 类型单列「其他掉落类型」；通关奖励读 `gifts` / `presents` / `phaseGifts`；另附
+     `extraDetail` / `availableEnemyHashes` / `afterClear` / `individuality` / `messages` / `hints` 等原始字段；
+   - 素材图标取 Atlas `Items/{id}.png`，敌方头像取 `svt.face`，敌方技能图标取技能 `icon` URL；
+     物品名本地 `item_names` 优先，缺了显示 `item #id`；职阶图标用本地 `{class}_silver.png`；
+   - **战斗效果长文不在 Atlas 接口中**：只输出敌方技能/被动/特性等结构化信息与原始附加字段，
+     不做 wiki 长文解析；`drops` 为 Atlas 统计估算，不标必掉；
+   - 两个命令当前都出同一张全量配置卡（先全量，后续按展示做减法）；文字降级 `format_text`。
+
+11. 详细操作卡（`N操作` / 回复序号）：
    - 关卡敌方按 `stages` 全部 wave 展示：头像、职阶、名字、Lv、HP（CN 缺敌方数据回落 JP）；
    - 队伍区**直接复用阵容卡（`teams_card2.html`）的队伍面板**：按该队是否有冠位从者自动用
      普通/冠位样式（编号/作者/点赞/从者立绘与礼装槽/御主礼装）；操作图的 `.lu` 作用域内
@@ -122,6 +137,8 @@ depends: []
 | 模板 | `templates/teams_card2.html` | 面板/列/礼装小图；普通/冠位双模式徽标、`gw` 竖版立绘框、冠位框/置灰框、框内等级技能与礼装图标 |
 | 操作模型 | `core/teams_action.py` | actions 扁平载荷 → 回合/目标/卡序/敌方/技能 |
 | 操作模板 | `templates/teams_action.html` | 暗金通用 UI 操作流程图；队伍面板样式从 `teams_card2.html` 注入 `.lu` 作用域 |
+| 关卡配置模型 | `core/quest_config_card.py` | JP 关卡 phase → 基础信息/限制/敌方/掉落/奖励模型；`aggregate_drops`、`parse_command_arg` |
+| 关卡配置模板 | `templates/quest_config_card.html` | 独立暗金关卡配置卡（信息/编队条件/敌方/战利品/奖励/附加字段） |
 | 指令 | `__init__.py::fgo_teams` / `_teams_ops` | 参数解析、翻页、`N操作` 出图/文字降级 |
 
 ## 7. 配置与开关
@@ -136,10 +153,12 @@ depends: []
 ## 8. 验证
 
 - 测试：`tests/test_chaldea_pure.py`（解析/模型纯函数）、`tests/test_teams_action.py`（回合/目标/卡序/文字）、
-  `tests/test_teams_ui.py`（普通/冠位模式、礼装 1/3 张上限、模式徽标、羁绊礼装 NP 标识、灰底占位高度）
+  `tests/test_teams_ui.py`（普通/冠位模式、礼装 1/3 张上限、模式徽标、羁绊礼装 NP 标识、灰底占位高度）、
+  `tests/test_quest_config_card.py`（配置卡 JP 字段映射/掉落聚合/敌方限制奖励渲染）
 - 手工：`fgo阵容`、`fgo阵容 <关卡> 6`、`fgo阵容 终章击退战 狂`（冠位模式）、
   `fgo阵容 カルデアン・フロラリア`（普通模式）、`fgo阵容 2操作`、`fgo阵容 1`、`fgo阵容 下一页`、
-  `fgo阵容 ex1冠`、`fgo阵容 ex2冠`
+  `fgo阵容 ex1冠`、`fgo阵容 ex2冠`、`fgo阵容配置`、`fgo阵容配置 终章击退战 狂`、
+  `fgo阵容敌方配置 4000806`
 
 ## 9. 已知限制与坑
 
@@ -165,6 +184,7 @@ depends: []
 | 2026-12-17 | 新增详细操作图（`N操作`/回复序号）：关卡敌方/队伍/逐回合技能目标/出卡宝具；同模型文字降级 | 本次 |
 | 2026-12-17 | 详细操作图改版：队伍区复用阵容卡面板；从者改「一号位」等位置标签；「攻击」改「出卡」；宝具/暴击替换为 `assets/cards/np_*.png` / `crit_*.png` 合成色卡图 | 本次 |
 | 2026-12-17 | 详细操作图细节：操作者/目标头像放大到 28px（与技能图标一致，出卡操作者同）；技能目标紧跟技能名右侧同行；出卡目标移到回合头 `WAVE 回合N` 后放大显示 | 本次 |
+| 2026-12-17 | 新增独立关卡配置卡 `fgo阵容配置` / `fgo阵容敌方配置`：JP 关卡基础信息/编队限制/敌方技能特性/掉落聚合/通关奖励/接口附加字段全量输出；素材图标与敌方头像远程；文档与测试同步 | 本次 |
 | 2026-12-17 | 阵容卡明确双模式：有冠位从者（`grandSvt`）→「支持冠位从者」竖版立绘，冠位从者用蓝白冠位框+3 张礼装，普通从者置灰框+1 张礼装；无冠位 →「普通阵容」头像+1 张礼装；等级/技能/追加移入框内（等级在礼装上方），满破改用礼装右下角图标，宝具角标仅 5 宝金色；新增 `tests/test_teams_ui.py` | 本次 |
 | 2026-12-17 | 阵容卡细节：羁绊礼装按 `grandBondEquipSkillChange` 区分通常效果（羁绊礼装图标）与 50NP 效果（显示 `NP` 文字徽标）；礼装槽严格固定（冠位 3 槽/普通 1 槽，缺槽灰底「无礼装要求」，保留 `slot` 1/2/3 不压缩）；普通席无礼装只占 1 槽灰底，不占 3 槽高度 | 本次 |
 | 2026-12-17 | 修复 `fgo阵容 终章击退战 骑`：`_split_quest_servant` 不把职阶词「骑」拆成从者「骑士迪昂」，保留活动+职阶给排期映射（qid 4000812） | 本次 |
