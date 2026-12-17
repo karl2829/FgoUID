@@ -2,7 +2,7 @@
 type: infra
 title: 渲染 / 素材 / 缓存
 status: stable
-updated: 2026-12-09
+updated: 2026-12-18
 code: [core/render.py, card/build.py, card/fetch.py, card/cardkit/, templates/, core/hot_assets.py, core/prewarm.py, core/store.py]
 tests: [tests/test_templates.py, tests/test_fonts.py, tests/test_card_np_size.py, tests/test_ce_card.py, tests/test_servant_card.py, tests/test_hot_assets.py]
 depends: []
@@ -119,6 +119,12 @@ depends: []
 | 御主档案 | `templates/profile_card.html` | `core/account_card.py` | 冠位助战 7 席一行，与旅程共用 `core/grand_view.py` |
 
 > 卡种规则改动时，同步更新本表与对应模块文档；模板改动后清 `cards/*.img`。
+>
+> **2026-12-18 补充**：阵容卡 `templates/teams_card2.html`、关卡配置卡 `templates/quest_config_card.html`、
+> 阵容操作卡 `templates/teams_action.html` 已接入本节的公共骨架（外框/内框、top-gloss/sheen、四角、
+> 页眉后 `.rule` 金线、结尾 `.orn`、居中 13.5px 页脚）。三卡保留 `--pad-x:40px`：阵容坐标基准
+> 1000px、关卡信息 4×242px 网格、操作卡 `.lu` 1000px 都按 40 设计，改成 48 会挤压/裁切内容；
+> 标题 30px、眉题 13px 适配长关卡名。
 
 ## 7. 配置与开关
 
@@ -157,3 +163,4 @@ depends: []
 | 2026-12-09 | 去掉等级上方横线；礼装 36px，头像/昵称/礼装三行同宽 116px | ba69345 |
 | 2026-12-09 | 头像/昵称/礼装三行同轴左对齐（昵称/礼装顶格）| cabf4d5 |
 | 2026-12-08 | 建立模块文档（P1）| 本次 |
+| 2026-12-18 | 阵容/关卡配置/操作三张 Chaldea 卡接入公共基础模板（外框/四角/top-gloss/sheen/.rule/.orn/居中页脚）；保留 40px 内容边距与固定坐标 | 本次 |

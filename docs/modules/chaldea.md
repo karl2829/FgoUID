@@ -4,7 +4,7 @@ title: Chaldea 阵容
 status: stable
 updated: 2026-12-18
 code: [core/chaldea.py, core/teams_ui.py, core/teams_action.py, core/quest_config_card.py, __init__.py]
-tests: [tests/test_chaldea_pure.py, tests/test_teams_action.py, tests/test_teams_ui.py, tests/test_quest_config_card.py, tests/test_command_merge.py]
+tests: [tests/test_chaldea_pure.py, tests/test_teams_action.py, tests/test_teams_ui.py, tests/test_quest_config_card.py, tests/test_card_common_frame.py, tests/test_command_merge.py]
 depends: []
 ---
 
@@ -139,7 +139,19 @@ depends: []
      不做 wiki 长文解析；`drops` 为 Atlas 统计估算，不标必掉；
    - 两个命令当前都出同一张全量配置卡（先全量，后续按展示做减法）；文字降级 `format_text`。
 
-11. 详细操作卡（`N操作` / 回复序号）：
+11. 三张 Chaldea 卡公共视觉骨架（2026-12-18）：
+    - 阵容卡 `templates/teams_card2.html`、关卡配置卡 `templates/quest_config_card.html`、操作卡
+      `templates/teams_action.html` 均按 `docs/RENDERING.md` §5.1 接入 `templates/base_card.html` 规则：
+      `.card` 1080 宽 22px 金属环 + `.inner` 20.5px、金属环外发光/内阴影、`top-gloss`、`sheen`、四角
+      `corner`、页眉后 `.rule` 渐变金线、正文结束 `.orn`（两侧渐隐金线 + 中间菱形）、居中 `foot.l1`
+      13.5px 页脚；
+    - 页脚统一单行「数据来源　…　｜　版权所有　TYPE-MOON / FGO PROJECT」；操作卡不再在页脚显示关卡 QID；
+    - 三卡保留 `--pad-x:40px`（不改 48）：阵容面板坐标按 1000px、关卡信息按 4×242px 网格、
+      操作 `.lu` 固定 1000px 都是按 40 边距设计，改 48 会挤压/裁切内容；头部标题统一 30px、眉题 13px；
+    - `teams_action._lineup_css()` 提取区间改成从 `.panel{` 到其后的 `.foot{`（若公共 `.foot` 已提前则到
+      style 末尾），避免新增公共骨架后丢失操作卡队伍样式。
+
+12. 详细操作卡（`N操作` / 回复序号）：
    - 关卡敌方按 `stages` 全部 wave 展示：头像、职阶、名字、Lv、HP（CN 缺敌方数据回落 JP）；
    - 队伍区**直接复用阵容卡（`teams_card2.html`）的队伍面板**：按该队是否有冠位从者自动用
      普通/冠位样式（编号/作者/点赞/从者立绘与礼装槽/御主礼装）；操作图的 `.lu` 作用域内
@@ -163,9 +175,9 @@ depends: []
 | 模型 | `core/teams_ui.py` | 队伍 → 阵容卡模型；`is_grand_mode` / `display_ces` / 立绘+礼装素材映射与缺失兜底 |
 | 模板 | `templates/teams_card2.html` | 面板/列/礼装小图；普通/冠位双模式徽标、`gw` 竖版立绘框、冠位框/置灰框、框内等级技能与礼装图标 |
 | 操作模型 | `core/teams_action.py` | actions 扁平载荷 → 回合/目标/卡序/敌方/技能 |
-| 操作模板 | `templates/teams_action.html` | 暗金通用 UI 操作流程图；队伍面板样式从 `teams_card2.html` 注入 `.lu` 作用域 |
+| 操作模板 | `templates/teams_action.html` | 暗金通用 UI 操作流程图；已接入公共骨架（外框/四角/金线/orn/居中页脚）；队伍面板样式从 `teams_card2.html` 注入 `.lu` 作用域 |
 | 关卡配置模型 | `core/quest_config_card.py` | JP 关卡 phase → 基础信息/限制/敌方/掉落/奖励模型；`aggregate_drops`、`parse_command_arg` |
-| 关卡配置模板 | `templates/quest_config_card.html` | 独立暗金关卡配置卡（4 行关卡信息/编队条件/敌方/按游戏优先级排序的战利品/奖励） |
+| 关卡配置模板 | `templates/quest_config_card.html` | 独立暗金关卡配置卡（4 行关卡信息/编队条件/敌方/按游戏优先级排序的战利品/奖励）；已接入公共骨架 |
 | 指令 | `__init__.py::fgo_teams` / `_teams_ops` | 参数解析、翻页、`N操作` 出图/文字降级 |
 
 ## 7. 配置与开关
@@ -218,6 +230,7 @@ depends: []
 | 2026-12-18 | 修复特殊道具图标（改用 Atlas item `icon` URL 并带摘要缓存名，魔力棱镜 3→Items/7.png）、敌方职阶被动单行不折行；任一 WAVE >3 敌时整卡敌方配置切一排 3 个；补 `undead`/`ghost`/星级从者等特性中文；测试/文档同步 | 本次 |
 | 2026-12-18 | 敌方头像改为 URL 摘要文件名，解决跨关卡复用旧头像缓存；三列阈值改为任一 WAVE ≥3 敌（`枪冠` 解析的 94146837 为 3 敌）；测试/文档同步 | 本次 |
 | 2026-12-18 | 敌方头像缺失 `Enemys/*00.png` 时回落同组 `01.png`（如 9946700→99467001），仍缺才占位；测试/文档同步 | 本次 |
+| 2026-12-18 | 阵容/关卡配置/操作三卡接入公共基础模板（外框/四角/top-gloss/sheen/.rule/.orn/居中页脚）；保留 40px 内容边距与固定坐标；操作卡页脚去 QID；测试/文档同步 | 本次 |
 | 2026-12-17 | 阵容卡明确双模式：有冠位从者（`grandSvt`）→「支持冠位从者」竖版立绘，冠位从者用蓝白冠位框+3 张礼装，普通从者置灰框+1 张礼装；无冠位 →「普通阵容」头像+1 张礼装；等级/技能/追加移入框内（等级在礼装上方），满破改用礼装右下角图标，宝具角标仅 5 宝金色；新增 `tests/test_teams_ui.py` | 本次 |
 | 2026-12-17 | 阵容卡细节：羁绊礼装按 `grandBondEquipSkillChange` 区分通常效果（羁绊礼装图标）与 50NP 效果（显示 `NP` 文字徽标）；礼装槽严格固定（冠位 3 槽/普通 1 槽，缺槽灰底「无礼装要求」，保留 `slot` 1/2/3 不压缩）；普通席无礼装只占 1 槽灰底，不占 3 槽高度 | 本次 |
 | 2026-12-17 | 修复 `fgo阵容 终章击退战 骑`：`_split_quest_servant` 不把职阶词「骑」拆成从者「骑士迪昂」，保留活动+职阶给排期映射（qid 4000812） | 本次 |

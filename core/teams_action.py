@@ -448,7 +448,9 @@ def _lineup_css() -> str:
     if _LINEUP_CSS is None:
         tpl = (PKG / "templates" / "teams_card2.html").read_text(encoding="utf-8")
         css = tpl[tpl.index("<style>") + len("<style>"):tpl.index("</style>")]
-        section = css[css.index(".panel{"):css.index(".foot{")]
+        start = css.index(".panel{")
+        end = css.find(".foot{", start)
+        section = css[start:end if end >= 0 else len(css)]
         rules = []
         for chunk in section.split("}"):
             if "{" not in chunk:
@@ -541,7 +543,6 @@ def build_html(model: dict, team_ce_src: dict | None = None,
         "LINEUP_CSS": _lineup_css(),
         "TURNS": "".join(_turn_html(t) for t in model.get("turns") or []),
         "NOW": datetime.now().strftime("%Y-%m-%d %H:%M"),
-        "QID": str(q.get("id") or ""),
     }
     for k, v in repl.items():
         tpl = tpl.replace("{{%s}}" % k, v)
