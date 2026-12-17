@@ -35,6 +35,7 @@
   没有 CN/JP 目录；中文/日文是字段，国服实装写 `## 进度`。旧 `entities/*/CN|JP` 不允许再生成。
 - 生成链：`raw` → `gen_canonical_servants.py` / `gen_canonical_ce.py` / `gen_canonical_events.py`；
   从者资料/语音在 `references/lore|voices/<内部ID>.md`（一文件内中/日两段）。
+- **新从者上线第一时间的完整流程**：见 [`NEW-SERVANT-FLOW.md`](NEW-SERVANT-FLOW.md)（API 监控 → JP raw → 中文试译/人工覆盖 → 通用数值解析回归 → `daily_sync.py` → 验证/提交/部署）。
 - **JP-only 中文试译（2026-12-16）**：`scripts/jp_translation.py` + `gen_jp_translations.py` 为 30 位日服先行从者生成
   `regions.CN_TL`（人工覆盖 `overrides/jp_servant_translations.json` > TM/离线 AI 缓存 `data/jp_translation_cache.json`）；
   下游默认显示中文试译并标「日服试译 · 非官方」，`fgo从者 ... 日/最新` 保持 JP 原文；不改变 `cn_released`；
