@@ -79,10 +79,10 @@ depends: []
 | 外框 | `.card` 金属环 `padding:1.5px` + `border-radius:22px`；`.inner` 20.5px、暗蓝渐变、顶部高光 |
 | 装饰 | 必须有 `.top-gloss`、`.sheen`、四角 `.corner tl/tr/bl/br` |
 | 分隔/结束 | 页眉与正文之间必须有 `.rule` 金线；正文结束必须有 `.orn`（两侧渐隐金线 + 中央 7px 金色菱形）；页脚前不要省 |
-| 页眉 | `.hd` 左右布局，左：eyebrow（15px，`.20em`，`F G O U I D ／ 模块`）+ h1（52px）+ sub（17px）；右：pill 或统计 |
+| 页眉 | `.hd` 左右布局，左：eyebrow（15px，`.20em`，`F G O U I D ／ 模块`）+ h1（52px）+ sub（17px）；右：pill 或统计。密集长名卡（Chaldea 三卡）允许紧凑头：眉题 13px、标题 30px、副题 13px，但装饰/分隔/页脚必须相同 |
 | 数据时间 | 仅 3 个个人数据模块；右上角两行：日期 12.5–13px + `数据截至 YYYY-MM-DD HH:MM` 11–12px；超过 24 小时加 `warn`，色 `#E8C877`；页脚不放时间 |
 | 页脚 | **居中**：`display:flex; justify-content:center;`，字号 13.5px、色 `#6C7A90`，一行写「数据来源…｜版权所有…」。来源名**严格限定**为：`fgo-wiki`、`Atlas Academy API`、`Mooncell`、`Chaldea`、`游戏登录快照`、`游戏官网`；只能写卡片实际用到的来源，严格保持官方名称与大小写，**不得加括号说明、别名或额外说明**（如「玩家上传」「JP 关卡阶段接口」）；多个来源用 `・` 连接（不要用 `·`），完整规则见 `docs/CARD-STYLE.md` §〇。 |
-| 间距 | `--pad-x:48px`；间距用 8 的倍数（`--sp-1..4`），不要随手 14/26/30 |
+| 间距 | 默认 `--pad-x:48px`；间距用 8 的倍数（`--sp-1..4`），不要随手 14/26/30。固定坐标/固定网格卡（Chaldea 三卡）保留 40px，须在模板注释与模块文档注明，不得盲改 48 |
 | 宽度 | 卡片 1080px，`body` padding 40px |
 
 **页脚禁止**：只有一个左侧块却用 `justify-content:space-between`（会靠左）；
@@ -115,16 +115,11 @@ depends: []
 | 活动/卡池 | `templates/calendar_card.html`、`gacha_card.html` | `core/calendar_card.py`、`core/gacha_card.py` | 官网公告；`fgo活动`=`fgo日历`，旧活动列表卡已删除 |
 | 待强化 | `templates/strengthen_card.html` | `core/strengthen_card.py` | 数据来自 `svt_strengthening`；`fgo待强化` / `fgo强化 <从者>` |
 | 图鉴/档案/总结等 | 各自模板 | 对应模块 | 见 modules 索引 |
+| 阵容 / 关卡配置 / 阵容操作 | `templates/teams_card2.html`、`templates/quest_config_card.html`、`templates/teams_action.html` | `core/teams_ui.py`、`core/quest_config_card.py`、`core/teams_action.py` | 三卡均接入本节公共骨架（外框/内框、top-gloss/sheen、四角、页眉后 `.rule`、结尾 `.orn`、居中 13.5px 页脚）；保留 `--pad-x:40px`（面板坐标 1000 / 关卡 4×242 网格 / 操作 `.lu` 1000），标题 30px、眉题 13px；页脚来源严格按 CARD-STYLE §〇：阵容=`Chaldea`、关卡配置=`fgo-wiki・Atlas Academy API`、操作=`Chaldea・fgo-wiki・Atlas Academy API` |
 | 旅程记录 | `templates/journey_card.html` | `core/journey_card.py` | 主视觉合并昵称/圣晶石/中意从者；四数据条 → 时间轴 → 无框冠位 7 席；数据时间放页眉 |
 | 御主档案 | `templates/profile_card.html` | `core/account_card.py` | 冠位助战 7 席一行，与旅程共用 `core/grand_view.py` |
 
 > 卡种规则改动时，同步更新本表与对应模块文档；模板改动后清 `cards/*.img`。
->
-> **2026-12-18 补充**：阵容卡 `templates/teams_card2.html`、关卡配置卡 `templates/quest_config_card.html`、
-> 阵容操作卡 `templates/teams_action.html` 已接入本节的公共骨架（外框/内框、top-gloss/sheen、四角、
-> 页眉后 `.rule` 金线、结尾 `.orn`、居中 13.5px 页脚）。三卡保留 `--pad-x:40px`：阵容坐标基准
-> 1000px、关卡信息 4×242px 网格、操作卡 `.lu` 1000px 都按 40 设计，改成 48 会挤压/裁切内容；
-> 标题 30px、眉题 13px 适配长关卡名。
 
 ## 7. 配置与开关
 

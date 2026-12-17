@@ -22,7 +22,7 @@
 |---|---|---|
 | 礼装羁绊加成 [bond-bonus.md](bond-bonus.md) | `fgo羁绊加成`、`fgo羁绊户口` | 公共 wiki：`bond_bonus` / `bond_bonus_svt` / `servant_entities` |
 | wiki 数据与卡片 [wiki-data.md](wiki-data.md) | `fgo从者`、`fgo立绘`、`fgo从者技能`、`fgo从者宝具`、`fgo从者追加技能`、`fgo从者职阶技能`、`fgo礼装`、`fgo御主衣服`、`fgo待强化`、`fgo强化`、`fgo羁绊礼装`、`fgo特性`、`fgo从者特性 <特性> [职阶]`/`fgo<特性>特性从者 [职阶]`、`fgo特攻`、`fgo从者特攻 <类别> [职阶]`、`fgo从者特攻对象 <从者> [类别]` | 公共 wiki / Atlas CDN；不读登录快照 |
-| Chaldea 阵容 [chaldea.md](chaldea.md) | `fgo阵容`（别名 `fgo配队`/`fgo队伍`） | Chaldea 社区接口 |
+| Chaldea 阵容 [chaldea.md](chaldea.md) | `fgo阵容`（别名 `fgo配队`/`fgo队伍`）、`fgo阵容配置`、`fgo阵容敌方配置`、`N操作` | Chaldea；关卡配置/操作另用 Atlas Academy API + fgo-wiki（页脚按卡固定，见 CARD-STYLE §〇） |
 
 > `fgo羁绊户口` 和 `fgo待强化` **不是个人数据**；`fgo阵容` **不是登录快照**。
 > 以后新增指令先在这张表登记模块归属，再写实现。
@@ -33,7 +33,7 @@
 | 业务 | 别名系统 | [alias.md](alias.md) | `core/aliases.py`、`core/alias_card.py`、`core/db.py` | `test_aliases.py`、`test_alias_card.py`、`test_query_rules.py` | wiki-data | **stable** |
 | 业务 | 礼装羁绊加成 | [bond-bonus.md](bond-bonus.md) | `core/bond_rank.py`、`core/bond_rank_card.py`、`tools/sync_bond_bonus*.py` | `test_bond_cond.py` | wiki-data | **stable** |
 | 业务 | 卡池与活动 | [gacha-event.md](gacha-event.md) | `core/gacha_card.py`、`core/calendar_card.py` | `test_official.py`、`test_year_pools.py`、`test_pool_window.py` | wiki-data | **stable** |
-| 业务 | Chaldea 阵容 | [chaldea.md](chaldea.md) | `core/chaldea.py`、`core/teams_ui.py`、`core/teams_action.py` | `test_chaldea_pure.py`、`test_teams_action.py` | — | **stable** |
+| 业务 | Chaldea 阵容 | [chaldea.md](chaldea.md) | `core/chaldea.py`、`core/teams_ui.py`、`core/teams_action.py`、`core/quest_config_card.py` | `test_chaldea_pure.py`、`test_teams_action.py`、`test_teams_ui.py`、`test_quest_config_card.py`、`test_card_common_frame.py` | — | **stable** |
 | 业务 | 登录 / 导入 | [login-import.md](login-import.md) | `core/login.py`、`core/import_json.py`、`core/import_stage.py`、`core/import_meta.py`、`core/journey.py`、`core/snapshot.py`、`core/userprofile.py` | `test_snapshot.py`、`test_userprofile_archive.py`、`test_import_stage.py` | — | **stable** |
 | 业务 | 抽卡记录 | [gacha-history.md](gacha-history.md) | `core/timeline.py`、`core/timeline_card.py`、`core/hist_store.py`、`core/gacha_rank.py`、`core/gacha_rank_card.py` | `test_hist_store.py`、`test_timeline.py`、`test_gacha_rank.py` | login-import、gacha-event | **stable** |
 | 业务 | 个人数据 | [profile.md](profile.md) | `core/account_card.py`、`core/collection_card.py`、`core/bond_list.py`、`core/servant_levels.py`、`core/servant_levels_card.py`、`core/player_identity.py`、`core/coins_card.py`、`core/daily.py`、`core/grand_view.py`、`core/nickname.py` | `test_account_model.py`、`test_bond_list.py`、`test_servant_levels.py`、`test_servant_levels_card.py`、`test_personal_identity_cards.py`、`test_grand_view.py`、`test_nickname.py` | login-import、wiki-data | **stable** |

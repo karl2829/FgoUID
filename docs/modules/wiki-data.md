@@ -2,7 +2,7 @@
 module: wiki-data
 title: wiki 数据与卡片
 status: stable
-updated: 2026-12-17
+updated: 2026-12-18
 code: [tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, data/manual_servant_cards.json, core/card.py, card/build.py, card/templates/servant_card_data.html, templates/servant_detail_card.html, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py]
 tests: [tests/test_sync_all.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py, tests/test_jp_translation.py]
 depends: []
@@ -682,3 +682,4 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 | 2026-12-15 | 实现从者立绘：`fgo立绘` / `fgo<名>立绘` / `fgo从者 <名> 立绘`；2×2 前 4 张原立绘、赠送四星重复保留、左下角信息含从者名/职阶/No./星级/画师/声优/来源；缺图占位；新增 `core/servant_art.py`、`core/servant_art_card.py`、模板与测试 | 本次 |
 | 2026-12-15 | 立绘卡版式调整：取消左下叠加，改为底部两栏单行小字（第三张下：职阶/星级/名称/No./画师/声优；第四张下：来源/版权） | 本次 |
 | 2026-12-15 | 立绘卡信息改为透明叠加（无底板/无背景色）：第三张底部职阶/星级/名称/No./画师/声优，第四张底部来源/版权；不分割卡片 | 本次 |
+| 2026-12-18 | 资料/立绘/礼装/御主衣服页脚来源统一严格官方名与 `・` 分隔；页脚规则归并到 CARD-STYLE §〇 / RENDERING §5.1 | 本次 |

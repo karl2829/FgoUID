@@ -14,7 +14,7 @@
 | 抽卡记录 | `fgo抽卡记录`、`fgo抽卡明细`、`fgo全部抽卡记录`、`fgo时间轴`（`fgo抽卡时间轴`）、`fgo抽卡排行`（欧/非） |
 | 数据汇总 | `fgo旅程记录`、`fgo年终总结` |
 
-`fgo羁绊户口` / `fgo待强化` 是**公共 wiki**，`fgo阵容` 是 **Chaldea**，都不读登录快照。
+`fgo羁绊户口` / `fgo待强化` 是**公共 wiki**；`fgo阵容` 是 **Chaldea**；`fgo阵容配置` / `fgo阵容敌方配置` 用 Atlas Academy API + fgo-wiki；都不读登录快照。
 
 ## 模块索引
 
@@ -24,7 +24,7 @@
 | 别名系统 | [modules/alias.md](modules/alias.md) | `fgo别名`、自由查询的别名部分 |
 | 礼装羁绊加成 | [modules/bond-bonus.md](modules/bond-bonus.md) | `fgo羁绊户口`、`fgo羁绊加成` |
 | 卡池与活动 | [modules/gacha-event.md](modules/gacha-event.md) | `fgo卡池`、`fgo活动`、`fgo日历` |
-| Chaldea 阵容 | [modules/chaldea.md](modules/chaldea.md) | `fgo阵容/配队/队伍` |
+| Chaldea 阵容 | [modules/chaldea.md](modules/chaldea.md) | `fgo阵容/配队/队伍`、`fgo阵容配置`、`fgo阵容敌方配置`、`N操作` |
 | 登录 / 导入 | [modules/login-import.md](modules/login-import.md) | `fgo登录/确认/刷新/导入/导入帮助/登出` |
 | 抽卡记录 | [modules/gacha-history.md](modules/gacha-history.md) | `fgo抽卡记录`、`fgo抽卡明细`、`fgo全部抽卡记录`、`fgo时间轴`（`fgo抽卡时间轴`）、`fgo抽卡排行`（`fgo抽卡群排行`） |
 | 个人数据 | [modules/profile.md](modules/profile.md) | `fgo档案`（`fgo我的`）、`fgo周常`（`fgo日常`）、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊` |
@@ -49,6 +49,7 @@
 | `fgo御主衣服 <名>` | — | wiki-data（御主衣服卡；检索见 search-routing）|
 | `fgo活动` / `fgo卡池` / `fgo日历` | 活动日历 | gacha-event |
 | `fgo阵容 <关卡> [N]` | 配队/队伍 | chaldea |
+| `fgo阵容配置 [关卡/活动/ID]` / `fgo阵容敌方配置 [关卡/活动/ID]` | 关卡配置 | chaldea |
 | `fgo我的图鉴 [四星] [职阶]` | 从者图鉴/图鉴 | profile |
 | `fgo档案` | 我的/御主档案 | profile |
 | `fgo我的羁绊` | 羁绊一览/羁绊查询 | profile |

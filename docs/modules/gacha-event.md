@@ -2,7 +2,7 @@
 module: gacha-event
 title: 卡池与活动
 status: stable
-updated: 2026-12-17
+updated: 2026-12-18
 code: [core/gacha_card.py, core/calendar_card.py, core/db.py, core/poolname.py, core/news.py, core/official.py]
 tests: [tests/test_official.py, tests/test_calendar_card.py, tests/test_news.py, tests/test_year_pools.py, tests/test_pool_window.py]
 depends: [wiki-data]
@@ -115,3 +115,4 @@ fgo活动 / fgo日历 ← calendar_card；fgo卡池 ← gacha_card
 | 2026-12-09 | 日历/卡池卡统一基础模板，页脚居中 | a5c91ee / dd973f1 |
 | 2026-12-09 | 重构：数据源改为官网公告（`official_*`），只读 `fgo.db`，订阅只推维护 | a327d8c |
 | 2026-12-17 | 日历维护按维护日开始日过滤，过期维护不显示；PV 预告不误判为维护公告 | 本次 |
+| 2026-12-18 | 卡池/日历页脚来源统一为严格官方名（`fgo-wiki・游戏官网`），多来源用 `・` | 本次 |

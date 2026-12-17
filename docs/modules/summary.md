@@ -2,7 +2,7 @@
 module: summary
 title: 数据汇总
 status: stable
-updated: 2026-12-16
+updated: 2026-12-18
 code: [core/summary.py, core/summary_card.py, core/journey.py, core/journey_card.py, core/grand_view.py, core/nickname.py]
 tests: [tests/test_summary.py, tests/test_journey.py, tests/test_grand_view.py, tests/test_nickname.py]
 depends: [login-import, gacha-history, profile, wiki-data]
@@ -318,3 +318,4 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
 | 2026-12-15 | 年终总结评级标签与出货率 KPI 统一用 `core/rating.py` 的等级色（与群排行同表） | 本次 |
 | 2026-12-16 | 年终总结评级/出货率改用 `rating.style` 的 `TIER_STYLE`；冠位欧皇显示蓝金文字渐变 | 本次 |
 | 2026-12-16 | 年终总结沿用统一 `rating.style`；冠位渐变颜色/角度随全局改为橙红→金 183deg | 本次 |
+| 2026-12-18 | 旅程记录页脚来源动态列表改用 `・` 分隔（来源名保持官方六种） | 本次 |

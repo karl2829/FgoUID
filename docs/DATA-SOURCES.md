@@ -14,7 +14,7 @@
 | 数据汇总 `summary` | `fgo旅程记录`、`fgo年终总结` | 登录快照 + 抽卡记录 + 个人数据 |
 | 礼装羁绊加成 `bond-bonus` | `fgo羁绊加成`、`fgo羁绊户口` | **公共 wiki**，不读快照 |
 | wiki 数据 `wiki-data` | `fgo从者`、`fgo礼装`、`fgo御主衣服`、`fgo待强化`、`fgo强化`、`fgo羁绊礼装`、`fgo特性`、`fgo从者特性 [职阶]`、`fgo特攻`、`fgo从者特攻 <类别> [职阶]`、`fgo从者特攻对象 <从者> [类别]` | **公共 wiki/Atlas CDN**，不读快照 |
-| Chaldea 阵容 `chaldea` | `fgo阵容`（`fgo配队`/`fgo队伍`） | **Chaldea 社区接口**，不读快照 |
+| Chaldea 阵容 `chaldea` | `fgo阵容`（`fgo配队`/`fgo队伍`）、`fgo阵容配置`、`fgo阵容敌方配置`、`N操作` | **Chaldea / Atlas / 本地 fgo-wiki**，不读快照（页脚按卡固定，见 CARD-STYLE §〇） |
 
 > 记忆点：`fgo羁绊户口`、`fgo待强化` 是公共 wiki；`fgo阵容` 是 Chaldea。
 > 只有个人数据、抽卡记录、数据汇总这 3 个模块需要“数据截至”。
@@ -44,7 +44,7 @@ fgo<功能>
    └─ 按需拉 static.atlasacademy.io / jsdelivr / Chaldea / 官网
 ```
 
-**运行时不会去 Atlas 的 API 接口**（除了阵容的 Chaldea）；所有结构化数据都来自 DB 和用户档。
+**运行时公共数据**：阵容/操作/关卡配置会按需请求 Chaldea/Atlas 接口（关卡 phase、item 元数据、敌方/技能等）；其余结构化数据来自本地 `fgo.db` 和用户档。
 
 ## 三、按功能维度：数据来源
 
@@ -120,13 +120,16 @@ fgo<功能>
 | 从者↔羁绊礼装 | `bond_ce`（wiki）|
 | 头像（日服从者）| Atlas JP Faces `Faces/f_{id}0.png` |
 
-### 3.8 阵容 `fgo阵容`（Chaldea，不读个人快照）
+### 3.8 阵容 / 关卡配置 / 操作（Chaldea + Atlas + fgo-wiki，不读个人快照）
 | 数据 | 来源 |
 |---|---|
-| 关卡/活动结构 | Atlas Chaldea：`api.atlas.chaldea.center` |
-| 玩家共享阵容 | Chaldea：`api.chaldea.center/api/v1/teams/` |
-| 从者头像/礼装头像/御主礼装图标/职阶图标 | Atlas CDN（Faces/CharaGraph/MysticCode/ClassIcons）+ 本地 `card/assets` |
-| 礼装名 | `ce_names` |
+| 玩家共享阵容、队伍 actions | Chaldea：`api.chaldea.center/api/v1/teams/`（关卡结构走 `api.atlas.chaldea.center`） |
+| 关卡 phase、敌方、掉落、编队限制、通关奖励 | Atlas Academy API：`/nice/JP/quest/{id}/{phase}`、item 元数据 `/nice/JP/item/{id}` |
+| 物品名、特性译名、本地从者/技能元数据 | fgo-wiki（经每日同步落 `fgo.db`：`item_names`/`trait_entities`/`servant_card_entities`） |
+| 从者头像/礼装头像/御主礼装图标/职阶图标/敌方头像 | Atlas CDN（Faces/Enemys/CharaGraph/MysticCode/ClassIcons）+ 本地 `card/assets` |
+| 礼装名 | `ce_names`（fgo-wiki 同步） |
+
+**页脚来源固定**（CARD-STYLE §〇）：阵容卡=`Chaldea`；关卡配置卡=`fgo-wiki・Atlas Academy API`；操作卡=`Chaldea・fgo-wiki・Atlas Academy API`。多来源必须全部列出并用 `・` 连接，不得加括号说明。
 
 ### 3.9 活动 / 卡池 / 日历 / 公告
 | 数据 | 来源 |
