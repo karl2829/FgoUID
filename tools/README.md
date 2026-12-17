@@ -69,3 +69,6 @@ FGO_WIKI=/path/to/fgo-wiki python tools/sync_all.py --check
 | `sync_voice.py` | 把从者的「召唤台词」文本抽进 fgo.db（只取文字，不碰音频） |
 | `update_ce.sh` | 礼装一条龙：拉 Atlas 导出 → wiki 重生成 → 刷 fgo.db |
 | `prune_db_history.sh` | 数据库历史只保留最近 N 版，压 .git 体积 |
+
+## 开发期素材生成
+- `make_card_assets.py` —— 生成 `assets/cards/{cmd,crit,np}_{buster,arts,quick}.png`（解包卡底 + 自绘文字）；换字/换色改里头的 `TEXTS`/`ACCENT` 重跑。
