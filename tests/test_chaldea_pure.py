@@ -113,3 +113,16 @@ def test_schedule_has_flower_event():
     m2 = chaldea.match_schedule("カルデアン･フロラリア あなたの花が咲く頃に")
     assert m2 and m2["qid"] == 94152910
     assert chaldea.match_schedule("フロラリア")["qid"] == 94152910
+
+
+def test_slot_reads_grand_bond_skill_change(monkeypatch):
+    monkeypatch.setattr(chaldea, "svt_info", lambda sid: {"name": "测试从者", "rarity": 5})
+    monkeypatch.setattr(chaldea, "svt_class_key", lambda sid: "caster")
+    monkeypatch.setattr(chaldea, "_equips", lambda svt: [])
+    for flag in (True, False):
+        d = chaldea._slot({
+            "svtId": 100100, "grandSvt": True,
+            "classBoardData": {"grandBondEquipSkillChange": flag},
+        })
+        assert d["grand_bond_skill_change"] is flag
+    assert chaldea._slot({"svtId": 100100})["grand_bond_skill_change"] is False

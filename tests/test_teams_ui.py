@@ -90,6 +90,27 @@ def test_ordinary_no_ce_placeholder_and_np_badge():
     assert "无礼装要求" in html
     assert 'class="np max">宝5</div>' in html
     assert 'class="np plain">宝1</div>' in html
-    # 普通席无礼装时仍保留 1 个灰占位槽，且不计入礼装图
+    # 普通席无礼装时用不透明灰底占满 3 行礼装区（w=150 时 3*68+2*2=208）
     assert html.count('class="gce gempty-ce"') == 1
+    assert 'class="gce gempty-ce" style="width:150px;height:208px"' in html
     assert "ceface_9407810.png" not in html
+
+
+def test_grand_bond_ce_np_label_vs_normal_bond_icon():
+    def _html(flag):
+        m = _model(True)
+        seat = m["teams"][0]["seats"][0]
+        seat["grand_bond_skill_change"] = flag
+        seat["ces"] = [
+            {"id": 9407850, "lv": 15, "mb": True, "bond": False},
+            {"id": 9301480, "lv": 1, "mb": False, "bond": True},
+            {"id": 9403520, "lv": 15, "mb": True, "bond": False},
+        ]
+        return tu.build_html(m)
+
+    np_html = _html(True)
+    assert '<span class="gbond gnp">NP</span>' in np_html
+    assert "grand/bond_ce.png" not in np_html
+    normal_html = _html(False)
+    assert "grand/bond_ce.png" in normal_html
+    assert "gbond gnp" not in normal_html
