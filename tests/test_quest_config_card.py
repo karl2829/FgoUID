@@ -194,3 +194,59 @@ def test_drop_sort_game_order(monkeypatch):
         "睿智的业火", "睿智的猛火", "睿智的大火",
         "量子",
     ]
+
+
+def test_item_icon_uses_atlas_icon_url(monkeypatch):
+    monkeypatch.setattr(qc, "_item_names", lambda: {3: "魔力棱镜", 1: "量子"})
+    quest = {
+        "name": "图标", "type": "event",
+        "gifts": [{"type": "item", "objectId": 3, "num": 200}],
+        "drops": [{"type": "item", "objectId": 1, "num": 1, "runs": 1,
+                   "dropExpected": 1}],
+    }
+    meta = {
+        3: {"type": "mana", "icon": "https://static.atlasacademy.io/JP/Items/7.png"},
+        1: {"type": "qp", "icon": "https://static.atlasacademy.io/JP/Items/5.png"},
+    }
+    m = qc.build_model(1, 1, quest, item_meta=meta)
+    g = m["gifts"][0]
+    assert g["icon"].startswith("item_3_")
+    assert m["assets"][g["icon"]].endswith("/Items/7.png")
+    d = m["drops"][0]
+    assert d["icon"].startswith("item_1_")
+    assert m["assets"][d["icon"]].endswith("/Items/5.png")
+    html = qc.build_html(m)
+    assert g["icon"] in html and d["icon"] in html
+
+
+def test_enemy_columns_switch_to_three_when_any_wave_exceeds_three():
+    def enemy(name):
+        return {"name": name, "lv": 1, "hp": 1, "atk": 1}
+    quest = {
+        "name": "多敌", "type": "event",
+        "stages": [
+            {"wave": 1, "enemies": [enemy("A"), enemy("B")]},
+            {"wave": 2, "enemies": [enemy(f"E{i}") for i in range(6)]},
+        ],
+    }
+    m = qc.build_model(1, 1, quest)
+    assert m["enemy_cols"] == 3
+    html = qc.build_html(m)
+    assert html.count('class="enemies cols3"') == 2
+    # 未超过 3 敌时保持两列
+    m2 = qc.build_model(1, 1, {
+        "name": "两敌", "type": "event",
+        "stages": [{"wave": 1, "enemies": [enemy("A"), enemy("B"), enemy("C")]}],
+    })
+    assert m2["enemy_cols"] == 2
+    assert 'class="enemies cols3"' not in qc.build_html(m2)
+
+
+def test_passive_nowrap_css_and_new_trait_translations():
+    from pathlib import Path
+    tpl = (Path(__file__).resolve().parent.parent / "templates" /
+           "quest_config_card.html").read_text(encoding="utf-8")
+    assert ".passive{" in tpl and "white-space:nowrap" in tpl.split(".passive{", 1)[1].split("}", 1)[0]
+    assert qc._trait_label("undead") == "死灵"
+    assert qc._trait_label("ghost") == "幽灵"
+    assert qc._trait_label("oneStarServant") == "一星从者"
