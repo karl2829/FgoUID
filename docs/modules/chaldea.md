@@ -2,7 +2,7 @@
 module: chaldea
 title: Chaldea 阵容
 status: stable
-updated: 2026-12-17
+updated: 2026-12-18
 code: [core/chaldea.py, core/teams_ui.py, core/teams_action.py, core/quest_config_card.py, __init__.py]
 tests: [tests/test_chaldea_pure.py, tests/test_teams_action.py, tests/test_teams_ui.py, tests/test_quest_config_card.py, tests/test_command_merge.py]
 depends: []
@@ -100,12 +100,19 @@ depends: []
 10. 关卡配置卡（`fgo阵容配置` / `fgo阵容敌方配置`，可跟活动名/关卡名/关卡 ID；无参数沿用上次阵容查询，否则取当前 JP 关卡）：
    - 独立新卡：`templates/quest_config_card.html`，数据**统一取 Atlas JP 关卡 phase 接口**
      （`fetch_quest(qid, phase, "JP")`，JP 缺失才回落 CN）；中文没有就显示日文；
-   - 输出接口可得内容：关卡基础信息（类型/阶段/AP/推荐 Lv/羁绊/经验/地点/章节/开放关闭时间/已知场地特性）、
-     编队限制 `restrictions`（名称 + dialog/notice + 机制类型/频率）、每个 WAVE 敌方（头像、名字、职阶、
-     属性、Lv/HP/ATK/充能/npcId、技能名/CD、职阶被动、宝具、翻译后的特性）；战利品 `drops` 按
-     `(type, objectId)` 聚合，期望 = Σ(`dropExpected` × `num`)，显示数量档位、样本局数，QP=objectId 1；
-     非 item 类型与 item 合并展示，用本地 `svt_info` 补名字/Atlas Faces 图标（如 objectId 9770500 =
-     睿智的业火）；通关奖励读 `gifts` / `presents` / `phaseGifts`；
+   - 输出接口可得内容：关卡信息固定 4 行（不足 4 格的行右侧留空）——
+     第 1 行 开始时间/关闭时间；第 2 行 推荐Lv/消费AP/羁绊/经验；第 3 行 类型/章节/地点/场地特性；
+     第 4 行 通关后/Battle数/阶段列表。编队限制 `restrictions`（名称 + dialog/notice + 机制类型/频率）、
+     每个 WAVE 敌方（头像、名字、职阶、属性、Lv/HP/ATK/充能/npcId、技能名/CD、职阶被动、宝具、
+     翻译后的特性）；战利品 `drops` 按 `(type, objectId)` 聚合，期望 = Σ(`dropExpected` × `num`)，
+     显示数量档位、样本局数，QP=objectId 1；非 item 类型与 item 合并展示，用本地 `svt_info` 补名字/
+     Atlas Faces 图标（如 objectId 9770500 = 睿智的业火）；通关奖励读 `gifts` / `presents` / `phaseGifts`；
+   - 战利品按游戏展示顺序排序：苹果（`apAdd`/`apRecover`）→ 兽之足迹（`commandCardPrmUp`）→
+     金材料 → 银材料 → 铜材料（Atlas item `background`）→ 秘石 → 魔石 → 辉石（按名称/`skillLvUp`）→
+     金棋子 → 银棋子（`tdLvUp` 金像/银棋）→ 五星狗粮 → 四星狗粮 → 三星狗粮（`combineMaterial`
+     语义 + `svt_info` rarity）→ 量子；同类别按 Atlas `dropPriority` 降序（稀有优先）。
+     item 元数据在 `load_model` 里按需从 `/nice/JP/item/{id}` 拉取并 7 天缓存，构建模型纯函数可接收
+     `item_meta` 便于测试；
    - **不再输出**「关卡信息」里的关卡 ID 与整段「接口附加信息」（`extraDetail`/hashes/groups/messages 等原始字段已去掉）；
      WAVE 的 `场地效果` / `开场效果` 只有接口 ID、无法翻译，直接显示 `获取失败`；
    - 素材图标取 Atlas `Items/{id}.png`，敌方头像取 `svt.face`，敌方技能图标取技能 `icon` URL；
@@ -149,7 +156,7 @@ depends: []
 | 操作模型 | `core/teams_action.py` | actions 扁平载荷 → 回合/目标/卡序/敌方/技能 |
 | 操作模板 | `templates/teams_action.html` | 暗金通用 UI 操作流程图；队伍面板样式从 `teams_card2.html` 注入 `.lu` 作用域 |
 | 关卡配置模型 | `core/quest_config_card.py` | JP 关卡 phase → 基础信息/限制/敌方/掉落/奖励模型；`aggregate_drops`、`parse_command_arg` |
-| 关卡配置模板 | `templates/quest_config_card.html` | 独立暗金关卡配置卡（信息/编队条件/敌方/战利品/奖励/附加字段） |
+| 关卡配置模板 | `templates/quest_config_card.html` | 独立暗金关卡配置卡（4 行关卡信息/编队条件/敌方/按游戏优先级排序的战利品/奖励） |
 | 指令 | `__init__.py::fgo_teams` / `_teams_ops` | 参数解析、翻页、`N操作` 出图/文字降级 |
 
 ## 7. 配置与开关
@@ -198,6 +205,7 @@ depends: []
 | 2026-12-17 | 新增独立关卡配置卡 `fgo阵容配置` / `fgo阵容敌方配置`：JP 关卡基础信息/编队限制/敌方技能特性/掉落聚合/通关奖励/接口附加字段全量输出；素材图标与敌方头像远程；文档与测试同步 | 本次 |
 | 2026-12-17 | 关卡配置卡中文化：特性/场地/属性/额外配置/限制/掉落与奖励类型/宝具卡色等译名（来源 fgo-wiki trait 翻译契约 + 本地 `trait_entities`）；隐藏内部技术特性；文档与测试同步 | 本次 |
 | 2026-12-17 | 关卡配置卡精简：去掉关卡信息里的关卡 ID 与整个接口附加信息区；WAVE 场地/开场效果显示「获取失败」；非 item 掉落用 `svt_info` 解析为中文名（9770500→睿智的业火）并与普通掉落同网格展示；已知场地特性保留在关卡信息 | 本次 |
+| 2026-12-18 | 关卡信息改为固定 4 行（2/4/4/3 格，空白留位）；战利品按游戏优先级排序（苹果→兽之足迹→金/银/铜材料→秘石/魔石/辉石→金/银棋子→5/4/3★狗粮→量子），同类别按 Atlas `dropPriority` 稀有优先；测试/文档同步 | 本次 |
 | 2026-12-17 | 阵容卡明确双模式：有冠位从者（`grandSvt`）→「支持冠位从者」竖版立绘，冠位从者用蓝白冠位框+3 张礼装，普通从者置灰框+1 张礼装；无冠位 →「普通阵容」头像+1 张礼装；等级/技能/追加移入框内（等级在礼装上方），满破改用礼装右下角图标，宝具角标仅 5 宝金色；新增 `tests/test_teams_ui.py` | 本次 |
 | 2026-12-17 | 阵容卡细节：羁绊礼装按 `grandBondEquipSkillChange` 区分通常效果（羁绊礼装图标）与 50NP 效果（显示 `NP` 文字徽标）；礼装槽严格固定（冠位 3 槽/普通 1 槽，缺槽灰底「无礼装要求」，保留 `slot` 1/2/3 不压缩）；普通席无礼装只占 1 槽灰底，不占 3 槽高度 | 本次 |
 | 2026-12-17 | 修复 `fgo阵容 终章击退战 骑`：`_split_quest_servant` 不把职阶词「骑」拆成从者「骑士迪昂」，保留活动+职阶给排期映射（qid 4000812） | 本次 |
