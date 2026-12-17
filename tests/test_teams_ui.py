@@ -1,0 +1,76 @@
+# -*- coding: utf-8 -*-
+"""Chaldea 阵容卡：普通/冠位助战双模式与礼装数量。"""
+from core import teams_ui as tu
+
+
+def _seat(sid, name, grand=False, ces=0, grand_cls=0, ce_base=9407800):
+    return {
+        "svt": sid, "name": name, "cls_key": "lancer" if grand else "caster",
+        "rarity": 5, "np": 3 if grand else 1, "lv": 120 if grand else 90,
+        "skills": [10, 10, 10], "append": [1, 0, 0, 1, 1],
+        "grand": grand, "grand_cls": grand_cls, "backup": False,
+        "ces": [{"id": ce_base + i, "lv": 15, "mb": True} for i in range(ces)],
+    }
+
+
+def _model(grand: bool):
+    seats = [_seat(300800, "恩奇都", grand=grand, ces=3, grand_cls=10003),
+             _seat(2800100, "奥伯龙", grand=False, ces=2, ce_base=9407810)]
+    return {
+        "name": "测试关", "war": "终章", "ap": 40, "auto": False, "preview": False,
+        "total": 1, "svt_name": "",
+        "teams": [{"idx": 1, "user": "tester", "up": 7, "seats": seats,
+                   "mc": {"id": 110, "name": "测试礼装"}, "mc_lv": 10}],
+    }
+
+
+def test_mode_detection_and_ce_limit():
+    normal, grand = _model(False), _model(True)
+    assert tu.is_grand_mode(normal) is False
+    assert tu.is_grand_mode(grand) is True
+    gseat, oseat = grand["teams"][0]["seats"]
+    assert len(tu.display_ces(gseat, True)) == 3
+    assert len(tu.display_ces(oseat, True)) == 1
+    assert len(tu.display_ces(gseat, False)) == 1
+
+
+def test_normal_mode_avatar_one_ce_and_badge():
+    html = tu.build_html(_model(False))
+    assert "{{" not in html
+    assert '<span class="mode-badge normal">普通阵容</span>' in html
+    assert 'mode-badge grand' not in html
+    assert 'class="gw' not in html
+    assert "art_300800" not in html and "ceface_" not in html
+    assert "face_300800.png" in html and "face_2800100.png" in html
+    # 2 席各只显示 1 张礼装，即使数据里有多张
+    assert html.count('<div class="ce"') == 2
+    assert "ce_9407800.png" in html and "ce_9407801.png" not in html
+    assert "ce_9407810.png" in html and "ce_9407811.png" not in html
+
+
+def test_grand_mode_portrait_ces_and_badge():
+    html = tu.build_html(_model(True))
+    assert "{{" not in html
+    assert '<span class="mode-badge grand">冠位助战</span>' in html
+    assert 'mode-badge normal' not in html
+    assert html.count('class="gw') == 2
+    assert 'class="gw gd"' in html
+    assert "art_300800_n.png" in html and "art_2800100_n.png" in html
+    assert "face_300800.png" not in html and "face_2800100.png" not in html
+    # 冠位席 3 张 + 普通席 1 张（数据里普通席有 2 张也只取 1）
+    assert html.count('class="gce"') == 4
+    assert "ceface_9407800.png" in html and "ceface_9407802.png" in html
+    assert "ceface_9407810.png" in html and "ceface_9407811.png" not in html
+    assert 'src="../assets/ce_9407800.png"' not in html
+    assert "white-space:nowrap" in html  # 模式徽标不竖排折行
+
+
+def test_maps_for_fetcher():
+    grand = _model(True)
+    gm = tu.grand_map(grand)
+    assert gm["art_300800_n.png"].endswith("/NarrowFigure/300800/300800@0.png")
+    assert gm["ceface_9407800.png"].endswith("/EquipFaces/f_9407800" + "0.png")
+    assert gm["grandcls_10003.png"].endswith("/ClassIcons/class1_10003.png")
+    nm = tu.face_map(_model(False))
+    assert nm["face_300800.png"].endswith("/Faces/f_3008000.png")
+    assert "art_300800_n.png" not in nm

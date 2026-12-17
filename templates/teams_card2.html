@@ -11,6 +11,12 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .now{position:absolute;right:40px;top:30px;font-size:11px;color:#7E8CA2}
 .filter{margin-top:6px;font-size:12px;color:#C9A227}
 .title{margin-top:8px;font-size:27px;color:var(--gold-hi);letter-spacing:.05em}
+.mode-badge{display:inline-block;margin-left:12px;vertical-align:middle;font-size:12px;white-space:nowrap;
+  line-height:1.7;letter-spacing:.12em;padding:0 10px;border-radius:999px}
+.mode-badge.normal{color:#B9C7DA;background:rgba(126,140,162,.14);
+  box-shadow:inset 0 0 0 1px rgba(201,162,39,.35)}
+.mode-badge.grand{color:#1B1405;background:linear-gradient(180deg,#F8EDCB,#C9A227);
+  box-shadow:0 0 10px rgba(201,162,39,.35),inset 0 0 0 1px rgba(255,255,255,.35)}
 .sub{margin-top:6px;font-size:13px;color:var(--text-2)}
 .stat{margin-top:10px;font-size:12px;color:#8FA2BC}
 .stat b{color:var(--gold);font-weight:400;font-size:15px}
@@ -42,6 +48,21 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .seat .np.bronze{background:linear-gradient(180deg,#E8C6A6,#B4814E)}
 .seat .bk{position:absolute;left:0;right:0;bottom:0;font-size:10px;text-align:center;
   background:rgba(20,40,70,.85);color:#BFD2EA}
+/* 冠位助战：竖版立绘框 + 框底礼装（冠位 3 / 普通 1） */
+.seat .gw{position:relative;border-radius:10px;overflow:hidden;background:var(--slot);
+  box-shadow:0 0 0 1.5px rgba(201,162,39,.45)}
+.seat .gw.gd{box-shadow:0 0 0 2px rgba(248,237,203,.85),0 0 14px rgba(201,162,39,.40)}
+.seat .gw .art{display:block;object-fit:cover;object-position:center}
+.seat .gw .cl{left:4px;top:4px;width:24px;height:24px}
+.seat .gw .np{right:4px;top:4px}
+.seat .gw .bk{top:34px;bottom:auto;left:4px;right:auto;width:auto;padding:0 4px;border-radius:3px}
+.seat .gw .ces{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;
+  gap:2px}
+.seat .gw .gce{position:relative;overflow:hidden;background:#0F1729;
+  box-shadow:inset 0 0 0 1px rgba(201,162,39,.35)}
+.seat .gw .gce img{display:block;object-fit:cover;object-position:center}
+.seat .gw .gce .clv{position:absolute;right:3px;bottom:2px;font-size:9.5px;line-height:1.35;
+  color:#E7EEF9;padding:0 4px;border-radius:3px;background:rgba(8,14,24,.80)}
 .seat .stars{margin-top:5px;font-size:14px;letter-spacing:1.5px;text-align:center}
 .seat .stars.gold{color:#F2D98A}
 .seat .stars.silver{color:#C9D6E6}
@@ -68,7 +89,7 @@ body{padding:34px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   <div class="head">
     <div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;Chaldea 共享阵容</div>
     <div class="now">生成时间 {{NOW}}</div>
-    <div class="title">{{TITLE}}</div>
+    <div class="title">{{TITLE}}<span class="mode-badge {{MODE_CLASS}}">{{MODE_LABEL}}</span></div>
     <div class="sub">{{SUB}}</div>
     <div class="stat">{{TAG}}　共 <b>{{COUNT}}</b> 队　{{AP}} AP　{{HINT}}</div>
     <div class="filter">{{FILTER}}</div>
