@@ -100,23 +100,26 @@ depends: []
 10. 关卡配置卡（`fgo阵容配置` / `fgo阵容敌方配置`，可跟活动名/关卡名/关卡 ID；无参数沿用上次阵容查询，否则取当前 JP 关卡）：
    - 独立新卡：`templates/quest_config_card.html`，数据**统一取 Atlas JP 关卡 phase 接口**
      （`fetch_quest(qid, phase, "JP")`，JP 缺失才回落 CN）；中文没有就显示日文；
-   - 输出接口可得内容：关卡基础信息（ID/phase/类型/AP/推荐 Lv/羁绊/经验/地点/章节/开放关闭时间）、
-     编队限制 `restrictions`（名称 + dialog/notice + 机制类型）、每个 WAVE 敌方（头像、名字、职阶、
-     Lv/HP/ATK/充能/npcId、技能名/CD、职阶被动、宝具、特性）；战利品 `drops` 按
+   - 输出接口可得内容：关卡基础信息（类型/阶段/AP/推荐 Lv/羁绊/经验/地点/章节/开放关闭时间/已知场地特性）、
+     编队限制 `restrictions`（名称 + dialog/notice + 机制类型/频率）、每个 WAVE 敌方（头像、名字、职阶、
+     属性、Lv/HP/ATK/充能/npcId、技能名/CD、职阶被动、宝具、翻译后的特性）；战利品 `drops` 按
      `(type, objectId)` 聚合，期望 = Σ(`dropExpected` × `num`)，显示数量档位、样本局数，QP=objectId 1；
-     非 item 类型单列「其他掉落类型」；通关奖励读 `gifts` / `presents` / `phaseGifts`；另附
-     `extraDetail` / `availableEnemyHashes` / `afterClear` / `individuality` / `messages` / `hints` 等原始字段；
+     非 item 类型与 item 合并展示，用本地 `svt_info` 补名字/Atlas Faces 图标（如 objectId 9770500 =
+     睿智的业火）；通关奖励读 `gifts` / `presents` / `phaseGifts`；
+   - **不再输出**「关卡信息」里的关卡 ID 与整段「接口附加信息」（`extraDetail`/hashes/groups/messages 等原始字段已去掉）；
+     WAVE 的 `场地效果` / `开场效果` 只有接口 ID、无法翻译，直接显示 `获取失败`；
    - 素材图标取 Atlas `Items/{id}.png`，敌方头像取 `svt.face`，敌方技能图标取技能 `icon` URL；
      物品名本地 `item_names` 优先，缺了显示 `item #id`；职阶图标用本地 `{class}_silver.png`；
    - **可翻译字段先翻译**：特性译名来自 fgo-wiki（`/home/user/fgo-wiki/generate.py::TRAIT_NAME_CN` /
      `data/trait_translations.json`，运行时读已同步的 `fgo.db` `trait_entities`；无 fgo-wiki 运行时依赖），
      并补充职阶/属性/场地（`fieldAir`→空中 等）映射；敌方特性行隐藏内部技术项（可参战/非从者等），
-     职阶与属性单独显示（如 `狂战士`、`属性 天`）；`individuality`/`phaseIndividuality` 也转成
-     `关卡/场地特性：空中` / `未知特性 #ID`；`afterClear`、关卡/消耗类型、限制类型与频率、`groups`、
-     `extraDetail` 键值、宝具 rank/card（`なし`→无、`1`→技（蓝））、非 item 掉落/奖励类型均中文化；
-   - 仍无法翻译的字段：`场地效果 #404350` / `开场效果 #101` 等只有 ID 无名称；敌方技能/宝具/限制原文为日文；
-     Atlas 不提供成段战斗效果说明；
-   - **战斗效果长文不在 Atlas 接口中**：只输出敌方技能/被动/特性等结构化信息与原始附加字段，
+     职阶与属性单独显示（如 `狂战士`、`属性 天`）；已知的 `individuality`/`phaseIndividuality` 场地特性
+     显示在「关卡信息 → 场地特性」（如 `空中`），未知项不再输出；`afterClear`、关卡类型、
+     限制类型与频率、宝具 rank/card（`なし`→无、`1`→技（蓝））中文化；非 item 掉落/奖励用本地
+     `svt_info` 补中文名 + `Faces/f_{id}0.png` 图标；
+   - 仍无法翻译的字段：`场地效果` / `开场效果` 只有接口 ID（卡片直接显示 `获取失败`）；
+     敌方技能/宝具/限制原文为日文；Atlas 不提供成段战斗效果说明；
+   - **战斗效果长文不在 Atlas 接口中**：只输出敌方技能/被动/特性等结构化信息，
      不做 wiki 长文解析；`drops` 为 Atlas 统计估算，不标必掉；
    - 两个命令当前都出同一张全量配置卡（先全量，后续按展示做减法）；文字降级 `format_text`。
 
@@ -194,6 +197,7 @@ depends: []
 | 2026-12-17 | 详细操作图细节：操作者/目标头像放大到 28px（与技能图标一致，出卡操作者同）；技能目标紧跟技能名右侧同行；出卡目标移到回合头 `WAVE 回合N` 后放大显示 | 本次 |
 | 2026-12-17 | 新增独立关卡配置卡 `fgo阵容配置` / `fgo阵容敌方配置`：JP 关卡基础信息/编队限制/敌方技能特性/掉落聚合/通关奖励/接口附加字段全量输出；素材图标与敌方头像远程；文档与测试同步 | 本次 |
 | 2026-12-17 | 关卡配置卡中文化：特性/场地/属性/额外配置/限制/掉落与奖励类型/宝具卡色等译名（来源 fgo-wiki trait 翻译契约 + 本地 `trait_entities`）；隐藏内部技术特性；文档与测试同步 | 本次 |
+| 2026-12-17 | 关卡配置卡精简：去掉关卡信息里的关卡 ID 与整个接口附加信息区；WAVE 场地/开场效果显示「获取失败」；非 item 掉落用 `svt_info` 解析为中文名（9770500→睿智的业火）并与普通掉落同网格展示；已知场地特性保留在关卡信息 | 本次 |
 | 2026-12-17 | 阵容卡明确双模式：有冠位从者（`grandSvt`）→「支持冠位从者」竖版立绘，冠位从者用蓝白冠位框+3 张礼装，普通从者置灰框+1 张礼装；无冠位 →「普通阵容」头像+1 张礼装；等级/技能/追加移入框内（等级在礼装上方），满破改用礼装右下角图标，宝具角标仅 5 宝金色；新增 `tests/test_teams_ui.py` | 本次 |
 | 2026-12-17 | 阵容卡细节：羁绊礼装按 `grandBondEquipSkillChange` 区分通常效果（羁绊礼装图标）与 50NP 效果（显示 `NP` 文字徽标）；礼装槽严格固定（冠位 3 槽/普通 1 槽，缺槽灰底「无礼装要求」，保留 `slot` 1/2/3 不压缩）；普通席无礼装只占 1 槽灰底，不占 3 槽高度 | 本次 |
 | 2026-12-17 | 修复 `fgo阵容 终章击退战 骑`：`_split_quest_servant` 不把职阶词「骑」拆成从者「骑士迪昂」，保留活动+职阶给排期映射（qid 4000812） | 本次 |

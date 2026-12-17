@@ -43,7 +43,7 @@ def _quest():
             {"type": "servant", "objectId": 9770500, "num": 8,
              "dropCount": 10, "runs": 100, "dropExpected": 0.1, "dropVariance": 0.0},
         ],
-        "stages": [{"wave": 1, "enemies": [{
+        "stages": [{"wave": 1, "fieldAis": [{"id": 404350}], "startEffectId": 101, "enemies": [{
             "name": "テスト敵",
             "lv": 100, "hp": 402194, "atk": 12345, "chargeTurn": 5,
             "npcId": 3003605,
@@ -83,30 +83,37 @@ def test_build_model_and_html_contains_all_sections(monkeypatch):
     def fake_item_names():
         return {1: "量子", 102: "赤铜果实", 50: "梦火"}
     monkeypatch.setattr(qc, "_item_names", fake_item_names)
+    monkeypatch.setattr(qc, "_svt_name",
+                        lambda oid: {9570500: "测试从者", 9770500: "测试素材"}.get(oid, ""))
     m = qc.build_model(123, 1, _quest())
     assert m["name"] == "テスト追憶戦α"
     assert m["restrictions"][0]["name"] == "グランドサーヴァント 6騎まで編成可能"
-    assert len(m["drops"]) == 2 and len(m["other_drops"]) == 1
+    assert len(m["drops"]) == 3
+    assert "other_drops" not in m
     assert any(g["name"] == "梦火" for g in m["gifts"] if g["type"] == "item")
     assert m["restrictions"][0]["type_cn"] == "冠位编成限制"
     assert m["restrictions"][0]["frequency_cn"] == "仅一次"
     html = qc.build_html(m)
     assert "{{" not in html
     for s in ("关卡信息", "编队条件 / 限制", "敌方配置", "战利品 / 掉落统计",
-              "通关奖励", "接口附加信息（日服）",
+              "通关奖励",
               "テスト追憶戦α", "グランドサーヴァント 6騎まで編成可能",
               "テスト敵", "狂战士", "HP 402,194", "イン・ジ・エア", "ハレーション",
               "赤铜果实", "量子", "item_102.png", "item_1.png",
-              "enemy_1_0.png", "skill_00600.png", "梦火", "从者 #9570500",
-              "从者类 #9770500", "冠位编成限制", "仅一次", "启用冠位编成",
-              "冠位编成初始站位", "空中", "未知特性 #94000180",
-              "超巨大", "人类威胁", "技（蓝）", "无",
-              "1_0105_664196c"):
+              "enemy_1_0.png", "skill_00600.png", "梦火", "测试从者",
+              "drop_9570500.png", "测试素材", "drop_9770500.png",
+              "冠位编成限制", "仅一次", "场地特性", "空中",
+              "场地效果：获取失败", "开场效果：获取失败",
+              "超巨大", "人类威胁", "技（蓝）", "无"):
         assert s in html, s
+    assert "关卡 ID" not in html
+    assert "接口附加信息" not in html
     assert "activeGrandBoard" not in html
     assert "isUseGrandBoard" not in html
     assert "superGiant" not in html
     assert "servant #" not in html
+    assert "enemyHash" not in html
+    assert "extraDetail" not in html
     assert "数量档位 400K / 1M" in html
     assert "期望 <b>780K</b>/局" in html
     assert "无编队限制" not in html
