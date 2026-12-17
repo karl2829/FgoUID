@@ -7,7 +7,6 @@
 """
 from __future__ import annotations
 
-import glob
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -29,27 +28,58 @@ ICONS = {
     "quick": "026__759-255_157x118.png",     # ef_ring_green_slash 绿色环斩
 }
 
-FONT_CANDIDATES = [
+CARD_FONTS = [
+    ("assets/fonts_local/方正小标宋_GBK.ttf", "CN"),
+    ("assets/fonts_local/FZXiaoBiaoSong-B05S.ttf", "CN"),
+    ("assets/fonts_local/FOT-TelopMinProN-B.otf", "JP"),
+    ("assets/fonts_local/test-tsukuaoldminpr6n-b.otf", "JP"),
+    ("assets/fonts/NotoSerifSC-Black.subset.ttf", "CN"),
+    ("assets/fonts/ShipporiMincho-Bold.subset.ttf", "JP"),
+]
+SYSTEM_FONTS = [
     "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
     "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
-    "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
 ]
+ROOT_DIR = Path(__file__).resolve().parent.parent
 
 
-def _font(size: int) -> ImageFont.FreeTypeFont:
-    for p in FONT_CANDIDATES:
-        if Path(p).exists():
+def _covers(path: str, text: str) -> bool:
+    """字体是否覆盖 text 的全部字形（按 cmap 查，避免豆腐块）。"""
+    try:
+        from fontTools.ttLib import TTFont
+        cmap = TTFont(path, lazy=True).getBestCmap()
+        return all(ord(c) in cmap for c in text)
+    except Exception:
+        try:
+            font = ImageFont.truetype(path, 32)
+            return all(font.getmask(c).getbbox() for c in text)
+        except Exception:
+            return False
+
+
+def _font_for(text: str, size: int) -> ImageFont.FreeTypeFont:
+    # 与卡片标题同一套字体栈：自备商业字体（本地）> 随包 Noto Serif SC（中文衬线）
+    cands = []
+    for rel, _kind in CARD_FONTS:
+        p = ROOT_DIR / rel
+        if p.is_file():
+            cands.append(str(p))
+    # 自备字体目录里的任意 ttf/otf（按优先级未命中时兜底）
+    local = ROOT_DIR / "assets" / "fonts_local"
+    if local.is_dir():
+        for ext in ("*.ttf", "*.otf"):
+            cands += sorted(str(x) for x in local.glob(ext))
+    cands += SYSTEM_FONTS
+    for p in cands:
+        if _covers(p, text):
             return ImageFont.truetype(p, size)
-    hits = glob.glob("/usr/share/fonts/**/wqy*.ttc", recursive=True)
-    if not hits:
-        raise SystemExit("找不到中文字体（wqy-zenhei/wqy-microhei/NotoSansCJK）")
-    return ImageFont.truetype(hits[0], size)
+    raise SystemExit(f"没有覆盖「{text}」的字体（检查 assets/fonts 与 assets/fonts_local）")
 
 
 def _text_mask(text: str, font_size: int, size: tuple[int, int], y_ratio: float = 0.52):
     """返回 (填充蒙版, 深棕内描边蒙版, 彩色外描边蒙版)，均与画布同尺寸。"""
     w, h = size
-    font = _font(font_size)
+    font = _font_for(text, font_size)
     def render(stroke: int, fill=255):
         im = Image.new("L", size, 0)
         d = ImageDraw.Draw(im)

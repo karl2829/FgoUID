@@ -71,4 +71,4 @@ FGO_WIKI=/path/to/fgo-wiki python tools/sync_all.py --check
 | `prune_db_history.sh` | 数据库历史只保留最近 N 版，压 .git 体积 |
 
 ## 开发期素材生成
-- `make_card_assets.py` —— 生成 `assets/cards/{cmd,crit,np}_{buster,arts,quick}.png`（解包卡底 + 自绘文字）；换字/换色改里头的 `TEXTS`/`ACCENT` 重跑。
+- `make_card_assets.py` —— 生成 `assets/cards/{cmd,crit,np}_{buster,arts,quick}.png`（解包卡底 + 颜色图标 + 自绘文字，字体用随包 Noto Serif SC Black（有 fonts_local 商业字体则优先））；换字/换色改 `TEXTS`/`ACCENT` 重跑。

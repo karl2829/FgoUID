@@ -264,7 +264,7 @@ fgo<功能>
 | 职阶图标（卡片内） | `assets/cls_<class>{,_silver,_bronze}.png`、`card/assets/<class>_{gold,silver,bronze}.png` | 标准职阶用原有 CDN 版；**特殊职阶**（alterego / pretender / mooncancer / avenger / foreigner）从解包 `DownloadClassIconsAtlas` 重建，映射记在 `overrides/class_icons.json` |
 | 冠位卡用图标 | `assets/grand/bond_ce.png`、`assets/grand/ce_mb_star.png` | 解包 `CommonUIAtlas`（羁绊礼装圆章、满破星 `icon_star_small_gold`） |
 | 指令卡（从者卡） | `card/assets/card_Q.png` / `card_A.png` / `card_B.png` | 现有英文版（Quick/Arts/Buster）；**中文版已拼好放在 `assets/cards/cmd_*.png`**，要换随时可换 |
-| 指令卡 / 宝具卡 / 暴击卡（通用） | `assets/cards/cmd_*.png`、`crit_*.png`、`np_*.png`（各红/蓝/绿 3 张） | **三层**：解包 `CommandAtlas` 卡底 + 颜色图标（`ef_cardsealed_burst` / `ef_star_burst_blue` / `ef_ring_green_slash`）+ 文泉驿正黑自绘文字（`tools/make_card_assets.py`）|
+| 指令卡 / 宝具卡 / 暴击卡（通用） | `assets/cards/cmd_*.png`、`crit_*.png`、`np_*.png`（各红/蓝/绿 3 张） | **三层**：解包 `CommandAtlas` 卡底 + 颜色图标（`ef_cardsealed_burst` / `ef_star_burst_blue` / `ef_ring_green_slash`）+ 自绘文字（`tools/make_card_assets.py`，字体栈同卡片标题：本地商业字体 > Noto Serif SC Black）|
 
 ### 4.2 远程（Atlas API，首次下载后缓存到 `art_v2/`）
 
