@@ -21,6 +21,56 @@ TEMPLATE = PKG / "templates" / "quest_config_card.html"
 CARD_ASSETS = PKG / "card" / "assets"
 ITEM_ICON = "https://static.atlasacademy.io/JP/Items/{}.png"
 
+# 中文译名来源：fgo-wiki 的翻译契约（data/trait_translations.json / generate.py TRAIT_NAME_CN）
+# 已随 traits/trait_entities 同步进 fgo.db；以下为运行时结构化字段/场地/附加配置补充映射。
+ATTR_CN = {"earth": "地", "human": "人", "sky": "天", "star": "星", "beast": "兽"}
+STRUCT_TRAIT_CN = {
+    "attributeEarth": "地属性", "attributeHuman": "人属性", "attributeSky": "天属性",
+    "attributeStar": "星属性", "attributeBeast": "兽属性",
+    "classSaber": "剑士职阶", "classArcher": "弓兵职阶", "classLancer": "枪兵职阶",
+    "classRider": "骑兵职阶", "classCaster": "魔术师职阶", "classAssassin": "暗杀者职阶",
+    "classBerserker": "狂战士职阶", "classRuler": "裁定者职阶", "classAvenger": "复仇者职阶",
+    "classAlterEgo": "Alterego职阶", "classMoonCancer": "MoonCancer职阶",
+    "classForeigner": "降临者职阶", "classPretender": "伪阶职阶", "classShielder": "盾兵职阶",
+    "canBeInBattle": "可参战", "notBasedOnServant": "非从者", "servant": "从者",
+    "standardClassServant": "标准职阶从者", "unknown": "未知",
+    "genderFemale": "女性", "genderMale": "男性", "genderUnknown": "性别不明",
+    "alignmentLawful": "秩序", "alignmentChaotic": "混沌", "alignmentNeutral": "中立",
+    "alignmentGood": "善", "alignmentEvil": "恶", "alignmentBalanced": "中庸",
+}
+FIELD_TRAIT_CN = {
+    "fieldAir": "空中", "fieldSunlight": "阳光照射", "fieldShore": "水边",
+    "fieldForest": "森林", "fieldBurning": "燃烧", "fieldCity": "都市",
+    "fieldImaginarySpace": "虚数空间", "fieldShoreOrImaginarySpace": "水边或虚数空间",
+    "fieldDarkness": "黑暗", "fieldHeaven": "天堂", "fieldHell": "地狱",
+    "fieldWater": "水边",
+}
+# 这些是结构/内部特性，已在职阶/属性列显示或不具展示意义，不重复进「特性」行
+TRAIT_HIDE = {
+    "canBeInBattle", "notBasedOnServant", "servant", "standardClassServant", "unknown",
+    "genderFemale", "genderMale", "genderUnknown",
+    "alignmentLawful", "alignmentChaotic", "alignmentNeutral",
+    "alignmentGood", "alignmentEvil", "alignmentBalanced",
+}
+QUEST_TYPE_CN = {"event": "活动关卡", "free": "自由关卡", "main": "主线关卡",
+                 "rankup": "强化关卡", "interlude": "幕间物语", "challenge": "挑战关卡",
+                 "daily": "日常关卡", "eventReward": "活动奖励关卡"}
+AFTER_CLEAR_CN = {"repeatLast": "可重复挑战", "close": "通关后关闭", "open": "保持开放",
+                  "none": "无"}
+CONSUME_TYPE_CN = {"ap": "AP", "item": "道具"}
+FREQUENCY_CN = {"once": "仅一次", "every": "每次", "daily": "每日", "weekly": "每周",
+                "repeat": "可重复"}
+RESTRICTION_TYPE_CN = {"activeGrandBoard": "冠位编成限制"}
+GROUP_TYPE_CN = {"eventQuest": "活动任务组", "shareQuestInfo": "分享关卡信息"}
+EXTRA_KEY_CN = {"useEventDeckNo": "活动编队编号", "isUseGrandBoard": "启用冠位编成",
+                "isUseGrandBoardInitPos": "冠位编成初始站位", "ignoreSyncEquipGrand": "忽略同步冠位礼装"}
+GIFT_TYPE_CN = {"item": "道具", "servant": "从者", "equip": "礼装",
+                "commandCode": "指令纹章", "questRewardIcon": "奖励图标"}
+DROP_TYPE_CN = {"item": "道具", "servant": "从者"}
+CARD_CN = {"1": "技（蓝）", "2": "力（红）", "3": "迅（绿）", "4": "Extra"}
+RANK_CN = {"なし": "无", "-": "无", "": "无"}
+_TRAIT_NAMES: dict[str, str] | None = None
+
 CLASS_LABEL = {
     "saber": "剑士", "archer": "弓兵", "lancer": "枪兵", "rider": "骑兵",
     "caster": "魔术师", "assassin": "暗杀者", "berserker": "狂战士",
@@ -71,6 +121,90 @@ def _item_names() -> dict[int, str]:
 
 def _item_name(iid: int) -> str:
     return _item_names().get(int(iid)) or f"item #{int(iid)}"
+
+
+def _trait_names() -> dict[str, str]:
+    global _TRAIT_NAMES
+    if _TRAIT_NAMES is None:
+        out: dict[str, str] = {}
+        try:
+            con = sqlite3.connect(f"file:{chaldea.DB_PATH}?mode=ro", uri=True)
+            try:
+                for key, name in con.execute("SELECT key, name FROM trait_entities"):
+                    out[str(key)] = str(name or "")
+            finally:
+                con.close()
+        except Exception:
+            out = {}
+        _TRAIT_NAMES = out
+    return _TRAIT_NAMES
+
+
+def _trait_label(key: str, fallback: str = "") -> str:
+    key = str(key or "")
+    if not key:
+        return str(fallback or "")
+    if key in _trait_names():
+        return _trait_names()[key]
+    if key in FIELD_TRAIT_CN:
+        return FIELD_TRAIT_CN[key]
+    if key in STRUCT_TRAIT_CN:
+        return STRUCT_TRAIT_CN[key]
+    return str(fallback or key)
+
+
+def _enemy_traits(traits: list) -> list[str]:
+    out = []
+    for t in traits or []:
+        if not isinstance(t, dict):
+            continue
+        key = str(t.get("name") or "")
+        if not key or key in TRAIT_HIDE or key.startswith("attribute") or key.startswith("class"):
+            continue
+        label = _trait_label(key)
+        if label and label not in out:
+            out.append(label)
+    return out
+
+
+def _indiv_label(x) -> str:
+    if not isinstance(x, dict):
+        return str(x)
+    key = str(x.get("name") or "")
+    iid = x.get("id")
+    if key in FIELD_TRAIT_CN:
+        return FIELD_TRAIT_CN[key]
+    if key in ("unknown", ""):
+        return f"未知特性 #{iid}" if iid is not None else "未知特性"
+    if key in _trait_names():
+        return _trait_names()[key]
+    if key in STRUCT_TRAIT_CN:
+        return STRUCT_TRAIT_CN[key]
+    return key
+
+
+def _fmt_field_value(v) -> str:
+    if isinstance(v, bool):
+        return "是" if v else "否"
+    if isinstance(v, (list, tuple)):
+        return "、".join(str(x) for x in v)
+    if v in (0, 1) and isinstance(v, int):
+        return "是" if v else "否"
+    return str(v)
+
+
+def _extra_detail_text(d: dict) -> str:
+    parts = []
+    for k, v in d.items():
+        label = EXTRA_KEY_CN.get(str(k), str(k))
+        if isinstance(v, list):
+            val = "、".join(str(x) for x in v)
+        elif isinstance(v, bool) or (isinstance(v, int) and v in (0, 1)):
+            val = "是" if v else "否"
+        else:
+            val = str(v)
+        parts.append(f"{label}={val}")
+    return "；".join(parts)
 
 
 def _item_asset(model: dict, iid: int) -> str:
@@ -165,11 +299,13 @@ def _restrictions(quest: dict) -> list[dict]:
         notice = _clean(r.get("noticeMessage"))
         if not name and not dialog and not notice:
             continue
+        rtype = str(restr.get("type") or "")
+        freq = str(r.get("frequencyType") or "")
         out.append({
             "name": name, "dialog": dialog, "notice": notice,
-            "type": str(restr.get("type") or ""),
+            "type": rtype, "type_cn": RESTRICTION_TYPE_CN.get(rtype, rtype),
             "priority": r.get("priority"),
-            "frequency": str(r.get("frequencyType") or ""),
+            "frequency": freq, "frequency_cn": FREQUENCY_CN.get(freq, freq),
         })
     return out
 
@@ -187,7 +323,7 @@ def _gift_rows(quest: dict, model: dict) -> list[dict]:
             name = _item_name(oid)
             icon = _item_asset(model, oid)
         else:
-            name = f"{typ} #{oid}"
+            name = f"{GIFT_TYPE_CN.get(typ, typ)} #{oid}"
             icon = ""
         out.append({"type": typ, "object_id": oid, "num": num,
                     "name": name, "icon": icon, "where": where})
@@ -212,27 +348,35 @@ def _extra_rows(quest: dict) -> list[dict]:
     def put(k: str, v):
         if v is None or v == "" or v == [] or v == {}:
             return
-        if isinstance(v, (dict, list)):
-            text = json.dumps(v, ensure_ascii=False)
-        else:
-            text = str(v)
-        rows.append({"k": k, "v": text})
+        rows.append({"k": k, "v": str(v)})
 
-    for k in ("phase", "afterClear", "consumeType", "consumeItem", "enemyHash",
-              "availableEnemyHashes", "groups", "extraDetail"):
-        put(k, quest.get(k))
-    for k in ("individuality", "phaseIndividuality"):
-        v = quest.get(k) or []
+    put("阶段", quest.get("phase"))
+    if quest.get("afterClear"):
+        put("通关后", AFTER_CLEAR_CN.get(str(quest["afterClear"]), quest["afterClear"]))
+    if quest.get("consumeType"):
+        put("消耗类型", CONSUME_TYPE_CN.get(str(quest["consumeType"]), quest["consumeType"]))
+    put("敌方哈希", quest.get("enemyHash"))
+    hashes = quest.get("availableEnemyHashes") or []
+    if hashes:
+        put("可用敌方哈希", "、".join(str(x) for x in hashes))
+    groups = quest.get("groups") or []
+    if groups:
+        bits = []
+        for g in groups:
+            if isinstance(g, dict):
+                gtype = str(g.get("type") or "")
+                bits.append(f"{GROUP_TYPE_CN.get(gtype, gtype)} #{g.get('groupId')}")
+        if bits:
+            put("分组", "、".join(bits))
+    ed = quest.get("extraDetail")
+    if isinstance(ed, dict) and ed:
+        put("额外配置", _extra_detail_text(ed))
+    for key, label in (("individuality", "关卡/场地特性"), ("phaseIndividuality", "阶段特性")):
+        v = quest.get(key) or []
         if isinstance(v, list) and v:
-            bits = []
-            for x in v:
-                if isinstance(x, dict):
-                    bits.append(f"{x.get('name') or 'unknown'}({x.get('id')})")
-                else:
-                    bits.append(str(x))
-            put(k, "、".join(bits))
-    for k in ("messages", "hints"):
-        v = quest.get(k) or []
+            put(label, "、".join(_indiv_label(x) for x in v))
+    for key, label in (("messages", "消息"), ("hints", "提示")):
+        v = quest.get(key) or []
         if isinstance(v, list) and v:
             parts = []
             for x in v:
@@ -241,10 +385,11 @@ def _extra_rows(quest: dict) -> list[dict]:
                                      json.dumps(x, ensure_ascii=False)))
                 else:
                     parts.append(str(x))
-            put(k, "；".join(parts))
-    for k in ("scripts", "phaseScripts"):
-        v = quest.get(k) or []
-        put(k, v)
+            put(label, "；".join(parts))
+    for key, label in (("scripts", "脚本"), ("phaseScripts", "阶段脚本")):
+        v = quest.get(key) or []
+        if v:
+            put(label, json.dumps(v, ensure_ascii=False))
     return rows
 
 
@@ -276,8 +421,9 @@ def _enemy_model(e: dict, wi: int, ei: int, model: dict) -> dict:
                 icon += ".png"
             model["assets"][icon] = icon_url
         cd = sk.get("coolDown") or []
+        cd_val = cd[0] if isinstance(cd, list) and cd else None
         skills.append({"name": str(sk.get("name") or ""), "icon": icon,
-                       "cooldown": cd[0] if isinstance(cd, list) and cd else None})
+                       "cooldown": cd_val if cd_val else None})
     passives = []
     cp = e.get("classPassive")
     if isinstance(cp, dict):
@@ -291,15 +437,16 @@ def _enemy_model(e: dict, wi: int, ei: int, model: dict) -> dict:
                 passives.append(str(p.get("name")))
     np_raw = e.get("noblePhantasm") if isinstance(e.get("noblePhantasm"), dict) else {}
     np = np_raw.get("noblePhantasm") if isinstance(np_raw.get("noblePhantasm"), dict) else {}
-    traits = []
-    for t in e.get("traits") or []:
-        if isinstance(t, dict) and t.get("name"):
-            traits.append(str(t.get("name")))
+    traits = _enemy_traits(e.get("traits") or [])
+    attr_raw = str(svt.get("attribute") or "")
+    np_rank = str(np.get("rank") or "")
+    np_card = str(np.get("card") or "")
     return {
         "name": str(e.get("name") or svt.get("name") or "未知敌人"),
         "class_name": cls_raw,
         "class_label": _class_label(cls_raw),
         "class_icon": cls_icon if (CARD_ASSETS / cls_icon).is_file() else "",
+        "attribute": ATTR_CN.get(attr_raw, attr_raw),
         "lv": int(e.get("lv") or 0),
         "hp": int(e.get("hp") or 0),
         "atk": int(e.get("atk") or 0),
@@ -311,8 +458,8 @@ def _enemy_model(e: dict, wi: int, ei: int, model: dict) -> dict:
         "skills": skills,
         "passives": passives,
         "np_name": str(np.get("name") or ""),
-        "np_rank": str(np.get("rank") or ""),
-        "np_card": str(np.get("card") or ""),
+        "np_rank": RANK_CN.get(np_rank, np_rank) or "—",
+        "np_card": CARD_CN.get(np_card, np_card) or "—",
     }
 
 
@@ -336,8 +483,8 @@ def build_model(qid: int, phase: int, quest: dict) -> dict:
             return
         info.append({"k": k, "v": str(v)})
 
-    add_info("关卡 ID", f"{int(qid)} / phase {int(phase or 0)}")
-    add_info("类型", quest.get("type"))
+    add_info("关卡 ID", f"{int(qid)} / 阶段 {int(phase or 0)}")
+    add_info("类型", QUEST_TYPE_CN.get(str(quest.get("type") or ""), quest.get("type")))
     add_info("消费 AP", quest.get("consume"))
     add_info("推荐 Lv", quest.get("recommendLv"))
     add_info("羁绊", quest.get("bond"))
@@ -345,8 +492,8 @@ def build_model(qid: int, phase: int, quest: dict) -> dict:
     add_info("地点", quest.get("spotName"))
     add_info("章节", quest.get("warLongName"))
     add_info("Battle 数", len(quest.get("stages") or []))
-    add_info("phase 列表", "/".join(str(x) for x in quest.get("phases") or []))
-    add_info("afterClear", quest.get("afterClear"))
+    add_info("阶段列表", "/".join(str(x) for x in quest.get("phases") or []))
+    add_info("通关后", AFTER_CLEAR_CN.get(str(quest.get("afterClear") or ""), quest.get("afterClear")))
     for fld, label in (("openedAt", "开放时间"), ("closedAt", "关闭时间"),
                        ("noticeAt", "公告时间")):
         ts = quest.get(fld)
@@ -384,7 +531,7 @@ def build_model(qid: int, phase: int, quest: dict) -> dict:
             g["buckets_text"] = " / ".join(_fmt_num(x) for x in g["buckets"]) or "—"
             model["drops"].append(g)
         else:
-            g["name"] = f"{g['type']} #{g['object_id']}"
+            g["name"] = f"{DROP_TYPE_CN.get(g['type'], g['type'])}类 #{g['object_id']}"
             g["expected_text"] = _fmt_num(g["expected"])
             g["buckets_text"] = " / ".join(_fmt_num(x) for x in g["buckets"]) or "—"
             model["other_drops"].append(g)
@@ -447,10 +594,10 @@ def _restrictions_html(model: dict) -> str:
         if r.get("notice") and r["notice"] not in (r.get("name"), r.get("dialog")):
             bits.append(f'<div class="rnotice">{_esc(r["notice"])}</div>')
         meta = []
-        if r.get("type"):
-            meta.append(str(r["type"]))
-        if r.get("frequency"):
-            meta.append(str(r["frequency"]))
+        if r.get("type_cn"):
+            meta.append(str(r["type_cn"]))
+        if r.get("frequency_cn"):
+            meta.append(str(r["frequency_cn"]))
         if meta:
             bits.append(f'<div class="rmeta">{_esc(" / ".join(meta))}</div>')
         parts.append('<div class="restriction">' + "".join(bits) + "</div>")
@@ -462,6 +609,8 @@ def _enemy_html(e: dict) -> str:
         f'<div class="eface ph">{_esc(e["class_label"][:1])}</div>'
     cls_icon = _img(e.get("class_icon") or "", "ecls") if e.get("class_icon") else ""
     stats = [f'Lv.{e["lv"]}', f'HP {e["hp"]:,}', f'ATK {e["atk"]:,}']
+    if e.get("attribute"):
+        stats.append(f'属性 {e["attribute"]}')
     if e.get("charge_turn") not in (None, ""):
         stats.append(f'充能 {e["charge_turn"]}')
     if e.get("npc_id"):
@@ -481,7 +630,7 @@ def _enemy_html(e: dict) -> str:
         + (f'<div class="eline"><span class="elabel">技能</span><span class="eval">{"".join(skills)}</span></div>' if skills else "")
         + (f'<div class="eline"><span class="elabel">职阶被动</span><span class="eval">{passives}</span></div>' if passives else "")
         + (f'<div class="eline"><span class="elabel">宝具</span><span class="eval">{_esc(np_name)}'
-           f'<span class="muted-inline">（{_esc(e.get("np_rank") or "—")} / card {_esc(e.get("np_card") or "—")}）</span></span></div>'
+           f'<span class="muted-inline">（{_esc(e.get("np_rank") or "—")} / {_esc(e.get("np_card") or "—")}）</span></span></div>'
            if np_name else "")
         + (f'<div class="eline traits"><span class="elabel">特性</span><span class="eval">{_esc(traits)}</span></div>' if traits else "")
         + '</div>'
@@ -496,11 +645,17 @@ def _waves_html(model: dict) -> str:
         enemies = "".join(_enemy_html(e) for e in w.get("enemies") or [])
         extra = []
         if w.get("field_ais"):
-            extra.append("场地效果 " + " / ".join(str(x) for x in w["field_ais"]))
+            ids = []
+            for x in w["field_ais"]:
+                if isinstance(x, dict):
+                    ids.append(str(x.get("id")))
+                else:
+                    ids.append(str(x))
+            extra.append("场地效果 #" + "/#".join(ids))
         if w.get("start_effect"):
-            extra.append(f"开场效果 {w['start_effect']}")
+            extra.append(f"开场效果 #{w['start_effect']}")
         if w.get("call"):
-            extra.append("call " + json.dumps(w["call"], ensure_ascii=False)[:120])
+            extra.append("召唤 NPC " + json.dumps(w["call"], ensure_ascii=False)[:120])
         parts.append(
             f'<div class="wave"><div class="whead"><span class="wtag">WAVE {int(w["idx"])}</span>'
             f'<span class="wcount">{len(w.get("enemies") or [])} 名敌方</span></div>'
@@ -554,7 +709,7 @@ def _extra_html(model: dict) -> str:
         if len(val) > 1200:
             val = val[:1200] + "…"
         rows.append(f'<div class="xrow"><span>{_esc(x["k"])}</span><code>{_esc(val)}</code></div>')
-    return '<div class="sec"><div class="sec-t">接口附加信息（JP phase）</div>' + "".join(rows) + '</div>'
+    return '<div class="sec"><div class="sec-t">接口附加信息（日服）</div>' + "".join(rows) + '</div>'
 
 
 def build_html(model: dict) -> str:
@@ -566,7 +721,7 @@ def build_html(model: dict) -> str:
         f'推荐 Lv <b>{_esc(_chip_find(model, "推荐 Lv"))}</b>',
         f'羁绊 <b>{_esc(_chip_find(model, "羁绊"))}</b>',
         f'经验 <b>{_esc(_chip_find(model, "经验"))}</b>',
-        f'phase <b>{_esc(model.get("phase") or "")}</b>',
+        f'阶段 <b>{_esc(model.get("phase") or "")}</b>',
     ]
     repl = {
         "NOW": _esc(now),
@@ -594,7 +749,7 @@ def _chip_find(model: dict, label: str) -> str:
 
 
 def format_text(model: dict) -> str:
-    lines = [f"{model.get('name')}　phase {model.get('phase')}　{qid_text(model)}"]
+    lines = [f"{model.get('name')}　阶段 {model.get('phase')}　{qid_text(model)}"]
     for x in model.get("info") or []:
         if x["k"] not in ("关卡 ID",):
             lines.append(f"{x['k']}：{x['v']}")
