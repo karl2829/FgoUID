@@ -34,6 +34,7 @@ bash tools/update_ce.sh --check        # 看礼装是否有新数据
 
 **部署 / 重启 / 排查请按 [`docs/MAINTENANCE.md`](docs/MAINTENANCE.md) 操作**——
 里面有重启纪律（有同步在跑要等）、缓存清理、人工维护文件清单。
+**新从者上线**（含 API 监控、中文试译、通用数值解析、`daily_sync`、验证清单）见 [`docs/NEW-SERVANT-FLOW.md`](docs/NEW-SERVANT-FLOW.md)。
 
 ## 目录职责
 

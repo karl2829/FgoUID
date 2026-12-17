@@ -148,9 +148,12 @@ FGOUID 的 sync 必须校验 `schema_version`，缺产物时直接报错，不�
 
 ### 2.2 新从者上线后
 
+**完整流程见 [`NEW-SERVANT-FLOW.md`](NEW-SERVANT-FLOW.md)**：API 监控 → 拉 JP raw → 中文试译（含人工修正）→
+通用解析回归（如缺数值）→ `tools/daily_sync.py` → 验证/测试 → 补提交。日常只需 `daily_sync.py`。
+
 ```bash
-python tools/sync_ascension.py       # 只补新从者的灵基数据（有本地缓存）
-python tools/make_pool_short.py      # 新卡池补短名（只补缺失，不动手工条目）
+python tools/sync_ascension.py       # 补充：按灵基补阵营/属性/特性（daily_sync 已含该步）
+python tools/make_pool_short.py      # 补充：新卡池补短名（只补缺失，不动手工条目）
 ```
 
 `sync_ascension.py` 命中率不高是正常的：**只有属性随灵基变化的从者**才有行
