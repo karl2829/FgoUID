@@ -890,6 +890,25 @@ async def get_png(qid: int, phase: int | None = None,
         from card import fetch as card_fetch
     assets = model.get("assets") or {}
     images = await asyncio.to_thread(card_fetch.remote_images, assets, 8) if assets else {}
+    # 敌方头像：Atlas 某些 Enemys/{id}00.png 缺失，尝试同组 01.png（更高阶头像）；
+    # 仍取不到就清空 face，模板退回首字占位，避免显示空黑框。
+    changed = False
+    for w in model.get("waves") or []:
+        for e in w.get("enemies") or []:
+            name = e.get("face") or ""
+            if not name or f"../assets/{name}" in images:
+                continue
+            url = assets.get(name, "")
+            if url.endswith("00.png"):
+                alt = url[:-6] + "01.png"
+                blob = await asyncio.to_thread(card_fetch.ensure_remote, name, alt)
+                if blob:
+                    images[f"../assets/{name}"] = blob
+            if f"../assets/{name}" not in images:
+                e["face"] = ""
+                changed = True
+    if changed:
+        html = build_html(model)
     for name in model.get("local_assets") or []:
         p = CARD_ASSETS / name
         if p.is_file():
