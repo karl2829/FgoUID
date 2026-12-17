@@ -16,7 +16,7 @@
 
 ## assets/cards/ —— 指令卡 / 宝具卡 / 暴击卡（解包卡底 + 自绘文字）
 
-`tools/make_card_assets.py` 生成（**正方形 280×280**，2 倍；整张竖版卡底压成正方形保留四边金框圆角），**三层构图**（对齐官方卡）：
+`tools/make_card_assets.py` 生成（**正方形 270×270**，2 倍；整张竖版卡底压成正方形保留四边金框圆角），**三层构图**（对齐官方卡）：
 1. 底板：解包 `CommandAtlas` 红/蓝/绿卡底（`card_buster_red` / `card_arts_blue` / `card_quick_green`）；
 2. **颜色图标层**（官方第二层）：`ef_cardsealed_burst`（红橙爆裂）/ `ef_star_burst_blue`（蓝星芒）/ `ef_ring_green_slash`（绿环斩），
    裁 alpha 包围盒后按卡宽 100% 居中；
@@ -24,7 +24,7 @@
    若 `assets/fonts_local/` 放了自备商业字体（Telop / 筑紫 / 方正小标宋），脚本按栈优先自动改用），
    金色渐变 + 深棕内描边 + 红/蓝/绿外描边 + 右下投影。
 
-| 文件 | 文字（均为 280×280 正方形，文件名 `{cmd,crit,np}_{buster,arts,quick}.png`） |
+| 文件 | 文字（均为 270×270 正方形，文件名 `{cmd,crit,np}_{buster,arts,quick}.png`） |
 |---|---|
 | `cmd_{buster,arts,quick}.png` | 力击 / 技击 / 迅击（游戏原文字精灵，同款卡面） |
 | `crit_{buster,arts,quick}.png` | 暴击（红/蓝/绿） |
