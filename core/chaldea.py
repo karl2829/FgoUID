@@ -919,6 +919,8 @@ def _slot(svt: dict) -> dict:
     info = svt_info(sid)
     equips = _equips(svt)
     first = equips[0] if equips else {}
+    cbd = svt.get("classBoardData")
+    bond_skill_change = bool(cbd.get("grandBondEquipSkillChange")) if isinstance(cbd, dict) else False
     return {
         "svt": sid,
         "name": info["name"],
@@ -937,6 +939,8 @@ def _slot(svt: dict) -> dict:
         "ce_mb": bool(first.get("mb")),
         "grand": bool(svt.get("grandSvt")),
         "grand_cls": GRAND_CLASS_ID.get(svt_class_key(sid), 0),
+        # 冠位羁绊礼装效果：True=选择 50NP 出战（显示 NP），False=通常礼装效果（显示羁绊礼装图标）
+        "grand_bond_skill_change": bond_skill_change,
         "support": (svt.get("supportType") or "none") != "none",
         "backup": False,
     }

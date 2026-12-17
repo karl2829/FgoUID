@@ -90,9 +90,13 @@ def display_ces(seat: dict, grand_mode: bool) -> list[dict]:
             if isinstance(c, dict) and int(c.get("id") or 0)]
 
 
-def _ce_badge(ce: dict, sid: int) -> str:
+def _is_bond(ce: dict, sid: int) -> bool:
     cid = int(ce.get("id") or 0)
-    if _is_bond_ce(cid, sid):
+    return bool(ce.get("bond")) or _is_bond_ce(cid, sid)
+
+
+def _ce_badge(ce: dict, sid: int) -> str:
+    if _is_bond(ce, sid):
         return "Lv80"                       # 羁绊礼装恒 80 级
     return f'Lv{int(ce.get("lv") or 0)}'
 
@@ -152,33 +156,42 @@ def _grand_seat_html(seat: dict, x: int, y: int, w: int, frame_h: int,
                      ce_src: dict | None = None) -> str:
     """支持冠位从者模式的一席：竖版立绘框 + 框内 等级/技能/礼装。
 
-    冠位从者：冠位框（蓝白旅程卡框）+ 最多 3 张礼装；
-    普通从者：置灰框 + 最多 1 张礼装，无礼装时置灰占位「无礼装要求」。
+    冠位从者：冠位框 + 最多 3 张礼装；
+    普通从者：置灰框 + 最多 1 张礼装；无礼装时用不透明灰底占满 3 行礼装区并显示
+              「无礼装要求」，避免立绘比相邻冠位席位长太多。
     """
     h = _seat_head(seat)
     art_name = (art_src or {}).get(h["sid"]) or f"art_{h['sid']}_n.png"
     art = (f'<img class="art" src="../assets/{_esc(art_name)}" '
            f'style="width:{w}px;height:{frame_h}px">') if art_name else ""
     ces = display_ces(seat, True)
+    ce_band_h = 3 * ce_row_h + 2 * 2       # 统一 3 行礼装区（与冠位 3 礼装对齐）
     items = []
     for ce in ces:
         cid = int(ce.get("id") or 0)
         src_name = (ce_src or {}).get(cid) or f"ceface_{cid}.png"
-        bond = _is_bond_ce(cid, h["sid"])
+        bond = _is_bond(ce, h["sid"])
         mb = bool(ce.get("mb")) or bond
-        icons = ('<img class="gbond" src="../assets/grand/bond_ce.png">' if bond else "") + \
-                ('<img class="gbstar" src="../assets/grand/ce_mb_star.png">' if mb else "")
+        if bond and h["grand"] and seat.get("grand_bond_skill_change"):
+            bond_icon = '<span class="gbond gnp">NP</span>'
+        elif bond:
+            bond_icon = '<img class="gbond" src="../assets/grand/bond_ce.png">'
+        else:
+            bond_icon = ""
+        icons = bond_icon + ('<img class="gbstar" src="../assets/grand/ce_mb_star.png">' if mb else "")
         items.append(
             f'<div class="gce" style="width:{w}px;height:{ce_row_h}px">'
             f'<img src="../assets/{src_name}" style="width:{w}px;height:{ce_row_h}px">'
             f'{icons}<span class="clv">{_ce_badge(ce, h["sid"])}</span></div>')
-    if not items and not h["grand"]:
-        items.append(
-            f'<div class="gce gempty-ce" style="width:{w}px;height:{ce_row_h}px">'
-            f'<span>无礼装要求</span></div>')
-    ce_html = f'<div class="ces">{"".join(items)}</div>' if items else ""
-    ce_rows = len(items)
-    ce_area_h = (ce_rows * ce_row_h + max(0, ce_rows - 1) * 2) if ce_rows else 0
+    empty_plain = (not ces and not h["grand"])
+    if empty_plain:
+        ce_html = (f'<div class="ces plain" style="height:{ce_band_h}px">'
+                   f'<div class="gce gempty-ce" style="width:{w}px;height:{ce_band_h}px">'
+                   f'<span>无礼装要求</span></div></div>')
+    elif items:
+        ce_html = f'<div class="ces" style="height:{ce_band_h}px">{"".join(items)}</div>'
+    else:
+        ce_html = ""
     sk_parts = []
     skills_txt = _num(seat.get("skills"), 3)
     if skills_txt:
@@ -188,7 +201,7 @@ def _grand_seat_html(seat: dict, x: int, y: int, w: int, frame_h: int,
     sk_line = "　".join(sk_parts)
     lv_fs = max(11, min(16, int(round(w * 0.103))))
     sk_fs = max(8, min(10.5, round(w * 0.066, 1)))
-    info = (f'<div class="ginfo" style="bottom:{ce_area_h}px">'
+    info = (f'<div class="ginfo" style="bottom:{ce_band_h}px">'
             f'<div class="glv" style="font-size:{lv_fs}px">Lv{h["lv"]}</div>' +
             (f'<div class="gskills" style="font-size:{sk_fs}px">{_esc(sk_line)}</div>'
              if sk_line else "") + '</div>')
