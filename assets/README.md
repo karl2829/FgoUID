@@ -14,13 +14,15 @@
 | `help.png` | 帮助卡兜底图（渲染失败时发送）|
 | `fonts/DejaVuSans.ttf` | 渲染字体（容器里没有中文字体，符号/数字靠它）|
 
-## assets/cards/ —— 指令卡 / 宝具卡（解包 CommandAtlas 拼接）
+## assets/cards/ —— 指令卡 / 宝具卡 / 暴击卡（解包卡底 + 自绘文字）
 
-| 文件 | 含义 |
+`tools/make_card_assets.py` 生成（270×344，2 倍）：解包 `CommandAtlas` 的红/蓝/绿卡底 +
+**系统文泉驿正黑自绘文字**（金色渐变填充 + 深棕内描边 + 红/蓝/绿外描边，仿游戏字效）。
+
+| 文件 | 文字 |
 |---|---|
-| `cmd_buster.png` / `cmd_arts.png` / `cmd_quick.png` | 红 力击 / 蓝 技击 / 绿 迅击（普通指令卡 / 暴击卡） |
-| `np_buster.png` / `np_arts.png` / `np_quick.png` | 红/蓝/绿 宝具卡（卡底 + 金色「宝具」字样） |
+| `cmd_{buster,arts,quick}.png` | 力击 / 技击 / 迅击（游戏原文字精灵，同款卡面） |
+| `crit_{buster,arts,quick}.png` | 暴击（红/蓝/绿） |
+| `np_{buster,arts,quick}.png` | 宝具（红/蓝/绿） |
 
-拼法：卡底 `CommandAtlas/card_{buster_red,arts_blue,quick_green}`（135×172）
-+ 文字 `text_力击/技击/迅击`（~128×76，宽 86%）或 `CommonUIAtlas` 的「宝具」字形（37×23，宽 66%），
-居中偏上 50%。**游戏内战斗里还会叠从者立绘和爆裂光效**，这里是无从者的通用版。
+不改文字只换色 Tier → 改 `tools/make_card_assets.py` 的 `ACCENT` / `TEXTS` 后重跑。
