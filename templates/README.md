@@ -32,7 +32,7 @@
 | `settings_card.html` | 设置 |
 | `waifu_card.html` | 今日老婆/老公 |
 
-新增卡片：先复制 `coins_card.html` 的 `:root` 与 `.card/.inner/.head/.foot` 结构，再改内容。
+新增卡片：先复制 `base_card.html` 的公共骨架（外框/内框/四角/top-gloss/sheen/.rule/.orn/.foot），参考 `coins_card.html` 的 `:root` 与内容结构，再改内容。
 
 
 ### 页脚数据来源硬规则

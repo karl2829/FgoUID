@@ -18,11 +18,12 @@
 - 页尾必须居中（`justify-content:center`）；外框/页眉/页脚统一规范见 [`RENDERING.md`](RENDERING.md) §5.1
 - **只允许这 6 个来源名**，并**严格按官方写法区分大小写**（不要写成全小写/全大写）：
 
-  `fgo-wiki` · `Atlas Academy API` · `Mooncell` · `Chaldea` · `游戏登录快照` · `游戏官网`
+  `fgo-wiki`、`Atlas Academy API`、`Mooncell`、`Chaldea`、`游戏登录快照`、`游戏官网`
 
   > 大小写：`fgo-wiki` 小写；`Atlas Academy API` / `Mooncell` / `Chaldea` 首字母大写；
   > 中文来源照常写。
 
+- **多来源必须全部展示**：按卡片实际用到的数据逐一列出，用 `・` 连接，不能只写一个来源、不能省略、不能用 `·` 或括号解释。
 - 按卡片**实际用到的数据**选，不相关的不写、不加括号解释：
   | 卡片 | 页尾来源 |
   |---|---|
@@ -32,8 +33,8 @@
   | 图鉴 / 档案 / 今日老婆 | `游戏登录快照・fgo-wiki・Atlas Academy API` |
   | 卡池 / 活动日历 | `fgo-wiki・Mooncell` |
   | 共享阵容 | `Chaldea` |
-| 关卡配置 | `fgo-wiki・Atlas Academy API` |
-| 阵容操作 | `Chaldea・fgo-wiki・Atlas Academy API` |
+  | 关卡配置 | `fgo-wiki・Atlas Academy API` |
+  | 阵容操作 | `Chaldea・fgo-wiki・Atlas Academy API` |
   | 公告 | `游戏官网` |
   | 帮助卡（数据规模页）| 全部 6 种 |
 - 反例（已清理）：`游戏登录快照（userSvtCollection.friendshipRank）`、`Chaldea 玩家共享`、
@@ -257,7 +258,7 @@ flex 子元素**禁止用百分比高度**，一律算 px。
 | 素材 | 点赞图标 `thumb_up.png`（Bootstrap Icons，MIT）；普通模式头像 Faces + 礼装方图；冠位模式 `NarrowFigure` 立绘（缺省回退 `CharaGraph b@2` → Faces）+ `EquipFaces` 横版礼装（缺省回退 Faces）；职阶/冠位图标由 Atlas 远程图注入 |
 | 大图保护 | 6 队以上 `hd` 自动改 `std`（同分辨率 WebP，防 base64 截断）|
 | 缓存 | key = 渲染 HTML + 画质 的 sha1 |
-| 公共骨架 | 与其它卡统一：base 外框/内框、金属环发光、四角、top-gloss/sheen、页眉下 `.rule` 金线、结尾 `.orn`、居中 13.5px 页脚；`--pad-x:40px` 保留以兼容 1000px 面板坐标 |
+| 公共骨架 | 与其它卡统一：base 外框/内框、金属环发光、四角、top-gloss/sheen、页眉下 `.rule` 金线、结尾 `.orn`、居中 13.5px 页脚（来源 `Chaldea`）；`--pad-x:40px` 保留以兼容 1000px 面板坐标 |
 | 历史 | PIL 版（`core/teams_card.py`）与专用素材已于 2026-12-07 删除，仅 HTML 版 |
 
 ### E·补：关卡配置卡（2026-12-17）
@@ -273,7 +274,7 @@ flex 子元素**禁止用百分比高度**，一律算 px。
 | 图标 | 素材/奖励图标优先用 Atlas item 元数据 `icon` URL（非默认 URL 文件名带摘要，防旧缓存），如魔力棱镜 id 3→`Items/7.png`；不能默认 `Items/{id}.png` 对所有道具都正确；敌方头像 `Enemys/*00.png` 缺失时回落 `01.png`，再缺才占位 |
 | 译名 | 特性取自 fgo-wiki 翻译契约（运行时 `fgo.db.trait_entities` + 场地 `fieldAir` 等映射）；属性/职阶/关卡类型/通关后/限制类型与频率/宝具 rank/card 中文化；内部技术特性隐藏；已知场地特性显示在关卡信息 |
 | 公共骨架 | 与其它卡统一：base 外框/内框、四角、top-gloss/sheen、页眉下 `.rule` 金线、结尾 `.orn`、居中 13.5px 页脚（来源严格为 `fgo-wiki・Atlas Academy API`）；`--pad-x:40px` 保留（信息 4×242px 网格）；标题 30px |
-| 边界 | 战斗效果长文不在 Atlas 接口中；`场地效果/开场效果` 只有 ID 无名称，卡片显示「获取失败」；敌方技能/限制原文日文；掉落为统计估算，非必掉；两个指令当前出同一张全量卡，后续按展示做减法 |
+| 边界 | 战斗效果长文不在 Atlas 接口中；`场地效果/开场效果` 只有 ID 无名称，卡片显示「获取失败」；敌方技能/限制原文日文；掉落为统计估算，非必掉；两个入口当前仍共用同一张配置卡 |
 
 ### E·补：详细操作卡（2026-12-17）
 
