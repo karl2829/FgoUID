@@ -82,17 +82,6 @@ h1{font-size:52px;line-height:1.18;color:var(--text-1);margin-top:var(--sp-2);le
 
 /* ---------- 数据规模 ---------- */
 .rule{height:1px;background:var(--rule);margin:var(--sp-3) var(--pad-x) 0}
-.lead{display:flex;align-items:center;justify-content:center;gap:14px;
-  margin:16px var(--pad-x) 0;padding:11px 18px;border-radius:12px;
-  border:1px solid rgba(201,162,39,.22);
-  background:linear-gradient(90deg,rgba(201,162,39,.11),rgba(201,162,39,.02));
-  font-size:13px;color:#A9B6CC;line-height:1.55;letter-spacing:.01em}
-.lead-tag{flex:0 0 auto;font-size:10.5px;color:var(--gold-hi);letter-spacing:.18em;
-  padding:3px 9px 4px;border-radius:6px;border:1px solid rgba(201,162,39,.45);
-  background:rgba(201,162,39,.12)}
-.lead .tip{flex:0 0 auto}
-.lead .tip + .tip{padding-left:14px;border-left:1px solid rgba(201,162,39,.22)}
-.lead b{color:var(--gold-hi);font-weight:400}
 /* 数量自适应：bar 贴合内容并居中 */
 .statwrap{display:flex;justify-content:center;margin:var(--sp-2) var(--pad-x) 0}
 .st2{display:inline-flex;flex-direction:column;border-radius:11px;padding:6px 14px 8px;
@@ -113,15 +102,12 @@ h1{font-size:52px;line-height:1.18;color:var(--text-1);margin-top:var(--sp-2);le
   font-variant-numeric:tabular-nums}
 
 /* ---------- 区块标题 ---------- */
-.sec-h{display:flex;align-items:center;gap:10px;margin:26px var(--pad-x) 0}
-.sec-h .idx{flex:0 0 auto;font-size:10.5px;color:var(--ac,var(--gold));letter-spacing:.06em;
-  font-variant-numeric:tabular-nums;padding:2px 6px 3px;border-radius:5px;
-  border:1px solid var(--ac-line,rgba(201,162,39,.26));background:var(--ac-soft,rgba(201,162,39,.10))}
-.sec-h .bar{width:4px;height:19px;border-radius:2px;
-  background:linear-gradient(180deg,#FFFFFF,--ac 45%,--ac 55%,rgba(0,0,0,.35))}
-.sec-h .t{font-size:21px;color:var(--ac,var(--gold-hi));letter-spacing:.16em}
-.sec-h .line{flex:1;height:1px;background:linear-gradient(90deg,var(--ac,rgba(201,162,39,.6)),rgba(201,162,39,0))}
-.sec-h .n{font-size:13.5px;color:var(--text-3);letter-spacing:.18em}
+.sec-h{display:flex;align-items:center;gap:12px;margin:28px var(--pad-x) 0}
+.sec-h .sq{flex:0 0 11px;width:11px;height:17px;border-radius:2px;
+  background:linear-gradient(180deg,var(--ac,var(--gold-hi)),rgba(201,162,39,.22));
+  box-shadow:0 0 10px var(--ac-line,rgba(201,162,39,.25))}
+.sec-h .t{font-size:22px;color:var(--text-1);letter-spacing:.08em;line-height:1.2}
+.sec-h .sub{font-size:13px;color:#8FA0BC;letter-spacing:.02em;margin-left:2px;line-height:1.35}
 
 /* ---------- 指令行 ---------- */
 .cmds{position:relative;z-index:1;margin:20px var(--pad-x) 0;display:flex;flex-direction:column;gap:12px}
@@ -170,21 +156,20 @@ h1{font-size:52px;line-height:1.18;color:var(--text-1);margin-top:var(--sp-2);le
 .wip{flex:0 0 auto;font-size:11.5px;letter-spacing:.18em;color:#9FB0C8;
   padding:3px 9px 4px;border-radius:5px;border:1px solid rgba(255,255,255,.16);
   background:rgba(255,255,255,.05)}
-.panel{margin:12px var(--pad-x) 0;padding:6px 20px;border-radius:14px;
-  border:1px solid var(--ac-line,rgba(201,162,39,.20));border-left:2px solid var(--ac,var(--gold));
-  background:linear-gradient(180deg,var(--ac-soft,rgba(201,162,39,.08)),rgba(12,22,40,.68));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.05), 0 4px 16px rgba(0,0,0,.20)}
-.grid{display:flex;justify-content:flex-start;gap:0 28px;margin:0}
-.gi{flex:0 0 456px;min-width:0;padding:11px 0;border-radius:0;overflow:hidden;
-  border:0;border-bottom:1px solid rgba(255,255,255,.065);
-  background:none;box-shadow:none;
-  display:flex;flex-direction:row;align-items:baseline;justify-content:space-between;gap:10px}
-.grid:last-child .gi{border-bottom:0}
-.gi .gk{flex:0 1 auto;min-width:0;font-size:15.5px;line-height:1.4;color:var(--gold-hi);
-  letter-spacing:.01em;word-break:break-word}
-.gi .gd{flex:0 1 auto;min-width:0;font-size:13px;line-height:1.4;color:#93A2B8;
-  text-align:right;letter-spacing:.01em;word-break:break-word}
-.gi .go{font-size:12px;letter-spacing:.10em;color:#7C8CA8;margin-top:1px}
+.mod{position:relative;z-index:1;margin:0 var(--pad-x)}
+.grid{display:flex;justify-content:flex-start;gap:0 18px;margin:10px 0 0}
+.gi{display:flex;align-items:center;gap:12px;width:316px;flex:0 0 316px;min-width:0;padding:4px 0}
+.ico{flex:0 0 38px;width:38px;height:38px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:15px;color:var(--gold-hi);letter-spacing:0;
+  border:1px solid var(--ac-line,rgba(201,162,39,.26));
+  background:linear-gradient(180deg,var(--ac-soft,rgba(201,162,39,.10)),rgba(15,26,45,.55));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 2px 8px rgba(0,0,0,.22)}
+.gx{flex:1 1 auto;min-width:0}
+.gt{font-size:15px;line-height:1.35;color:#F2EDE3;letter-spacing:.01em}
+.gk{font-size:11.5px;line-height:1.35;color:#8494AB;margin-top:2px;letter-spacing:.005em;
+  word-break:break-word}
+.gi .go{font-size:11px;letter-spacing:.08em;color:#7C8CA8;margin-top:1px}
 
 /* ---------- 四列方形指令卡 ---------- */
 .tiles{display:flex;gap:14px;margin:18px var(--pad-x) 0}
@@ -219,7 +204,6 @@ h1{font-size:52px;line-height:1.18;color:var(--text-1);margin-top:var(--sp-2);le
 </div>
 
 <div class="rule"></div>
-<div class="lead">{{LEAD}}</div>
 
 {{BODY}}
 <div class="orn"><i></i><b></b><i></i></div>
