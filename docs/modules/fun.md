@@ -2,7 +2,7 @@
 module: fun
 title: 趣味模块
 status: stable
-updated: 2026-12-16
+updated: 2026-12-18
 code: [core/fun.py, core/waifu_card.py]
 tests: [tests/test_fun_waifu.py]
 depends: [login-import, wiki-data]
@@ -80,5 +80,6 @@ depends: [login-import, wiki-data]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-18 | 今日老婆卡页脚补「版权所有 TYPE-MOON / FGO PROJECT」（页脚硬规则）| 本次 |
 | 2026-12-15 | 老婆卡星级改用统一 `stars.span()`（去掉 19px 单独字号，跟随 `STAR_PX=17`） | 本次 |
 | 2026-12-08 | `fgo周常`（旧称 `fgo日常`）移到个人数据模块；本模块只保留今日老婆/老公 | 本次 |

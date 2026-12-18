@@ -43,7 +43,8 @@ def daily_html(d: dict, name: str = "", uid: str = "", data_at: int = 0) -> str:
         ("礼物箱", f"{d.get('present', 0)}<s>件</s>", ""),
     ]
     master_html = "".join(
-        f'<div class="it{cls}"><div class="k">{k}</div><div class="v">{v}</div></div>'
+        f'<div class="it{cls}"><div class="k">{k}</div>'
+        f'<div class="v{" uid" if k == "UID" else ""}">{v}</div></div>'
         for k, v, cls in master_it)
 
     def pair(used: int, cap: int) -> str:

@@ -13,6 +13,8 @@ import collections
 import json
 
 from .db import _conn
+from .class_names import (class_cn as _class_cn, is_unresolved_id as _is_unresolved,
+                          trait_name as _trait_name)
 from .parsing import (MAX_SERVANTS, class_filter_label, select_servants)
 
 # 索引卡分组（和特性索引相同的四段粗分 + 万物组）
@@ -31,6 +33,7 @@ _TARGET_INITIAL = {
     "蛇": "S", "被": "B", "裁": "C", "诅": "Z", "超": "C", "过": "G",
     "防": "F", "阿": "A", "降": "J", "非": "F", "额": "E", "骑": "Q",
     "鬼": "G", "魅": "M", "魔": "M", "龙": "L", "万": "W",
+    "他": "T", "伪": "W", "月": "Y", "冠": "G", "使": "S",
 }
 
 
@@ -188,11 +191,14 @@ def categories(items: list[dict] | None = None,
     for key, t in targets.items():
         if t.get("kind") == "state":
             continue
+        if _is_unresolved(t.get("name") or key):
+            continue
         rows = attackers.get(key) or []
         if not rows:
             continue
+        raw_name = str(t.get("name") or key)
         out.append({
-            "key": key, "name": str(t.get("name") or key),
+            "key": key, "name": _trait_name(raw_name), "raw_name": raw_name,
             "aliases": trait_alias.get(key, []),
             "kind": str(t.get("kind") or "unknown"), "group": "",
             "count": len(rows), "servants": list(rows),
@@ -210,11 +216,14 @@ def categories(items: list[dict] | None = None,
     for key, t in targets.items():
         if t.get("kind") != "state":
             continue
+        if _is_unresolved(t.get("name") or key):
+            continue
         rows = attackers.get(key) or []
         if not rows:
             continue
+        raw_name = str(t.get("name") or key)
         states.append({
-            "key": key, "name": str(t.get("name") or key),
+            "key": key, "name": _trait_name(raw_name), "raw_name": raw_name,
             "aliases": [],
             "kind": "state", "group": "万物",
             "count": len(rows), "servants": list(rows),
@@ -236,8 +245,8 @@ def find_category(query: str, entries: list[dict] | None = None) -> dict | None:
         return None
     entries = entries if entries is not None else categories()
     for e in entries:
-        names = [e.get("name"), e.get("key")] + list(e.get("aliases") or [])
-        if any(q == _norm_query(n) for n in names):
+        names = [e.get("name"), e.get("raw_name"), e.get("key")] + list(e.get("aliases") or [])
+        if any(q == _norm_query(n) or q == _norm_query(_trait_name(n)) for n in names):
             return e
     return None
 
@@ -334,7 +343,8 @@ def combo_groups(model: dict, category: dict | None = None,
     name = str(item.get("name") or (model.get("servant") or {}).get("name") or "")
     if item.get("universal"):
         return {"universal": True, "name": name, "groups": [], "notes": []}
-    keys = [k for k in (item.get("target_groups") or []) if k in targets]
+    keys = [k for k in (item.get("target_groups") or [])
+            if k in targets and not _is_unresolved((targets.get(k) or {}).get("name") or k)]
     rarities = _servant_rarities() if not item.get("universal") else {}
 
     if category is not None:
@@ -348,8 +358,8 @@ def combo_groups(model: dict, category: dict | None = None,
         if not rows:
             note = str(t.get("note") or (
                 "状态特攻；无固定从者列表" if t.get("kind") == "state" else "无固定从者名单"))
-        label = f"特攻从者--{t.get('name') or key}"
-        group = {"keys": [key], "names": [str(t.get("name") or key)],
+        label = f"特攻从者--{_trait_name(t.get('name') or key)}"
+        group = {"keys": [key], "names": [_trait_name(t.get("name") or key)],
                  "label": label, "rows": rows, "shown": list(rows),
                  "total": len(rows), "omitted": 0, "note": note}
         return {"universal": False, "name": name, "groups": [group],
@@ -363,10 +373,13 @@ def combo_groups(model: dict, category: dict | None = None,
         if k in usable:
             continue
         t = targets.get(k) or {}
+        if _is_unresolved(t.get("name") or k):
+            continue
+        note_name = _trait_name(t.get("name") or k)
         if t.get("kind") == "state":
-            notes.append(f"{t.get('name') or k}：{t.get('note') or '状态特攻；无固定从者列表'}")
+            notes.append(f"{note_name}：{t.get('note') or '状态特攻；无固定从者列表'}")
         else:
-            notes.append(f"{t.get('name') or k}：{t.get('note') or '无固定从者名单'}")
+            notes.append(f"{note_name}：{t.get('note') or '无固定从者名单'}")
 
     member_keys: dict[str, list[str]] = collections.defaultdict(list)
     row_by_sid: dict[str, dict] = {}
@@ -385,7 +398,7 @@ def combo_groups(model: dict, category: dict | None = None,
     groups = []
     for sub in sorted(buckets, key=lambda s: (-len(s), tuple(usable.index(k) for k in s))):
         rows = _with_rarity(_sorted_unique(buckets[sub]), rarities)
-        names = [str((targets.get(k) or {}).get("name") or k) for k in sub]
+        names = [_trait_name((targets.get(k) or {}).get("name") or k) for k in sub]
         groups.append({
             "keys": list(sub), "names": names,
             "label": "特攻从者--" + "，".join(names),
@@ -451,7 +464,7 @@ def format_category_list(category: dict, cls_key: str | None = None,
     items = category.get("servants") or []
     sel = select_servants(items, cls_key, MAX_SERVANTS)
     label = cls_label or sel.get("cls_label") or ""
-    title = category.get("name") or ""
+    title = _trait_name(category.get("name") or "")
     head = f"【特攻从者】{title} · {sel['matched']} 位"
     if sel["truncated"]:
         head += f"（仅展示前 {sel['shown']} 位）"
@@ -464,7 +477,7 @@ def format_category_list(category: dict, cls_key: str | None = None,
     if not sel["servants"]:
         lines.append("该职阶没有对应特攻从者。" if cls_key else "暂无特攻从者。")
     for (_, cls), group_rows in _group_by_class(sel["servants"]):
-        cls_cn = group_rows[0].get("class_cn") or cls
+        cls_cn = _class_cn(cls, group_rows[0].get("class_cn"))
         names = []
         for it in group_rows:
             extra = "*" if it.get("jp_only") else ""
@@ -492,7 +505,7 @@ def format_list(items: list[dict], cls_key: str | None = None,
     elif cls_key:
         lines.append(f"已按职阶筛选：{label}（该清单共 {sel['total']} 位）")
     for (_, cls), group_rows in _group_by_class(sel["servants"]):
-        cls_cn = group_rows[0].get("class_cn") or cls
+        cls_cn = _class_cn(cls, group_rows[0].get("class_cn"))
         names = []
         for it in group_rows:
             extra = "*" if it.get("jp_only") else ""
@@ -527,7 +540,7 @@ def format_targets(model: dict, category: dict | None = None) -> str:
     combos = combo_groups(model, category=category)
     if combos.get("error") == "not_for_servant":
         return f"{name}没有「{(combos.get('category') or {}).get('name', '')}」特攻。"
-    lines = [f"【从者特攻】{name}（{item.get('class_cn', '')} · No.{item.get('collection_no', '')}）"]
+    lines = [f"【从者特攻】{name}（{_class_cn(item.get('class') or '', item.get('class_cn') or '')} · No.{item.get('collection_no', '')}）"]
     tags = []
     if item.get("multiple"):
         tags.append("多重特攻")
@@ -547,7 +560,7 @@ def format_targets(model: dict, category: dict | None = None) -> str:
                 lines.append("  无匹配从者。")
         else:
             for (_, cls), group_rows in _group_by_class(g["shown"]):
-                cls_cn = group_rows[0].get("class_cn") or cls
+                cls_cn = _class_cn(cls, group_rows[0].get("class_cn"))
                 names = [f"{s.get('name', '')}(#{s.get('collection_no')}){_servant_marks(s)}"
                          for s in group_rows]
                 lines.append(f"  {cls_cn}（{len(group_rows)}）：" + "、".join(names))

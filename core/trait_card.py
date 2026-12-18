@@ -8,6 +8,7 @@ import html as _html
 from pathlib import Path
 
 from . import render, store
+from .class_names import class_cn as _class_cn, trait_name as _trait_name
 from .form_ui import (MarkerAllocator, pattern_badge,
                        pattern_legend_html)
 from .parsing import FILTER_HINT, MAX_SERVANTS, select_servants
@@ -157,8 +158,8 @@ def _fill(values: dict) -> str:
 
 
 def _display_name(it: dict) -> str:
-    name = str(it.get("name") or "")
-    aliases = it.get("aliases") or []
+    name = _trait_name(it.get("name") or "")
+    aliases = [_trait_name(a) for a in (it.get("aliases") or [])]
     return f"{name}（{'／'.join(str(a) for a in aliases)}）" if aliases else name
 
 
@@ -166,6 +167,8 @@ def _display_name(it: dict) -> str:
 # 避免 A-Z 全细分把卡片拉太长；新增特性出现未收录首字时归入「其他」。
 _INITIAL = {
     "中": "Z", "亚": "Y", "人": "R", "伊": "Y", "信": "X", "兔": "T",
+    "他": "T", "伪": "W", "剑": "J", "冠": "G", "降": "J", "复": "F",
+    "裁": "C", "盾": "D",
     "兽": "S", "善": "S", "圆": "Y", "夏": "X", "天": "T", "太": "T",
     "女": "N", "妖": "Y", "妨": "F", "孩": "H", "守": "S", "对": "D",
     "屠": "T", "巨": "J", "布": "B", "希": "X", "性": "X", "恶": "E",
@@ -185,7 +188,7 @@ _INDEX_GROUPS = (
 
 
 def _initial_of(it: dict) -> str:
-    name = str(it.get("name") or "").strip()
+    name = _trait_name(it.get("name") or "").strip()
     first = name[:1]
     if not first:
         return "其他"
@@ -300,7 +303,7 @@ def _members_body(sel: dict) -> str:
         ) + "</div>")
     alloc = MarkerAllocator()
     for (_, cls), rows in _class_groups(sel["servants"]):
-        cls_cn = rows[0].get("class_cn") or cls
+        cls_cn = _class_cn(cls, rows[0].get("class_cn"))
         icon = (
             f'<img class="cic" src="../assets/{class_asset(cls)}">' if cls else ""
         )
@@ -337,7 +340,7 @@ def members_html(item: dict, cls_key: str | None = None,
         sub += f" · 仅展示前 {sel['shown']} 位"
     return _fill({
         "EYEBROW_RIGHT": EYEBROW,
-        "TITLE": f"从者特性 · {item.get('name', '')}",
+        "TITLE": f"从者特性 · {_trait_name(item.get('name', ''))}",
         "SUB": _esc(sub),
         "PILL": f"前 {sel['shown']} 位" if sel["truncated"] else f"{count} 位",
         "BODY": _members_body(sel),

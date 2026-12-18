@@ -17,7 +17,7 @@ from .recent_record import (_cards, _day_key, gacha_table_for, _card_tables,
                             _pool_stats, _verify, KIND_BAG, KIND_LIMITED,
                             KIND_NORMAL, KIND_UNKNOWN)
 
-DEFAULT_LIMIT = 50
+DEFAULT_LIMIT = 30
 MAX_LIMIT = 200
 
 
