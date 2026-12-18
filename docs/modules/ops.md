@@ -63,12 +63,13 @@ depends: []
 4. 黑名单写 GsCore `black_list`；插件内不另存一份，避免两套名单不一致。
 5. 帮助卡模型与渲染分离；出图失败降级文字。
 6. 管理指令校验 `is_admin`，非管理员静默/提示无权限。
+7. 帮助卡按 [`README.md` 的模块边界](README.md) 分组（WIKI/卡池活动/Chaldea/个人/抽卡/汇总·趣味/登录导入/设置运维）；指令说明保持一行短句（≤18 字）；模型或模块边界变化时同步更新测试与预渲染 `assets/help.png`；页脚遵守 `CARD-STYLE.md` §〇。
 
 ## 6. 实现方案
 
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
-| 帮助 | `core/help_card.py::help_model/help_html` | 指令分组 + 统计条 |
+| 帮助 | `core/help_card.py::help_model/help_html` | 按模块分组的 2/3 列指令网格 + 统计条；短句说明；公共页脚 |
 | 诊断 | `core/diag.py::report/db_stats/asset_stats` | 四段自检 |
 | 反馈 | `core/feedback.py` | JSONL 追加/读取 |
 | 黑名单 | `core/blacklist.py` | GsCore SV 配置读写 |
@@ -113,3 +114,4 @@ depends: []
 | 2026-12-15 | 帮助卡 WIKI 查询组新增 `fgo立绘` 入口 | 本次 |
 | 2026-12-16 | 帮助文案与帮助卡 WIKI 查询组更新为 `fgo特性`/`fgo从者特性`/`fgo特攻`/`fgo从者特攻 <类别>`/`fgo从者特攻对象 <从者> [类别]`，并补充 `[职阶]` 筛选与 100 位提示 | 本次 |
 | 2026-12-18 | 帮助卡全量来源页脚统一为六种官方名、`・` 分隔（按 CARD-STYLE §〇） | 本次 |
+| 2026-12-18 | 帮助卡按当前模块重排并重新出图：WIKI 查询 / 卡池·活动 / Chaldea 阵容 / 个人数据 / 抽卡记录 / 数据汇总·趣味 / 登录·导入 / 设置·运维；指令说明一行短句；帮助页脚改公共 13.5px 居中规则，移除隐藏 hero 占位；预渲染 `assets/help.png` 更新 | 本次 |
