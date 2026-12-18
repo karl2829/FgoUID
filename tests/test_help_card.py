@@ -96,7 +96,11 @@ def test_section_header_has_avatar_and_rule_without_subtitle():
     assert 'class="sno"' not in html
     assert 'class="sub"' not in html
     assert 'class="hline"' in html
-    assert "assets/help_avatars/504500.png" in html
+    assert "assets/help_avatars/100100.png" in html
+    assert [sec["avatar"] for sec in help_card.help_model()["sections"]] == [
+        "100100", "302000", "202600", "402700",
+        "504500", "601800", "702400", "100200",
+    ]
     for sec in help_card.help_model()["sections"]:
         assert "sub" not in sec
 
