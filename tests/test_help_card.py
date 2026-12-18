@@ -90,9 +90,10 @@ def test_footer_lists_six_sources():
     assert "・" in ft["l1"] and "·" not in ft["l1"]
 
 
-def test_section_header_has_square_and_subtitle():
+def test_section_header_has_icon_and_subtitle():
     html = help_card.help_html(help_card.help_model())
-    assert 'class="sq"' in html
+    assert 'class="sec-ico"' in html
+    assert "library-big.png" in html
     assert "从者 / 礼装 / 特性 / 羁绊 / 别名" in html
     assert "共享阵容、关卡配置与操作" in html
 
@@ -130,6 +131,7 @@ def test_removed_low_value_commands_hidden():
 def test_help_icons_are_bundled_open_source_assets():
     root = help_card.PKG / "assets" / "help_icons"
     for sec in help_card.help_model()["sections"]:
+        assert sec.get("icon") and (root / f"{sec['icon']}.png").is_file(), sec["icon"]
         for item in sec["items"]:
             assert (root / f"{item['i']}.png").is_file(), item["i"]
     assert (root / "README.md").is_file() and (root / "LICENSE").is_file()

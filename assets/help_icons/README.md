@@ -31,6 +31,19 @@
 | `ban` | 黑名单 | `stethoscope` | 自检诊断 |
 | `megaphone` | 公告 / 链路测试 | | |
 
+模块标题图标：
+
+| 图标 | 模块 |
+|---|---|
+| `library-big` | WIKI 查询 |
+| `calendar-range` | 卡池 / 活动 |
+| `users-round` | Chaldea 阵容 |
+| `id-card` | 个人数据 |
+| `scroll-text` | 抽卡记录 |
+| `layout-dashboard` | 数据汇总 / 趣味 |
+| `log-in` | 登录 / 导入 |
+| `settings` | 设置 / 运维 |
+
 重新生成：
 
 ```bash
