@@ -173,7 +173,7 @@ flex 子元素**禁止用百分比高度**，一律算 px。
 
 | 项 | 规则 |
 |---|---|
-| 标题展示字体 | `h1 / .title / .head .name / .head .t / .hd-l .name / .theme-title / .sec-h .t / .sec .t` → `FZXiaoBiaoSong-B05`、`方正小标宋_GBK`（缺省回退 Shippori/Noto Serif），400 字重；正文不用衬线。主标题不是上述选择器的卡，给元素加 `.theme-title` |
+| 标题展示字体 | `h1 / .title / .head .name / .head .t / .hd-l .name / .theme-title / .htx .tt / .sec-h .t / .sec .t` → `FZXiaoBiaoSong-B05`、`方正小标宋_GBK`（缺省回退 Shippori/Noto Serif），400 字重；正文不用衬线。主标题不是上述选择器的卡，给元素加 `.theme-title` |
 | 背景氛围 | `.inner` 叠加 `assets/theme/stars.png`（星点 760px 平铺）+ 顶部金/蓝径向光 + 原底色渐变；只做低对比氛围，面板下不压字 |
 | 分区金条 | `.sec-h .bar / .sec .bar` 统一金属渐变 + 微光；不改宽高 |
 | 面板 token | `--theme-panel-1/2/3`、`--theme-line/hi`；本轮先统一 CE `.ef/.lore` 与帮助 `.cmds .row` 的顶部金发丝线（仅 border-top-color） |

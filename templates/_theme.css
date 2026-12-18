@@ -14,7 +14,7 @@
 }
 
 /* 展示字体：仅主标题与分区标题，正文保持无衬线黑体以保证易读 */
-h1, .title, .head .name, .head .t, .hd-l .name, .theme-title,
+h1, .title, .head .name, .head .t, .hd-l .name, .theme-title, .htx .tt,
 .sec-h .t, .sec .t{
   font-family:var(--theme-display);
   font-weight:400;
