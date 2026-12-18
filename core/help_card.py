@@ -30,14 +30,14 @@ SUB = "FGO 查询插件　·　指令即查　·　模块化速查"
 PILL = "运行中"
 
 # 按当前模块划分整理（2026-12-18）：
-# WIKI 查询 / Chaldea·卡池活动 / 个人数据 / 抽卡·汇总·趣味 / 登录·设置·运维。
-# 统一三列紧凑网格；指令说明保持一行短句，改指令或模块边界时同步更新这里与 HELP_TEXT。
+# 8 个模块分区，统一两列面板式指令清单（无单卡边框）；指令说明保持一行短句。
+# 改指令或模块边界时同步更新这里与 HELP_TEXT。
 SECTION_WIKI = {
     "title": "WIKI 查询",
     "en": "W I K I",
     "color": "#E3C36B",
     "kind": "grid",
-    "cols": 3,
+    "cols": 2,
     "items": [
         {"k": "fgo&lt;名称&gt;", "d": "从者 / 礼装 / 御主衣服", "on": True},
         {"k": "fgo从者 [职阶] [星级] &lt;名称&gt;", "d": "从者卡（重名精查）", "on": True},
@@ -54,28 +54,38 @@ SECTION_WIKI = {
     ],
 }
 
-SECTION_TEAMS = {
-    "title": "Chaldea / 卡池活动",
-    "en": "C H A L D E A  /  G A C H A  E V E N T",
+SECTION_GACHA = {
+    "title": "卡池 / 活动",
+    "en": "G A C H A  /  E V E N T",
     "color": "#7FB8E8",
     "kind": "grid",
-    "cols": 3,
+    "cols": 2,
+    "items": [
+        {"k": "fgo活动 / fgo日历", "d": "官网活动日历", "on": True},
+        {"k": "fgo卡池 [词]", "d": "当前 / 历史卡池", "on": True},
+    ],
+}
+
+SECTION_TEAMS = {
+    "title": "Chaldea 阵容",
+    "en": "C H A L D E A",
+    "color": "#E3C36B",
+    "kind": "grid",
+    "cols": 2,
     "items": [
         {"k": "fgo阵容 [活动/关卡] [N]", "d": "最高难度；N=1~8", "on": True},
         {"k": "fgo阵容 ex1冠 / ex2冠", "d": "额外职阶戴冠战", "on": True},
         {"k": "fgo阵容配置 / fgo阵容敌方配置", "d": "关卡 / 敌方 / 掉落", "on": True},
         {"k": "fgo阵容 N操作", "d": "逐回合操作图", "on": True},
-        {"k": "fgo活动 / fgo日历", "d": "官网活动日历", "on": True},
-        {"k": "fgo卡池 [词]", "d": "当前 / 历史卡池", "on": True},
     ],
 }
 
 SECTION_ACCOUNT = {
     "title": "个人数据",
     "en": "A C C O U N T",
-    "color": "#E3C36B",
+    "color": "#7FB8E8",
     "kind": "grid",
-    "cols": 3,
+    "cols": 2,
     "items": [
         {"k": "fgo档案", "d": "资源 / 图鉴 / 助战 / 通关", "on": True},
         {"k": "fgo周常", "d": "御主任务 / 圣晶片", "on": True},
@@ -87,17 +97,27 @@ SECTION_ACCOUNT = {
 }
 
 SECTION_GACHA_HISTORY = {
-    "title": "抽卡 / 汇总 / 趣味",
-    "en": "G A C H A  /  S U M M A R Y  /  F U N",
-    "color": "#7FB8E8",
+    "title": "抽卡记录",
+    "en": "G A C H A  H I S T O R Y",
+    "color": "#E3C36B",
     "kind": "grid",
-    "cols": 3,
+    "cols": 2,
     "items": [
         {"k": "fgo抽卡记录", "d": "核实汇总 / 最近记录", "on": True},
         {"k": "fgo抽卡明细", "d": "逐池抽数 / 统计状态", "on": True},
         {"k": "fgo全部抽卡记录", "d": "全部五星时间线", "on": True},
         {"k": "fgo抽卡时间轴", "d": "近 12 月五星 / 抽数", "on": True},
         {"k": "fgo抽卡排行", "d": "本群欧非排行", "on": True},
+    ],
+}
+
+SECTION_SUMMARY_FUN = {
+    "title": "数据汇总 / 趣味",
+    "en": "S U M M A R Y  /  F U N",
+    "color": "#7FB8E8",
+    "kind": "grid",
+    "cols": 2,
+    "items": [
         {"k": "fgo旅程记录", "d": "起点 / 主线 / 冠位", "on": True},
         {"k": "fgo年终总结", "d": "年度抽卡回顾", "on": True},
         {"k": "fgo今日老婆", "d": "每日一位（固定）", "on": True},
@@ -105,16 +125,26 @@ SECTION_GACHA_HISTORY = {
 }
 
 SECTION_LOGIN_IMPORT = {
-    "title": "登录 / 设置 / 运维",
-    "en": "L O G I N  /  S E T T I N G S  /  O P S",
+    "title": "登录 / 导入",
+    "en": "L O G I N  /  I M P O R T",
     "color": "#E3C36B",
     "kind": "grid",
-    "cols": 3,
+    "cols": 2,
     "items": [
         {"k": "fgo登录 → fgo确认", "d": "扫码绑定", "on": True},
         {"k": "fgo导入 / fgo导入帮助", "d": "抓包建档 / 步骤", "on": True},
         {"k": "fgo刷新", "d": "增量同步", "on": True},
         {"k": "fgo登出", "d": "解绑并删除数据", "on": True},
+    ],
+}
+
+SECTION_SETTINGS_OPS = {
+    "title": "设置 / 运维",
+    "en": "S E T T I N G S  /  O P S",
+    "color": "#7FB8E8",
+    "kind": "grid",
+    "cols": 2,
+    "items": [
         {"k": "fgo设置", "d": "出图 / 语言 / 画质 / 公告等", "on": True},
         {"k": "fgo设置 &lt;项&gt; &lt;值&gt;", "d": "例：fgo设置 画质 高清", "on": True},
         {"k": "fgo设置抽卡记录 &lt;开/关&gt;", "d": "逐抽记录开关", "on": True},
@@ -124,6 +154,9 @@ SECTION_LOGIN_IMPORT = {
         {"k": "fgo测试 / fgo公告测试", "d": "链路 / 公告推送测试", "on": True},
     ],
 }
+
+LEAD = ("自由查询 <b>fgo&lt;名称&gt;</b>　·　重名加 <b>职阶 / 星级</b>"
+        "　·　关闭出图：<b>fgo设置 出图 关</b>")
 
 FOOTER = {
     "l1": "数据来源　fgo-wiki・Atlas Academy API・Mooncell・Chaldea・游戏登录快照・游戏官网",
@@ -192,12 +225,16 @@ def help_model() -> dict:
         "stats": [("国服已实装 从者", "CN", "servants"), ("最新 从者", "JP", "servants"),
                   ("国服已实装 礼装", "CN", "ce"), ("最新 礼装", "JP", "ce")],
         "region_counts": region_counts,
+        "lead": LEAD,
         "sections": [
             SECTION_WIKI,
+            SECTION_GACHA,
             SECTION_TEAMS,
             SECTION_ACCOUNT,
             SECTION_GACHA_HISTORY,
+            SECTION_SUMMARY_FUN,
             SECTION_LOGIN_IMPORT,
+            SECTION_SETTINGS_OPS,
         ],
         "footer": FOOTER,
     }
@@ -225,7 +262,6 @@ def _grid_html(items: list[dict], cols: int = 3) -> str:
     for i in range(0, len(items), cols):
         cells = "".join(
             '<div class="gi%s" style="width:%dpx;flex:0 0 %dpx">'
-            '<div class="gbar"></div>'
             '<div class="gk">%s</div><div class="gd">%s</div>%s</div>'
             % (" on" if it.get("on") else "", cell_w, cell_w, it["k"], it["d"],
                ""
@@ -241,7 +277,7 @@ def _section_html(sec: dict) -> str:
     kind = sec["kind"]
     head = _sec_head(sec["title"], sec["en"], sec.get("status", ""), sec.get("color", ""))
     if kind == "grid":
-        return head + _grid_html(sec["items"], cols=sec.get("cols", 3))
+        return head + '<div class="panel">' + _grid_html(sec["items"], cols=sec.get("cols", 2)) + '</div>'
     if kind == "rows":
         rows = "".join(
             f'<div class="row"><div class="k">{r["k"]}</div>'
@@ -275,6 +311,7 @@ def help_html(model: dict) -> str:
         "EYEBROW_LEFT": hd["eyebrow_left"],
         "EYEBROW_RIGHT": hd["eyebrow_right"],
         "TITLE": hd["title"],
+        "LEAD": model.get("lead") or "",
 
         "PILL": hd["pill"],
         "HERO_TAG": HERO_TAG,
