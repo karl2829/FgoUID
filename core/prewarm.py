@@ -2,7 +2,7 @@
 """素材预热（按热点优先级下载）。
 
 热点清单见 ``core/hot_assets.py`` 与 ``docs/ASSETS-HOT.md``：
-头像（全部）→ 4/5★ 立绘 → 技能图标 → 羁绊礼装 → 礼装头像。
+头像（全部）→ 五星全部立绘 + 四星单张 → 技能图标（含五星）→ 羁绊礼装 → 礼装头像。
 
 下载在后台任务里连续跑（不再让用户反复发指令），进度按**文件**记在
 ``data/FGOUID/prewarm.json``，每 8 个文件落一次盘，重启不丢已完成的。
@@ -138,8 +138,8 @@ def missing(servant_id: str) -> list[str]:
             if not (fetch.BUNDLED / n).is_file() and not (fetch.cache_dir() / n).is_file()]
 
 
-async def run_all(tiers: tuple[int, ...] = (0, 1, 2), time_budget: int = 40 * 60,
-                  workers: int = 3) -> dict:
+async def run_all(tiers: tuple[int, ...] = (0, 1, 2), time_budget: int = 90 * 60,
+                  workers: int = 4) -> dict:
     """按热点顺序连续下载，直到时间预算用完或没有待下文件。"""
     from ..card import fetch
 

@@ -34,3 +34,14 @@ def test_pick_art_switches_url_and_cache_name(monkeypatch):
     card._pick_art(model, "100100")
     assert model["art_url"].endswith("/2.png")
     assert model["art_name"].startswith("art_100100_")
+
+
+def test_with_art_uses_canonical_name_for_canonical_url():
+    m = db.load_card_model("100100")
+    canonical = m["art_url"]
+    assert canonical in (m.get("art_urls") or [])
+    out = card._with_art(m, "100100", canonical)
+    assert out["art_name"] == "art_100100.png"
+    other = next(u for u in m["art_urls"] if u != canonical)
+    out2 = card._with_art(m, "100100", other)
+    assert out2["art_name"].startswith("art_100100_") and out2["art_name"].endswith(".png")

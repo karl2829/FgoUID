@@ -1960,7 +1960,7 @@ async def fgo_prewarm(bot: Bot, ev: Event):
     arg = (ev.text or "").strip()
     full = arg in ("全部", "all")
     tiers = (0, 1, 2, 3, 4) if full else (0, 1, 2)
-    budget = 180 * 60 if full else 40 * 60
+    budget = 180 * 60 if full else 90 * 60
     if arg.isdigit():                      # 自定义时间预算（分钟）
         budget = max(1, min(int(arg), 240)) * 60
     st = prewarm_status(tiers)
@@ -1974,7 +1974,7 @@ async def fgo_prewarm(bot: Bot, ev: Event):
     _bg_tasks.add(_PREWARM_TASK)
     _PREWARM_TASK.add_done_callback(_bg_tasks.discard)
     mb = st["bytes_remaining"] / 1024 / 1024
-    scope = "全部素材" if full else "热点素材（头像 → 4/5★立绘 → 技能图标）"
+    scope = "全部素材" if full else "热点素材（头像 → 五星全部立绘 → 技能图标）"
     await bot.send(f"开始后台下载{scope}：{st['files_pending']} 个文件 / 约 {mb:.0f}MB，"
                    f"图片数据量大，预计约 {est} 分钟。\n下载完成后汇报结果。")
 

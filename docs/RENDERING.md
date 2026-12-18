@@ -52,7 +52,7 @@ depends: []
 |---|---|---|
 | 卡片图 | `data/FGOUID/cards/` | 按卡种前缀命名（如 `set_`、`ce_`）|
 | 图片 bytes | 消息 | PNG/WebP |
-| 素材缓存 | `data/FGOUID/art_v2/` | LRU（约 300MB）；JP 优先，CN 兜底 |
+| 素材缓存 | `data/FGOUID/art_v2/` | LRU（默认 1200MB）；JP 优先，CN 兜底 |
 
 ## 5. 核心规则
 
@@ -64,7 +64,7 @@ depends: []
 5.1 **体积保护**：单卡高度 >3600px 或 hd PNG >2MB 时，默认降为 `std` WebP；旅程记录当前约 2679px / 1.35MB，仍在阈值内。
 6. **随包素材优先**：`assets/` 命中就不下载；下载走 `card/fetch.py`，有 429/403 退避与并发限制。
 7. **立绘原版优先**：从者四张再临 + 全部灵衣随机抽一张；同从者多立绘缓存保留并优先复用已有变体；CE/头像/图标同样 JP 优先、CN 兜底。
-8. **立绘缓存按 URL 哈希**：随机立绘文件名 `art_<id>_<hash>.png`，避免旧图串缓存。
+8. **立绘缓存按 URL 哈希**：随机立绘文件名 `art_<id>_<hash>.png`（与 `art_url` 相同的那张用 `art_<id>.png`），与热点预热共用 `core/art_names.py`，避免旧图串缓存。热点预热支持五星全部 `art_urls`，默认 4 路并发。
 8.1 **冠位竖卡素材**：窄立绘 `JP/NarrowFigure/{id}/{id}@0.png`（148×375，游戏卡片同款；缺失回退 `CharaGraph b@2`），礼装小图标 `JP/EquipFaces/f_{ceId}0.png`；由 `core/account_card.py` 的 `ART_SVT` / `ART_CE` 生成，经 `fetch.remote_images` 注入，命名 `art_<id>.png` / `ceart_<id>.png`。
     **旧快照兼容**：模型里没有 `art` 字段时，`grand_view.art_for()` / `ce_art_for()` 从 `face_<id>.png` /
     `ce_<id>.png` 反推 id 生成 URL，用户不必重新 `fgo刷新`。
@@ -128,7 +128,7 @@ depends: []
 |---|---|---|
 | 画质 | hd | dpr/格式/体积 |
 | `FGOUID_FONT_DIR` | 空 | 额外字体目录 |
-| 素材 LRU | 300MB | 缓存淘汰 |
+| 素材 LRU | 1200MB | 缓存淘汰 |
 | 渲染并发 | 内置 | 内存峰值 |
 
 ## 8. 验证
@@ -162,3 +162,4 @@ depends: []
 | 2026-12-18 | 阵容/关卡配置/操作三张 Chaldea 卡接入公共基础模板（外框/四角/top-gloss/sheen/.rule/.orn/居中页脚）；保留 40px 内容边距与固定坐标 | 本次 |
 | 2026-12-18 | 页脚数据来源硬规则写入通用模板说明与 `base_card.html` 注释/`templates/README.md`；三张 Chaldea 卡来源改为严格官方名（关卡配置 `fgo-wiki・Atlas Academy API`，操作 `Chaldea・fgo-wiki・Atlas Academy API`） | 本次 |
 | 2026-12-18 | 设置卡按通用模板补齐 `.rule`/`.orn`/居中 `.foot .l1` 骨架；因无数据来源，页脚只显示 `版权所有　TYPE-MOON / FGO PROJECT` | 本次 |
+| 2026-12-18 | 热点素材补齐五星全部立绘（随机立绘与预热共用 `core/art_names.py` 命名），`fgo下载资源` 后台并发 3→4 路，缓存上限默认 1200MB；文档同步 T0-T4 口径/体积/预算 | 本次 |
