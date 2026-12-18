@@ -26,10 +26,12 @@ META = PKG / "data" / "meta.json"
 EYEBROW_LEFT = "F G O U I D"
 EYEBROW_RIGHT = "G S - C O R E&nbsp;&nbsp;·&nbsp;&nbsp;P L U G I N"
 TITLE = "指令帮助"
-SUB = "FGO 查询插件　·　指令即查　·　数据来自 fgo-wiki 离线快照"
+SUB = "FGO 查询插件　·　指令即查　·　模块化速查"
 PILL = "运行中"
 
-# 四块结构（改命令就改这里，HTML 与将来的 PIL 共用）
+# 按当前模块划分整理（2026-12-18）：
+# WIKI 查询 / 卡池活动 / Chaldea 阵容 / 个人数据 / 抽卡记录 / 数据汇总·趣味 / 登录导入 / 设置运维。
+# 指令说明保持一行短句；改指令或模块边界时同步更新这里与 HELP_TEXT。
 SECTION_WIKI = {
     "title": "WIKI 查询",
     "en": "W I K I",
@@ -37,86 +39,124 @@ SECTION_WIKI = {
     "kind": "grid",
     "cols": 2,
     "items": [
-        {"k": "fgo&lt;名称&gt;", "d": "从者／礼装／御主衣服／别名，一个入口全查", "on": True},
-        {"k": "fgo立绘 &lt;名称/编号&gt;", "d": "从者 4 张原始立绘 2×2 拼图", "on": True},
-        {"k": "fgo特性 / fgo从者特性 &lt;特性&gt; [职阶]", "d": "特性索引 / 持有某特性的从者（也可 fgo&lt;特性&gt;特性从者；最多 100 位）", "on": True},
-        {"k": "fgo特攻 / fgo从者特攻 &lt;类别&gt; [职阶]", "d": "特攻索引 / 拥有某类特攻的从者（按职阶）", "on": True},
-        {"k": "fgo从者特攻对象 &lt;从者&gt; [类别]", "d": "某从者的全部特攻组合对象（万物只文字提示）", "on": True},
-        {"k": "fgo别名 &lt;名称&gt;", "d": "反查叫法；加「添加／删除」改自定义别名", "on": True},
-        {"k": "fgo羁绊加成 &lt;名称&gt;", "d": "羁绊加成礼装 ↔ 达标从者速查", "on": True},
-        {"k": "fgo卡池 ／ fgo活动", "d": "近期卡池一览、活动日历（含日服前瞻）", "on": True},
+        {"k": "fgo&lt;名称&gt;", "d": "从者 / 礼装 / 御主衣服", "on": True},
+        {"k": "fgo从者 [职阶] [星级] &lt;名称&gt;", "d": "从者卡（重名精查）", "on": True},
+        {"k": "fgo礼装 / fgo御主衣服 &lt;名称&gt;", "d": "礼装 / 御主礼装卡", "on": True},
+        {"k": "fgo从者技能 / 宝具 / 追加技能 / 职阶技能", "d": "资料细分卡", "on": True},
+        {"k": "fgo立绘 &lt;名称/编号&gt;", "d": "4 张立绘 2×2", "on": True},
+        {"k": "fgo待强化 / fgo强化 &lt;从者&gt;", "d": "待强化列表 / 详情", "on": True},
+        {"k": "fgo羁绊礼装 [从者]", "d": "从者→羁绊礼装", "on": True},
+        {"k": "fgo特性 / fgo从者特性 &lt;特性&gt; [职阶]", "d": "特性索引 / 持有从者", "on": True},
+        {"k": "fgo特攻 / fgo从者特攻 &lt;类别&gt; [职阶]", "d": "特攻索引 / 某类特攻", "on": True},
+        {"k": "fgo从者特攻对象 &lt;从者&gt; [类别]", "d": "特攻对象一览", "on": True},
+        {"k": "fgo羁绊加成 &lt;名称&gt;", "d": "礼装↔达标从者", "on": True},
+        {"k": "fgo羁绊户口 [职阶/户口数]", "d": "羁绊户口筛选", "on": True},
+        {"k": "fgo别名 &lt;名称&gt;", "d": "查 / 添加 / 删除", "on": True},
+    ],
+}
+
+SECTION_GACHA = {
+    "title": "卡池 / 活动",
+    "en": "G A C H A  /  E V E N T",
+    "color": "#7FB8E8",
+    "kind": "grid",
+    "cols": 2,
+    "items": [
+        {"k": "fgo活动 / fgo日历", "d": "官网活动日历", "on": True},
+        {"k": "fgo卡池 [词]", "d": "当前 / 历史卡池", "on": True},
     ],
 }
 
 SECTION_TEAMS = {
     "title": "Chaldea 阵容",
     "en": "C H A L D E A",
-    "color": "#7FB8E8",
+    "color": "#E3C36B",
     "kind": "grid",
     "cols": 2,
     "items": [
-        {"k": "fgo阵容", "d": "当前活动最高难度周回阵容推荐", "on": True},
-        {"k": "fgo阵容 &lt;活动／关卡&gt;", "d": "指定活动名或关卡名", "on": True},
-        {"k": "fgo阵容 4", "d": "一次显示几队（3~5，默认 3）", "on": True},
-        {"k": "fgo阵容 ex1冠 / ex2冠", "d": "额外职阶Ⅰ/Ⅱ 戴冠战", "on": True},
-        {"k": "fgo阵容配置 / 敌方配置", "d": "独立关卡配置卡：编队限制 / 敌方 / 掉落（日服 Atlas 数据）", "on": True},
+        {"k": "fgo阵容 [活动/关卡] [N]", "d": "最高难度；N=1~8", "on": True},
+        {"k": "fgo阵容 ex1冠 / ex2冠", "d": "额外职阶戴冠战", "on": True},
+        {"k": "fgo阵容配置 / fgo阵容敌方配置", "d": "关卡 / 敌方 / 掉落", "on": True},
+        {"k": "fgo阵容 N操作", "d": "逐回合操作图", "on": True},
     ],
 }
 
 SECTION_ACCOUNT = {
     "title": "个人数据",
     "en": "A C C O U N T",
+    "color": "#7FB8E8",
+    "kind": "grid",
+    "cols": 3,
+    "items": [
+        {"k": "fgo档案", "d": "资源 / 图鉴 / 助战 / 通关", "on": True},
+        {"k": "fgo周常", "d": "御主任务 / 圣晶片", "on": True},
+        {"k": "fgo我的图鉴 [职阶]", "d": "从者图鉴", "on": True},
+        {"k": "fgo我的羁绊 [职阶] [全部]", "d": "羁绊 10+", "on": True},
+        {"k": "fgo我的从者 / fgo我的百级从者", "d": "百级及以上", "on": True},
+        {"k": "fgo我的硬币", "d": "从者币 / 单查", "on": True},
+    ],
+}
+
+SECTION_GACHA_HISTORY = {
+    "title": "抽卡记录",
+    "en": "G A C H A  H I S T O R Y",
     "color": "#E3C36B",
     "kind": "grid",
     "cols": 3,
     "items": [
-        {"k": "fgo导入", "d": "上传抓包建档，不扫码", "on": True},
-        {"k": "fgo抽卡记录", "d": "核实周期汇总 / 最近明细", "on": True},
-        {"k": "fgo抽卡明细", "d": "逐池抽数 / 是否计入统计", "on": True},
-        {"k": "fgo年抽卡记录", "d": "当年五星 / 卡池 / 出货率", "on": True},
-        {"k": "fgo全部抽卡记录", "d": "全部五星时间线 / 卡池 TOP10", "on": True},
-        {"k": "fgo抽卡时间轴", "d": "近 12 月五星与抽数", "on": True},
-        {"k": "fgo抽卡排行", "d": "本群出率排行（欧/非）", "on": True},
-        {"k": "fgo档案", "d": "资源 / 图鉴 / 助战 / 通关", "on": True},
-        {"k": "fgo旅程记录", "d": "起点 / 从者 / 主线 / 冠位", "on": True},
-        {"k": "fgo我的图鉴", "d": "按实装倒序，可筛职阶", "on": True},
-        {"k": "fgo我的羁绊 [职阶] [全部]", "d": "羁绊 10 及以上，按等级分行", "on": True},
-        {"k": "fgo我的从者", "d": "百级及以上，120 / 101–119 / 100 分节", "on": True},
-        {"k": "fgo我的百级从者", "d": "同 fgo我的从者", "on": True},
-        {"k": "fgo羁绊户口 [职阶/户口数]", "d": "尺/EX1/EX2 等特殊筛选；数字筛户口，默认 15 组", "on": True},
-        {"k": "fgo我的硬币", "d": "从者币排行与单查", "on": True},
-        {"k": "fgo登录", "d": "扫码绑定", "on": True},
-        {"k": "fgo刷新", "d": "免扫码增量更新", "on": True},
-        {"k": "fgo登出", "d": "解绑并删除数据", "on": True},
-        {"k": "fgo周常", "d": "御主任务 / 圣晶片", "on": True},
+        {"k": "fgo抽卡记录", "d": "核实汇总 / 最近记录", "on": True},
+        {"k": "fgo抽卡明细", "d": "逐池抽数 / 统计状态", "on": True},
+        {"k": "fgo年抽卡记录", "d": "当年五星 / 出货率", "on": True},
+        {"k": "fgo全部抽卡记录", "d": "全部五星时间线", "on": True},
+        {"k": "fgo抽卡时间轴", "d": "近 12 月五星 / 抽数", "on": True},
+        {"k": "fgo抽卡排行", "d": "本群欧非排行", "on": True},
     ],
 }
 
-SECTION_FUN = {
-    "title": "趣味",
-    "en": "F U N",
+SECTION_SUMMARY_FUN = {
+    "title": "数据汇总 / 趣味",
+    "en": "S U M M A R Y  /  F U N",
     "color": "#7FB8E8",
     "kind": "grid",
     "cols": 2,
     "items": [
-        {"k": "fgo今日老婆", "d": "每天一位，最近 3 天不重复", "on": True},
-        {"k": "fgo年终总结", "d": "年度抽卡回顾（12 月 27 日 ~ 次年 1 月 15 日，受终章进度影响）", "on": True},
+        {"k": "fgo旅程记录", "d": "起点 / 主线 / 冠位", "on": True},
+        {"k": "fgo年终总结", "d": "年度抽卡回顾", "on": True},
+        {"k": "fgo今日老婆", "d": "每日一位（固定）", "on": True},
+        {"k": "fgo今日老公", "d": "每日一位（固定）", "on": True},
     ],
 }
 
-SECTION_SETTINGS = {
-    "title": "设置",
-    "en": "S E T T I N G S",
+SECTION_LOGIN_IMPORT = {
+    "title": "登录 / 导入",
+    "en": "L O G I N  /  I M P O R T",
     "color": "#E3C36B",
     "kind": "grid",
     "cols": 2,
     "items": [
-        {"k": "fgo设置", "d": "出图／语言／画质／技能／数据进度／限频／公告／抽卡记录", "on": True},
-        {"k": "fgo设置 &lt;项&gt; &lt;值&gt;", "d": "例：fgo设置 画质 高清 ／ fgo设置 出图 关", "on": True},
-        {"k": "fgo下载资源", "d": "后台预热立绘／图标", "on": True},
-        {"k": "fgo问题 &lt;描述&gt;", "d": "反馈问题；管理员加「列表」看全部", "on": True},
-        {"k": "fgo拉黑 &lt;QQ&gt;", "d": "管理员：拉黑／解除／列表", "on": True},
-        {"k": "fgo诊断", "d": "数据／素材／渲染／账号状态自检", "on": True},
+        {"k": "fgo登录 → fgo确认", "d": "扫码绑定", "on": True},
+        {"k": "fgo导入 / fgo导入帮助", "d": "抓包建档 / 步骤", "on": True},
+        {"k": "fgo刷新", "d": "增量同步", "on": True},
+        {"k": "fgo登出", "d": "解绑并删除数据", "on": True},
+    ],
+}
+
+SECTION_SETTINGS_OPS = {
+    "title": "设置 / 运维",
+    "en": "S E T T I N G S  /  O P S",
+    "color": "#7FB8E8",
+    "kind": "grid",
+    "cols": 3,
+    "items": [
+        {"k": "fgo设置", "d": "出图 / 语言 / 画质等", "on": True},
+        {"k": "fgo设置 &lt;项&gt; &lt;值&gt;", "d": "例：fgo设置 画质 高清", "on": True},
+        {"k": "fgo设置抽卡记录 &lt;开/关&gt;", "d": "逐抽记录开关", "on": True},
+        {"k": "fgo下载资源", "d": "后台预热素材", "on": True},
+        {"k": "fgo问题 &lt;描述&gt;", "d": "反馈问题", "on": True},
+        {"k": "fgo问题列表", "d": "管理员查看反馈", "on": True},
+        {"k": "fgo拉黑 / fgo解黑 / fgo黑名单", "d": "管理员", "on": True},
+        {"k": "fgo诊断", "d": "数据 / 素材 / 渲染自检", "on": True},
+        {"k": "fgo测试 / fgo公告测试", "d": "链路 / 公告推送测试", "on": True},
     ],
 }
 
@@ -189,10 +229,13 @@ def help_model() -> dict:
         "region_counts": region_counts,
         "sections": [
             SECTION_WIKI,
+            SECTION_GACHA,
             SECTION_TEAMS,
             SECTION_ACCOUNT,
-            SECTION_FUN,
-            SECTION_SETTINGS,
+            SECTION_GACHA_HISTORY,
+            SECTION_SUMMARY_FUN,
+            SECTION_LOGIN_IMPORT,
+            SECTION_SETTINGS_OPS,
         ],
         "footer": FOOTER,
     }

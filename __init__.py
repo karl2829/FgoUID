@@ -113,29 +113,20 @@ IMPORT_HELP_TEXT = (
     "常见失败：抓了 /message 接口、发了请求 URL/curl，或发了 gacha_draw_history 等非 topLogin 响应。"
 )
 
-
 HELP_TEXT = (
     "【FGOUID 指令】\n"
-    "— 查询 —\n"
-    "fgo<名称> — 从者/礼装/御主衣服（别名直接打）\n"
-    "fgo从者 剑 伊吹童子 — 从者卡（重名加职阶）\n"
-    "fgo从者技能 ／ fgo从者宝具 ／ fgo从者追加技能 ／ fgo从者职阶技能 — 资料细分（No./套号）\n"
-    "fgo特性 ／ fgo从者特性 <特性> [职阶] ／ fgo<特性>特性从者 [职阶] — 特性索引与持有从者（最多 100 位，可按常规七骑/剑/ex1 等筛选）\n"
-    "fgo特攻 ／ fgo从者特攻 <类别> [职阶] ／ fgo从者特攻对象 <从者> [类别] — 特攻索引、某类特攻从者与某从者特攻对象\n"
-    "fgo礼装 黑杯 ／ fgo御主衣服 决战用迦勒底制服\n"
-    "fgo活动 ／ fgo卡池 ／ fgo日历 — 活动、卡池、公告\n"
-    "fgo阵容 弓冠 ／ fgo阵容 ex1冠 / ex2冠 — Chaldea 共享阵容（下一页 翻页）\n"
-    "fgoC呆别名 — 反查叫法；fgo别名 添加 <名称> <叫法>\n"
-    "— 个人数据 —\n"
-    "fgo登录 → fgo确认 ／ fgo刷新 ／ fgo导入 ／ fgo导入帮助 ／ fgo登出\n"
-    "fgo档案 ／ fgo抽卡记录 ／ fgo抽卡明细 ／ fgo年抽卡记录 ／ fgo周常\n"
-    "fgo我的从者 ／ fgo我的百级从者 — 百级从者等级（120 / 101–119 / 100）\n"
-    "— 趣味 / 设置 —\n"
-    "fgo今日老婆 ／ fgo今日老公\n"
-    "fgo我的图鉴 ／ fgo我的图鉴 四星 ／ fgo我的图鉴 五星 弓\n"
-    "fgo设置 ／ fgo下载资源\n"
-    "— 其他 —\n"
-    "fgo测试 ／ fgo帮助"
+    "— WIKI 查询 —\n"
+    "fgo<名称> / fgo从者 / fgo礼装 / fgo御主衣服\n"
+    "fgo特性 / fgo特攻 / fgo立绘 / fgo待强化 / fgo强化\n"
+    "fgo羁绊礼装 / fgo羁绊加成 / fgo羁绊户口 / fgo别名\n"
+    "— 阵容 / 个人 / 抽卡 —\n"
+    "fgo阵容 [活动/关卡] [N] / fgo阵容配置 / fgo阵容 N操作\n"
+    "fgo档案 / fgo周常 / fgo我的图鉴 / fgo我的羁绊 / fgo我的从者 / fgo我的百级从者 / fgo我的硬币\n"
+    "fgo抽卡记录 / fgo抽卡明细 / fgo年抽卡记录 / fgo全部抽卡记录 / fgo抽卡时间轴 / fgo抽卡排行\n"
+    "fgo旅程记录 / fgo年终总结 / fgo今日老婆 / fgo今日老公\n"
+    "— 登录 / 设置 —\n"
+    "fgo登录 → fgo确认 / fgo导入 / fgo导入帮助 / fgo刷新 / fgo登出\n"
+    "fgo活动 / fgo日历 / fgo卡池 / fgo设置 / fgo下载资源 / fgo问题 / fgo诊断 / fgo测试"
 )
 
 

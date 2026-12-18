@@ -149,12 +149,9 @@ h1{font-size:52px;line-height:1.18;color:var(--text-1);margin-top:var(--sp-2);le
   box-shadow:0 0 0 3px #131E33, 0 0 0 4px var(--g60), 0 0 12px rgba(227,195,107,.45)}
 
 /* ---------- 页脚 ---------- */
-.foot{position:relative;z-index:1;display:flex;justify-content:center;align-items:flex-end;gap:20px;
-  padding:12px var(--pad-x) 28px}
-.foot .l{display:flex;flex-direction:column;gap:7px}
-.foot .r{text-align:right;display:flex;flex-direction:column;gap:7px}
-.foot .l1{font-size:10.5px;color:#3C4657;letter-spacing:.02em}
-.foot .r div{letter-spacing:.06em}
+.foot{position:relative;z-index:1;display:flex;justify-content:center;
+  padding:var(--sp-1) var(--pad-x) var(--sp-3)}
+.foot .l1{font-size:13.5px;color:#6C7A90;letter-spacing:.02em;text-align:center}
 /* ---------- 三列卡片（未开放项虚线灰字） ---------- */
 .wip{flex:0 0 auto;font-size:11.5px;letter-spacing:.18em;color:#9FB0C8;
   padding:3px 9px 4px;border-radius:5px;border:1px solid rgba(255,255,255,.16);
@@ -204,22 +201,6 @@ h1{font-size:52px;line-height:1.18;color:var(--text-1);margin-top:var(--sp-2);le
     <div class="hero-stats">{{STATS}}</div>
   </div>
 </div>
-<header class="hd" style="display:none">
-  <div class="hd-l">
-    <div class="hr-top">
-      <div class="emwrap"><img class="em" src="../assets/emblem.png"></div>
-      <div class="eyebrow">{{EYEBROW_LEFT}}&nbsp;&nbsp;／&nbsp;&nbsp;<b>{{EYEBROW_RIGHT}}</b></div>
-    </div>
-    <h1>{{TITLE}}</h1>
-  </div>
-  <div class="hd-r">
-    <div class="pill"><i></i>{{PILL}}</div>
-    <div class="hero" data-hero="{{HERO_TAG}}">
-      <img class="hero-img" src="../assets/help_hero.png">
-      <div class="hero-fade"></div>
-    </div>
-  </div>
-</header>
 
 <div class="rule"></div>
 

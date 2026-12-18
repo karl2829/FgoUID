@@ -164,7 +164,7 @@ flex 子元素**禁止用百分比高度**，一律算 px。
 | `fgo活动 [词]` | 活动列表 | `list_card.html` | 40 | 横幅 + 标题 + 时间条 |
 | `fgo卡池 [词]` | 卡池时间轴 | `gacha_card.html` | 36 | 时间轴 + UP 从者头像 |
 | `fgo日历` | 日历 | `calendar_card.html` | 36 | 按周排的公告轴 |
-| `fgo帮助` | 帮助卡 | `help_card.html` | 40 | 统计条 + 四栏指令网格 + 提示 |
+| `fgo帮助` | 帮助卡 | `help_card.html` | 40 | 顶部横幅 + 统计条 + 按模块分组的 2/3 列指令网格（短句说明）；公共页脚 |
 | `fgo别名 <名称>` / `fgo<名称>别名` | **别名库卡** | `alias_card.html` | 36 | 标题固定「别名库」；条目行带头像/职阶图标/金色星级；「默认别名」+「自定义别名」两栏胶囊；页脚数据来源与版权 |
 
 共性：先查本地 `fgo.db`，命中直接出；卡片失败**降级成纯文字**，帮助卡还有仓库内预渲染图兜底。
@@ -313,7 +313,7 @@ flex 子元素**禁止用百分比高度**，一律算 px。
    - `get_xxx_png(model, quality)`：缓存 key = `sha1(html + quality)` → `store.file("cards")/xxx_<key>.img`
    - 远程图走 `card/fetch.py::remote_images`，冷启动先并发预取
 3. **指令**：`__init__.py` 里 `image_on(ev)` 判断 → 渲染失败/超时**一定降级文字**
-4. **帮助卡**：`core/help_card.py` 对应区块加一行（`on=True/False`）
+4. **帮助卡**：按 `docs/modules/README.md` 的模块边界在 `core/help_card.py` 对应区块加一行（`on=True/False`）；说明保持一行短句，并重新生成 `assets/help.png`
 5. **文档**：README 指令表 + `docs/TODO.md`
 
 ---
