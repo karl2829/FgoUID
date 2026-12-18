@@ -54,3 +54,15 @@ def test_relative_stars_path_for_card_templates(monkeypatch):
     monkeypatch.delenv("FGOUID_THEME", raising=False)
     out = card_theme.inject(_html(), ROOT / "card" / "templates")
     assert "../../assets/theme/stars.png" in out
+
+
+def test_theme_covers_all_main_title_forms():
+    css = (ROOT / "templates" / "_theme.css").read_text(encoding="utf-8")
+    for sel in ("h1", ".title", ".head .name", ".head .t", ".hd-l .name",
+                ".theme-title", ".htx .tt", ".sec-h .t", ".sec .t"):
+        assert sel in css, sel
+    # 裸 .name 主标题必须带 theme-title 标记（模板 / 生成器）
+    for rel in ("templates/bond_card.html", "templates/ce_card.html",
+                "templates/waifu_card.html", "card/templates/servant_card_data.html"):
+        assert "theme-title" in (ROOT / rel).read_text(encoding="utf-8"), rel
+    assert 'class="name theme-title"' in (ROOT / "core" / "servant_detail_card.py").read_text(encoding="utf-8")
