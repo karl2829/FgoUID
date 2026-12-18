@@ -229,6 +229,12 @@ def skill_sets(model: dict) -> list[list[dict]]:
     return [sk[i:i + 3] for i in range(0, len(sk), 3)]
 
 
+def _stage_label(stages) -> str:
+    """战斗形象阶段短标签：第1/2阶段（与双技能组/套装提示共用）。"""
+    ss = sorted({int(x) for x in stages if x})
+    return "第" + "/".join(str(x) for x in ss) + "阶段" if ss else ""
+
+
 def apply_set(model: dict, set_no: int = 1) -> tuple[dict, int, int]:
     """按第几套抽出要展示的技能/宝具，返回 (variant, 当前套号, 总套数)。"""
     forms = model.get("forms") or []
@@ -246,10 +252,10 @@ def apply_set(model: dict, set_no: int = 1) -> tuple[dict, int, int]:
         v["skills"] = f.get("skills") or []
         v["np"] = f.get("np") or {}
         v["_form_label"] = f.get("form", f"形态 {idx}")
-    if blocks:
+    if blocks and len(forms) < 2:
+        # 阶段标签只保留短文本（第1/2阶段），完整 Mooncell 标签留给资料/特性卡
         stages = blocks[min(idx - 1, len(blocks) - 1)][1]
-        if len(npv) <= 1:            # 宝具也要切时，标签让给「宝具 N」，免得两套东西抢标题
-            v["_form_label"] = "、".join(f"战斗形象「第{int(x)}阶段」" for x in stages)
+        v["_form_label"] = _stage_label(stages)
     if len(sets_sk) > 1:
         # 多套技能（所长 6 条 = 3 条 × 2 套）：先选套
         v["skills"] = sets_sk[min(idx, len(sets_sk)) - 1]
@@ -261,17 +267,26 @@ def apply_set(model: dict, set_no: int = 1) -> tuple[dict, int, int]:
         if not v.get("_form_label"):
             v["_form_label"] = f"宝具 {idx}"
         v["np"] = chosen
+    # NP 标题只放短标签：形态名（玛修）/ 宝具 N（多宝具）；共用宝具不挂阶段标签
+    if len(forms) >= 2:
+        v["_np_label"] = str(v.get("_form_label") or "")
+    elif len(npv) > 1:
+        v["_np_label"] = f"宝具 {min(idx, len(npv))}"
+    else:
+        v["_np_label"] = ""
     v["_module_no"] = idx
     v["_module_total"] = total
     if total > 1:
         v["_form_label"] = v.get("_form_label") or f"第 {idx} 套"
         nxt = idx + 1 if idx < total else 1
         hint_name = fgo_name_hint(v)
+        ctx = ""
         if len(forms) >= 2:
+            ctx = str(v.get("_form_label") or f"形态 {idx}")
             head = (f"共 {len(forms)} 种形态　当前：{v.get('_form_label') or f'第 {idx} 种'}"
                     f"　查下一种：{hint_name} {nxt}")
             v["_hint_tag"] = f"形态 {idx} / {len(forms)}"
-            v["_hint_act"] = "看下一形态"
+            v["_hint_act"] = "下一形态"
         else:
             n_sk = max(len(sets_sk), len(blocks))
             n_np = len(npv)
@@ -281,9 +296,13 @@ def apply_set(model: dict, set_no: int = 1) -> tuple[dict, int, int]:
             if n_np > 1:
                 bits.append(f"宝具 {n_np} 套")
             counts = " · ".join(bits) if bits else f"共 {total} 套"
-            head = (f"{counts}　当前第 {idx} 套　查第 {nxt} 套：{hint_name} {nxt}")
-            v["_hint_tag"] = f"第 {idx} / {total} 套"
-            v["_hint_act"] = "看下一套"
+            if blocks:
+                ctx = str(v.get("_form_label") or "")
+            cur = f"当前第 {idx} 套" + (f"（{ctx}）" if ctx else "")
+            head = f"{counts}　{cur}　查第 {nxt} 套：{hint_name} {nxt}"
+            v["_hint_tag"] = f"套装 {idx} / {total}"
+            v["_hint_act"] = "下一套"
+        v["_hint_ctx"] = ctx
         v["_hint_cmd"] = f"{hint_name} {nxt}"
         v["_set_hint"] = head
     return v, idx, total
@@ -313,6 +332,17 @@ def fgo_name_hint(model: dict) -> str:
         rar = int(model.get("rarity") or 0)
         if n > 1 and cls and rar:
             return f"fgo从者 {cls} {rar}星 {nm}"
+        if n <= 1:
+            # 人工短别名（如 所长→Ｕ－奥尔加玛丽）优先用于提示命令，避免全角长名撑爆切换条
+            try:
+                from .db import override_aliases
+
+                cands = sorted((a for a in override_aliases(nm) if a and a != nm),
+                               key=lambda a: (len(a), a))
+                if cands:
+                    return f"fgo{cands[0]}"
+            except Exception:
+                pass
     except Exception:
         pass
     return f"fgo{nm}"

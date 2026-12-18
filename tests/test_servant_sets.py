@@ -48,8 +48,14 @@ def test_olga_has_two_skill_sets_single_np():
     assert [s["name"] for s in v2["skills"]][:1] == ["究极宣言"]
     assert v1["np"]["name"] == v2["np"]["name"]
     assert "技能 2 套" in v1["_set_hint"]
-    assert v1["_form_label"] == "战斗形象「第1阶段」、战斗形象「第2阶段」"
-    assert v2["_form_label"] == "战斗形象「第3阶段」"
+    assert v1["_form_label"] == "第1/2阶段"
+    assert v2["_form_label"] == "第3阶段"
+    # 共用宝具不挂阶段标签，NP 标题不重复长形态名
+    assert v1["_np_label"] == "" and v2["_np_label"] == ""
+    assert v1["_hint_tag"] == "套装 1 / 2" and v1["_hint_act"] == "下一套"
+    assert v1["_hint_ctx"] == "第1/2阶段" and v2["_hint_ctx"] == "第3阶段"
+    assert v1["_hint_cmd"] == "fgo所长 2" and v2["_hint_cmd"] == "fgo所长 1"
+    assert "第1/2阶段" in v1["_set_hint"]
 
 
 def test_ptolemy_switches_np_and_filters_skill_phase():
@@ -60,6 +66,8 @@ def test_ptolemy_switches_np_and_filters_skill_phase():
     assert v1["np"]["name"] == "月所未知，久远之光"
     assert v2["np"]["name"] == "王之书库"
     assert "技能 2 套" in v1["_set_hint"] and "宝具 2 套" in v1["_set_hint"]
+    assert v1["_np_label"] == "宝具 1" and v2["_np_label"] == "宝具 2"
+    assert v1["_hint_ctx"] == "第1/2阶段" and v2["_hint_ctx"] == "第3阶段"
 
     def effs(v):
         sk = next(s for s in v["skills"] if s["name"].startswith("与睿智的接触"))
