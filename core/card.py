@@ -15,6 +15,7 @@ import tempfile
 from pathlib import Path
 
 from . import render
+from .art_names import art_cache_name
 from .db import load_card_model
 
 HERE = Path(__file__).resolve().parent.parent
@@ -361,18 +362,18 @@ def _pick_art(model: dict, servant_id: str) -> None:
     urls = [u for u in (model.get("art_urls") or []) if u]
     if not urls:
         return
+    canonical = str(model.get("art_url") or "")
     url = random.choice(urls)
     model["art_url"] = url
-    model["art_name"] = "art_%s_%s.png" % (
-        servant_id, hashlib.sha1(url.encode("utf-8")).hexdigest()[:10])
+    model["art_name"] = art_cache_name(servant_id, url, canonical)
 
 
 def _with_art(model: dict, servant_id: str, url: str) -> dict:
     """复制模型并指定立绘 URL（不改原模型，供缓存键/渲染使用）。"""
     out = dict(model)
+    canonical = str(model.get("art_url") or "")
     out["art_url"] = url
-    out["art_name"] = "art_%s_%s.png" % (
-        servant_id, hashlib.sha1(url.encode("utf-8")).hexdigest()[:10])
+    out["art_name"] = art_cache_name(servant_id, url, canonical)
     return out
 
 

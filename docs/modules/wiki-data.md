@@ -403,7 +403,7 @@ fgo-wiki raw/servants/{CN,JP}/{id}.json
 - 独立实现，**不改** `card/fetch.py` 的既有 `_url_for`；用其公开的 `remote_images`/缓存目录。
 - 不新增 `fgo.db` 表/字段；不改 `servant_card_entities` 的 `art_urls`。
 - 缓存：`cards/art_<sid>_<hash>.img`；改模板/样式后按惯例清 `data/FGOUID/cards/*.img`。
-- 首次出图要下 4 张立绘（可并发），可能比现有从者卡慢；不预热也可接受，后续再评估热点预热。
+- 五星从者的全部立绘（`art_urls`）已纳入素材预热 T1；四星/低星未预热立绘按需下载。
 
 **验收 / 测试计划**
 

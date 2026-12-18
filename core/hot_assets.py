@@ -3,9 +3,9 @@
 
 规则见 ``docs/ASSETS-HOT.md``：
 
-  0 头像   全部国服从者（列表卡/图鉴/羁绊/阵容/待强化都在用，便宜）
-  1 立绘   4★/5★ 从者（从者卡主视觉，最大头）
-  2 技能图标 4★/5★ 从者引用到的（跨从者共享，去重后很少）
+  0 头像   全部国服从者（含全部五星头像；列表卡/图鉴/羁绊/阵容/待强化都在用，便宜）
+  1 立绘   五星全部立绘（art_urls 全量：再临 + 灵衣）+ 四星单张（从者卡主视觉，最大头）
+  2 技能图标 4★/5★ 从者引用到的（含全部五星技能；跨从者共享，去重后很少）
   3 羁绊礼装 4★/5★ 从者（从者卡底部，体积接近立绘）
   4 礼装头像 4★/5★ 礼装（礼装列表/阵容用）
 
@@ -17,6 +17,7 @@ import json
 import sqlite3
 import zlib
 
+from .art_names import art_cache_name
 from .db import DB_PATH
 
 FACE_URL = "https://static.atlasacademy.io/JP/Faces/f_{sid}0.png"
@@ -76,18 +77,40 @@ def build_plan(tiers: tuple[int, ...] | None = None) -> list[dict]:
                 add(f"face_{sid}.png", FACE_URL.format(sid=sid), 0, sid)
 
         if {1, 2, 3} & want:
-            for sid, blob, rarity in con.execute(
-                    "SELECT c.id, c.current_data, s.rarity FROM servant_card_entities c"
+            for sid, cn_blob, jp_blob, rarity in con.execute(
+                    "SELECT c.id, c.current_data, c.latest_data, s.rarity FROM servant_card_entities c"
                     " JOIN servant_entities s ON s.id = c.id"
                     " WHERE s.cn_released=1 AND c.current_data IS NOT NULL"):
                 try:
-                    model = json.loads(zlib.decompress(blob))
+                    cn = json.loads(zlib.decompress(cn_blob)) if cn_blob else None
+                    jp = json.loads(zlib.decompress(jp_blob)) if jp_blob else None
                 except Exception:
                     continue
+                model = cn or jp or {}
                 if int(rarity or 0) < 4:          # 只预热 4★/5★
                     continue
                 if 1 in want:
-                    add(f"art_{sid}.png", model.get("art_url") or "", 1, sid)
+                    # 与 db.load_card_model / card.render_cards 的选图口径一致：
+                    # 有日服 art_urls 用日服，否则用国服；url 原样做缓存键。
+                    art_src = jp if (jp and jp.get("art_urls")) else (
+                        cn if (cn and cn.get("art_urls")) else None)
+                    src = art_src or cn or jp or {}
+                    canonical = str(src.get("art_url") or model.get("art_url") or "")
+                    canonical = canonical.replace("/CN/", "/JP/") if canonical else ""
+                    if int(rarity or 0) >= 5:
+                        # 五星：art_urls 全部立绘（再临 + 灵衣），命名与实际随机卡一致；
+                        # 其中与 art_url 相同的那张用 art_<sid>.png，其余用 URL 哈希。
+                        urls = [str(u) for u in (src.get("art_urls") or []) if u]
+                        if not urls and canonical:
+                            urls = [canonical]
+                        for u in urls:
+                            add(art_cache_name(sid, u, canonical), u, 1, sid)
+                        if canonical and canonical not in urls:
+                            add(art_cache_name(sid, canonical, canonical), canonical, 1, sid)
+                    else:
+                        # 四星：保留单张热点，兼容老婆卡/普通从者卡兜底缓存名。
+                        if canonical:
+                            add(art_cache_name(sid, canonical, canonical), canonical, 1, sid)
                 if 2 in want:
                     for sk in model.get("skills") or []:
                         icon = sk.get("icon") or ""

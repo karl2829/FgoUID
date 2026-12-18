@@ -5,7 +5,7 @@
   - ``card/assets/``  随插件分发的小素材（职阶图标、星级、徽标、指令卡，约 800KB）
   - ``<数据目录>/FGOUID/art_v2/``  运行时下载并缓存的立绘/羁绊礼装/技能图标（JP 优先，CN 兜底）
 
-立绘约 500KB、羁绊礼装约 600KB、技能图标约 20KB；945 个从者全量约 1GB，热点集（头像+4/5★立绘+技能）约 230MB，
+立绘约 500KB、羁绊礼装约 600KB、技能图标约 20KB；945 个从者全量很大，热点集（头像+五星全部立绘+技能）约 0.6GB，
 所以只在渲染某张卡时才拉，并做容量上限 + LRU 淘汰。
 """
 from __future__ import annotations
@@ -32,7 +32,7 @@ ALIASES = {
     "unknown_bronze.png": "beast_gold.png",
 }
 UA = {"User-Agent": "Mozilla/5.0 (compatible; FGOUID/0.1)"}
-CACHE_LIMIT_MB = int(os.environ.get("FGOUID_ART_CACHE_MB", "800"))
+CACHE_LIMIT_MB = int(os.environ.get("FGOUID_ART_CACHE_MB", "1200"))
 
 # 429/403 退避：CDN 真限流时先停 5 分钟，预热任务会等待并自动降低并发
 _BACKOFF_UNTIL = 0.0
@@ -228,7 +228,7 @@ def ensure_remote(name: str, url: str, timeout: int = 25) -> bytes | None:
     """按名字 + 外链取图（卡池横幅这类不属于立绘/技能图标的素材）。
 
     URL 里带中文，所以统一 quote；缓存与立绘共用 ``data/FGOUID/art``，
-    同样吃 300MB 上限的 LRU。
+    同样吃 1200MB 上限的 LRU。
     """
     if not url:
         return None
@@ -241,8 +241,8 @@ def ensure_remote(name: str, url: str, timeout: int = 25) -> bytes | None:
     return None
 
 
-def remote_images(mapping: dict[str, str], workers: int = 3) -> dict[str, bytes]:
-    """{缓存名: 外链} → {``../assets/<缓存名>``: bytes}，并发下载（默认 3 路，别把 CDN 当自家硬盘）。"""
+def remote_images(mapping: dict[str, str], workers: int = 4) -> dict[str, bytes]:
+    """{缓存名: 外链} → {``../assets/<缓存名>``: bytes}，并发下载（默认 4 路）。"""
     from concurrent.futures import ThreadPoolExecutor
 
     want = [(n, u) for n, u in mapping.items() if u and not (cache_dir() / n).is_file()]
