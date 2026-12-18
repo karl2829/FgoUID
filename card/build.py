@@ -64,14 +64,11 @@ def _skill_effect(eff: dict, compact: bool = False) -> str:
     head = f'<div class="sk-d"><span>{desc}</span></div>'
 
     if not values:                      # 恒定效果 / 无数值效果
-        if compact:                     # 恒定效果：一个整宽格（虚线 ∅）
-            body = fixed if fixed else '<span class="empty">∅</span>'
-            cls = "vc vc-fix" if fixed else "vc vc-fix vc-none"
-            return f'<div class="sk-e">{head}<div class="v3"><div class="{cls}">{body}</div></div></div>'
-
-        body = fixed if fixed else '<span class="empty">∅</span>'
-        cls = "vb1" if fixed else "vb1 vb-empty"
-        return f'<div class="sk-e">{head}<div class="v1"><div class="{cls}">{body}</div></div></div>'
+        if not fixed:                   # 无数值：不画 ∅ 虚线占位，直接只留说明行
+            return f'<div class="sk-e">{head}</div>'
+        if compact:                     # 恒定效果：一个整宽格
+            return f'<div class="sk-e">{head}<div class="v3"><div class="vc vc-fix">{fixed}</div></div></div>'
+        return f'<div class="sk-e">{head}<div class="v1"><div class="vb1">{fixed}</div></div></div>'
 
     if compact:
         # 精简版：5 个格子与宝具区对齐（Lv.1 / … / Lv.6 / … / Lv.10），中间两格用 … 表示省略
@@ -149,8 +146,8 @@ def _np_effect(eff: dict) -> str:
         body = f'<div class="eb-v">{"".join(f"<div class=\"vb5\">{v}</div>" for v in values)}</div>'
     elif fixed:
         body = f'<div class="eb-v"><div class="vb5 vb5-fix">{fixed}</div></div>'
-    else:                               # 无数值效果：通栏单格填 ∅
-        body = '<div class="eb-v"><div class="vb5 vb5-fix vb-empty"><span class="empty">∅</span></div></div>' 
+    else:                               # 无数值效果：不画 ∅ 虚线占位
+        body = ""
     return f'''  <div class="eb">
     <div class="eb-d"><span class="n" style="font-size:{n_px}px">{desc}</span><span class="h" style="font-size:{h_px}px">{hint}</span></div>
     {body}
