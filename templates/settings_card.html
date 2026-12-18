@@ -2,7 +2,9 @@
 <style>
 :root{
   --bg-top:#17243D; --bg-base:#131E33; --bg-bottom:#0C1524;
-  --gold-hi:#F5E3AE; --gold:#E3C36B; --gold-mid:#C9A227; --num:#FFE9AE;
+  --text-1:#F2EDE3; --text-2:#A9B6CC; --text-3:#8B98AE; --num:#FFE9AE;
+  --gold-hi:#F5E3AE; --gold:#E3C36B; --gold-mid:#C9A227;
+  --g60:rgba(201,162,39,.60);
   --metal-ring:linear-gradient(128deg,#6E5620 0%,#C9A227 9%,#F8EDCB 19%,#E8C877 31%,
                #A8862F 47%,#C9A227 63%,#F5E3AE 79%,#8A6E1A 93%,#C9A227 100%);
   --pad-x:48px;
@@ -16,8 +18,7 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .inner{position:relative;border-radius:20.5px;overflow:hidden;
   background:linear-gradient(180deg,var(--bg-top) 0%,var(--bg-base) 46%,var(--bg-bottom) 100%);
   box-shadow:inset 0 0 0 1px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.08),
-             inset 0 -1px 0 rgba(0,0,0,.55);
-  padding-bottom:24px}
+             inset 0 -1px 0 rgba(0,0,0,.55)}
 .top-gloss{position:absolute;left:0;right:0;top:0;height:1.5px;pointer-events:none;z-index:6;
   border-radius:20px 20px 0 0;
   background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55) 20%,rgba(255,255,255,.14) 48%,rgba(255,255,255,0) 74%)}
@@ -29,6 +30,9 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .corner.bl{left:14px;bottom:14px;border-left:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);border-radius:0 0 0 4px}
 .corner.br{right:14px;bottom:14px;border-right:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);border-radius:0 0 4px 0}
 
+.rule{height:1px;margin:24px var(--pad-x) 0;
+  background:linear-gradient(90deg,rgba(201,162,39,0) 0%,var(--g60) 10%,
+             rgba(245,227,174,.78) 50%,var(--g60) 90%,rgba(201,162,39,0) 100%)}
 .head{position:relative;z-index:1;display:flex;align-items:flex-start;justify-content:space-between;
   padding:38px var(--pad-x) 0}
 .head .eyebrow{font-size:15px;letter-spacing:.20em;color:#6C7A90;margin-bottom:0}
@@ -54,9 +58,14 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .cmd .k{flex:0 0 300px;font-size:14.5px;color:var(--gold-hi)}
 .cmd .d{flex:1 1 auto;font-size:13.5px;color:#9FB0C6}
 
-.foot{display:flex;justify-content:center;margin-top:18px;padding-top:12px;
-  border-top:1px solid rgba(201,162,39,.24)}
-.foot div{font-size:13.5px;color:#6C7A90;letter-spacing:.02em;text-align:center}
+.orn{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:8px;
+  margin:24px var(--pad-x) 8px}
+.orn i{flex:1;height:1px;background:linear-gradient(90deg,rgba(201,162,39,0),var(--g60))}
+.orn i:last-child{background:linear-gradient(90deg,var(--g60),rgba(201,162,39,0))}
+.orn b{width:7px;height:7px;display:block;transform:rotate(45deg);background:var(--gold);
+  box-shadow:0 0 0 3px #131E33, 0 0 0 4px var(--g60), 0 0 12px rgba(227,195,107,.45)}
+.foot{position:relative;z-index:1;display:flex;justify-content:center;padding:8px var(--pad-x) 24px}
+.foot .l1{font-size:13.5px;color:#6C7A90;letter-spacing:.02em;text-align:center}
 </style></head><body>
 <div class="card"><div class="inner">
 <div class="top-gloss"></div>
@@ -72,10 +81,13 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   </div>
 </div>
 
+<div class="rule"></div>
+
 <div class="cur">{{CUR}}</div>
 
 <div class="split"><div class="bar"></div><div class="l">指 令</div><div class="ln"></div></div>
 <div class="cmds">{{CMDS}}</div>
 
-<footer class="foot"><div>FGOUID 设置　｜　版权所有　TYPE-MOON / FGO PROJECT</div></footer>
+<div class="orn"><i></i><b></b><i></i></div>
+<footer class="foot"><div class="l1">版权所有　TYPE-MOON / FGO PROJECT</div></footer>
 </div></div></body></html>

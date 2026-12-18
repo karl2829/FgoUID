@@ -18,7 +18,6 @@ FILE = "settings.json"
 _lock = threading.Lock()
 
 DEFAULTS: dict[str, object] = {
-    "image": True,     # 出图开关：关掉后所有卡片命令回落到文字
     "lang": "zh",      # zh / jp（名称语言，日文名数据来自模型里的 name_jp）
     # 默认 PNG：WebP 在部分 QQ 客户端/适配器下会「图片无法预览」
     "quality": "hd",   # hd 高清 PNG（默认）／ std WebP ／ lite 小图 WebP
@@ -30,10 +29,9 @@ DEFAULTS: dict[str, object] = {
 }
 
 # 给「fgo设置」文案用的中文名
-LABELS = {"image": "出图", "lang": "语言", "quality": "画质", "skill": "技能数值",
+LABELS = {"lang": "语言", "quality": "画质", "skill": "技能数值",
           "notice": "公告订阅", "rate": "限频", "hist": "抽卡记录", "region": "数据进度"}
 CHOICES = {
-    "image": {True: "开", False: "关"},
     "lang": {"zh": "中文", "jp": "日文"},
     "quality": {"hd": "高清（PNG，默认）", "std": "标准（WebP）", "lite": "省流（小图 WebP）"},
     "skill": {"compact": "精简（Lv.1/6/10）", "full": "完整（十级）"},
@@ -108,7 +106,11 @@ def set_hist(on: bool) -> None:
 
 
 def image_on(ev) -> bool:
-    return bool(get(scope_of(ev), "image"))
+    """出图固定默认开启；不出图只作为渲染失败/超时时的文字兜底。
+
+    不再提供设置开关（旧配置里的 image=false 也会被忽略）。
+    """
+    return True
 
 
 def parse_bool(text: str) -> bool | None:
@@ -170,13 +172,12 @@ def format_settings(ev) -> str:
     cur = all_of(scope)
     where = "本群" if scope.startswith("g:") else "私聊"
     lines = [f"【FGOUID 设置】{where}"]
-    for key in ("image", "lang", "quality", "skill", "region", "notice", "rate"):
+    for key in ("lang", "quality", "skill", "region", "notice", "rate"):
         val = cur.get(key)
         shown = CHOICES.get(key, {}).get(val, str(val)) if CHOICES.get(key) else f"{val} 次/分"
         lines.append(f"{LABELS[key]}：{shown}")
     lines.append(f"抽卡记录：{CHOICES['hist'][hist_on()]}")
     lines.append("")
-    lines.append("fgo设置出图 开/关 — 关掉后只看文字")
     lines.append("fgo设置语言 中/日 — 从者卡/礼装卡的名称语言")
     lines.append("fgo设置画质 高清/标准/省流 — 图大小：1.3MB / 360KB / 200KB")
     lines.append("fgo设置技能 完整/精简 — 技能数值显示十级，还是只显示 Lv.1/6/10")

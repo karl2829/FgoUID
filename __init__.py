@@ -1262,7 +1262,6 @@ async def _waifu_impl(bot: Bot, ev: Event, kind: str = "wife"):
 
 # 统一入口：fgo设置 <项> <值>（旧的单指令已下线）
 SETTING_ITEMS = {
-    "出图": "image", "图片": "image", "image": "image",
     "语言": "lang", "lang": "lang",
     "画质": "quality", "quality": "quality",
     "技能": "skill", "skill": "skill",
@@ -1282,15 +1281,14 @@ async def fgo_settings(bot: Bot, ev: Event):
     arg = (ev.text or "").strip()
     if arg:
         return await _settings_dispatch(bot, ev, arg)
-    if image_on(ev):
-        try:
-            from .core.settings_card import get_settings_png
+    try:
+        from .core.settings_card import get_settings_png
 
-            png = await get_settings_png(ev, quality_of(ev))
-            if png:
-                return await bot.send(MessageSegment.image(png))
-        except Exception as e:  # noqa: BLE001
-            logger.warning(f"[FGOUID] 设置卡渲染失败，降级文字：{e}")
+        png = await get_settings_png(ev, quality_of(ev))
+        if png:
+            return await bot.send(MessageSegment.image(png))
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"[FGOUID] 设置卡渲染失败，降级文字：{e}")
     await bot.send(format_settings(ev))
 
 
@@ -1301,13 +1299,13 @@ async def _settings_dispatch(bot: Bot, ev: Event, arg: str):
     item, _, val = arg.partition(" ")
     key = SETTING_ITEMS.get(item.strip().lower())
     if not key:
-        items = "出图 / 语言 / 画质 / 技能 / 数据进度 / 限频 / 公告 / 抽卡记录"
+        items = "语言 / 画质 / 技能 / 数据进度 / 限频 / 公告 / 抽卡记录"
         return await bot.send(f"用法：fgo设置 <项> <值>\n可选：{items}\n"
-                              f"例：[b]fgo设置 画质 高清[/b]　[b]fgo设置 出图 关[/b]")
+                              f"例：[b]fgo设置 画质 高清[/b]　[b]fgo设置 数据进度 最新[/b]")
     ev2 = copy.copy(ev)
     ev2.text = val.strip()
     handler = {
-        "image": fgo_set_image, "lang": fgo_set_lang, "quality": fgo_set_quality,
+        "lang": fgo_set_lang, "quality": fgo_set_quality,
         "skill": fgo_set_skill, "rate": fgo_set_rate, "notice": fgo_set_notice,
         "hist": fgo_set_hist, "region": fgo_set_region,
     }[key]
@@ -1331,17 +1329,6 @@ async def fgo_set_hist(bot: Bot, ev: Event):
                               "后台整理任务会在下次重启后启动")
     return await bot.send("抽卡记录保留：已关闭 ✅ 按老规则照常拉取和存盘，"
                           "但不做断档重置、也不起后台整理任务（数据会一直累积不清理）")
-
-
-async def fgo_set_image(bot: Bot, ev: Event):
-    if _rate_limited(bot, ev):
-        return
-    arg = (ev.text or "").strip()
-    val = parse_bool(arg)
-    if val is None:
-        return await bot.send("用法：fgo设置 出图 开/关（关掉后从者、礼装、卡池都只发文字）")
-    put(scope_of(ev), "image", val)
-    await bot.send("出图已" + ("开启 ✅ 之后会发卡片图" if val else "关闭 ✅ 之后只发文字"))
 
 
 async def fgo_set_region(bot: Bot, ev: Event):

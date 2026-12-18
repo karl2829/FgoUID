@@ -15,15 +15,18 @@ def _src() -> str:
 def test_settings_dispatch_table_covers_all_items():
     src = _src()
     block = src[src.index("SETTING_ITEMS = {"):src.index("}", src.index("SETTING_ITEMS = {"))]
-    for item in ("出图", "语言", "画质", "技能", "限频", "公告"):
+    for item in ("语言", "画质", "技能", "限频", "公告"):
         assert item in block, f"设置项缺 {item}"
+    for item in ("出图", "图片", "image", "fgo_set_image"):
+        assert item not in block, f"设置项已移除出图：{item}"
 
 
 def test_settings_dispatch_calls_each_handler():
     src = _src()
-    for fn in ("fgo_set_image", "fgo_set_lang", "fgo_set_quality",
+    for fn in ("fgo_set_lang", "fgo_set_quality",
                "fgo_set_skill", "fgo_set_rate", "fgo_set_notice"):
         assert f'"{fn}"' in src or f"{fn}" in src
+    assert "fgo_set_image" not in src
 
 
 def test_only_unified_settings_entry_remains():
