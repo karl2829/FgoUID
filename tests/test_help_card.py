@@ -49,7 +49,7 @@ def test_still_lists_key_commands_by_module():
         "fgo立绘", "fgo特性", "fgo特攻", "fgo从者特攻对象",
         "fgo羁绊加成", "fgo羁绊户口", "fgo别名", "fgo活动", "fgo日历", "fgo卡池",
         # Chaldea
-        "fgo阵容", "fgo阵容配置", "fgo阵容敌方配置", "fgo阵容 ex1冠", "fgo阵容 N操作",
+        "fgo阵容", "fgo阵容配置", "fgo阵容敌方配置", "fgo阵容 狂冠/ex1冠", "fgo阵容 N操作",
         # profile
         "fgo档案", "fgo周常", "fgo我的图鉴", "fgo我的羁绊",
         "fgo我的从者", "fgo我的百级从者", "fgo我的硬币",
@@ -144,3 +144,13 @@ def test_help_icons_are_bundled_open_source_assets():
             assert (icons / f"{item['i']}.png").is_file(), item["i"]
     assert (icons / "README.md").is_file() and (icons / "LICENSE").is_file()
     assert (avatars / "README.md").is_file()
+
+
+def test_copy_fix_and_import_before_login():
+    """常驻戴冠战文案与登录/导入顺序按 2026-12-18 用户确认版式。"""
+    secs = {s["title"]: s for s in help_card.help_model()["sections"]}
+    crown = [it for it in secs["Chaldea 阵容"]["items"] if it["t"] == "常驻戴冠战"]
+    assert len(crown) == 1 and crown[0]["k"] == "fgo阵容 狂冠/ex1冠"
+    assert all(it["t"] != "额外职阶戴冠战" for it in secs["Chaldea 阵容"]["items"])
+    login = [it["t"] for it in secs["登录 / 导入"]["items"]]
+    assert login == ["抓包导入", "扫码登录", "增量刷新", "解绑登出"]
