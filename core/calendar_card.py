@@ -70,6 +70,9 @@ def _clean(title: str) -> str:
     return t
 
 
+FOOT = "数据来源　fgo-wiki・游戏官网　｜　版权所有　TYPE-MOON / FGO PROJECT"
+
+
 def build_model(items: list[dict], today: date | None = None) -> dict:
     today = today or date.today()
     rows = []
@@ -281,8 +284,8 @@ def calendar_html(items: list[dict]) -> str:
         if n:
             stats.append(f'<div class="s"><i>{label}</i><b>{n}</b></div>')
     left = _pct(m["today"], m)
-    sub = (f'{m["lo"].year}.{m["lo"].month:02d}.{m["lo"].day:02d}'
-           f' — {m["hi"].year}.{m["hi"].month:02d}.{m["hi"].day:02d}　·　'
+    sub = (f'{m["lo"].year}-{m["lo"].month:02d}-{m["lo"].day:02d}'
+           f' — {m["hi"].year}-{m["hi"].month:02d}-{m["hi"].day:02d}　·　'
            f'官网公告同步（当前 + 未来）')
     legend = ""
     html = TEMPLATE.read_text(encoding="utf-8")
@@ -293,7 +296,7 @@ def calendar_html(items: list[dict]) -> str:
         "LANES": lanes,
         "LEGEND_COLOR": legend,
 
-        "FOOT_L": '数据来源　fgo-wiki・游戏官网　｜　版权所有　TYPE-MOON / FGO PROJECT',
+        "FOOT_L": FOOT,
     }.items():
         html = html.replace("{{%s}}" % key, val)
     left_over = [x for x in html.split("{{") if "}}" in x and x.split("}}")[0].isupper()]

@@ -37,7 +37,7 @@ def _icon(name: str) -> str:
 
 
 def _vals(values, fixed: str = "") -> str:
-    """数值格；有值画数值格，无值效果不画占位条（原 ∅ 虚线框已移除）。"""
+    """数值格；没有数值时也要占一个整宽占位（固定值或 ∅），不要留空行。"""
     if values:
         if len(values) == 1:
             return f'<div class="vals v1"><div class="vc">{_html.escape(str(values[0]))}</div></div>'
@@ -47,7 +47,7 @@ def _vals(values, fixed: str = "") -> str:
     if fixed:
         return (f'<div class="vals v1"><div class="vc fixcell">固定值 '
                 f'{_html.escape(str(fixed))}</div></div>')
-    return ""   # 无值效果不画虚框占位（原先的 ∅ 虚线空条像渲染错误）
+    return '<div class="vals v1"><div class="vc nonecell">∅</div></div>'
 
 
 def _effects(effects) -> str:

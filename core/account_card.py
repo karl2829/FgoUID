@@ -2357,15 +2357,22 @@ def _year_note(model: dict) -> str:
 def card_html(model: dict) -> str:
     esc = _html.escape
     def _cell(g: dict) -> str:
-        if model.get("mode") == "all":
-            got = g.get("got") or ""            # 全部模式标获得日期
-            label = got[2:] if len(got) == 10 else got   # 2024-08-08 → 24-08-08
-        else:
-            label = f'{g["pool_draws"]}抽' if g.get("pool_draws") else "未知"
+        label = f'{g["pool_draws"]}抽' if g.get("pool_draws") else "未知"
         gone = '' if g.get("owned", True) else '<span class="gone">已变还</span>'
         return (f'<div class="cell"><img src="../assets/{g["face"]}">'
                 f'<span class="cnt">×{g["count"]}</span>{gone}'
                 f'<span class="got">{label}</span></div>')
+
+    def _acell(g: dict) -> str:
+        """全部记录：与年度记录同款 8 列格子（名字 + 头像 + 数量 + 获得日期）。"""
+        got = g.get("got") or ""
+        date = got if len(got) == 10 else ""
+        gone = '' if g.get("owned", True) else '<span class="gone">已变还</span>'
+        return (f'<div class="aw"><div class="ypname">{esc(g.get("name") or "")}</div>'
+                f'<div class="ycell"><img src="../assets/{g["face"]}">'
+                f'<span class="cnt">×{g["count"]}</span>'
+                + (f'<span class="cd">{date}</span>' if date else "")
+                + f'{gone}</div></div>')
 
     TAG = {"up": ("UP", "up"), "bag": ("福袋", "bag"), "off": ("歪", "off"),
            "self": ("自选", "self"), "pick": ("自选", "self"), "gift": ("赠送", "self"),
@@ -2522,8 +2529,11 @@ def card_html(model: dict) -> str:
     # year_pools 是拼好的字符串（空列表也会得到一个空 div），所以按列表判断
     if model.get("year_pools"):
         cells = year_pools
+    elif model.get("mode") == "all":
+        cells = ('<div class="agrid">'
+                 + "".join(_acell(g) for g in model["grid_year"]) + '</div>')
     else:
-        cells = ('<div class="grid compact">'
+        cells = ('<div class="grid">'
                  + "".join(_cell(g) for g in model["grid_year"]) + '</div>')
     pool_title = "历史卡池 TOP 10" if model.get("mode") == "all" else "近期卡池"
     pool_sub = "BY DRAWS" if model.get("mode") == "all" else "RECENT BANNERS"
