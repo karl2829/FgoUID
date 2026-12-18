@@ -175,6 +175,8 @@ async def render_png(
     """渲染 HTML 为图片 bytes（按画质档位决定 dpr / 编码）。并发受限（见模块 docstring）。"""
     if not available():
         raise RuntimeError("pytakumi 不可用")
+    from . import card_theme
+    html = card_theme.inject(html, Path(base))
     dpr, fmt, q = profile(quality)
     async with _sem:
         return await asyncio.to_thread(

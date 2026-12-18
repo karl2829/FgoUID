@@ -72,3 +72,4 @@ FGO_WIKI=/path/to/fgo-wiki python tools/sync_all.py --check
 
 ## 开发期素材生成
 - `make_card_assets.py` —— 生成 `assets/cards/{cmd,crit,np}_{buster,arts,quick}.png`（解包卡底 + 颜色图标 + 自绘文字，字体用随包 Noto Serif SC Black（有 fonts_local 商业字体则优先））；换字/换色改 `TEXTS`/`ACCENT` 重跑。
+- `make_theme_assets.py` —— 生成共享主题层星点底纹 `assets/theme/stars.png`（固定种子，重复生成一致；改了底纹后需清卡片缓存并重出试点卡验收）。

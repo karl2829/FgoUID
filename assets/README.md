@@ -12,6 +12,7 @@
 | `emblem.png` | 迦勒底纹章 |
 | `rank_1.png` ~ `rank_3.png` | 抽卡排行前三名金/银/铜月桂素材（`tools/make_rank_icons.py` 生成）|
 | `help.png` | 帮助卡兜底图（渲染失败时发送）|
+| `theme/stars.png` | 共享主题层星点底纹（512×512 透明 PNG、760px 平铺，`tools/make_theme_assets.py` 生成；`templates/_theme.css` 引用）|
 | `fonts/DejaVuSans.ttf` | 渲染字体（容器里没有中文字体，符号/数字靠它）|
 
 ## assets/cards/ —— 指令卡 / 宝具卡 / 暴击卡（解包卡底 + 自绘文字）

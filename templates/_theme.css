@@ -1,0 +1,43 @@
+/* FGOUID shared theme v1 (2026-12-18)
+ * 由 core/card_theme.py 注入到每张卡 </head> 之前；可用环境变量 FGOUID_THEME=0 整体关闭。
+ * 只做跨卡共用的展示层：主/分区标题字体、星点底纹与顶部氛围光、面板描边 token、分区金条。
+ * 规则：不写 !important（未注入时 HTML 仍按模板原样渲染）；不覆盖各卡布局尺寸。
+ */
+:root{
+  --theme-display:"FZXiaoBiaoSong-B05","方正小标宋_GBK","Shippori Mincho","Noto Serif SC",serif;
+  --theme-title-gold:#F5E3AE;
+  --theme-panel-1:rgba(12,21,36,.62);
+  --theme-panel-2:rgba(24,39,65,.72);
+  --theme-panel-3:rgba(255,255,255,.045);
+  --theme-line:rgba(201,162,39,.34);
+  --theme-line-hi:rgba(245,227,174,.38);
+}
+
+/* 展示字体：仅主标题与分区标题，正文保持无衬线黑体以保证易读 */
+h1, .title, .head .name, .head .t, .hd-l .name, .theme-title,
+.sec-h .t, .sec .t{
+  font-family:var(--theme-display);
+  font-weight:400;
+  text-shadow:0 1px 0 rgba(0,0,0,.42), 0 4px 14px rgba(201,162,39,.14);
+}
+
+/* 共享底纹：星点 + 顶部金色/蓝色氛围光 + 所有模板一致的底色渐变；只在留白与页眉露出 */
+.inner{
+  background-image:
+    url(__THEME_STARS__),
+    radial-gradient(120% 340px at 50% 0%, rgba(201,162,39,.13), rgba(201,162,39,0) 72%),
+    radial-gradient(90% 300px at 12% 0%, rgba(104,145,230,.10), rgba(104,145,230,0) 70%),
+    linear-gradient(180deg, var(--bg-top, #17243D) 0%, var(--bg-base, #131E33) 46%, var(--bg-bottom, #0C1524) 100%);
+  background-repeat:repeat,no-repeat,no-repeat,no-repeat;
+  background-size:760px auto,100% 360px,100% 300px,100% 100%;
+  background-position:0 0,50% 0,0 0,0 0;
+}
+
+/* 面板 token：分区金条统一金属渐变+微光；L2 面板顶部金色发丝线（仅限已有 1px 边框的面板） */
+.sec-h .bar, .sec .bar{
+  background:linear-gradient(180deg,#FFF7D6 0%,#F5E3AE 24%,#E3C36B 55%,#8A6E1A 100%);
+  box-shadow:0 0 10px rgba(227,195,107,.28), inset 0 0 0 1px rgba(255,255,255,.18);
+}
+.cmds .row, .ef, .lore{
+  border-top-color:var(--theme-line-hi);
+}

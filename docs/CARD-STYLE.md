@@ -167,6 +167,20 @@ eyebrow   15px，letter-spacing .20em，金色系，左「F G O U I D」，右�
 flex 子元素**禁止用百分比高度**，一律算 px。
 正式卡正文字号 ≥12px，微标签 ≥11px，页脚 13.5px；低于此不用于正式卡。
 
+### 2.8 共享主题层（2026-12-18，注入式）
+
+不修改各模板 CSS，由 `core/card_theme.py` 在 `render_png` 前把 `templates/_theme.css` 注入 `</head>` 之前（`FGOUID_THEME=0` 可整体关闭）。当前只做 4 类跨卡展示层：
+
+| 项 | 规则 |
+|---|---|
+| 标题展示字体 | `h1 / .title / .head .name / .head .t / .hd-l .name / .theme-title / .sec-h .t / .sec .t` → `FZXiaoBiaoSong-B05`、`方正小标宋_GBK`（缺省回退 Shippori/Noto Serif），400 字重；正文不用衬线。主标题不是上述选择器的卡，给元素加 `.theme-title` |
+| 背景氛围 | `.inner` 叠加 `assets/theme/stars.png`（星点 760px 平铺）+ 顶部金/蓝径向光 + 原底色渐变；只做低对比氛围，面板下不压字 |
+| 分区金条 | `.sec-h .bar / .sec .bar` 统一金属渐变 + 微光；不改宽高 |
+| 面板 token | `--theme-panel-1/2/3`、`--theme-line/hi`；本轮先统一 CE `.ef/.lore` 与帮助 `.cmds .row` 的顶部金发丝线（仅 border-top-color） |
+| 字体/风格约束 | 保留深蓝金主题、现有字号下限（正文≥12px/微标签≥11px）与图高；不逐卡美术重排 |
+
+底纹素材：`assets/theme/stars.png`（`tools/make_theme_assets.py` 固定种子生成，透明 512×512 PNG）。试点验收卡：帮助/从者/个人档案/抽卡记录/礼装/从者特性；改主题后必须清缓存并逐张对比。
+
 ---
 
 ## 三、五类卡片
