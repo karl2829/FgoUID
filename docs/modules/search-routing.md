@@ -3,7 +3,7 @@ type: cross-cutting
 module: search-routing
 title: 检索与指令路由
 status: stable
-updated: 2026-12-17
+updated: 2026-12-18
 code: [__init__.py, core/search.py, core/parsing.py, core/db.py]
 tests: [tests/test_search_resolve.py, tests/test_command_merge.py, tests/test_query_rules.py]
 depends: [alias, wiki-data]
@@ -177,3 +177,4 @@ depends: [alias, wiki-data]
 | 2026-12-17 | 新增 `fgo导入帮助` / `fgo导入教程` / `fgo导入说明` 路由（`导入` 加入 `KNOWN_SUBCOMMANDS`）；导入后默认发全部抽卡记录卡 | 本次 |
 | 2026-12-16 | 特性/特攻路由改版：`特性`/`特攻` 根命令、`从者特性`/`从者特攻` 前缀、`<特性>特性从者` 后缀；旧命令给迁移提示；`KNOWN_SUBCOMMANDS` 更新 | 本次 |
 | 2026-12-16 | 特性/特攻列表支持职阶筛选与 100 位上限：`parse_class_filter/select_servants` 统一解析常规七骑/单职阶/ex/ex1/ex2；`fgo特攻` 改 `on_command` 接可选职阶参数；旧命令提示不变 | 本次 |
+| 2026-12-18 | 随帮助卡/帮助文案精简同步 `__init__.py`（路由规则未变；`fgo<名称>` 自由查询与别名/指令分流不变） | 本次 |
