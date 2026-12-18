@@ -31,18 +31,7 @@
 | `ban` | 黑名单 | `stethoscope` | 自检诊断 |
 | `megaphone` | 公告 / 链路测试 | | |
 
-模块标题图标：
-
-| 图标 | 模块 |
-|---|---|
-| `library-big` | WIKI 查询 |
-| `calendar-range` | 卡池 / 活动 |
-| `users-round` | Chaldea 阵容 |
-| `id-card` | 个人数据 |
-| `scroll-text` | 抽卡记录 |
-| `layout-dashboard` | 数据汇总 / 趣味 |
-| `log-in` | 登录 / 导入 |
-| `settings` | 设置 / 运维 |
+模块标题头像改用 `assets/help_avatars/` 的 FGO 阿尔托莉雅头像（见其 README），不再使用本目录的模块图标。
 
 重新生成：
 
