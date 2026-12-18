@@ -312,7 +312,7 @@ async def get_calendar_png(items: list[dict], quality: str = "std") -> bytes | N
     path = d / f"cal_{key}.img"
     if path.is_file():
         return path.read_bytes()
-    png = await render.render_png(html, TEMPLATE.parent, quality=quality, bleed=28, margin=8)
+    png = await render.render_png(html, TEMPLATE.parent, quality=quality, bleed=40, margin=8)
     try:
         path.write_bytes(png)
         for stale in path.parent.glob("cal_*.img"):

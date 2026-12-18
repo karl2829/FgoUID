@@ -17,7 +17,7 @@ from . import render, store
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "servant_detail_card.html"
-WIDTH, BLEED, MARGIN = 1080, 30, 8
+WIDTH, BLEED, MARGIN = 1080, 40, 8
 
 FOOT = "数据来源　fgo-wiki・Atlas Academy API　｜　版权所有　TYPE-MOON / FGO PROJECT"
 
@@ -37,7 +37,7 @@ def _icon(name: str) -> str:
 
 
 def _vals(values, fixed: str = "") -> str:
-    """数值格；没有数值时也要占一个整宽占位（固定值或 ∅），不要留空行。"""
+    """数值格；有值画数值格，无值效果不画占位条（原 ∅ 虚线框已移除）。"""
     if values:
         if len(values) == 1:
             return f'<div class="vals v1"><div class="vc">{_html.escape(str(values[0]))}</div></div>'
@@ -47,7 +47,7 @@ def _vals(values, fixed: str = "") -> str:
     if fixed:
         return (f'<div class="vals v1"><div class="vc fixcell">固定值 '
                 f'{_html.escape(str(fixed))}</div></div>')
-    return '<div class="vals v1"><div class="vc nonecell">∅</div></div>'
+    return ""   # 无值效果不画虚框占位（原先的 ∅ 虚线空条像渲染错误）
 
 
 def _effects(effects) -> str:
@@ -108,7 +108,7 @@ def _wrap_traits(values: list[str], max_units: float = 68.0,
     return [" · ".join(line1), text2]
 
 
-def _fit_name(name: str, max_width: float = 840.0, base: int = 30,
+def _fit_name(name: str, max_width: float = 840.0, base: int = 44,
               min_size: int = 22) -> tuple[str, int]:
     """名字按宽度缩字号；缩到下限还放不下则截断加 …。"""
     if not name:

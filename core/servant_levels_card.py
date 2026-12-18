@@ -15,7 +15,7 @@ from . import card_time, player_identity, render, store
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "servant_levels_card.html"
-WIDTH, BLEED, MARGIN = 1080, 30, 8
+WIDTH, BLEED, MARGIN = 1080, 40, 8
 COLS = 9
 
 
@@ -61,10 +61,9 @@ def _chips(model: dict) -> str:
         return ""
     esc = _html.escape
     items = [
-        (f'百级 <b>{model["total"]}</b> 位', "hot"),
-        (f'120 <b>{model["count_120"]}</b> 位', ""),
-        (f'101–119 <b>{model["count_101_119"]}</b> 位', ""),
-        (f'100 <b>{model["count_100"]}</b> 位', ""),
+        (f'120 级 <b>{model["count_120"]}</b> 位', "hot"),
+        (f'101–119 级 <b>{model["count_101_119"]}</b> 位', ""),
+        (f'100 级 <b>{model["count_100"]}</b> 位', ""),
         (f'最高 <b>Lv.{model["max_level"]}</b>', ""),
     ]
     if model.get("capped"):
@@ -73,7 +72,7 @@ def _chips(model: dict) -> str:
 
 
 def _span(model: dict) -> str:
-    return "百级及以上　·　120 / 101–119 / 100 分节　·　同等级按职阶排序"
+    return "按等级分节　·　同等级按职阶排序"
 
 
 def _note(model: dict) -> str:

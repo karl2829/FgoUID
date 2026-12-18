@@ -29,7 +29,7 @@ FACE_URL_JP = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"   # 日服限�
 RENDER_VERSION = 11      # 改渲染/预缩逻辑时 +1，强制作废旧卡
 PER_PAGE = 96          # 每页头像上限（8 个/行 × 12 行）
 COLS = 9
-WIDTH, BLEED, MARGIN = 1080, 32, 8
+WIDTH, BLEED, MARGIN = 1080, 40, 8
 
 # 中文职阶 → 资源里的图标名
 NORMAL7 = ("剑士", "弓兵", "枪兵", "骑兵", "魔术师", "暗杀者", "狂战士")

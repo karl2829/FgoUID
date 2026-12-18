@@ -15,7 +15,7 @@ from . import card_time, player_identity, render, store
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "bond_list_card.html"
-WIDTH, BLEED, MARGIN = 1080, 30, 8
+WIDTH, BLEED, MARGIN = 1080, 40, 8
 
 
 def _layout(n: int) -> tuple[int, int]:

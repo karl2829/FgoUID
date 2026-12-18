@@ -387,7 +387,7 @@ async def get_gacha_timeline_png(rows, keyword: str = "", quality: str = "std") 
             it["banner"] = ""
     html = gacha_timeline_html(sections, keyword) if mapping else html
     png = await render.render_png(html, TIMELINE_TEMPLATE.parent, quality=quality,
-                                  extra_images=images, bleed=28, margin=8)
+                                  extra_images=images, bleed=40, margin=8)
     try:
         path.write_bytes(png)
         for stale in d.glob("gcal_*.img"):

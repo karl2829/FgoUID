@@ -16,7 +16,7 @@ from .timeline import build
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "timeline_card.html"
-WIDTH, BLEED, MARGIN = 1080, 30, 8
+WIDTH, BLEED, MARGIN = 1080, 40, 8
 BAR_H = 320
 
 

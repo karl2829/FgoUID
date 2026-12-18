@@ -202,7 +202,7 @@ async def get_png(data: dict, quality: str = "hd") -> bytes | None:
         return path.read_bytes()
     png = await render.render_png(h, TEMPLATE.parent, quality=quality,
                                   extra_images=images, width=1080,
-                                  bleed=28, margin=8)
+                                  bleed=40, margin=8)
     try:
         path.write_bytes(png)
         for stale in folder.glob("gacha_rank_*.img"):

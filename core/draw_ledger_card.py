@@ -108,7 +108,7 @@ async def get_png(data: dict, saved_at: int = 0,
         mapping[m_face] = m_url
     images = await asyncio.to_thread(card_fetch.remote_images, mapping, 2)
     png = await render.render_png(h, TEMPLATE_FILE.parent, quality=quality,
-                                  width=1080, bleed=28, margin=8,
+                                  width=1080, bleed=40, margin=8,
                                   extra_images=images)
     try:
         path.write_bytes(png)

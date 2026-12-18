@@ -2,7 +2,7 @@
 module: alias
 title: 别名系统
 status: stable
-updated: 2026-12-17
+updated: 2026-12-18
 code: [core/aliases.py, core/alias_card.py, core/db.py, tools/fix_default_aliases.py, tools/sync_from_wiki.py]
 tests: [tests/test_aliases.py, tests/test_alias_card.py, tests/test_query_rules.py, tests/test_alias_clean.py]
 depends: [wiki-data, search-routing]
@@ -151,6 +151,7 @@ wiki alias_map.json → sync_from_wiki → aliases 表 → alias_targets/alias_t
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-18 | 别名库卡标题 44px、职阶显示改全中文（由「伪」→「伪装者」等）、内边距 40、bleed 40 | 本次 |
 | 2026-12-08 | 编号查询规则；215 归剑式；`グレイ` 归格蕾；数字别名显示规则 | 95eab31 / 4d7e279 / eb56976 |
 | 2026-12-08 | 建立模块文档（P1）| 本次 |
 | 2026-12-09 | 别名唯一化：清理正式名/拼音/跨角色歧义；同角色指向本体；正式名拒绝添加 | 本次 |

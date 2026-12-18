@@ -324,9 +324,9 @@ def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str
             for i, n in enumerate(nps)))
 
     _name, _name_jp = _pick_names(data.get("name", ""), data.get("name_jp", ""), "", lang)
-    # 名字过长会折成两行：按显示宽度分档缩小（42 → 27）
+    # 名字过长会折成两行：按显示宽度分档缩小（44 → 27）
     _nw = _cw(_name)
-    _nsize = next((z for z in (42, 38, 34, 30) if _nw * z <= 560), 27)
+    _nsize = next((z for z in (44, 40, 36, 32) if _nw * z <= 560), 27)
     if not _name_jp:                    # 没有副名称就整行去掉
         html = html.replace('    <div class="name-jp">{{NAME_JP}}</div>', "")
     if not build_asc_specs(data):

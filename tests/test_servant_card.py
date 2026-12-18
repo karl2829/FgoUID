@@ -26,12 +26,12 @@ def _html(sid: str) -> str:
 def test_long_name_shrinks_to_fit_one_line():
     html = _html("402200")           # 阿尔托莉雅·潘德拉贡〔圣诞Alter〕
     m = re.search(r'class="name" style="font-size:(\d+)px"', html)
-    assert m and int(m.group(1)) <= 34
+    assert m and int(m.group(1)) <= 36
 
 
 def test_short_name_keeps_default_size():
     m = re.search(r'class="name" style="font-size:(\d+)px"', _html("100100"))
-    assert m and int(m.group(1)) == 42
+    assert m and int(m.group(1)) == 44
 
 
 def test_bond_module_rendered_from_db():

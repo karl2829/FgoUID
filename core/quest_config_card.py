@@ -917,7 +917,7 @@ async def get_png(qid: int, phase: int | None = None,
             except OSError:
                 pass
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
-                                  extra_images=images, bleed=26, margin=8)
+                                  extra_images=images, bleed=40, margin=8)
     try:
         path.write_bytes(png)
         for stale in d.glob("questcfg_*.img"):

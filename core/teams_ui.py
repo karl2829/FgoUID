@@ -556,7 +556,7 @@ async def get_png(model: dict, quality: str = "std") -> bytes | None:
         if blob:
             images[f"../assets/{nm}"] = blob
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
-                                  extra_images=images, bleed=26, margin=8)
+                                  extra_images=images, bleed=40, margin=8)
     try:
         path.write_bytes(png)
         for stale in d.glob("team_*.img"):

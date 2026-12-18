@@ -2,7 +2,7 @@
 module: bond-bonus
 title: 礼装羁绊加成
 status: stable
-updated: 2026-12-17
+updated: 2026-12-18
 code: [core/bond_rank.py, core/bond_rank_card.py, core/bond_card.py, core/db.py, tools/sync_bond_bonus.py, tools/sync_bond_bonus_svt.py, tools/verify_bond_bonus.py, tools/sync_ascension.py]
 tests: [tests/test_bond_cond.py, tests/test_bond_card.py, tests/test_bond_card_pages.py, tests/test_bond_rank_card.py, tests/test_servant_card.py]
 depends: [wiki-data]
@@ -152,6 +152,7 @@ bond_rank.build（条件 + 逐战斗形象特性）→ 卡片
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-18 | 羁绊户口卡标签改「户口 / N 位从者」（原「户口 · N 位」）；礼装名 10.5px/条件 9.5px；标题 44px、内边距 40、bleed 40 | 本次 |
 | 2026-12-08 | 模块边界：羁绊礼装移 wiki-data，删除 `fgo羁绊` 旧指令 | 本次 |
 | 2026-12-09 | 随活动/卡池官网公告重构核对（规则未变）| 本次 |
 | 2026-12-15 | 户口卡动态排版：礼装区显示全部礼装，头像起点按礼装数量右移（5 户口起不再压第 5 张），每行头像数自适应；新增 `tests/test_bond_rank_card.py` | 本次 |

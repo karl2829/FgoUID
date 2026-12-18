@@ -19,7 +19,7 @@ from .db import CLASS_CN, _conn, summon_text
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "waifu_card.html"
-WIDTH, BLEED, MARGIN = 1080, 30, 8
+WIDTH, BLEED, MARGIN = 1080, 40, 8
 ART_W = 470          # 立绘显示宽度（原图 512×724，按比例缩）
 
 CLS_KEY = {

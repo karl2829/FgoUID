@@ -16,7 +16,7 @@ from . import render, store
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "strengthen_card.html"
 FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
-WIDTH, BLEED, MARGIN = 1080, 30, 8
+WIDTH, BLEED, MARGIN = 1080, 40, 8
 COLS = 9
 
 CLS_CN = {
