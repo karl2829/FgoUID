@@ -141,3 +141,13 @@ Opus 6 张代表卡（帮助/从者/个人档案/抽卡记录/礼装/从者特�
 - **缓存是独立坑**：渲染缓存有 `cards/*.img` 与根目录 `ce_*/help_*.img` 两处，改样式/主题必须都清；缓存 key 是渲染前 HTML 哈希，不包含主题层。
 - **共享主题层 > 逐卡改**：一次注入带来全卡统一的标题/底纹/金条，且 `FGOUID_THEME=0` 可回退；但面板 token/小字仍需逐卡取舍，单轮提升约 +0.3 分。
 - **成本可控**：三轮 Opus 合计 $0.2536，均为 6–8 张压缩图单次调用；后续复评一次约 $0.05–0.07。
+
+## 12. 追加修复（2026-12-18 晚）：特殊从者展示（U-奥尔加玛丽等）
+
+- **背景**：按 fgo-wiki `rules/servant.md` 多模组从者规则与 `data/special_servants.json`，U-奥尔加玛丽（4000100）是 **2 套技能组 + 共用 1 套宝具**；旧实现把 `战斗形象「第1阶段」、战斗形象「第2阶段」` 长标签塞进 NP 标题，`.np-head` 被挤压成 `宝 具` 两行、`NOBLE PHANTASM` 截断；旧居中 `.sethint`（「第 1 / 2 套　看下一套 fgoＵ－奥尔加玛丽 2」）观感差且重复。
+- **修复**：
+  - `core/card.py::apply_set` 新增 `_np_label`（NP 标题短标签）：多形态=形态名；多宝具=`宝具 N`；**共用宝具不挂阶段标签**；`_form_label` 改为短阶段标签 `第1/2阶段`/`第3阶段`（资料卡 `_brief` 同步）。
+  - `card/build.py` 使用 `_np_label`；`<!--SETHINT-->` 改为全宽 `.setbar`（左套装/形态胶囊 + 当前阶段/形态，右下一套/下一形态 → 命令 chip）；`fgo_name_hint()` 优先人工短别名（`fgo所长 2`），同名仍用「职阶+星级」消歧。
+  - `card/templates/servant_card_data.html`：`.setbar` 新增、旧 `.sethint` 删除；`.np-head .t/.stamp/.np-mark` nowrap，`.np-mod` max-width 220px + ellipsis，防止任何形态标签再挤压 NP 标题。
+- **验证**：`tests/test_servant_sets.py`（U-奥尔加玛丽/托勒密）、`tests/test_servant_card.py`（setbar/nowrap 保护）；出图验收 `fgo所长`、`fgo所长 2`、`fgo玛修`、`fgo玛修 2`、`fgo托勒密`、`fgo从者 枪 5星 伊丽莎白·巴托里`，普通从者 `fgo从者 奥伯龙` 无回归；前后图见开发工作区 `preview/special_*_compare.png`。
+- **文档**：`docs/modules/wiki-data.md` §5.1 规则 14/25 + 变更记录、`docs/CARD-STYLE.md` 从者卡行、`docs/RENDERING.md` 从者卡行。
