@@ -51,8 +51,9 @@ def test_combined_target_group_and_non_trait_target():
 def test_tokou_categories_index_and_universal_group():
     cats = tokou.categories()
     by_name = {c["name"]: c for c in cats}
-    # 90 = 69 常规 + 万物 + 20 状态；数量是拥有该特攻的从者数
-    assert len(cats) == 90
+    # 89 = 68 常规 + 万物 + 20 状态；未核实的内部 id:10062 不再展示；数量是拥有该特攻的从者数
+    assert len(cats) == 89
+    assert all("id:" not in e["name"] for e in cats)
     assert by_name["魔性"]["count"] == 24
     assert by_name["秩序"]["count"] == 20
     assert by_name["神性"]["count"] == 14
@@ -69,10 +70,10 @@ def test_tokou_categories_index_and_universal_group():
     assert tokou.find_category("不存在") is None
     groups = tokou.index_groups(cats)
     assert [g[0] for g in groups] == ["0–9 / A–G", "H–N", "O–T", "U–Z", "万物"]
-    assert sum(len(rows) for _, rows in groups) == 90
+    assert sum(len(rows) for _, rows in groups) == 89
     # 文字版索引
     text = tokou.format_index(cats)
-    assert "【特攻索引】共 90 个特攻" in text and "228 位特攻从者" in text
+    assert "【特攻索引】共 89 个特攻" in text and "228 位特攻从者" in text
     assert "魔性（24）" in text and "万物（32）" in text and "爱炎（1）" in text
 
 
@@ -80,10 +81,14 @@ def test_tokou_index_card():
     cats = tokou.categories()
     html = tokou_card.index_html(cats)
     assert "{{" not in html
-    assert "特攻索引" in html and "共 90 个特攻" in html
+    assert "特攻索引" in html and "共 89 个特攻" in html
+    assert "id:10062" not in html
     assert 'class="tidx"' in html and "0–9 / A–G" in html and "万物" in html
     assert html.count('class="tgrp"') == 5
     assert "魔性" in html and "万物" in html and "爱炎" in html and "魅惑" in html
+    # 特殊职阶/组合名显示中文；未核实 id 项不出现
+    assert "他人格或月之癌" in html and "剑士职阶从者" in html
+    assert "Alterego" not in html and "MoonCancer" not in html
     assert 'class="note"' not in html
     # 索引条目数量是拥有该特攻的从者数，不是被特攻目标数
     assert '<div class="in">魔性</div><div class="ic">24 人</div>' in html

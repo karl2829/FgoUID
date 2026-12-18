@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import render, store
 from . import stars
+from .class_names import class_cn as _class_cn
 from .parsing import FILTER_HINT, MAX_SERVANTS, select_servants
 from .trait_card import (_form_labels_for, avatar_grid, class_asset, fetch_faces,
                          pre_quality, servant_notice)
@@ -82,7 +83,7 @@ def _list_body(sel: dict) -> str:
             "该职阶没有特攻从者。" if sel["cls_key"] else "尚未同步特攻数据。"
         ) + "</div>")
     for (_, cls), group_rows in _class_groups(rows):
-        cls_cn = group_rows[0].get("class_cn") or cls
+        cls_cn = _class_cn(cls, group_rows[0].get("class_cn"))
         out.append(
             f'<div class="sec"><div class="bar"></div>'
             f'<img class="cic" src="../assets/{class_asset(cls)}">'
@@ -186,7 +187,7 @@ def _target_body(model: dict, category: dict | None = None,
     sv = model.get("servant") or {}
     rarity = int(sv.get("rarity") or 0)
     cls = str(item.get("class") or sv.get("class") or "")
-    star_html = stars.span(rarity, "font-size:15px") if rarity else ""
+    star_html = stars.span(rarity) if rarity else ""
     tags = []
     if item.get("universal"):
         tags.append('<span class="tag">万物特攻</span>')
@@ -201,7 +202,7 @@ def _target_body(model: dict, category: dict | None = None,
         f'<div class="nm2">{_esc(item.get("name"))}</div>'
         '<div class="meta">'
         f'<img class="cic" src="../assets/{class_asset(cls, rarity)}">'
-        f'<span>{_esc(item.get("class_cn") or cls)}</span>'
+        f'<span>{_esc(_class_cn(cls, item.get("class_cn") or ""))}</span>'
         f'{f"<span>{star_html}</span>" if star_html else ""}'
         f'<span>No.{_esc(item.get("collection_no"))}</span>'
         '</div>'
@@ -259,7 +260,8 @@ def target_html(model: dict, category: dict | None = None,
             "NOTE": "", "FOOT": _esc(FOOT),
         })
     item = model["item"]
-    sub = f"{item.get('name', '')} · {item.get('class_cn', '')}"
+    item_cls = item.get("class") or (model.get("servant") or {}).get("class") or ""
+    sub = f"{item.get('name', '')} · {_class_cn(item_cls, item.get('class_cn') or '')}"
     if category:
         sub = f"筛选类别：{category.get('name', '')} · " + sub
     return _fill({

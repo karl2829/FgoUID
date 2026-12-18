@@ -2,7 +2,7 @@
 module: profile
 title: 个人数据
 status: stable
-updated: 2026-12-16
+updated: 2026-12-18
 code: [core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/nickname.py]
 tests: [tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_nickname.py]
 depends: [login-import, wiki-data]
@@ -260,6 +260,7 @@ depends: [login-import, wiki-data]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-18 | 周常卡御主格 UID 字号改 14px（修复 12 位 UID 顶到等级格）；羁绊户口页脚来源顺序统一为 `游戏登录快照・fgo-wiki` | 本次 |
 | 2026-12-15 | 移除排查期页脚 `build` 水印；冠位席位归一化到 `grand_view.normalize_slots`（含 shielder→EX1） | 本次 |
 | 2026-12-15 | 档案卡冠位区：席位归一化（EX1 含 shielder）、图片星级、特殊职阶图标重建 | 本次 |
 | 2026-12-08 | 接收 `fgo周常`（旧称 `fgo日常`，从趣味模块移入）| 本次 |

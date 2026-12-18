@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 from .db import _conn
+from .class_names import class_cn as _class_cn, trait_name as _trait_name
 from .parsing import FILTER_HINT, MAX_SERVANTS, select_servants, split_class_filter
 
 
@@ -88,8 +89,8 @@ def total_traits() -> int:
 
 
 def display_name(it: dict) -> str:
-    name = str(it.get("name") or "")
-    aliases = it.get("aliases") or []
+    name = _trait_name(it.get("name") or "")
+    aliases = [_trait_name(a) for a in (it.get("aliases") or [])]
     return f"{name}（{'／'.join(aliases)}）" if aliases else name
 
 
@@ -122,14 +123,15 @@ def find(query: str) -> dict | None:
         return None
     rows = _rows()
     for row in rows:
-        if q == row["name"] or q == row["key"]:
+        if q == row["name"] or q == row["key"] or q == _trait_name(row["name"]):
             return _full(row)
     for row in rows:
         if q in _aliases(row["aliases"]):
             return _full(row)
     qn = _norm(q)
     for row in rows:
-        if qn == _norm(row["name"]) or qn in {_norm(a) for a in _aliases(row["aliases"])}:
+        if (qn == _norm(row["name"]) or qn == _norm(_trait_name(row["name"]))
+                or qn in {_norm(a) for a in _aliases(row["aliases"])}):
             return _full(row)
     # 别名未命中时，省略尾部「从者」再试一次
     if not q.endswith("从者"):
@@ -174,10 +176,10 @@ def format_members(item: dict, cls_key: str | None = None,
     sel = select_servants(item.get("servants") or [], cls_key, MAX_SERVANTS)
     label = cls_label or sel.get("cls_label") or ""
     if cls_key:
-        head = (f"【特性：{item.get('name', '')}】仅看 {label}："
+        head = (f"【特性：{_trait_name(item.get('name', ''))}】仅看 {label}："
                 f"{sel['matched']} 位（共 {sel['total']} 位）")
     else:
-        head = f"【特性：{item.get('name', '')}】{sel['matched']} 位从者"
+        head = f"【特性：{_trait_name(item.get('name', ''))}】{sel['matched']} 位从者"
     jp = int(item.get("jp_only") or 0)
     if jp and not cls_key:
         head += f"（仅日服 {jp} 位）"
@@ -194,7 +196,7 @@ def format_members(item: dict, cls_key: str | None = None,
     if not sel["servants"]:
         lines.append("该职阶没有持有此特性的从者。" if cls_key else "暂无收录从者。")
     for (_, cls), rows in _group_servants(sel["servants"]):
-        cls_cn = rows[0].get("class_cn") or cls
+        cls_cn = _class_cn(cls, rows[0].get("class_cn"))
         names = []
         for s in rows:
             extra = ""
@@ -220,4 +222,4 @@ def format_members(item: dict, cls_key: str | None = None,
 
 def format_as_index_item(item: dict) -> str:
     """调试/测试用：单个索引条目。"""
-    return f"{item.get('name', '')}（{item.get('count', 0)}）"
+    return f"{_trait_name(item.get('name', ''))}（{item.get('count', 0)}）"

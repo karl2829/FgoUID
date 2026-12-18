@@ -155,13 +155,22 @@ def test_trait_cards_have_no_placeholders_or_personal_time():
     # 索引：四段粗分（0-9/A-G、H-N、O-T、U-Z），顶部索引条 + 分组标题
     assert 'class="tidx"' in html and "0–9 / A–G" in html
     assert html.count('class="tgrp"') == 4
+    assert "<b>0–9 / A–G</b><em>15</em>" in html
     assert "<b>H–N</b><em>17</em>" in html
-    assert "<b>O–T</b><em>17</em>" in html
+    assert "<b>O–T</b><em>20</em>" in html
     assert "<b>U–Z</b><em>21</em>" in html
     # 中文按拼音首字母归档（阿→A、龙→L、鬼→G），组内不是原始 Unicode 顺序
     a = html.index("阿尔戈号相关")
     g = html.index("鬼")
     assert a < g
+
+    # 特殊职阶/特别特性名显示为中文（查询 key 不变）
+    alt = trait.find("Alterego")
+    assert alt and alt["name"] == "Alterego"
+    assert trait.display_name(alt) == "他人格"
+    alt_html = trait_card.members_html(alt)
+    assert "他人格" in alt_html and "Alterego" not in alt_html
+    assert trait.display_name(trait.find("月之癌")) == "月之癌"
 
     html = trait_card.members_html(trait.find("龙"))
     assert "{{" not in html

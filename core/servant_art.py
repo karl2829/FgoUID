@@ -34,7 +34,7 @@ def _class_icon(klass: str, rarity) -> str:
 
 
 def _stars_html(rarity) -> str:
-    html = _star_span(rarity, "font-size:12px")
+    html = _star_span(rarity)
     if not html and int(rarity or 0) > 0:
         return f'<span class="star0">★{int(rarity)}</span>'
     return html
