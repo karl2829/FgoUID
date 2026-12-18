@@ -10,7 +10,8 @@ class _Ev:
 
 
 def test_defaults():
-    assert settings.DEFAULTS["image"] is True
+    assert "image" not in settings.DEFAULTS
+    assert "image" not in settings.CHOICES and "image" not in settings.LABELS
     assert settings.DEFAULTS["quality"] == "hd"      # 默认 PNG，WebP 在部分 QQ 客户端预览不了
     assert settings.DEFAULTS["rate"] == 12
 
@@ -21,10 +22,10 @@ def test_scope_of_group_vs_private():
 
 
 def test_put_get_isolated_by_scope(tmp_data):
-    settings.put("g:1", "image", False)
+    settings.put("g:1", "notice", True)
     settings.put("g:2", "quality", "lite")
-    assert settings.get("g:1", "image") is False
-    assert settings.get("g:2", "image") is True      # 别的群不受影响
+    assert settings.get("g:1", "notice") is True
+    assert settings.get("g:2", "notice") is False     # 别的群不受影响
     assert settings.get("g:2", "quality") == "lite"
 
 
@@ -63,3 +64,28 @@ def test_update_meta_keeps_model(tmp_path, monkeypatch):
     model = userprofile.load("1")
     assert model and model["name"] == "测试" and model["lv"] == 150
     assert userprofile.load_meta("1")["pools"] == 9
+
+
+def test_image_output_is_fixed_on_and_hidden_from_settings(tmp_data):
+    """出图不再可改：旧配置 image=false 也忽略；设置卡/文字都列出图"""
+    from core import settings_card
+
+    ev = _Ev(uid="10001")
+    settings.put("u:10001", "image", False)          # 旧版本遗留值
+    assert settings.image_on(ev) is True
+    text = settings.format_settings(ev)
+    assert "出图" not in text and "fgo设置出图" not in text
+    assert "fgo设置语言" in text and "fgo设置限频" in text
+
+    model = settings_card.model_for(ev)
+    labels = [i["k"] for i in model["items"]]
+    assert "出图" not in labels and len(model["items"]) == 7
+    assert all("出图" not in k for k, _ in settings_card.CMDS)
+
+    html = settings_card.settings_html(model)
+    assert "{{" not in html
+    assert "FGOUID 设置" not in html and "数据来源" not in html
+    assert '<footer class="foot"><div class="l1">版权所有　TYPE-MOON / FGO PROJECT</div></footer>' in html
+    assert 'class="rule"' in html
+    assert '<div class="orn"><i></i><b></b><i></i></div>' in html
+    assert html.index('class="rule"') < html.index('class="orn"') < html.index('<footer class="foot">')

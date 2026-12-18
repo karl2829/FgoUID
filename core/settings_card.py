@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""设置卡：一张小图说清楚当前偏好和对应指令。
+"""设置卡：按通用 1080 模板说清当前偏好和对应指令。
 
-尺寸比其它卡窄（840 vs 1080）——设置项少、纯文字，拉满 1080 会显得空。
-出图失败或用户关了出图时，调用方仍然发 ``format_settings()`` 的纯文字版。
+出图固定默认开启；渲染失败/超时时调用方仍然发 ``format_settings()`` 的纯文字版。
+没有数据来源，页脚只显示版权所有。
 """
 from __future__ import annotations
 
@@ -18,7 +18,6 @@ TEMPLATE = PKG / "templates" / "settings_card.html"
 WIDTH, BLEED, MARGIN = 1080, 24, 8
 
 CMDS = [
-    ("fgo设置出图 开/关", "关掉后所有卡片命令只回文字"),
     ("fgo设置语言 中/日", "从者卡/礼装卡的名称语言"),
     ("fgo设置画质 高清/标准/省流", "1.3MB ／ 360KB ／ 200KB"),
     ("fgo设置技能 完整/精简", "技能数值全列，还是只看 Lv.1/6/10"),
@@ -37,7 +36,7 @@ def model_for(ev) -> dict:
     items = []
     from .settings import hist_on
 
-    for key in ("image", "lang", "quality", "skill", "region", "notice", "rate"):
+    for key in ("lang", "quality", "skill", "region", "notice", "rate"):
         val = cur.get(key)
         shown = CHOICES.get(key, {}).get(val, str(val)) if CHOICES.get(key) else f"{val} 次/分"
         # 画质那串太长，卡上只留括注前的短名

@@ -67,3 +67,17 @@ def test_chaldea_cards_footer_sources_strict():
         assert "Chaldea（" not in html
         assert "Atlas Academy（" not in html
         assert "＋ Atlas" not in html
+
+
+def test_settings_card_uses_common_skeleton_and_copyright_only_footer():
+    """设置卡按通用模板骨架走；无数据来源，页脚只留版权所有。"""
+    text = (ROOT / "templates" / "settings_card.html").read_text(encoding="utf-8")
+    for token in ('class="top-gloss"', 'class="corner tl"', 'class="corner tr"',
+                  'class="corner bl"', 'class="corner br"', 'class="sheen"',
+                  'class="rule"', '<div class="orn"><i></i><b></b><i></i></div>',
+                  '<footer class="foot"><div class="l1">版权所有　TYPE-MOON / FGO PROJECT</div></footer>',
+                  ".rule{", ".orn{", ".foot .l1{", "justify-content:center"):
+        assert token in text, token
+    assert "数据来源" not in text
+    assert "FGOUID 设置" not in text
+    assert text.index('class="rule"') < text.index('class="orn"') < text.index('<footer class="foot">')

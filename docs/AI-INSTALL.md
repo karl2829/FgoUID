@@ -86,7 +86,7 @@ docker restart <gscore 容器名>
 | 数据 | `data/fgo.db`（随仓库分发，约 7MB，只读）|
 | 用户数据 | `<gsuid_core>/data/FGOUID/`（users 汇总档、sessions 会话、art 素材缓存、cards 出图缓存）|
 | 最小 GsCore | 0.10.x（用到 `SV` / `on_command` / `on_prefix` / `on_fullmatch`） |
-| 渲染失败时 | 插件会自动降级成纯文字，不会崩；想强制纯文字发 `fgo设置出图 关` |
+| 渲染失败时 | 插件会自动降级成纯文字，不会崩；出图固定默认开启，不再提供关闭开关 |
 
 ### 常见加载失败原因
 
