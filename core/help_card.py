@@ -70,7 +70,7 @@ SECTION_TEAMS = {
     "cols": 3,
     "items": [
         {"t": "共享阵容", "k": "fgo阵容 [活动/关卡] [N]", "i": "users-round", "on": True},
-        {"t": "额外职阶戴冠战", "k": "fgo阵容 ex1冠 / ex2冠", "i": "crown", "on": True},
+        {"t": "常驻戴冠战", "k": "fgo阵容 狂冠/ex1冠", "i": "crown", "on": True},
         {"t": "关卡配置卡", "k": "fgo阵容配置 / fgo阵容敌方配置", "i": "map", "on": True},
         {"t": "操作流程", "k": "fgo阵容 N操作", "i": "workflow", "on": True},
     ],
@@ -123,8 +123,8 @@ SECTION_LOGIN_IMPORT = {
     "kind": "grid",
     "cols": 3,
     "items": [
-        {"t": "扫码登录", "k": "fgo登录 → fgo确认", "i": "qr-code", "on": True},
         {"t": "抓包导入", "k": "fgo导入 / fgo导入帮助", "i": "file-input", "on": True},
+        {"t": "扫码登录", "k": "fgo登录 → fgo确认", "i": "qr-code", "on": True},
         {"t": "增量刷新", "k": "fgo刷新", "i": "refresh-cw", "on": True},
         {"t": "解绑登出", "k": "fgo登出", "i": "log-out", "on": True},
     ],

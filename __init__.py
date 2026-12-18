@@ -125,7 +125,7 @@ HELP_TEXT = (
     "fgo抽卡记录 / fgo抽卡明细 / fgo全部抽卡记录 / fgo抽卡时间轴 / fgo抽卡排行\n"
     "fgo旅程记录 / fgo年终总结 / fgo今日老婆\n"
     "— 登录 / 设置 —\n"
-    "fgo登录 → fgo确认 / fgo导入 / fgo导入帮助 / fgo刷新 / fgo登出\n"
+    "fgo导入 / fgo导入帮助 / fgo登录 → fgo确认 / fgo刷新 / fgo登出\n"
     "fgo活动 / fgo日历 / fgo卡池 / fgo设置 / fgo下载资源 / fgo诊断 / fgo测试"
 )
 
