@@ -93,12 +93,12 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .cell img{display:block;width:116px;height:116px}
 .cell .cnt{position:absolute;right:3px;top:3px;font-size:14px;color:#1d2330;
   background:linear-gradient(180deg,#F8EDCB,#C9A227);padding:0 6px;border-radius:5px;line-height:1.55;z-index:3}
-/* 全部记录：8 列 × 108px 列宽，84px 头像 + 名字 + 数量 + 日期（对齐年度记录风格） */
-.agrid{margin:14px var(--pad-x) 0;display:flex;flex-wrap:wrap;gap:16px 16px}
-.aw{width:108px}
-.aw .ypname{font-size:11.5px;margin:0 0 4px 1px;height:17px}
-.aw .ycell{width:84px;height:84px}
-.aw .ycell img{width:84px;height:84px}
+/* 全部记录：9 列 × 90px 头像 + 名字 + 数量 + 日期（间距收紧，仍留 22px 横向/6px 行距） */
+.agrid{margin:12px var(--pad-x) 0;display:flex;flex-wrap:wrap;gap:6px 22px}
+.aw{width:90px}
+.aw .ypname{font-size:11px;margin:0 0 2px 1px;height:16px}
+.aw .ycell{width:90px;height:90px}
+.aw .ycell img{width:90px;height:90px}
 .aw .ycell .cnt{font-size:11px;padding:0 4px}
 .aw .ycell .cd{font-size:10px;padding:0 3px;letter-spacing:.01em}
 .grid.compact{gap:8px}
