@@ -32,7 +32,7 @@ PILL = "运行中"
 # 按当前模块划分整理（2026-12-18）：参考「图标 + 功能名 + 小字指令」的清单式帮助。
 # 8 个模块区，统一三列；功能名是主标题、指令是次要信息；改模块/指令时同步更新 HELP_TEXT。
 SECTION_WIKI = {
-    "title": "WIKI 查询",
+    "title": "WIKI 查询", "icon": "library-big",
     "sub": "从者 / 礼装 / 特性 / 羁绊 / 别名",
     "color": "#E3C36B",
     "kind": "grid",
@@ -54,7 +54,7 @@ SECTION_WIKI = {
 }
 
 SECTION_GACHA = {
-    "title": "卡池 / 活动",
+    "title": "卡池 / 活动", "icon": "calendar-range",
     "sub": "官网活动日历与卡池",
     "color": "#7FB8E8",
     "kind": "grid",
@@ -66,7 +66,7 @@ SECTION_GACHA = {
 }
 
 SECTION_TEAMS = {
-    "title": "Chaldea 阵容",
+    "title": "Chaldea 阵容", "icon": "users-round",
     "sub": "共享阵容、关卡配置与操作",
     "color": "#E3C36B",
     "kind": "grid",
@@ -80,7 +80,7 @@ SECTION_TEAMS = {
 }
 
 SECTION_ACCOUNT = {
-    "title": "个人数据",
+    "title": "个人数据", "icon": "id-card",
     "sub": "档案 / 周常 / 图鉴 / 羁绊 / 硬币",
     "color": "#7FB8E8",
     "kind": "grid",
@@ -96,7 +96,7 @@ SECTION_ACCOUNT = {
 }
 
 SECTION_GACHA_HISTORY = {
-    "title": "抽卡记录",
+    "title": "抽卡记录", "icon": "scroll-text",
     "sub": "记录、明细、时间轴与群排行",
     "color": "#E3C36B",
     "kind": "grid",
@@ -111,7 +111,7 @@ SECTION_GACHA_HISTORY = {
 }
 
 SECTION_SUMMARY_FUN = {
-    "title": "数据汇总 / 趣味",
+    "title": "数据汇总 / 趣味", "icon": "layout-dashboard",
     "sub": "旅程、年度总结与每日随机",
     "color": "#7FB8E8",
     "kind": "grid",
@@ -124,7 +124,7 @@ SECTION_SUMMARY_FUN = {
 }
 
 SECTION_LOGIN_IMPORT = {
-    "title": "登录 / 导入",
+    "title": "登录 / 导入", "icon": "log-in",
     "sub": "扫码 / 抓包建档 / 刷新 / 登出",
     "color": "#E3C36B",
     "kind": "grid",
@@ -138,7 +138,7 @@ SECTION_LOGIN_IMPORT = {
 }
 
 SECTION_SETTINGS_OPS = {
-    "title": "设置 / 运维",
+    "title": "设置 / 运维", "icon": "settings",
     "sub": "偏好 / 资源 / 诊断 / 测试",
     "color": "#7FB8E8",
     "kind": "grid",
@@ -250,10 +250,12 @@ def _accent_style(color: str = "") -> str:
     return f' style="--ac:{color};--ac-soft:{soft};--ac-line:{line}"'
 
 
-def _sec_head(title: str, sub: str = "", color: str = "") -> str:
+def _sec_head(title: str, sub: str = "", color: str = "", icon: str = "") -> str:
     style = _accent_style(color)
+    ico = (f'<div class="sec-ico"><img src="../assets/help_icons/{icon}.png"></div>'
+           if icon else "")
     return (
-        f'<div class="sec-h"{style}><div class="sq"></div>'
+        f'<div class="sec-h"{style}>{ico}'
         f'<div class="t">{title}</div><div class="sub">{sub}</div></div>'
     )
 
@@ -284,7 +286,8 @@ def _grid_html(items: list[dict], cols: int = 3) -> str:
 
 def _section_html(sec: dict, idx: int = 0) -> str:
     kind = sec["kind"]
-    head = _sec_head(sec["title"], sec.get("sub", ""), sec.get("color", ""))
+    head = _sec_head(sec["title"], sec.get("sub", ""), sec.get("color", ""),
+                     sec.get("icon", ""))
     if kind == "grid":
         style = _accent_style(sec.get("color", "#E3C36B"))
         return (head + f'<div class="mod"{style}>'
