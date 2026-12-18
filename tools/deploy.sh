@@ -52,7 +52,7 @@ done
 run "服务器 reset 到最新" "cd $PLUGIN_DIR && git fetch $BARE_REPO master -q && git reset --hard FETCH_HEAD -q && git log --oneline -1"
 
 # ③ 清渲染缓存（改模板/样式必做）
-run "清渲染缓存" "docker exec $CONTAINER sh -c 'rm -f /gsuid_core/data/FGOUID/cards/*.img; ls /gsuid_core/data/FGOUID/cards/*.img 2>/dev/null | wc -l'"
+run "清渲染缓存" "docker exec $CONTAINER sh -c 'rm -f /gsuid_core/data/FGOUID/cards/*.img /gsuid_core/data/FGOUID/*.img; ls /gsuid_core/data/FGOUID/cards/*.img /gsuid_core/data/FGOUID/*.img 2>/dev/null | wc -l'"
 
 if [ "$RESTART" = "0" ]; then
   echo "· --no-restart：跳过同步检查与重启（代码已生效，模板缓存已清）"
