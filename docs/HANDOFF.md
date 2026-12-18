@@ -1,18 +1,18 @@
-# 新会话交接（2026-12-17）
+# 新会话交接（2026-12-18）
 
 > 给「完全没有上下文的下一个自己」。读完这一页再动代码。
-> 当前以 `git log -1` 为准；本页最后按 **2026-12-17** 的同步状态维护。更细的运维步骤见 [`MAINTENANCE.md`](MAINTENANCE.md)，
+> 当前以 `git log -1` 为准；本页最后按 **2026-12-18** 的同步状态维护。更细的运维步骤见 [`MAINTENANCE.md`](MAINTENANCE.md)，
 > 数据口径见 [`DATA-RULES.md`](DATA-RULES.md)，视觉规范见 [`CARD-STYLE.md`](CARD-STYLE.md)。
 
 ## 1. 六十秒现状
 
 - FGOUID 是 **GsCore（早柚核心）** 的 FGO 国服查询插件：**只做指令，不接 AI 对话**，
   一条指令返回一张图。用户是真实玩家（测试期 9 人绑定），**数据准确性第一**。
-- 仓库：`/home/user/fgo/FGOUID`，分支 `master`；以 `git log -1` 为准（2026-12-17 已补导入 `journey`/`sync` 完整性）。
+- 仓库：`/home/user/fgo/FGOUID`，分支 `master`；以 `git log -1` 为准（2026-12-18 完成卡片视觉优化与共享主题层全卡生效，见 [`CARD-OPTIMIZATION.md`](CARD-OPTIMIZATION.md)）。
 - 远端：`origin`（GitHub `karl2829/FgoUID`）和 `server`（服务器裸仓库）均已同步到 `master` 最新提交。
 - 服务器：`karl@YOUR_SERVER_HOST`，容器 `ng-gscore`，插件目录 `/opt/ng-data/gscore/plugins/FGOUID`。
 - 测试：`bash tools/test.sh` → 全量用例通过；`python3 tools/check_docs.py` → 通过。
-- 最近一次部署（2026-12-17）：导入解码/帮助/默认全部记录卡、导入 journey/sync 补齐与 JP-only 试译相关代码已部署并重启容器，插件导入成功。
+- 最近一次部署（2026-12-18）：共享主题层（展示衬线标题/星点底纹/金条与面板 token，`FGOUID_THEME=0` 可关）已全卡生效；`deploy.sh` 清缓存补根目录 `*.img`（ce/help）；全卡抽样验证通过，作为上线版冻结。
 
 ## 2. 东西都在哪
 
@@ -25,7 +25,7 @@
 | 容器 | `ng-gscore`，插件目录 `/opt/ng-data/gscore/plugins/FGOUID` |
 | 用户数据 | 容器内 `/gsuid_core/data/FGOUID/`（**不在插件目录，重装不丢**）|
 | 裸仓库 | `/opt/ng-data/repos/FGOUID.git`（服务器从这里 reset）|
-| 渲染缓存 | 容器内 `/gsuid_core/data/FGOUID/cards/*.img` |
+| 渲染缓存 | 容器内 `/gsuid_core/data/FGOUID/cards/*.img` + 根目录 `/gsuid_core/data/FGOUID/*.img`（`ce_*`/`help_*` 独立缓存） |
 
 ## 2.1 上游 fgo-wiki（知识库）
 
@@ -116,7 +116,7 @@
 | 阵容卡攻略内容 | ✅ | `fgo阵容 N操作` 可用；内容源继续随 Chaldea/Atlas 数据打磨 |
 | 从者卡「多灵基属性」图片版 | ⬜ | 文字版已有「灵基属性：秩序·善 灵基1…」|
 
-## 6. 刚完成（2026-12-09 ~ 12-10）
+## 6. 刚完成（2026-12-09 ~ 12-18）
 
 ### 6.1 数据截至时间统一
 
@@ -162,6 +162,14 @@
 - 导入支持私聊先发 `.txt`/`.json`/`.php` 抓包响应文件再发 `fgo导入`；补齐 HTTP 响应头/chunked/gzip、裸 gzip、
   国服 URL 编码 + base64 解码；新增 `fgo导入帮助`；导入后默认发「全部抽卡记录」卡；`.php` 后缀可收；
   `fgo导入 [区服] {JSON}` 修复区服前缀混入 JSON；导入建档补 `model.journey` 与 `meta.sync`（`nums`/`gacha_raw`，逐抽 hist 留空），修复导入用户旅程/全部卡池缺数据。
+
+### 6.6 卡片视觉优化（2026-12-18）
+
+- 基线审计 39 张 → 批次 1（职阶/特性名中文化、未核实 id 过滤、周常 UID、老婆页脚、明细默认 30、星 17px）→ 批次 2（全卡标题 44 / 内边距 40 / bleed 40、资料卡名字 44→22、立绘压暗、chips/文案精简）→ ∅ 试验移除后**按用户要求回退** → 批次 3（礼装效果入右列、最近抽卡单池布局/统计同行、全部记录 9 列带名/日期、日期统一 YYYY-MM-DD、帮助门面/网格均衡、明细行高/统计条、页脚来源测试）。
+- 三轮 Opus 5.5 咨询合计 $0.2536（8 卡挑刺 → 6 卡打分 7.3 → 主题层后复评 7.60）；建议均按用户拍板筛选（拒绝 20/22px 小字、两行名字、逐卡重排）。
+- 新增共享主题层 `templates/_theme.css` + `core/card_theme.py` + `assets/theme/stars.png`：`render_png` 注入展示衬线标题/星点底纹/顶部氛围光/分区金条/面板描边 token；`FGOUID_THEME=0` 可关；全卡生效；`deploy.sh` 清缓存补根目录 `*.img`。
+- 收尾验证：6 张代表卡 + 5 张风险卡 + 10 张其余模板（含群聊抽卡排行），共 21 张模板；测试 `tests/test_card_theme.py`、`tests/test_footer_sources.py`。
+- 详细历程、评分/费用、后续可做项与新增卡检查清单：见 [`CARD-OPTIMIZATION.md`](CARD-OPTIMIZATION.md)。
 
 ## 7. 下一个新功能怎么开（照这个顺序）
 
@@ -274,7 +282,7 @@ ssh -i ~/.ssh/id_ed25519_gscore karl@YOUR_SERVER_HOST \
 
 # ③ 清渲染缓存（改模板/样式/卡片必做）
 ssh -i ~/.ssh/id_ed25519_gscore karl@YOUR_SERVER_HOST \
-  'docker exec ng-gscore sh -c "rm -f /gsuid_core/data/FGOUID/cards/*.img"'
+  'docker exec ng-gscore sh -c "rm -f /gsuid_core/data/FGOUID/cards/*.img /gsuid_core/data/FGOUID/*.img"'
 
 # ④ 看有没有人在登录同步（有就等）
 ssh -i ~/.ssh/id_ed25519_gscore karl@YOUR_SERVER_HOST \
@@ -293,7 +301,7 @@ ssh -i ~/.ssh/id_ed25519_gscore karl@YOUR_SERVER_HOST \
 
 | 坑 | 现象 | 对策 |
 |---|---|---|
-| 渲染缓存按 HTML 哈希 | 改了模板还是旧图 | 清 `cards/*.img` 后重启 |
+| 渲染缓存按 HTML 哈希 | 改了模板/主题还是旧图（含 ce/help 根目录缓存） | 清 `cards/*.img` 与根目录 `*.img` 后重启 |
 | 模板占位符没填 | 卡片降级成文字 / 日志「还有未填充占位符」| 新占位符必须同时改 Python，跑 `tests/test_templates.py` |
 | `sqlite3.Row` 不可赋值 | 加字段静默失败 | 先 `dict(row)` |
 | 字符串 replace 不命中 | 改了没生效 | `py_compile` + 单测 + 实渲染 |
@@ -323,12 +331,16 @@ ssh -i ~/.ssh/id_ed25519_gscore karl@YOUR_SERVER_HOST \
 7. 活动时间表 `overrides/event_schedule.json` 随版本手工更新。
 8. `fgo阵容 N操作` 的攻略内容源继续打磨。
 
+### 卡片视觉（可选，详见 CARD-OPTIMIZATION.md §8）
+
+9. 密集卡小字提亮/密排、记录类空状态与长图密度、面板 token 逐卡对齐、头像墙短名策略（需用户重新授权）；当前 7.6 分可作为上线版，不必继续。
+
 ### 可选
 
-9. 多套宝具「同名不同数值」的差异说明（卫宫/太空伊什塔尔/玉兔/UDK）。
-10. 代理池已调研（3proxy + mihomo），暂缓，等同步压力变大再启用。
-11. `docs/modules/profile.md` 第 9 节历史重复行（旧快照十绊兜底相关，未修）。
-12. 「測定時間の紫弾の薪 B」无官方图标（已知遗留）。
+10. 多套宝具「同名不同数值」的差异说明（卫宫/太空伊什塔尔/玉兔/UDK）。
+11. 代理池已调研（3proxy + mihomo），暂缓，等同步压力变大再启用。
+12. `docs/modules/profile.md` 第 9 节历史重复行（旧快照十绊兜底相关，未修）。
+13. 「測定時間の紫弾の薪 B」无官方图标（已知遗留）。
 
 完整清单和依据见 [`TODO.md`](TODO.md)。
 

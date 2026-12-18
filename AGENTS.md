@@ -35,6 +35,7 @@ bash tools/update_ce.sh --check        # 看礼装是否有新数据
 **部署 / 重启 / 排查请按 [`docs/MAINTENANCE.md`](docs/MAINTENANCE.md) 操作**——
 里面有重启纪律（有同步在跑要等）、缓存清理、人工维护文件清单。
 **新从者上线**（含 API 监控、中文试译、通用数值解析、`daily_sync`、验证清单）见 [`docs/NEW-SERVANT-FLOW.md`](docs/NEW-SERVANT-FLOW.md)。
+**改卡片视觉/主题层**先读 [`docs/CARD-STYLE.md`](docs/CARD-STYLE.md)、[`docs/RENDERING.md`](docs/RENDERING.md) §5.2 与 [`docs/CARD-OPTIMIZATION.md`](docs/CARD-OPTIMIZATION.md)（沿革、AI 评分/费用、后续项与新增卡检查清单）。
 
 ## 目录职责
 
@@ -102,8 +103,7 @@ bash tools/update_ce.sh --check        # 看礼装是否有新数据
 1. **数据准确优先**：所有数字必须能追溯到「游戏登录快照 / fgo-wiki / Mooncall / Atlas API / Chaldea」之一；
    拿不到就显示「未知」，不要猜。页脚必须写明来源（见各模板 `.foot`）。
 2. **不接 AI 对话**：只用 `@sv.on_command` / `on_fullmatch`，不要写自然语言处理。
-3. **渲染缓存按 HTML 哈希**：改模板/样式后必须
-   `rm -f data/FGOUID/cards/*.img`，否则会一直返回旧图。
+3. **渲染缓存按 HTML 哈希**：改模板/样式/主题层后必须清 `data/FGOUID/cards/*.img` **和根目录 `data/FGOUID/*.img`**（`ce_*`/`help_*` 独立缓存），否则会一直返回旧图；`tools/deploy.sh` 已包含两步清理。
 4. **文档同步**：改模块代码/规则必须同提交更新 `docs/modules/<模块>.md`；
    新术语先加 `docs/GLOSSARY.md`，重要决策写 `docs/adr/`。
 

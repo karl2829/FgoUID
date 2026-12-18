@@ -18,6 +18,7 @@
 | [`DATA-SOURCES.md`](DATA-SOURCES.md) | 每个数字/每张图的来源 | 接数据源前 |
 | [`FEATURES.md`](FEATURES.md) | 旧版指令总表（逐步拆进模块文档）| 查历史实现 |
 | [`CARD-STYLE.md`](CARD-STYLE.md) | 卡片视觉规范 | 改模板/样式前 |
+| [`CARD-OPTIMIZATION.md`](CARD-OPTIMIZATION.md) | 卡片视觉优化历程、评分/费用、后续路线与检查清单 | 继续打磨卡片/接手视觉 |
 | [`MAINTENANCE.md`](MAINTENANCE.md) | 部署、重启、缓存、排查 | 上线/运维 |
 | [`HANDOFF.md`](HANDOFF.md) | 最近改动与当前待办 | 刚接手 |
 
@@ -103,7 +104,7 @@ data/FGOUID/fgouid.db（机器人自己的库：订阅推送状态等，**可写
 
 ### 5.3 渲染缓存按 HTML 哈希
 
-改模板/样式后必须 `rm -f data/FGOUID/cards/*.img`；缓存 key 含 HTML、画质、模板指纹。
+改模板/样式/主题层后必须 `rm -f data/FGOUID/cards/*.img data/FGOUID/*.img`（后者含 ce_*/help_* 独立缓存）；缓存 key 含 HTML、画质、模板指纹（主题层在渲染前注入，改主题需靠清缓存，`deploy.sh` 已包含）。
 
 ### 5.4 编号与别名
 

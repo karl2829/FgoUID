@@ -248,7 +248,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 |---|---|---|
 | 入口 | `__init__.py::fgo_servant` / `_send_detail_arg`（精确式）+ `fgo_any`（简略式后缀） | 精确式挂 `从者` 命令的 `技能/宝具/追加技能` 前缀，并处理 `技能2` 编号；简略式在 `fgo<名>技能` 末尾拆 `技能/宝具/追加技能`；两条入口都复用套号/区服解析 |
 | 模型 | `core/servant_detail.py::build(servant_id, mode, set_no)` | `load_card_model` → `apply_set` 选套 → 组 `BRIEF` / `DETAIL` / `set_line`；不查库、不联网 |
-| 模板 | `templates/servant_detail_card.html` | 1080 暗金；外框/页脚沿用 `templates/base_card.html`；`{{BRIEF}}` + `.rule` + `{{SECTION_TITLE}}` + `{{SET_LINE}}` + `{{DETAIL}}` + `.orn` + `{{FOOT}}`；四条指令共用 |
+| 模板 | `templates/servant_detail_card.html` | 1080 暗金；外框/页脚按公共骨架（不引用 `templates/base_card.html`）；`{{BRIEF}}` + `.rule` + `{{SECTION_TITLE}}` + `{{SET_LINE}}` + `{{DETAIL}}` + `.orn` + `{{FOOT}}`；四条指令共用 |
 | 渲染 | `core/servant_detail_card.py::get_png` | 按 HTML 哈希缓存到 `cards/detail_*.img`；超高卡（>3600px 或 hd >2MB）自动降 `std` WebP；渲染失败返回 `None`，入口降级文字 |
 | 数据 | wiki `card-render/build_data.py::parse_append_skills` | 从 `<wiki>/raw/servants/{CN,JP}/{id}.json` 的 `appendPassive` 生成 `append_skills`（中文名/日文名/描述/图标/Lv.1~10 主数值）；CN 日文名按 appendPassive 顺序取 JP raw |
 | 数据 | wiki `scripts/gen_servant_cards.py` | 重新生成 `data/servant_cards.json`，契约新增 `append_skills`；FGOUID 不需要再解析 raw |
@@ -621,6 +621,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-18 | 文档同步：资料卡模板行改「公共骨架（不引用 base_card.html）」 | 本次 |
 | 2026-12-18 | 从者卡宝具名「首字裁切」经原字体字形比对，判定为 `skewX(-7deg)` 斜切效果而非裁切，未改 CSS；立绘卡叠加来源字 9→11px 提亮，#8E9CB0 页脚提亮 | 本次 |
 | 2026-12-18 | 礼装卡效果区移入右侧信息列（与卡面并排，标题 44px）；资料卡/主从者卡 ∅ 虚线占位保留（撤销同批移除） | 本次 |
 | 2026-12-18 | 资料卡/主从者卡无数值效果保留 ∅ 虚线占位（Mooncell 风格；短暂试行移除后按反馈回退）| 本次 |

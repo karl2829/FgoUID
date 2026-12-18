@@ -4,7 +4,7 @@ title: 渲染 / 素材 / 缓存
 status: stable
 updated: 2026-12-18
 code: [core/render.py, core/card_theme.py, card/build.py, card/fetch.py, card/cardkit/, templates/, templates/_theme.css, tools/make_theme_assets.py, assets/theme/, core/hot_assets.py, core/prewarm.py, core/store.py]
-tests: [tests/test_templates.py, tests/test_fonts.py, tests/test_card_np_size.py, tests/test_card_theme.py, tests/test_ce_card.py, tests/test_servant_card.py, tests/test_hot_assets.py]
+tests: [tests/test_templates.py, tests/test_fonts.py, tests/test_card_np_size.py, tests/test_card_theme.py, tests/test_footer_sources.py, tests/test_ce_card.py, tests/test_servant_card.py, tests/test_hot_assets.py]
 depends: []
 ---
 
@@ -79,11 +79,11 @@ depends: []
 | 外框 | `.card` 金属环 `padding:1.5px` + `border-radius:22px`；`.inner` 20.5px、暗蓝渐变、顶部高光 |
 | 装饰 | 必须有 `.top-gloss`、`.sheen`、四角 `.corner tl/tr/bl/br` |
 | 分隔/结束 | 页眉与正文之间必须有 `.rule` 金线；正文结束必须有 `.orn`（两侧渐隐金线 + 中央 7px 金色菱形）；页脚前不要省 |
-| 页眉 | `.hd` 左右布局，左：eyebrow（15px，`.20em`，`F G O U I D ／ 模块`）+ h1（44px）+ sub（17px）；右：pill 或统计。密集长名卡（Chaldea 三卡）允许紧凑头：眉题 13px、标题 30px、副题 13px，但装饰/分隔/页脚必须相同 |
+| 页眉 | `.hd` 左右布局，左：eyebrow（15px，`.20em`，`F G O U I D ／ 模块`）+ h1（44px）+ sub（17px）；右：pill 或统计。密集长名卡（Chaldea 三卡）允许紧凑头：眉题 13px、副题 13px（主标题仍统一 44px），装饰/分隔/页脚必须相同 |
 | 数据时间 | 仅 3 个个人数据模块；右上角两行：日期 12.5–13px + `数据截至 YYYY-MM-DD HH:MM` 11–12px；超过 24 小时加 `warn`，色 `#E8C877`；页脚不放时间 |
-| 页脚 | **居中**：`display:flex; justify-content:center;`，字号 13.5px、色 `#8E9CB0`，一行写「数据来源…｜版权所有…」。来源名**严格限定**为：`fgo-wiki`、`Atlas Academy API`、`Mooncell`、`Chaldea`、`游戏登录快照`、`游戏官网`；只能写卡片实际用到的来源，严格保持官方名称与大小写，**不得加括号说明、别名或额外说明**（如「玩家上传」「JP 关卡阶段接口」）；多个来源用 `・` 连接（不要用 `·`），完整规则见 `docs/CARD-STYLE.md` §〇。 |
+| 页脚 | **居中**：`display:flex; justify-content:center;`，常规字号 13.5px（高密记录/表格类历史 12.5–13px，waifu 粉主题 12/14px）、色 `#8E9CB0`，一行写「数据来源…｜版权所有…」。来源名**严格限定**为：`fgo-wiki`、`Atlas Academy API`、`Mooncell`、`Chaldea`、`游戏登录快照`、`游戏官网`；只能写卡片实际用到的来源，严格保持官方名称与大小写，**不得加括号说明、别名或额外说明**（如「玩家上传」「JP 关卡阶段接口」）；多个来源用 `・` 连接（不要用 `·`），完整规则见 `docs/CARD-STYLE.md` §〇。 |
 | 例外 | 设置卡不读取外部数据、**没有数据来源**：页脚只写 `版权所有　TYPE-MOON / FGO PROJECT`，不写 `数据来源`/`FGOUID 设置` 前缀；其余外框、装饰、`.rule`、`.orn`、居中 13.5px 页脚仍相同。 |
-| 间距 | 默认 `--pad-x:48px`；间距用 8 的倍数（`--sp-1..4`），不要随手 14/26/30。固定坐标/固定网格卡（Chaldea 三卡）保留 40px，须在模板注释与模块文档注明，不得盲改 48 |
+| 间距 | 全卡 `body padding:40px`、`bleed=40`；模板内容列距 `--pad-x` 现为 40/44/48 三档（高密/坐标卡 40，档案类 44，常规 48），不强制统一；间距用 8 的倍数（`--sp-1..4`），不要随手 14/26/30 |
 | 宽度 | 卡片 1080px，`body` padding 40px |
 
 **页脚禁止**：只有一个左侧块却用 `justify-content:space-between`（会靠左）；
@@ -99,9 +99,9 @@ depends: []
 - **关闭开关**：环境变量 `FGOUID_THEME=0`（或 `off/false/no`）→ `inject` 原样返回，等价回退到注入前外观；删除/修改 `_theme.css` 后按常规清缓存（`deploy.sh` 会清 `cards/*.img` 与根目录 `*.img`——后者是 ce/help 的独立缓存）。
 - **展示字体**：`h1`、`.title`、`.head .name`、`.head .t`、`.hd-l .name`、`.theme-title`、`.htx .tt`、`.sec-h .t`、`.sec .t` 使用 `--theme-display`（`FZXiaoBiaoSong-B05`/`方正小标宋_GBK` → Shippori Mincho → Noto Serif SC 兜底）400 字重 + 轻金微光；正文保持无衬线。裸 `.name` 主标题（bond/ce/waifu/从者卡/资料卡）在模板或生成器上加了 `theme-title` 类；新增卡若主标题不是 h1/.title/.head .name，请同样加 `theme-title`。
 - **背景底纹**：`.inner` 叠加 `assets/theme/stars.png`（760px 平铺，低透明星点）+ 顶部金/蓝氛围光 + 原有底色渐变（兼容未定义 CSS 变量的卡用后备色）；底纹由 `tools/make_theme_assets.py` 固定种子生成（512×512、透明 PNG、~20KB）。
-- **面板 token**：`:root` 定义 `--theme-panel-1/2/3`、`--theme-line*` 供后续模板对齐；本轮先落地分区金条统一金属渐变+微光、`.cmds .row/.ef/.lore` 顶部金发丝线（只改 border-top-color，不动布局）。
+- **面板 token**：`:root` 定义 `--theme-panel-1/2/3`、`--theme-line*` 供后续模板对齐；本轮先落地分区金条统一金属渐变+微光、`.cmds .row/.ef/.lore` 顶部金发丝线（只改 border-top-color，不动布局）；其余模板面板保持原样，待后续逐卡对齐。
 - **易读**：不影响字号规则；皮肤纹理在面板下方，正文区仍有不透明面板承托。
-- **验证**：`tests/test_card_theme.py`（注入位置/幂等/开关/相对路径/素材）；改主题后先出 6 张代表卡（帮助/从者/档案/记录/礼装/特性）对比，再全卡回归。
+- **验证**：`tests/test_card_theme.py`（注入位置/幂等/开关/相对路径/素材/全部主标题形式）；2026-12-18 已完成 6 张代表卡 + 15 张其余模板抽查（含 `gacha_rank` 群聊模拟）；完整历程见 [`CARD-OPTIMIZATION.md`](CARD-OPTIMIZATION.md)。
 
 ## 6. 实现方案
 
@@ -119,7 +119,7 @@ depends: []
 
 | 卡种 | 模板 | 模型/代码 | 关键规则 |
 |---|---|---|---|
-| 从者资料细分卡（含职阶技能）| `templates/servant_detail_card.html` | `core/servant_detail.py`、`core/servant_detail_card.py` | 外框/页脚沿用 `base_card.html`；从者信息模块顶行 `FGOUID / 卡片名` + 右上 `No.`，下行 96×96 圆形头像与右侧三行垂直居中，右侧三行：职阶图标+★ → 名称（44→22px 自适应，超宽截断加 …）→ 阵营/特性值单独一行（去重、无标签、左侧 2px 竖线、12.5px/1.8、最多两行，超出省略）；追加技能 detail 按游戏原文保留 Lv.1 数值，显示中文名+日文名，数值格不加等级标题，追加技能不显示套数；职阶技能数量不固定、无等级/有固定效果值（嵌回官方描述句，Mooncell 风格），显示中文名+日文名，过滤隐藏 function、展开子技能 ID，分节标题「共 N 个」；信息模块后 `.rule` 金线 + `.sec-h` 标题，套数紧跟标题；技能 10 列 / 宝具 5 列；结束 `.orn` 金线+菱形；页脚只留数据来源/版权 |
+| 从者资料细分卡（含职阶技能）| `templates/servant_detail_card.html` | `core/servant_detail.py`、`core/servant_detail_card.py` | 外框/页脚按公共骨架（不引用 `base_card.html`）；从者信息模块顶行 `FGOUID / 卡片名` + 右上 `No.`，下行 96×96 圆形头像与右侧三行垂直居中，右侧三行：职阶图标+★ → 名称（44→22px 自适应，超宽截断加 …）→ 阵营/特性值单独一行（去重、无标签、左侧 2px 竖线、12.5px/1.8、最多两行，超出省略）；追加技能 detail 按游戏原文保留 Lv.1 数值，显示中文名+日文名，数值格不加等级标题，追加技能不显示套数；职阶技能数量不固定、无等级/有固定效果值（嵌回官方描述句，Mooncell 风格），显示中文名+日文名，过滤隐藏 function、展开子技能 ID，分节标题「共 N 个」；信息模块后 `.rule` 金线 + `.sec-h` 标题，套数紧跟标题；技能 10 列 / 宝具 5 列；结束 `.orn` 金线+菱形；页脚只留数据来源/版权 |
 | 特性卡（索引/从者特性）| `templates/trait_card.html` | `core/trait.py`、`core/trait_card.py` | 索引 3 列特性+人数，隐藏 16 项并标注未展示数/别名；从者特性按职阶分节 + 100×100 头像墙（名字覆盖层、`日服`/`部`/`补` 角标），参考羁绊加成卡；最多 100 位并在顶部提醒未展示完全，支持职阶筛选（常规七骑/单职阶/ex/ex1/ex2）；>80 位预估直接 `std`；缓存 `trait_index_*` / `trait_members_*` |
 | 特攻卡（索引/类别/对象）| `templates/tokou_card.html` | `core/tokou.py`、`core/tokou_card.py` | 索引页四段 + 万物组（类别 + 从者数）；类别卡按职阶分节 + 头像墙（`日服`/`万物`/`多重` 角标），最多 100 位并顶部提示；对象卡身份头（头像/职阶图标/星级/No./多重特攻）+ 来源行 + 精确命中组合节（三重→二重→单重），头像左上角按星级着色职阶图标、左下角日服角标；默认整卡最多 100 位且只省略单重组合，末尾 `… 等 N 位` 虚线格；带类别时全部展示；万物只回文字；>80 位预估直接 `std`；当前不分页、不设 60s 单卡超时；缓存 `tokou_index_*` / `tokou_list_*` / `tokou_target_*` |
 | 从者卡 | `card/templates/servant_card_data.html` | `core/card.py`、`card/build.py` | 名字按宽度 44→27px；NP 三套色；羁绊礼装运行时补；多战斗形象属性差异行（仅列变化形态，如「形态差异 第3阶段 秩序·善（人）」）；指令卡 36px；玛修 3 形态；**立绘从再临+灵衣池随机，缓存复用已有立绘变体** |
@@ -128,7 +128,7 @@ depends: []
 | 活动/卡池 | `templates/calendar_card.html`、`gacha_card.html` | `core/calendar_card.py`、`core/gacha_card.py` | 官网公告；`fgo活动`=`fgo日历`，旧活动列表卡已删除 |
 | 待强化 | `templates/strengthen_card.html` | `core/strengthen_card.py` | 数据来自 `svt_strengthening`；`fgo待强化` / `fgo强化 <从者>` |
 | 图鉴/档案/总结等 | 各自模板 | 对应模块 | 见 modules 索引 |
-| 阵容 / 关卡配置 / 阵容操作 | `templates/teams_card2.html`、`templates/quest_config_card.html`、`templates/teams_action.html` | `core/teams_ui.py`、`core/quest_config_card.py`、`core/teams_action.py` | 三卡均接入本节公共骨架（外框/内框、top-gloss/sheen、四角、页眉后 `.rule`、结尾 `.orn`、居中 13.5px 页脚）；保留 `--pad-x:40px`（面板坐标 1000 / 关卡 4×242 网格 / 操作 `.lu` 1000），标题 30px、眉题 13px；页脚来源严格按 CARD-STYLE §〇：阵容=`Chaldea`、关卡配置=`fgo-wiki・Atlas Academy API`、操作=`Chaldea・fgo-wiki・Atlas Academy API` |
+| 阵容 / 关卡配置 / 阵容操作 | `templates/teams_card2.html`、`templates/quest_config_card.html`、`templates/teams_action.html` | `core/teams_ui.py`、`core/quest_config_card.py`、`core/teams_action.py` | 三卡均接入本节公共骨架（外框/内框、top-gloss/sheen、四角、页眉后 `.rule`、结尾 `.orn`、居中 13.5px 页脚）；保留 `--pad-x:40px`（面板坐标 1000 / 关卡 4×242 网格 / 操作 `.lu` 1000），标题 44px、眉题 13px；页脚来源严格按 CARD-STYLE §〇：阵容=`Chaldea`、关卡配置=`fgo-wiki・Atlas Academy API`、操作=`Chaldea・fgo-wiki・Atlas Academy API` |
 | 旅程记录 | `templates/journey_card.html` | `core/journey_card.py` | 主视觉合并昵称/圣晶石/中意从者；四数据条 → 时间轴 → 无框冠位 7 席；数据时间放页眉 |
 | 御主档案 | `templates/profile_card.html` | `core/account_card.py` | 冠位助战 7 席一行，与旅程共用 `core/grand_view.py` |
 
