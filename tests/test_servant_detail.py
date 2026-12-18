@@ -122,7 +122,7 @@ def test_header_uses_class_icon_and_shows_camp_traits():
     assert text.count("地") == 1
     assert 1 <= block.count('class="tline"') <= 2
     body = html.split("<body>", 1)[1]
-    assert body.find('class="classline"') < body.find('class="name"') < body.find('class="traits-text"')
+    assert body.find('class="classline"') < body.find('class="name theme-title"') < body.find('class="traits-text"')
 
 
 def test_info_module_has_no_extra_chrome():

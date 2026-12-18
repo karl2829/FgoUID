@@ -3,8 +3,8 @@ type: infra
 title: 渲染 / 素材 / 缓存
 status: stable
 updated: 2026-12-18
-code: [core/render.py, card/build.py, card/fetch.py, card/cardkit/, templates/, core/hot_assets.py, core/prewarm.py, core/store.py]
-tests: [tests/test_templates.py, tests/test_fonts.py, tests/test_card_np_size.py, tests/test_ce_card.py, tests/test_servant_card.py, tests/test_hot_assets.py]
+code: [core/render.py, core/card_theme.py, card/build.py, card/fetch.py, card/cardkit/, templates/, templates/_theme.css, tools/make_theme_assets.py, assets/theme/, core/hot_assets.py, core/prewarm.py, core/store.py]
+tests: [tests/test_templates.py, tests/test_fonts.py, tests/test_card_np_size.py, tests/test_card_theme.py, tests/test_ce_card.py, tests/test_servant_card.py, tests/test_hot_assets.py]
 depends: []
 ---
 
@@ -71,17 +71,17 @@ depends: []
 
 ## 5.1 卡片基础模板（页眉 / 页脚 / 外框）
 
-所有卡片共用 `templates/base_card.html` 的外框与页眉页脚，**不要每个卡自己发明一套**。
-新建卡片时复制 base 的骨架，再替换中间内容。
+所有卡片共用同一套外框/页眉/页脚骨架 CSS（各模板内联复制；早期 `templates/base_card.html` 已无代码引用）。
+新建卡片时按 `docs/CARD-STYLE.md` 的骨架与组件表写；跨卡展示样式统一由共享主题层注入（见 §5.2）。
 
 | 部位 | 规则 |
 |---|---|
 | 外框 | `.card` 金属环 `padding:1.5px` + `border-radius:22px`；`.inner` 20.5px、暗蓝渐变、顶部高光 |
 | 装饰 | 必须有 `.top-gloss`、`.sheen`、四角 `.corner tl/tr/bl/br` |
 | 分隔/结束 | 页眉与正文之间必须有 `.rule` 金线；正文结束必须有 `.orn`（两侧渐隐金线 + 中央 7px 金色菱形）；页脚前不要省 |
-| 页眉 | `.hd` 左右布局，左：eyebrow（15px，`.20em`，`F G O U I D ／ 模块`）+ h1（52px）+ sub（17px）；右：pill 或统计。密集长名卡（Chaldea 三卡）允许紧凑头：眉题 13px、标题 30px、副题 13px，但装饰/分隔/页脚必须相同 |
+| 页眉 | `.hd` 左右布局，左：eyebrow（15px，`.20em`，`F G O U I D ／ 模块`）+ h1（44px）+ sub（17px）；右：pill 或统计。密集长名卡（Chaldea 三卡）允许紧凑头：眉题 13px、标题 30px、副题 13px，但装饰/分隔/页脚必须相同 |
 | 数据时间 | 仅 3 个个人数据模块；右上角两行：日期 12.5–13px + `数据截至 YYYY-MM-DD HH:MM` 11–12px；超过 24 小时加 `warn`，色 `#E8C877`；页脚不放时间 |
-| 页脚 | **居中**：`display:flex; justify-content:center;`，字号 13.5px、色 `#6C7A90`，一行写「数据来源…｜版权所有…」。来源名**严格限定**为：`fgo-wiki`、`Atlas Academy API`、`Mooncell`、`Chaldea`、`游戏登录快照`、`游戏官网`；只能写卡片实际用到的来源，严格保持官方名称与大小写，**不得加括号说明、别名或额外说明**（如「玩家上传」「JP 关卡阶段接口」）；多个来源用 `・` 连接（不要用 `·`），完整规则见 `docs/CARD-STYLE.md` §〇。 |
+| 页脚 | **居中**：`display:flex; justify-content:center;`，字号 13.5px、色 `#8E9CB0`，一行写「数据来源…｜版权所有…」。来源名**严格限定**为：`fgo-wiki`、`Atlas Academy API`、`Mooncell`、`Chaldea`、`游戏登录快照`、`游戏官网`；只能写卡片实际用到的来源，严格保持官方名称与大小写，**不得加括号说明、别名或额外说明**（如「玩家上传」「JP 关卡阶段接口」）；多个来源用 `・` 连接（不要用 `·`），完整规则见 `docs/CARD-STYLE.md` §〇。 |
 | 例外 | 设置卡不读取外部数据、**没有数据来源**：页脚只写 `版权所有　TYPE-MOON / FGO PROJECT`，不写 `数据来源`/`FGOUID 设置` 前缀；其余外框、装饰、`.rule`、`.orn`、居中 13.5px 页脚仍相同。 |
 | 间距 | 默认 `--pad-x:48px`；间距用 8 的倍数（`--sp-1..4`），不要随手 14/26/30。固定坐标/固定网格卡（Chaldea 三卡）保留 40px，须在模板注释与模块文档注明，不得盲改 48 |
 | 宽度 | 卡片 1080px，`body` padding 40px |
@@ -90,6 +90,18 @@ depends: []
 有多块时也先居中容器，再在内部排布。
 
 改模板后必须清 `data/FGOUID/cards/*.img`。
+
+## 5.2 共享主题层（2026-12-18）
+
+跨卡共用的展示规则集中在 `templates/_theme.css`，由 `core/card_theme.py::inject` 在
+`core/render.py::render_png` 渲染前插入到 HTML `</head>` 之前（每张卡都会生效，模板本身不改 CSS）。
+
+- **关闭开关**：环境变量 `FGOUID_THEME=0`（或 `off/false/no`）→ `inject` 原样返回，等价回退到注入前外观；删除/修改 `_theme.css` 后按常规清缓存（`deploy.sh` 会清 `cards/*.img`）。
+- **展示字体**：`h1`、`.title`、`.head .name`、`.head .t`、`.hd-l .name`、`.theme-title`、`.sec-h .t`、`.sec .t` 使用 `--theme-display`（`FZXiaoBiaoSong-B05`/`方正小标宋_GBK` → Shippori Mincho → Noto Serif SC 兜底）400 字重 + 轻金微光；正文保持无衬线。裸 `.name` 主标题（bond/ce/waifu/从者卡/资料卡）在模板或生成器上加了 `theme-title` 类；新增卡若主标题不是 h1/.title/.head .name，请同样加 `theme-title`。
+- **背景底纹**：`.inner` 叠加 `assets/theme/stars.png`（760px 平铺，低透明星点）+ 顶部金/蓝氛围光 + 原有底色渐变（兼容未定义 CSS 变量的卡用后备色）；底纹由 `tools/make_theme_assets.py` 固定种子生成（512×512、透明 PNG、~20KB）。
+- **面板 token**：`:root` 定义 `--theme-panel-1/2/3`、`--theme-line*` 供后续模板对齐；本轮先落地分区金条统一金属渐变+微光、`.cmds .row/.ef/.lore` 顶部金发丝线（只改 border-top-color，不动布局）。
+- **易读**：不影响字号规则；皮肤纹理在面板下方，正文区仍有不透明面板承托。
+- **验证**：`tests/test_card_theme.py`（注入位置/幂等/开关/相对路径/素材）；改主题后先出 6 张代表卡（帮助/从者/档案/记录/礼装/特性）对比，再全卡回归。
 
 ## 6. 实现方案
 
@@ -149,6 +161,7 @@ depends: []
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-18 | 新增共享主题层 `core/card_theme.py` + `templates/_theme.css`（标题展示衬线字体、星点底纹/顶部氛围光、分区金条/面板描边 token；`FGOUID_THEME=0` 可关）；底纹 `assets/theme/stars.png` 由 `tools/make_theme_assets.py` 生成；模板主标题加 `theme-title` 标记；特性头像墙名字 11→12px/图例 10.5px | 本次 |
 | 2026-12-08 | 礼装图标 64px/object-fit；从者卡名字缩字号/指令卡 36px | de51ac8 / e68d24b |
 | 2026-12-09 | 立绘/头像/图标改日服原版优先；从者立绘随机（含灵衣）；缓存 `art_v2` | 本次 |
 | 2026-12-09 | 日历/卡池/设置卡统一基础模板（金属框/四角/页眉字号/页脚居中）| a5c91ee / dd973f1 / 4e7046f / b87f468 |
