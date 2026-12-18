@@ -38,18 +38,18 @@ SECTION_WIKI = {
     "kind": "grid",
     "cols": 3,
     "items": [
-        {"t": "从者 / 礼装 / 御主衣服", "k": "fgo&lt;名称&gt;", "i": "从", "on": True},
-        {"t": "从者卡精查", "k": "fgo从者 [职阶] [星级] &lt;名称&gt;", "i": "查", "on": True},
-        {"t": "礼装 / 御主礼装", "k": "fgo礼装 / fgo御主衣服 &lt;名称&gt;", "i": "装", "on": True},
-        {"t": "资料细分卡", "k": "fgo从者技能/宝具/追加技能/职阶技能", "i": "技", "on": True},
-        {"t": "从者立绘", "k": "fgo立绘 &lt;名称/编号&gt;", "i": "绘", "on": True},
-        {"t": "待强化 / 强化详情", "k": "fgo待强化 / fgo强化 &lt;从者&gt;", "i": "强", "on": True},
-        {"t": "特性查询", "k": "fgo特性 / fgo从者特性 &lt;特性&gt; [职阶]", "i": "性", "on": True},
-        {"t": "特攻查询", "k": "fgo特攻 / fgo从者特攻 &lt;类别&gt; [职阶]", "i": "攻", "on": True},
-        {"t": "特攻对象", "k": "fgo从者特攻对象 &lt;从者&gt; [类别]", "i": "对", "on": True},
-        {"t": "羁绊加成", "k": "fgo羁绊加成 &lt;名称&gt;", "i": "绊", "on": True},
-        {"t": "羁绊户口", "k": "fgo羁绊户口 [职阶/户口数]", "i": "户", "on": True},
-        {"t": "别名管理", "k": "fgo别名 &lt;名称&gt;", "i": "别", "on": True},
+        {"t": "从者 / 礼装 / 御主衣服", "k": "fgo&lt;名称&gt;", "i": "search", "on": True},
+        {"t": "从者卡精查", "k": "fgo从者 [职阶] [星级] &lt;名称&gt;", "i": "user-round", "on": True},
+        {"t": "礼装 / 御主礼装", "k": "fgo礼装 / fgo御主衣服 &lt;名称&gt;", "i": "shirt", "on": True},
+        {"t": "资料细分卡", "k": "fgo从者技能/宝具/追加技能/职阶技能", "i": "file-text", "on": True},
+        {"t": "从者立绘", "k": "fgo立绘 &lt;名称/编号&gt;", "i": "image", "on": True},
+        {"t": "待强化 / 强化详情", "k": "fgo待强化 / fgo强化 &lt;从者&gt;", "i": "hammer", "on": True},
+        {"t": "特性查询", "k": "fgo特性 / fgo从者特性 &lt;特性&gt; [职阶]", "i": "sparkles", "on": True},
+        {"t": "特攻查询", "k": "fgo特攻 / fgo从者特攻 &lt;类别&gt; [职阶]", "i": "swords", "on": True},
+        {"t": "特攻对象", "k": "fgo从者特攻对象 &lt;从者&gt; [类别]", "i": "target", "on": True},
+        {"t": "羁绊加成", "k": "fgo羁绊加成 &lt;名称&gt;", "i": "heart-handshake", "on": True},
+        {"t": "羁绊户口", "k": "fgo羁绊户口 [职阶/户口数]", "i": "users", "on": True},
+        {"t": "别名管理", "k": "fgo别名 &lt;名称&gt;", "i": "tags", "on": True},
     ],
 }
 
@@ -60,8 +60,8 @@ SECTION_GACHA = {
     "kind": "grid",
     "cols": 3,
     "items": [
-        {"t": "官网活动日历", "k": "fgo活动 / fgo日历", "i": "历", "on": True},
-        {"t": "卡池一览", "k": "fgo卡池 [词]", "i": "池", "on": True},
+        {"t": "官网活动日历", "k": "fgo活动 / fgo日历", "i": "calendar-days", "on": True},
+        {"t": "卡池一览", "k": "fgo卡池 [词]", "i": "dices", "on": True},
     ],
 }
 
@@ -72,10 +72,10 @@ SECTION_TEAMS = {
     "kind": "grid",
     "cols": 3,
     "items": [
-        {"t": "共享阵容", "k": "fgo阵容 [活动/关卡] [N]", "i": "阵", "on": True},
-        {"t": "额外职阶戴冠战", "k": "fgo阵容 ex1冠 / ex2冠", "i": "冠", "on": True},
-        {"t": "关卡配置卡", "k": "fgo阵容配置 / fgo阵容敌方配置", "i": "关", "on": True},
-        {"t": "操作流程", "k": "fgo阵容 N操作", "i": "操", "on": True},
+        {"t": "共享阵容", "k": "fgo阵容 [活动/关卡] [N]", "i": "users-round", "on": True},
+        {"t": "额外职阶戴冠战", "k": "fgo阵容 ex1冠 / ex2冠", "i": "crown", "on": True},
+        {"t": "关卡配置卡", "k": "fgo阵容配置 / fgo阵容敌方配置", "i": "map", "on": True},
+        {"t": "操作流程", "k": "fgo阵容 N操作", "i": "workflow", "on": True},
     ],
 }
 
@@ -86,12 +86,12 @@ SECTION_ACCOUNT = {
     "kind": "grid",
     "cols": 3,
     "items": [
-        {"t": "御主档案", "k": "fgo档案", "i": "档", "on": True},
-        {"t": "周常进度", "k": "fgo周常", "i": "周", "on": True},
-        {"t": "从者图鉴", "k": "fgo我的图鉴 [职阶]", "i": "鉴", "on": True},
-        {"t": "我的羁绊", "k": "fgo我的羁绊 [职阶] [全部]", "i": "绊", "on": True},
-        {"t": "百级从者", "k": "fgo我的从者 / fgo我的百级从者", "i": "级", "on": True},
-        {"t": "从者硬币", "k": "fgo我的硬币", "i": "币", "on": True},
+        {"t": "御主档案", "k": "fgo档案", "i": "id-card", "on": True},
+        {"t": "周常进度", "k": "fgo周常", "i": "calendar-check", "on": True},
+        {"t": "从者图鉴", "k": "fgo我的图鉴 [职阶]", "i": "book-open", "on": True},
+        {"t": "我的羁绊", "k": "fgo我的羁绊 [职阶] [全部]", "i": "link", "on": True},
+        {"t": "百级从者", "k": "fgo我的从者 / fgo我的百级从者", "i": "star", "on": True},
+        {"t": "从者硬币", "k": "fgo我的硬币", "i": "coins", "on": True},
     ],
 }
 
@@ -102,11 +102,11 @@ SECTION_GACHA_HISTORY = {
     "kind": "grid",
     "cols": 3,
     "items": [
-        {"t": "最近抽卡记录", "k": "fgo抽卡记录", "i": "录", "on": True},
-        {"t": "抽卡明细", "k": "fgo抽卡明细", "i": "细", "on": True},
-        {"t": "全部抽卡记录", "k": "fgo全部抽卡记录", "i": "全", "on": True},
-        {"t": "抽卡时间轴", "k": "fgo抽卡时间轴", "i": "轴", "on": True},
-        {"t": "本群抽卡排行", "k": "fgo抽卡排行", "i": "榜", "on": True},
+        {"t": "最近抽卡记录", "k": "fgo抽卡记录", "i": "scroll-text", "on": True},
+        {"t": "抽卡明细", "k": "fgo抽卡明细", "i": "receipt-text", "on": True},
+        {"t": "全部抽卡记录", "k": "fgo全部抽卡记录", "i": "archive", "on": True},
+        {"t": "抽卡时间轴", "k": "fgo抽卡时间轴", "i": "chart-column", "on": True},
+        {"t": "本群抽卡排行", "k": "fgo抽卡排行", "i": "trophy", "on": True},
     ],
 }
 
@@ -117,9 +117,9 @@ SECTION_SUMMARY_FUN = {
     "kind": "grid",
     "cols": 3,
     "items": [
-        {"t": "御主旅程", "k": "fgo旅程记录", "i": "旅", "on": True},
-        {"t": "年终总结", "k": "fgo年终总结", "i": "总", "on": True},
-        {"t": "今日老婆", "k": "fgo今日老婆", "i": "妻", "on": True},
+        {"t": "御主旅程", "k": "fgo旅程记录", "i": "route", "on": True},
+        {"t": "年终总结", "k": "fgo年终总结", "i": "party-popper", "on": True},
+        {"t": "今日老婆", "k": "fgo今日老婆", "i": "heart", "on": True},
     ],
 }
 
@@ -130,10 +130,10 @@ SECTION_LOGIN_IMPORT = {
     "kind": "grid",
     "cols": 3,
     "items": [
-        {"t": "扫码登录", "k": "fgo登录 → fgo确认", "i": "登", "on": True},
-        {"t": "抓包导入", "k": "fgo导入 / fgo导入帮助", "i": "导", "on": True},
-        {"t": "增量刷新", "k": "fgo刷新", "i": "刷", "on": True},
-        {"t": "解绑登出", "k": "fgo登出", "i": "退", "on": True},
+        {"t": "扫码登录", "k": "fgo登录 → fgo确认", "i": "qr-code", "on": True},
+        {"t": "抓包导入", "k": "fgo导入 / fgo导入帮助", "i": "file-input", "on": True},
+        {"t": "增量刷新", "k": "fgo刷新", "i": "refresh-cw", "on": True},
+        {"t": "解绑登出", "k": "fgo登出", "i": "log-out", "on": True},
     ],
 }
 
@@ -144,13 +144,13 @@ SECTION_SETTINGS_OPS = {
     "kind": "grid",
     "cols": 3,
     "items": [
-        {"t": "偏好设置", "k": "fgo设置", "i": "设", "on": True},
-        {"t": "修改设置", "k": "fgo设置 &lt;项&gt; &lt;值&gt;", "i": "改", "on": True},
-        {"t": "抽卡记录开关", "k": "fgo设置抽卡记录 &lt;开/关&gt;", "i": "记", "on": True},
-        {"t": "素材预热", "k": "fgo下载资源", "i": "载", "on": True},
-        {"t": "黑名单管理", "k": "fgo拉黑/fgo解黑/fgo黑名单", "i": "黑", "on": True},
-        {"t": "自检诊断", "k": "fgo诊断", "i": "诊", "on": True},
-        {"t": "链路 / 公告测试", "k": "fgo测试 / fgo公告测试", "i": "测", "on": True},
+        {"t": "偏好设置", "k": "fgo设置", "i": "settings", "on": True},
+        {"t": "修改设置", "k": "fgo设置 &lt;项&gt; &lt;值&gt;", "i": "sliders-horizontal", "on": True},
+        {"t": "抽卡记录开关", "k": "fgo设置抽卡记录 &lt;开/关&gt;", "i": "toggle-left", "on": True},
+        {"t": "素材预热", "k": "fgo下载资源", "i": "download", "on": True},
+        {"t": "黑名单管理", "k": "fgo拉黑/fgo解黑/fgo黑名单", "i": "ban", "on": True},
+        {"t": "自检诊断", "k": "fgo诊断", "i": "stethoscope", "on": True},
+        {"t": "链路 / 公告测试", "k": "fgo测试 / fgo公告测试", "i": "megaphone", "on": True},
     ],
 }
 
@@ -269,7 +269,7 @@ def _grid_html(items: list[dict], cols: int = 3) -> str:
     for i in range(0, len(items), cols):
         cells = "".join(
             '<div class="gi%s" style="width:%dpx;flex:0 0 %dpx">'
-            '<div class="ico">%s</div><div class="gx">'
+            '<div class="ico"><img src="../assets/help_icons/%s.png"></div><div class="gx">'
             '<div class="gt">%s</div><div class="gk">%s</div></div>%s</div>'
             % (" on" if it.get("on") else "", cell_w, cell_w, it.get("i", ""),
                it.get("t", ""), it["k"],

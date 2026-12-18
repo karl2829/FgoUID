@@ -107,7 +107,7 @@ def test_grid_cells_keep_column_width():
     html = help_card.help_html(help_card.help_model())
     assert "width:316px" in html
     assert "width:456px" not in html and "width:320px" not in html
-    assert 'class="ico"' in html
+    assert 'class="ico"' in html and "assets/help_icons/" in html
 
 
 def test_stats_use_single_row_servant_table():
@@ -125,3 +125,11 @@ def test_removed_low_value_commands_hidden():
     for key in ("fgo羁绊礼装", "fgo年抽卡记录",
                 "fgo今日老公", "fgo问题列表", "fgo问题"):
         assert key not in html, key
+
+
+def test_help_icons_are_bundled_open_source_assets():
+    root = help_card.PKG / "assets" / "help_icons"
+    for sec in help_card.help_model()["sections"]:
+        for item in sec["items"]:
+            assert (root / f"{item['i']}.png").is_file(), item["i"]
+    assert (root / "README.md").is_file() and (root / "LICENSE").is_file()
