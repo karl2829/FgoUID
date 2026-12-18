@@ -82,6 +82,11 @@ h1{font-size:52px;line-height:1.18;color:var(--text-1);margin-top:var(--sp-2);le
 
 /* ---------- 数据规模 ---------- */
 .rule{height:1px;background:var(--rule);margin:var(--sp-3) var(--pad-x) 0}
+.lead{margin:16px var(--pad-x) 0;padding:11px 18px;border-radius:12px;
+  border:1px solid rgba(201,162,39,.22);
+  background:linear-gradient(90deg,rgba(201,162,39,.11),rgba(201,162,39,.02));
+  font-size:13px;color:#A9B6CC;line-height:1.55;letter-spacing:.01em;text-align:center}
+.lead b{color:var(--gold-hi);font-weight:400}
 /* 数量自适应：bar 贴合内容并居中 */
 .statwrap{display:flex;justify-content:center;margin:var(--sp-2) var(--pad-x) 0}
 .st2{display:inline-flex;flex-direction:column;border-radius:11px;padding:6px 14px 8px;
@@ -102,10 +107,10 @@ h1{font-size:52px;line-height:1.18;color:var(--text-1);margin-top:var(--sp-2);le
   font-variant-numeric:tabular-nums}
 
 /* ---------- 区块标题 ---------- */
-.sec-h{display:flex;align-items:center;gap:12px;margin:24px var(--pad-x) 0}
+.sec-h{display:flex;align-items:center;gap:12px;margin:26px var(--pad-x) 0}
 .sec-h .bar{width:4px;height:20px;border-radius:2px;
   background:linear-gradient(180deg,#FFFFFF,--ac 45%,--ac 55%,rgba(0,0,0,.35))}
-.sec-h .t{font-size:21px;color:var(--ac,var(--gold-hi));letter-spacing:.18em}
+.sec-h .t{font-size:21px;color:var(--ac,var(--gold-hi));letter-spacing:.16em}
 .sec-h .line{flex:1;height:1px;background:linear-gradient(90deg,var(--ac,rgba(201,162,39,.6)),rgba(201,162,39,0))}
 .sec-h .n{font-size:13.5px;color:var(--text-3);letter-spacing:.18em}
 
@@ -156,23 +161,21 @@ h1{font-size:52px;line-height:1.18;color:var(--text-1);margin-top:var(--sp-2);le
 .wip{flex:0 0 auto;font-size:11.5px;letter-spacing:.18em;color:#9FB0C8;
   padding:3px 9px 4px;border-radius:5px;border:1px solid rgba(255,255,255,.16);
   background:rgba(255,255,255,.05)}
-.grid{display:flex;justify-content:center;gap:10px;margin:12px var(--pad-x) 0}
-.gi{position:relative;flex:1 1 0;min-width:0;padding:11px 14px 11px 17px;border-radius:11px;
-  border:1px solid rgba(201,162,39,.26);
-  background:linear-gradient(180deg,rgba(32,50,82,.72),rgba(22,36,61,.72));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 2px 8px rgba(0,0,0,.22);
-  display:flex;flex-direction:column;gap:5px}
-.gbar{position:absolute;left:0;top:10px;bottom:10px;width:2px;border-radius:2px;
-  background:linear-gradient(180deg,var(--gold-hi),rgba(201,162,39,0))}
-.gi.on{border-color:rgba(201,162,39,.38);
-  background:linear-gradient(180deg,rgba(34,53,86,.88),rgba(23,38,64,.88));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.09), 0 2px 10px rgba(0,0,0,.28)}
-.gi .gk{font-size:15.5px;line-height:1.35;color:#8FA0BC;letter-spacing:.01em;word-break:break-word}
-.gi.on .gk{color:var(--gold-hi)}
-.gi .gd{font-size:12.5px;line-height:1.42;color:#9AA6BD}
-.gi.on .gd{color:#A9B8CC}
+.panel{margin:12px var(--pad-x) 0;padding:6px 18px;border-radius:14px;
+  border:1px solid rgba(201,162,39,.20);
+  background:linear-gradient(180deg,rgba(17,29,51,.62),rgba(12,22,40,.62));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04), 0 4px 16px rgba(0,0,0,.18)}
+.grid{display:flex;gap:0 28px;margin:0}
+.gi{flex:1 1 0;min-width:0;padding:10px 0;border-radius:0;
+  border:0;border-bottom:1px solid rgba(255,255,255,.065);
+  background:none;box-shadow:none;
+  display:flex;flex-direction:row;align-items:baseline;justify-content:space-between;gap:12px}
+.grid:last-child .gi{border-bottom:0}
+.gi .gk{flex:0 1 auto;min-width:0;font-size:15px;line-height:1.4;color:var(--gold-hi);
+  letter-spacing:.01em;word-break:break-word}
+.gi .gd{flex:0 0 auto;font-size:12.5px;line-height:1.4;color:#93A2B8;
+  text-align:right;letter-spacing:.01em}
 .gi .go{font-size:12px;letter-spacing:.10em;color:#7C8CA8;margin-top:1px}
-.gi.on .go{color:rgba(201,162,39,.88)}
 
 /* ---------- 四列方形指令卡 ---------- */
 .tiles{display:flex;gap:14px;margin:18px var(--pad-x) 0}
@@ -207,6 +210,7 @@ h1{font-size:52px;line-height:1.18;color:var(--text-1);margin-top:var(--sp-2);le
 </div>
 
 <div class="rule"></div>
+<div class="lead">{{LEAD}}</div>
 
 {{BODY}}
 <div class="orn"><i></i><b></b><i></i></div>

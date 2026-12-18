@@ -5,8 +5,8 @@ import re
 from core import help_card
 
 SECTION_TITLES = [
-    "WIKI 查询", "Chaldea / 卡池活动", "个人数据",
-    "抽卡 / 汇总 / 趣味", "登录 / 设置 / 运维",
+    "WIKI 查询", "卡池 / 活动", "Chaldea 阵容", "个人数据",
+    "抽卡记录", "数据汇总 / 趣味", "登录 / 导入", "设置 / 运维",
 ]
 
 
@@ -26,7 +26,7 @@ def test_sections_alternate_two_colors():
     """金 / 蓝交替，按模块分段。"""
     m = help_card.help_model()
     colors = [s.get("color") for s in m["sections"]]
-    assert colors == ["#E3C36B", "#7FB8E8", "#E3C36B", "#7FB8E8", "#E3C36B"]
+    assert colors == ["#E3C36B", "#7FB8E8"] * 4
 
 
 def test_section_color_reaches_html():
@@ -77,7 +77,7 @@ def test_descriptions_are_short():
 
 def test_grids_use_module_appropriate_columns():
     secs = {s["title"]: s for s in help_card.help_model()["sections"]}
-    assert all(sec["cols"] == 3 for sec in secs.values())
+    assert all(sec["cols"] == 2 for sec in secs.values())
 
 
 def test_footer_lists_six_sources():
@@ -89,6 +89,13 @@ def test_footer_lists_six_sources():
     assert "・" in ft["l1"] and "·" not in ft["l1"]
 
 
+def test_lead_hint_band_rendered():
+    html = help_card.help_html(help_card.help_model())
+    assert 'class="lead"' in html
+    assert "fgo设置 出图 关" in html
+    assert "自由查询" in html
+
+
 def test_subtitle_does_not_repeat_data_sources():
     sub = help_card.help_model()["header"]["sub"]
     assert "数据" not in sub and "fgo-wiki" not in sub
@@ -97,9 +104,9 @@ def test_subtitle_does_not_repeat_data_sources():
 def test_grid_cells_keep_column_width():
     """不满一行的最后几项保持 1/N 宽，不撑满整行。"""
     html = help_card.help_html(help_card.help_model())
-    assert "width:320px" in html          # 统一三列
-    assert "width:486px" not in html and "width:485px" not in html
-    assert 'class="gbar"' in html
+    assert "width:486px" in html or "width:485px" in html
+    assert "width:320px" not in html
+    assert 'class="panel"' in html
 
 
 def test_stats_use_single_row_servant_table():
