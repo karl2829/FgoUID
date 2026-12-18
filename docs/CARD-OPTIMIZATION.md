@@ -126,7 +126,7 @@ Opus 6 张代表卡（帮助/从者/个人档案/抽卡记录/礼装/从者特�
 
 ## 10. 关键文件索引
 
-- 规范：`docs/CARD-STYLE.md`（§〇 来源、§2.6 组件、§2.8 主题层、§三 各卡）、`docs/RENDERING.md`（§5.2 共享主题层、缓存/字体）。
+- 规范：`docs/CARD-STYLE.md`（§〇 来源、§2.6 组件、§2.8 主题层、§三 各卡）、`docs/RENDERING.md`（§5.2 共享主题层、缓存/字体）、`templates/README.md`（模板一览/公共骨架/主题层/新增卡检查清单）。
 - 主题层：`templates/_theme.css`、`core/card_theme.py`、`core/render.py::render_png`、`assets/theme/stars.png`、`tools/make_theme_assets.py`、`tests/test_card_theme.py`。
 - 重要卡片代码：`core/card.py` + `card/build.py` + `card/templates/servant_card_data.html`（从者卡）、`core/servant_detail_card.py`、`core/ce_card.py`、`core/recent_record_card.py`、`core/draw_ledger_card.py`、`core/account_card.py`、`core/help_card.py`、`core/class_names.py`、`core/stars.py`。
 - 测试门禁：`tests/test_templates.py`、`tests/test_servant_card.py`、`tests/test_servant_detail.py`、`tests/test_ce_card.py`、`tests/test_recent_record.py`、`tests/test_draw_ledger.py`、`tests/test_traits.py`、`tests/test_tokou.py`、`tests/test_card_theme.py`、`tests/test_footer_sources.py`。
