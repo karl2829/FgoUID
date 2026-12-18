@@ -79,8 +79,33 @@ def test_form_hint_is_structured():
     model = dict(db.load_card_model("800100"))
     variant, _, _ = apply_set(model, 2)
     html = build.build_html(variant)
-    assert '<span class="sh-tag">形态 2 / 3</span>' in html
-    assert "fgo玛修" in html and "看下一形态" in html
+    assert '<div class="setbar">' in html
+    assert '<span class="sb-tag">形态 2 / 3</span>' in html
+    assert '<span class="sb-ctx">奥特瑙斯</span>' in html
+    assert "fgo玛修" in html and "下一形态 →" in html
+    assert '<div class="np-mod">奥特瑙斯</div>' in html
+
+
+def test_olga_shared_np_has_no_long_form_label():
+    """所长（双技能组/共用宝具）：NP 标题不挂长阶段名，切换条用短阶段标签。"""
+    model = dict(db.load_card_model("4000100"))
+    variant, _, _ = apply_set(model, 1)
+    html = build.build_html(variant)
+    assert "战斗形象「第1阶段」" not in html
+    assert "战斗形象「第2阶段」" not in html
+    assert '<div class="np-mod">' not in html
+    assert '<span class="sb-tag">套装 1 / 2</span>' in html
+    assert '<span class="sb-ctx">第1/2阶段</span>' in html
+    assert "下一套 →" in html
+    assert "fgo所长 2" in html
+
+
+def test_np_head_guards_nowrap():
+    """NP 标题区不允许折行/挤占：主标题/英文/编号 nowrap，标签超长省略。"""
+    tpl = TPL.read_text(encoding="utf-8")
+    assert ".np-head .t{" in tpl and "white-space:nowrap" in tpl
+    seg = tpl.split(".np-mod{", 1)[1].split("}", 1)[0]
+    assert "text-overflow:ellipsis" in seg and "max-width" in seg
 
 
 def test_multi_ascension_hidden_for_normal_servant():

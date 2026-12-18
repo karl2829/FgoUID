@@ -303,10 +303,13 @@ def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str
     tag = str(data.get("_hint_tag") or "")
     cmd = str(data.get("_hint_cmd") or "")
     act = str(data.get("_hint_act") or "")
+    ctx = str(data.get("_hint_ctx") or "")
     hint_html = ""
     if tag and cmd:
-        hint_html = (f'<div class="sethint"><span class="sh-tag">{tag}</span>'
-                     f'<span class="sh-note">{act}　<b>{cmd}</b></span></div>')
+        ctx_html = f'<span class="sb-ctx">{ctx}</span>' if ctx else ""
+        hint_html = (f'<div class="setbar"><span class="sb-tag">{tag}</span>{ctx_html}'
+                     f'<span class="sb-sp"></span><span class="sb-next">{act} →</span>'
+                     f'<b class="sb-cmd">{cmd}</b></div>')
     html = html.replace("<!--SETHINT-->", hint_html)
     if hero_only:                       # 只出从者区模版：技能/宝具留空
         html = html.replace("<!--SKILLS-->", "").replace("<!--NP-->", "")
@@ -314,14 +317,18 @@ def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str
         html = html.replace("<!--SKILLS-->", build_skills(data["skills"], lang, skill == "compact"))
         nps = (data.get("np") or {}).get("modules") or ([data["np"]] if data.get("np") else [])
         multi = len(nps) > 1 or data.get("_module_total", 0) > 1   # 插件侧按模组拆图时会带 _module_*
-        html = html.replace("<!--NP-->", "\n".join(
-            build_np(n, lang=lang,
-                     label=(data.get("_form_label") or
-                            (f"模组 {n.get('module', data.get('_module_no', i + 1))}"
-                             if multi else "")),
-                     sid=str(data.get("servant_id") or ""),
-                     region=str(data.get("_region") or "CN"))
-            for i, n in enumerate(nps)))
+        np_parts = []
+        for i, n in enumerate(nps):
+            if "_np_label" in data:      # 新模型：明确控制 NP 标题短标签（共用宝具为空）
+                label = str(data.get("_np_label") or "")
+            else:
+                label = str(data.get("_form_label") or "")
+                if not label and multi:
+                    label = f"模组 {n.get('module', data.get('_module_no', i + 1))}"
+            np_parts.append(build_np(n, lang=lang, label=label,
+                                     sid=str(data.get("servant_id") or ""),
+                                     region=str(data.get("_region") or "CN")))
+        html = html.replace("<!--NP-->", "\n".join(np_parts))
 
     _name, _name_jp = _pick_names(data.get("name", ""), data.get("name_jp", ""), "", lang)
     # 名字过长会折成两行：按显示宽度分档缩小（44 → 27）
