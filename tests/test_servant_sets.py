@@ -82,6 +82,67 @@ def test_ptolemy_switches_np_and_filters_skill_phase():
     assert not any(x.startswith(">") for x in e1 + e2)
 
 
+def test_ptolemy_jp_phase_filtered():
+    from core import db
+
+    m = db.load_card_model("205000", "JP")
+    assert m is not None
+    v1, _i, total = apply_set(m, 1)
+    v2, _j, _t = apply_set(m, 2)
+    assert total == 2
+    assert v1["np"]["name"] == "月は知らず、久遠の光"
+    assert v2["np"]["name"] == "王の書庫"
+
+    def effs(v):
+        sk = next(s for s in v["skills"] if s["name"].startswith("叡智"))
+        return [str(e.get("desc") or "") for e in sk.get("effects") or []]
+
+    e1, e2 = effs(v1), effs(v2)
+    assert any(x.startswith("自身を第3段階の姿に変貌") for x in e1)
+    assert not any("第1・第2段階の姿の時" in x for x in e1 + e2)
+    assert any(x.startswith("自身を第1段階の姿") for x in e2)
+    assert not any("自身を第3段階の姿" in x for x in e2)
+
+
+def test_requested_np_card_values_cn_jp_and_no488():
+    from core import db
+
+    def skill_effects(model, idx):
+        return model["skills"][idx]["effects"]
+
+    # 托勒密技能3：两形态的 NP 增加/获得量在 CN/JP 都要有数值
+    for region in (None, "JP"):
+        m = db.load_card_model("205000", region)
+        effs = skill_effects(m, 2)
+        np_up = [e for e in effs if e.get("desc") in ("宝具值增加", "NPを増やす")]
+        assert np_up and np_up[0]["values"][0] == "20%"
+        assert any(e.get("values") and e["values"][0] == "30%"
+                   and "暴击威力" in (e.get("desc") or "") or
+                   e.get("values") and e["values"][0] == "30%"
+                   and "クリティカル威力" in (e.get("desc") or "")
+                   for e in effs)
+
+    # 奥伯龙技能2：延迟宝具值减少 20%（JP 不能错绑暴击星）
+    for region in (None, "JP"):
+        m = db.load_card_model("2800100", region)
+        effs = skill_effects(m, 1)
+        loss = [e for e in effs if "宝具值减少" in (e.get("desc") or "")
+                or "NPを減らす" in (e.get("desc") or "")]
+        assert loss and (loss[0].get("fixed") == "20%" or loss[0].get("values") == ["20%"])
+        star = [e for e in effs if "暴击星" in (e.get("desc") or "")
+                or "スター" in (e.get("desc") or "")]
+        assert star and star[0]["values"][0] == "10"
+
+    # No.488 日服先行：CN_TL 的 HP 回复应为点数、技能3 NP 有数值且无 0.1%
+    m = db.load_card_model("306500")
+    assert m and m.get("translated") is True
+    assert skill_effects(m, 1)[-1]["values"][0] == "1000"
+    effs3 = skill_effects(m, 2)
+    assert not any(e.get("fixed") == "0.1%" for e in effs3)
+    assert any(e.get("desc") == "增加自身宝具值" and e["values"][0] == "30%"
+               for e in effs3)
+
+
 def test_melusine_switches_np():
     m = _model("304800")
     v1, _i, total = apply_set(m, 1)
