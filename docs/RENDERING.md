@@ -96,7 +96,7 @@ depends: []
 跨卡共用的展示规则集中在 `templates/_theme.css`，由 `core/card_theme.py::inject` 在
 `core/render.py::render_png` 渲染前插入到 HTML `</head>` 之前（每张卡都会生效，模板本身不改 CSS）。
 
-- **关闭开关**：环境变量 `FGOUID_THEME=0`（或 `off/false/no`）→ `inject` 原样返回，等价回退到注入前外观；删除/修改 `_theme.css` 后按常规清缓存（`deploy.sh` 会清 `cards/*.img`）。
+- **关闭开关**：环境变量 `FGOUID_THEME=0`（或 `off/false/no`）→ `inject` 原样返回，等价回退到注入前外观；删除/修改 `_theme.css` 后按常规清缓存（`deploy.sh` 会清 `cards/*.img` 与根目录 `*.img`——后者是 ce/help 的独立缓存）。
 - **展示字体**：`h1`、`.title`、`.head .name`、`.head .t`、`.hd-l .name`、`.theme-title`、`.sec-h .t`、`.sec .t` 使用 `--theme-display`（`FZXiaoBiaoSong-B05`/`方正小标宋_GBK` → Shippori Mincho → Noto Serif SC 兜底）400 字重 + 轻金微光；正文保持无衬线。裸 `.name` 主标题（bond/ce/waifu/从者卡/资料卡）在模板或生成器上加了 `theme-title` 类；新增卡若主标题不是 h1/.title/.head .name，请同样加 `theme-title`。
 - **背景底纹**：`.inner` 叠加 `assets/theme/stars.png`（760px 平铺，低透明星点）+ 顶部金/蓝氛围光 + 原有底色渐变（兼容未定义 CSS 变量的卡用后备色）；底纹由 `tools/make_theme_assets.py` 固定种子生成（512×512、透明 PNG、~20KB）。
 - **面板 token**：`:root` 定义 `--theme-panel-1/2/3`、`--theme-line*` 供后续模板对齐；本轮先落地分区金条统一金属渐变+微光、`.cmds .row/.ef/.lore` 顶部金发丝线（只改 border-top-color，不动布局）。

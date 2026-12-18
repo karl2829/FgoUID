@@ -179,7 +179,7 @@ flex 子元素**禁止用百分比高度**，一律算 px。
 | 面板 token | `--theme-panel-1/2/3`、`--theme-line/hi`；本轮先统一 CE `.ef/.lore` 与帮助 `.cmds .row` 的顶部金发丝线（仅 border-top-color） |
 | 字体/风格约束 | 保留深蓝金主题、现有字号下限（正文≥12px/微标签≥11px）与图高；不逐卡美术重排 |
 
-底纹素材：`assets/theme/stars.png`（`tools/make_theme_assets.py` 固定种子生成，透明 512×512 PNG）。试点验收卡：帮助/从者/个人档案/抽卡记录/礼装/从者特性；改主题后必须清缓存并逐张对比。
+底纹素材：`assets/theme/stars.png`（`tools/make_theme_assets.py` 固定种子生成，透明 512×512 PNG）。试点验收卡：帮助/从者/个人档案/抽卡记录/礼装/从者特性；改主题后必须清缓存并逐张对比（`deploy.sh` 清 `cards/*.img` + 根目录 `*.img`，含 ce/help 独立缓存）。
 
 ---
 
