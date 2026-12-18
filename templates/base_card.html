@@ -1,11 +1,12 @@
 <!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
 <style>
 /* ==========================================================================
-   FGOUID 卡片基础模板（BASE TEMPLATE v1）
-   —— 只放骨架，不放任何真实数据；用来定外框、间距、字号、配色。
+   FGOUID 卡片基础模板（历史评审稿，已无业务代码引用）
+   —— 只放骨架，不放任何真实数据；仅保留作外框/间距/配色参考，新卡不要复制本文件。
+   现行规范见 docs/CARD-STYLE.md §2.6/§2.7 与 templates/README.md；跨卡展示样式由
+   templates/_theme.css 经 core/card_theme.py 注入，不是在这个文件里改。
    引擎：pytakumi / Skia（不启浏览器）
    禁写：::before/::after 装饰块、clip-path、filter:blur、backdrop-filter、drop-shadow
-   用法：内容区（{{BODY}}）由各卡片模型投影生成，外框与配色只在这里改一次
    ========================================================================== */
 :root{
   --bg-top:#17243D; --bg-base:#131E33; --bg-bottom:#0C1524;
@@ -25,7 +26,7 @@
   /* 间距阶梯：全部 8 的倍数，别再随手写 14/26/30 */
   --text-4:#6C7A90;
   --sp-1:8px; --sp-2:16px; --sp-3:24px; --sp-4:32px;
-  --pad-x:48px;              /* 内容左右留白，全卡统一 */
+  --pad-x:48px;              /* 历史参考值；现役模板为 40/44/48 三档，见 templates/README.md */
   --anno:#7FB2E5;            /* 标注色：只在模板里用，正式卡片没有 */
 }
 *{margin:0;padding:0;box-sizing:border-box}

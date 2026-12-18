@@ -344,14 +344,14 @@ flex 子元素**禁止用百分比高度**，一律算 px。
 
 ## 四、新增一张卡片的接入清单
 
-1. **模板**：`templates/xxx_card.html`，照抄 `coins_card.html` 的 `:root` 变量与 `.card/.inner/.head/.foot` 结构
+1. **模板**：`templates/xxx_card.html`，按 §2.6 骨架与 §2.8 主题层要求参考现役模板（如 `coins_card.html`/`help_card.html`；`base_card.html` 已无引用，不要复制）；`body padding:40px`、渲染 `bleed=40`、主标题 `44px`；主标题不是主题层选择器覆盖的写法时加 `.theme-title`；保留 `.inner` 与 `--bg-top/base/bottom` 变量；模板清单见 `templates/README.md`
 2. **模块**：`core/xxx_card.py`
    - `xxx_html(model)`：只做字符串替换，末尾**必须检查未填充占位符**（`left = [m for m in html.split("{{") …]`）
    - `get_xxx_png(model, quality)`：缓存 key = `sha1(html + quality)` → `store.file("cards")/xxx_<key>.img`
    - 远程图走 `card/fetch.py::remote_images`，冷启动先并发预取
 3. **指令**：默认出图（`image_on(ev)` 固定 `True`，无出图开关）→ 渲染失败/超时**一定降级文字**
 4. **帮助卡**：按 `docs/modules/README.md` 的模块边界在 `core/help_card.py` 对应区块加一行（`on=True/False`）；说明保持一行短句，并重新生成 `assets/help.png`
-5. **文档**：README 指令表 + `docs/TODO.md`
+5. **文档**：`templates/README.md` 模板表 + `docs/CARD-STYLE.md`/`docs/RENDERING.md`（如涉及视觉）+ 对应 `docs/modules/*.md`（`updated:`+变更记录）+ `docs/TODO.md`
 
 ---
 

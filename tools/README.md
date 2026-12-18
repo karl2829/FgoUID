@@ -36,7 +36,7 @@ FGO_WIKI=/path/to/fgo-wiki python tools/sync_all.py --check
 
 没有 SSH/ws_test 时用本目录的离线渲染：
 - `render_card.py`：从 `data/fgo.db` 渲染一张从者卡；
-- `render_base.py`：只渲染 `templates/base_card.html` 骨架；
+- `render_base.py`：历史骨架评审工具（渲染 `templates/base_card.html`；该模板已无业务引用）；
 - 时间轴/排行等：写临时脚本调用对应 card 模块的 `get_png`，用合成 model 或已保存的 `users/<region>/<uid>.json.gz`。
 
 ## 文件一览
@@ -46,7 +46,7 @@ FGO_WIKI=/path/to/fgo-wiki python tools/sync_all.py --check
 | `asset_manifest.py` | 统计所有从者卡引用了哪些素材（决定什么随包、什么按需拉） |
 | `fix_default_aliases.py` | 把「同名从者」里指错本体的默认别名挪回编号最小的那位 |
 | `rebuild_pools.py` | 一次性迁移：用已存的 meta.sync.hist 重建「按池聚合」的卡池结构 |
-| `render_base.py` | 渲染卡片基础模板（templates/base_card.html）——只出骨架，用来评审版式 |
+| `render_base.py` | 渲染历史基础模板 `templates/base_card.html`（已无业务引用，仅版式评审参考）|
 | `render_card.py` | 从 FGOUID 数据库渲染一张从者卡（开发期自测用，不需要 GsCore） |
 | `render_help.py` | 渲染 fgo帮助 卡片图（构建期一次性生成 ``assets/help.png``，作为渲染失败时的兜底） |
 | `self_login.py` | **部署者自用**：扫码（或账号密码）换 `access_key` 存到 `~/.config/fgouid/`（600），之后 `fgo刷新` 会话过期自动续期。无指令入口、密码不落盘；实现与排查见 [SELF-LOGIN.md](SELF-LOGIN.md) |
