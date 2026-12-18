@@ -244,9 +244,22 @@ def help_model() -> dict:
 
 # ---------------------------------------------------------------- HTML 投影
 
+_ACCENTS = {
+    "#E3C36B": ("rgba(201,162,39,.10)", "rgba(201,162,39,.26)"),
+    "#7FB8E8": ("rgba(127,184,232,.10)", "rgba(127,184,232,.25)"),
+}
+
+
+def _accent_style(color: str = "") -> str:
+    if not color:
+        return ""
+    soft, line = _ACCENTS.get(color, _ACCENTS["#E3C36B"])
+    return f' style="--ac:{color};--ac-soft:{soft};--ac-line:{line}"'
+
+
 def _sec_head(title: str, en: str, status: str = "", color: str = "", idx: int = 0) -> str:
     tag = f'<span class="wip">{status}</span>' if status else ""
-    style = f' style="--ac:{color}"' if color else ""
+    style = _accent_style(color)
     num = f'<div class="idx">{idx:02d}</div>' if idx else ""
     return (
         f'<div class="sec-h"{style}>{num}<div class="bar"></div>'
@@ -255,12 +268,14 @@ def _sec_head(title: str, en: str, status: str = "", color: str = "", idx: int =
 
 
 GRID_CONTENT_W = 1080 - 2 * 48          # 卡片内容宽（左右各 48 内边距）
-GRID_GAP = 12
+GRID_PAD_X = 20                         # .panel 左右内边距
+GRID_GAP = 28                           # 面板内两列列距
+PANEL_BORDER = 3                        # 面板左右边框（左 2 + 右 1）
 
 
 def _grid_html(items: list[dict], cols: int = 3) -> str:
     """网格卡片：可用的不标状态（都已上线），未开放才挂「施工中」。"""
-    cell_w = (GRID_CONTENT_W - (cols - 1) * GRID_GAP) // cols
+    cell_w = (GRID_CONTENT_W - 2 * GRID_PAD_X - PANEL_BORDER - (cols - 1) * GRID_GAP) // cols
     out = []
     for i in range(0, len(items), cols):
         cells = "".join(
@@ -280,7 +295,7 @@ def _section_html(sec: dict, idx: int = 0) -> str:
     kind = sec["kind"]
     head = _sec_head(sec["title"], sec["en"], sec.get("status", ""), sec.get("color", ""), idx)
     if kind == "grid":
-        style = f' style="--ac:{sec.get("color", "#E3C36B")}"'
+        style = _accent_style(sec.get("color", "#E3C36B"))
         return (head + f'<div class="panel"{style}>'
                 + _grid_html(sec["items"], cols=sec.get("cols", 2)) + '</div>')
     if kind == "rows":

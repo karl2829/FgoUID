@@ -104,9 +104,10 @@ def test_subtitle_does_not_repeat_data_sources():
 def test_grid_cells_keep_column_width():
     """不满一行的最后几项保持 1/N 宽，不撑满整行。"""
     html = help_card.help_html(help_card.help_model())
-    assert "width:486px" in html or "width:485px" in html
-    assert "width:320px" not in html
+    assert "width:456px" in html
+    assert "width:486px" not in html and "width:320px" not in html
     assert 'class="panel"' in html
+    assert 'style="--ac:--' not in html
 
 
 def test_stats_use_single_row_servant_table():
