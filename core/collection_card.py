@@ -19,7 +19,7 @@ from .userprofile import split_account
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "collection_card.html"
 FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
-WIDTH, BLEED, MARGIN = 1080, 28, 8
+WIDTH, BLEED, MARGIN = 1080, 40, 8
 PER_ROW = 10
 
 

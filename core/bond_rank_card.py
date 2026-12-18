@@ -93,7 +93,7 @@ def _group_html(g: dict, top: int, markers: dict[tuple, str] | None = None) -> t
                   f'top:{top + base_h}px">{items}</div>')
     return (f'<div class="panel" style="top:{top}px;height:{h}px"></div>'
             f'<div class="num" style="top:{top + 8}px"><b>{g["count"]}</b>'
-            f'<span>户口 · {len(svts)}位</span></div>'
+            f'<span>户口</span><span class="ns">{len(svts)} 位从者</span></div>'
             f'<div class="chips" style="left:72px;top:{top + 6}px">{chips}</div>'
             f'<div class="avs" style="left:{av_left}px;top:{top + 8}px">{avs}</div>'
             f'{legend}'), h
@@ -157,7 +157,7 @@ async def get_png(model: dict, quality: str = "std") -> bytes | None:
 
     images = await asyncio.to_thread(card_fetch.remote_images, face_map(model), 6)
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
-                                  extra_images=images, bleed=24, margin=8)
+                                  extra_images=images, bleed=40, margin=8)
     try:
         path.write_bytes(png)
         store.keep_recent(d, "bondrank_*.img", 20)

@@ -2335,7 +2335,7 @@ async def get_profile_png(model: dict, quality: str = "std") -> bytes | None:
     if local_all.is_file():
         images["../assets/all_gold.png"] = local_all.read_bytes()
     png = await render.render_png(html, PROFILE_TEMPLATE.parent, quality=quality,
-                                  extra_images=images, bleed=28, margin=8)
+                                  extra_images=images, bleed=40, margin=8)
     try:
         path.write_bytes(png)
         for stale in d.glob("prof_*.img"):
@@ -2650,7 +2650,7 @@ async def get_card_png(model: dict, quality: str = "std") -> bytes | None:
     if local_q.is_file():
         images["../assets/cls_beast.png"] = local_q.read_bytes()
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
-                                  extra_images=images, bleed=28, margin=8)
+                                  extra_images=images, bleed=40, margin=8)
     try:
         path.write_bytes(png)
         for stale in d.glob("acct_*.img"):

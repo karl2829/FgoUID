@@ -9,6 +9,7 @@ from pathlib import Path
 from . import render, store
 from . import stars
 from .class_names import class_cn as _class_cn
+from .tokou import combo_groups
 from .parsing import FILTER_HINT, MAX_SERVANTS, select_servants
 from .trait_card import (_form_labels_for, avatar_grid, class_asset, fetch_faces,
                          pre_quality, servant_notice)
@@ -16,7 +17,7 @@ from .form_ui import MarkerAllocator
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "tokou_card.html"
-WIDTH, BLEED, MARGIN = 1080, 30, 8
+WIDTH, BLEED, MARGIN = 1080, 40, 8
 FOOT = "数据来源　fgo-wiki　｜　版权所有　TYPE-MOON / FGO PROJECT"
 EYEBROW = "特 攻"
 _FILL_KEYS = ("EYEBROW_RIGHT", "TITLE", "SUB", "PILL", "BODY", "NOTE", "FOOT")
@@ -260,15 +261,19 @@ def target_html(model: dict, category: dict | None = None,
             "NOTE": "", "FOOT": _esc(FOOT),
         })
     item = model["item"]
-    item_cls = item.get("class") or (model.get("servant") or {}).get("class") or ""
-    sub = f"{item.get('name', '')} · {_class_cn(item_cls, item.get('class_cn') or '')}"
+    # 顶部不再重复身份方块里的「名字 · 职阶 / No.」；类别筛选时只保留筛选说明
     if category:
-        sub = f"筛选类别：{category.get('name', '')} · " + sub
+        sub = f"筛选类别：{category.get('name', '')}"
+    else:
+        sub = "技能与宝具的特攻目标"
+    if combos is None:
+        combos = combo_groups(model, category=category)
+    total = sum(int(g.get("total") or 0) for g in (combos.get("groups") or []))
     return _fill({
         "EYEBROW_RIGHT": EYEBROW,
         "TITLE": "从者特攻对象",
         "SUB": _esc(sub),
-        "PILL": f"No.{item.get('collection_no', '')}",
+        "PILL": f"{total} 位" if total else "",
         "BODY": _target_body(model, category=category, combos=combos),
         "NOTE": "",
         "FOOT": _esc(FOOT),

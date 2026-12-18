@@ -8,6 +8,8 @@
 from __future__ import annotations
 
 _CLASS_CN = {
+    "saber": "剑士", "archer": "弓兵", "lancer": "枪兵", "rider": "骑兵",
+    "caster": "魔术师", "assassin": "暗杀者", "berserker": "狂战士",
     "alterego": "他人格",
     "mooncancer": "月之癌",
     "pretender": "伪装者",

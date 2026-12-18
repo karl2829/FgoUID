@@ -16,7 +16,7 @@ from .nickname import to_html as _nick_html
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "journey_card.html"
-WIDTH, BLEED, MARGIN = 1080, 30, 8
+WIDTH, BLEED, MARGIN = 1080, 40, 8
 
 
 def _esc(v) -> str:

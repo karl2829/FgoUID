@@ -15,7 +15,7 @@ from .settings import CHOICES, LABELS, all_of, scope_of
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "settings_card.html"
-WIDTH, BLEED, MARGIN = 1080, 24, 8
+WIDTH, BLEED, MARGIN = 1080, 40, 8
 
 CMDS = [
     ("fgo设置语言 中/日", "从者卡/礼装卡的名称语言"),

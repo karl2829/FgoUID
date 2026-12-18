@@ -16,7 +16,7 @@ from .parsing import FILTER_HINT, MAX_SERVANTS, select_servants
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "trait_card.html"
 ASSETS = PKG / "assets"
-WIDTH, BLEED, MARGIN = 1080, 30, 8
+WIDTH, BLEED, MARGIN = 1080, 40, 8
 FOOT = "数据来源　fgo-wiki　｜　版权所有　TYPE-MOON / FGO PROJECT"
 EYEBROW = "特 性"
 FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"

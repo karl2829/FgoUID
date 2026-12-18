@@ -119,7 +119,7 @@ async def get_news_png(item: dict, quality: str = "std") -> bytes | None:
     if path.is_file():
         return path.read_bytes()
     png = await render.render_png(
-        news_html(item), TEMPLATE.parent, quality=quality, bleed=28, margin=8
+        news_html(item), TEMPLATE.parent, quality=quality, bleed=40, margin=8
     )
     try:
         path.write_bytes(png)

@@ -301,7 +301,7 @@ async def get_png(data: dict, saved_at: int = 0,
     images = await asyncio.to_thread(card_fetch.remote_images, mapping, 64)
     png = await render.render_png(h, TEMPLATE_FILE.parent, quality=quality,
                                   extra_images=images, width=1080,
-                                  bleed=28, margin=8)
+                                  bleed=40, margin=8)
     try:
         path.write_bytes(png)
         for stale in folder.glob("recent_*.img"):

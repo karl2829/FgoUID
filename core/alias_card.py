@@ -55,7 +55,8 @@ def model_for(etype: str, row, aliases: list[dict]) -> dict:
         rarity = int(g("rarity", 0) or 0)
         tier = "gold" if rarity >= 4 else ("silver" if rarity == 3 else "bronze")
         icon = f"../card/assets/{_icon_key(cls)}_{tier}.png"
-        sub = (f'<img src="{icon}"><span>{CLASS_CN.get(cls, cls) or "从者"}</span>'
+        from .class_names import class_cn as _class_cn
+        sub = (f'<img src="{icon}"><span>{_class_cn(cls, CLASS_CN.get(cls, cls) or "从者")}</span>'
                f'<span class="star">{_stars.span(rarity)}</span>')
         cno = f"ID {eid}"
         try:
@@ -148,7 +149,7 @@ async def get_alias_png(model: dict, quality: str = "std") -> bytes | None:
     images = await asyncio.to_thread(
         card_fetch.remote_images, {model["face"]: model["face_url"]}, 4)
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
-                                  extra_images=images, bleed=28, margin=8)
+                                  extra_images=images, bleed=40, margin=8)
     try:
         path.write_bytes(png)
         for stale in folder.glob("alias_*.img"):

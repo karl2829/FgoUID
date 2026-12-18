@@ -129,7 +129,7 @@ async def get_daily_png(d: dict, name: str = "", quality: str = "std",
     mapping = {f"item_{i}.png": ITEM_ICON.format(i) for i in (4001, 1000, 7999, 16)}
     images = await asyncio.to_thread(card_fetch.remote_images, mapping, 8)
     png = await render.render_png(html, TEMPLATE_FILE.parent, quality=quality,
-                                  extra_images=images, bleed=28, margin=8)
+                                  extra_images=images, bleed=40, margin=8)
     try:
         path.write_bytes(png)
         for stale in folder.glob("daily_*.img"):

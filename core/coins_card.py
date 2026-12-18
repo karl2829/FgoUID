@@ -63,7 +63,8 @@ def coins_html(rows: list[dict], rarity: int, saved_at: int = 0,
                 + ('<i>累计 —</i>' if r.get("no_total") else
                    f'<i>累计 {int(r.get("total") or 0):,}</i>') + '</div></div>')
         body = f'<div class="list">{"".join(items)}</div>'
-        title = f"从者币 · {_stars.span(rarity)}" if rarity else "从者币"
+        _rar_cn = {1: "一星", 2: "二星", 3: "三星", 4: "四星", 5: "五星"}
+        title = f"从者币 · {_rar_cn.get(int(rarity), f'{rarity}星')}" if rarity else "从者币"
 
     html = TEMPLATE_FILE.read_text(encoding="utf-8")
     for key, val in {"TITLE": title, "TODAY": today, "DATA_AT": data_at,
@@ -103,7 +104,7 @@ async def get_coins_png(rows: list[dict], rarity: int, quality: str = "std",
         mapping[f"face_{sid}.png"] = FACE.format(sid)
     images = await asyncio.to_thread(card_fetch.remote_images, mapping, 12)
     png = await render.render_png(html, TEMPLATE_FILE.parent, quality=quality,
-                                  extra_images=images, bleed=28, margin=8)
+                                  extra_images=images, bleed=40, margin=8)
     try:
         path.write_bytes(png)
         for stale in folder.glob("coins_*.img"):
