@@ -71,13 +71,14 @@ def test_descriptions_are_short():
     """指令说明保持一行短句，便于快速浏览。"""
     for sec in help_card.help_model()["sections"]:
         for item in sec["items"]:
-            desc = re.sub(r"&[a-z]+;", "x", item["d"])
-            assert len(desc) <= 18, (item["k"], desc)
+            title = re.sub(r"&[a-z]+;", "x", item["t"])
+            assert len(title) <= 18, (item["k"], title)
+            assert item.get("i"), item["k"]
 
 
 def test_grids_use_module_appropriate_columns():
     secs = {s["title"]: s for s in help_card.help_model()["sections"]}
-    assert all(sec["cols"] == 2 for sec in secs.values())
+    assert all(sec["cols"] == 3 for sec in secs.values())
 
 
 def test_footer_lists_six_sources():
@@ -89,11 +90,11 @@ def test_footer_lists_six_sources():
     assert "・" in ft["l1"] and "·" not in ft["l1"]
 
 
-def test_lead_hint_band_rendered():
+def test_section_header_has_square_and_subtitle():
     html = help_card.help_html(help_card.help_model())
-    assert 'class="lead"' in html
-    assert "fgo设置 出图 关" in html
-    assert "自由查询" in html
+    assert 'class="sq"' in html
+    assert "从者 / 礼装 / 特性 / 羁绊 / 别名" in html
+    assert "共享阵容、关卡配置与操作" in html
 
 
 def test_subtitle_does_not_repeat_data_sources():
@@ -104,10 +105,9 @@ def test_subtitle_does_not_repeat_data_sources():
 def test_grid_cells_keep_column_width():
     """不满一行的最后几项保持 1/N 宽，不撑满整行。"""
     html = help_card.help_html(help_card.help_model())
-    assert "width:456px" in html
-    assert "width:486px" not in html and "width:320px" not in html
-    assert 'class="panel"' in html
-    assert 'style="--ac:--' not in html
+    assert "width:316px" in html
+    assert "width:456px" not in html and "width:320px" not in html
+    assert 'class="ico"' in html
 
 
 def test_stats_use_single_row_servant_table():

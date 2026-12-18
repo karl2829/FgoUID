@@ -29,136 +29,130 @@ TITLE = "指令帮助"
 SUB = "FGO 查询插件　·　指令即查　·　模块化速查"
 PILL = "运行中"
 
-# 按当前模块划分整理（2026-12-18）：
-# 8 个模块分区，统一两列面板式指令清单（无单卡边框）；指令说明保持一行短句。
-# 改指令或模块边界时同步更新这里与 HELP_TEXT。
+# 按当前模块划分整理（2026-12-18）：参考「图标 + 功能名 + 小字指令」的清单式帮助。
+# 8 个模块区，统一三列；功能名是主标题、指令是次要信息；改模块/指令时同步更新 HELP_TEXT。
 SECTION_WIKI = {
     "title": "WIKI 查询",
-    "en": "W I K I",
+    "sub": "从者 / 礼装 / 特性 / 羁绊 / 别名",
     "color": "#E3C36B",
     "kind": "grid",
-    "cols": 2,
+    "cols": 3,
     "items": [
-        {"k": "fgo&lt;名称&gt;", "d": "从者 / 礼装 / 御主衣服", "on": True},
-        {"k": "fgo从者 [职阶] [星级] &lt;名称&gt;", "d": "从者卡（重名精查）", "on": True},
-        {"k": "fgo礼装 / fgo御主衣服 &lt;名称&gt;", "d": "礼装 / 御主礼装卡", "on": True},
-        {"k": "fgo从者技能/宝具/追加技能/职阶技能", "d": "资料细分卡", "on": True},
-        {"k": "fgo立绘 &lt;名称/编号&gt;", "d": "4 张立绘 2×2", "on": True},
-        {"k": "fgo待强化 / fgo强化 &lt;从者&gt;", "d": "待强化列表 / 详情", "on": True},
-        {"k": "fgo特性 / fgo从者特性 &lt;特性&gt; [职阶]", "d": "特性索引 / 持有从者", "on": True},
-        {"k": "fgo特攻 / fgo从者特攻 &lt;类别&gt; [职阶]", "d": "特攻索引 / 某类特攻", "on": True},
-        {"k": "fgo从者特攻对象 &lt;从者&gt; [类别]", "d": "特攻对象一览", "on": True},
-        {"k": "fgo羁绊加成 &lt;名称&gt;", "d": "礼装↔达标从者", "on": True},
-        {"k": "fgo羁绊户口 [职阶/户口数]", "d": "羁绊户口筛选", "on": True},
-        {"k": "fgo别名 &lt;名称&gt;", "d": "查 / 添加 / 删除", "on": True},
+        {"t": "从者 / 礼装 / 御主衣服", "k": "fgo&lt;名称&gt;", "i": "从", "on": True},
+        {"t": "从者卡精查", "k": "fgo从者 [职阶] [星级] &lt;名称&gt;", "i": "查", "on": True},
+        {"t": "礼装 / 御主礼装", "k": "fgo礼装 / fgo御主衣服 &lt;名称&gt;", "i": "装", "on": True},
+        {"t": "资料细分卡", "k": "fgo从者技能/宝具/追加技能/职阶技能", "i": "技", "on": True},
+        {"t": "从者立绘", "k": "fgo立绘 &lt;名称/编号&gt;", "i": "绘", "on": True},
+        {"t": "待强化 / 强化详情", "k": "fgo待强化 / fgo强化 &lt;从者&gt;", "i": "强", "on": True},
+        {"t": "特性查询", "k": "fgo特性 / fgo从者特性 &lt;特性&gt; [职阶]", "i": "性", "on": True},
+        {"t": "特攻查询", "k": "fgo特攻 / fgo从者特攻 &lt;类别&gt; [职阶]", "i": "攻", "on": True},
+        {"t": "特攻对象", "k": "fgo从者特攻对象 &lt;从者&gt; [类别]", "i": "对", "on": True},
+        {"t": "羁绊加成", "k": "fgo羁绊加成 &lt;名称&gt;", "i": "绊", "on": True},
+        {"t": "羁绊户口", "k": "fgo羁绊户口 [职阶/户口数]", "i": "户", "on": True},
+        {"t": "别名管理", "k": "fgo别名 &lt;名称&gt;", "i": "别", "on": True},
     ],
 }
 
 SECTION_GACHA = {
     "title": "卡池 / 活动",
-    "en": "G A C H A  /  E V E N T",
+    "sub": "官网活动日历与卡池",
     "color": "#7FB8E8",
     "kind": "grid",
-    "cols": 2,
+    "cols": 3,
     "items": [
-        {"k": "fgo活动 / fgo日历", "d": "官网活动日历", "on": True},
-        {"k": "fgo卡池 [词]", "d": "当前 / 历史卡池", "on": True},
+        {"t": "官网活动日历", "k": "fgo活动 / fgo日历", "i": "历", "on": True},
+        {"t": "卡池一览", "k": "fgo卡池 [词]", "i": "池", "on": True},
     ],
 }
 
 SECTION_TEAMS = {
     "title": "Chaldea 阵容",
-    "en": "C H A L D E A",
+    "sub": "共享阵容、关卡配置与操作",
     "color": "#E3C36B",
     "kind": "grid",
-    "cols": 2,
+    "cols": 3,
     "items": [
-        {"k": "fgo阵容 [活动/关卡] [N]", "d": "最高难度；N=1~8", "on": True},
-        {"k": "fgo阵容 ex1冠 / ex2冠", "d": "额外职阶戴冠战", "on": True},
-        {"k": "fgo阵容配置 / fgo阵容敌方配置", "d": "关卡 / 敌方 / 掉落", "on": True},
-        {"k": "fgo阵容 N操作", "d": "逐回合操作图", "on": True},
+        {"t": "共享阵容", "k": "fgo阵容 [活动/关卡] [N]", "i": "阵", "on": True},
+        {"t": "额外职阶戴冠战", "k": "fgo阵容 ex1冠 / ex2冠", "i": "冠", "on": True},
+        {"t": "关卡配置卡", "k": "fgo阵容配置 / fgo阵容敌方配置", "i": "关", "on": True},
+        {"t": "操作流程", "k": "fgo阵容 N操作", "i": "操", "on": True},
     ],
 }
 
 SECTION_ACCOUNT = {
     "title": "个人数据",
-    "en": "A C C O U N T",
+    "sub": "档案 / 周常 / 图鉴 / 羁绊 / 硬币",
     "color": "#7FB8E8",
     "kind": "grid",
-    "cols": 2,
+    "cols": 3,
     "items": [
-        {"k": "fgo档案", "d": "资源 / 图鉴 / 助战 / 通关", "on": True},
-        {"k": "fgo周常", "d": "御主任务 / 圣晶片", "on": True},
-        {"k": "fgo我的图鉴 [职阶]", "d": "从者图鉴", "on": True},
-        {"k": "fgo我的羁绊 [职阶] [全部]", "d": "羁绊 10+", "on": True},
-        {"k": "fgo我的从者 / fgo我的百级从者", "d": "百级及以上", "on": True},
-        {"k": "fgo我的硬币", "d": "从者币 / 单查", "on": True},
+        {"t": "御主档案", "k": "fgo档案", "i": "档", "on": True},
+        {"t": "周常进度", "k": "fgo周常", "i": "周", "on": True},
+        {"t": "从者图鉴", "k": "fgo我的图鉴 [职阶]", "i": "鉴", "on": True},
+        {"t": "我的羁绊", "k": "fgo我的羁绊 [职阶] [全部]", "i": "绊", "on": True},
+        {"t": "百级从者", "k": "fgo我的从者 / fgo我的百级从者", "i": "级", "on": True},
+        {"t": "从者硬币", "k": "fgo我的硬币", "i": "币", "on": True},
     ],
 }
 
 SECTION_GACHA_HISTORY = {
     "title": "抽卡记录",
-    "en": "G A C H A  H I S T O R Y",
+    "sub": "记录、明细、时间轴与群排行",
     "color": "#E3C36B",
     "kind": "grid",
-    "cols": 2,
+    "cols": 3,
     "items": [
-        {"k": "fgo抽卡记录", "d": "核实汇总 / 最近记录", "on": True},
-        {"k": "fgo抽卡明细", "d": "逐池抽数 / 统计状态", "on": True},
-        {"k": "fgo全部抽卡记录", "d": "全部五星时间线", "on": True},
-        {"k": "fgo抽卡时间轴", "d": "近 12 月五星 / 抽数", "on": True},
-        {"k": "fgo抽卡排行", "d": "本群欧非排行", "on": True},
+        {"t": "最近抽卡记录", "k": "fgo抽卡记录", "i": "录", "on": True},
+        {"t": "抽卡明细", "k": "fgo抽卡明细", "i": "细", "on": True},
+        {"t": "全部抽卡记录", "k": "fgo全部抽卡记录", "i": "全", "on": True},
+        {"t": "抽卡时间轴", "k": "fgo抽卡时间轴", "i": "轴", "on": True},
+        {"t": "本群抽卡排行", "k": "fgo抽卡排行", "i": "榜", "on": True},
     ],
 }
 
 SECTION_SUMMARY_FUN = {
     "title": "数据汇总 / 趣味",
-    "en": "S U M M A R Y  /  F U N",
+    "sub": "旅程、年度总结与每日随机",
     "color": "#7FB8E8",
     "kind": "grid",
-    "cols": 2,
+    "cols": 3,
     "items": [
-        {"k": "fgo旅程记录", "d": "起点 / 主线 / 冠位", "on": True},
-        {"k": "fgo年终总结", "d": "年度抽卡回顾", "on": True},
-        {"k": "fgo今日老婆", "d": "每日一位（固定）", "on": True},
+        {"t": "御主旅程", "k": "fgo旅程记录", "i": "旅", "on": True},
+        {"t": "年终总结", "k": "fgo年终总结", "i": "总", "on": True},
+        {"t": "今日老婆", "k": "fgo今日老婆", "i": "妻", "on": True},
     ],
 }
 
 SECTION_LOGIN_IMPORT = {
     "title": "登录 / 导入",
-    "en": "L O G I N  /  I M P O R T",
+    "sub": "扫码 / 抓包建档 / 刷新 / 登出",
     "color": "#E3C36B",
     "kind": "grid",
-    "cols": 2,
+    "cols": 3,
     "items": [
-        {"k": "fgo登录 → fgo确认", "d": "扫码绑定", "on": True},
-        {"k": "fgo导入 / fgo导入帮助", "d": "抓包建档 / 步骤", "on": True},
-        {"k": "fgo刷新", "d": "增量同步", "on": True},
-        {"k": "fgo登出", "d": "解绑并删除数据", "on": True},
+        {"t": "扫码登录", "k": "fgo登录 → fgo确认", "i": "登", "on": True},
+        {"t": "抓包导入", "k": "fgo导入 / fgo导入帮助", "i": "导", "on": True},
+        {"t": "增量刷新", "k": "fgo刷新", "i": "刷", "on": True},
+        {"t": "解绑登出", "k": "fgo登出", "i": "退", "on": True},
     ],
 }
 
 SECTION_SETTINGS_OPS = {
     "title": "设置 / 运维",
-    "en": "S E T T I N G S  /  O P S",
+    "sub": "偏好 / 资源 / 诊断 / 测试",
     "color": "#7FB8E8",
     "kind": "grid",
-    "cols": 2,
+    "cols": 3,
     "items": [
-        {"k": "fgo设置", "d": "出图 / 语言 / 画质 / 公告等", "on": True},
-        {"k": "fgo设置 &lt;项&gt; &lt;值&gt;", "d": "例：fgo设置 画质 高清", "on": True},
-        {"k": "fgo设置抽卡记录 &lt;开/关&gt;", "d": "逐抽记录开关", "on": True},
-        {"k": "fgo下载资源", "d": "后台预热素材", "on": True},
-        {"k": "fgo拉黑/fgo解黑/fgo黑名单", "d": "管理员", "on": True},
-        {"k": "fgo诊断", "d": "数据 / 素材 / 渲染自检", "on": True},
-        {"k": "fgo测试 / fgo公告测试", "d": "链路 / 公告推送测试", "on": True},
+        {"t": "偏好设置", "k": "fgo设置", "i": "设", "on": True},
+        {"t": "修改设置", "k": "fgo设置 &lt;项&gt; &lt;值&gt;", "i": "改", "on": True},
+        {"t": "抽卡记录开关", "k": "fgo设置抽卡记录 &lt;开/关&gt;", "i": "记", "on": True},
+        {"t": "素材预热", "k": "fgo下载资源", "i": "载", "on": True},
+        {"t": "黑名单管理", "k": "fgo拉黑/fgo解黑/fgo黑名单", "i": "黑", "on": True},
+        {"t": "自检诊断", "k": "fgo诊断", "i": "诊", "on": True},
+        {"t": "链路 / 公告测试", "k": "fgo测试 / fgo公告测试", "i": "测", "on": True},
     ],
 }
-
-LEAD = ('<span class="lead-tag">常用</span>'
-        '<span class="tip">自由查询 <b>fgo&lt;名称&gt;</b></span>'
-        '<span class="tip">重名加 <b>职阶 / 星级</b></span>'
-        '<span class="tip">关闭出图：<b>fgo设置 出图 关</b></span>')
 
 FOOTER = {
     "l1": "数据来源　fgo-wiki・Atlas Academy API・Mooncell・Chaldea・游戏登录快照・游戏官网",
@@ -227,7 +221,6 @@ def help_model() -> dict:
         "stats": [("国服已实装 从者", "CN", "servants"), ("最新 从者", "JP", "servants"),
                   ("国服已实装 礼装", "CN", "ce"), ("最新 礼装", "JP", "ce")],
         "region_counts": region_counts,
-        "lead": LEAD,
         "sections": [
             SECTION_WIKI,
             SECTION_GACHA,
@@ -257,31 +250,29 @@ def _accent_style(color: str = "") -> str:
     return f' style="--ac:{color};--ac-soft:{soft};--ac-line:{line}"'
 
 
-def _sec_head(title: str, en: str, status: str = "", color: str = "", idx: int = 0) -> str:
-    tag = f'<span class="wip">{status}</span>' if status else ""
+def _sec_head(title: str, sub: str = "", color: str = "") -> str:
     style = _accent_style(color)
-    num = f'<div class="idx">{idx:02d}</div>' if idx else ""
     return (
-        f'<div class="sec-h"{style}>{num}<div class="bar"></div>'
-        f'<div class="t">{title}</div>{tag}<div class="line"></div><div class="n">{en}</div></div>'
+        f'<div class="sec-h"{style}><div class="sq"></div>'
+        f'<div class="t">{title}</div><div class="sub">{sub}</div></div>'
     )
 
 
 GRID_CONTENT_W = 1080 - 2 * 48          # 卡片内容宽（左右各 48 内边距）
-GRID_PAD_X = 20                         # .panel 左右内边距
-GRID_GAP = 28                           # 面板内两列列距
-PANEL_BORDER = 3                        # 面板左右边框（左 2 + 右 1）
+GRID_GAP = 18                           # 三列列距
 
 
 def _grid_html(items: list[dict], cols: int = 3) -> str:
     """网格卡片：可用的不标状态（都已上线），未开放才挂「施工中」。"""
-    cell_w = (GRID_CONTENT_W - 2 * GRID_PAD_X - PANEL_BORDER - (cols - 1) * GRID_GAP) // cols
+    cell_w = (GRID_CONTENT_W - (cols - 1) * GRID_GAP) // cols
     out = []
     for i in range(0, len(items), cols):
         cells = "".join(
             '<div class="gi%s" style="width:%dpx;flex:0 0 %dpx">'
-            '<div class="gk">%s</div><div class="gd">%s</div>%s</div>'
-            % (" on" if it.get("on") else "", cell_w, cell_w, it["k"], it["d"],
+            '<div class="ico">%s</div><div class="gx">'
+            '<div class="gt">%s</div><div class="gk">%s</div></div>%s</div>'
+            % (" on" if it.get("on") else "", cell_w, cell_w, it.get("i", ""),
+               it.get("t", ""), it["k"],
                ""
                if it.get("on")
                else f'<div class="go">{it.get("badge") or "施 工 中"}</div>')
@@ -293,11 +284,11 @@ def _grid_html(items: list[dict], cols: int = 3) -> str:
 
 def _section_html(sec: dict, idx: int = 0) -> str:
     kind = sec["kind"]
-    head = _sec_head(sec["title"], sec["en"], sec.get("status", ""), sec.get("color", ""), idx)
+    head = _sec_head(sec["title"], sec.get("sub", ""), sec.get("color", ""))
     if kind == "grid":
         style = _accent_style(sec.get("color", "#E3C36B"))
-        return (head + f'<div class="panel"{style}>'
-                + _grid_html(sec["items"], cols=sec.get("cols", 2)) + '</div>')
+        return (head + f'<div class="mod"{style}>'
+                + _grid_html(sec["items"], cols=sec.get("cols", 3)) + '</div>')
     if kind == "rows":
         rows = "".join(
             f'<div class="row"><div class="k">{r["k"]}</div>'
@@ -331,7 +322,6 @@ def help_html(model: dict) -> str:
         "EYEBROW_LEFT": hd["eyebrow_left"],
         "EYEBROW_RIGHT": hd["eyebrow_right"],
         "TITLE": hd["title"],
-        "LEAD": model.get("lead") or "",
 
         "PILL": hd["pill"],
         "HERO_TAG": HERO_TAG,
