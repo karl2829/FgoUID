@@ -72,7 +72,7 @@ git reset --hard FETCH_HEAD
 改了模板/卡片样式后，**必须清渲染缓存**，否则一直返回旧图：
 
 ```bash
-docker exec ng-gscore sh -c "rm -f /gsuid_core/data/FGOUID/cards/*.img /gsuid_core/data/FGOUID/help_*.img"
+docker exec ng-gscore sh -c "rm -f /gsuid_core/data/FGOUID/cards/*.img /gsuid_core/data/FGOUID/*.img"
 ```
 
 ### 1.3 重启（有纪律）
@@ -226,6 +226,7 @@ sessions/<qq>.json          # 登录会话（约 1 小时有效）
 sessions/hist_tmp/          # 同步中间文件
 feedback.jsonl              # 问题反馈（只追加）
 cards/*.img                 # 渲染缓存（可随时删）
+*.img                       # 根目录独立缓存：ce_*.img / help_*.img（改样式也要清）
 ```
 
 备份：
@@ -243,7 +244,7 @@ docker cp ng-gscore:/tmp/fgouid_users.tar.gz ./
 | 登录没反应 | `grep "登录同步失败\|取消\|resCode"`；确认用户发的是 `fgo登录` 不是繁体 |
 | 同步很久 | `grep "同步进度"`；一个池 0.45s，首同步几十秒正常 |
 | 数字不对 | 先看 `DATA-RULES.md` 对应口径，再查 `meta.sync` 里的原始字段 |
-| 卡片还是旧样式 | 清 `cards/*.img` 后重启 |
+| 卡片还是旧样式 | 清 `cards/*.img` 与根目录 `*.img`（ce_*/help_*）后按需重启 |
 | 前缀不生效/重复回复 | 看 `<gsuid_core>/data/plugins_configs/FGOUID.json` 的 `force_prefix`/`allow_empty_prefix` |
 
 单点复现（不经过 QQ）：
