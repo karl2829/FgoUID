@@ -144,7 +144,23 @@ eyebrow   15px，letter-spacing .20em，金色系，左「F G O U I D」，右�
 13.5px 居中灰字：`数据来源 … ｜ 版权所有 TYPE-MOON / FGO PROJECT`。
 来源名严格按第〇节写（例如共享阵容写 `Chaldea`，**不要**写「Chaldea 玩家共享」）。所有卡片的来源/版权行由 `tests/test_footer_sources.py` 自动校验（写死模板与模块常量都覆盖）。
 
-### 2.6 硬性约束（pytakumi 不支持）
+### 2.6 组件规范（2026-12-18 统一口径）
+
+| 组件 | 规格 | 用在哪 |
+|---|---|---|
+| 页面主标题 | **44px**、`--gold-hi`、letter-spacing .06–.14em；超长名字走各卡缩字号逻辑（从者卡 44→27、资料卡 44→22） | 所有卡片 `h1` / `.head .name` / `.head .t` / `.title` |
+| 页眉行 | 左：eyebrow 15px + 主标题 + 副标题 17px；右：日期（`YYYY-MM-DD 周X`）+ `数据截至 YYYY-MM-DD HH:MM` 或状态胶囊 | 所有卡片 |
+| 日期 | 统一 `YYYY-MM-DD`；区间 `YYYY-MM-DD — YYYY-MM-DD`；时间轴刻度可简写 `MM-DD` | 全卡（活动/卡池页眉区间亦已统一） |
+| section head | 金竖条 `▌` + 中文标题（页级 22px；宽表/密集列表可 18–20px 保排）+ 细线 + 英文小字 13.5px | `.sec-h` / `.sec` |
+| stat chip | 圆角胶囊 9–10px、内边距 3–5px 8–10px、12px；数值可加粗金色；边框 `--g48` 或 1px 白 8% | 顶栏统计/筛选/属性 |
+| 数值格 | 5 列/10 列网格或通栏固定值；高 28–29px、圆角 5px、底色 `--slot`、边 1px 白 10%；**无数值效果保留 ∅ 虚线格（Mooncell 习惯）** | 从者卡/资料卡技能与宝具 |
+| 进度条 | 高 6px、圆角 3px、底 `--slot`、填充金渐变；右/左配数值 | 从者币/统计卡 |
+| 头像墙 | 100px 为主（随数量降至 86/74/64px）；左上职阶图标、右上角标/状态；名字下方单行省略（短名/两行策略搁置） | 特性/特攻/图鉴/我的从者 |
+| 页脚 | 13.5px 居中灰字；来源顺序 `游戏登录快照・fgo-wiki・Atlas Academy API`（按需增减，用 `・` 分隔），`｜ 版权所有 TYPE-MOON / FGO PROJECT`；由 `tests/test_footer_sources.py` 校验 | 全卡（设置卡无来源，只留版权） |
+
+> 说明：A4「组件统一」不再对旧卡做整卡重排；新改/新加卡按上表，历史模板保留各自既有变体（如宽表 section head 20px）。
+
+### 2.7 硬性约束（pytakumi 不支持）
 
 `::before/::after`、`clip-path`、`filter:blur`、`backdrop-filter`、CSS `calc()`
 —— 版式里一律不用；需要图形就用真元素 + `background-image`。
