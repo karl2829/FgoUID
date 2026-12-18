@@ -96,9 +96,6 @@ def _sum_grid(data: dict) -> str:
             x = 0
         placed.append((e, x, row, w))
         x += w + gap
-    if len(placed) == 1:
-        e, _x, row, w = placed[0]
-        placed = [(e, (avail - w) // 2, row, w)]
     row_h = cell + 80
     rows = [
         f'<div class="yp" style="position:absolute;left:{px}px;top:{pr * row_h}px;'
@@ -111,11 +108,9 @@ def _sum_grid(data: dict) -> str:
     def _tag(k: str, label: str) -> str:
         return f'<span class="tg {k}">{label}</span>'
     total_html = (
-        '<div class="ysum"><span class="tot">总计</span>'
-        f'<b>{int(st.get("total") or 0)}</b> 骑'
+        '<div class="ysum"><span class="tot">五星来源</span>'
         f'<span class="sep"></span>{_tag("up", "UP")} {int(st.get("up") or 0)}'
         f'<span class="sep"></span>{_tag("off", "歪")} {int(st.get("off") or 0)}'
-        f'<span class="sep"></span>{_tag("bag", "福袋")} {int(st.get("bag") or 0)}<s>次</s>'
         f'<span class="sep"></span>{_tag("normal", "常驻")} {int(st.get("normal") or 0)}'
         f'<span class="sep"></span><span class="rate">UP 命中率 '
         f'{float(st.get("up_rate") or 0):.1f}%</span></div>')

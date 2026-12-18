@@ -19,6 +19,9 @@ TEMPLATE = PKG / "templates" / "journey_card.html"
 WIDTH, BLEED, MARGIN = 1080, 40, 8
 
 
+JOURNEY_SOURCE_ORDER = ("游戏登录快照", "fgo-wiki", "Atlas Academy API")
+
+
 def _esc(v) -> str:
     return _html.escape("" if v is None else str(v))
 
@@ -73,11 +76,11 @@ def journey_html(model: dict, fallback: dict | None = None, art_override: dict |
     main = j.get("main") or {}
     push = j.get("push") or model.get("push") or {}
     grand = model.get("grand") or []
-    sources = ["游戏登录快照"]
+    sources = [JOURNEY_SOURCE_ORDER[0]]
     if main or push or grand:
-        sources.append("fgo-wiki")
+        sources.append(JOURNEY_SOURCE_ORDER[1])
     if (push.get("face_url") or any(g.get("face_url") or g.get("icon_url") for g in grand)):
-        sources.append("Atlas Academy API")
+        sources.append(JOURNEY_SOURCE_ORDER[2])
     main_title = "未知"
     if main.get("war"):
         war = str(main["war"])

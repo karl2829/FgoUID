@@ -341,8 +341,8 @@ def gacha_timeline_html(sections: dict, keyword: str = "") -> str:
         f'<span style="top:{2 if cls == "today" else 24}px;left:5px">{label}</span></div>'
         for d, cls, label in marks)
 
-    sub = (f'{m["lo"].year}.{m["lo"].month:02d}.{m["lo"].day:02d} — '
-           f'{m["hi"].year}.{m["hi"].month:02d}.{m["hi"].day:02d}　·　'
+    sub = (f'{m["lo"].year}-{m["lo"].month:02d}-{m["lo"].day:02d} — '
+           f'{m["hi"].year}-{m["hi"].month:02d}-{m["hi"].day:02d}　·　'
            + (f'搜索「{keyword}」　·　' if keyword else "") + "官网公告同步（当前 + 未来）")
     stats = (f'<div class="s"><i>进行中</i><b>{len(m["ongoing"])}</b></div>'
              f'<div class="s"><i>即将开始</i><b>{len(m["upcoming"])}</b></div>')
