@@ -32,7 +32,7 @@ PILL = "运行中"
 # 按当前模块划分整理（2026-12-18）：参考「图标 + 功能名 + 小字指令」的清单式帮助。
 # 8 个模块区，统一三列；功能名是主标题、指令是次要信息；改模块/指令时同步更新 HELP_TEXT。
 SECTION_WIKI = {
-    "title": "WIKI 查询", "avatar": "504500",
+    "title": "WIKI 查询", "avatar": "100100",
     "color": "#E3C36B",
     "kind": "grid",
     "cols": 3,
@@ -53,7 +53,7 @@ SECTION_WIKI = {
 }
 
 SECTION_GACHA = {
-    "title": "卡池 / 活动", "avatar": "402200",
+    "title": "卡池 / 活动", "avatar": "302000",
     "color": "#7FB8E8",
     "kind": "grid",
     "cols": 3,
@@ -64,7 +64,7 @@ SECTION_GACHA = {
 }
 
 SECTION_TEAMS = {
-    "title": "Chaldea 阵容", "avatar": "100100",
+    "title": "Chaldea 阵容", "avatar": "202600",
     "color": "#E3C36B",
     "kind": "grid",
     "cols": 3,
@@ -77,7 +77,7 @@ SECTION_TEAMS = {
 }
 
 SECTION_ACCOUNT = {
-    "title": "个人数据", "avatar": "100300",
+    "title": "个人数据", "avatar": "402700",
     "color": "#7FB8E8",
     "kind": "grid",
     "cols": 3,
@@ -92,7 +92,7 @@ SECTION_ACCOUNT = {
 }
 
 SECTION_GACHA_HISTORY = {
-    "title": "抽卡记录", "avatar": "100200",
+    "title": "抽卡记录", "avatar": "504500",
     "color": "#E3C36B",
     "kind": "grid",
     "cols": 3,
@@ -106,7 +106,7 @@ SECTION_GACHA_HISTORY = {
 }
 
 SECTION_SUMMARY_FUN = {
-    "title": "数据汇总 / 趣味", "avatar": "704700",
+    "title": "数据汇总 / 趣味", "avatar": "601800",
     "color": "#7FB8E8",
     "kind": "grid",
     "cols": 3,
@@ -118,7 +118,7 @@ SECTION_SUMMARY_FUN = {
 }
 
 SECTION_LOGIN_IMPORT = {
-    "title": "登录 / 导入", "avatar": "202600",
+    "title": "登录 / 导入", "avatar": "702400",
     "color": "#E3C36B",
     "kind": "grid",
     "cols": 3,
@@ -131,7 +131,7 @@ SECTION_LOGIN_IMPORT = {
 }
 
 SECTION_SETTINGS_OPS = {
-    "title": "设置 / 运维", "avatar": "900900",
+    "title": "设置 / 运维", "avatar": "100200",
     "color": "#7FB8E8",
     "kind": "grid",
     "cols": 3,
