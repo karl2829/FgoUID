@@ -155,8 +155,10 @@ SECTION_SETTINGS_OPS = {
     ],
 }
 
-LEAD = ("自由查询 <b>fgo&lt;名称&gt;</b>　·　重名加 <b>职阶 / 星级</b>"
-        "　·　关闭出图：<b>fgo设置 出图 关</b>")
+LEAD = ('<span class="lead-tag">常用</span>'
+        '<span class="tip">自由查询 <b>fgo&lt;名称&gt;</b></span>'
+        '<span class="tip">重名加 <b>职阶 / 星级</b></span>'
+        '<span class="tip">关闭出图：<b>fgo设置 出图 关</b></span>')
 
 FOOTER = {
     "l1": "数据来源　fgo-wiki・Atlas Academy API・Mooncell・Chaldea・游戏登录快照・游戏官网",
@@ -242,11 +244,12 @@ def help_model() -> dict:
 
 # ---------------------------------------------------------------- HTML 投影
 
-def _sec_head(title: str, en: str, status: str = "", color: str = "") -> str:
+def _sec_head(title: str, en: str, status: str = "", color: str = "", idx: int = 0) -> str:
     tag = f'<span class="wip">{status}</span>' if status else ""
     style = f' style="--ac:{color}"' if color else ""
+    num = f'<div class="idx">{idx:02d}</div>' if idx else ""
     return (
-        f'<div class="sec-h"{style}><div class="bar"></div>'
+        f'<div class="sec-h"{style}>{num}<div class="bar"></div>'
         f'<div class="t">{title}</div>{tag}<div class="line"></div><div class="n">{en}</div></div>'
     )
 
@@ -273,11 +276,13 @@ def _grid_html(items: list[dict], cols: int = 3) -> str:
     return "".join(out)
 
 
-def _section_html(sec: dict) -> str:
+def _section_html(sec: dict, idx: int = 0) -> str:
     kind = sec["kind"]
-    head = _sec_head(sec["title"], sec["en"], sec.get("status", ""), sec.get("color", ""))
+    head = _sec_head(sec["title"], sec["en"], sec.get("status", ""), sec.get("color", ""), idx)
     if kind == "grid":
-        return head + '<div class="panel">' + _grid_html(sec["items"], cols=sec.get("cols", 2)) + '</div>'
+        style = f' style="--ac:{sec.get("color", "#E3C36B")}"'
+        return (head + f'<div class="panel"{style}>'
+                + _grid_html(sec["items"], cols=sec.get("cols", 2)) + '</div>')
     if kind == "rows":
         rows = "".join(
             f'<div class="row"><div class="k">{r["k"]}</div>'
@@ -304,7 +309,7 @@ def _section_html(sec: dict) -> str:
 
 def help_html(model: dict) -> str:
     stats = _stats_html(model)
-    body = "\n".join(_section_html(sec) for sec in model["sections"])
+    body = "\n".join(_section_html(sec, i) for i, sec in enumerate(model["sections"], 1))
     hd, ft = model["header"], model["footer"]
     out = TEMPLATE.read_text(encoding="utf-8")
     for key, val in {
