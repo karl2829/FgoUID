@@ -256,11 +256,23 @@ GRID_CONTENT_W = 1080 - 2 * 48          # 卡片内容宽（左右各 48 内边�
 GRID_GAP = 18                           # 三列列距
 
 
+def _grid_rows(n: int, cols: int) -> list[int]:
+    """把 n 项分成尽量均匀的若干行，避免最后一行只剩 1 个孤项（如 4 → 2+2）。"""
+    if n <= 0:
+        return []
+    rows = (n + cols - 1) // cols
+    base, rem = divmod(n, rows)
+    return [base + (1 if i < rem else 0) for i in range(rows)]
+
+
 def _grid_html(items: list[dict], cols: int = 3) -> str:
     """网格卡片：可用的不标状态（都已上线），未开放才挂「施工中」。"""
     cell_w = (GRID_CONTENT_W - (cols - 1) * GRID_GAP) // cols
     out = []
-    for i in range(0, len(items), cols):
+    idx = 0
+    for sz in _grid_rows(len(items), cols):
+        chunk = items[idx:idx + sz]
+        idx += sz
         cells = "".join(
             '<div class="gi%s" style="width:%dpx;flex:0 0 %dpx">'
             '<div class="ico"><img src="../assets/help_icons/%s.png"></div><div class="gx">'
@@ -270,7 +282,7 @@ def _grid_html(items: list[dict], cols: int = 3) -> str:
                ""
                if it.get("on")
                else f'<div class="go">{it.get("badge") or "施 工 中"}</div>')
-            for it in items[i:i + cols]
+            for it in chunk
         )
         out.append(f'<div class="grid">{cells}</div>')
     return "".join(out)
