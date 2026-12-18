@@ -250,16 +250,13 @@ def _accent_style(color: str = "") -> str:
     return f' style="--ac:{color};--ac-soft:{soft};--ac-line:{line}"'
 
 
-def _sec_head(title: str, sub: str = "", color: str = "", avatar: str = "",
-              idx: int = 0) -> str:
+def _sec_head(title: str, sub: str = "", color: str = "", avatar: str = "") -> str:
     style = _accent_style(color)
     av = (f'<div class="avatar"><img src="../assets/help_avatars/{avatar}.png"></div>'
           if avatar else "")
-    num = f'<span class="sno">{idx:02d}</span>' if idx else ""
     return (
-        f'<div class="sec-h"{style}>{av}<div class="sx">'
-        f'<div class="tline">{num}<div class="t">{title}</div></div>'
-        f'<div class="sub">{sub}</div></div></div>'
+        f'<div class="sec-h"{style}>{av}<div class="t">{title}</div>'
+        f'<div class="sub">{sub}</div><div class="hline"></div></div>'
     )
 
 
@@ -287,10 +284,10 @@ def _grid_html(items: list[dict], cols: int = 3) -> str:
     return "".join(out)
 
 
-def _section_html(sec: dict, idx: int = 0) -> str:
+def _section_html(sec: dict) -> str:
     kind = sec["kind"]
     head = _sec_head(sec["title"], sec.get("sub", ""), sec.get("color", ""),
-                     sec.get("avatar", ""), idx)
+                     sec.get("avatar", ""))
     if kind == "grid":
         style = _accent_style(sec.get("color", "#E3C36B"))
         return (head + f'<div class="mod"{style}>'
@@ -321,7 +318,7 @@ def _section_html(sec: dict, idx: int = 0) -> str:
 
 def help_html(model: dict) -> str:
     stats = _stats_html(model)
-    body = "\n".join(_section_html(sec, i) for i, sec in enumerate(model["sections"], 1))
+    body = "\n".join(_section_html(sec) for sec in model["sections"])
     hd, ft = model["header"], model["footer"]
     out = TEMPLATE.read_text(encoding="utf-8")
     for key, val in {

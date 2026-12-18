@@ -93,7 +93,8 @@ def test_footer_lists_six_sources():
 def test_section_header_has_avatar_and_subtitle():
     html = help_card.help_html(help_card.help_model())
     assert 'class="avatar"' in html
-    assert 'class="sno"' in html
+    assert 'class="sno"' not in html
+    assert 'class="hline"' in html
     assert "assets/help_avatars/504500.png" in html
     assert "从者 / 礼装 / 特性 / 羁绊 / 别名" in html
     assert "共享阵容、关卡配置与操作" in html

@@ -63,13 +63,13 @@ depends: []
 4. 黑名单写 GsCore `black_list`；插件内不另存一份，避免两套名单不一致。
 5. 帮助卡模型与渲染分离；出图失败降级文字。
 6. 管理指令校验 `is_admin`，非管理员静默/提示无权限。
-7. 帮助卡按 [`README.md` 的模块边界](README.md) 分成 8 个模块区（WIKI / 卡池活动 / Chaldea / 个人 / 抽卡 / 汇总·趣味 / 登录导入 / 设置运维）：区块标题 = 58px 圆形金环 FGO 阿尔托莉雅头像（`assets/help_avatars/`，每模块一位）+ 编号胶囊 + 标题 + 副标题；内容用三列「开源图标（`assets/help_icons/`，Lucide ISC，见其 README/LICENSE）+ 功能名主标题 + 指令小字」清单，不做单卡/面板边框，保持空气感；功能名保持短句（≤18 字）；模型或模块边界变化时同步更新测试与预渲染 `assets/help.png`；页脚遵守 `CARD-STYLE.md` §〇。
+7. 帮助卡按 [`README.md` 的模块边界](README.md) 分成 8 个模块区（WIKI / 卡池活动 / Chaldea / 个人 / 抽卡 / 汇总·趣味 / 登录导入 / 设置运维）：区块标题 = 50px 圆形金属环 FGO 阿尔托莉雅头像（`assets/help_avatars/`，每模块一位，金/银蓝环随模块切换）+ 单行标题 + 竖分隔副标题 + 渐隐横线；内容用三列「开源图标（`assets/help_icons/`，Lucide ISC，见其 README/LICENSE）+ 功能名主标题 + 指令小字」清单，不做单卡/面板边框，保持空气感；功能名保持短句（≤18 字）；模型或模块边界变化时同步更新测试与预渲染 `assets/help.png`；页脚遵守 `CARD-STYLE.md` §〇。
 
 ## 6. 实现方案
 
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
-| 帮助 | `core/help_card.py::help_model/help_html` | 8 模块圆形金环阿尔托莉雅头像 + 编号胶囊 + 标题/副标题 + 三列 Lucide 图标清单；统计条；公共页脚 |
+| 帮助 | `core/help_card.py::help_model/help_html` | 8 模块 50px 圆形金属环阿尔托莉雅头像 + 单行标题/副标题 + 三列 Lucide 图标清单；统计条；公共页脚 |
 | 诊断 | `core/diag.py::report/db_stats/asset_stats` | 四段自检 |
 | 反馈 | `core/feedback.py` | JSONL 追加/读取 |
 | 黑名单 | `core/blacklist.py` | GsCore SV 配置读写 |
@@ -125,3 +125,4 @@ depends: []
 | 2026-12-18 | 帮助卡模块标题前的色块改为 Lucide 模块图标徽章（WIKI/卡池活动/Chaldea/个人/抽卡/汇总趣味/登录导入/设置运维）；补图标映射与测试；重生成 `assets/help.png` | 本次 |
 | 2026-12-18 | 帮助卡模块标题改用 52px 阿尔托莉雅从者头像（8 模块各一位：卡斯特/圣诞Alter/Saber/Lily/Alter/卡斯特Berserker/Archer/Ruler，`assets/help_avatars/`）；补头像 README/测试并清理未用模块图标；重生成 `assets/help.png` | 本次 |
 | 2026-12-18 | 帮助卡模块信息区美化：58px 圆形金环头像 + 模块编号胶囊 + 标题/副标题两行层级，副标题与标题左对齐；重生成 `assets/help.png` | 本次 |
+| 2026-12-18 | 帮助卡模块头改回单行并去编号：50px 圆形金属环头像（金/银蓝随模块）、标题 + 竖分隔副标题 + 渐隐横线衔接内容；重生成 `assets/help.png` | 本次 |
