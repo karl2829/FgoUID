@@ -69,7 +69,7 @@ depends: []
 
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
-| 帮助 | `core/help_card.py::help_model/help_html` | 按模块分组的 2/3 列指令网格 + 统计条；短句说明；公共页脚 |
+| 帮助 | `core/help_card.py::help_model/help_html` | 按模块分组的 2/3/4 列紧凑指令网格 + 统计条；短句说明；公共页脚 |
 | 诊断 | `core/diag.py::report/db_stats/asset_stats` | 四段自检 |
 | 反馈 | `core/feedback.py` | JSONL 追加/读取 |
 | 黑名单 | `core/blacklist.py` | GsCore SV 配置读写 |
@@ -115,3 +115,4 @@ depends: []
 | 2026-12-16 | 帮助文案与帮助卡 WIKI 查询组更新为 `fgo特性`/`fgo从者特性`/`fgo特攻`/`fgo从者特攻 <类别>`/`fgo从者特攻对象 <从者> [类别]`，并补充 `[职阶]` 筛选与 100 位提示 | 本次 |
 | 2026-12-18 | 帮助卡全量来源页脚统一为六种官方名、`・` 分隔（按 CARD-STYLE §〇） | 本次 |
 | 2026-12-18 | 帮助卡按当前模块重排并重新出图：WIKI 查询 / 卡池·活动 / Chaldea 阵容 / 个人数据 / 抽卡记录 / 数据汇总·趣味 / 登录·导入 / 设置·运维；指令说明一行短句；帮助页脚改公共 13.5px 居中规则，移除隐藏 hero 占位；预渲染 `assets/help.png` 更新 | 本次 |
+| 2026-12-18 | 帮助卡紧凑排版：移除 `fgo羁绊礼装`、`fgo年抽卡记录`、`fgo今日老公`、`fgo问题`、`fgo问题列表`；保留 `fgo从者特攻对象`；改为 3/4 列网格并压缩标题/网格间距，重生成 `assets/help.png` | 本次 |

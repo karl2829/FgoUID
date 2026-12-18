@@ -46,7 +46,7 @@ def test_still_lists_key_commands_by_module():
     for key in (
         # wiki-data / alias / bond-bonus / gacha-event
         "fgo从者", "fgo礼装", "fgo御主衣服", "fgo从者技能", "fgo待强化", "fgo强化",
-        "fgo立绘", "fgo特性", "fgo特攻", "fgo从者特攻对象", "fgo羁绊礼装",
+        "fgo立绘", "fgo特性", "fgo特攻", "fgo从者特攻对象",
         "fgo羁绊加成", "fgo羁绊户口", "fgo别名", "fgo活动", "fgo日历", "fgo卡池",
         # Chaldea
         "fgo阵容", "fgo阵容配置", "fgo阵容敌方配置", "fgo阵容 ex1冠", "fgo阵容 N操作",
@@ -54,15 +54,14 @@ def test_still_lists_key_commands_by_module():
         "fgo档案", "fgo周常", "fgo我的图鉴", "fgo我的羁绊",
         "fgo我的从者", "fgo我的百级从者", "fgo我的硬币",
         # gacha-history
-        "fgo抽卡记录", "fgo抽卡明细", "fgo年抽卡记录",
-        "fgo全部抽卡记录", "fgo抽卡时间轴", "fgo抽卡排行",
+        "fgo抽卡记录", "fgo抽卡明细", "fgo全部抽卡记录", "fgo抽卡时间轴", "fgo抽卡排行",
         # summary / fun
-        "fgo旅程记录", "fgo年终总结", "fgo今日老婆", "fgo今日老公",
+        "fgo旅程记录", "fgo年终总结", "fgo今日老婆",
         # login-import
         "fgo登录", "fgo确认", "fgo导入", "fgo导入帮助", "fgo刷新", "fgo登出",
         # settings / ops
-        "fgo设置", "fgo设置抽卡记录", "fgo下载资源", "fgo问题",
-        "fgo问题列表", "fgo拉黑", "fgo解黑", "fgo黑名单", "fgo诊断", "fgo测试",
+        "fgo设置", "fgo设置抽卡记录", "fgo下载资源", "fgo拉黑",
+        "fgo解黑", "fgo黑名单", "fgo诊断", "fgo测试",
         "fgo公告测试",
     ):
         assert key in html, key
@@ -78,14 +77,14 @@ def test_descriptions_are_short():
 
 def test_grids_use_module_appropriate_columns():
     secs = {s["title"]: s for s in help_card.help_model()["sections"]}
-    assert secs["WIKI 查询"]["cols"] == 2
+    assert secs["WIKI 查询"]["cols"] == 3
     assert secs["卡池 / 活动"]["cols"] == 2
     assert secs["Chaldea 阵容"]["cols"] == 2
     assert secs["个人数据"]["cols"] == 3
     assert secs["抽卡记录"]["cols"] == 3
-    assert secs["数据汇总 / 趣味"]["cols"] == 2
-    assert secs["登录 / 导入"]["cols"] == 2
-    assert secs["设置 / 运维"]["cols"] == 3
+    assert secs["数据汇总 / 趣味"]["cols"] == 3
+    assert secs["登录 / 导入"]["cols"] == 4
+    assert secs["设置 / 运维"]["cols"] == 4
 
 
 def test_footer_lists_six_sources():
@@ -116,3 +115,11 @@ def test_stats_use_single_row_servant_table():
     assert c["JP"]["servants"] >= c["CN"]["servants"]
     assert c["CN"]["ce"] > 2000
     assert c["JP"]["ce"] >= c["CN"]["ce"]
+
+
+def test_removed_low_value_commands_hidden():
+    """帮助卡不再展示低优先级指令。"""
+    html = help_card.help_html(help_card.help_model())
+    for key in ("fgo羁绊礼装", "fgo年抽卡记录",
+                "fgo今日老公", "fgo问题列表", "fgo问题"):
+        assert key not in html, key

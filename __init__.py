@@ -118,15 +118,15 @@ HELP_TEXT = (
     "— WIKI 查询 —\n"
     "fgo<名称> / fgo从者 / fgo礼装 / fgo御主衣服\n"
     "fgo特性 / fgo特攻 / fgo立绘 / fgo待强化 / fgo强化\n"
-    "fgo羁绊礼装 / fgo羁绊加成 / fgo羁绊户口 / fgo别名\n"
+    "fgo羁绊加成 / fgo羁绊户口 / fgo别名\n"
     "— 阵容 / 个人 / 抽卡 —\n"
     "fgo阵容 [活动/关卡] [N] / fgo阵容配置 / fgo阵容 N操作\n"
     "fgo档案 / fgo周常 / fgo我的图鉴 / fgo我的羁绊 / fgo我的从者 / fgo我的百级从者 / fgo我的硬币\n"
-    "fgo抽卡记录 / fgo抽卡明细 / fgo年抽卡记录 / fgo全部抽卡记录 / fgo抽卡时间轴 / fgo抽卡排行\n"
-    "fgo旅程记录 / fgo年终总结 / fgo今日老婆 / fgo今日老公\n"
+    "fgo抽卡记录 / fgo抽卡明细 / fgo全部抽卡记录 / fgo抽卡时间轴 / fgo抽卡排行\n"
+    "fgo旅程记录 / fgo年终总结 / fgo今日老婆\n"
     "— 登录 / 设置 —\n"
     "fgo登录 → fgo确认 / fgo导入 / fgo导入帮助 / fgo刷新 / fgo登出\n"
-    "fgo活动 / fgo日历 / fgo卡池 / fgo设置 / fgo下载资源 / fgo问题 / fgo诊断 / fgo测试"
+    "fgo活动 / fgo日历 / fgo卡池 / fgo设置 / fgo下载资源 / fgo诊断 / fgo测试"
 )
 
 
