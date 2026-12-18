@@ -250,13 +250,16 @@ def _accent_style(color: str = "") -> str:
     return f' style="--ac:{color};--ac-soft:{soft};--ac-line:{line}"'
 
 
-def _sec_head(title: str, sub: str = "", color: str = "", avatar: str = "") -> str:
+def _sec_head(title: str, sub: str = "", color: str = "", avatar: str = "",
+              idx: int = 0) -> str:
     style = _accent_style(color)
     av = (f'<div class="avatar"><img src="../assets/help_avatars/{avatar}.png"></div>'
           if avatar else "")
+    num = f'<span class="sno">{idx:02d}</span>' if idx else ""
     return (
-        f'<div class="sec-h"{style}>{av}'
-        f'<div class="t">{title}</div><div class="sub">{sub}</div></div>'
+        f'<div class="sec-h"{style}>{av}<div class="sx">'
+        f'<div class="tline">{num}<div class="t">{title}</div></div>'
+        f'<div class="sub">{sub}</div></div></div>'
     )
 
 
@@ -287,7 +290,7 @@ def _grid_html(items: list[dict], cols: int = 3) -> str:
 def _section_html(sec: dict, idx: int = 0) -> str:
     kind = sec["kind"]
     head = _sec_head(sec["title"], sec.get("sub", ""), sec.get("color", ""),
-                     sec.get("avatar", ""))
+                     sec.get("avatar", ""), idx)
     if kind == "grid":
         style = _accent_style(sec.get("color", "#E3C36B"))
         return (head + f'<div class="mod"{style}>'

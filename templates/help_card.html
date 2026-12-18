@@ -102,13 +102,21 @@ h1{font-size:52px;line-height:1.18;color:var(--text-1);margin-top:var(--sp-2);le
   font-variant-numeric:tabular-nums}
 
 /* ---------- 区块标题 ---------- */
-.sec-h{display:flex;align-items:center;gap:14px;margin:28px var(--pad-x) 0}
-.avatar{flex:0 0 52px;width:52px;height:52px;border-radius:13px;overflow:hidden;
-  border:2px solid var(--ac,var(--gold));background:#0F1A2D;
-  box-shadow:0 0 14px var(--ac-line,rgba(201,162,39,.25)), 0 3px 10px rgba(0,0,0,.35)}
-.avatar img{display:block;width:100%;height:100%;object-fit:cover}
-.sec-h .t{font-size:23px;color:var(--text-1);letter-spacing:.08em;line-height:1.2}
-.sec-h .sub{font-size:13px;color:#8FA0BC;letter-spacing:.02em;margin-left:2px;line-height:1.35}
+.sec-h{display:flex;align-items:center;gap:14px;margin:30px var(--pad-x) 0}
+.avatar{flex:0 0 58px;width:58px;height:58px;border-radius:50%;padding:2px;
+  display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,#F8EDCB 0%,#C9A227 42%,#6E5620 72%,#E8C877 100%);
+  box-shadow:0 0 16px var(--ac-line,rgba(201,162,39,.25)), 0 4px 12px rgba(0,0,0,.40)}
+.avatar img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover;
+  border:2px solid #0F1A2D;box-sizing:border-box}
+.sx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}
+.tline{display:flex;align-items:center;gap:9px}
+.sno{flex:0 0 26px;width:26px;text-align:center;box-sizing:border-box;font-size:10px;
+  color:#101A2C;background:var(--ac,var(--gold));line-height:1.25;padding:2px 0 3px;
+  border-radius:6px;letter-spacing:.03em;font-variant-numeric:tabular-nums}
+.sec-h .t{font-size:24px;color:var(--text-1);letter-spacing:.07em;line-height:1.15}
+.sec-h .sub{font-size:12.5px;color:#8FA0BC;letter-spacing:.02em;line-height:1.35;
+  padding-left:35px}
 
 /* ---------- 指令行 ---------- */
 .cmds{position:relative;z-index:1;margin:20px var(--pad-x) 0;display:flex;flex-direction:column;gap:12px}
@@ -158,7 +166,7 @@ h1{font-size:52px;line-height:1.18;color:var(--text-1);margin-top:var(--sp-2);le
   padding:3px 9px 4px;border-radius:5px;border:1px solid rgba(255,255,255,.16);
   background:rgba(255,255,255,.05)}
 .mod{position:relative;z-index:1;margin:0 var(--pad-x)}
-.grid{display:flex;justify-content:flex-start;gap:0 18px;margin:10px 0 0}
+.grid{display:flex;justify-content:flex-start;gap:0 18px;margin:12px 0 0}
 .gi{display:flex;align-items:center;gap:12px;width:316px;flex:0 0 316px;min-width:0;padding:4px 0}
 .ico{flex:0 0 40px;width:40px;height:40px;border-radius:11px;
   display:flex;align-items:center;justify-content:center;
