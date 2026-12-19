@@ -17,9 +17,9 @@
 
 | 检查项 | 结果 |
 |---|---|
-| 跟踪文件 | 598（模块归位前基线；归位后仅多 4 个命令模块文件，无数据文件变化）|
+| 跟踪文件 | 603（模块归位后；`commands/` 16 个文件 = 14 个文档模块 + `runtime.py` + `__init__.py`）|
 | 已跟踪但命中 `.gitignore` | 0 |
-| 可疑跟踪路径（缓存/日志/pyc/venv/压缩包/临时图等）| 仅 `data/fgo.db`（正式数据，预期入库）|
+| 可疑跟踪路径（缓存/日志/pyc/venv/压缩包/临时图等）| 无（`data/fgo.db` 已按正式数据单独确认，属预期入库）|
 | `data/` 跟踪内容 | `fgo.db`、`fgo_protocol.json`、`meta.json`、`manual_servant_cards.json`、`FGOUID/users/.gitkeep`、`README.md` |
 | `assets/` | 图标/字体/帮助图等正式素材（约 9.8MB），入库符合规划 |
 | 当前 `data/` 体积（工作树）| 约 14.2MB（主要是 `fgo.db`）|
