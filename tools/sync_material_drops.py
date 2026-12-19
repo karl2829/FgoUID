@@ -71,7 +71,7 @@ def main() -> int:
             print(f"✗ 关卡字段非法：{q.get('quest_id')}/{q.get('phase')}")
             return 1
         category = str(q.get("category") or "free")
-        if category not in ("free", "white_paper", "crown"):
+        if category not in ("free", "white_paper", "crown", "event"):
             print(f"✗ 关卡 {qid} 的 category 非法：{category}")
             return 1
         flags = json.dumps(q.get("flags") or [], ensure_ascii=False, separators=(",", ":"))

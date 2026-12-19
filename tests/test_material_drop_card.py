@@ -108,3 +108,23 @@ def test_other_drops_capped_at_six_names():
     assert "等 8 种" in html
     text = card.format_text(m)
     assert "其他掉落：素材1、素材2、素材3、素材4、素材5、素材6 等 8 种" in text
+
+
+def test_scope_event_and_all_titles_notes_empty():
+    m = _model(scope="event")
+    m["rows"][0]["category"] = "event"
+    m["rows"][0]["cost_items"] = []
+    html = card.build_html(m)
+    assert "当前/未来活动副本 TOP 5" in html
+    assert "日服当前/未来活动参考" in html
+    assert "非国服当前活动" in html
+    assert "活动" in html
+    text = card.format_text(m)
+    assert "日服当前/未来活动副本 TOP 5" in text and "非国服当前活动" in text
+    empty = card.format_text(_model(scope="event", rows=[]))
+    assert "日服当前/未来活动本暂无该素材掉落样本" in empty
+    allm = _model(scope="all")
+    html2 = card.build_html(allm)
+    assert "常驻 + 活动副本 TOP 5" in html2
+    assert "日服常驻+活动参考" in html2
+    assert "日服常驻副本与当前/未来活动本" in html2

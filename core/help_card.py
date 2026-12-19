@@ -46,7 +46,7 @@ SECTION_WIKI = {
         {"t": "特性查询", "k": "fgo特性 / fgo从者特性 &lt;特性&gt; [职阶]", "i": "sparkles", "on": True},
         {"t": "特攻查询", "k": "fgo特攻 / fgo从者特攻 &lt;类别&gt; [职阶]", "i": "swords", "on": True},
         {"t": "特攻对象", "k": "fgo从者特攻对象 &lt;从者&gt; [类别]", "i": "target", "on": True},
-        {"t": "素材掉落 / 刷本", "k": "fgo素材 &lt;素材名&gt;", "i": "map", "on": True},
+        {"t": "素材掉落 / 刷本", "k": "fgo素材 &lt;素材名&gt; [常驻/活动/全部]", "i": "map", "on": True},
         {"t": "羁绊加成", "k": "fgo羁绊加成 &lt;名称&gt;", "i": "heart-handshake", "on": True},
         {"t": "羁绊户口", "k": "fgo羁绊户口 [职阶/户口数]", "i": "users", "on": True},
         {"t": "别名管理", "k": "fgo别名 &lt;名称&gt;", "i": "tags", "on": True},
