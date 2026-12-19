@@ -66,7 +66,7 @@ depends: []            # 依赖的模块 id
 
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
-| 入口 | `__init__.py::…` | |
+| 入口 | `commands/<域>.py::…` | |
 | 模型 | `core/….py::…` | |
 | 数据 | `core/db.py::…` | |
 | 模板 | `templates/….html` | |

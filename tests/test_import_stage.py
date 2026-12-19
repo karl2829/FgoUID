@@ -124,7 +124,7 @@ def test_import_sync_meta_from_toplogin_user_gacha():
 
 
 def test_import_writes_sync_meta_and_journey_before_save():
-    src = (ROOT / "__init__.py").read_text(encoding="utf-8")
+    src = "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "commands").glob("*.py")))
     i = src.index("async def fgo_import(")
     body = src[i:src.index('@sv.on_fullmatch(("日常"', i)]
     assert 'meta["sync"] = import_meta.sync_meta(rep)' in body
@@ -141,7 +141,7 @@ def test_import_json_parses_wrapped_toplogin():
 
 
 def test_only_private_file_handler_and_staged_consumption_exist():
-    src = (ROOT / "__init__.py").read_text(encoding="utf-8")
+    src = "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "commands").glob("*.py")))
     assert '@sv.on_file("txt", block=False, prefix=False)' in src
     assert '@sv.on_file("json", block=False, prefix=False)' in src
     assert '@sv.on_file("php", block=False, prefix=False)' in src

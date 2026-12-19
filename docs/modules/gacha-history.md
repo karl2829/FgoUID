@@ -197,7 +197,7 @@ depends: [login-import, gacha-event]
 不读逐抽明细、不重新计算、不触发同步。
 
 - **本群成员**：GsCore `coreuser` 表里在该群发过言的 QQ（框架自己维护的用户表），
-  由 `__init__.py::_group_members` 读取（QQ → QQ 昵称），再与 FGOUID `index.json` 的绑定取交集。
+  由 `commands/runtime.py::_group_members` 读取（QQ → QQ 昵称），再与 FGOUID `index.json` 的绑定取交集。
   插件**不新增群成员存储**，也不接 NapCat/AstrBot 私有 API。
 - **覆盖范围**：只包含在群里发过言的用户（潜水/新入群、从没和机器人互动的人不会出现），
   **不是完整的 QQ 群成员列表**；想进榜在本群发一次任意 fgo 指令即可。

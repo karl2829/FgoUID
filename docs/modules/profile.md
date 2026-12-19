@@ -219,8 +219,8 @@ depends: [login-import, wiki-data]
 | 身份条 | `core/player_identity.py` | 御主名/UID/中意从者头像，个人数据卡共用 |
 | 硬币 | `core/coins_card.py` | 排行/单查 |
 | 周常 | `core/daily.py` + `daily_card.py` | 圣杯/礼物箱/星图/登录 |
-| 指令 | `__init__.py::fgo_profile/fgo_collection/fgo_my_bonds/fgo_coins/fgo_daily` | 入口；新命令 `我的图鉴`/`我的硬币` |
-| 指令 | `__init__.py::fgo_my_servants` | `我的从者` / `我的百级从者` |
+| 指令 | `commands/records.py::fgo_profile/fgo_collection/fgo_my_bonds/fgo_coins/fgo_daily` | 入口；新命令 `我的图鉴`/`我的硬币` |
+| 指令 | `commands/misc.py::fgo_my_servants` | `我的从者` / `我的百级从者` |
 
 ## 7. 配置与开关
 

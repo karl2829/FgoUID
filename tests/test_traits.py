@@ -123,7 +123,7 @@ def test_class_filters_and_ex_groups():
 def test_trait_command_registration_and_known_subcommands():
     from pathlib import Path
 
-    src = (Path(__file__).resolve().parent.parent / "__init__.py").read_text(encoding="utf-8")
+    src = "\n".join(p.read_text(encoding="utf-8") for p in sorted((Path(__file__).resolve().parent.parent / "commands").glob("*.py")))
     assert '@sv.on_fullmatch("特性", block=True)' in src
     assert '@sv.on_fullmatch("特性索引"' not in src
     assert '"特性", "特攻"' in src

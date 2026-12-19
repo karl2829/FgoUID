@@ -172,7 +172,7 @@ depends: [wiki-data]
 | 渲染 | `core/material_drop_card.py::build_html` / `get_png` | HTML 模板、类别标签、推荐等级、活动行、敌人/其他掉落区块、主/掉落图标 remote fetch、缓存与降级 |
 | 模板 | `templates/material_drop_card.html` | 1080 暗金素材掉落卡；类别含活动、活动名/日期行、推荐等级徽标、范围提示/空状态/底部说明随 scope 变化；较宽松版式 |
 | 入口 | `__init__.py` 的 `素材`/`刷素材` handler | 解析素材名与 `常驻`/`活动`/`全部`（前后缀）、不可刷取提示、默认空但活动有数据时提示、出图/文字降级 |
-| 帮助 | `core/help_card.py`、`__init__.py::HELP_TEXT` | 帮助卡与文字帮助加入 `fgo素材` 及 `[常驻/活动/全部]` |
+| 帮助 | `core/help_card.py`、`commands/runtime.py::HELP_TEXT` | 帮助卡与文字帮助加入 `fgo素材` 及 `[常驻/活动/全部]` |
 
 数据流：
 

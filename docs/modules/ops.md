@@ -73,7 +73,7 @@ depends: []
 | 诊断 | `core/diag.py::report/db_stats/asset_stats` | 四段自检 |
 | 反馈 | `core/feedback.py` | JSONL 追加/读取 |
 | 黑名单 | `core/blacklist.py` | GsCore SV 配置读写 |
-| 指令 | `__init__.py::fgo_help/fgo_ping/fgo_diag/fgo_feedback*/fgo_block*` | 入口与权限 |
+| 指令 | `commands/help.py::fgo_help/fgo_ping/fgo_diag/fgo_feedback*/fgo_block*` | 入口与权限 |
 
 ## 7. 配置与开关
 

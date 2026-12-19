@@ -77,3 +77,16 @@ cd ~/fgo/FGOUID && bash tools/test.sh
   `fgo设置 数据进度 最新/国服` 均正常；设置卡状态条 8 项单行显示。
 - 批次 D 后 ws 实测：`fgo礼装 万华镜`、`fgo礼装 英霊極点：蘆屋道満`（国服未实装）正常，
   解说/效果不再为空，帮助卡计数 2515 / 2725。
+
+
+## 2026-12-19 指令模块拆分（`__init__.py` 4528 行 → 根装配 + `commands/`）
+
+- 根 `__init__.py` 只按原顺序 import `commands/`，不再放业务代码。
+- `commands/` 按域拆成 `help.py`、`admin.py`、`wiki.py`、`teams.py`、`fun_settings.py`、`personal.py`、`ops.py`、`login.py`、`records.py`、`misc.py`；
+  共享 helper/常量/可变状态/`sv` 初始化集中在 `commands/runtime.py`。
+- **导入顺序是行为的一部分**：GsCore 对同一触发器按注册顺序处理，重叠命令依赖先注册者；不要在根 `__init__.py` 随意重排模块。
+- 跨模块调用（`fgo_event→fgo_calendar`、`_settings_dispatch→fgo_set_hist`、空格分发）改为函数内局部 import，避免循环依赖与提前注册。
+- 可变全局状态（如 `_SESSIONS`、`_PREWARM_TASK`、`_SYNC_QUEUE`）由 handler 通过 `_runtime.<name>` 访问，保证与 runtime helper 共享同一对象。
+- 插件名改为取实际安装目录名（`PLUGIN_NAME = Path(__file__).resolve().parents[1].name`），因此 `git clone https://github.com/karl2829/FgoUID.git` 默认目录 `FgoUID` 可直接加载；老目录 `FGOUID` 仍兼容。
+- `data/cache/asc`（旧版误入库的 459 个 Atlas raw 缓存，约 64MB，运行期无引用）已清出仓库并加入 `.gitignore`。
+- 验证：`bash tools/test.sh` 全量通过；全新 GsCore 容器以目录名 `FgoUID` 导入、`fgo测试/帮助/摩根` 冒烟通过（见发布演练记录）。

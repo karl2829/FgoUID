@@ -120,13 +120,13 @@ depends: [alias, wiki-data]
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
 | 注册 | `__init__.py` 各 `@sv.on_command` | 指令入口 |
-| 自由查询 | `__init__.py::fgo_any` | `on_prefix("")`；套号/进度/别名/静默；`fgo<名>技能` 后缀分流 |
-| 资料细分 | `__init__.py::fgo_servant/_send_detail_arg`、`core/servant_detail.py::parse_query` | 精确式编号/套号；无空格名字不响应 |
+| 自由查询 | `commands/ops.py::fgo_any` | `on_prefix("")`；套号/进度/别名/静默；`fgo<名>技能` 后缀分流 |
+| 资料细分 | `commands/wiki.py::fgo_servant/_send_detail_arg`、`core/servant_detail.py::parse_query` | 精确式编号/套号；无空格名字不响应 |
 | 跨类型检索 | `core/search.py::resolve` | 自定义别名 → 内置别名 → 三类检索；`allow_cno` |
 | 名称/编号 | `core/db.py::find_servants/find_ces` | 编号/名称/别名顺序 |
 | 查询解析 | `core/db.py::parse_servant_query`、`parse_cno` | 名字/职阶/星级；`No.2` 等格式 |
-| 候选文案 | `__init__.py::candidate_text/_reply_matches` | 候选与收窄 |
-| 空格兼容 | `__init__.py::fgo_space_dispatch` | `fgo 从者 xxx` |
+| 候选文案 | `commands/runtime.py::candidate_text/_reply_matches` | 候选与收窄 |
+| 空格兼容 | `commands/misc.py::fgo_space_dispatch` | `fgo 从者 xxx` |
 
 数据流：
 

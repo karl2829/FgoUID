@@ -49,8 +49,11 @@
 
 ```bash
 cd gsuid_core/gsuid_core/plugins
-git clone https://github.com/karl2829/FgoUID.git FGOUID
+git clone https://github.com/karl2829/FgoUID.git
 ```
+
+> clone 后默认目录名是 `FgoUID`，直接就是 GsCore 的插件目录；无需再手动新建/改名目录。
+> 老教程里安装成 `FGOUID` 目录的也能继续用。插件配置项名跟随目录名（默认 `FgoUID`），数据目录固定为 `data/FGOUID`。
 
 然后重启 core：
 
@@ -99,7 +102,7 @@ pip install -r requirements.txt
 ### 手动 clone 安装的
 
 ```bash
-cd gsuid_core/gsuid_core/plugins/FGOUID
+cd gsuid_core/gsuid_core/plugins/FgoUID   # 老安装可能是 FGOUID，按实际目录名
 git pull
 # 重启 core 生效
 docker restart <你的 gscore 容器名>
@@ -119,7 +122,7 @@ docker restart <你的 gscore 容器名>
 
 ```bash
 # 看日志
-docker logs <容器名> --since 10m | grep -E "FGOUID|Traceback"
+docker logs <容器名> --since 10m | grep -E "FgoUID|FGOUID|Traceback"
 # 回滚到上一个版本
 git log --oneline -5
 git checkout <上一个提交>

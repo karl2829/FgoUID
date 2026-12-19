@@ -267,7 +267,7 @@ def test_low_sample_fallback_and_empty_item(db):
 
 
 def test_command_is_registered_and_known():
-    src = (Path(__file__).resolve().parent.parent / "__init__.py").read_text(encoding="utf-8")
+    src = "\n".join(p.read_text(encoding="utf-8") for p in sorted((Path(__file__).resolve().parent.parent / "commands").glob("*.py")))
     assert '@sv.on_command(("素材", "刷素材"), block=True)' in src
     block = src[src.index("KNOWN_SUBCOMMANDS = ("):src.index(")", src.index("KNOWN_SUBCOMMANDS = ("))]
     assert '"素材"' in block and '"刷素材"' in block

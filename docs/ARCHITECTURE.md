@@ -2,7 +2,7 @@
 
 > 文档体系入口。新会话按这个顺序读：
 > **本页 → [`GLOSSARY.md`](GLOSSARY.md) → [`modules/README.md`](modules/README.md) → 目标模块文档**。
-> 最后核对：2026-12-08。
+> 最后核对：2026-12-19。
 
 ## 0. 文档地图
 
@@ -70,19 +70,19 @@ data/FGOUID/fgouid.db（机器人自己的库：订阅推送状态等，**可写
 - **运行期完全不写 `fgo.db`**（它是 fgo-wiki 产物，随插件更新）；机器人自己的状态写
   `data/FGOUID/fgouid.db`（可读写）。
 - 活动/卡池数据只认**官网公告**，不再使用 Atlas/Mooncell 的预估/日服数据。
-- `core/` **不得 import `gsuid_core`**；指令注册只在 `__init__.py`。
+- `core/` **不得 import `gsuid_core`**；指令注册在 `commands/` 的域模块，根 `__init__.py` 只做装配。
 - `card/` 负责“模型 → HTML → 位图”，不查数据库。
 
 ## 4. 目录职责
 
 | 目录 | 职责 |
 |---|---|
-| `__init__.py` | 指令注册、登录/同步/刷新流程、指令路由 |
+| `__init__.py` / `commands/` | 根文件只按顺序装配；`commands/` 按域放指令注册/handler，`runtime.py` 放共享 helper/状态/`sv` 初始化 |
 | `core/` | 业务逻辑：每张卡的模型、数据库读写、设置 |
 | `card/` | 从者卡渲染工具包与素材 |
 | `templates/` | 卡片 HTML/CSS 模板（只放样式）|
 | `assets/` | 随包小图标与字体 |
-| `data/` | `fgo.db`（只读，fgo-wiki 产物）+ `FGOUID/fgouid.db`（可写）+ 运行时用户目录 |
+| `data/` | `fgo.db`（只读 fgo-wiki 产物）+ `FGOUID/fgouid.db`（可写）+ 运行时用户目录；`data/cache/` 为历史遗留缓存，不入库 |
 | `overrides/` | 人工修正表（别名、UP 名单等）|
 | `tools/` | 同步/运维脚本，不参与运行时 |
 | `tests/` | pytest 用例 |
