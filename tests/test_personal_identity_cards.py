@@ -39,3 +39,28 @@ def test_collection_stats_below_identity_and_rule_before_grid():
     assert html.find('class="owner-row"') < html.find('class="stats"') < \
         html.find('class="rule"') < html.find('class="grid"')
     assert "144 / 192" in html and "75.0%" in html
+
+
+def test_coins_ranking_top_three_uses_rank_badges():
+    rows = [{"svt_id": i, "num": 100 - i * 10, "name": f"从者{i}",
+             "total": 100, "no_total": False} for i in range(1, 5)]
+    html = coins_card.coins_html(rows, 5, owner=OWNER)
+    for i in (1, 2, 3):
+        assert f'src="../assets/rank_{i}.png"' in html
+    assert 'src="../assets/rank_4.png"' not in html
+    assert '<div class="rk">4</div>' in html
+
+
+def test_profile_quest_top_three_uses_rank_badges():
+    from core import account_card
+    model = {
+        "name": "卡尔", "lv": 188, "friend_code": "1", "start": "2016-10-15",
+        "login_days": 3650, "seq_days": 1650, "class_cnt": [],
+        "five_owned": 144, "five": 192,
+        "quest_top": [{"name": f"副本{i}", "war": "w", "n": i} for i in range(1, 5)],
+    }
+    html = account_card.profile_html(model)
+    for i in (1, 2, 3):
+        assert f'src="../assets/rank_{i}.png"' in html
+    assert 'src="../assets/rank_4.png"' not in html
+    assert '<div class="rk">4</div>' in html

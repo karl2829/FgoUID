@@ -73,3 +73,4 @@ FGO_WIKI=/path/to/fgo-wiki python tools/sync_all.py --check
 ## 开发期素材生成
 - `make_card_assets.py` —— 生成 `assets/cards/{cmd,crit,np}_{buster,arts,quick}.png`（解包卡底 + 颜色图标 + 自绘文字，字体用随包 Noto Serif SC Black（有 fonts_local 商业字体则优先））；换字/换色改 `TEXTS`/`ACCENT` 重跑。
 - `make_theme_assets.py` —— 生成共享主题层星点底纹 `assets/theme/stars.png`（固定种子，重复生成一致；改了底纹后需清卡片缓存并重出试点卡验收）。
+- `make_rank_icons.py` —— 生成排名/统计前三名徽章 `assets/rank_1~3.png`（192×192，金/银/铜月桂+数字 1/2/3，1 名小星冠；依赖 `assets/emblem.png` + 随包 Noto Serif 字体；改完需清缓存并复出抽卡排行/素材掉落/档案/硬币卡）。

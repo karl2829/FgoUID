@@ -151,3 +151,10 @@ Opus 6 张代表卡（帮助/从者/个人档案/抽卡记录/礼装/从者特�
   - `card/templates/servant_card_data.html`：`.setbar` 新增、旧 `.sethint` 删除；`.np-head .t/.stamp/.np-mark` nowrap，`.np-mod` max-width 220px + ellipsis，防止任何形态标签再挤压 NP 标题。
 - **验证**：`tests/test_servant_sets.py`（U-奥尔加玛丽/托勒密）、`tests/test_servant_card.py`（setbar/nowrap 保护）；出图验收 `fgo所长`、`fgo所长 2`、`fgo玛修`、`fgo玛修 2`、`fgo托勒密`、`fgo从者 枪 5星 伊丽莎白·巴托里`，普通从者 `fgo从者 奥伯龙` 无回归；前后图见开发工作区 `preview/special_*_compare.png`。
 - **文档**：`docs/modules/wiki-data.md` §5.1 规则 14/25 + 变更记录、`docs/CARD-STYLE.md` 从者卡行、`docs/RENDERING.md` 从者卡行。
+
+## 13. 排名/统计 1/2/3 素材统一（2026-12-19）
+
+- **素材**：升级 `assets/rank_1~3.png` 为 192×192 金/银/铜月桂奖章（深色章面 + 金属渐变环 + Noto Serif 数字 1/2/3；1 名加小星冠，2/3 名靠银/铜区分），由 `tools/make_rank_icons.py` 用自有 `assets/emblem.png` + 随包字体生成，不引入外部许可。
+- **统一落位**：抽卡群排行（64px，沿用路径）；素材掉落 TOP5（前 3 名 40px，修复旧 r1-r3 同金色）；个人档案「通关一览 TOP5」（前 3 名 24px）；从者币排行（前 3 名 36px）；4 名起保留文字/灰底数字，不套徽章。
+- **曾评估的开源替代**：Twemoji 🥇🥈🥉（CC-BY 4.0）、OpenMoji（CC BY-SA 4.0）、Lucide（ISC，无数字）、game-icons.net（CC BY 3.0，rank-1~3 为军衔杠非名次）；本地 FGO `AssetStorage_JP.txt` 有 `Image/cut700_medal_01~05`、`cut402_trophy`、`cut821_medal` 但未解包、Atlas 静态站 404，最终按用户选择采用「本地月桂升级」。
+- **测试**：`tests/test_rank_assets.py`（192×192、RGBA、三张不同）+ 素材掉落/硬币/档案的 1~3 图检查。

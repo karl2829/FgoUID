@@ -10,7 +10,7 @@
 | `star1.png`~`star5.png` | 星级整条图（解包 CommonUIAtlas，1★~5★）；`card/assets/` 也放一份（从者卡模板指向那里） |
 | `all_gold.png` | ALL 星芒图标（御主档案卡职阶分布列）|
 | `emblem.png` | 迦勒底纹章 |
-| `rank_1.png` ~ `rank_3.png` | 抽卡排行前三名金/银/铜月桂素材（`tools/make_rank_icons.py` 生成）|
+| `rank_1.png` ~ `rank_3.png` | 排名/统计前三名金/银/铜月桂奖章（192×192，金/银/铜+1/2/3，1 名加小星冠；`tools/make_rank_icons.py` 生成；抽卡排行/素材掉落 TOP5/通关一览/硬币排行共用）|
 | `help.png` | 帮助卡兜底图（渲染失败时发送）|
 | `theme/stars.png` | 共享主题层星点底纹（512×512 透明 PNG、760px 平铺，`tools/make_theme_assets.py` 生成；`templates/_theme.css` 引用）|
 | `fonts/DejaVuSans.ttf` | 渲染字体（容器里没有中文字体，符号/数字靠它）|

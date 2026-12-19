@@ -2230,7 +2230,10 @@ def profile_html(model: dict) -> str:
     grand = grand_view.cards_html_board(model.get("grand"))
 
     quests = "".join(
-        f'<div class="q"><div class="rk">{i}</div><div class="nm">{esc(q["name"][:22])}</div>'
+        '<div class="q">'
+        + (f'<div class="rk"><img src="../assets/rank_{i}.png"></div>'
+           if i <= 3 else f'<div class="rk">{i}</div>')
+        + f'<div class="nm">{esc(q["name"][:22])}</div>'
         f'<div class="war">{esc(q.get("war", "")[:16])}</div>'
         f'<div class="n">{q["n"]:,} 次</div></div>'
         for i, q in enumerate(model.get("quest_top") or [], 1))
