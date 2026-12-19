@@ -26,7 +26,7 @@
 |---|---|---|
 | **已在 wiki**（MD/raw 派生）| `servants`、`servant_cards`、`craft_essences`、`ce_details`、`mystic_codes`、`events`、`gacha`、`bond_bonus`、`svt_voice`、`aliases` | 10 |
 | **FGOUID 直连外网** | `servant_cno`、`ce_names`、`gacha_names`、`quest_names`、`shop_names`、`bond_ce`、`svt_ascension`、`bond_bonus_svt` | 8 |
-| **历史表（无同步工具）** | `item_names`、`weekly_sets` | 2 |
+| **历史表（无同步工具）** | `weekly_sets` | 1 |
 
 即：**一半已经收进来了**，剩下 8 张是这次要处理的。
 

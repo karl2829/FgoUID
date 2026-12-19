@@ -68,6 +68,7 @@
 | `teams_card2.html` | 共享阵容卡（`fgo阵容`，`core/teams_ui.py`）|
 | `teams_action.html` | 阵容详细操作（`fgo阵容 N操作`，复用 teams 面板 CSS）|
 | `quest_config_card.html` | 关卡配置卡（`fgo阵容配置` / `fgo阵容敌方配置`）|
+| `material_drop_card.html` | 素材掉落卡（`fgo素材` / `fgo刷素材`）|
 | `settings_card.html` | 设置卡（`fgo设置`）|
 | `waifu_card.html` | 今日老婆/老公（粉主题，无 `.inner` 星点）|
 | `news_card.html` | 公告（PS 推送，不在帮助卡指令内）|

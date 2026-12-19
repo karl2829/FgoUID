@@ -35,7 +35,7 @@
   | 图鉴 / 档案 / 今日老婆 | `游戏登录快照・fgo-wiki・Atlas Academy API` |
   | 卡池 / 活动日历 | `fgo-wiki・游戏官网` |
   | 共享阵容 | `Chaldea` |
-  | 关卡配置 | `fgo-wiki・Atlas Academy API` |
+  | 关卡配置 / 素材掉落 | `fgo-wiki・Atlas Academy API` |
   | 阵容操作 | `Chaldea・fgo-wiki・Atlas Academy API` |
   | 周常 | `游戏登录快照・fgo-wiki・Mooncell` |
   | 抽卡明细 / 抽卡排行 | `游戏登录快照・fgo-wiki・Atlas Academy API` |
@@ -312,6 +312,17 @@ flex 子元素**禁止用百分比高度**，一律算 px。
 | 译名 | 特性取自 fgo-wiki 翻译契约（运行时 `fgo.db.trait_entities` + 场地 `fieldAir` 等映射）；属性/职阶/关卡类型/通关后/限制类型与频率/宝具 rank/card 中文化；内部技术特性隐藏；已知场地特性显示在关卡信息 |
 | 公共骨架 | 与其它卡统一：公共外框/内框、四角、top-gloss/sheen、页眉下 `.rule` 金线、结尾 `.orn`、居中 13.5px 页脚（来源严格为 `fgo-wiki・Atlas Academy API`）；`--pad-x:40px` 保留（信息 4×242px 网格）；标题 44px（2026-12-18 全卡统一） |
 | 边界 | 战斗效果长文不在 Atlas 接口中；`场地效果/开场效果` 只有 ID 无名称，卡片显示「获取失败」；敌方技能/限制原文日文；掉落为统计估算，非必掉；两个入口当前仍共用同一张配置卡 |
+
+### E·补：素材掉落卡（2026-12-19）
+
+| 项 | 值 |
+|---|---|
+| 模块 | `core/material_drop.py`、`core/material_drop_card.py` + `templates/material_drop_card.html` |
+| 指令 | `fgo素材 <素材名>`（别名 `fgo刷素材 <素材名>`）|
+| 数据 | fgo-wiki `data/material_drops.json`：JP 常驻自由本最新 phase 掉落样本（`dropExpected × num` 为每次期望；`AP/个 = consume / 期望`）；CN 物品名优先、JP 名仅在 CN 无该素材时回退并标「日服素材」；关卡名/章节优先本地 `quest_names` |
+| 视觉 | 1080 暗金卡：顶部图标+素材名+类型；主体 `常驻自由本 TOP 5` 行（排名、副本名、章节、AP、预计 AP/个、平均每次数量、样本数）；无样本时空状态；底注「日服自由本掉落样本估算 · 非官方概率」；页脚严格 `fgo-wiki・Atlas Academy API` |
+| 算法/门槛 | 默认 `runs >= 100`；按 `AP/个` 升序（同值按样本量降序）；无达标样本才展示低样本并明示；首版仅常驻自由本，不含活动/主线/修炼场 |
+| 边界 | 运行期只读 DB + Atlas CDN 图标；不联网查掉落；渲染失败降级文字；不把 JP 样本写成 CN 官方掉率 |
 
 ### E·补：详细操作卡（2026-12-17）
 

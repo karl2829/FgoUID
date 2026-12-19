@@ -120,12 +120,19 @@ fgo<功能>
 | 从者↔羁绊礼装 | `bond_ce`（wiki）|
 | 头像（日服从者）| Atlas JP Faces `Faces/f_{id}0.png` |
 
+### 3.7B 素材掉落 / 刷本推荐（公共 wiki，不读个人快照）
+| 数据 | 来源 |
+|---|---|
+| 素材名称/类型/图标 | fgo-wiki `data/material_drops.json`（Atlas CN `nice_item` 优先；CN 无此物品时回退 JP 名）→ `item_names` |
+| 素材→常驻自由本掉落/期望/样本 | fgo-wiki `data/material_drops.json`（Atlas JP `nice/free` quest latest phase）+ `quest_names`（CN 关卡名/章节）→ `material_drop_quests` |
+| 掉落口径 | `expected_per_run = dropExpected × num`；`AP/个 = consume / expected_per_run`；只按样本 `runs` 参考，非官方概率；首版仅常驻自由本 |
+
 ### 3.8 阵容 / 关卡配置 / 操作（Chaldea + Atlas + fgo-wiki，不读个人快照）
 | 数据 | 来源 |
 |---|---|
 | 玩家共享阵容、队伍 actions | Chaldea：`api.chaldea.center/api/v1/teams/`（关卡结构走 `api.atlas.chaldea.center`） |
 | 关卡 phase、敌方、掉落、编队限制、通关奖励 | Atlas Academy API：`/nice/JP/quest/{id}/{phase}`、item 元数据 `/nice/JP/item/{id}` |
-| 物品名、特性译名、本地从者/技能元数据 | fgo-wiki（经每日同步落 `fgo.db`：`item_names`/`trait_entities`/`servant_card_entities`） |
+| 物品名、特性译名、本地从者/技能元数据 | fgo-wiki（经每日同步落 `fgo.db`：`item_names`/`trait_entities`/`servant_card_entities`）；`item_names` 现由素材掉落契约同步（CN 名优先） |
 | 从者头像/礼装头像/御主礼装图标/职阶图标/敌方头像 | Atlas CDN（Faces/Enemys/CharaGraph/MysticCode/ClassIcons）+ 本地 `card/assets` |
 | 礼装名 | `ce_names`（fgo-wiki 同步） |
 
@@ -227,7 +234,8 @@ fgo<功能>
 | `svt_voice` | wiki 从者召唤台词 | `tools/sync_voice.py` |
 | `svt_ascension` / `svt_forms` | **wiki `data/ascension.json`**（原 Atlas nice；`forms` 含阶段/灵衣/属性覆盖）| `tools/sync_ascension.py` |
 | `aliases` | wiki alias_map + 例外表 + 自定义 | `fix_default_aliases` / `aliases.py` |
-| `item_names` | 历史脚本（当前流水线未更新）| — |
+| `item_names` | **wiki `data/material_drops.json`**（CN 物品名优先，JP 兜底；含 type/icon）| `tools/sync_material_drops.py` |
+| `material_drop_quests` | **wiki `data/material_drops.json`**（JP 常驻自由本掉落样本）| `tools/sync_material_drops.py` |
 | `weekly_sets` | 历史脚本（当前流水线未更新）| — |
 
 ## 六、请求与缓存策略
@@ -251,7 +259,7 @@ fgo<功能>
    - 从者中文名：国服已实装用 Atlas CN 名称（wiki MD）；日服独有从者使用 fgo-wiki 中文试译（人工覆盖/记忆库/离线 AI 缓存，随 wiki `CN_TL` 契约同步），卡片标「日服试译 · 非官方」，官方 CN 实装后自动切换。
 2. **截图类快照可能滞后**：礼装获取途径来自 Mooncell 快照 `raw/acquisition/ces.json`，礼装新出时可能缺。
 3. **CDN 依赖**：头像/立绘全在 `static.atlasacademy.io`，抽风时卡片会黑块（已做 LRU + 预热 + 失败退本地图标）。
-4. **历史表**：`item_names` / `weekly_sets` 当前没有同步工具（`daily` 会用 `weekly_sets`），需要时补 `tools/sync_items.py`。
+4. **历史表**：`weekly_sets` 当前没有同步工具（`daily` 会用 `weekly_sets`），需要时补 `tools/sync_items.py`；`item_names` 已改由 `sync_material_drops.py` 从素材掉落契约同步（CN 优先）。
 5. **日服数据**：从者/头像走 Atlas JP；日服专属从者在羁绊户口里单独标「日」。
 6. **Chaldea 是社区接口**：偶尔超时，阵容卡已有超时提示。
 7. **新增数据源时**：先在本表登记来源和落库位置，再写 `tools/sync_<名>.py` 并登记到 `tools/sync_all.py` 的 STEPS；
