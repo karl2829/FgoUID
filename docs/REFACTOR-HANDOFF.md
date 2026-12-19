@@ -42,9 +42,9 @@ FGOUID 从者/卡模型改单行存储，`servants` / `servant_cards` 兼容视�
 ## 验证命令
 
 ```bash
-cd /home/user/fgo-wiki && FGO_WIKI=$PWD python3 scripts/gen_canonical_servants.py
-cd /home/user/fgo/FGOUID && FGO_WIKI=/home/user/fgo-wiki python3 tools/sync_all.py
-cd /home/user/fgo/FGOUID && bash tools/test.sh
+cd ~/fgo-wiki && FGO_WIKI=$PWD python3 scripts/gen_canonical_servants.py
+cd ~/fgo/FGOUID && FGO_WIKI=~/fgo-wiki python3 tools/sync_all.py
+cd ~/fgo/FGOUID && bash tools/test.sh
 ```
 
 ## 注意

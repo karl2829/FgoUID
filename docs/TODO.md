@@ -297,7 +297,7 @@ Mooncell 上也确认 10 周年福袋关联 3 个池（10周年纪念福袋 + De
 - 仓库瘦身 81MB → 14MB（`tools/prune_db_history.sh`）
 - 整理项目结构：根 `AGENTS.md` + 9 个目录 README
 - 清理死代码（`core/play.py`、`tools/sync_master_names.py`）
-- 去掉硬编码 `/home/user/fgo-wiki`，改 `FGO_WIKI` 环境变量
+- 去掉硬编码 `~/fgo-wiki`，改 `FGO_WIKI` 环境变量
 
 ## Chaldea 抽卡统计核对（2026-12-02）
 
@@ -372,7 +372,7 @@ Chaldea: (481 − 29) / (39,290 − 29) = 452 / 39,261 = 1.1506% → 1.15%
 - [x] **每日增量数据同步（20:00）**（2026-12-05）
       - `tools/daily_sync.py`：wiki `sync_all.py` → FGOUID `sync_all.py` → 提交部署
       - 增量方式：从者/礼装用 basic 列表 diff（每区 1 请求），御主礼装用 +10 步长探测
-      - cron：`0 20 * * * /home/user/fgo/.venv/bin/python /home/user/fgo/FGOUID/tools/daily_sync.py`
+      - cron：`0 20 * * * ~/fgo/.venv/bin/python ~/fgo/FGOUID/tools/daily_sync.py`
       - 修掉的坑：cron 缺代理会挂死、wiki 脚本不认 FGO_WIKI、sync_cards 会重建玛修手工卡、
         sync_bond_bonus 列数不匹配、generate_ce 导出新鲜时漏掉新礼装
 - [x] **国服 No.459 所罗门补进数据**（2026-12-05）

@@ -8,9 +8,9 @@
 
 - FGOUID 是 **GsCore（早柚核心）** 的 FGO 国服查询插件：**只做指令，不接 AI 对话**，
   一条指令返回一张图。用户是真实玩家（测试期 9 人绑定），**数据准确性第一**。
-- 仓库：`/home/user/fgo/FGOUID`，分支 `master`；以 `git log -1` 为准（2026-12-18 完成卡片视觉优化与共享主题层全卡生效，见 [`CARD-OPTIMIZATION.md`](CARD-OPTIMIZATION.md)）。
+- 仓库：`~/fgo/FGOUID`，分支 `master`；以 `git log -1` 为准（2026-12-18 完成卡片视觉优化与共享主题层全卡生效，见 [`CARD-OPTIMIZATION.md`](CARD-OPTIMIZATION.md)）。
 - 远端：`origin`（GitHub `karl2829/FgoUID`）和 `server`（服务器裸仓库）均已同步到 `master` 最新提交。
-- 服务器：`karl@YOUR_SERVER_HOST`，容器 `ng-gscore`，插件目录 `/opt/ng-data/gscore/plugins/FGOUID`。
+- 服务器：`<部署用户>@<部署主机>`，容器 `ng-gscore`，插件目录 `/opt/ng-data/gscore/plugins/FGOUID`。
 - 测试：`bash tools/test.sh` → 全量用例通过；`python3 tools/check_docs.py` → 通过。
 - 最近一次部署（2026-12-18）：共享主题层（展示衬线标题/星点底纹/金条与面板 token，`FGOUID_THEME=0` 可关）已全卡生效；`deploy.sh` 清缓存补根目录 `*.img`（ce/help）；全卡抽样验证通过，作为上线版冻结。
 
@@ -18,10 +18,10 @@
 
 | 东西 | 位置 |
 |---|---|
-| 插件本体 | `/home/user/fgo/FGOUID`（`master`）|
-| 数据仓库 | `/home/user/fgo-wiki`（`main`，dsh 已有 ACL 读写）|
-| 预览图 | `/home/user/fgo/preview/` |
-| 服务器 | `karl@YOUR_SERVER_HOST`，密钥 `~/.ssh/id_ed25519_gscore` |
+| 插件本体 | `~/fgo/FGOUID`（`master`）|
+| 数据仓库 | `~/fgo-wiki`（`main`，dsh 已有 ACL 读写）|
+| 预览图 | `~/fgo/preview/` |
+| 服务器 | `<部署用户>@<部署主机>`，密钥 `~/.ssh/id_ed25519_gscore` |
 | 容器 | `ng-gscore`，插件目录 `/opt/ng-data/gscore/plugins/FGOUID` |
 | 用户数据 | 容器内 `/gsuid_core/data/FGOUID/`（**不在插件目录，重装不丢**）|
 | 裸仓库 | `/opt/ng-data/repos/FGOUID.git`（服务器从这里 reset）|
@@ -29,7 +29,7 @@
 
 ## 2.1 上游 fgo-wiki（知识库）
 
-- `/home/user/fgo-wiki` 是**独立仓库**（`main`，`origin git@github.com:karl2829/fgo-wiki.git`），不是 FGOUID 的子目录。
+- `~/fgo-wiki` 是**独立仓库**（`main`，`origin git@github.com:karl2829/fgo-wiki.git`），不是 FGOUID 的子目录。
 - FGOUID 的公共 wiki 卡只读自己的 `data/fgo.db`，不直连 Atlas/Mooncell；数据由 fgo-wiki 生成后，经 FGOUID `tools/sync_*.py` 入库。
 - **无区服 canonical（2026-12-15 收尾）**：`entities/{servants,craft-essences,events,gacha}/<id>.md` 都是单文件，
   没有 CN/JP 目录；中文/日文是字段，国服实装写 `## 进度`。旧 `entities/*/CN|JP` 不允许再生成。
@@ -222,28 +222,28 @@
 ### 第 4 步：测试与实测
 
 ```bash
-cd /home/user/fgo/FGOUID
+cd ~/fgo/FGOUID
 bash tools/test.sh                 # 533 个用例起步，新增功能要加用例
 python3 tools/check_docs.py        # 模块文档日期与代码提交一致
 ```
 
-出图必须实测。**`ws_test.sh` 在工作区根目录 `/home/user/fgo/tools/ws_test.sh`，不在 `FGOUID/tools/`**（插件仓库里只有 `render_card.py` / `render_base.py` / `test.sh` 等）。
+出图必须实测。**`ws_test.sh` 在工作区根目录 `~/fgo/tools/ws_test.sh`，不在 `FGOUID/tools/`**（插件仓库里只有 `render_card.py` / `render_base.py` / `test.sh` 等）。
 
-端到端（需要 `~/.ssh/id_ed25519_gscore`、服务器 `karl@YOUR_SERVER_HOST`、容器 `ng-gscore`）：
+端到端（需要 `~/.ssh/id_ed25519_gscore`、服务器 `<部署用户>@<部署主机>`、容器 `ng-gscore`）：
 
 ```bash
 # 1) 发指令，图片落在容器的 /tmp/ws_img_0.png
-SAVE_IMG=1 bash /home/user/fgo/tools/ws_test.sh 'fgo新指令' 30
+SAVE_IMG=1 bash ~/fgo/tools/ws_test.sh 'fgo新指令' 30
 
 # 2) 从服务器容器取回本地
-ssh karl@YOUR_SERVER_HOST 'docker cp ng-gscore:/tmp/ws_img_0.png /tmp/ws_img_0.png'
-scp karl@YOUR_SERVER_HOST:/tmp/ws_img_0.png /home/user/fgo/preview/new.png
+ssh <部署用户>@<部署主机> 'docker cp ng-gscore:/tmp/ws_img_0.png /tmp/ws_img_0.png'
+scp <部署用户>@<部署主机>:/tmp/ws_img_0.png ~/fgo/preview/new.png
 ```
 
-如果新会话没有 `/home/user/fgo/tools/ws_test.sh` 或没有 SSH key，**不要硬用 ws_test**，改用离线渲染：
+如果新会话没有 `~/fgo/tools/ws_test.sh` 或没有 SSH key，**不要硬用 ws_test**，改用离线渲染：
 
 ```bash
-cd /home/user/fgo/FGOUID
+cd ~/fgo/FGOUID
 ../.venv/bin/python tools/render_card.py 704000 -o out/card.png   # 从者卡
 ../.venv/bin/python tools/render_base.py -o out/base.png          # 基础模板
 ```
@@ -272,25 +272,25 @@ bash tools/deploy.sh --no-restart # 只更新代码+清缓存（纯文档/模板
 
 ```bash
 # ① 提交并推两个远端
-cd /home/user/fgo/FGOUID
+cd ~/fgo/FGOUID
 git add -A && git commit -m "..." && git push origin master && git push server master
 
 # ② 服务器取代码
-ssh -i ~/.ssh/id_ed25519_gscore karl@YOUR_SERVER_HOST \
+ssh -i ~/.ssh/id_ed25519_gscore <部署用户>@<部署主机> \
   'cd /opt/ng-data/gscore/plugins/FGOUID &&
    git fetch /opt/ng-data/repos/FGOUID.git master -q && git reset --hard FETCH_HEAD -q'
 
 # ③ 清渲染缓存（改模板/样式/卡片必做）
-ssh -i ~/.ssh/id_ed25519_gscore karl@YOUR_SERVER_HOST \
+ssh -i ~/.ssh/id_ed25519_gscore <部署用户>@<部署主机> \
   'docker exec ng-gscore sh -c "rm -f /gsuid_core/data/FGOUID/cards/*.img /gsuid_core/data/FGOUID/*.img"'
 
 # ④ 看有没有人在登录同步（有就等）
-ssh -i ~/.ssh/id_ed25519_gscore karl@YOUR_SERVER_HOST \
+ssh -i ~/.ssh/id_ed25519_gscore <部署用户>@<部署主机> \
   'docker logs ng-gscore --since 5m 2>&1 | grep -E "同步进度|同步完成|开始首次"'
 
 # ⑤ 没有同步在跑 → 重启并确认
-ssh -i ~/.ssh/id_ed25519_gscore karl@YOUR_SERVER_HOST 'docker restart ng-gscore'
-ssh -i ~/.ssh/id_ed25519_gscore karl@YOUR_SERVER_HOST \
+ssh -i ~/.ssh/id_ed25519_gscore <部署用户>@<部署主机> 'docker restart ng-gscore'
+ssh -i ~/.ssh/id_ed25519_gscore <部署用户>@<部署主机> \
   'docker logs ng-gscore --since 2m 2>&1 | grep "插件FGOUID导入成功"'
 ```
 

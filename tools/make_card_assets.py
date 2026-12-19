@@ -7,13 +7,15 @@
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "cards"
-RAW = "/home/user/fgo-wiki/raw/apk_cn_2.129.1/assets_cn_2.129.1/_slices/CommandAtlas"
+RAW = os.path.join(os.environ.get("FGO_WIKI", str(Path.home() / "fgo-wiki")),
+                   "raw/apk_cn_2.129.1/assets_cn_2.129.1/_slices/CommandAtlas")
 BASES = {
     "buster": "038__143-489_135x172.png",
     "arts": "036__530-459_135x171.png",

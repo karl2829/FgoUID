@@ -352,7 +352,7 @@ FGOUID：`tools/sync_from_wiki.py`（扫目录建 servants 表）、`tools/sync_
 
 运行：
 ```bash
-FGO_WIKI=/home/user/fgo-wiki python3 scripts/canonicalize_servant.py 704000 406000 2801400 800100
+FGO_WIKI=~/fgo-wiki python3 scripts/canonicalize_servant.py 704000 406000 2801400 800100
 ```
 
 输出在 `entities/servants_canonical/`（临时目录，未覆盖现有 MD）：

@@ -27,17 +27,32 @@ import time
 from pathlib import Path
 
 PKG = Path(__file__).resolve().parent.parent          # FGOUID/tools/ → FGOUID
-if not (PKG / "data" / "fgo.db").is_file():            # 兜底（从别处拷贝也能跑）
-    PKG = Path("/home/user/fgo/FGOUID")
 ROOT = PKG.parent
-WIKI = Path("/home/user/fgo-wiki")
+
+
+def _cfg_text(name: str) -> str:
+    """读 ~/.config/fgouid/<name> 单行配置；不进仓库。"""
+    p = Path.home() / ".config" / "fgouid" / name
+    try:
+        for line in p.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#"):
+                return line
+    except OSError:
+        pass
+    return ""
+
+
+WIKI = Path(os.environ.get("FGO_WIKI") or _cfg_text("wiki")
+            or (Path.home() / "fgo-wiki")).expanduser()
 DB = PKG / "data" / "fgo.db"
-DEPS = Path("/home/user/fgo/.deps")
+DEPS = Path(os.environ.get("FGOUID_DEPS") or _cfg_text("deps")
+            or (ROOT / ".deps")).expanduser()
 LOCK = Path("/tmp/fgouid_daily_sync.lock")
 BACKUP = Path("/tmp/fgo.db.daily.bak")
 PY = sys.executable
 SSH_KEY = Path.home() / ".ssh" / "id_ed25519_gscore"
-SERVER = "karl@YOUR_SERVER_HOST"
+SERVER = os.environ.get("FGOUID_SERVER") or _cfg_text("server")
 
 
 def log(msg: str = "") -> None:
@@ -137,13 +152,16 @@ def deploy() -> None:
                                    capture_output=True, text=True)
                 log(f"  · fgo.db push {remote}：{'ok' if r.returncode == 0 else '失败 ' + _tail(r.stderr, 3)}")
             # 服务器取代码（DB 每查询现开，不需要重启容器）
-            cmd = (f"cd /opt/ng-data/gscore/plugins/FGOUID && "
-                   f"git fetch /opt/ng-data/repos/FGOUID.git master -q && "
-                   f"git reset --hard FETCH_HEAD -q && git log --oneline -1")
-            r = subprocess.run(["ssh", "-i", str(SSH_KEY), "-o", "BatchMode=yes",
-                                "-o", "ConnectTimeout=15", SERVER, cmd],
-                               capture_output=True, text=True, timeout=120)
-            log(f"  · 服务器：{'已更新 ' + _tail(r.stdout, 1) if r.returncode == 0 else '更新失败 ' + _tail(r.stderr, 3)}")
+            if not SERVER:
+                log("  · 未配置部署主机（FGOUID_SERVER 或 ~/.config/fgouid/server），跳过服务器更新")
+            else:
+                cmd = (f"cd /opt/ng-data/gscore/plugins/FGOUID && "
+                       f"git fetch /opt/ng-data/repos/FGOUID.git master -q && "
+                       f"git reset --hard FETCH_HEAD -q && git log --oneline -1")
+                r = subprocess.run(["ssh", "-i", str(SSH_KEY), "-o", "BatchMode=yes",
+                                    "-o", "ConnectTimeout=15", SERVER, cmd],
+                                   capture_output=True, text=True, timeout=120)
+                log(f"  · 服务器：{'已更新 ' + _tail(r.stdout, 1) if r.returncode == 0 else '更新失败 ' + _tail(r.stderr, 3)}")
     if not wiki_changed and not db_changed:
         log("  · 没有数据变更")
 
@@ -169,8 +187,15 @@ def main() -> int:
 
     log("① wiki 同步（增量）…")
     rc, out = _run([PY, str(WIKI / "scripts" / "sync_all.py")], WIKI, timeout=3600)
-    log(_tail(out, 12))
+    log(_tail(out, 80 if rc != 0 else 12))
     if rc != 0:
+        try:
+            lp = ROOT / "logs" / "wiki_sync_last.log"
+            lp.parent.mkdir(parents=True, exist_ok=True)
+            lp.write_text(out or "", encoding="utf-8")
+            log(f"（完整 wiki 同步输出：{lp}）")
+        except OSError:
+            pass
         log(f"❌ wiki 同步失败（exit {rc}），本轮不落库")
         return 1
 

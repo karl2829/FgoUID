@@ -534,7 +534,7 @@ fgo从者特攻对象 <从者> [类别]   → find_servants + tokou.combo_groups
   `core/servant_detail.py`、`core/servant_detail_card.py`、`templates/servant_detail_card.html`。
 - **验证**：`tests/test_jp_translation.py` 覆盖默认 CN_TL、JP 原文、中文搜索、`cn_released=0`、
   current/latest 分离、卡/资料卡标识、官方 CN 不误用；实际出图用
-  `FGO_WIKI=/home/user/fgo-wiki bash tools/render_card.py 2501700` 与四类资料卡核对。
+  `FGO_WIKI=~/fgo-wiki bash tools/render_card.py 2501700` 与四类资料卡核对。
 - **限制**：试译为日服先行版本的 AI/记忆库译文，不替代官方 CN；canonical 的资料/语音只保留 `### 日文` 原文段（不标中文），
   卡片羁绊礼装文本、`traits.json`/`tokou.json` 中的 JP-only 名称仍保持原文/人工补，后续可按需接入同一翻译解析器。
 
@@ -550,9 +550,9 @@ fgo从者特攻对象 <从者> [类别]   → find_servants + tokou.combo_groups
 ## 8. 验证
 
 ```bash
-cd /home/user/fgo/FGOUID
-FGO_WIKI=/home/user/fgo-wiki python3 tools/sync_all.py          # 21/21
-FGO_WIKI=/home/user/fgo-wiki python3 tools/sync_all.py --check  # 只读对比
+cd ~/fgo/FGOUID
+FGO_WIKI=~/fgo-wiki python3 tools/sync_all.py          # 21/21
+FGO_WIKI=~/fgo-wiki python3 tools/sync_all.py --check  # 只读对比
 bash tools/test.sh                                              # 含契约门禁
 ```
 
@@ -562,9 +562,9 @@ bash tools/test.sh                                              # 含契约门�
 
 ```bash
 # 0) wiki 契约补 append_skills 后，重新生成 + 落库（数据存在，只是契约没解析）
-cd /home/user/fgo-wiki && FGO_DEPS=/home/user/fgo/.deps \
+cd ~/fgo-wiki && FGO_DEPS=~/fgo/.deps \
   python3 scripts/gen_servant_cards.py
-cd /home/user/fgo/FGOUID && FGO_WIKI=/home/user/fgo-wiki \
+cd ~/fgo/FGOUID && FGO_WIKI=~/fgo-wiki \
   python3 tools/sync_cards_all.py
 
 # 1) 模型/条数/套号/占位符（不依赖渲染器）
@@ -572,10 +572,10 @@ cd /home/user/fgo/FGOUID && FGO_WIKI=/home/user/fgo-wiki \
 
 # 2) 出图实测（先清缓存）
 rm -f data/FGOUID/cards/*.img
-SAVE_IMG=1 bash /home/user/fgo/tools/ws_test.sh 'fgo从者技能 玛修' 30
-SAVE_IMG=1 bash /home/user/fgo/tools/ws_test.sh 'fgo从者技能 玛修 2' 30
-SAVE_IMG=1 bash /home/user/fgo/tools/ws_test.sh 'fgo从者宝具 卫宫' 30
-SAVE_IMG=1 bash /home/user/fgo/tools/ws_test.sh 'fgo从者追加技能 玛修' 30
+SAVE_IMG=1 bash ~/fgo/tools/ws_test.sh 'fgo从者技能 玛修' 30
+SAVE_IMG=1 bash ~/fgo/tools/ws_test.sh 'fgo从者技能 玛修 2' 30
+SAVE_IMG=1 bash ~/fgo/tools/ws_test.sh 'fgo从者宝具 卫宫' 30
+SAVE_IMG=1 bash ~/fgo/tools/ws_test.sh 'fgo从者追加技能 玛修' 30
 ```
 
 手工核对：

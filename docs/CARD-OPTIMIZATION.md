@@ -119,7 +119,7 @@ Opus 6 张代表卡（帮助/从者/个人档案/抽卡记录/礼装/从者特�
 1. 读 [`CARD-STYLE.md`](CARD-STYLE.md) §2（标题 44 / 内边距 40 / 组件规范 / 主题层）与 [`RENDERING.md`](RENDERING.md) §5.2。
 2. 模板：`body padding:40px`、`bleed=40`、页脚来源/版权符合 `tests/test_footer_sources.py`；主标题如不是 `h1/.title/.head .name/.head .t/.hd-l .name/.htx .tt/.sec-h .t/.sec .t`，给元素加 `.theme-title`；保证 `<div class="inner">` 与 `--bg-top/base/bottom` 变量（否则主题底纹不生效/被覆盖成默认暗色）。
 3. 字号下限：正文 ≥12px、微标签 ≥11px；页脚 13.5px `#8E9CB0`；不要动数据规则。
-4. 测试：`bash tools/test.sh -q`、`/home/user/fgo/.venv/bin/python tools/check_docs.py`（或对应 venv）；渲染改动的卡并前后对比，检查图高/溢出/对比度。
+4. 测试：`bash tools/test.sh -q`、`~/fgo/.venv/bin/python tools/check_docs.py`（或对应 venv）；渲染改动的卡并前后对比，检查图高/溢出/对比度。
 5. 文档：改样式更新 `CARD-STYLE.md`、`RENDERING.md`；改模块行为更新对应 `docs/modules/*.md`（`updated:` + 变更记录）；素材/工具变更更新 `assets/README.md`/`tools/README.md`。
 6. 部署：`bash tools/deploy.sh`（会清 `cards/*.img` 与根目录 `*.img`）；只有 `--no-restart` 且纯模板/文档才可跳过重启；若改 Python 需等无登录同步再重启。部署后至少复出受影响卡；改主题/全局模板要复出代表卡。
 7. 若要让 Opus 评估：挑 6–8 张代表卡（帮助/从者/档案/记录/礼装/特性必备），压 560px，单次调用，预算上限 $0.4 内；结果必须筛选。

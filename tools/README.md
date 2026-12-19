@@ -30,9 +30,9 @@ FGO_WIKI=/path/to/fgo-wiki python tools/sync_all.py --check
 
 ## 实测出图（ws_test 不在本目录）
 
-`ws_test.sh` 在工作区根目录 `/home/user/fgo/tools/ws_test.sh`，**不在 `FGOUID/tools/`**；
+`ws_test.sh` 在工作区根目录 `~/fgo/tools/ws_test.sh`，**不在 `FGOUID/tools/`**；部署/同步路径读 `~/.config/fgouid/`；
 它通过模拟 WS 适配器向服务器上的 GsCore 发一条指令，需要 `~/.ssh/id_ed25519_gscore`、
-服务器 `karl@YOUR_SERVER_HOST` 和容器 `ng-gscore`。取图命令见 `docs/HANDOFF.md` 第 4 步。
+服务器 `<部署用户>@<部署主机>` 和容器 `ng-gscore`。取图命令见 `docs/HANDOFF.md` 第 4 步。
 
 没有 SSH/ws_test 时用本目录的离线渲染：
 - `render_card.py`：从 `data/fgo.db` 渲染一张从者卡；

@@ -10,7 +10,14 @@
 # 否则会打断用户登录同步（用户会以为登录失败）。脚本会自动等待。
 set -euo pipefail
 
-SERVER="${SERVER:-karl@YOUR_SERVER_HOST}"
+SERVER="${FGOUID_SERVER:-${SERVER:-}}"
+if [ -z "$SERVER" ] && [ -f "$HOME/.config/fgouid/server" ]; then
+  SERVER="$(head -n 1 "$HOME/.config/fgouid/server" | tr -d '\r\n')"
+fi
+if [ -z "$SERVER" ]; then
+  echo "未配置部署主机：设置 FGOUID_SERVER 或写入 ~/.config/fgouid/server" >&2
+  exit 2
+fi
 KEY="${KEY:-$HOME/.ssh/id_ed25519_gscore}"
 CONTAINER="${CONTAINER:-ng-gscore}"
 PLUGIN_DIR="${PLUGIN_DIR:-/opt/ng-data/gscore/plugins/FGOUID}"
