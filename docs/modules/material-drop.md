@@ -2,7 +2,7 @@
 module: material-drop
 title: 素材掉落与刷本推荐
 status: stable
-updated: 2026-12-19
+updated: 2026-12-20
 code: [commands/material_drop.py, core/material_drop.py, core/material_drop_card.py, templates/material_drop_card.html, tools/sync_material_drops.py, core/help_card.py, commands/runtime.py]
 tests: [tests/test_material_drop.py, tests/test_material_drop_card.py, tests/test_sync_all.py, tests/test_data_contract.py, tests/test_footer_sources.py, tests/test_help_card.py]
 depends: [wiki-data]
@@ -236,3 +236,4 @@ fgo素材 龙之牙 活动
 | 2026-12-19 | 体验优化：增加推荐等级徽标；其他掉落带素材小图标；放宽卡片内边距与间距，缓解拥挤 | 本次 |
 | 2026-12-19 | 定版文档：明确输出路由、卡片/文字输出规则、范围文案表、排序截断与降级；其他掉落改为与 `fgo阵容配置` 同一掉落展示顺序（金/银/铜素材→秘石/魔石/辉石→金/银棋子等，按 dropPriority/priority） | 本次 |
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/material_drop.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
+| 2026-12-20 | 共享 `commands/runtime.py` 的安全/异步/落盘修复，本模块行为未变 | 本次 |

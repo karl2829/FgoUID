@@ -2,7 +2,7 @@
 module: gacha-history
 title: 抽卡记录
 status: stable
-updated: 2026-12-19
+updated: 2026-12-20
 code: [core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/rating.py, core/poolname.py, core/account_card.py, commands/gacha_history.py, commands/runtime.py]
 tests: [tests/test_hist_store.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_pool_window.py]
 depends: [login-import, gacha-event]
@@ -495,3 +495,4 @@ depends: [login-import, gacha-event]
 | 2026-12-16 | 记录卡恢复竖排：评级标题在上、出货率在下；同一 `.verdict-line` 外层用 `<br>` + 内联 span 保持共用一份渐变 | 本次 |
 | 2026-12-18 | 抽卡明细支持 `fgo导入`：无 sync 旧档回退 `model.year_pool_draws`（再退 `year_pools`），新导入用 `sync.nums`；全部池显示未统计·无逐抽记录，核实抽数=0、已统计=0；测试同步 | 本次 |
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/gacha_history.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
+| 2026-12-20 | 共享 `commands/runtime.py` 的安全/异步/落盘修复，本模块行为未变 | 本次 |
