@@ -3,7 +3,7 @@ module: profile
 title: 个人数据
 status: stable
 updated: 2026-12-19
-code: [core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/nickname.py]
+code: [core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/nickname.py, commands/profile.py, commands/runtime.py]
 tests: [tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_nickname.py]
 depends: [login-import, wiki-data]
 ---
@@ -219,8 +219,8 @@ depends: [login-import, wiki-data]
 | 身份条 | `core/player_identity.py` | 御主名/UID/中意从者头像，个人数据卡共用 |
 | 硬币 | `core/coins_card.py` | 排行/单查 |
 | 周常 | `core/daily.py` + `daily_card.py` | 圣杯/礼物箱/星图/登录 |
-| 指令 | `commands/records.py::fgo_profile/fgo_collection/fgo_my_bonds/fgo_coins/fgo_daily` | 入口；新命令 `我的图鉴`/`我的硬币` |
-| 指令 | `commands/misc.py::fgo_my_servants` | `我的从者` / `我的百级从者` |
+| 指令 | `commands/profile.py::fgo_profile/fgo_collection/fgo_bond_level_list/fgo_coins/fgo_daily` | 入口；新命令 `我的图鉴`/`我的硬币` |
+| 指令 | `commands/profile.py::fgo_my_servants` | `我的从者` / `我的百级从者` |
 
 ## 7. 配置与开关
 
@@ -289,3 +289,4 @@ depends: [login-import, wiki-data]
 | 2026-12-15 | 档案/账号卡评级改用统一入口 `core/rating.py::rating`，评级标签与出货率数字同用群排行等级色 | 本次 |
 | 2026-12-16 | 档案/账号卡评级与出货率改用 `rating.style` 的 `TIER_STYLE`；冠位欧皇为蓝金文字渐变 | 本次 |
 | 2026-12-16 | 账号记录卡「评级 + 百分比」合并到 `.verdict-line`，百分比用 `span.rate-num` 只控字号；冠位渐变改橙红→金 183deg | 本次 |
+| 2026-12-19 | 指令入口按模块文档边界归位到 `commands/profile.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |

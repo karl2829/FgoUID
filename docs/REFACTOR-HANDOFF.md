@@ -79,14 +79,18 @@ cd ~/fgo/FGOUID && bash tools/test.sh
   解说/效果不再为空，帮助卡计数 2515 / 2725。
 
 
-## 2026-12-19 指令模块拆分（`__init__.py` 4528 行 → 根装配 + `commands/`）
+## 2026-12-19 指令模块拆分（按 `docs/modules` 模块归属）
 
-- 根 `__init__.py` 只按原顺序 import `commands/`，不再放业务代码。
-- `commands/` 按域拆成 `help.py`、`admin.py`、`wiki.py`、`teams.py`、`fun_settings.py`、`personal.py`、`ops.py`、`login.py`、`records.py`、`misc.py`；
-  共享 helper/常量/可变状态/`sv` 初始化集中在 `commands/runtime.py`。
-- **导入顺序是行为的一部分**：GsCore 对同一触发器按注册顺序处理，重叠命令依赖先注册者；不要在根 `__init__.py` 随意重排模块。
-- 跨模块调用（`fgo_event→fgo_calendar`、`_settings_dispatch→fgo_set_hist`、空格分发）改为函数内局部 import，避免循环依赖与提前注册。
-- 可变全局状态（如 `_SESSIONS`、`_PREWARM_TASK`、`_SYNC_QUEUE`）由 handler 通过 `_runtime.<name>` 访问，保证与 runtime helper 共享同一对象。
-- 插件名改为取实际安装目录名（`PLUGIN_NAME = Path(__file__).resolve().parents[1].name`），因此 `git clone https://github.com/karl2829/FgoUID.git` 默认目录 `FgoUID` 可直接加载；老目录 `FGOUID` 仍兼容。
-- `data/cache/asc`（旧版误入库的 459 个 Atlas raw 缓存，约 64MB，运行期无引用）已清出仓库并加入 `.gitignore`。
-- 验证：`bash tools/test.sh` 全量通过；全新 GsCore 容器以目录名 `FgoUID` 导入、`fgo测试/帮助/摩根` 冒烟通过（见发布演练记录）。
+- 根 `__init__.py` 只装配并按顺序 flush 延迟注册；不再放业务代码。
+- `commands/` 与 `docs/modules` **一一对应**（14 个模块文件）：
+  `wiki_data.py`、`alias.py`、`bond_bonus.py`、`gacha_event.py`、`material_drop.py`、`chaldea.py`、
+  `login_import.py`、`gacha_history.py`、`profile.py`、`fun.py`、`summary.py`、`settings.py`、`ops.py`、`search_routing.py`。
+  模块内 handler 归属以模块文档为准（例如 `fgo_allow_*` 在 `login_import.py`、`fgo_event/fgo_gacha/fgo_calendar` 在 `gacha_event.py`、
+  `fgo_notice_test` 在 `settings.py`、`fgo_prewarm` 在 `ops.py`、`fgo_any/fgo_space_dispatch` 在 `search_routing.py`）。
+- 共享 helper/常量/可变状态仍集中在 `commands/runtime.py`；`_settings_dispatch` 等跨模块调用改为函数内局部 import。
+- **注册顺序**：GsCore 对同优先级触发器按注册顺序处理。模块按文档拆分后 handler 天然交错，不能再靠 import 顺序；
+  `runtime.py` 用 `_HANDLER_ORDER`（原始 59 个 handler 顺序）+ `_DeferredSV` 缓冲装饰器，根入口最后 `flush_registrations()`
+  统一按原顺序注册。新增/改名 handler 必须同步 `_HANDLER_ORDER`；测试 `tests/test_plugin_layout.py` 锁定模块集合、根装配顺序和注册表。
+- 插件名取实际安装目录名（`PLUGIN_NAME = Path(__file__).resolve().parents[1].name`），`git clone .../FgoUID.git` 默认目录 `FgoUID` 可直接加载；老目录 `FGOUID` 兼容。
+- `data/cache/asc`（旧版误入库 459 个 Atlas raw 缓存，约 64MB，运行期无引用）已从当前树清除并加入 `.gitignore`；历史清理见 `docs/REPO-AUDIT.md`。
+- 验证：`bash tools/test.sh` 全量通过；待全新 GsCore 容器按 `FgoUID` 目录做导入与 `fgo测试/帮助/摩根` 冒烟（本轮重跑）。

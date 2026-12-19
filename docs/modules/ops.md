@@ -3,7 +3,7 @@ module: ops
 title: 运维与自检
 status: stable
 updated: 2026-12-19
-code: [core/diag.py, core/help_card.py, core/feedback.py, core/blacklist.py, __init__.py]
+code: [core/diag.py, core/help_card.py, core/feedback.py, core/blacklist.py, commands/ops.py, commands/runtime.py]
 tests: [tests/test_diag.py, tests/test_help_card.py, tests/test_feedback.py, tests/test_admin.py]
 depends: []
 ---
@@ -14,7 +14,7 @@ depends: []
 
 - 是什么：帮助、链路测试、数据/素材/渲染自检、用户反馈、黑名单。
 - 给谁用：`fgo帮助`、`fgo测试`、`fgo诊断`、`fgo问题`、`fgo拉黑/解黑/黑名单`。
-- 关键文件：`core/help_card.py`、`core/diag.py`、`core/feedback.py`、`core/blacklist.py`、`__init__.py`。
+- 关键文件：`core/help_card.py`、`core/diag.py`、`core/feedback.py`、`core/blacklist.py`、`commands/ops.py`。
 - **不要做**：让诊断联网/写库；把反馈做成可编辑数据库；在插件里再存一份黑名单。
 
 ## 1. 需求背景与目标
@@ -44,6 +44,7 @@ depends: []
 | `fgo拉黑` / `fgo屏蔽` | QQ | 管理员 | 加入黑名单 |
 | `fgo解黑` / `fgo解除屏蔽` | QQ | 管理员 | 移出黑名单 |
 | `fgo黑名单` / `fgo拉黑列表` | — | 管理员 | 查看名单 |
+| `fgo下载资源 [全部/分钟数]` | 可选 | 管理员 | 后台预热素材（当前入口） |
 
 ## 4. 输出
 
@@ -73,7 +74,7 @@ depends: []
 | 诊断 | `core/diag.py::report/db_stats/asset_stats` | 四段自检 |
 | 反馈 | `core/feedback.py` | JSONL 追加/读取 |
 | 黑名单 | `core/blacklist.py` | GsCore SV 配置读写 |
-| 指令 | `commands/help.py::fgo_help/fgo_ping/fgo_diag/fgo_feedback*/fgo_block*` | 入口与权限 |
+| 指令 | `commands/ops.py::fgo_help/fgo_ping/fgo_diag/fgo_feedback*/fgo_block*/fgo_prewarm` | 入口与权限 |
 
 ## 7. 配置与开关
 
@@ -134,3 +135,4 @@ depends: []
 | 2026-12-18 | 帮助卡文字修正：`额外职阶戴冠战` 改 `常驻戴冠战` + `fgo阵容 狂冠/ex1冠`；登录/导入组顺序改为抓包导入在前、扫码登录在后；`HELP_TEXT` 同步顺序 | 本次 |
 | 2026-12-19 | 帮助卡 WIKI 查询组新增 `fgo素材 <素材名>` 入口（素材掉落 / 刷本）；重生成 `assets/help.png` | 本次 |
 | 2026-12-19 | 帮助卡素材入口补充 `[常驻/活动/全部]` 范围词并重生成 `assets/help.png` | 本次 |
+| 2026-12-19 | 指令入口按模块文档边界归位到 `commands/ops.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |

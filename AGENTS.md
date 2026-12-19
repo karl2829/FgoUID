@@ -49,8 +49,8 @@ python tools/make_pool_short.py        # 新卡池补短名
 bash tools/update_ce.sh --check        # 看礼装是否有新数据
 ```
 
-**指令代码结构**：根 `__init__.py` 只做装配；按域拆分在 `commands/`（`help/admin/wiki/teams/fun_settings/personal/ops/login/records/misc`），
-共享 helper/状态/`sv` 初始化在 `commands/runtime.py`。新增指令必须放在对应域模块，保持 `__init__.py` 的 import 顺序。
+**指令代码结构**：根 `__init__.py` 只做装配；`commands/` **严格按 `docs/modules` 的模块归属**拆分（`wiki_data/alias/bond_bonus/gacha_event/material_drop/chaldea/login_import/gacha_history/profile/fun/summary/settings/ops/search_routing`），
+共享 helper/状态/`sv` 初始化与 `_HANDLER_ORDER` 延迟注册在 `commands/runtime.py`。新增指令先登记模块文档，再放进对应模块文件，并把 handler 名加入 `_HANDLER_ORDER`。
 **部署 / 重启 / 排查请按 [`docs/MAINTENANCE.md`](docs/MAINTENANCE.md) 操作**——
 里面有重启纪律（有同步在跑要等）、缓存清理、人工维护文件清单。
 **新从者上线**（含 API 监控、中文试译、通用数值解析、`daily_sync`、验证清单）见 [`docs/NEW-SERVANT-FLOW.md`](docs/NEW-SERVANT-FLOW.md)。
@@ -60,8 +60,8 @@ bash tools/update_ce.sh --check        # 看礼装是否有新数据
 
 | 目录 | 放什么 | 说明文件 |
 |---|---|---|
-| `__init__.py` | 装配入口：按固定顺序 import `commands/` 各模块（不要在这里写业务）| — |
-| `commands/` | 指令模块：按域拆分的 handler + `runtime.py`（共享 helper/状态/`sv` 初始化）| `commands/` 见模块注释 |
+| `__init__.py` | 装配入口：import `commands/` 各模块并在最后 flush 延迟注册（不要在这里写业务）| — |
+| `commands/` | 与 `docs/modules` 一一对应的模块文件 + `runtime.py`（共享 helper/状态/`sv` 初始化/`_HANDLER_ORDER`）| `docs/modules/<module>.md` |
 | `core/` | 业务逻辑：每张卡的模型与渲染、数据库读写、数据同步 | `core/README.md` |
 | `card/` | 从者详情卡的渲染工具包与素材 | `card/README.md` |
 | `templates/` | 卡片 HTML/CSS 模板（只放样式，数据由 Python 填）| `templates/README.md` |
@@ -77,7 +77,7 @@ bash tools/update_ce.sh --check        # 看礼装是否有新数据
 | 要加什么 | 放哪里 |
 |---|---|
 | 新卡片 | `core/<名>_card.py` + `templates/<名>_card.html` + `tests/test_<名>_card.py` |
-| 新指令 | 放到 `commands/<对应域>.py` 并确保 `__init__.py` 按原顺序 import；不要改变已有模块 import 顺序（重叠触发器按注册顺序生效）；`core/` 不依赖 GsCore |
+| 新指令 | 按 `docs/modules` 归属放到 `commands/<module>.py`（连字符改下划线），并把 handler 名按原顺序加入 `commands/runtime.py::_HANDLER_ORDER`；根入口最后统一 flush；`core/` 不依赖 GsCore |
 | 注册命令 | **不要写 `fgo` 前缀**：`Plugins(force_prefix=["fgo"])` 会自动加，写 `@sv.on_command("图鉴")` 即可 |
 | 新数据表 / 同步脚本 | `tools/sync_<名>.py`，并登记到 `tools/sync_all.py` 的 `STEPS` |
 | 人工修正数据 | `overrides/*.json`，**不要**改 `data/fgo.db` 里的行 |

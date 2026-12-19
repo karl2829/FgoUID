@@ -1,152 +1,149 @@
 from __future__ import annotations
 
-from . import runtime as _runtime
 from .runtime import (
-    BOND_TTL,
     Bot,
     CLASS_CN,
     Event,
     MessageSegment,
-    NORMAL7,
     _CLS_FULL,
     _CLS_ORDER,
-    _bond_ce_lookup,
-    _bond_parse,
     _bond_rank_impl,
-    _bond_send,
+    _coins_impl,
     _rate_limited,
+    _send_art_arg,
+    _send_detail_arg,
+    _send_tokou_category_arg,
+    _send_tokou_index_card,
+    _send_tokou_object_arg,
+    _send_trait_arg,
+    _send_trait_index_card,
     _split_region,
-    asyncio,
     candidate_text,
+    find_ces,
+    find_mystic_codes,
     find_servants,
     image_on,
     logger,
     parse_servant_query,
     quality_of,
-    scope_of,
+    re,
+    searcher,
+    send_ce_card,
+    send_mystic_card,
+    send_servant_card,
+    servant_detail,
     sv,
-    time,
 )
-@sv.on_command(("图鉴", "从者图鉴", "我的图鉴"), block=True)
-async def fgo_collection(bot: Bot, ev: Event):
-    """从者图鉴：默认五星，可加 4星 / 全部；按图鉴编号倒序（实装时间从新到旧）。"""
+
+@sv.on_command("从者", block=True)
+async def fgo_servant(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
-    from ..core.collection_card import CLS_WORDS, collect, get_png, text as coll_text
+    name = (ev.text or "").strip()
+    name, region = _split_region(name)
+    # fgo从者特性 / fgo从者特攻 / fgo从者特攻对象：由既有「从者」指令承接
+    if name.startswith("特性"):
+        return await _send_trait_arg(bot, ev, name[len("特性"):])
+    if name.startswith("特攻对象"):
+        return await _send_tokou_object_arg(bot, ev, name[len("特攻对象"):])
+    if name.startswith("特攻"):
+        return await _send_tokou_category_arg(bot, ev, name[len("特攻"):])
+    # 从者资料细分卡：fgo从者技能 / fgo从者宝具 / fgo从者追加技能
+    detail = servant_detail.parse_query(name)
+    if detail is not None:
+        mode, arg, dset, ok = detail
+        if not ok:
+            if mode == "class":
+                return await bot.send(
+                    "职阶技能没有套号。\n用法：fgo从者职阶技能 <从者名/编号>")
+            return
+        return await _send_detail_arg(bot, ev, arg, mode, dset, region)
+    # 从者尾部「立绘」：fgo从者 摩根 立绘 / fgo从者 002 立绘
+    if name.endswith("立绘") and len(name) > 2:
+        base = name[:-2].strip(" 　·・,，。")
+        if base:
+            return await _send_art_arg(bot, ev, base, region)
+    # 末尾数字 = 第几套技能/宝具：fgo从者 所长 2
+    set_no = 1
+    m_set = re.search(r"\s(\d{1,2})$", name)
+    if m_set:
+        set_no = max(1, min(int(m_set.group(1)), 9))
+        name = name[:m_set.start()].strip()
+    # fgo从者币 / fgo从者币 <名字> 转给硬币查询
+    if name.startswith("币"):
+        return await _coins_impl(bot, ev, name[1:].strip())
+    # fgo从者羁绊户口 [职阶] 转给羁绊户口
+    if name.startswith("羁绊户口"):
+        return await _bond_rank_impl(bot, ev, name[len("羁绊户口"):].strip())
+    if not name:
+        return await bot.send("用法：fgo从者 <名称>，例如 fgo从者 摩根")
+    rows = find_servants(name)
+    if not rows:
+        return await bot.send(f"未找到从者：{name}（可用「职阶 + 名称」区分重名，如 fgo从者 剑 伊吹童子）")
+    if len(rows) > 1:
+        shown = parse_servant_query(name)[0] or name
+        return await bot.send(candidate_text(rows, shown))
+    await send_servant_card(bot, ev, rows[0], set_no=set_no, region=region)
 
-    arg = (ev.text or "").strip().lower()
-    if any(k in arg for k in ("全部", "所有", "all")):
-        return await bot.send(
-            "图鉴不支持「全部」——数据量太大，太长没法看。\n"
-            "用法：fgo我的图鉴（五星）／fgo我的图鉴 四星／fgo我的图鉴 五星 弓／fgo我的图鉴 四星 术")
-    mode = "4" if any(k in arg for k in ("4星", "四星", "4★", "四")) else "5"
-    cls = ""
-    for word, key in CLS_WORDS.items():
-        if word in arg:
-            cls = key
-            break
-    # 去掉星数/职阶词后还剩东西 → 说明指令写错了
-    rest = arg
-    for word in ("5星", "五星", "5★", "4星", "四星", "4★", "五", "四", "星"):
-        rest = rest.replace(word, "")
-    for word in CLS_WORDS:
-        rest = rest.replace(word, "")
-    if rest.strip():
-        return await bot.send(
-            "用法：fgo我的图鉴（五星）／fgo我的图鉴 四星／fgo我的图鉴 五星 弓／fgo我的图鉴 四星 术\n"
-            "职阶可写：剑 弓 枪 骑 术 杀 狂 裁 仇 月癌 AE 降临 伪装 盾 兽")
-
-    model = await asyncio.to_thread(collect, ev.user_id, mode, cls)
-    if not model["total"]:
-        return await bot.send("图鉴数据为空，请先 fgo登录 同步。")
-    if not image_on(ev):
-        return await bot.send(coll_text(model))
-    png = await get_png(model, quality_of(ev))
-    if png:
-        return await bot.send(MessageSegment.image(png))
-    await bot.send(coll_text(model))
-
-
-@sv.on_command(("羁绊户口", "户口"), block=True)
-async def fgo_bond_rank_cmd(bot: Bot, ev: Event):
-    """羁绊户口：按「能吃几张羁绊加成礼装」分组（新名字；旧的 fgo从者羁绊户口 仍走 从者 路由）。"""
+@sv.on_command("立绘", block=True)
+async def fgo_art(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
-    await _bond_rank_impl(bot, ev, (ev.text or "").strip())
-
-
-@sv.on_command(("羁绊加成", "羁绊加成礼装"), block=True)
-async def fgo_bond_bonus(bot: Bot, ev: Event):
-    if _rate_limited(bot, ev):
-        return
-    from ..core.db import (bond_bonus_for_svt, bond_bonus_list, bond_bonus_one,
-                          bond_bonus_servants, find_servants)
-
-    scope = scope_of(ev)
     arg = (ev.text or "").strip()
+    arg, region = _split_region(arg)
+    await _send_art_arg(bot, ev, arg, region)
 
-    # 翻页
-    if arg in ("下一页", "下页", "next"):
-        st = _runtime._BOND_STATE.get(scope)
-        if not st or time.time() - st["ts"] > BOND_TTL:
-            return await bot.send("先查一张礼装吧：fgo羁绊加成 献给幸福的新娘")
-        st["ts"] = time.time()
-        return await _bond_send(bot, ev, st["ce_no"], st["page"] + 1,
-                                st.get("all", False), st.get("cls", ""))
+@sv.on_fullmatch("特性", block=True)
+async def fgo_trait_index(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
+    await _send_trait_index_card(bot, ev)
 
-    name, cls, show_all = _bond_parse(arg)
+@sv.on_command("特攻", block=True)
+async def fgo_tokou_list(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
+    arg = (ev.text or "").strip()
+    if arg:
+        return await bot.send(
+            "用法：fgo特攻（查看特攻索引，不带参数）\n"
+            "查某类特攻从者：fgo从者特攻 <类别> [职阶]\n"
+            "查某从者特攻对象：fgo从者特攻对象 <从者> [类别]")
+    await _send_tokou_index_card(bot, ev)
 
-    # 无参数：列出全部限定条件礼装
-    if not name and not cls:
-        rows = bond_bonus_list()
-        if not rows:
-            return await bot.send("羁绊加成礼装数据还没同步（跑 tools/sync_bond_bonus.py）")
-        lines = ["羁绊加成礼装（按从者特性生效，满破 +20%）："]
-        for r in rows:
-            tag = "（日服）" if r["server"] == "日服" else ""
-            lines.append(f"· No.{r['ce_no']}　{r['name']}　{r['cond']}　{r['total']} 名{tag}")
-        lines.append("查详情：fgo羁绊加成 献给幸福的新娘 剑")
-        lines.append("按职阶反查（戴冠战用）：fgo羁绊加成 术")
-        lines.append("特殊职阶：fgo羁绊加成 献给幸福的新娘 ex")
+@sv.on_command("礼装", block=True)
+async def fgo_ce(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
+    name = (ev.text or "").strip()
+    if not name:
+        return await bot.send("用法：fgo礼装 <名称>，例如 fgo礼装 宝石翁")
+    rows = find_ces(name)
+    if not rows:
+        return await bot.send(f"未找到礼装：{name}")
+    if len(rows) > 1:
+        lines = [f"「{name}」有 {len(rows)} 张礼装："]
+        lines += [f"· {searcher.describe_hit('ce', r)}" for r in rows[:8]]
+        lines.append("加关键词再查，或者直接发 fgo<更完整的名称>")
         return await bot.send("\n".join(lines))
+    await send_ce_card(bot, ev, rows[0])
 
-    # ① 只给职阶：反查这个职阶下所有生效的羁绊加成礼装
-    if not name and cls:
-        return await _bond_send(bot, ev, "", 0, True, cls)
-
-    # ② 礼装 → 达标从者（默认常规七骑 + 5★/4★，ex 看特殊职阶）
-    ce = _bond_ce_lookup(name, scope)
-    if ce:
-        return await _bond_send(bot, ev, ce["ce_no"], 0,
-                                show_all or bool(cls), cls or NORMAL7)
-
-    # ② 从者 → 能吃到哪些
-    svts = find_servants(name or arg)
-    exact = [r for r in svts if str(r["name"]) == (name or arg)]
-    if exact:
-        svts = exact
-    if svts:
-        names = {r["name"] for r in svts}
-        if len(names) > 1:
-            lines = [f"「{name or arg}」命中 {len(names)} 位从者，写全名再试："]
-            lines += [f"· {r['name']}　{CLASS_CN.get(str(r['servant_class']).lower(), '')}"
-                      f" {r['rarity']}★" for r in svts[:8]]
-            return await bot.send("\n".join(lines))
-        row = svts[0]
-        ces = bond_bonus_for_svt(row["id"])
-        if not ces:
-            return await bot.send(f"「{row['name']}」吃不到限定条件型羁绊加成礼装")
-        lines = [f"{row['name']} 能吃到："]
-        for c in ces:
-            lines.append(f"· No.{c['ce_no']}　{c['name']}　{c['cond']}　{c['mx']}")
-        lines.append("（指条件限定礼装；无条件的通用礼装对谁都生效）")
+@sv.on_command("御主衣服", block=True)
+async def fgo_mystic(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
+    name = (ev.text or "").strip()
+    if not name:
+        return await bot.send("用法：fgo御主衣服 <名称>，例如 fgo御主衣服 决战用迦勒底制服")
+    rows = find_mystic_codes(name)
+    if not rows:
+        return await bot.send(f"未找到御主衣服：{name}")
+    if len(rows) > 1:
+        lines = [f"「{name}」有 {len(rows)} 件御主衣服："]
+        lines += [f"· {searcher.describe_hit('mystic', r)}" for r in rows[:8]]
+        lines.append("加关键词再查，或者直接发 fgo<更完整的名称>")
         return await bot.send("\n".join(lines))
-
-    return await bot.send(
-        f"没找到「{name or arg}」。\n"
-        "用法：fgo羁绊加成 献给幸福的新娘　/　加职阶 fgo羁绊加成 献给幸福的新娘 剑\n"
-        "　　　加「全部」看三星以下：fgo羁绊加成 献给幸福的新娘 全部")
-
+    await send_mystic_card(bot, ev, rows[0])
 
 @sv.on_command(("羁绊礼装从者", "羁绊礼装"), block=True)
 async def fgo_bond_ce(bot: Bot, ev: Event):
@@ -197,7 +194,6 @@ async def fgo_bond_ce(bot: Bot, ev: Event):
         return await bot.send(f"「{ce['name']}」不是羁绊礼装，没有归属从者")
     return await bot.send(f"没找到「{arg}」对应的从者或礼装")
 
-
 @sv.on_command(("待强化", "强化列表", "强化待办"), block=True)
 async def fgo_strengthen_list(bot: Bot, ev: Event):
     """日服已开强化本、国服还没开的从者列表（数据来自 fgo-wiki 契约）。"""
@@ -238,7 +234,6 @@ async def fgo_strengthen_list(bot: Bot, ev: Event):
                      + "、".join(n for n, _ in items))
     lines += ["", "查细则：fgo强化 <从者名/别名>（如 fgo强化 特斯拉）"]
     await bot.send("\n".join(lines))
-
 
 @sv.on_command(("强化", "强化详情"), block=True)
 async def fgo_strengthen_detail(bot: Bot, ev: Event):

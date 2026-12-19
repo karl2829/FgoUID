@@ -14,6 +14,7 @@ from .runtime import (
     _extra_meta,
     _load_session,
     _login_sync_job,
+    _qq_targets,
     _rate_limited,
     _refresh_job,
     _renew_self_session,
@@ -23,6 +24,7 @@ from .runtime import (
     _summon_text,
     _wait_scan,
     asyncio,
+    blacklist_mod,
     image_on,
     import_meta,
     import_stage,
@@ -35,6 +37,80 @@ from .runtime import (
     time,
     userprofile_load,
 )
+
+@sv.on_command(("添加白名单", "加白名单", "加入白名单", "加白"), block=True)
+async def fgo_allow_add(bot: Bot, ev: Event):
+    """把 QQ 加进「记住我」白名单（管理员）。"""
+    if _rate_limited(bot, ev):
+        return
+    if not blacklist_mod.is_admin(ev.user_id):
+        return await bot.send("只有机器人管理员能用这个指令（GsCore 配置里的 masters）")
+    from ..core import self_login
+
+    raw = (ev.text or "").strip()
+    if raw in ("", "列表", "名单", "list"):
+        return await bot.send(self_login.describe_allow())
+    targets = _qq_targets(ev, raw)
+    if not targets:
+        return await bot.send("用法：fgo添加白名单 <QQ号>　｜　fgo删除白名单 <QQ>　｜　fgo白名单列表")
+    ok, skipped = [], []
+    for q in targets:
+        r = self_login.allow_add(q)
+        if r == "ok":
+            ok.append(q)
+        else:
+            skipped.append((q, r))
+    lines = []
+    if ok:
+        lines.append(f"已加入白名单 {len(ok)} 个：" + "、".join(ok))
+        lines.append("他们发 fgo确认 记住我 时会记住 access_key")
+    for q, r in skipped:
+        lines.append({"exists": f"{q} 已经在白名单里了",
+                      "env": f"{q} 已在环境变量白名单里",
+                      "bad": f"{q} 不是有效 QQ 号",
+                      "fail": f"{q} 写入失败（数据目录不可写？）"}.get(r, f"{q} 失败"))
+    await bot.send("\n".join(lines))
+
+@sv.on_command(("删除白名单", "移除白名单", "取消白名单", "解白"), block=True)
+async def fgo_allow_remove(bot: Bot, ev: Event):
+    """把 QQ 移出「记住我」白名单（管理员）。"""
+    if _rate_limited(bot, ev):
+        return
+    if not blacklist_mod.is_admin(ev.user_id):
+        return await bot.send("只有机器人管理员能用这个指令（GsCore 配置里的 masters）")
+    from ..core import self_login
+
+    targets = _qq_targets(ev, ev.text or "")
+    if not targets:
+        return await bot.send("用法：fgo删除白名单 <QQ号>　｜　fgo白名单列表")
+    done, skipped = [], []
+    for q in targets:
+        r = self_login.allow_remove(q)
+        if r == "ok":
+            done.append(q)
+        else:
+            skipped.append((q, r))
+    lines = []
+    if done:
+        lines.append("已移出白名单：" + "、".join(done))
+    for q, r in skipped:
+        lines.append({"env": f"{q} 在环境变量白名单里，指令删不掉（改 FGOUID_REMEMBER_UIDS）",
+                      "missing": f"{q} 不在白名单里",
+                      "bad": f"{q} 不是有效 QQ 号",
+                      "fail": f"{q} 写入失败（数据目录不可写？）"}.get(r, f"{q} 失败"))
+    await bot.send("\n".join(lines))
+
+@sv.on_command(("白名单列表", "记住列表", "记住白名单"), block=True)
+async def fgo_allow_list(bot: Bot, ev: Event):
+    """看「记住我」白名单（管理员）。"""
+    if _rate_limited(bot, ev):
+        return
+    if not blacklist_mod.is_admin(ev.user_id):
+        return await bot.send("只有机器人管理员能用这个指令（GsCore 配置里的 masters）")
+    from ..core import self_login
+
+    await bot.send(self_login.describe_allow())
+
 @sv.on_fullmatch(("刷新", "增量"), block=True)
 async def fgo_refresh(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
@@ -79,7 +155,6 @@ async def fgo_refresh(bot: Bot, ev: Event):
     # 挂在消息处理里一旦适配器断线或超时就会被取消（用户只看到「开始」没下文）
     _spawn_sync(_refresh_job(bot, ev, info, account, region, quality_of(ev)))
 
-
 @sv.on_fullmatch(("登录", "登陆", "绑定", "授权"), block=True)
 async def fgo_login(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
@@ -106,7 +181,6 @@ async def fgo_login(bot: Bot, ev: Event):
         "\n"
         f"回复 fgo确认 继续（{CONFIRM_TTL // 60} 分钟内有效，每小时限 1 次）\n"
         "ios用户需要指定：fgo确认 苹果")
-
 
 @sv.on_command(("确认", "继续", "登录确认", "登陆确认"), block=True)
 async def fgo_login_confirm(bot: Bot, ev: Event):
@@ -192,7 +266,6 @@ async def fgo_login_confirm(bot: Bot, ev: Event):
     finally:
         _runtime._LOGIN_TASKS.discard(qq)
 
-
 @sv.on_fullmatch(("登出", "解绑"), block=True)
 async def fgo_logout(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
@@ -225,7 +298,6 @@ async def fgo_logout(bot: Bot, ev: Event):
     _runtime._LOGIN_LOCK.pop(qq, None)
     await bot.send("已解绑，本地数据已删除，登录会话也已作废。\n需要重新使用时再发 fgo登录。")
 
-
 @sv.on_file("txt", block=False, prefix=False)
 @sv.on_file("json", block=False, prefix=False)
 @sv.on_file("TXT", block=False, prefix=False)
@@ -249,7 +321,6 @@ async def fgo_import_file(bot: Bot, ev: Event):
         f"已收到文件「{safe_name}」。\n"
         f"如需导入，请再私聊发送「fgo导入」或「fgo导入 苹果/安卓/渠道」"
         f"（{mins} 分钟内有效，不会自动建档；只使用你最后发送的文件）。")
-
 
 @sv.on_command(("导入", "导入数据"), block=True)
 async def fgo_import(bot: Bot, ev: Event):

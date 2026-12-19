@@ -213,7 +213,7 @@
 | 要加什么 | 放哪里 |
 |---|---|
 | 新卡片 | `core/<名>_card.py` + `templates/<名>_card.html` + `tests/test_<名>_card.py` |
-| 新指令 | 放 `commands/<对应域>.py`（`__init__.py` 只按顺序装配；`core/` 不能 import `gsuid_core`）|
+| 新指令 | 按 `docs/modules` 归属放 `commands/<module>.py`，并登记 `commands/runtime.py::_HANDLER_ORDER`（根入口只装配+flush；`core/` 不能 import `gsuid_core`）|
 | 注册命令 | 不写 `fgo` 前缀（`force_prefix=["fgo"]` 会自动加）|
 | 新数据表 / 同步脚本 | `tools/sync_<名>.py` + 登记 `tools/sync_all.py` 的 `STEPS` |
 | 人工修正数据 | `overrides/*.json`，不要手改 `data/fgo.db` |

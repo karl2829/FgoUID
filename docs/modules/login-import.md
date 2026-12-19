@@ -3,7 +3,7 @@ module: login-import
 title: 登录 / 导入
 status: stable
 updated: 2026-12-19
-code: [core/login.py, core/import_json.py, core/import_stage.py, core/import_meta.py, core/journey.py, core/snapshot.py, core/userprofile.py, core/profile_store.py, __init__.py]
+code: [core/login.py, core/import_json.py, core/import_stage.py, core/import_meta.py, core/journey.py, core/snapshot.py, core/userprofile.py, core/profile_store.py, commands/login_import.py, commands/runtime.py]
 tests: [tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py, tests/test_account_region.py, tests/test_import_stage.py]
 depends: []
 ---
@@ -96,14 +96,14 @@ depends: []
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
 | 扫码 | `core/login.py` | 二维码生成、轮询、B站 SDK、access_key、游戏登录 |
-| 指令 | `commands/login.py::fgo_login/fgo_login_confirm/fgo_refresh/fgo_import/fgo_logout` + `IMPORT_HELP_TEXT` | 入口、锁、后台任务、导入帮助步骤 |
+| 指令 | `commands/login_import.py::fgo_login/fgo_login_confirm/fgo_refresh/fgo_import/fgo_logout` + `IMPORT_HELP_TEXT` | 入口、锁、后台任务、导入帮助步骤 |
 | 抓包解码 | `core/import_json.py::decode_payload/to_replaced/parse` | 剥离 HTTP 响应头（chunked/gzip）、多层 base64/gzip/zlib 解码，输出统一结构 |
 | 文件暂存 | `core/import_stage.py::stage_file/take_file/load_bytes` | 私聊文件 URL/base64 暂存、TTL、大小限制 |
 | 导入补元数据 | `core/import_meta.py::sync_meta` | 从 `userGacha` 生成 `meta.sync` 最小骨架（`nums`/`gacha_raw`，无逐抽 `hist`）；`fgo_import` 同时写 `model["journey"]` |
-| 文件接收 | `commands/login.py::fgo_import_file`（`sv.on_file("txt"/"json")`）| 仅私聊、只暂存并提示，不自动建档 |
+| 文件接收 | `commands/login_import.py::fgo_import_file`（`sv.on_file("txt"/"json")`）| 仅私聊、只暂存并提示，不自动建档 |
 | 快照 | `core/snapshot.py` | `topLogin` → 模型（从者/图鉴/礼装/抽卡/羁绊）|
 | 落盘 | `core/userprofile.py::save/load/load_meta/update_meta` | gzip JSON；`prev_model` 归档 |
-| 绑定 | `core/userprofile.py` + `core/profile_store.py` + `__init__.py` | QQ ↔ 区服:UID；登出解绑 |
+| 绑定 | `core/userprofile.py` + `core/profile_store.py` + `commands/runtime.py` | QQ ↔ 区服:UID；登出解绑 |
 
 数据流：
 
@@ -156,8 +156,8 @@ depends: []
 
 | 层 | 文件 | 作用 |
 |---|---|---|
-| **记住入口** | `commands/login.py::fgo_login_confirm` | 白名单里的 QQ 在 `fgo确认` 后带「记住我」时 `remember()` 记住 `access_key`；其他用户不落任何凭据 |
-| **白名单维护** | `commands/admin.py::fgo_allow_add` / `fgo_allow_remove` / `fgo_allow_list` | 仅管理员（`masters`）：`fgo添加白名单 <QQ>` / `fgo删除白名单 <QQ>` / `fgo白名单列表`；存数据目录 `remember_uids.json`，与环境变量 `FGOUID_REMEMBER_UIDS` 合并 |
+| **记住入口** | `commands/login_import.py::fgo_login_confirm` | 白名单里的 QQ 在 `fgo确认` 后带「记住我」时 `remember()` 记住 `access_key`；其他用户不落任何凭据 |
+| **白名单维护** | `commands/login_import.py::fgo_allow_add` / `fgo_allow_remove` / `fgo_allow_list` | 仅管理员（`masters`）：`fgo添加白名单 <QQ>` / `fgo删除白名单 <QQ>` / `fgo白名单列表`；存数据目录 `remember_uids.json`，与环境变量 `FGOUID_REMEMBER_UIDS` 合并 |
 | 换 token | `core/passport.py` | 账号密码 → `access_key`（CLI 备选，RSA 加密上送，密码只在内存） |
 | 存续期 | `core/self_login.py` | 只存 `access_key` + 区服 + UID（600，仓库外）；按 QQ 分开存；`renew()` 免扫码换会话 |
 | 命令 | `tools/self_login.py` | `scan`（推荐）/ `login`（备选）/ `check` / `status` / `renew` / `forget` / `forget-rg` |
@@ -222,3 +222,4 @@ python tools/self_login.py forget --qq <QQ>     # 只删这个人的凭据（不
 | 2026-12-18 | `fgo抽卡明细` 支持导入档：新导入用 `meta.sync.nums`，旧档回退 `model.year_pool_draws` / `year_pools`；核实抽数=0、已统计=0，原因「未统计·无逐抽记录」 | 本次 |
 | 2026-12-18 | 帮助卡登录/导入组调整顺序：抓包导入（`fgo导入 / fgo导入帮助`）在前，扫码登录（`fgo登录 → fgo确认`）在后；`HELP_TEXT` 同步 | 本次 |
 | 2026-12-19 | 共享 `__init__.py` 新增素材掉落命令，账号登录/导入逻辑未变 | 本次 |
+| 2026-12-19 | 指令入口按模块文档边界归位到 `commands/login_import.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
