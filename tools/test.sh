@@ -6,6 +6,9 @@ cd "$(dirname "$0")/.."
 PY="${PY:-python3}"
 [ -x ../.venv/bin/python ] && PY=../.venv/bin/python
 
+# 敏感信息门禁（当前树；pre-commit 查暂存区、CI 查历史）
+"$PY" tools/check_sensitive.py
+
 # pyflakes 只卡「未定义名字」这类会直接崩的错（未使用变量之类不卡）
 if "$PY" -c "import pyflakes" 2>/dev/null; then
   bad=$("$PY" -m pyflakes core/*.py __init__.py 2>&1 | grep -i "undefined name" || true)

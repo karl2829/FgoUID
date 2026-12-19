@@ -21,6 +21,18 @@
 - **fgo-wiki 干净克隆**：`data/material_drops.json --check` 通过；`scripts.test_material_drops` 9 项通过；依赖/测试流程已补到 wiki `README.md` + `requirements.txt`；需要 raw 的 `test_generate_resources` 在维护环境 16 项全通过。
 - **文档项**：`README.md` / `docs/AI-INSTALL.md` 已标注 `fgo下载资源` 仅管理员、`fgo.db` 约 15MB；`gacha-history.md` / `profile.md` / `alias.md` / `bond-bonus.md` 模块文档日期与 12-19 代码同步；`tools/check_docs.py --strict` 通过。
 
+### 防敏感信息回灌门禁
+
+- **本地 pre-commit**：`git config core.hooksPath .githooks`（每台机器一次）；提交时自动扫描暂存内容。
+- **脚本**：`python3 tools/check_sensitive.py`（当前树）、`--staged`（暂存区）、`--history`（历史新增行）。
+  规则覆盖私钥/常见 token/密码赋值/公网 IP/家目录路径/带 QQ/UID 标签的个人标识/个人邮箱；
+  只报位置不回显值；合成测试值维护在 `ALLOW_SYNTHETIC_IDS`；非敏感样例行可显式标注 `sensitive-guard: allow`。
+- **CI**：`.github/workflows/sensitive-guard.yml` 在 push/PR 运行当前树 + 历史检查；建议在 GitHub 仓库设置里
+  开启 **Secret scanning / Push protection**，并把 `scan` 设为分支保护的必需检查（CI 事后检查不能替代分支保护）。
+- **流程**：主机/账号/路径只放 `~/.config/fgouid/`（600）或环境变量；文档用占位符，测试只用合成标识；
+  `data/FGOUID/users/`、`.env`、密钥文件由 `.gitignore` 拦截；`tools/test.sh` 已内置当前树检查。
+- 这是兜底门禁，不替代人工 review；真正凭据即使已 force push，也应立即轮换。
+
 ### 仍待完成（打 tag 前）
 
 1. **全新环境安装/上线演练未覆盖 GsCore 端到端**

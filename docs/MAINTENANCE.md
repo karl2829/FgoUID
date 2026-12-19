@@ -3,12 +3,16 @@
 > 这份文档只写**操作步骤**。字段语义/统计口径看 `DATA-RULES.md`，
 > 卡片视觉看 `CARD-STYLE.md`，历史结论看 `TODO.md`。
 
-## 0. 三条铁律
+## 0. 四条铁律
 
 1. **数据准确优先**：拿不到就写「未知」，不猜。
 2. **重启前先看有没有同步在跑**（见 §1.3）。
 3. **用户数据在数据目录，不在插件目录**：`<gsuid_core>/data/FGOUID/`，
    重装插件不会丢；但也别手贱删。
+4. **不把敏感信息提交到公共仓库**：主机/账号/凭据/本机路径只放 `~/.config/fgouid/` 或环境变量；
+   文档用占位符、测试用合成标识。每台机器先安装一次：
+   `git config core.hooksPath .githooks`（提交前自动检查暂存区）；改完跑 `python3 tools/check_sensitive.py`，
+   发布前再跑 `--history`。详见 `tools/README.md` 与 `docs/RELEASE.md`。
 
 ## 0.5 两个仓库的分工（谁负责什么）
 
