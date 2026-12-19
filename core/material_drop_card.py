@@ -78,7 +78,7 @@ def _location(row: dict) -> str:
 
 
 def _enemy_wave_data(row: dict) -> list[dict]:
-    """按原 wave 顺序整理：{index, count, groups:[{name,hp,count}]}。"""
+    """按原 wave 顺序整理敌人；每个敌人单独保留（不合并 ×N）。"""
     out: list[dict] = []
     raw_waves = row.get("enemies") or []
     if not isinstance(raw_waves, list):
@@ -86,8 +86,7 @@ def _enemy_wave_data(row: dict) -> list[dict]:
     for idx, wave in enumerate(raw_waves, 1):
         if not isinstance(wave, list):
             continue
-        counts: dict[tuple[str, int], int] = {}
-        order: list[tuple[str, int]] = []
+        enemies = []
         for e in wave:
             if not isinstance(e, dict):
                 continue
@@ -96,37 +95,10 @@ def _enemy_wave_data(row: dict) -> list[dict]:
                 hp = int(e.get("hp") or 0)
             except (TypeError, ValueError):
                 hp = 0
-            key = (name, hp)
-            if key not in counts:
-                counts[key] = 0
-                order.append(key)
-            counts[key] += 1
-        if not order:
-            continue
-        total = sum(counts.values())
-        out.append({
-            "index": idx,
-            "count": total,
-            "groups": [{"name": name, "hp": hp, "count": counts[(name, hp)]}
-                       for name, hp in order],
-        })
+            enemies.append({"name": name, "hp": hp})
+        if enemies:
+            out.append({"index": idx, "enemies": enemies})
     return out
-
-
-def _enemy_waves_text(row: dict) -> str:
-    waves = _enemy_wave_data(row)
-    if not waves:
-        return "—"
-    parts = []
-    for w in waves:
-        gs = []
-        for g in w["groups"]:
-            s = f"{g['name']} HP {_fmt_num(g['hp'])}"
-            if g["count"] > 1:
-                s = f"{g['name']}×{g['count']} HP {_fmt_num(g['hp'])}"
-            gs.append(s)
-        parts.append(f"第{w['index']}面（{w['count']}体）：" + " / ".join(gs))
-    return " ｜ ".join(parts)
 
 
 def _other_drops_text(row: dict) -> str:
@@ -156,21 +128,18 @@ def _row_html(row: dict, rank: int) -> str:
         wave_parts = []
         for w in waves:
             chips = []
-            for g in w["groups"]:
-                count_txt = f"×{g['count']}" if g["count"] > 1 else ""
+            for e in w["enemies"]:
                 chips.append(
-                    f'<span class="xchip"><b>{_esc(g["name"])}</b>{count_txt} '
-                    f'<i>HP {_esc(_fmt_num(g["hp"]))}</i></span>')
+                    f'<span class="xchip"><b>{_esc(e["name"])}</b> '
+                    f'<i>HP {_esc(_fmt_num(e["hp"]))}</i></span>')
             wave_parts.append(
-                f'<div class="ewave"><div class="wno">第{w["index"]}面 '
-                f'<em>· {w["count"]}体</em></div><div class="wx">'
-                f'{"".join(chips)}</div></div>')
-        enemy_block = (
-            f'<div class="eblock"><div class="ehead">敌人配置 '
-            f'<span>共 {len(waves)} 面</span></div>{"".join(wave_parts)}</div>')
+                f'<div class="ewave"><div class="wno">第{w["index"]}面</div>'
+                f'<div class="wx">{"".join(chips)}</div></div>')
+        enemy_block = ('<div class="eblock"><div class="elab">敌人配置</div>'
+                       f'<div class="ewaves">{"".join(wave_parts)}</div></div>')
     else:
-        enemy_block = ('<div class="eblock"><div class="ehead">敌人配置</div>'
-                       '<div class="emptyline">暂无敌人配置</div></div>')
+        enemy_block = ('<div class="eblock"><div class="elab">敌人配置</div>'
+                       '<div class="ewaves"><div class="emptyline">暂无</div></div></div>')
     return (
         '<div class="mrow">'
         '<div class="rtop">'
@@ -249,15 +218,10 @@ def format_text(model: dict) -> str:
                 f" ｜ 样本 {_fmt_num(r.get('runs'))} 次")
             waves = _enemy_wave_data(r)
             if waves:
-                lines.append(f"   敌人配置（共 {len(waves)} 面）：")
+                lines.append("   敌人配置：")
                 for w in waves:
-                    gs = []
-                    for g in w["groups"]:
-                        s = f"{g['name']} HP {_fmt_num(g['hp'])}"
-                        if g["count"] > 1:
-                            s = f"{g['name']}×{g['count']} HP {_fmt_num(g['hp'])}"
-                        gs.append(s)
-                    lines.append(f"     第{w['index']}面（{w['count']}体）：" + " / ".join(gs))
+                    gs = [f"{e['name']} HP {_fmt_num(e['hp'])}" for e in w["enemies"]]
+                    lines.append(f"     第{w['index']}面：" + " / ".join(gs))
             else:
                 lines.append("   敌人配置：暂无")
             lines.append(f"   其他掉落：{_other_drops_text(r)}")
