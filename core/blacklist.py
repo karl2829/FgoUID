@@ -8,7 +8,8 @@
   * Web Console 的插件设置里能直接看到、也能手改，两边不会打架
   * 重启后由 ``SV.__init__`` 从同一份配置读回来，不会丢
 
-管理员列表读 GsCore 的 ``masters``（config.json）。
+管理员列表读 GsCore 的 ``masters``（config.json）以及可选的
+``FGOUID_ADMIN_UIDS`` 环境变量（与 ``core.admin.is_admin_uid`` 保持一致）。
 """
 from __future__ import annotations
 
@@ -46,8 +47,9 @@ def masters() -> list[str]:
 
 
 def is_admin(qq: str | int) -> bool:
-    q = str(qq or "").strip()
-    return bool(q) and q in masters()
+    from .admin import is_admin_uid
+
+    return is_admin_uid(qq)
 
 
 # ---------------------------------------------------------------- 名单

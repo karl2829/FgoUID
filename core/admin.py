@@ -9,8 +9,9 @@ import os
 from functools import wraps
 
 
-def is_admin(ev) -> bool:
-    uid = str(getattr(ev, "user_id", "") or "")
+def is_admin_uid(uid: str | int | None) -> bool:
+    """按 QQ/UID 判断管理员：GsCore masters + FGOUID_ADMIN_UIDS 环境变量。"""
+    uid = str(uid or "").strip()
     if not uid:
         return False
     env = os.environ.get("FGOUID_ADMIN_UIDS") or ""
@@ -23,6 +24,10 @@ def is_admin(ev) -> bool:
         return uid in masters
     except Exception:
         return False
+
+
+def is_admin(ev) -> bool:
+    return is_admin_uid(getattr(ev, "user_id", ""))
 
 
 def admin_only(func):

@@ -2,7 +2,7 @@
 module: chaldea
 title: Chaldea 阵容
 status: stable
-updated: 2026-12-19
+updated: 2026-12-20
 code: [core/chaldea.py, core/teams_ui.py, core/teams_action.py, core/quest_config_card.py, commands/chaldea.py, commands/runtime.py]
 tests: [tests/test_chaldea_pure.py, tests/test_teams_action.py, tests/test_teams_ui.py, tests/test_quest_config_card.py, tests/test_card_common_frame.py, tests/test_command_merge.py]
 depends: []
@@ -135,7 +135,7 @@ depends: []
 | 操作模板 | `templates/teams_action.html` | 操作流程图；公共骨架；队伍面板 CSS 从 `teams_card2.html` 注入 `.lu` |
 | 关卡配置模型 | `core/quest_config_card.py` | JP 关卡 phase → 4 行信息/限制/敌方/掉落/奖励模型；`aggregate_drops`、`parse_command_arg` |
 | 关卡配置模板 | `templates/quest_config_card.html` | 4 行信息/编队条件/敌方/按游戏优先级排序战利品/奖励；公共骨架 |
-| 指令 | `commands/chaldea.py::fgo_teams` / `commands/runtime.py::_teams_ops` | 参数解析、翻页、操作/配置出图与文字降级 |
+| 指令 | `commands/chaldea.py::fgo_teams` / `commands/runtime.py::_teams_ops` | 参数解析、翻页、操作/配置出图与文字降级；`grand_quest` / `search_next_quests` 网络查询放到 `asyncio.to_thread`，不阻塞事件循环 |
 
 ## 7. 配置与开关
 
@@ -177,3 +177,4 @@ depends: []
 | 2026-12-18 | 帮助卡文案校正：`额外职阶戴冠战` → `常驻戴冠战`，示例改为 `fgo阵容 狂冠/ex1冠`；补模块规则说明与测试 | 本次 |
 | 2026-12-19 | 共享 `__init__.py` 新增素材掉落命令，Chaldea 阵容逻辑未变 | 本次 |
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/chaldea.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
+| 2026-12-20 | `_teams_for()` 的 `grand_quest` / `search_next_quests` 网络查询移入 `asyncio.to_thread`，修复阵容查询阻塞事件循环 | 本次 |

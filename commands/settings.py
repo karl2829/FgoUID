@@ -54,6 +54,7 @@ async def fgo_set_hist(bot: Bot, ev: Event):
                           "但不做断档重置、也不起后台整理任务（数据会一直累积不清理）")
 
 @sv.on_fullmatch(("公告测试", "推送测试"), block=True)
+@admin_only
 async def fgo_notice_test(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
