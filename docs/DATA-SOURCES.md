@@ -126,7 +126,7 @@ fgo<功能>
 | 素材名称/类型/图标/可刷取 | fgo-wiki `data/material_drops.json`（Atlas CN `nice_item` 优先；CN 无此物品时回退 JP 名；`farmable` 由是否出现在收录副本掉落计算）→ `item_names` |
 | 素材→常驻副本掉落/期望/样本/敌人简略 | fgo-wiki `data/material_drops.json`（Atlas JP nice phase：普通 `free`、白纸化 war 401 `afterClear=repeatLast`、常驻冠位戴冠战 `冠位研鑽戦` 永久版本；`enemies` 取 `stages[].enemies[].svt.name`+`hp`）+ `quest_names`（CN 关卡名/章节）→ `material_drop_quests(category,enemies,...)` |
 | 掉落口径 | `expected_per_run = dropExpected × num`；`AP/个 = consume / expected_per_run`；白纸化/常驻冠位戴冠战另耗风暴罐×1（`consume_type=apAndItem`，卡片显示）；只按样本 `runs` 参考，非官方概率；只查询 `farmable=1` 的素材，圣晶石/圣杯/传承结晶等拒绝查询 |
-| 卡片简略信息 | 每行显示副本类别（自由本/白纸化/常驻戴冠战）、按 wave 的敌人名+HP（JP 原文）、其他掉落素材名（skillLvUp/tdLvUp，排除 QP，CN 名优先）|
+| 卡片简略信息 | 每行显示副本类别（自由本/白纸化/常驻戴冠战）、按 wave 的敌人名+HP（JP 原文）、其他掉落素材名（skillLvUp/tdLvUp，排除 QP，CN 名优先，最多 6 种）|
 
 ### 3.8 阵容 / 关卡配置 / 操作（Chaldea + Atlas + fgo-wiki，不读个人快照）
 | 数据 | 来源 |
