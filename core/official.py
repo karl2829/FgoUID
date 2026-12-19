@@ -17,6 +17,8 @@ KEEP_DAYS = 365
 _TAG_RE = re.compile(r"^\s*(?:【[^】]{1,12}】\s*)+")
 _QUOTE_PAIRS = (("『", "』"), ("「", "」"), ("“", "”"), ("《", "》"))
 _TRAIL_RE = re.compile(r"[\s！!。．.、，,；;：:]+$")
+_OPENING_RE = re.compile(r"(?:开幕|开启|开放|登场)")
+_PREVIEW_RE = re.compile(r"(?:PV|预告|公开中|维护后|维护前)", re.I)
 
 
 def clean_title(raw: str) -> str:
@@ -42,6 +44,14 @@ def is_explainer(title: str) -> bool:
     return ("介绍" in t) and ("召唤" in t) and ("内容" in t or "详情" in t)
 
 
+def is_opening_announcement(title: str) -> bool:
+    """正式的开章节/活动开幕公告（不是 PV/预告，也不是维护时刻）。"""
+    t = title or ""
+    if _PREVIEW_RE.search(t):
+        return False
+    return bool(_OPENING_RE.search(t))
+
+
 def is_non_event(title: str) -> bool:
     """福利/兑换/补偿类公告，不是活动。"""
     t = title or ""
@@ -56,11 +66,19 @@ def classify(raw_kind: str, title: str) -> str | None:
     """返回 event / gacha / maint / None（不收录）。"""
     if is_explainer(title):
         return None
+    # 官网列表有时把正式开幕公告标成「公告」（如「第2部 终章」开幕）：
+    # 只要标题不是 PV/预告/维护后，且带开幕/开启语义，就按活动收录。
+    if raw_kind in ("公告", "维护", "maint") and is_opening_announcement(title):
+        return None if is_non_event(title) else "event"
     if raw_kind == "维护":
-        # 数据源分类粗糙时兜底：「维护后开幕/开启」是预告，不是停机维护时刻
+        # 数据源分类粗糙时兜底：「维护后开幕/开启」是 PV/预告，不是停机维护时刻
         if ("维护后" in title or "维护前" in title) and "维护公告" not in title and "停机" not in title:
             return None
         return "maint"
+    if raw_kind == "maint":
+        return "maint"
+    if raw_kind == "公告":
+        return None
     if raw_kind == "召唤":
         return "gacha"
     if raw_kind == "活动":
