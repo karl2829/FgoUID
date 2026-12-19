@@ -1,0 +1,95 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<style>
+:root{
+  --bg-top:#17243D; --bg-base:#131E33; --bg-bottom:#0C1524;
+  --text-1:#F2EDE3; --text-2:#A9B6CC; --text-3:#8B98AE; --num:#FFE9AE;
+  --gold-hi:#F5E3AE; --gold:#E3C36B; --gold-mid:#C9A227;
+  --metal-ring:linear-gradient(128deg,#6E5620 0%,#C9A227 9%,#F8EDCB 19%,#E8C877 31%,
+    #A8862F 47%,#C9A227 63%,#F5E3AE 79%,#8A6E1A 93%,#C9A227 100%);
+  --sp-1:8px; --sp-2:16px; --sp-3:24px; --sp-4:32px;
+  --pad-x:44px;
+  --line:rgba(201,162,39,.30);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi Micro Hei",sans-serif;color:#fff;
+  -webkit-font-smoothing:antialiased}
+.card{width:1080px;padding:1.5px;border-radius:22px;background:var(--metal-ring);
+  box-shadow:0 0 0 1px rgba(227,195,107,.22),0 0 18px rgba(227,195,107,.30),
+             0 0 56px rgba(227,195,107,.16),0 26px 70px rgba(0,0,0,.66)}
+.inner{position:relative;width:100%;border-radius:20.5px;overflow:hidden;
+  background:linear-gradient(180deg,var(--bg-top) 0%,var(--bg-base) 46%,var(--bg-bottom) 100%);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.08),
+             inset 0 -1px 0 rgba(0,0,0,.55)}
+.top-gloss{position:absolute;left:0;right:0;top:0;height:1.5px;pointer-events:none;z-index:6;
+  border-radius:20px 20px 0 0;
+  background:linear-gradient(90deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.55) 20%,
+             rgba(255,255,255,.14) 48%,rgba(255,255,255,0) 74%)}
+.sheen{position:absolute;left:-10%;right:-10%;top:-14%;height:40%;pointer-events:none;
+  background:radial-gradient(112% 70% at 26% -8%,rgba(201,162,39,.15),rgba(201,162,39,0) 62%)}
+.corner{position:absolute;width:34px;height:34px;z-index:6;pointer-events:none;opacity:.85}
+.corner.tl{left:14px;top:14px;border-left:1.5px solid var(--gold);border-top:1.5px solid var(--gold);border-radius:4px 0 0 0}
+.corner.tr{right:14px;top:14px;border-right:1.5px solid var(--gold);border-top:1.5px solid var(--gold);border-radius:0 4px 0 0}
+.corner.bl{left:14px;bottom:14px;border-left:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);border-radius:0 0 0 4px}
+.corner.br{right:14px;bottom:14px;border-right:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);border-radius:0 0 4px 0}
+.rule{height:1px;margin:var(--sp-3) var(--pad-x) 0;
+  background:linear-gradient(90deg,rgba(201,162,39,0) 0%,rgba(201,162,39,.32) 10%,
+    rgba(245,227,174,.78) 50%,rgba(201,162,39,.32) 90%,rgba(201,162,39,0) 100%)}
+.orn{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:var(--sp-1);
+  margin:var(--sp-3) var(--pad-x) var(--sp-1)}
+.orn i{flex:1;height:1px;background:linear-gradient(90deg,rgba(201,162,39,0),rgba(201,162,39,.60))}
+.orn i:last-child{background:linear-gradient(90deg,rgba(201,162,39,.60),rgba(201,162,39,0))}
+.orn b{width:7px;height:7px;transform:rotate(45deg);background:var(--gold);
+  box-shadow:0 0 0 3px var(--bg-base),0 0 0 4px rgba(201,162,39,.60),0 0 12px rgba(227,195,107,.45)}
+.foot{position:relative;z-index:1;display:flex;justify-content:center;padding:var(--sp-1) var(--pad-x) var(--sp-3)}
+.foot .l1{font-size:13.5px;color:#8E9CB0;letter-spacing:.02em;text-align:center}
+.head{position:relative;z-index:1;padding:26px var(--pad-x) 0}
+.eyebrow{font-size:13px;letter-spacing:.20em;color:#6C7A90}
+.eyebrow b{color:var(--gold-mid);font-weight:400}
+.now{position:absolute;right:var(--pad-x);top:30px;font-size:12px;color:#6C7A90}
+.title{margin-top:8px;font-size:44px;color:var(--gold-hi);letter-spacing:.03em;line-height:1.35}
+.sub{margin-top:6px;font-size:13px;color:var(--text-2)}
+.jpbadge,.jpmat{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;
+  color:#13233B;background:linear-gradient(180deg,#F8EDCB,#C9A227);vertical-align:middle}
+.matline{display:flex;align-items:center;gap:16px;margin-top:14px}
+.mic{width:78px;height:78px;flex:0 0 78px;border-radius:14px;object-fit:contain;background:#0F1729;
+  box-shadow:0 0 0 1px rgba(201,162,39,.32),0 6px 16px rgba(0,0,0,.32);padding:6px}
+.mic.ph{display:flex;align-items:center;justify-content:center;font-size:30px;color:#C9A227}
+.sec{position:relative;z-index:1;margin:20px var(--pad-x) 0}
+.sec-t{font-size:14px;color:var(--gold-hi);letter-spacing:.12em;padding-bottom:8px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.mrow{display:flex;align-items:center;gap:14px;padding:13px 14px;margin-bottom:10px;border-radius:13px;
+  background:rgba(20,34,58,.62);box-shadow:inset 0 0 0 1px rgba(201,162,39,.18)}
+.rk{width:38px;height:38px;flex:0 0 38px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:16px;color:#C7D3E4;background:rgba(126,140,162,.16);box-shadow:inset 0 0 0 1px rgba(201,162,39,.22)}
+.rk.r1,.rk.r2,.rk.r3{color:#13233B;background:linear-gradient(180deg,#F8EDCB,#C9A227);
+  box-shadow:0 0 0 1px rgba(245,227,174,.55),0 0 12px rgba(227,195,107,.24)}
+.qbox{flex:1;min-width:0}
+.qname{font-size:18px;color:#F0F5FF;line-height:1.35;word-break:break-all}
+.qmeta{font-size:12px;color:#9FB0C6;margin-top:4px;line-height:1.45;word-break:break-all}
+.qsub{font-size:11.5px;color:#8FA2BC;margin-top:4px;line-height:1.4}
+.qsub b{color:#F5E3AE;font-weight:500}
+.apbox{flex:0 0 122px;text-align:right;border-left:1px solid var(--line);padding-left:14px}
+.apv{font-family:"DejaVu Sans","WenQuanYi Zen Hei",sans-serif;font-size:27px;line-height:1.1;color:#FFE9AE}
+.apl{font-size:11px;color:#8FA2BC;margin-top:3px}
+.note{margin:14px var(--pad-x) 0;font-size:11px;color:#7E8CA2;line-height:1.5}
+.empty{padding:18px 16px;border-radius:12px;background:rgba(20,34,58,.5);font-size:13px;color:#A9B6CC;
+  box-shadow:inset 0 0 0 1px rgba(201,162,39,.16)}
+.warn{padding:8px 12px;margin-bottom:10px;border-radius:9px;background:rgba(201,162,39,.10);
+  box-shadow:inset 0 0 0 1px rgba(201,162,39,.24);font-size:11.5px;color:#E0B86A}
+</style></head><body>
+<div class="card"><div class="inner">
+<div class="top-gloss"></div>
+<div class="corner tl"></div><div class="corner tr"></div>
+<div class="corner bl"></div><div class="corner br"></div>
+<div class="sheen"></div>
+ <div class="head">
+  <div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>素材掉落</b></div>
+  <div class="now">{{KIND}}</div>
+  <div class="matline">{{ICON}}<div><div class="title">{{TITLE}}</div><div class="sub">{{SUB}}</div></div></div>
+  <div class="sub">{{BADGES}}</div>
+ </div>
+ <div class="rule"></div>
+ <div class="sec"><div class="sec-t">常驻自由本 TOP 5</div>{{BODY}}</div>
+ <div class="note">{{NOTE}}</div>
+<div class="orn"><i></i><b></b><i></i></div>
+ <footer class="foot"><div class="l1">数据来源　fgo-wiki・Atlas Academy API　｜　版权所有　TYPE-MOON / FGO PROJECT</div></footer>
+</div></div></body></html>

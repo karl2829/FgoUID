@@ -33,6 +33,7 @@ def test_sync_tools_read_wiki_artifacts():
         "sync_traits.py": "traits.json",
         "sync_tokou.py": "tokou.json",
         "sync_strengthenings.py": "strengthenings.json",
+        "sync_material_drops.py": "material_drops.json",
     }
     for name, artifact in expected.items():
         src = (TOOLS / name).read_text(encoding="utf-8")
@@ -174,3 +175,24 @@ def test_ce_jp_names_filled_from_jp_export():
         con.close()
     assert jp == "カレイドスコープ"
     assert same < total * 0.15, f"还有 {same}/{total} 张礼装没有日文名"
+
+
+def test_material_drop_tables_loaded():
+    """素材掉落契约已同步：CN 名称优先，索引只含 free 关卡。"""
+    import sqlite3
+
+    from core.db import DB_PATH
+
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+    try:
+        cols = [r[1] for r in con.execute("PRAGMA table_info(material_drop_quests)")]
+        for col in ("item_id", "quest_id", "phase", "consume_type", "drop_expected", "runs"):
+            assert col in cols
+        assert con.execute("SELECT COUNT(*) FROM material_drop_quests").fetchone()[0] > 1000
+        assert con.execute(
+            "SELECT COUNT(*) FROM material_drop_quests WHERE quest_type != 'free'").fetchone()[0] == 0
+        row = con.execute(
+            "SELECT name,name_region,type FROM item_names WHERE id=6512").fetchone()
+        assert row and row[0] == "龙之牙" and row[1] == "CN" and row[2] == "skillLvUp"
+    finally:
+        con.close()

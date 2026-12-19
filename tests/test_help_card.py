@@ -46,7 +46,7 @@ def test_still_lists_key_commands_by_module():
     for key in (
         # wiki-data / alias / bond-bonus / gacha-event
         "fgo从者", "fgo礼装", "fgo御主衣服", "fgo从者技能", "fgo待强化", "fgo强化",
-        "fgo立绘", "fgo特性", "fgo特攻", "fgo从者特攻对象",
+        "fgo立绘", "fgo特性", "fgo特攻", "fgo从者特攻对象", "fgo素材",
         "fgo羁绊加成", "fgo羁绊户口", "fgo别名", "fgo活动", "fgo日历", "fgo卡池",
         # Chaldea
         "fgo阵容", "fgo阵容配置", "fgo阵容敌方配置", "fgo阵容 狂冠/ex1冠", "fgo阵容 N操作",

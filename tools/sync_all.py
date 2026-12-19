@@ -69,6 +69,8 @@ STEPS = [
      ("bond_bonus_svt", "SELECT COUNT(*) FROM bond_bonus_svt")),
     ("verify_bond_bonus.py", "羁绊加成礼装的国服/日服状态与译名（wiki 机器契约）",
      ("bond_bonus", "SELECT COUNT(*) FROM bond_bonus WHERE server = '国服'")),
+    ("sync_material_drops.py", "素材掉落索引（wiki 机器契约）",
+     ("material_drop_quests", "SELECT COUNT(*) FROM material_drop_quests")),
 ]
 
 

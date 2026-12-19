@@ -117,7 +117,7 @@ HELP_TEXT = (
     "【FGOUID 指令】\n"
     "— WIKI 查询 —\n"
     "fgo<名称> / fgo从者 / fgo礼装 / fgo御主衣服\n"
-    "fgo特性 / fgo特攻 / fgo立绘 / fgo待强化 / fgo强化\n"
+    "fgo特性 / fgo特攻 / fgo立绘 / fgo素材 / fgo待强化 / fgo强化\n"
     "fgo羁绊加成 / fgo羁绊户口 / fgo别名\n"
     "— 阵容 / 个人 / 抽卡 —\n"
     "fgo阵容 [活动/关卡] [N] / fgo阵容配置 / fgo阵容 N操作\n"
@@ -742,6 +742,61 @@ async def fgo_servant(bot: Bot, ev: Event):
         shown = parse_servant_query(name)[0] or name
         return await bot.send(candidate_text(rows, shown))
     await send_servant_card(bot, ev, rows[0], set_no=set_no, region=region)
+
+
+@sv.on_command(("素材", "刷素材"), block=True)
+async def fgo_material_drop(bot: Bot, ev: Event):
+    """fgo素材 <素材名>：日服常驻自由本掉落 Top 5（CN 素材名优先）。"""
+    if _rate_limited(bot, ev):
+        return
+    from .core import material_drop, material_drop_card
+
+    arg = (ev.text or "").strip()
+    if not arg:
+        return await bot.send("用法：fgo素材 <素材名>，例如 fgo素材 龙之牙 / fgo素材 凶骨")
+    # 首版只收录常驻自由本；明确提示不支持的筛选，避免把 JP 活动样本冒充 CN 活动
+    m_filter = re.match(r"^(.*?)\s+(活动|全部|活动本)$", arg)
+    if m_filter:
+        return await bot.send(
+            "当前素材掉落仅支持日服常驻自由本（活动本/全部筛选暂未收录），"
+            "请直接用：fgo素材 <素材名>")
+    m_base = re.match(r"^(.*?)\s+(常驻|自由|常驻自由本)$", arg)
+    if m_base and m_base.group(1).strip():
+        arg = m_base.group(1).strip()
+
+    try:
+        matches = material_drop.find_materials(arg)
+    except material_drop.MaterialDropError as e:
+        return await bot.send(f"素材掉落数据暂不可用：{e}")
+    if not matches:
+        return await bot.send(
+            f"未找到素材「{arg}」。用法：fgo素材 <素材名>，例如 fgo素材 龙之牙\n"
+            "支持国服素材名与日服素材名。")
+    if len(matches) > 1:
+        lines = [f"「{arg}」命中 {len(matches)} 个素材，请写全名："]
+        for it in matches[:8]:
+            jp = f"（{it['name_jp']}）" if it.get("name_jp") and it["name_jp"] != it["name"] else ""
+            lines.append(f"· {it['name']}{jp}")
+        if len(matches) > 8:
+            lines.append(f"……还有 {len(matches) - 8} 个，加关键词再查")
+        return await bot.send("\n".join(lines))
+
+    try:
+        model = material_drop.load_model(int(matches[0]["id"]))
+    except material_drop.MaterialDropError as e:
+        return await bot.send(f"素材掉落数据暂不可用：{e}")
+    if model is None:
+        return await bot.send(f"未找到素材：{arg}")
+    if image_on(ev):
+        try:
+            png = await asyncio.wait_for(
+                material_drop_card.get_png(model, quality_of(ev)), timeout=120)
+            if png:
+                await bot.send(MessageSegment.image(png))
+                return
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"[FGOUID] 素材掉落下图失败，回退文字：{e}")
+    await bot.send(material_drop_card.format_text(model))
 
 
 @sv.on_command("立绘", block=True)
@@ -2008,7 +2063,7 @@ TYPE_WORDS = {
 # 「fgo<词>」这种裸查询要避开的内置指令，否则会跟专门的命令抢
 KNOWN_SUBCOMMANDS = (
     "确认", "继续", "登录确认", "登出", "解绑", "刷新", "增量", "登陆", "登陆确认",
-    "从者", "礼装", "活动", "卡池", "御主衣服", "测试", "帮助", "导入", "导入帮助",
+    "从者", "礼装", "活动", "卡池", "御主衣服", "素材", "刷素材", "测试", "帮助", "导入", "导入帮助",
     "导入教程", "导入说明", "今日老婆", "老婆",
     "每日一抽", "一抽", "抽卡", "图鉴", "下载资源", "设置", "别名", "羁绊", "立绘",
     "特性", "特攻",
