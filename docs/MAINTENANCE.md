@@ -14,18 +14,18 @@
 
 | 仓库 | 路径 | 分支 | 作用 |
 |---|---|---|---|
-| **fgo-wiki** | `/home/user/fgo-wiki`（属主 mila，dsh 已加 ACL 可读写）| `main` | 数据仓库：抓 Atlas/官网 → `raw/` → 解析成 `entities/*.md`，插件从这里同步 |
-| **FGOUID** | `/home/user/fgo/FGOUID` | `master` | 插件本体，只读 fgo-wiki |
+| **fgo-wiki** | `~/fgo-wiki`（属主 mila，dsh 已加 ACL 可读写）| `main` | 数据仓库：抓 Atlas/官网 → `raw/` → 解析成 `entities/*.md`，插件从这里同步 |
+| **FGOUID** | `~/fgo/FGOUID` | `master` | 插件本体，只读 fgo-wiki |
 
 维护者（AI 助手）**同时负责两边**。wiki 侧不需要切账号，直接用：
 
 ```bash
 # 单个从者重生成 canonical MD + references（无区服目录）
-cd /home/user/fgo-wiki
-FGO_WIKI=/home/user/fgo-wiki .venv/bin/python scripts/gen_canonical_servants.py --ids <从者id>
-FGO_WIKI=/home/user/fgo-wiki .venv/bin/python scripts/gen_references.py
+cd ~/fgo-wiki
+FGO_WIKI=~/fgo-wiki .venv/bin/python scripts/gen_canonical_servants.py --ids <从者id>
+FGO_WIKI=~/fgo-wiki .venv/bin/python scripts/gen_references.py
 # 需要更新机器契约时
-FGO_WIKI=/home/user/fgo-wiki .venv/bin/python scripts/gen_servant_cards.py
+FGO_WIKI=~/fgo-wiki .venv/bin/python scripts/gen_servant_cards.py
 
 # 提交（只加自己改的文件）
 git add entities/servants/<id>.md references/lore/<id>.md references/voices/<id>.md
@@ -33,18 +33,33 @@ git commit -m "data(servant): ..."
 git push origin main
 ```
 
-> 2026-12 由维护者给 dsh 加了 ACL 写权限（`setfacl -R -m u:dsh:rwX /home/user/fgo-wiki`），
+> 2026-12 由维护者给 dsh 加了 ACL 写权限（`setfacl -R -m u:dsh:rwX ~/fgo-wiki`），
 > 所以不再需要 `sudo -u mila`。mila 之后只读该目录。
 
 **特殊从者登记表**：`fgo-wiki/data/special_servants.json`（哪些从者多技能/多宝具、
 `np_nums` 等）。改它之后要重生成对应 MD，再跑插件同步：
 
 ```bash
-cd /home/user/fgo/FGOUID
-FGO_WIKI=/home/user/fgo-wiki python tools/sync_special_servants.py
+cd ~/fgo/FGOUID
+FGO_WIKI=~/fgo-wiki python tools/sync_special_servants.py
 ```
 
 ## 1. 部署
+
+### 1.0 本机部署配置（不进仓库）
+
+仓库不保存服务器地址/维护机路径；`tools/deploy.sh` 与 `tools/daily_sync.py` 从下面文件读取，环境变量 `FGOUID_SERVER` / `FGO_WIKI` / `FGOUID_DEPS` 可覆盖：
+
+```bash
+mkdir -p ~/.config/fgouid
+printf '%s\n' '<部署用户>@<部署主机>' > ~/.config/fgouid/server
+printf '%s\n' '<fgo-wiki 路径>' > ~/.config/fgouid/wiki
+chmod 700 ~/.config/fgouid
+chmod 600 ~/.config/fgouid/server ~/.config/fgouid/wiki
+```
+
+- 凭据/私钥不入仓库、不进日志；文档里 `<部署用户>@<部署主机>`、`~/fgo/FGOUID`、`~/fgo-wiki` 为占位写法。
+- cron 运行时同样依赖 `~/.config/fgouid/server`（用户数据目录权限需为 600）。
 
 ### 1.1 推代码（两个远端）
 
@@ -60,7 +75,7 @@ git push server master        # 服务器上的裸仓库
 ### 1.2 服务器更新
 
 ```bash
-ssh karl@YOUR_SERVER_HOST
+ssh <部署用户>@<部署主机>
 cd /opt/ng-data/gscore/plugins/FGOUID
 git fetch /opt/ng-data/repos/FGOUID.git master
 git reset --hard FETCH_HEAD
@@ -107,14 +122,14 @@ docker logs ng-gscore --since 2m 2>&1 | grep "插件FGOUID导入成功"
 
 ```bash
 # ① wiki 侧：抓取 + 生成（含机器契约 data/*.json）
-cd /home/user/fgo-wiki
-FGO_WIKI=/home/user/fgo-wiki PYTHONPATH=/home/user/fgo/.deps \
-  /home/user/fgo/.venv/bin/python scripts/sync_all.py
+cd ~/fgo-wiki
+FGO_WIKI=~/fgo-wiki PYTHONPATH=~/fgo/.deps \
+  ~/fgo/.venv/bin/python scripts/sync_all.py
 
 # ② FGOUID 侧：只读 wiki 产物落库
 cd ~/fgo/FGOUID
-FGO_WIKI=/home/user/fgo-wiki python3 tools/sync_all.py --check
-FGO_WIKI=/home/user/fgo-wiki python3 tools/sync_all.py
+FGO_WIKI=~/fgo-wiki python3 tools/sync_all.py --check
+FGO_WIKI=~/fgo-wiki python3 tools/sync_all.py
 ```
 
 wiki 的 `sync_all.py` 步骤：从者/礼装/活动/道具/御主礼装/纹章/活动奖励 + **`atlas_exports`**（下载
@@ -177,11 +192,11 @@ python tools/make_pool_short.py      # 补充：新卡池补短名（只补缺�
 
 ```bash
 # wiki 侧刷新（需要 raw 里有最新礼装）
-cd /home/user/fgo-wiki && FGO_WIKI=/home/user/fgo-wiki \
-  /home/user/fgo/.venv/bin/python scripts/gen_machine_data.py
+cd ~/fgo-wiki && FGO_WIKI=~/fgo-wiki \
+  ~/fgo/.venv/bin/python scripts/gen_machine_data.py
 
 # 插件侧校验
-cd ~/fgo/FGOUID && FGO_WIKI=/home/user/fgo-wiki python3 tools/verify_bond_bonus.py
+cd ~/fgo/FGOUID && FGO_WIKI=~/fgo-wiki python3 tools/verify_bond_bonus.py
 ```
 
 ### 2.5 羁绊加成礼装的达标从者
@@ -190,11 +205,11 @@ cd ~/fgo/FGOUID && FGO_WIKI=/home/user/fgo-wiki python3 tools/verify_bond_bonus.
 
 ```bash
 # wiki 侧刷新
-cd /home/user/fgo-wiki && FGO_WIKI=/home/user/fgo-wiki \
-  /home/user/fgo/.venv/bin/python scripts/gen_bond_bonus_data.py
+cd ~/fgo-wiki && FGO_WIKI=~/fgo-wiki \
+  ~/fgo/.venv/bin/python scripts/gen_bond_bonus_data.py
 
 # 插件侧对比/写入
-cd ~/fgo/FGOUID && FGO_WIKI=/home/user/fgo-wiki python3 tools/sync_bond_bonus_svt.py --dry
+cd ~/fgo/FGOUID && FGO_WIKI=~/fgo-wiki python3 tools/sync_bond_bonus_svt.py --dry
 ```
 
 为什么必须用 Mooncell：有的从者只有穿特定灵衣才追加该特性（如「持有灵衣之人」），
@@ -250,7 +265,7 @@ docker cp ng-gscore:/tmp/fgouid_users.tar.gz ./
 单点复现（不经过 QQ）：
 
 ```bash
-bash /home/user/fgo/tools/ws_test.sh "fgo我的图鉴" 30
+bash ~/fgo/tools/ws_test.sh "fgo我的图鉴" 30
 # ws_test.sh 在工作区根目录，不在 FGOUID/tools；取图见 HANDOFF「第 4 步」
 ```
 

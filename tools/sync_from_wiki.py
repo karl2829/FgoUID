@@ -89,6 +89,13 @@ def git_commit(path: Path) -> str:
         return ""
 
 
+def _rel_file(f: Path, wiki: Path) -> str:
+    try:
+        return str(f.relative_to(wiki))
+    except ValueError:
+        return f.name
+
+
 def build(wiki: Path, out_db: Path) -> dict:
     aliases = load_aliases(wiki)
     out_db.parent.mkdir(parents=True, exist_ok=True)
@@ -197,7 +204,7 @@ def build(wiki: Path, out_db: Path) -> dict:
              int(num.get("基础 HP") or 0) or None, hp_max,
              int(m.group(1)) if m else 90,
              num.get("出星率", ""), num.get("被即死率", ""),
-             1 if released else 0, str(f)),
+             1 if released else 0, _rel_file(f, wiki)),
         )
         cno_m = re.search(r"图鉴编号\*\*:\s*(\d+)", text)
         cno = int(cno_m.group(1)) if cno_m else None
@@ -260,7 +267,7 @@ def build(wiki: Path, out_db: Path) -> dict:
                 db.execute(
                     "INSERT OR REPLACE INTO craft_essences VALUES (?,?,?,?,?,?,?,?,?)",
                     (cid, cn_name, jp_name, rarity, cost, base.get("类型", ""), eff,
-                     1 if released else 0, str(f)))
+                     1 if released else 0, _rel_file(f, wiki)))
                 # 正式名不写别名表（名称走 craft_essences.name/name_jp）
                 n["ce"] += 1
 
@@ -302,7 +309,7 @@ def build(wiki: Path, out_db: Path) -> dict:
                         (eid, rg, nm, base.get("类型", ""),
                          norm_date(st[0] if rg == "CN" else st[1]),
                          norm_date(et[0] if rg == "CN" else et[1]),
-                         "", str(f)))
+                         "", _rel_file(f, wiki)))
                     # 活动正式名不写别名表
                     n["events"] += 1
 
@@ -331,7 +338,7 @@ def build(wiki: Path, out_db: Path) -> dict:
                         " start_time, end_time, up_servants, file) VALUES (?,?,?,?,?,?,?,?,?)",
                         (meta.get("ID") or f.stem, rg, title, meta.get("类型", ""),
                          meta.get("状态", ""), norm_date(times.get("开始", "")),
-                         norm_date(times.get("结束", "")), "", str(f)))
+                         norm_date(times.get("结束", "")), "", _rel_file(f, wiki)))
                     # 卡池正式名不写别名表
                     n["gacha"] += 1
 

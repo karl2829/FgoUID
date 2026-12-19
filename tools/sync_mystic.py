@@ -152,6 +152,10 @@ def sync(wiki: Path, con: sqlite3.Connection) -> dict:
         info = parse_md(md)
         if not info:
             continue
+        try:
+            info["file"] = str(md.relative_to(wiki))
+        except ValueError:
+            info["file"] = md.name
         r = raw.get(info["id"], {})
         raw_skills = {sk.get("name"): sk for sk in (r.get("skills") or [])}
         for sk in info["skills"]:

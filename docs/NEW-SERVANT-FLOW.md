@@ -8,20 +8,20 @@
 
 ```bash
 # ① 开服前启动 API 监控（后台跑，检测到新 ID 自动退出）
-nohup python3 /home/user/fgo/tools/poll_new_servant.py --target "2026-12-17 17:00" \
+nohup python3 ~/fgo/tools/poll_new_servant.py --target "2026-12-17 17:00" \
   > /tmp/poll_new_servant.out 2>&1 &
 
 # ② 确认新 ID 后，拉日服 raw（ETag 增量，新从者才会有下载）
-cd /home/user/fgo-wiki
-FGO_WIKI=/home/user/fgo-wiki /home/user/fgo/.venv/bin/python scripts/fetch_jp_servants.py
+cd ~/fgo-wiki
+FGO_WIKI=~/fgo-wiki ~/fgo/.venv/bin/python scripts/fetch_jp_servants.py
 
 # ③ 生成中文试译（需要 OPENROUTER_API_KEY；--sid 可重复）
-FGO_WIKI=/home/user/fgo-wiki /home/user/fgo/.venv/bin/python scripts/gen_jp_translations.py \
+FGO_WIKI=~/fgo-wiki ~/fgo/.venv/bin/python scripts/gen_jp_translations.py \
   --apply --sid 306500 --sid 506100
 
 # ④ 走每日同步：wiki 全量增量 + FGOUID 落库 + 提交 + 推送 + 更新服务器（不重启容器）
-cd /home/user/fgo/FGOUID
-/home/user/fgo/.venv/bin/python tools/daily_sync.py
+cd ~/fgo/FGOUID
+~/fgo/.venv/bin/python tools/daily_sync.py
 
 # ⑤ 验证/补提交（见 §6、§7）
 ```
@@ -32,11 +32,11 @@ cd /home/user/fgo/FGOUID
 
 ## 1. API 更新监控（定位新从者 + 记录延迟）
 
-工具：`/home/user/fgo/tools/poll_new_servant.py`（工作区运维目录；FGOUID 仓库 `tools/` 禁止直连外网，监控脚本不放进插件仓库）
+工具：`~/fgo/tools/poll_new_servant.py`（工作区运维目录；FGOUID 仓库 `tools/` 禁止直连外网，监控脚本不放进插件仓库）
 
 ```bash
-python3 /home/user/fgo/tools/poll_new_servant.py --target "2026-12-17 17:00" \
-  [--interval 60] [--max-hours 6] [--out-dir /home/user/fgo]
+python3 ~/fgo/tools/poll_new_servant.py --target "2026-12-17 17:00" \
+  [--interval 60] [--max-hours 6] [--out-dir ~/fgo]
 ```
 
 - 同时轮询官方 `https://api.atlasacademy.io/export/JP/basic_servant.json`
@@ -63,8 +63,8 @@ python3 /home/user/fgo/tools/poll_new_servant.py --target "2026-12-17 17:00" \
 ## 2. 从者 raw 与数据源
 
 ```bash
-cd /home/user/fgo-wiki
-FGO_WIKI=/home/user/fgo-wiki /home/user/fgo/.venv/bin/python scripts/fetch_jp_servants.py
+cd ~/fgo-wiki
+FGO_WIKI=~/fgo-wiki ~/fgo/.venv/bin/python scripts/fetch_jp_servants.py
 ```
 
 - 日服新从者走 JP raw；若未来国服也实装同一从者，再跑 `fetch_servants.py`（CN）。
@@ -78,8 +78,8 @@ FGO_WIKI=/home/user/fgo-wiki /home/user/fgo/.venv/bin/python scripts/fetch_jp_se
 ## 3. JP-only 中文试译
 
 ```bash
-cd /home/user/fgo-wiki
-FGO_WIKI=/home/user/fgo-wiki /home/user/fgo/.venv/bin/python scripts/gen_jp_translations.py \
+cd ~/fgo-wiki
+FGO_WIKI=~/fgo-wiki ~/fgo/.venv/bin/python scripts/gen_jp_translations.py \
   --apply --sid 306500 --sid 506100
 ```
 
@@ -143,8 +143,8 @@ FGO_WIKI=/home/user/fgo-wiki /home/user/fgo/.venv/bin/python scripts/gen_jp_tran
 ## 5. 同步与发布：`tools/daily_sync.py`
 
 ```bash
-cd /home/user/fgo/FGOUID
-/home/user/fgo/.venv/bin/python tools/daily_sync.py
+cd ~/fgo/FGOUID
+~/fgo/.venv/bin/python tools/daily_sync.py
 ```
 
 正常落地**只跑这一条**即可（与每天 20:00 cron 相同）：
@@ -178,16 +178,16 @@ cd /home/user/fgo/FGOUID
 - `data/servant_cards.json`：`counts.CN_TL` 应等于当前 JP-only 数量（本次 30）；新从者出现在 `JP`、`CN_TL`。
 - 运行：
   ```bash
-  FGO_WIKI=/home/user/fgo-wiki PYTHONPATH=/home/user/fgo/.deps \
-    /home/user/fgo/.venv/bin/python scripts/test_jp_translation.py
-  PYTHONPATH=/home/user/fgo/.deps \
-    /home/user/fgo/.venv/bin/python -m unittest scripts.test_generate_resources -v
+  FGO_WIKI=~/fgo-wiki PYTHONPATH=~/fgo/.deps \
+    ~/fgo/.venv/bin/python scripts/test_jp_translation.py
+  PYTHONPATH=~/fgo/.deps \
+    ~/fgo/.venv/bin/python -m unittest scripts.test_generate_resources -v
   ```
 
 ### 6.2 FGOUID 数据库
 
 ```bash
-cd /home/user/fgo/FGOUID
+cd ~/fgo/FGOUID
 python3 - <<'PY'
 import sqlite3
 con = sqlite3.connect("data/fgo.db")
@@ -204,10 +204,10 @@ PY
 ### 6.3 测试/文档/服务器
 
 ```bash
-cd /home/user/fgo/FGOUID
+cd ~/fgo/FGOUID
 bash tools/test.sh -q
 python3 tools/check_docs.py --strict
-ssh -i ~/.ssh/id_ed25519_gscore -o BatchMode=yes karl@YOUR_SERVER_HOST \
+ssh -i ~/.ssh/id_ed25519_gscore -o BatchMode=yes <部署用户>@<部署主机> \
   'cd /opt/ng-data/gscore/plugins/FGOUID && git log -1 --oneline'
 ```
 

@@ -202,8 +202,8 @@ fgo素材 龙之牙 活动
 - 测试：`tests/test_material_drop.py`（CN 名称优先/回退、可刷取过滤与不可刷取提示、效率排序、样本门槛、候选、地点 `spot_cn` 回落、推荐等级、其他掉落排序与图标字段、敌人配置、范围 permanent/event/all）、`tests/test_material_drop_card.py`（HTML/面板排版/推荐等级/活动名日期/逐面敌人与其他掉落图标/降级/模板占位符/页脚）、`tests/test_sync_all.py`（步骤存在）、`tests/test_data_contract.py`（契约映射与 DB 表字段/category/spot_cn/recommend_lv/event/farmable）、`tests/test_footer_sources.py`、`tests/test_help_card.py`。
 - 命令：
   ```bash
-  cd /home/user/fgo/FGOUID
-  FGO_WIKI=/home/user/fgo-wiki bash tools/test.sh -q
+  cd ~/fgo/FGOUID
+  FGO_WIKI=~/fgo-wiki bash tools/test.sh -q
   python3 tools/check_docs.py --strict
   ```
 - 手工样例：`fgo素材 龙之牙` → 默认只显示常驻三类 Top 5；`fgo素材 龙之牙 活动` / `fgo素材 活动 龙之牙` → 只显示近一年活动本（类别 `活动`），无数据显示活动空状态；`fgo素材 龙之牙 全部` → 常驻+活动混排；`fgo素材 鬼炎鬼灯 活动` → 应出现 2026-06-12～06-26 的「夏予習版:雀のお宿の活動日誌～閻魔亭繁盛記～」（war 9201）90++ 任务及活动日期，并显示推荐等级与其他掉落小图标；`fgo素材 龙之逆鳞` 的蛇龙的恶作剧行应显示 `Ordeal Call ｜ 大洋洲南部区域`；`fgo素材 圣晶石` / `圣杯` / `传承结晶` → 明确不可刷取提示；`fgo素材 竜の牙` → 支持日文名但展示优先 CN 名；`fgo素材 不存在的素材` → 明确未找到。

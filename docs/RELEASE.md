@@ -25,7 +25,7 @@
    - 无论哪种：检查 SSH 只允许密钥登录、关闭密码登录、限制来源/防火墙；若曾暴露任何真实私钥/access token，必须立即轮换。本次审计未发现真实私钥/token，但部署主机地址与个人标识已公开。
 2. **fgo-wiki 未提交数据 + 每日同步失败**
    - 审计时工作区有 22 个已修改文件 + 1 个未跟踪文件（`data/`、`entities/` 的同步产物）；不要直接 `git add -A`；需决定作为独立数据提交保留，还是丢弃/重建。
-   - `/home/user/fgo/logs/daily_sync.log` 显示 2026-12-16～12-18 连续失败（涉及 `servants`、`craft_essences`、`events`、`campaigns` 等步骤），本轮不落库、不部署；最近一次成功落库时间需在修复后确认。
+   - `~/fgo/logs/daily_sync.log` 显示 2026-12-16～12-18 连续失败（涉及 `servants`、`craft_essences`、`events`、`campaigns` 等步骤），本轮不落库、不部署；最近一次成功落库时间需在修复后确认。
    - `tools/daily_sync.py` 日志只保留 wiki 输出尾部 12 行，失败时根因可能被截掉；需保留失败步骤完整错误输出/单独日志，并让 cron 失败有可见告警。
    - 修复后在维护机手动跑一次 `python3 tools/daily_sync.py`，确认 wiki 步骤全绿、落库校验通过、数据提交/推送成功；再观察至少 3 个 20:00 cron 周期。
 3. **全新环境安装/上线演练未覆盖 GsCore 端到端**
@@ -41,6 +41,7 @@
 
 - `README.md` / `docs/AI-INSTALL.md`：`fgo下载资源` 标注 **仅管理员**；`fgo.db` 大小更新为约 15MB。
 - 本文件补充发布检查清单与版本管理计划；`docs/README.md` 已登记。
+- 部署/同步脚本移除硬编码主机与本地路径，改为读 `~/.config/fgouid/{server,wiki,deps}`（环境变量可覆盖）；文档已改为占位符。
 - fgo-wiki：新增 `requirements.txt`（`fgo-api-types` 锁定版本）和 README「维护者本地环境」，区分不依赖 raw 的本地回归与需要 raw 的 `test_generate_resources`。
 - `tools/check_docs.py --strict` 审计时发现 `gacha-history.md` / `profile.md` 的 `updated` 日期落后于 12-19 排名徽章代码提交，已补日期并通过校验（`4e3d471`）。
 

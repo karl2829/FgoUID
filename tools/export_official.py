@@ -26,7 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-WIKI = Path(os.environ.get("FGO_WIKI", "/home/user/fgo-wiki"))
+WIKI = Path(os.environ.get("FGO_WIKI", str(Path.home() / "fgo-wiki"))).expanduser()
 OUT = WIKI / "data" / "official_announcements.json"
 
 

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "built_at": "2026-12-17T17:37:48+08:00",
-  "source_wiki": "/home/user/fgo-wiki",
+  "source_wiki": "~/fgo-wiki",
   "source_commit": "8073bff22c741290f8f2e00b329ecdfe181b5076",
   "counts": {
     "servants": 489,

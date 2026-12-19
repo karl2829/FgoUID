@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WIKI = Path(os.environ.get("FGO_WIKI", "/home/user/fgo-wiki"))
+WIKI = Path(os.environ.get("FGO_WIKI", str(Path.home() / "fgo-wiki"))).expanduser()
 SRC = WIKI / "data" / "official_announcements.json"
 DB = ROOT / "data" / "fgo.db"
 
