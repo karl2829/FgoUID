@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
-"""素材掉落查询：CN 名优先、名称解析、效率排序、样本门槛（临时 SQLite，不联网）。"""
+"""素材掉落查询：CN 名优先、可刷取过滤、效率排序、样本门槛与副本简略信息（临时 SQLite）。"""
 from __future__ import annotations
 
+import json
 import sqlite3
 from pathlib import Path
 
@@ -15,41 +16,72 @@ def _make_db(path: Path) -> None:
     con.executescript("""
     CREATE TABLE item_names(
         id INTEGER PRIMARY KEY, name TEXT, name_jp TEXT, name_region TEXT,
-        type TEXT, icon TEXT);
+        type TEXT, icon TEXT, farmable INTEGER);
     CREATE TABLE material_drop_quests(
-        item_id INTEGER, quest_id INTEGER, phase INTEGER, name_jp TEXT,
-        war_jp TEXT, spot_jp TEXT, quest_type TEXT, flags TEXT,
-        consume INTEGER, consume_type TEXT, runs INTEGER, num INTEGER,
-        drop_count INTEGER, drop_expected REAL, drop_variance REAL,
-        PRIMARY KEY(item_id, quest_id, phase, num));
+        item_id INTEGER, quest_id INTEGER, phase INTEGER, category TEXT,
+        name_jp TEXT, war_jp TEXT, spot_jp TEXT, quest_type TEXT, flags TEXT,
+        consume INTEGER, consume_type TEXT, consume_items TEXT, enemies TEXT,
+        runs INTEGER, num INTEGER, drop_count INTEGER, drop_expected REAL,
+        drop_variance REAL, PRIMARY KEY(item_id, quest_id, phase, num));
     CREATE TABLE quest_names(
         id INTEGER PRIMARY KEY, name TEXT, type TEXT, war TEXT, war_id INTEGER);
     """)
-    con.executemany("INSERT INTO item_names VALUES (?,?,?,?,?,?)", [
-        (6512, "龙之牙", "竜の牙", "CN", "skillLvUp", "https://x/6512.png"),
-        (6516, "凶骨", "凶骨", "CN", "skillLvUp", "https://x/6516.png"),
-        (9001, "未来素材", "未来素材", "JP", "skillLvUp", "https://x/9001.png"),
-        (9002, "未来素材改", "未来素材改", "JP", "skillLvUp", "https://x/9002.png"),
-        (6501, "测试素材", "テスト素材", "CN", "skillLvUp", "https://x/6501.png"),
+    con.executemany("INSERT INTO item_names VALUES (?,?,?,?,?,?,?)", [
+        (6512, "龙之牙", "竜の牙", "CN", "skillLvUp", "https://x/6512.png", 1),
+        (6516, "凶骨", "凶骨", "CN", "skillLvUp", "https://x/6516.png", 1),
+        (6999, "传承结晶", "伝承結晶", "CN", "skillLvUp", "https://x/6999.png", 0),
+        (7999, "圣杯", "聖杯", "CN", "tdLvUp", "https://x/7999.png", 0),
+        (2, "圣晶石", "聖晶石", "CN", "stone", "https://x/2.png", 0),
+        (9001, "未来素材", "未来素材", "JP", "skillLvUp", "https://x/9001.png", 1),
+        (9002, "未来素材改", "未来素材改", "JP", "skillLvUp", "https://x/9002.png", 1),
+        (6501, "测试素材", "テスト素材", "CN", "skillLvUp", "https://x/6501.png", 1),
+        (6001, "剑之辉石", "剣の輝石", "CN", "skillLvUp", "https://x/6001.png", 1),
+        (1, "量子", "QP", "CN", "qp", "https://x/1.png", 1),
+        (49, "风暴罐", "ストーム・ポッド", "CN", "stormpod", "https://x/49.png", 0),
     ])
-    # 6512：q2 AP/个 10（最优）、q1 15；q3 样本仅 50 次，必须被默认门槛排除
+    # 6512：q102 白纸化 AP/个 10（最优，消耗风暴罐）；q101 自由本 15；
+    # q103 样本仅 50 次，必须被默认门槛排除
     rows = [
-        (6512, 101, 3, "橋", "冬木", "橋", "free", "[]", 3, "ap", 500, 1, 100, 0.2, 0.1),
-        (6512, 102, 3, "港", "冬木", "港", "free", "[]", 4, "ap", 200, 1, 80, 0.4, 0.2),
-        (6512, 103, 3, "教会", "冬木", "教会", "free", "[]", 1, "ap", 50, 1, 50, 1.0, 0.5),
+        (6512, 101, 3, "free", "橋", "冬木", "橋", "free", "[]", 3, "ap", "[]",
+         json.dumps([[{"name": "骸骨兵", "hp": 808}]], ensure_ascii=False),
+         500, 1, 100, 0.2, 0.1),
+        (6512, 102, 1, "white_paper", "凍土の試練", "オーディール・コール",
+         "ロシアエリア", "free", "[]", 4, "apAndItem",
+         json.dumps([{"item_id": 49, "amount": 1}], ensure_ascii=False),
+         json.dumps([[{"name": "ラズルシャーチ", "hp": 108774},
+                      {"name": "クリチャーチ", "hp": 127143}]], ensure_ascii=False),
+         200, 1, 80, 0.4, 0.2),
+        (6512, 103, 3, "free", "教会", "冬木", "教会", "free", "[]", 1, "ap", "[]", "[]",
+         50, 1, 50, 1.0, 0.5),
         # num=2 时每次期望 = drop_expected * num
-        (6516, 201, 3, "森", "冬木", "森", "free", "[]", 5, "ap", 120, 2, 30, 0.25, 0.1),
+        (6516, 201, 3, "free", "森", "冬木", "森", "free", "[]", 5, "ap", "[]", "[]",
+         120, 2, 30, 0.25, 0.1),
         # 只有低样本
-        (9001, 301, 3, "未来", "未来", "未来", "free", "[]", 10, "ap", 30, 1, 3, 0.1, 0.05),
+        (9001, 301, 3, "free", "未来", "未来", "未来", "free", "[]", 10, "ap", "[]", "[]",
+         30, 1, 3, 0.1, 0.05),
         # 同一 quest 同一道具多个 num 档位：期望合并（0.4*1 + 0.3*2 = 1.0）
-        (6501, 401, 3, "测试", "测试", "测试", "free", "[]", 5, "ap", 200, 1, 80, 0.4, 0.1),
-        (6501, 401, 3, "测试", "测试", "测试", "free", "[]", 5, "ap", 200, 2, 60, 0.3, 0.1),
+        (6501, 401, 3, "free", "测试", "测试", "测试", "free", "[]", 5, "ap", "[]", "[]",
+         200, 1, 80, 0.4, 0.1),
+        (6501, 401, 3, "free", "测试", "测试", "测试", "free", "[]", 5, "ap", "[]", "[]",
+         200, 2, 60, 0.3, 0.1),
+        # q102 的其他素材掉落 + QP（QP 不应出现在其他掉落）
+        (6001, 102, 1, "white_paper", "凍土の試練", "オーディール・コール",
+         "ロシアエリア", "free", "[]", 4, "apAndItem",
+         json.dumps([{"item_id": 49, "amount": 1}], ensure_ascii=False), "[]",
+         200, 1, 60, 0.3, 0.1),
+        (1, 102, 1, "white_paper", "凍土の試練", "オーディール・コール",
+         "ロシアエリア", "free", "[]", 4, "apAndItem",
+         json.dumps([{"item_id": 49, "amount": 1}], ensure_ascii=False), "[]",
+         200, 1, 100, 0.5, 0.2),
     ]
     con.executemany(
-        "INSERT INTO material_drop_quests VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+        "INSERT INTO material_drop_quests(item_id,quest_id,phase,category,name_jp,war_jp,"
+        "spot_jp,quest_type,flags,consume,consume_type,consume_items,enemies,runs,num,"
+        "drop_count,drop_expected,drop_variance) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        rows)
     con.executemany("INSERT INTO quest_names VALUES (?,?,?,?,?)", [
         (101, "大桥", "free", "冬木", 100),
-        (102, "鲜红港口", "free", "冬木", 100),
+        (102, "隔离设施", "free", "Ordeal Call", 401),
         (201, "燃烧之森", "free", "冬木", 100),
     ])
     con.commit()
@@ -68,11 +100,23 @@ def test_cn_name_preferred_and_jp_name_searchable(db):
     hit = md.find_materials("龙之牙")
     assert len(hit) == 1
     assert hit[0]["name"] == "龙之牙" and hit[0]["name_region"] == "CN"
+    assert hit[0]["farmable"] is True
     # 支持日文名检索，但展示名仍是 CN 名
     hit_jp = md.find_materials("竜の牙")
     assert hit_jp[0]["id"] == 6512 and hit_jp[0]["name"] == "龙之牙"
     assert md.find_materials("不存在的素材") == []
     assert md.find_materials("") == []
+
+
+def test_find_materials_only_returns_farmable_by_default(db):
+    assert md.find_materials("圣晶石") == []
+    assert md.find_materials("传承结晶") == []
+    assert md.find_materials("圣杯") == []
+    for q, iid in (("圣晶石", 2), ("传承结晶", 6999), ("圣杯", 7999)):
+        broad = md.find_materials(q, include_unfarmable=True)
+        assert [x["id"] for x in broad] == [iid]
+        assert broad[0]["farmable"] is False
+    assert md.find_materials("风暴罐", include_unfarmable=True)[0]["farmable"] is False
 
 
 def test_find_materials_contains_and_candidates(db):
@@ -87,14 +131,25 @@ def test_load_model_efficiency_sort_and_run_threshold(db):
     model = md.load_model(6512)
     assert model["item"]["name"] == "龙之牙"
     assert model["item"]["name_region"] == "CN"
+    assert model["item"]["farmable"] is True
     assert model["low_sample"] is False
     assert model["total_rows"] == 3 and model["qualified_rows"] == 2
     assert [r["quest_id"] for r in model["rows"]] == [102, 101]
     top = model["rows"][0]
-    assert top["name"] == "鲜红港口" and top["war"] == "冬木"
+    assert top["name"] == "隔离设施" and top["war"] == "Ordeal Call"
+    assert top["category"] == "white_paper"
     assert top["expected_per_run"] == pytest.approx(0.4)
     assert top["ap_per_item"] == pytest.approx(10.0)
-    assert model["rows"][1]["ap_per_item"] == pytest.approx(15.0)
+    assert top["cost_items"] == [{"id": 49, "name": "风暴罐", "amount": 1}]
+    assert top["enemies"] == [[{"name": "ラズルシャーチ", "hp": 108774},
+                               {"name": "クリチャーチ", "hp": 127143}]]
+    # 其他掉落：只取素材类型，排除 QP（item 1）与查询素材自身
+    assert top["other_drops"] == [{"id": 6001, "name": "剑之辉石", "type": "skillLvUp"}]
+    row2 = model["rows"][1]
+    assert row2["name"] == "大桥" and row2["category"] == "free"
+    assert row2["ap_per_item"] == pytest.approx(15.0)
+    assert row2["cost_items"] == []
+    assert row2["enemies"] == [[{"name": "骸骨兵", "hp": 808}]]
 
 
 def test_load_model_expected_uses_num(db):
@@ -103,6 +158,7 @@ def test_load_model_expected_uses_num(db):
     assert row["num"] == 2
     assert row["expected_per_run"] == pytest.approx(0.5)
     assert row["ap_per_item"] == pytest.approx(10.0)
+    assert row["other_drops"] == []
 
 
 def test_same_quest_drop_buckets_are_summed(db):
@@ -126,3 +182,4 @@ def test_command_is_registered_and_known():
     assert '@sv.on_command(("素材", "刷素材"), block=True)' in src
     block = src[src.index("KNOWN_SUBCOMMANDS = ("):src.index(")", src.index("KNOWN_SUBCOMMANDS = ("))]
     assert '"素材"' in block and '"刷素材"' in block
+    assert "不是可刷取素材" in src

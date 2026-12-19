@@ -178,7 +178,7 @@ def test_ce_jp_names_filled_from_jp_export():
 
 
 def test_material_drop_tables_loaded():
-    """素材掉落契约已同步：CN 名称优先，索引只含 free 关卡。"""
+    """素材掉落契约已同步：CN 名称优先、可刷取标记、三类常驻副本与敌人配置。"""
     import sqlite3
 
     from core.db import DB_PATH
@@ -186,13 +186,31 @@ def test_material_drop_tables_loaded():
     con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
     try:
         cols = [r[1] for r in con.execute("PRAGMA table_info(material_drop_quests)")]
-        for col in ("item_id", "quest_id", "phase", "consume_type", "drop_expected", "runs"):
-            assert col in cols
-        assert con.execute("SELECT COUNT(*) FROM material_drop_quests").fetchone()[0] > 1000
-        assert con.execute(
-            "SELECT COUNT(*) FROM material_drop_quests WHERE quest_type != 'free'").fetchone()[0] == 0
+        for col in ("item_id", "quest_id", "phase", "category", "enemies",
+                    "consume_type", "consume_items", "drop_expected", "runs"):
+            assert col in cols, col
+        assert con.execute("SELECT COUNT(*) FROM material_drop_quests").fetchone()[0] > 4000
+        cats = {r[0] for r in con.execute(
+            "SELECT DISTINCT category FROM material_drop_quests")}
+        assert cats == {"free", "white_paper", "crown"}
+        for cat in ("white_paper", "crown"):
+            assert con.execute(
+                "SELECT COUNT(DISTINCT quest_id) FROM material_drop_quests WHERE category=?",
+                (cat,)).fetchone()[0] > 0
         row = con.execute(
-            "SELECT name,name_region,type FROM item_names WHERE id=6512").fetchone()
+            "SELECT name,name_region,type,farmable FROM item_names WHERE id=6512").fetchone()
         assert row and row[0] == "龙之牙" and row[1] == "CN" and row[2] == "skillLvUp"
+        assert row[3] == 1
+        for iid in (2, 6999, 7999):
+            assert con.execute(
+                "SELECT farmable FROM item_names WHERE id=?", (iid,)).fetchone()[0] == 0, iid
+        wp = con.execute(
+            "SELECT category,consume_type,enemies FROM material_drop_quests"
+            " WHERE quest_id=93040101 LIMIT 1").fetchone()
+        assert wp and wp[0] == "white_paper" and wp[1] == "apAndItem" and wp[2]
+        crown = con.execute(
+            "SELECT category,consume_type,enemies FROM material_drop_quests"
+            " WHERE quest_id=94145431 LIMIT 1").fetchone()
+        assert crown and crown[0] == "crown" and crown[1] == "apAndItem" and crown[2]
     finally:
         con.close()

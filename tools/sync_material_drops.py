@@ -57,6 +57,7 @@ def main() -> int:
             str(it.get("name_region") or ""),
             str(it.get("type") or ""),
             str(it.get("icon") or ""),
+            int(bool(it.get("farmable"))),
         ))
 
     drop_rows = []
@@ -69,7 +70,14 @@ def main() -> int:
         if qid <= 0 or phase <= 0:
             print(f"✗ 关卡字段非法：{q.get('quest_id')}/{q.get('phase')}")
             return 1
+        category = str(q.get("category") or "free")
+        if category not in ("free", "white_paper", "crown"):
+            print(f"✗ 关卡 {qid} 的 category 非法：{category}")
+            return 1
         flags = json.dumps(q.get("flags") or [], ensure_ascii=False, separators=(",", ":"))
+        consume_items = json.dumps(
+            q.get("consume_items") or [], ensure_ascii=False, separators=(",", ":"))
+        enemies = json.dumps(q.get("enemies") or [], ensure_ascii=False, separators=(",", ":"))
         for d in q.get("drops") or []:
             if not isinstance(d, dict):
                 continue
@@ -77,7 +85,7 @@ def main() -> int:
             if iid <= 0:
                 continue
             drop_rows.append((
-                iid, qid, phase,
+                iid, qid, phase, category,
                 str(q.get("name_jp") or ""),
                 str(q.get("war_jp") or ""),
                 str(q.get("spot_jp") or ""),
@@ -85,6 +93,8 @@ def main() -> int:
                 flags,
                 int(q.get("consume") or 0),
                 str(q.get("consume_type") or ""),
+                consume_items,
+                enemies,
                 int(d.get("runs") or 0),
                 int(d.get("num") or 0),
                 int(d.get("drop_count") or 0),
@@ -100,6 +110,7 @@ def main() -> int:
             item_id INTEGER NOT NULL,
             quest_id INTEGER NOT NULL,
             phase INTEGER NOT NULL,
+            category TEXT,
             name_jp TEXT,
             war_jp TEXT,
             spot_jp TEXT,
@@ -107,6 +118,8 @@ def main() -> int:
             flags TEXT,
             consume INTEGER,
             consume_type TEXT,
+            consume_items TEXT,
+            enemies TEXT,
             runs INTEGER,
             num INTEGER,
             drop_count INTEGER,
@@ -122,15 +135,16 @@ def main() -> int:
             name_jp TEXT,
             name_region TEXT,
             type TEXT,
-            icon TEXT
+            icon TEXT,
+            farmable INTEGER
         );
         """)
         con.executemany(
             "INSERT OR REPLACE INTO material_drop_quests VALUES "
-            "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", drop_rows)
+            "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", drop_rows)
         con.executemany(
-            "INSERT OR REPLACE INTO item_names(id,name,name_jp,name_region,type,icon)"
-            " VALUES (?,?,?,?,?,?)", item_rows)
+            "INSERT OR REPLACE INTO item_names(id,name,name_jp,name_region,type,icon,farmable)"
+            " VALUES (?,?,?,?,?,?,?)", item_rows)
         con.commit()
     finally:
         con.close()

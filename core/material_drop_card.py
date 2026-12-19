@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""素材掉落卡：素材 → 日服常驻自由本 Top 5。
+"""素材掉落卡：素材 → 日服常驻副本 Top 5（含类别、敌人简略与其他掉落）。
 
 模型由 ``core/material_drop.py`` 从只读 fgo.db 构建；本模块只做 HTML/PNG 投影。
 """
@@ -26,6 +26,8 @@ ITEM_TYPE_CN = {
     "itemSelect": "自选素材",
     "boostItem": "强化道具",
 }
+CATEGORY_LABEL = {"free": "自由本", "white_paper": "白纸化", "crown": "常驻戴冠战"}
+NOTE = "以日服常驻副本掉落样本估算 · 非官方概率 · AP/个仅按 AP 计 · 白纸化/戴冠战另耗风暴罐"
 
 
 def _esc(v) -> str:
@@ -54,19 +56,97 @@ def _icon_name(item: dict) -> str:
     return f"matitem_{int(item['id'])}_{hashlib.sha1(url.encode()).hexdigest()[:6]}.png"
 
 
+def _cost_text(row: dict) -> str:
+    base = f"AP {int(row.get('consume') or 0)}"
+    extras = []
+    for c in row.get("cost_items") or []:
+        if not isinstance(c, dict):
+            continue
+        nm = str(c.get("name") or "").strip()
+        try:
+            amount = int(c.get("amount") or 0)
+        except (TypeError, ValueError):
+            amount = 0
+        if nm and amount > 0:
+            extras.append(f"{nm}×{amount}")
+    if extras:
+        base += " + " + " + ".join(extras)
+    return base
+
+
+def _enemy_waves_text(row: dict) -> str:
+    """每个 wave 分组列出敌人名+HP；同名同血合并 ×N。"""
+    waves = row.get("enemies") or []
+    parts = []
+    for idx, wave in enumerate(waves, 1):
+        if not isinstance(wave, list):
+            continue
+        counts: dict[tuple[str, int], int] = {}
+        order: list[tuple[str, int]] = []
+        for e in wave:
+            if not isinstance(e, dict):
+                continue
+            name = str(e.get("name") or "未知敌人")
+            try:
+                hp = int(e.get("hp") or 0)
+            except (TypeError, ValueError):
+                hp = 0
+            key = (name, hp)
+            if key not in counts:
+                counts[key] = 0
+                order.append(key)
+            counts[key] += 1
+        items = []
+        for name, hp in order:
+            n = counts[(name, hp)]
+            s = f"{name} HP {_fmt_num(hp)}"
+            if n > 1:
+                s = f"{name}×{n} HP {_fmt_num(hp)}"
+            items.append(s)
+        if items:
+            parts.append(f"W{idx} " + " / ".join(items))
+    return " ｜ ".join(parts) if parts else "—"
+
+
+def _other_drops_text(row: dict) -> str:
+    names = []
+    for d in row.get("other_drops") or []:
+        if not isinstance(d, dict):
+            continue
+        nm = str(d.get("name") or "").strip()
+        if nm and nm not in names:
+            names.append(nm)
+    if not names:
+        return "—"
+    shown = names[:6]
+    text = "、".join(shown)
+    if len(names) > len(shown):
+        text += f" 等 {len(names)} 种"
+    return text
+
+
 def _row_html(row: dict, rank: int) -> str:
     # 只展示已本地化的章节名（quest_names.war）；不回退拼接 JP spot，避免中文卡面混入未翻译日文。
     meta = str(row.get("war") or row.get("war_jp") or row.get("spot") or "").replace("\n", " ")
+    cat = str(row.get("category") or "free")
+    catlabel = CATEGORY_LABEL.get(cat, cat or "自由本")
     apv = f"{float(row.get('ap_per_item') or 0):.1f}"
     return (
         '<div class="mrow">'
         f'<div class="rk {"r" + str(rank) if rank <= 3 else ""}">{rank}</div>'
         '<div class="qbox">'
-        f'<div class="qname">{_esc(row.get("name"))}</div>'
+        f'<div class="qtitle"><span class="cat {_esc(cat)}">{_esc(catlabel)}</span>'
+        f'<span class="qname">{_esc(row.get("name"))}</span></div>'
         f'<div class="qmeta">{_esc(meta)}</div>'
-        f'<div class="qsub">AP {int(row.get("consume") or 0)} · 平均每次 <b>'
+        f'<div class="qsub">{_esc(_cost_text(row))} · 平均每次 <b>'
         f'{_esc(_fmt_num(row.get("expected_per_run")))}</b> 个 · 样本 '
         f'{_esc(_fmt_num(row.get("runs")))} 次</div>'
+        '<div class="qdetail">'
+        f'<div class="dline"><span class="dlab">敌人</span><span class="dval">'
+        f'{_esc(_enemy_waves_text(row))}</span></div>'
+        f'<div class="dline"><span class="dlab">其他掉落</span><span class="dval">'
+        f'{_esc(_other_drops_text(row))}</span></div>'
+        '</div>'
         '</div>'
         '<div class="apbox">'
         f'<div class="apv">{_esc(apv)}</div>'
@@ -91,17 +171,16 @@ def build_html(model: dict) -> str:
     if rows:
         body.extend(_row_html(r, i) for i, r in enumerate(rows, 1))
     else:
-        body.append('<div class="empty">当前没有可用的常驻自由本掉落样本。</div>')
-    note = "以日服自由本掉落样本估算 · 非官方概率 · 仅展示常驻自由本"
+        body.append('<div class="empty">当前没有可用的常驻副本掉落样本。</div>')
     repl = {
         "ICON": icon,
         "TITLE": _esc(item.get("name") or "未知素材"),
         "SUB": _esc(_type_label(item)) + ('　<span class="jpbadge">日服素材</span>'
                                           if item.get("name_region") == "JP" else ""),
-        "KIND": "日服常驻自由本参考",
+        "KIND": "日服常驻副本参考",
         "BADGES": "".join(badges),
         "BODY": "".join(body),
-        "NOTE": _esc(note),
+        "NOTE": _esc(NOTE),
     }
     for k, v in repl.items():
         tpl = tpl.replace("{{%s}}" % k, v)
@@ -115,19 +194,22 @@ def format_text(model: dict) -> str:
     if item.get("name_region") == "JP":
         lines.append("日服素材 · 国服名称待实装")
     if rows:
-        lines.append("日服常驻自由本 TOP 5：")
+        lines.append("日服常驻刷取副本 TOP 5：")
         if model.get("low_sample"):
             lines.append("提示：样本不足 100 次，以下结果仅供参考")
         for i, r in enumerate(rows, 1):
+            cat = CATEGORY_LABEL.get(str(r.get("category") or "free"), "自由本")
             lines.append(
-                f"{i}. {r.get('name') or r.get('name_jp') or ''}｜"
+                f"{i}. [{cat}] {r.get('name') or r.get('name_jp') or ''}｜"
                 f"{(r.get('war') or r.get('war_jp') or '').replace(chr(10), ' ')}｜"
-                f"AP {int(r.get('consume') or 0)}｜预计 {float(r.get('ap_per_item') or 0):.1f} AP/个"
+                f"{_cost_text(r)}｜预计 {float(r.get('ap_per_item') or 0):.1f} AP/个"
                 f"｜平均每次 {_fmt_num(r.get('expected_per_run'))} 个"
                 f"｜样本 {_fmt_num(r.get('runs'))} 次")
+            lines.append(f"   敌人：{_enemy_waves_text(r)}")
+            lines.append(f"   其他掉落：{_other_drops_text(r)}")
     else:
-        lines.append("当前没有可用的常驻自由本掉落样本。")
-    lines.append("以日服自由本掉落样本估算 · 非官方概率 · 仅常驻自由本")
+        lines.append("当前没有可用的常驻副本掉落样本。")
+    lines.append(NOTE)
     return "\n".join(lines)
 
 
