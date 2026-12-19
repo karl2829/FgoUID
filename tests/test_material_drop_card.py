@@ -43,11 +43,12 @@ def test_html_contains_cn_name_rows_and_footer():
     assert "Ordeal Call" in html and "大洋洲南部区域" in html
     assert "章节 / 地点：" in html
     assert "白纸化" in html and "AP 40 + 风暴罐×1" in html
-    assert "共 2 面" in html
-    assert "第1面" in html and "3体" in html
-    assert "第2面" in html and "1体" in html
-    assert "<b>ラズルシャーチ</b>×2" in html and "HP 108,774" in html
-    assert "<b>クリチャーチ</b>" in html and "HP 127,143" in html
+    assert "共 2 面" not in html and "3体" not in html and "1体" not in html
+    assert "第1面" in html and "第2面" in html
+    # 不合并 ×N：同名敌人逐个展示
+    assert html.count("<b>ラズルシャーチ</b>") == 2
+    assert "×2" not in html
+    assert "HP 108,774" in html and "<b>クリチャーチ</b>" in html and "HP 127,143" in html
     assert "剑之辉石、祸骨" in html
     assert "AP / 个" in html and "66.5" in html
     assert "样本 <b>7,564</b> 次" in html
@@ -91,9 +92,9 @@ def test_text_fallback_keeps_cn_name_and_details():
     assert "蛇龙的恶作剧" in text
     assert "章节 / 地点：Ordeal Call ｜ 大洋洲南部区域" in text
     assert "AP 40 + 风暴罐×1" in text and "66.5 AP/个" in text
-    assert "敌人配置（共 2 面）：" in text
-    assert "第1面（3体）：ラズルシャーチ×2 HP 108,774 / クリチャーチ HP 127,143" in text
-    assert "第2面（1体）：殺戮猟兵 HP 146,573" in text
+    assert "敌人配置：" in text and "共 2 面" not in text and "3体" not in text
+    assert "第1面：ラズルシャーチ HP 108,774 / ラズルシャーチ HP 108,774 / クリチャーチ HP 127,143" in text
+    assert "第2面：殺戮猟兵 HP 146,573" in text
     assert "其他掉落：剑之辉石、祸骨" in text
 
 
