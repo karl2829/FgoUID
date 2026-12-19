@@ -5,12 +5,16 @@ FGOUID 是 **GsCore（早柚核心）** 的 FGO 国服查询插件：**只做指
 
 先读这一页，再进具体目录看那个目录的 `README.md`，不需要通读代码。
 
-## 文档驱动开发（新会话先读这三份）
+## 文档驱动开发（新会话先读）
 
+0. [`docs/DEV-WORKFLOW.md`](docs/DEV-WORKFLOW.md)——**强制执行**的开发/修复/数据/发布流程（worktree 短分支、门禁、合并、部署、跨仓库顺序、AI 约束）。
 1. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)——全局目标、架构、核心规则、开发流程。
 2. [`docs/GLOSSARY.md`](docs/GLOSSARY.md)——游戏术语与项目术语（灵基、图鉴编号、礼装、数据进度…）。
 3. [`docs/modules/README.md`](docs/modules/README.md)——模块索引；**改哪个模块，先读
    `docs/modules/<模块>.md`，改完在同一提交更新它**。
+
+> 如果需要发布、备份或回滚，再读 [`docs/RELEASE.md`](docs/RELEASE.md)。
+> **后续 AI 会话必须按 `docs/DEV-WORKFLOW.md` 执行**（见下一节硬约束）。
 
 **硬规则：代码/规则变了，对应模块文档必须同提交更新**（`updated` + 变更记录）。文档与代码不一致视为 bug。
 重要设计取舍写 [`docs/adr/`](docs/adr/README.md)，不要只在聊天里定。
@@ -21,6 +25,19 @@ FGOUID 是 **GsCore（早柚核心）** 的 FGO 国服查询插件：**只做指
 
 旧文档仍可查：`FEATURES.md`（指令总表，逐步拆进模块）、`DATA-SOURCES.md`（数据来源）、
 `DATA-RULES.md`（账号口径）、`WIKI-FIRST.md`（数据收口路线）、`HANDOFF.md`（近况与待办）。
+
+## 开发流程硬约束（必须执行）
+
+完整步骤、命令和模板见 [`docs/DEV-WORKFLOW.md`](docs/DEV-WORKFLOW.md)。以下为不可跳过的底线：
+
+- **主检出目录保持默认分支**：`~/fgo/FGOUID` 留 `master`、`~/fgo-wiki` 留 `main`；20:00 的 `daily_sync.py` 会直接提交并推送数据到默认分支。功能/bug 在 `git worktree` 短分支开发，不能长期占用主检出。
+- **功能/bug 必须走短分支**；纯文档/注释小改可改默认分支，但同样跑门禁。合并前必须 rebase 最新默认分支并重跑测试。
+- **文档先行、模块文档同提交**：先定需求/规则，再写代码；实现提交必须同时更新目标模块文档 `updated` 与变更记录；数据口径先改 `DATA-RULES.md` / wiki 契约。
+- **数据提交独立**：`data:` 只放生成数据；禁止手改 `data/fgo.db`；跨仓库顺序为 wiki 文档/契约 → wiki 代码+测试 → wiki 数据提交 → FGOUID 文档 → FGOUID 代码+测试 → FGOUID 数据库提交。
+- **合并前门禁必须全绿**：`FGO_WIKI=~/fgo-wiki bash tools/test.sh -q`、`python3 tools/check_docs.py --strict`、`python3 tools/check_sensitive.py`、`git diff --check`；wiki 侧跑 `gen_material_drops.py --check` + 两个 unittest 套件 + `check_sensitive.py`。pre-commit 钩子 `git config core.hooksPath .githooks`。
+- **推送**：FGOUID 合并到 `master` 后推 `origin` 和 `server`；fgo-wiki 推 `origin main`。部署（`tools/deploy.sh --dry-run` → `tools/deploy.sh`，文档/纯工具可 `--no-restart`）须遵守重启纪律和任务授权；不跳过同步等待。
+- **禁止**：不把敏感信息/真实用户快照写进仓库；不 force push 默认分支；不擅自重写历史、打 tag、做生产回滚或删除生产数据；不绕过 pre-commit/CI；不在 20:00 把主检出切到功能分支。
+- **AI 回复要求**：说明改动文件、执行的门禁结果、是否已推送/部署、遗留风险；遇到阻塞先报告。
 
 ## 一分钟上手
 
@@ -98,7 +115,7 @@ bash tools/update_ce.sh --check        # 看礼装是否有新数据
 - 只改文档/纯前端模板可以先 `git fetch + reset`，**不重启**也能等到合适时机再生效
 - 用户数据丢失比「晚几分钟上线」代价大得多
 
-## 四条硬规则
+## 五条硬规则
 
 1. **数据准确优先**：所有数字必须能追溯到「游戏登录快照 / fgo-wiki / Mooncall / Atlas API / Chaldea」之一；
    拿不到就显示「未知」，不要猜。页脚必须写明来源（见各模板 `.foot`）。
@@ -106,6 +123,8 @@ bash tools/update_ce.sh --check        # 看礼装是否有新数据
 3. **渲染缓存按 HTML 哈希**：改模板/样式/主题层后必须清 `data/FGOUID/cards/*.img` **和根目录 `data/FGOUID/*.img`**（`ce_*`/`help_*` 独立缓存），否则会一直返回旧图；`tools/deploy.sh` 已包含两步清理。
 4. **文档同步**：改模块代码/规则必须同提交更新 `docs/modules/<模块>.md`；
    新术语先加 `docs/GLOSSARY.md`，重要决策写 `docs/adr/`。
+5. **按流程交付**：功能/bug 必须按 [`docs/DEV-WORKFLOW.md`](docs/DEV-WORKFLOW.md) 使用 worktree 短分支，
+   完成文档、测试、敏感门禁后再合并默认分支并推送；不得跳过门禁或在主检出目录开发功能。
 
 ## 记住登录（白名单免扫码）
 
