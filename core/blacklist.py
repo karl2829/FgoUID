@@ -8,8 +8,8 @@
   * Web Console 的插件设置里能直接看到、也能手改，两边不会打架
   * 重启后由 ``SV.__init__`` 从同一份配置读回来，不会丢
 
-管理员列表读 GsCore 的 ``masters``（config.json）以及可选的
-``FGOUID_ADMIN_UIDS`` 环境变量（与 ``core.admin.is_admin_uid`` 保持一致）。
+管理员只读 GsCore 的 ``masters``（config.json）；``FGOUID_WHITELIST_UIDS``
+（旧名 ``FGOUID_REMEMBER_UIDS`` 兼容）是记住登录白名单，不授予管理员权限。
 """
 from __future__ import annotations
 

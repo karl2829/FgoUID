@@ -2,7 +2,7 @@
 module: wiki-data
 title: wiki 数据与卡片
 status: stable
-updated: 2026-12-19
+updated: 2026-12-20
 code: [tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, tools/sync_material_drops.py, data/manual_servant_cards.json, core/card.py, card/build.py, card/templates/servant_card_data.html, templates/servant_detail_card.html, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py, commands/wiki_data.py, commands/runtime.py]
 tests: [tests/test_sync_all.py, tests/test_material_drop.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py, tests/test_jp_translation.py]
 depends: []
@@ -701,3 +701,4 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 | 2026-12-15 | 立绘卡信息改为透明叠加（无底板/无背景色）：第三张底部职阶/星级/名称/No./画师/声优，第四张底部来源/版权；不分割卡片 | 本次 |
 | 2026-12-18 | 资料/立绘/礼装/御主衣服页脚来源统一严格官方名与 `・` 分隔；页脚规则归并到 CARD-STYLE §〇 / RENDERING §5.1 | 本次 |
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/wiki_data.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
+| 2026-12-20 | 共享 `commands/runtime.py` 的安全/异步/落盘修复，本模块行为未变 | 本次 |

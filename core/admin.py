@@ -1,22 +1,18 @@
 # -*- coding: utf-8 -*-
-"""管理员判定：GsCore 的 masters（core 配置）里的 QQ 号。
+"""管理员判定：只认 GsCore 的 masters（core 配置）里的 QQ 号。
 
-``FGOUID_ADMIN_UIDS`` 环境变量可以额外指定（本地测试 / 特殊群管），逗号分隔。
+注意：``FGOUID_WHITELIST_UIDS``（旧名 ``FGOUID_REMEMBER_UIDS``）是「记住登录」白名单，不是管理员白名单。
 """
 from __future__ import annotations
 
-import os
 from functools import wraps
 
 
 def is_admin_uid(uid: str | int | None) -> bool:
-    """按 QQ/UID 判断管理员：GsCore masters + FGOUID_ADMIN_UIDS 环境变量。"""
+    """按 QQ/UID 判断管理员：只认 GsCore config 的 masters。"""
     uid = str(uid or "").strip()
     if not uid:
         return False
-    env = os.environ.get("FGOUID_ADMIN_UIDS") or ""
-    if uid in {x.strip() for x in env.split(",") if x.strip()}:
-        return True
     try:
         from gsuid_core.config import core_config
 

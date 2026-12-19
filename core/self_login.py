@@ -2,7 +2,7 @@
 """记住登录：存 access_key（不是密码），会话失效时免扫码续期。
 
 设计边界（重要）：
-- **白名单熟人 + 显式开关**：只有 `FGOUID_REMEMBER_UIDS` 里的 QQ，在 `fgo确认`
+- **白名单熟人 + 显式开关**：只有 `FGOUID_WHITELIST_UIDS` 里的 QQ，在 `fgo确认`
   后带「记住我」才会记住 access_key；其他人一律不落盘（管理员也走白名单）；
 - 密码只在 `tools/self_login.py` 里用一次，本模块从不接触密码；
 - 存的只有 `access_key`（约 30 天）、区服、UID，文件在仓库外、权限 600；
@@ -14,7 +14,8 @@
 环境变量：
 - `FGOUID_SELF_LOGIN=off`：总开关，关掉后完全按老逻辑走；
 - `FGOUID_SELF_LOGIN_CRED`：凭据文件路径（默认 `~/.config/fgouid/credentials.json`）；
-- `FGOUID_REMEMBER_UIDS`：允许「记住我」的 QQ 白名单（逗号分隔）。
+- `FGOUID_WHITELIST_UIDS`：允许「记住我」的 QQ 白名单（逗号分隔）；
+  旧名 `FGOUID_REMEMBER_UIDS` 继续兼容（两者同时配置时取并集）。
 
 文件格式（v2，兼容旧版单条记录）：
     {"version": 2, "users": {"<qq>": {"access_key": ..., "region": ...}}}
@@ -34,7 +35,8 @@ logger = logging.getLogger("FGOUID")
 
 CRED_ENV = "FGOUID_SELF_LOGIN_CRED"
 DISABLE_ENV = "FGOUID_SELF_LOGIN"
-REMEMBER_ENV = "FGOUID_REMEMBER_UIDS"
+WHITELIST_ENV = "FGOUID_WHITELIST_UIDS"
+REMEMBER_ENV = "FGOUID_REMEMBER_UIDS"  # 旧名兼容
 ALLOW_NAME = "remember_uids.json"
 CRED_VERSION = 2
 DEFAULT_NAME = "credentials.json"
@@ -90,8 +92,14 @@ def _allow_file() -> Path:
 
 
 def _env_uids() -> list[str]:
-    env = os.environ.get(REMEMBER_ENV) or ""
-    return [x.strip() for x in env.split(",") if x.strip()]
+    out: list[str] = []
+    for name in (WHITELIST_ENV, REMEMBER_ENV):
+        env = os.environ.get(name) or ""
+        for x in env.split(","):
+            q = x.strip()
+            if q and q not in out:
+                out.append(q)
+    return out
 
 
 def _file_uids() -> list[str]:

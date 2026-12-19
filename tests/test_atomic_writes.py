@@ -39,6 +39,8 @@ def test_profile_path_rejects_parent_components(tmp_path, monkeypatch):
     assert ".." not in p.parts
 
 
-def test_blacklist_admin_supports_env_override(monkeypatch):
+def test_remember_env_does_not_grant_admin(monkeypatch):
     monkeypatch.setenv("FGOUID_ADMIN_UIDS", "10001")
-    assert blacklist.is_admin("10001")
+    monkeypatch.setenv("FGOUID_WHITELIST_UIDS", "10001")
+    monkeypatch.setenv("FGOUID_REMEMBER_UIDS", "10001")
+    assert not blacklist.is_admin("10001")

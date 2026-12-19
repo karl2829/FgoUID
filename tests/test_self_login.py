@@ -272,16 +272,21 @@ def test_clear_removes_file():
 
 
 def test_remember_allowed_reads_env(monkeypatch):
+    monkeypatch.delenv("FGOUID_WHITELIST_UIDS", raising=False)
     monkeypatch.delenv("FGOUID_REMEMBER_UIDS", raising=False)
     assert not self_login.remember_allowed("12345")
-    monkeypatch.setenv("FGOUID_REMEMBER_UIDS", "12345, 54321 ")
+    monkeypatch.setenv("FGOUID_WHITELIST_UIDS", "12345, 54321 ")
     assert self_login.remember_allowed("12345")
     assert self_login.remember_allowed("54321")
     assert not self_login.remember_allowed("99999")
+    # 旧变量仍兼容，且与新变量取并集
+    monkeypatch.setenv("FGOUID_REMEMBER_UIDS", "99999")
+    assert self_login.remember_allowed("99999")
 
 
 def test_allowlist_file_ops(monkeypatch):
     """白名单文件：加/删/去重/校验，立即影响 remember_allowed。"""
+    monkeypatch.delenv("FGOUID_WHITELIST_UIDS", raising=False)
     monkeypatch.delenv("FGOUID_REMEMBER_UIDS", raising=False)
     assert not self_login.remember_allowed("11111")
     assert self_login.allow_add("11111") == "ok"
@@ -296,7 +301,7 @@ def test_allowlist_file_ops(monkeypatch):
 
 
 def test_allowlist_merges_env_and_commands(monkeypatch):
-    monkeypatch.setenv("FGOUID_REMEMBER_UIDS", "22222")
+    monkeypatch.setenv("FGOUID_WHITELIST_UIDS", "22222")
     assert self_login.allow_add("22222") == "env"
     assert self_login.allow_add("11111") == "ok"
     assert self_login.allowed_uids() == ["22222", "11111"]
