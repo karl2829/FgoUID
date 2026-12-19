@@ -83,7 +83,7 @@ docker restart <gscore 容器名>
 | 命令前缀 | `fgo`（帮助里所有指令都以它开头） |
 | 入口 | `__init__.py`，注册在 `sv = SV("FGO查询")` |
 | 依赖 | `pytakumi==0.1.5`、`pillow>=10,<14`、`qrcode>=7` |
-| 数据 | `data/fgo.db`（随仓库分发，约 7MB，只读）|
+| 数据 | `data/fgo.db`（随仓库分发，约 15MB，只读）|
 | 用户数据 | `<gsuid_core>/data/FGOUID/`（users 汇总档、sessions 会话、art 素材缓存、cards 出图缓存）|
 | 最小 GsCore | 0.10.x（用到 `SV` / `on_command` / `on_prefix` / `on_fullmatch`） |
 | 渲染失败时 | 插件会自动降级成纯文字，不会崩；出图固定默认开启，不再提供关闭开关 |
