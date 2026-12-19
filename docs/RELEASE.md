@@ -42,6 +42,7 @@
 - `README.md` / `docs/AI-INSTALL.md`：`fgo下载资源` 标注 **仅管理员**；`fgo.db` 大小更新为约 15MB。
 - 本文件补充发布检查清单与版本管理计划；`docs/README.md` 已登记。
 - fgo-wiki：新增 `requirements.txt`（`fgo-api-types` 锁定版本）和 README「维护者本地环境」，区分不依赖 raw 的本地回归与需要 raw 的 `test_generate_resources`。
+- `tools/check_docs.py --strict` 审计时发现 `gacha-history.md` / `profile.md` 的 `updated` 日期落后于 12-19 排名徽章代码提交，已补日期并通过校验（`4e3d471`）。
 
 ## 2. 发布前检查清单
 
