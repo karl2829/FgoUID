@@ -356,7 +356,7 @@ def build(wiki: Path, out_db: Path) -> dict:
     meta = {
         "schema": 1,
         "built_at": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
-        "source_wiki": str(wiki).replace(str(Path.home()), "~"),
+        "source_wiki": "fgo-wiki",
         "source_commit": git_commit(wiki),
         "counts": n,
         "db_size": out_db.stat().st_size,
