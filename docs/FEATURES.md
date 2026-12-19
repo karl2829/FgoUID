@@ -22,6 +22,7 @@
 |---|---|---|
 | wiki 数据与卡片 | [modules/wiki-data.md](modules/wiki-data.md) | `fgo从者`、`fgo立绘`、`fgo礼装`、`fgo御主衣服`、`fgo待强化`、`fgo强化`、`fgo羁绊礼装` |
 | 别名系统 | [modules/alias.md](modules/alias.md) | `fgo别名`、自由查询的别名部分 |
+| 素材掉落 | [modules/material-drop.md](modules/material-drop.md) | `fgo素材 <素材名>`（`fgo刷素材 <素材名>`） |
 | 礼装羁绊加成 | [modules/bond-bonus.md](modules/bond-bonus.md) | `fgo羁绊户口`、`fgo羁绊加成` |
 | 卡池与活动 | [modules/gacha-event.md](modules/gacha-event.md) | `fgo卡池`、`fgo活动`、`fgo日历` |
 | Chaldea 阵容 | [modules/chaldea.md](modules/chaldea.md) | `fgo阵容/配队/队伍`、`fgo阵容配置`、`fgo阵容敌方配置`、`N操作` |
@@ -46,6 +47,7 @@
 | `fgo从者 <名/编号>` | — | wiki-data（从者卡；检索见 search-routing）|
 | `fgo立绘 <名/编号>` / `fgo<名>立绘` | — | wiki-data（从者 4 张原立绘 2×2 卡）|
 | `fgo礼装 <名/编号>` | — | wiki-data（礼装卡；检索见 search-routing）|
+| `fgo素材 <素材名>` | `fgo刷素材 <素材名>` | material-drop（日服常驻自由本掉落参考；CN 素材名优先）|
 | `fgo御主衣服 <名>` | — | wiki-data（御主衣服卡；检索见 search-routing）|
 | `fgo活动` / `fgo卡池` / `fgo日历` | 活动日历 | gacha-event |
 | `fgo阵容 <关卡> [N]` | 配队/队伍 | chaldea |

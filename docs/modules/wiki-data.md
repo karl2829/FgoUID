@@ -2,9 +2,9 @@
 module: wiki-data
 title: wiki 数据与卡片
 status: stable
-updated: 2026-12-18
-code: [tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, data/manual_servant_cards.json, core/card.py, card/build.py, card/templates/servant_card_data.html, templates/servant_detail_card.html, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py]
-tests: [tests/test_sync_all.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py, tests/test_jp_translation.py]
+updated: 2026-12-19
+code: [tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, tools/sync_material_drops.py, data/manual_servant_cards.json, core/card.py, card/build.py, card/templates/servant_card_data.html, templates/servant_detail_card.html, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py]
+tests: [tests/test_sync_all.py, tests/test_material_drop.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py, tests/test_jp_translation.py]
 depends: []
 ---
 
@@ -21,6 +21,7 @@ depends: []
   2026-12-16 JP-only 从者中文试译投影 `CN_TL`：默认查询用中文试译并在卡片/资料显示「日服试译 · 非官方」，日服/最新区域仍查看 JP 原文；不改变 `cn_released`，见 6.10。
 - 关键文件：`tools/sync_all.py`（编排）、`tools/sync_from_wiki.py`（从者/礼装/活动/卡池/别名）、
   `tools/sync_cards_all.py`（从者卡模型）、`tools/sync_ce.py`（礼装详情）、`tools/daily_sync.py`（每日自动同步）。
+- 素材掉落查询已拆为独立模块 [`material-drop.md`](material-drop.md)：`fgo素材 <素材名>` 读 `material_drop_quests`/`item_names`，不读登录快照；`item_names` 改由同一契约同步。
 - **不要做**：运行期写 `data/fgo.db`；构建期直连 Atlas/Mooncell；让 CN/JP 目录复活。
   活动/卡池只用官网公告，不用 Atlas/Mooncell 的预估数据。
   把 `fgo待强化` 当个人数据（它是公共 wiki 清单，不读登录快照）。
@@ -101,7 +102,8 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | 套号 | 用户 | 仅技能/宝具支持末尾数字；`fgo从者技能 玛修 2`、`fgo蓝呆技能 2`；追加技能/职阶技能无套号 |
 | 职阶技能 | 用户 | `fgo从者职阶技能 蓝呆` / `fgo蓝呆职阶技能` / `fgo蓝呆 职阶技能`；名称或别名；精确式兼容编号 |
 | 特性/特攻指令 | 用户 | `fgo特性`；`fgo从者特性 兽科 常规七骑` / `fgo兽科特性从者 常规七骑`；`fgo特攻`；`fgo从者特攻 魔性 [职阶]`；`fgo从者特攻对象 阿尔托莉雅·卡斯特 混沌`；类别名/特性别名精确匹配（如 `兽科`=魔兽型从者）；从者按 `find_servants`（编号优先，标点容错）；末尾可加职阶筛选 |
-| 数据 | `fgo.db` | `servant_card_entities`（技能/宝具/形态/追加技能/职阶技能）；数据来源见 6.6/6.7 |
+| 数据 | `fgo.db` | `servant_card_entities`（技能/宝具/形态/追加技能/职阶技能）；数据来源见 6.6/6.7；素材掉落见 material-drop |
+| 素材掉落契约 | `<wiki>/data/material_drops.json` | CN 物品名优先/JP 兜底；JP 常驻自由本掉落样本；`schema_version=1` |
 | canonical MD | `<wiki>/entities/{servants,craft-essences,events,gacha}/*.md` | 人类可读 + 机器解析 |
 | 机器契约 JSON | `<wiki>/data/*.json` | 优先于 MD 解析（schema_version 校验）|
 | 特性/特攻契约 | `<wiki>/data/traits.json`、`data/tokou.json` | 特性索引与特攻清单；schema_version=1；FGOUID 只读契约 |
@@ -122,6 +124,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | 礼装详情 | `ce_details`（2735，单行）| 卡面/效果/解说，国服优先、日服补空 |
 | 活动/卡池（旧）| `events` / `gacha` / `gacha_names` | 保留给抽卡记录/历史归属，**不再用于活动/卡池展示** |
 | 别名/派生 | `aliases`（仅真实别名，一别名一条目）、`servant_cno`、`bond_ce`、`bond_bonus*`、`svt_ascension` / `svt_forms`、`svt_strengthening`、`quest_names`、`shop_names`、`mystic_codes`、`craft_essences`… | 由各 sync 脚本写入 |
+| 素材掉落索引 | `item_names`（CN 名优先/JP 兜底、type/icon）、`material_drop_quests`（素材→常驻自由本 Top N 源数据）| `tools/sync_material_drops.py`；见 [`material-drop.md`](material-drop.md) |
 | 特性卡 | PNG 1080 宽；`data/FGOUID/cards/trait_*.img` | 特性索引（列表+人数）或持有某特性的从者（按职阶）；失败降级文字 |
 | 特攻卡 | PNG 1080 宽；`data/FGOUID/cards/tokou_*.img` | 特攻索引（89 类 + 万物组）、某类特攻从者（按职阶，万物/多重/日服标签）或某从者的特攻组合对象（精确分桶、单重省略）；失败降级文字 |
 
@@ -184,11 +187,11 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 
 ### 6.1 编排 `tools/sync_all.py`
 
-`STEPS` 顺序（21 步，2026-12）：
+`STEPS` 顺序（22 步，2026-12）：
 
 | # | 脚本 | 写入表 |
 |---|---|---|
-| 1 | `sync_from_wiki.py` | `servant_entities`、`craft_essences`、`events`、`gacha`、`aliases`、`item_names` |
+| 1 | `sync_from_wiki.py` | `servant_entities`、`craft_essences`、`events`、`gacha`、`aliases` |
 | 2 | `sync_official.py` | `official_events` / `official_gacha`（官网公告，最近一年）|
 | 3 | `sync_quests.py` | `quest_names` |
 | 4 | `sync_shops.py` | `shop_names` |
@@ -209,6 +212,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | 19 | `sync_strengthenings.py` | `svt_strengthening` |
 | 20 | `sync_bond_bonus_svt.py` | `bond_bonus_svt` |
 | 21 | `verify_bond_bonus.py` | 校正 `bond_bonus` 服务器/译名 |
+| 22 | `sync_material_drops.py` | `material_drop_quests`、`item_names`（素材掉落契约）|
 
 - `--check` 只读库对比条数；传关键词只跑匹配步骤。
 - 每步统计前后行数，失败汇总但不静默。
@@ -447,7 +451,7 @@ fgo-wiki raw/servants/{CN,JP}/{id}.json
 |---|---|---|
 | 同步 | `tools/sync_traits.py` → `trait_entities(key, ord, name, aliases, kind, count, jp_only, data, built_at)` + `trait_meta(key, value)` | 读 `data/traits.json`，校验 `schema_version`；`data` 存完整 JSON（含 servants）；`trait_meta` 存 counts/generated_at |
 | 同步 | `tools/sync_tokou.py` → `tokou_entities(id, collection_no, name, class, data, built_at)`、`tokou_targets(key, name, kind, count, data, built_at)` | 读 `data/tokou.json`，校验 `schema_version`；全量重建 |
-| 编排 | `tools/sync_all.py::STEPS` | 在 `sync_cards_all.py` 之后加入两个步骤（共 21 步）；`test_data_contract.py` 同步登记契约与 `schema_version` 检查 |
+| 编排 | `tools/sync_all.py::STEPS` | 在末尾加入素材掉落步骤（共 22 步）；`test_data_contract.py` 同步登记契约与 `schema_version` 检查 |
 | 模型 | `core/trait.py` | `index(include_hidden=False)`（73 个可见）、`hidden_count()`/`total_traits()`、`total_servants()`、`find(name_or_alias)`（`兽科`→魔兽型从者）、`parse_query`（返回 `(特性, 筛选键, 标签)`）、`format_index`、`format_members`；只读 DB |
 | 模型 | `core/tokou.py` | `list_servants()`、`for_servant(sid)`、`categories()`、`find_category()`、`index_groups()`、`combo_groups()`、`format_index()`、`format_category_list()`、`format_targets()`、`group_sources`；只读 DB |
 | 解析 | `core/parsing.py` | `parse_class_filter`、`class_filter_matches`、`split_class_filter`、`select_servants`；EX1/EX2/常规七骑与 100 位上限 |
