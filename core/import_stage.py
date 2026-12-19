@@ -8,14 +8,60 @@ QQ 文件消息不能附带指令文本；这里只保存「该私聊用户最�
 from __future__ import annotations
 
 import base64
+import ipaddress
 import os
+import socket
 import time
 import urllib.request
 from pathlib import Path
 from typing import Callable
+from urllib.parse import urljoin, urlsplit
 
 TTL = max(30, int(os.environ.get("FGOUID_IMPORT_FILE_TTL", "300")))
 MAX_BYTES = max(1, int(os.environ.get("FGOUID_IMPORT_FILE_MAX_MB", "64"))) * 1024 * 1024
+
+
+def _validate_public_url(url: str) -> None:
+    """只允许公开 http(s) 地址，阻止访问本机/内网/链路本地地址。"""
+    parts = urlsplit(str(url or "").strip())
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise ValueError("仅支持公开的 http/https 链接")
+    try:
+        port = parts.port or (443 if parts.scheme == "https" else 80)
+    except ValueError as e:
+        raise ValueError("链接端口非法") from e
+    try:
+        infos = socket.getaddrinfo(parts.hostname, port, type=socket.SOCK_STREAM)
+    except OSError as e:
+        raise ValueError("链接主机无法解析") from e
+    if not infos:
+        raise ValueError("链接主机无法解析")
+    for info in infos:
+        raw_ip = str(info[4][0]).split("%", 1)[0]
+        try:
+            ip = ipaddress.ip_address(raw_ip)
+        except ValueError:
+            raise ValueError("链接主机地址非法")
+        if not ip.is_global:
+            raise ValueError("不允许访问内网/本机地址")
+
+
+class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target = urljoin(req.full_url, newurl)
+        _validate_public_url(target)
+        return super().redirect_request(req, fp, code, msg, headers, target)
+
+
+_SAFE_OPENER = urllib.request.build_opener(_SafeRedirectHandler())
+
+
+def _open_url(req: urllib.request.Request, timeout: float = 60.0,
+              opener: Callable | None = None):
+    if opener is not None:
+        return opener(req, timeout=timeout)
+    return _SAFE_OPENER.open(req, timeout=timeout)
+
 
 _STAGE: dict[tuple[str, str], dict] = {}
 
@@ -79,9 +125,9 @@ def load_bytes(entry: dict, max_bytes: int | None = None,
     if not val:
         raise ValueError("文件内容为空")
     if entry.get("file_type") == "url" or val.startswith(("http://", "https://")):
+        _validate_public_url(val)
         req = urllib.request.Request(val, headers={"User-Agent": "FGOUID/0.1"})
-        open_fn = opener or urllib.request.urlopen
-        with open_fn(req, timeout=timeout) as r:  # type: ignore[union-attr]
+        with _open_url(req, timeout=timeout, opener=opener) as r:
             data = r.read(limit + 1)
         if len(data) > limit:
             raise ValueError(f"文件超过 {max(1, limit // 1024 // 1024)}MB 上限")

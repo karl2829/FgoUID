@@ -11,10 +11,52 @@ from __future__ import annotations
 
 import base64
 import gzip
+import io
 import json
+import os
 import re
 from urllib.parse import unquote_to_bytes
 import zlib
+
+MAX_DECODED_BYTES = max(
+    1, int(os.environ.get("FGOUID_IMPORT_MAX_DECODED_MB", "64"))
+) * 1024 * 1024
+
+
+class DecodeLimitError(ValueError):
+    """导入数据在解码/解压后超过安全上限。"""
+
+
+def _check_size(blob: bytes, stage: str = "解码") -> None:
+    if len(blob) > MAX_DECODED_BYTES:
+        raise DecodeLimitError(
+            f"导入数据{stage}后超过 {max(1, MAX_DECODED_BYTES // 1024 // 1024)}MB 上限"
+        )
+
+
+def _decompress_gzip(blob: bytes) -> bytes:
+    with gzip.GzipFile(fileobj=io.BytesIO(blob)) as f:
+        out = f.read(MAX_DECODED_BYTES + 1)
+        if len(out) > MAX_DECODED_BYTES or f.read(1):
+            raise DecodeLimitError(
+                f"导入数据解压后超过 {max(1, MAX_DECODED_BYTES // 1024 // 1024)}MB 上限"
+            )
+    return out
+
+
+def _decompress_zlib(blob: bytes) -> bytes:
+    d = zlib.decompressobj()
+    out = d.decompress(blob, MAX_DECODED_BYTES + 1)
+    if len(out) > MAX_DECODED_BYTES or d.unconsumed_tail:
+        raise DecodeLimitError(
+            f"导入数据解压后超过 {max(1, MAX_DECODED_BYTES // 1024 // 1024)}MB 上限"
+        )
+    if not d.eof:
+        raise ValueError("zlib 数据不完整")
+    rest = d.flush()
+    out += rest
+    _check_size(out, "解压")
+    return out
 
 
 def _try_json(blob: bytes) -> dict | None:
@@ -79,6 +121,7 @@ def _looks_chunked(body: bytes) -> bool:
 
 def _decode_payload_inner(raw: bytes) -> dict:
     raw = raw.strip()
+    _check_size(raw, "读取")
     data = _try_json(raw)
     if data:
         return data
@@ -89,26 +132,36 @@ def _decode_payload_inner(raw: bytes) -> dict:
             cur = base64.b64decode(cur + b"==", validate=False)
         except Exception:
             break
+        _check_size(cur)
         data = _try_json(cur)
         if data:
             return data
         if b"%" in cur:
             try:
-                data = _try_json(unquote_to_bytes(cur))
+                decoded = unquote_to_bytes(cur)
+                _check_size(decoded)
+                data = _try_json(decoded)
                 if data:
                     return data
+            except DecodeLimitError:
+                raise
             except Exception:
                 pass
         if re.match(rb"(?i)^HTTP/\d(?:\.\d)?\s+\d{3}", cur):
             try:
                 return decode_payload(cur)
+            except DecodeLimitError:
+                raise
             except ValueError:
                 pass
-        for opener in (gzip.decompress, zlib.decompress):
+        for opener in (_decompress_gzip, _decompress_zlib):
             try:
                 inner = opener(cur)
+            except DecodeLimitError:
+                raise
             except Exception:
                 continue
+            _check_size(inner, "解压")
             data = _try_json(inner)
             if data:
                 return data
@@ -123,7 +176,9 @@ def decode_payload(raw: bytes) -> dict:
     抓包导出文件（Transfer-Encoding: chunked、Content-Encoding: gzip 等）。
     国服/台服的原始响应通常是「URL 编码 + Base64」，这里补齐 URL 解码层。
     """
+    _check_size(raw, "读取")
     body, headers = _split_http(raw)
+    _check_size(body, "读取")
     te = (headers.get("transfer-encoding") or "").lower()
     enc = (headers.get("content-encoding") or "").lower()
 
@@ -131,6 +186,7 @@ def decode_payload(raw: bytes) -> dict:
     seen: set[bytes] = set()
 
     def _add(blob: bytes) -> None:
+        _check_size(blob)
         if blob and blob not in seen:
             seen.add(blob)
             queue.append(blob)
@@ -163,12 +219,16 @@ def decode_payload(raw: bytes) -> dict:
             _add(v)
             if v[:2] == b"\x1f\x8b" or "gzip" in enc:
                 try:
-                    _add(gzip.decompress(v))
+                    _add(_decompress_gzip(v))
+                except DecodeLimitError:
+                    raise
                 except Exception:
                     pass
             if v[:1] == b"x" or "deflate" in enc:
                 try:
-                    _add(zlib.decompress(v))
+                    _add(_decompress_zlib(v))
+                except DecodeLimitError:
+                    raise
                 except Exception:
                     pass
     for start in list(queue):
@@ -182,6 +242,8 @@ def decode_payload(raw: bytes) -> dict:
     for blob in queue:
         try:
             return _decode_payload_inner(blob)
+        except DecodeLimitError:
+            raise
         except ValueError as e:
             if first_err is None:
                 first_err = e
@@ -194,13 +256,17 @@ def decode_payload(raw: bytes) -> dict:
             b64 = base64.b64decode(blob + b"==", validate=False)
         except Exception:
             continue
+        _check_size(b64)
         if b"%" in b64:
             try:
                 b64 = unquote_to_bytes(b64)
             except Exception:
                 continue
+            _check_size(b64)
         try:
             return _decode_payload_inner(b64)
+        except DecodeLimitError:
+            raise
         except ValueError:
             continue
     raise first_err or ValueError("无法解析这段数据，请确认是召唤记录/login 的响应")

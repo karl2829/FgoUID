@@ -210,3 +210,14 @@ def test_split_quest_servant_keeps_class_word_for_schedule_variant():
     start = src.index("def _split_quest_servant(")
     body = src[start:start + 1200]
     assert "parse_class_filter(parts[-1])" in body
+
+
+def test_team_lookup_network_calls_use_to_thread():
+    src = _src()
+    assert "await asyncio.to_thread(chaldea.grand_quest, qpart)" in src
+    assert "await asyncio.to_thread(chaldea.search_next_quests, qpart)" in src
+
+
+def test_notice_test_requires_admin():
+    src = _src()
+    assert '@sv.on_fullmatch(("公告测试", "推送测试"), block=True)\n@admin_only' in src
