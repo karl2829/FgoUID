@@ -135,7 +135,7 @@ depends: []
 | 操作模板 | `templates/teams_action.html` | 操作流程图；公共骨架；队伍面板 CSS 从 `teams_card2.html` 注入 `.lu` |
 | 关卡配置模型 | `core/quest_config_card.py` | JP 关卡 phase → 4 行信息/限制/敌方/掉落/奖励模型；`aggregate_drops`、`parse_command_arg` |
 | 关卡配置模板 | `templates/quest_config_card.html` | 4 行信息/编队条件/敌方/按游戏优先级排序战利品/奖励；公共骨架 |
-| 指令 | `__init__.py::fgo_teams` / `_teams_ops` | 参数解析、翻页、操作/配置出图与文字降级 |
+| 指令 | `commands/teams.py::fgo_teams` / `_teams_ops` | 参数解析、翻页、操作/配置出图与文字降级 |
 
 ## 7. 配置与开关
 

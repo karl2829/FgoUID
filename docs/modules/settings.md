@@ -79,8 +79,8 @@ depends: []
 |---|---|---|
 | 偏好 | `core/settings.py::get/put/all_of/scope_of` | 读写 settings.json；默认值；出图固定 |
 | 设置卡 | `core/settings_card.py` | 模型 + `settings_card.html`（通用 1080 模板，页脚仅版权） |
-| 指令 | `__init__.py::fgo_settings/fgo_set_*` | 参数解析/校验；无出图 handler |
-| 公告测试 | `__init__.py::fgo_notice_test` + `core/news.py` | 拉最近维护公告并推送 |
+| 指令 | `commands/fun_settings.py::fgo_settings/fgo_set_*` | 参数解析/校验；无出图 handler |
+| 公告测试 | `commands/misc.py::fgo_notice_test` + `core/news.py` | 拉最近维护公告并推送 |
 | 订阅推送 | `core/news.py` + `core/settings.py` | 按群/人订阅；状态写 `fgouid.db` |
 
 ## 7. 配置与开关

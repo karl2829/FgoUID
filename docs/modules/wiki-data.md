@@ -48,7 +48,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | `fgo御主衣服 <名>` | — | 御主礼装卡 | `core/mystic_card.py` |
 | `fgo待强化` | 强化列表、强化待办 | 国服未开的强化清单 | `core/strengthen_card.py` |
 | `fgo强化 <名>` | 强化详情 | 某从者强化细则 | `core/strengthen_card.py` |
-| `fgo羁绊礼装` | 羁绊礼装从者 | 从者 ↔ 羁绊礼装对照（`bond_ce`）| `__init__.py::fgo_bond_ce` |
+| `fgo羁绊礼装` | 羁绊礼装从者 | 从者 ↔ 羁绊礼装对照（`bond_ce`）| `commands/personal.py::fgo_bond_ce` |
 | `fgo特性` | — | 特性索引卡（显示 73 个特性 + 命中从者数；隐藏 16 个并标注，别名如 `魔兽型从者（兽科）`）| `core/trait.py`、`core/trait_card.py` |
 | `fgo从者特性 <特性> [职阶/分组]` / `fgo<特性>特性从者 [职阶]` | — | 持有该特性的从者列表（按职阶头像墙，最多 100 位；支持别名/省略尾缀与职阶筛选）| 同上 |
 | `fgo特攻` | — | 特攻索引（89 个类别：常规目标 + 万物 + 状态目标；顶部四段拼音区间 + 万物索引，每项显示拥有该特攻的从者数）| `core/tokou.py`、`core/tokou_card.py` |
@@ -255,7 +255,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
-| 入口 | `__init__.py::fgo_servant` / `_send_detail_arg`（精确式）+ `fgo_any`（简略式后缀） | 精确式挂 `从者` 命令的 `技能/宝具/追加技能` 前缀，并处理 `技能2` 编号；简略式在 `fgo<名>技能` 末尾拆 `技能/宝具/追加技能`；两条入口都复用套号/区服解析 |
+| 入口 | `commands/wiki.py::fgo_servant` / `_send_detail_arg`（精确式）+ `fgo_any`（简略式后缀） | 精确式挂 `从者` 命令的 `技能/宝具/追加技能` 前缀，并处理 `技能2` 编号；简略式在 `fgo<名>技能` 末尾拆 `技能/宝具/追加技能`；两条入口都复用套号/区服解析 |
 | 模型 | `core/servant_detail.py::build(servant_id, mode, set_no)` | `load_card_model` → `apply_set` 选套 → 组 `BRIEF` / `DETAIL` / `set_line`；不查库、不联网 |
 | 模板 | `templates/servant_detail_card.html` | 1080 暗金；外框/页脚按公共骨架（不引用 `templates/base_card.html`）；`{{BRIEF}}` + `.rule` + `{{SECTION_TITLE}}` + `{{SET_LINE}}` + `{{DETAIL}}` + `.orn` + `{{FOOT}}`；四条指令共用 |
 | 渲染 | `core/servant_detail_card.py::get_png` | 按 HTML 哈希缓存到 `cards/detail_*.img`；超高卡（>3600px 或 hd >2MB）自动降 `std` WebP；渲染失败返回 `None`，入口降级文字 |

@@ -21,15 +21,15 @@
 1. 找到本机 gsuid_core 的插件目录（通常是 <gsuid_core>/gsuid_core/plugins，
    容器部署时用 `docker ps` 找到 gscore 容器，再 `docker exec <容器> ls /gsuid_core/gsuid_core/plugins` 确认）。
 2. 在插件目录里 clone：
-   git clone --depth 1 https://github.com/karl2829/FgoUID.git FGOUID
-   如果目录已存在，改成 cd FGOUID && git pull --ff-only。
+   git clone --depth 1 https://github.com/karl2829/FgoUID.git
+   默认目录名 FgoUID（GsCore 以目录名作为插件名）；如果目录已存在，改成 cd FgoUID && git pull --ff-only。
    国内服务器直连 GitHub 可能失败（GnuTLS recv error / 443 超时），按顺序试：
      a. 直接重试一次（多数是偶发）
      b. 加 --depth 1 只拉最新提交（体积从 ~80MB 降到 ~17MB）
-     c. 换镜像：git clone https://ghproxy.net/https://github.com/karl2829/FgoUID.git FGOUID
+     c. 换镜像：git clone https://ghproxy.net/https://github.com/karl2829/FgoUID.git
      d. 下载压缩包：curl -L https://codeload.github.com/karl2829/FgoUID/tar.gz/refs/heads/master | tar xz
-        然后 mv FgoUID-master FGOUID
-3. 确认目录里有 __init__.py、pyproject.toml、templates/、data/fgo.db。
+        然后 mv FgoUID-master FgoUID
+3. 确认插件目录（默认 FgoUID）里有 __init__.py、commands/、pyproject.toml、templates/、data/fgo.db。
 4. 重启 core（容器：docker restart <容器名>；裸机：按你的 supervisor/systemd 方式重启）。
 5. 等 15 秒，然后看日志确认插件加载：
    docker logs <容器名> --since 2m | grep -i fgo
@@ -39,10 +39,10 @@
    fgo帮助            → 应出一张帮助卡图片
    fgo摩根            → 应出一张从者卡（首次较慢）
    如果 fgo测试 没反应，检查插件是否 enabled、命令前缀是否为 fgo。
-7. 告诉用户：第一次用建议发 `fgo下载资源` 预热素材，之后出图会快很多。
+7. 告诉用户：`fgo下载资源` 仅管理员可用；普通用户直接查询即可，首次出图慢属正常。
 
 自检通过标准（缺一项就算没装好）：
-- 日志出现 `✅ 插件FGOUID导入成功!`，且没有 ImportError / Traceback
+- 日志出现 `✅ 插件FgoUID导入成功!`（老目录 FGOUID 会显示 `插件FGOUID导入成功`），且没有 ImportError / Traceback
 - `fgo测试` 回「FGOUID 插件链路正常 ✅」
 - `fgo帮助` 出帮助卡图片
 - `fgo摩根` 出从者卡图片（首次较慢，要下立绘）
@@ -62,7 +62,7 @@
 ```bash
 # 1. 进插件目录并 clone
 cd <gsuid_core>/gsuid_core/plugins
-git clone https://github.com/karl2829/FgoUID.git FGOUID
+git clone https://github.com/karl2829/FgoUID.git
 
 # 2. 重启
 docker restart <gscore 容器名>

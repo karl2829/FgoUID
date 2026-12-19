@@ -84,7 +84,7 @@ depends: [wiki-data]
 | 构建 | `core/bond_rank.py::build` | 启动一次性 + TTL 缓存；逐战斗形象匹配，组合按 CE 集合分组 |
 | 卡片 | `core/bond_rank_card.py` | 户口卡：礼装区宽按 `len(ces)` 动态计算，头像起点 `max(430, 72+len(ces)*78+12)`；5 户口及以上显示全部礼装并让每行头像数自适应；`core/bond_card.py` | 加成礼装卡 |
 | 同步 | `tools/sync_ascension.py`、`sync_bond_bonus.py`、`sync_bond_bonus_svt.py`、`verify_bond_bonus.py` | 形态/条件/名单/校正 |
-| 指令 | `__init__.py::fgo_bond_rank/fgo_bond_bonus` | 入口 |
+| 指令 | `commands/personal.py::fgo_bond_rank_cmd/fgo_bond_bonus` | 入口 |
 
 数据流：
 

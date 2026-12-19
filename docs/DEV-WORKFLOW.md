@@ -53,7 +53,7 @@ git config core.hooksPath .githooks
    数据口径先查 `docs/DATA-RULES.md`；发布相关再看 `docs/RELEASE.md`。
 2. **需求文档先行**：先改模块文档的「需求背景 / 输入输出 / 核心规则」，小提交：
    `docs(<模块>): ...`。
-3. **实现**：在 worktree 写代码；遵守「新指令只改 `__init__.py`」「新表登记 `sync_all.py`」「人工修正写 `overrides/`」等既有规则。
+3. **实现**：在 worktree 写代码；遵守「新指令放 `commands/<对应域>.py` 并保持 `__init__.py` import 顺序」「新表登记 `sync_all.py`」「人工修正写 `overrides/`」等既有规则。
 4. **实现提交**：代码 + 测试 + 对应模块文档的「实现方案 / 验证 / `updated` / 变更记录」在同一提交；必要时补充技术文档。
 5. **跨仓库功能**：先 fgo-wiki 契约/数据生成，后 FGOUID 读取；顺序见 §6。
 6. **合并到默认分支**：

@@ -56,7 +56,7 @@ depends: [login-import, wiki-data]
 |---|---|---|
 | 选人 | `core/fun.py` | 种子、候选池、性别过滤 |
 | 卡片 | `core/waifu_card.py` | 复用从者卡模型/模板 |
-| 指令 | `__init__.py::fgo_waifu/fgo_husband` | 入口 |
+| 指令 | `commands/fun_settings.py::fgo_waifu/fgo_husband` | 入口 |
 
 ## 7. 配置与开关
 

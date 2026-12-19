@@ -199,8 +199,8 @@ depends: [login-import, gacha-history, profile, wiki-data]
 | 旅程卡片 | `core/journey_card.py` | 模板 `journey_card.html` |
 | 冠位卡片 | `core/grand_view.py` | 档案/旅程共用：7 席一行、图标/宝具/等级/礼装 |
 | 昵称颜色 | `core/nickname.py` | `[g]` / `[FFC0CB]` → 颜色 |
-| 入口 | `__init__.py::fgo_year_summary` / `fgo_journey` | 窗口/年份解析、数据新鲜度提示 |
-| 同步挂载 | `__init__.py::_sync_account` | `model` + `meta` 算完后调用 `journey.build` 再 `save` |
+| 入口 | `commands/records.py::fgo_year_summary` / `fgo_journey` | 窗口/年份解析、数据新鲜度提示 |
+| 同步挂载 | `commands/runtime.py::_sync_account` | `model` + `meta` 算完后调用 `journey.build` 再 `save` |
 
 数据流：
 

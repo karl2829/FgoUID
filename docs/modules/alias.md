@@ -112,7 +112,7 @@ depends: [wiki-data, search-routing]
 | 查询 | `core/db.py::find_servants` / `alias_targets` / `alias_types` / `builtin_aliases` | 从者卡/特攻对象等指令先查自定义别名再查内置别名；别名 → 实体；卡面显示 |
 | 自定义 | `core/aliases.py::add/remove/list_of/for_target` | `user_aliases.json`，`bot` 桶，线程锁 |
 | 别名卡 | `core/alias_card.py::model_for/alias_html` | 内置+自定义两栏；数字别名过滤规则 |
-| 指令 | `__init__.py::fgo_alias`、`_alias_query` | 添加/删除/查询；查询 `allow_cno=False` |
+| 指令 | `commands/ops.py::fgo_alias`、`_alias_query` | 添加/删除/查询；查询 `allow_cno=False` |
 | 自由查询 | `core/search.py::resolve` | 先自定义、再内置别名、再名称 |
 
 数据流：
