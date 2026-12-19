@@ -22,7 +22,7 @@
 |---|---|---|
 | 礼装羁绊加成 [bond-bonus.md](bond-bonus.md) | `fgo羁绊加成`、`fgo羁绊户口` | 公共 wiki：`bond_bonus` / `bond_bonus_svt` / `servant_entities` |
 | wiki 数据与卡片 [wiki-data.md](wiki-data.md) | `fgo从者`、`fgo立绘`、`fgo从者技能`、`fgo从者宝具`、`fgo从者追加技能`、`fgo从者职阶技能`、`fgo礼装`、`fgo御主衣服`、`fgo待强化`、`fgo强化`、`fgo羁绊礼装`、`fgo特性`、`fgo从者特性 <特性> [职阶]`/`fgo<特性>特性从者 [职阶]`、`fgo特攻`、`fgo从者特攻 <类别> [职阶]`、`fgo从者特攻对象 <从者> [类别]` | 公共 wiki / Atlas CDN；不读登录快照 |
-| 素材掉落 [material-drop.md](material-drop.md) | `fgo素材 <素材名>`（`fgo刷素材 <素材名>`） | 公共 wiki：`item_names` / `material_drop_quests`（Atlas JP 自由本样本，CN 素材名优先）|
+| 素材掉落 [material-drop.md](material-drop.md) | `fgo素材 <素材名>`（`fgo刷素材 <素材名>`） | 公共 wiki：`item_names` / `material_drop_quests`（Atlas JP 自由本/白纸化/常驻戴冠战样本，只查可刷取，CN 素材名优先）|
 | Chaldea 阵容 [chaldea.md](chaldea.md) | `fgo阵容`（别名 `fgo配队`/`fgo队伍`）、`fgo阵容配置`、`fgo阵容敌方配置`、`N操作` | Chaldea；关卡配置/操作另用 Atlas Academy API + fgo-wiki（页脚按卡固定，见 CARD-STYLE §〇） |
 
 > `fgo羁绊户口` 和 `fgo待强化` **不是个人数据**；`fgo阵容` **不是登录快照**。

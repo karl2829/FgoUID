@@ -123,9 +123,10 @@ fgo<功能>
 ### 3.7B 素材掉落 / 刷本推荐（公共 wiki，不读个人快照）
 | 数据 | 来源 |
 |---|---|
-| 素材名称/类型/图标 | fgo-wiki `data/material_drops.json`（Atlas CN `nice_item` 优先；CN 无此物品时回退 JP 名）→ `item_names` |
-| 素材→常驻自由本掉落/期望/样本 | fgo-wiki `data/material_drops.json`（Atlas JP `nice/free` quest latest phase）+ `quest_names`（CN 关卡名/章节）→ `material_drop_quests` |
-| 掉落口径 | `expected_per_run = dropExpected × num`；`AP/个 = consume / expected_per_run`；只按样本 `runs` 参考，非官方概率；首版仅常驻自由本 |
+| 素材名称/类型/图标/可刷取 | fgo-wiki `data/material_drops.json`（Atlas CN `nice_item` 优先；CN 无此物品时回退 JP 名；`farmable` 由是否出现在收录副本掉落计算）→ `item_names` |
+| 素材→常驻副本掉落/期望/样本/敌人简略 | fgo-wiki `data/material_drops.json`（Atlas JP nice phase：普通 `free`、白纸化 war 401 `afterClear=repeatLast`、常驻冠位戴冠战 `冠位研鑽戦` 永久版本；`enemies` 取 `stages[].enemies[].svt.name`+`hp`）+ `quest_names`（CN 关卡名/章节）→ `material_drop_quests(category,enemies,...)` |
+| 掉落口径 | `expected_per_run = dropExpected × num`；`AP/个 = consume / expected_per_run`；只按样本 `runs` 参考，非官方概率；只查询 `farmable=1` 的素材，圣晶石/圣杯/传承结晶等拒绝查询 |
+| 卡片简略信息 | 每行显示副本类别（自由本/白纸化/常驻戴冠战）、按 wave 的敌人名+HP（JP 原文）、其他掉落素材名（skillLvUp/tdLvUp，排除 QP，CN 名优先）|
 
 ### 3.8 阵容 / 关卡配置 / 操作（Chaldea + Atlas + fgo-wiki，不读个人快照）
 | 数据 | 来源 |
@@ -234,8 +235,8 @@ fgo<功能>
 | `svt_voice` | wiki 从者召唤台词 | `tools/sync_voice.py` |
 | `svt_ascension` / `svt_forms` | **wiki `data/ascension.json`**（原 Atlas nice；`forms` 含阶段/灵衣/属性覆盖）| `tools/sync_ascension.py` |
 | `aliases` | wiki alias_map + 例外表 + 自定义 | `fix_default_aliases` / `aliases.py` |
-| `item_names` | **wiki `data/material_drops.json`**（CN 物品名优先，JP 兜底；含 type/icon）| `tools/sync_material_drops.py` |
-| `material_drop_quests` | **wiki `data/material_drops.json`**（JP 常驻自由本掉落样本）| `tools/sync_material_drops.py` |
+| `item_names` | **wiki `data/material_drops.json`**（CN 物品名优先，JP 兜底；含 type/icon/farmable）| `tools/sync_material_drops.py` |
+| `material_drop_quests` | **wiki `data/material_drops.json`**（JP 常驻自由本/白纸化/常驻戴冠战掉落样本；含 category/enemies）| `tools/sync_material_drops.py` |
 | `weekly_sets` | 历史脚本（当前流水线未更新）| — |
 
 ## 六、请求与缓存策略

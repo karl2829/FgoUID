@@ -124,7 +124,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | 礼装详情 | `ce_details`（2735，单行）| 卡面/效果/解说，国服优先、日服补空 |
 | 活动/卡池（旧）| `events` / `gacha` / `gacha_names` | 保留给抽卡记录/历史归属，**不再用于活动/卡池展示** |
 | 别名/派生 | `aliases`（仅真实别名，一别名一条目）、`servant_cno`、`bond_ce`、`bond_bonus*`、`svt_ascension` / `svt_forms`、`svt_strengthening`、`quest_names`、`shop_names`、`mystic_codes`、`craft_essences`… | 由各 sync 脚本写入 |
-| 素材掉落索引 | `item_names`（CN 名优先/JP 兜底、type/icon）、`material_drop_quests`（素材→常驻自由本 Top N 源数据）| `tools/sync_material_drops.py`；见 [`material-drop.md`](material-drop.md) |
+| 素材掉落索引 | `item_names`（CN 名优先/JP 兜底、type/icon/farmable）、`material_drop_quests`（素材→常驻自由本/白纸化/常驻戴冠战 Top N 源数据，含 category/enemies）| `tools/sync_material_drops.py`；见 [`material-drop.md`](material-drop.md) |
 | 特性卡 | PNG 1080 宽；`data/FGOUID/cards/trait_*.img` | 特性索引（列表+人数）或持有某特性的从者（按职阶）；失败降级文字 |
 | 特攻卡 | PNG 1080 宽；`data/FGOUID/cards/tokou_*.img` | 特攻索引（89 类 + 万物组）、某类特攻从者（按职阶，万物/多重/日服标签）或某从者的特攻组合对象（精确分桶、单重省略）；失败降级文字 |
 
