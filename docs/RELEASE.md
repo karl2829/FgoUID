@@ -2,7 +2,7 @@
 
 > 适用：FGOUID 插件 + fgo-wiki 数据契约 + 线上 GsCore 部署。
 > 最近审计：2026-12-19（脱敏/同步修复后复检）。
-> **当前结论：敏感信息与每日同步两个阻塞项已处理；打试运营 tag 前只剩「全新 GsCore 安装/灰度冒烟」「备份与回滚演练」两项。**
+> **当前结论：脱敏、每日同步修复、同主机隔离的新 GsCore 安装演练、备份与回滚演练均已完成；打试运营 tag 前只剩每日 cron 连续观察 3 天与最终发布检查。**
 
 ## 1. 本次审计记录（2026-12-19）
 
@@ -33,19 +33,32 @@
   `data/FGOUID/users/`、`.env`、密钥文件由 `.gitignore` 拦截；`tools/test.sh` 已内置当前树检查。
 - 这是兜底门禁，不替代人工 review；真正凭据即使已 force push，也应立即轮换。
 
+### 全新 GsCore 安装演练 + 备份/回滚演练（2026-12-19）
+
+- **全新 GsCore 安装（同一 Docker 主机、隔离容器）**
+  - 使用与线上相同镜像 `gsuid_core:latest`（版本 0.10.5）新建 `ng-gscore-trial`，**全新空 data 目录 + 全新 plugins 目录 + 不挂载旧 `/venv` 卷**；插件从 GitHub 公开仓库实时 `git clone --depth 1`（commit `fc5fd2e`）。
+  - 首次启动：`uv` 自动同步 106 个包；GsCore 插件发现仅报告缺失 `pytakumi`，`AutoInstallDep` 自动执行 `pip install pytakumi==0.1.5` 并成功；日志确认 `插件FGOUID导入成功`（0.30s）。
+  - 冒烟：`fgo测试` →「FGOUID 插件链路正常 ✅」；`fgo帮助` → PNG 2200×4617；`fgo摩根`（首次无缓存）→ PNG 2200×4553（约 12.8s）。随后清理 trial 容器与目录，未触碰线上 `ng-gscore`。
+  - 结论：README/AI-INSTALL 的手动 clone + 依赖自动安装 + 重启 + 测试链路在全新 GsCore 环境有效。
+- **备份**
+  - 范围：`<gsuid_core>/data/FGOUID/` 全量（用户档、sessions、chaldea、缓存等 3748 个文件，约 532MB）、GsCore `config.json`/`configs`/`plugins_configs`、`GsData.db`、插件 `data/fgo.db`、当前插件 commit。
+  - 服务器私有备份：`/opt/ng-data/backups/fgouid-backup-20261219-204906/`（目录 700、文件 600，含 `userdata.tar`、`config.tar.gz`、`fgo.db`、`MANIFEST.sha256`）；本机另存关键状态副本 `~/fgo/backups/fgouid-20261219-204906/`（配置、数据库与 users/sessions/chaldea 等，不进仓库）。
+  - 校验：所有备份 `sha256sum -c` 通过；`fgouid.db`/`play.db`/`GsData.db` 的 `PRAGMA integrity_check=ok`。
+- **回滚演练（隔离环境）**
+  - 停止 trial → 清空 trial data 模拟故障/升级失败 → 从备份解包恢复用户数据、GsCore 配置与 `fgo.db` → 重启 trial。
+  - 恢复结果：3748 个文件、校验和一致、SQLite 完整；启动耗时 2.65s 并成功导入插件；`fgo测试` 正常；用恢复后的用户档执行 `fgo档案` 返回 PNG 2192×3480，证明备份中的用户数据可被新环境读取。
+  - 期间线上 `ng-gscore` 保持运行；演练结束复测线上 `fgo测试` 正常。演练后 trial 容器与数据目录已清理，备份保留。
+  - 生产回滚步骤：备份/停止 `ng-gscore` → 恢复 `/opt/ng-data/gscore/data/FGOUID` 与配置 → 恢复插件 `data/fgo.db` 对应 commit → 清缓存 → 启动并检查 `插件FGOUID导入成功`/`fgo测试`（本次未对生产做破坏性操作）。
+
 ### 仍待完成（打 tag 前）
 
-1. **全新环境安装/上线演练未覆盖 GsCore 端到端**
-   - 仓库侧干净克隆测试已过；但还没在全新容器/全新 GsCore 环境按 [AI-INSTALL.md](AI-INSTALL.md)/README 完整走一遍 clone → 依赖自动安装 → 重启 → `fgo测试`/`fgo帮助`/`fgo摩根` 自检。
-   - 至少再用一个测试群/测试账号跑一轮系统命令冒烟（含首次无缓存、旧 DB 升级、插件更新后重启）。
-2. **备份与回滚演练未做**
-   - 发布前备份：`data/fgo.db`、`<gsuid_core>/data/FGOUID/`（用户档、sessions、cards/art 缓存）、插件根目录配置；记录数据库 hash、两个仓库 commit、pyproject 版本。
-   - 演练一次：部署失败 → 回退上一版/恢复 DB → 清缓存/必要时重启 → 验证 `fgo测试`；确认回滚步骤不破坏用户数据。
-3. **观察期与安全加固**
-   - 观察每日 20:00 cron 连续 3 天成功；失败有可见告警。
-   - SSH 仅允许密钥登录、关闭密码登录、限制来源；GitHub 旧对象缓存如需清理另办。
-4. **没有版本 tag**
-   - 当前无任何 git tag；先完成上面 1～2 再打试运营 tag（版本策略见 §3）。
+1. **观察期**
+   - 观察每日 20:00 `daily_sync.py` 连续 3 天成功；失败要能看到告警/日志并人工回滚。
+2. **最终发布**
+   - 当前没有 git tag；确认其余检查项后打 FGOUID `v0.1.0` 与 fgo-wiki 对应数据 tag，写发布说明并小范围灰度。
+3. **未覆盖项说明**
+   - 本次未连接真实 QQ 平台做收发验证（用 WS 模拟适配器完成指令冒烟）；旧版本升级到本版本未单独做滚动升级演练（已用备份恢复验证数据兼容）。正式灰度时用测试群补测。
+   - SSH 已由维护者限制为仅本机 IP 访问；GitHub 仓库需保持 ruleset Active 与 Secret scanning/Push protection 开启。
 
 ## 2. 发布前检查清单
 
@@ -80,17 +93,17 @@ git diff --check
 
 ### C. 安装/升级演练
 
-- [ ] 全新目录按 README 手动 clone 安装；依赖 `pytakumi`/`pillow`/`qrcode` 正常；重启 core 后插件导入成功。
+- [x] 全新目录按 README 手动 clone 安装；依赖 `pytakumi`/`pillow`/`qrcode` 正常；重启 core 后插件导入成功。
 - [ ] 旧版本升级演练：保留用户数据目录，更新插件，验证 `fgo测试`、`fgo帮助`、个人数据查询。
 - [ ] `fgo下载资源` 仅管理员可触发，普通用户得到清晰提示；普通用户不依赖预热也能出图（慢但可用）。
 - [ ] 私聊登录/导入/登出流程正常，用户数据只在数据目录，日志不打印凭据/快照内容。
 
 ### D. 备份与发布
 
-- [ ] 备份数据库、用户数据目录、配置、缓存策略（只清渲染缓存，不删用户档）。
+- [x] 备份数据库、用户数据目录、配置、缓存策略（只清渲染缓存，不删用户档）。
 - [ ] 打 annotated tag（见 §3）并推送两个仓库及服务器裸仓库。
-- [ ] `bash tools/deploy.sh --dry-run` 核对远程/步骤；正式部署后确认 `插件FGOUID导入成功` 且无 Traceback。
-- [ ] 回滚命令/备份路径已写在值班记录里；必要时能 10 分钟内回滚。
+- [x] `bash tools/deploy.sh --dry-run` 核对远程/步骤；正式部署后确认 `插件FGOUID导入成功` 且无 Traceback。
+- [x] 回滚命令/备份路径已写在值班记录里；必要时能 10 分钟内回滚。
 
 ### E. 试运营观察
 
