@@ -76,11 +76,11 @@ depends: [wiki-data]
 卡片内容：
 
 - 顶部：素材图标 + 中文素材名（或「日服素材」标记）、素材类型（技能强化/灵基再临等）。
-- 主体：`常驻刷取副本 TOP 5`，每行显示排名、副本类别标签（自由本 / 白纸化 / 常驻戴冠战）、副本名、章节、AP、`预计 AP/个`、平均每次获得数量、样本数。
+- 主体：`常驻刷取副本 TOP 5`，每行显示排名、副本类别标签（自由本 / 白纸化 / 常驻戴冠战）、副本名、章节、AP 成本（白纸化/常驻戴冠战显示 `AP 40 + 风暴罐×1`）、`预计 AP/个`、平均每次获得数量、样本数。
 - 每行简略信息：
   - `敌人`：按 wave 列出敌人名与血量（如 `W1：ラズルシャーチ HP 108,774 / クリチャーチ HP 127,143`；同名同血合并为 `×N`）。
   - `其他掉落`：同一副本除当前查询素材外的其他素材名称（skillLvUp/tdLvUp，排除 QP；用 CN 名，没有则 JP 名）。
-- 底部说明：`以日服常驻副本掉落样本估算 · 非官方概率 · 含自由本/白纸化/常驻戴冠战`，页脚来源固定 `fgo-wiki・Atlas Academy API`。
+- 底部说明：`以日服常驻副本掉落样本估算 · 非官方概率 · AP/个仅按 AP 计 · 白纸化/戴冠战另耗风暴罐`，页脚来源固定 `fgo-wiki・Atlas Academy API`。
 
 ## 5. 核心规则
 
@@ -90,7 +90,7 @@ depends: [wiki-data]
    - `white_paper`：白纸化地球常驻自由本（war 401；`type=free`、`afterClear=repeatLast`、永久 `closedAt`、非 `notRetrievable`/`forceToNoDrop`）；
    - `crown`：常驻冠位戴冠战（`冠位研鑽戦`；`type=event`、`afterClear=repeatLast`、永久 `closedAt`）。
    - 不收录一次性高难、奥尔加玛丽关卡、限时重演、冠位解放/認定/名代战等非常驻副本；每个 quest 只留一条 phase，避免重复霸榜。
-3. **效率**：`expected_per_run = drop_expected * num`；`ap_per_item = consume / expected_per_run`（仅 `consume_type='ap'` 且 `expected_per_run>0`）。同一 quest/phase 同一道具可能有多个 `num` 档位（典型 QP），按 quest 合并期望。按 `ap_per_item` 升序，其次 `runs` 降序、`quest_id` 升序。
+3. **效率**：`expected_per_run = drop_expected * num`；`ap_per_item = consume / expected_per_run`（仅 `consume_type ∈ {ap, apAndItem}` 且 `expected_per_run>0`；AP/个只按 AP 计算，额外风暴罐不折算）。白纸化/常驻戴冠战 `consume_type=apAndItem` 时卡片展示 `AP + 风暴罐×1`。同一 quest/phase 同一道具可能有多个 `num` 档位（典型 QP），按 quest 合并期望。按 `ap_per_item` 升序，其次 `runs` 降序、`quest_id` 升序。
 4. **样本门槛**：默认只展示 `runs >= 100` 的行；若没有达标行，则展示低样本行并在卡上明确标注「样本不足 100 次」，不把低样本结果包装成稳定结论。
 5. **条数**：默认固定 Top 5，不分页；无结果时出空状态卡或文字，不补位、不编造。
 6. **名称与地区**：`item_names.name` 优先 CN 名（来自 Atlas CN `nice_item`），CN 没有时用 JP 名且 `name_region='JP'`，卡上显示「日服素材」；关卡名优先本地 `quest_names.name`，章节优先 `quest_names.war`，没有时回退契约 JP 名；敌人名使用 JP 原文（CN API 无敌人数据）。
@@ -147,7 +147,7 @@ fgo素材 龙之牙
 
 - 掉落来自 JP Rayshift/Atlas 玩家样本，只能作为参考；样本少时效率波动大，默认门槛 100 次。
 - CN 侧 `NiceQuestPhase.drops` 与敌人 `stages[].enemies` 当前为空，因此只能展示 JP 掉落样本和 JP 敌人名；日服已有素材名/关卡名用 CN 导出翻译，不代表掉率来自 CN。
-- 首版只收录 JP 的普通常驻自由本、白纸化地球常驻自由本（war 401 `afterClear=repeatLast`）和常驻冠位戴冠战（`冠位研鑽戦` 永久版本）；活动本、修炼场、主线首通、高难一次性本、奥尔加玛丽关卡/限时重演、冠位名代战不在范围内。
+- 首版只收录 JP 的普通常驻自由本、白纸化地球常驻自由本（war 401 `afterClear=repeatLast`）和常驻冠位戴冠战（`冠位研鑽戦` 永久版本）；活动本、修炼场、主线首通、高难一次性本、奥尔加玛丽关卡/限时重演、冠位名代战不在范围内。白纸化/常驻戴冠战每局另耗风暴罐×1，AP/个仅按 AP 计算。
 - 同一 free quest 多 phase 时契约只保留最新 phase；白纸化/戴冠战常驻版本只取 `afterClear=repeatLast` 且永久 `closedAt` 的条目，避免把一次性或限时本当成可刷副本。
 - 敌人配置仅列 name+hp（按 wave；同名同血展示为 ×N），不含等级/技能/特性；其他掉落只列素材名，不展示期望和 QP 数量。
 - `farmable` 随当前收录副本的掉落动态计算；若某素材只在未来活动本掉落，本版会判为不可刷取。新增常驻副本掉落会自动转为可刷取。
