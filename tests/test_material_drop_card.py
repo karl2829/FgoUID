@@ -142,3 +142,13 @@ def test_scope_event_and_all_titles_notes_empty():
     assert "常驻 + 活动副本 TOP 5" in html2
     assert "日服常驻+近一年活动参考" in html2
     assert "日服常驻副本与近一年活动本" in html2
+
+
+def test_top_three_rows_use_rank_badge_assets():
+    m = _model()
+    m["rows"] = [dict(m["rows"][0], name=f"副本{i}") for i in range(1, 5)]
+    html = card.build_html(m)
+    for i in (1, 2, 3):
+        assert f'src="../assets/rank_{i}.png"' in html
+    assert 'src="../assets/rank_4.png"' not in html
+    assert '<span class="rn">4</span>' in html

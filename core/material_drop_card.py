@@ -224,10 +224,12 @@ def _row_html(row: dict, rank: int, icon_assets=None) -> str:
     else:
         enemy_block = ('<div class="eblock"><div class="elab">敌人配置</div>'
                        '<div class="ewaves"><div class="emptyline">暂无</div></div></div>')
+    rk = (f'<div class="rk"><img class="rkimg" src="../assets/rank_{rank}.png"></div>'
+          if rank <= 3 else f'<div class="rk"><span class="rn">{rank}</span></div>')
     return (
         '<div class="mrow">'
         '<div class="rtop">'
-        f'<div class="rk {"r" + str(rank) if rank <= 3 else ""}">{rank}</div>'
+        f'{rk}'
         '<div class="qbox">'
         f'<div class="qtitle"><span class="cat {_esc(cat)}">{_esc(catlabel)}</span>'
         f'<span class="qname">{_esc(row.get("name"))}</span>{lv_html}</div>'

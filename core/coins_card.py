@@ -54,8 +54,10 @@ def coins_html(rows: list[dict], rarity: int, saved_at: int = 0,
             sid = int(r["svt_id"])
             w = max(4, round(int(r.get("num") or 0) / top * 100))
             cls = "row top" if i <= 3 else "row"
+            rk = (f'<div class="rk"><img src="../assets/rank_{i}.png"></div>'
+                  if i <= 3 else f'<div class="rk">{i}</div>')
             items.append(
-                f'<div class="{cls}"><div class="rk">{i}</div>'
+                f'<div class="{cls}">{rk}'
                 f'<div class="face"><img src="../assets/face_{sid}.png"></div>'
                 f'<div class="info"><div class="nm">{esc(r["name"])}</div>'
                 f'<div class="bar"><div class="fill" style="width:{w}%"></div></div></div>'

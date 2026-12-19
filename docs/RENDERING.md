@@ -4,7 +4,7 @@ title: 渲染 / 素材 / 缓存
 status: stable
 updated: 2026-12-18
 code: [core/render.py, core/card_theme.py, card/build.py, card/fetch.py, card/cardkit/, templates/, templates/_theme.css, tools/make_theme_assets.py, assets/theme/, core/hot_assets.py, core/prewarm.py, core/store.py]
-tests: [tests/test_templates.py, tests/test_fonts.py, tests/test_card_np_size.py, tests/test_card_theme.py, tests/test_footer_sources.py, tests/test_ce_card.py, tests/test_servant_card.py, tests/test_hot_assets.py]
+tests: [tests/test_templates.py, tests/test_fonts.py, tests/test_card_np_size.py, tests/test_card_theme.py, tests/test_footer_sources.py, tests/test_rank_assets.py, tests/test_ce_card.py, tests/test_servant_card.py, tests/test_hot_assets.py]
 depends: []
 ---
 
