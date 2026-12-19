@@ -2,7 +2,7 @@
 module: chaldea
 title: Chaldea 阵容
 status: stable
-updated: 2026-12-18
+updated: 2026-12-19
 code: [core/chaldea.py, core/teams_ui.py, core/teams_action.py, core/quest_config_card.py, __init__.py]
 tests: [tests/test_chaldea_pure.py, tests/test_teams_action.py, tests/test_teams_ui.py, tests/test_quest_config_card.py, tests/test_card_common_frame.py, tests/test_command_merge.py]
 depends: []
@@ -175,3 +175,4 @@ depends: []
 | 2026-12-12 | 冠位戴冠战支持额外职阶Ⅰ/Ⅱ（`ex1冠`/`ex2冠`） | 本次 |
 | 2026-12-08 | 建立模块文档（P1） | 本次 |
 | 2026-12-18 | 帮助卡文案校正：`额外职阶戴冠战` → `常驻戴冠战`，示例改为 `fgo阵容 狂冠/ex1冠`；补模块规则说明与测试 | 本次 |
+| 2026-12-19 | 共享 `__init__.py` 新增素材掉落命令，Chaldea 阵容逻辑未变 | 本次 |

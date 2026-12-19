@@ -2,7 +2,7 @@
 module: login-import
 title: 登录 / 导入
 status: stable
-updated: 2026-12-18
+updated: 2026-12-19
 code: [core/login.py, core/import_json.py, core/import_stage.py, core/import_meta.py, core/journey.py, core/snapshot.py, core/userprofile.py, core/profile_store.py, __init__.py]
 tests: [tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py, tests/test_account_region.py, tests/test_import_stage.py]
 depends: []
@@ -221,3 +221,4 @@ python tools/self_login.py forget --qq <QQ>     # 只删这个人的凭据（不
 | 2026-12-16 | 路由新增特性/特攻新指令、移除旧指令入口并接入职阶筛选/100 位上限（`__init__.py`），账号登录/同步逻辑未变 | 本次 |
 | 2026-12-18 | `fgo抽卡明细` 支持导入档：新导入用 `meta.sync.nums`，旧档回退 `model.year_pool_draws` / `year_pools`；核实抽数=0、已统计=0，原因「未统计·无逐抽记录」 | 本次 |
 | 2026-12-18 | 帮助卡登录/导入组调整顺序：抓包导入（`fgo导入 / fgo导入帮助`）在前，扫码登录（`fgo登录 → fgo确认`）在后；`HELP_TEXT` 同步 | 本次 |
+| 2026-12-19 | 共享 `__init__.py` 新增素材掉落命令，账号登录/导入逻辑未变 | 本次 |
