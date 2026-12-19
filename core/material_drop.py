@@ -118,7 +118,7 @@ def _quest_rows(item_id: int) -> list[dict]:
                 " m.drop_expected, m.drop_variance,"
                 " COALESCE(NULLIF(q.name,''), m.name_jp),"
                 " COALESCE(NULLIF(q.war,''), m.war_jp),"
-                " m.category, m.enemies, m.consume_items"
+                " m.category, m.enemies, m.consume_items, m.spot_cn"
                 " FROM material_drop_quests m"
                 " LEFT JOIN quest_names q ON q.id = m.quest_id"
                 " WHERE m.item_id=? AND m.consume_type IN ('ap','apAndItem')"
@@ -164,6 +164,8 @@ def _quest_rows(item_id: int) -> list[dict]:
                 "ap_per_item": consume / expected,
                 "name": str(r[12] or r[2] or ""),
                 "war": str(r[13] or r[3] or ""),
+                "spot_cn": str(r[17] or ""),
+                "spot": str(r[17] or r[4] or ""),
                 "category": str(r[14] or "free"),
                 "enemies": enemies,
                 "consume_items": consume_items,

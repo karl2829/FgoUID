@@ -1,8 +1,5 @@
 # -*- coding: utf-8 -*-
-"""素材掉落卡：素材 → 日服常驻副本 Top 5（含类别、敌人简略与其他掉落）。
-
-模型由 ``core/material_drop.py`` 从只读 fgo.db 构建；本模块只做 HTML/PNG 投影。
-"""
+"""素材掉落卡：素材 → 日服常驻副本 Top 5（面板化：地点、效率、逐面敌人、其他掉落）。"""
 from __future__ import annotations
 
 import asyncio
@@ -74,11 +71,19 @@ def _cost_text(row: dict) -> str:
     return base
 
 
-def _enemy_waves_text(row: dict) -> str:
-    """每个 wave 分组列出敌人名+HP；同名同血合并 ×N。"""
-    waves = row.get("enemies") or []
-    parts = []
-    for idx, wave in enumerate(waves, 1):
+def _location(row: dict) -> str:
+    war = str(row.get("war") or row.get("war_jp") or "").replace("\n", " ").strip()
+    spot = str(row.get("spot") or row.get("spot_cn") or row.get("spot_jp") or "").replace("\n", " ").strip()
+    return " ｜ ".join(x for x in (war, spot) if x)
+
+
+def _enemy_wave_data(row: dict) -> list[dict]:
+    """按原 wave 顺序整理：{index, count, groups:[{name,hp,count}]}。"""
+    out: list[dict] = []
+    raw_waves = row.get("enemies") or []
+    if not isinstance(raw_waves, list):
+        return out
+    for idx, wave in enumerate(raw_waves, 1):
         if not isinstance(wave, list):
             continue
         counts: dict[tuple[str, int], int] = {}
@@ -96,16 +101,32 @@ def _enemy_waves_text(row: dict) -> str:
                 counts[key] = 0
                 order.append(key)
             counts[key] += 1
-        items = []
-        for name, hp in order:
-            n = counts[(name, hp)]
-            s = f"{name} HP {_fmt_num(hp)}"
-            if n > 1:
-                s = f"{name}×{n} HP {_fmt_num(hp)}"
-            items.append(s)
-        if items:
-            parts.append(f"W{idx} " + " / ".join(items))
-    return " ｜ ".join(parts) if parts else "—"
+        if not order:
+            continue
+        total = sum(counts.values())
+        out.append({
+            "index": idx,
+            "count": total,
+            "groups": [{"name": name, "hp": hp, "count": counts[(name, hp)]}
+                       for name, hp in order],
+        })
+    return out
+
+
+def _enemy_waves_text(row: dict) -> str:
+    waves = _enemy_wave_data(row)
+    if not waves:
+        return "—"
+    parts = []
+    for w in waves:
+        gs = []
+        for g in w["groups"]:
+            s = f"{g['name']} HP {_fmt_num(g['hp'])}"
+            if g["count"] > 1:
+                s = f"{g['name']}×{g['count']} HP {_fmt_num(g['hp'])}"
+            gs.append(s)
+        parts.append(f"第{w['index']}面（{w['count']}体）：" + " / ".join(gs))
+    return " ｜ ".join(parts)
 
 
 def _other_drops_text(row: dict) -> str:
@@ -126,32 +147,51 @@ def _other_drops_text(row: dict) -> str:
 
 
 def _row_html(row: dict, rank: int) -> str:
-    # 只展示已本地化的章节名（quest_names.war）；不回退拼接 JP spot，避免中文卡面混入未翻译日文。
-    meta = str(row.get("war") or row.get("war_jp") or row.get("spot") or "").replace("\n", " ")
     cat = str(row.get("category") or "free")
     catlabel = CATEGORY_LABEL.get(cat, cat or "自由本")
     apv = f"{float(row.get('ap_per_item') or 0):.1f}"
+    loc = _location(row) or "—"
+    waves = _enemy_wave_data(row)
+    if waves:
+        wave_parts = []
+        for w in waves:
+            chips = []
+            for g in w["groups"]:
+                count_txt = f"×{g['count']}" if g["count"] > 1 else ""
+                chips.append(
+                    f'<span class="xchip"><b>{_esc(g["name"])}</b>{count_txt} '
+                    f'<i>HP {_esc(_fmt_num(g["hp"]))}</i></span>')
+            wave_parts.append(
+                f'<div class="ewave"><div class="wno">第{w["index"]}面 '
+                f'<em>· {w["count"]}体</em></div><div class="wx">'
+                f'{"".join(chips)}</div></div>')
+        enemy_block = (
+            f'<div class="eblock"><div class="ehead">敌人配置 '
+            f'<span>共 {len(waves)} 面</span></div>{"".join(wave_parts)}</div>')
+    else:
+        enemy_block = ('<div class="eblock"><div class="ehead">敌人配置</div>'
+                       '<div class="emptyline">暂无敌人配置</div></div>')
     return (
         '<div class="mrow">'
+        '<div class="rtop">'
         f'<div class="rk {"r" + str(rank) if rank <= 3 else ""}">{rank}</div>'
         '<div class="qbox">'
         f'<div class="qtitle"><span class="cat {_esc(cat)}">{_esc(catlabel)}</span>'
         f'<span class="qname">{_esc(row.get("name"))}</span></div>'
-        f'<div class="qmeta">{_esc(meta)}</div>'
-        f'<div class="qsub">{_esc(_cost_text(row))} · 平均每次 <b>'
-        f'{_esc(_fmt_num(row.get("expected_per_run")))}</b> 个 · 样本 '
-        f'{_esc(_fmt_num(row.get("runs")))} 次</div>'
-        '<div class="qdetail">'
-        f'<div class="dline"><span class="dlab">敌人</span><span class="dval">'
-        f'{_esc(_enemy_waves_text(row))}</span></div>'
-        f'<div class="dline"><span class="dlab">其他掉落</span><span class="dval">'
-        f'{_esc(_other_drops_text(row))}</span></div>'
-        '</div>'
-        '</div>'
+        f'<div class="qloc"><span class="mlab">章节 / 地点：</span>{_esc(loc)}</div>'
+        '<div class="stats">'
+        f'<span class="chip">成本 <b>{_esc(_cost_text(row))}</b></span>'
+        f'<span class="chip">平均每次 <b>{_esc(_fmt_num(row.get("expected_per_run")))}</b> 个</span>'
+        f'<span class="chip">样本 <b>{_esc(_fmt_num(row.get("runs")))}</b> 次</span>'
+        '</div></div>'
         '<div class="apbox">'
         f'<div class="apv">{_esc(apv)}</div>'
         '<div class="apl">AP / 个</div>'
         '</div></div>'
+        f'{enemy_block}'
+        '<div class="othrow"><span class="mlab">其他掉落：</span>'
+        f'<span class="oval">{_esc(_other_drops_text(row))}</span></div>'
+        '</div>'
     )
 
 
@@ -199,13 +239,27 @@ def format_text(model: dict) -> str:
             lines.append("提示：样本不足 100 次，以下结果仅供参考")
         for i, r in enumerate(rows, 1):
             cat = CATEGORY_LABEL.get(str(r.get("category") or "free"), "自由本")
+            lines.append(f"{i}. [{cat}] {r.get('name') or r.get('name_jp') or ''}")
+            loc = _location(r)
+            if loc:
+                lines.append(f"   章节 / 地点：{loc}")
             lines.append(
-                f"{i}. [{cat}] {r.get('name') or r.get('name_jp') or ''}｜"
-                f"{(r.get('war') or r.get('war_jp') or '').replace(chr(10), ' ')}｜"
-                f"{_cost_text(r)}｜预计 {float(r.get('ap_per_item') or 0):.1f} AP/个"
-                f"｜平均每次 {_fmt_num(r.get('expected_per_run'))} 个"
-                f"｜样本 {_fmt_num(r.get('runs'))} 次")
-            lines.append(f"   敌人：{_enemy_waves_text(r)}")
+                f"   效率：{_cost_text(r)} ｜ 预计 {float(r.get('ap_per_item') or 0):.1f} AP/个"
+                f" ｜ 平均每次 {_fmt_num(r.get('expected_per_run'))} 个"
+                f" ｜ 样本 {_fmt_num(r.get('runs'))} 次")
+            waves = _enemy_wave_data(r)
+            if waves:
+                lines.append(f"   敌人配置（共 {len(waves)} 面）：")
+                for w in waves:
+                    gs = []
+                    for g in w["groups"]:
+                        s = f"{g['name']} HP {_fmt_num(g['hp'])}"
+                        if g["count"] > 1:
+                            s = f"{g['name']}×{g['count']} HP {_fmt_num(g['hp'])}"
+                        gs.append(s)
+                    lines.append(f"     第{w['index']}面（{w['count']}体）：" + " / ".join(gs))
+            else:
+                lines.append("   敌人配置：暂无")
             lines.append(f"   其他掉落：{_other_drops_text(r)}")
     else:
         lines.append("当前没有可用的常驻副本掉落样本。")

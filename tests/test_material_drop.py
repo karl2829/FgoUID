@@ -19,7 +19,7 @@ def _make_db(path: Path) -> None:
         type TEXT, icon TEXT, farmable INTEGER);
     CREATE TABLE material_drop_quests(
         item_id INTEGER, quest_id INTEGER, phase INTEGER, category TEXT,
-        name_jp TEXT, war_jp TEXT, spot_jp TEXT, quest_type TEXT, flags TEXT,
+        name_jp TEXT, war_jp TEXT, spot_jp TEXT, spot_cn TEXT DEFAULT '', quest_type TEXT, flags TEXT,
         consume INTEGER, consume_type TEXT, consume_items TEXT, enemies TEXT,
         runs INTEGER, num INTEGER, drop_count INTEGER, drop_expected REAL,
         drop_variance REAL, PRIMARY KEY(item_id, quest_id, phase, num));
@@ -79,6 +79,7 @@ def _make_db(path: Path) -> None:
         "spot_jp,quest_type,flags,consume,consume_type,consume_items,enemies,runs,num,"
         "drop_count,drop_expected,drop_variance) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         rows)
+    con.execute("UPDATE material_drop_quests SET spot_cn=? WHERE quest_id=?", ("俄罗斯区域", 102))
     con.executemany("INSERT INTO quest_names VALUES (?,?,?,?,?)", [
         (101, "大桥", "free", "冬木", 100),
         (102, "隔离设施", "free", "Ordeal Call", 401),
@@ -137,6 +138,7 @@ def test_load_model_efficiency_sort_and_run_threshold(db):
     assert [r["quest_id"] for r in model["rows"]] == [102, 101]
     top = model["rows"][0]
     assert top["name"] == "隔离设施" and top["war"] == "Ordeal Call"
+    assert top["spot"] == "俄罗斯区域" and top["spot_cn"] == "俄罗斯区域"
     assert top["category"] == "white_paper"
     assert top["expected_per_run"] == pytest.approx(0.4)
     assert top["ap_per_item"] == pytest.approx(10.0)
@@ -147,6 +149,7 @@ def test_load_model_efficiency_sort_and_run_threshold(db):
     assert top["other_drops"] == [{"id": 6001, "name": "剑之辉石", "type": "skillLvUp"}]
     row2 = model["rows"][1]
     assert row2["name"] == "大桥" and row2["category"] == "free"
+    assert row2["spot"] == "橋"  # CN spot 为空时回落 spot_jp
     assert row2["ap_per_item"] == pytest.approx(15.0)
     assert row2["cost_items"] == []
     assert row2["enemies"] == [[{"name": "骸骨兵", "hp": 808}]]
