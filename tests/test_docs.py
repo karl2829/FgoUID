@@ -57,8 +57,12 @@ def test_module_index_lists_all_modules():
     assert actual == linked, f"索引与实际模块不一致：缺 {actual - linked} / 多 {linked - actual}"
 
 
+# 项目按 Asia/Shanghai 记日期；CI runner 可能是 UTC，不能直接用宿主机 date.today()
+_CST = _dt.timezone(_dt.timedelta(hours=8))
+
+
 def test_module_docs_have_required_sections_and_metadata():
-    today = _dt.date.today()
+    today = _dt.datetime.now(_CST).date()
     for p in _module_docs():
         text = p.read_text(encoding="utf-8")
         fm = _front_matter(text)
