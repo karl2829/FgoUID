@@ -19,7 +19,7 @@
 | 东西 | 位置 |
 |---|---|
 | 插件本体 | `~/fgo/FGOUID`（`master`）|
-| 数据仓库 | `~/fgo-wiki`（`main`，dsh 已有 ACL 读写）|
+| 数据仓库 | `~/fgo-wiki`（`main`，维护者已有 ACL 读写）|
 | 预览图 | `~/fgo/preview/` |
 | 服务器 | `<部署用户>@<部署主机>`，密钥 `~/.ssh/id_ed25519_gscore` |
 | 容器 | `ng-gscore`，插件目录 `/opt/ng-data/gscore/plugins/FGOUID` |

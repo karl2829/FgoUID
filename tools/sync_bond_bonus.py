@@ -19,7 +19,7 @@ import re
 import sqlite3
 from pathlib import Path
 
-WIKI = Path(os.environ.get("FGO_WIKI", "~/fgo-wiki")).expanduser() / "entities/bond-ce".rstrip("/")   # wiki 仓库（属主 mila，只读即可）
+WIKI = Path(os.environ.get("FGO_WIKI", "~/fgo-wiki")).expanduser() / "entities/bond-ce".rstrip("/")   # wiki 仓库（只读即可）
 DB = Path(__file__).resolve().parent.parent / "data" / "fgo.db"
 
 HEAD = re.compile(r"^# 羁绊礼装：No\.(\d+)\s+(.+)$")

@@ -14,7 +14,7 @@
 
 | 仓库 | 路径 | 分支 | 作用 |
 |---|---|---|---|
-| **fgo-wiki** | `~/fgo-wiki`（属主 mila，dsh 已加 ACL 可读写）| `main` | 数据仓库：抓 Atlas/官网 → `raw/` → 解析成 `entities/*.md`，插件从这里同步 |
+| **fgo-wiki** | `~/fgo-wiki`（属主为 wiki 运行账号，维护者已加 ACL 可读写）| `main` | 数据仓库：抓 Atlas/官网 → `raw/` → 解析成 `entities/*.md`，插件从这里同步 |
 | **FGOUID** | `~/fgo/FGOUID` | `master` | 插件本体，只读 fgo-wiki |
 
 维护者（AI 助手）**同时负责两边**。wiki 侧不需要切账号，直接用：
@@ -33,8 +33,7 @@ git commit -m "data(servant): ..."
 git push origin main
 ```
 
-> 2026-12 由维护者给 dsh 加了 ACL 写权限（`setfacl -R -m u:dsh:rwX ~/fgo-wiki`），
-> 所以不再需要 `sudo -u mila`。mila 之后只读该目录。
+> 维护机给维护者账号配置 ACL 写权限（`setfacl -R -m u:<维护者>:rwX <fgo-wiki>`），无需切换 wiki 属主账号；属主账号只读该目录。
 
 **特殊从者登记表**：`fgo-wiki/data/special_servants.json`（哪些从者多技能/多宝具、
 `np_nums` 等）。改它之后要重生成对应 MD，再跑插件同步：
