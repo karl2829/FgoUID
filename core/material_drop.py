@@ -189,6 +189,48 @@ def _quest_rows(item_id: int, scope: str = "permanent") -> list[dict]:
     return out
 
 
+# 与 core/quest_config_card.py 的 DROP_CATEGORY_ORDER / _drop_category 保持一致：
+# 特殊道具 → 金/银/铜材料 → 秘石/魔石/辉石 → 金/银棋子 → 狗粮 → 其他 → 量子
+DROP_CATEGORY_ORDER = {
+    "apple": 0, "beast_foot": 1,
+    "gold_mat": 2, "silver_mat": 3, "bronze_mat": 4,
+    "secret_gem": 5, "magic_gem": 6, "skill_gem": 7,
+    "gold_monument": 8, "silver_monument": 9,
+    "exp5": 10, "exp4": 11, "exp3": 12,
+    "other": 13, "qp": 14,
+}
+
+
+def _drop_category(itype: str, name: str, background: str = "") -> str:
+    itype = str(itype or "")
+    name = str(name or "")
+    bg = str(background or "").lower()
+    if itype == "qp":
+        return "qp"
+    if itype in ("apAdd", "apRecover"):
+        return "apple"
+    if itype == "commandCardPrmUp" or name.startswith("兽之足迹"):
+        return "beast_foot"
+    if name.endswith("秘石"):
+        return "secret_gem"
+    if name.endswith("魔石"):
+        return "magic_gem"
+    if name.endswith("辉石"):
+        return "skill_gem"
+    if itype == "tdLvUp" or "金像" in name or "银棋" in name:
+        if "金像" in name or "金棋" in name:
+            return "gold_monument"
+        if "银棋" in name or "银像" in name:
+            return "silver_monument"
+    if bg == "gold":
+        return "gold_mat"
+    if bg == "silver":
+        return "silver_mat"
+    if bg == "bronze":
+        return "bronze_mat"
+    return "other"
+
+
 def _other_drops(quest_id: int, phase: int, exclude_item_id: int) -> list[dict]:
     """同一 quest/phase 的其他素材掉落（排除查询素材与 QP；按期望降序去重）。"""
     try:
@@ -197,26 +239,49 @@ def _other_drops(quest_id: int, phase: int, exclude_item_id: int) -> list[dict]:
             rows = list(con.execute(
                 "SELECT m.item_id,"
                 " COALESCE(NULLIF(i.name,''), i.name_jp, '') AS nm,"
-                " i.type, i.icon, MAX(m.drop_expected * m.num) AS exp"
+                " i.type, i.icon, i.background, i.drop_priority, i.priority,"
+                " MAX(m.drop_expected * m.num) AS exp"
                 " FROM material_drop_quests m JOIN item_names i ON i.id=m.item_id"
                 " WHERE m.quest_id=? AND m.phase=? AND m.item_id<>?"
                 " AND m.consume_type IN ('ap','apAndItem') AND m.drop_expected>0"
                 " AND i.type IN ('skillLvUp','tdLvUp')"
-                " GROUP BY m.item_id, nm, i.type, i.icon"
+                " GROUP BY m.item_id, nm, i.type, i.icon, i.background,"
+                " i.drop_priority, i.priority"
                 " ORDER BY exp DESC, m.item_id", (int(quest_id), int(phase), int(exclude_item_id))))
         finally:
             con.close()
     except sqlite3.Error as e:
         raise MaterialDropError(f"素材掉落表未同步：{e}") from e
     out = []
-    for r in rows:
+    for idx, r in enumerate(rows):
         iid = int(r[0])
         nm = str(r[1] or "")
         if not nm:
             continue
-        out.append({"id": iid, "name": nm, "type": str(r[2] or ""),
-                    "icon": str(r[3] or "")})
-    return out
+        itype = str(r[2] or "")
+        icon = str(r[3] or "")
+        background = str(r[4] or "")
+        try:
+            drop_priority = int(r[5] or 0)
+        except (TypeError, ValueError):
+            drop_priority = 0
+        try:
+            priority = int(r[6] or 0)
+        except (TypeError, ValueError):
+            priority = 0
+        try:
+            expected = float(r[7] or 0)
+        except (TypeError, ValueError):
+            expected = 0.0
+        cat = _drop_category(itype, nm, background)
+        out.append(((
+            DROP_CATEGORY_ORDER.get(cat, DROP_CATEGORY_ORDER["other"]),
+            -drop_priority, -priority, -expected, idx,
+        ), {
+            "id": iid, "name": nm, "type": itype, "icon": icon,
+        }))
+    out.sort(key=lambda pair: pair[0])
+    return [item for _, item in out]
 
 
 def _cost_items(raw: list) -> list[dict]:

@@ -204,6 +204,12 @@ def test_material_drop_tables_loaded():
             "SELECT recommend_lv FROM material_drop_quests WHERE quest_id=93040101 LIMIT 1"
         ).fetchone()
         assert lv and lv[0] == "90++"
+        item_cols = {r[1] for r in con.execute("PRAGMA table_info(item_names)")}
+        assert {"background", "drop_priority", "priority"} <= item_cols
+        it = con.execute(
+            "SELECT background,drop_priority,priority FROM item_names WHERE id=6512"
+        ).fetchone()
+        assert it == ("bronze", 8200, 202)
         for cat in ("white_paper", "crown"):
             assert con.execute(
                 "SELECT COUNT(DISTINCT quest_id) FROM material_drop_quests WHERE category=?",

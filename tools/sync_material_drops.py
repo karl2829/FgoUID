@@ -57,6 +57,9 @@ def main() -> int:
             str(it.get("name_region") or ""),
             str(it.get("type") or ""),
             str(it.get("icon") or ""),
+            str(it.get("background") or ""),
+            int(it.get("drop_priority") or 0),
+            int(it.get("priority") or 0),
             int(bool(it.get("farmable"))),
         ))
 
@@ -146,6 +149,9 @@ def main() -> int:
             name_region TEXT,
             type TEXT,
             icon TEXT,
+            background TEXT,
+            drop_priority INTEGER,
+            priority INTEGER,
             farmable INTEGER
         );
         """)
@@ -153,8 +159,9 @@ def main() -> int:
             "INSERT OR REPLACE INTO material_drop_quests VALUES "
             "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", drop_rows)
         con.executemany(
-            "INSERT OR REPLACE INTO item_names(id,name,name_jp,name_region,type,icon,farmable)"
-            " VALUES (?,?,?,?,?,?,?)", item_rows)
+            "INSERT OR REPLACE INTO item_names(id,name,name_jp,name_region,type,icon,"
+            "background,drop_priority,priority,farmable) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            item_rows)
         con.commit()
     finally:
         con.close()
