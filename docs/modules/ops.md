@@ -2,7 +2,7 @@
 module: ops
 title: 运维与自检
 status: stable
-updated: 2026-12-19
+updated: 2026-12-20
 code: [core/diag.py, core/help_card.py, core/feedback.py, core/blacklist.py, commands/ops.py, commands/runtime.py]
 tests: [tests/test_diag.py, tests/test_help_card.py, tests/test_feedback.py, tests/test_admin.py]
 depends: []
@@ -63,7 +63,7 @@ depends: []
 3. 反馈只追加不修改；列表按时间倒序取最近 N 条。
 4. 黑名单写 GsCore `black_list`；插件内不另存一份，避免两套名单不一致。
 5. 帮助卡模型与渲染分离；出图失败降级文字。
-6. 管理指令校验 `is_admin`，非管理员静默/提示无权限。
+6. 管理指令统一用 `core.admin.is_admin`（GsCore `masters` + `FGOUID_ADMIN_UIDS`）；非管理员静默/提示无权限。黑名单/白名单/反馈列表共用同一套判定。
 7. 帮助卡按 [`README.md` 的模块边界](README.md) 分成 8 个模块区（WIKI / 卡池活动 / Chaldea / 个人 / 抽卡 / 汇总·趣味 / 登录导入 / 设置运维）：区块标题 = 54px 圆形金属环 FGO 阿尔托莉雅脸头像（`assets/help_avatars/`，按图鉴编号 No.2/119/129/179/284/86/155/3 顺序，每模块一位，金/银蓝环随模块切换）+ 单行模块标题 + 渐隐横线；不再写模块说明副标题；内容用三列「开源图标（`assets/help_icons/`，Lucide ISC，见其 README/LICENSE）+ 功能名主标题 + 指令小字」清单，不做单卡/面板边框，保持空气感；功能名保持短句（≤18 字）；模型或模块边界变化时同步更新测试与预渲染 `assets/help.png`；页脚遵守 `CARD-STYLE.md` §〇。
 
 ## 6. 实现方案
@@ -136,3 +136,4 @@ depends: []
 | 2026-12-19 | 帮助卡 WIKI 查询组新增 `fgo素材 <素材名>` 入口（素材掉落 / 刷本）；重生成 `assets/help.png` | 本次 |
 | 2026-12-19 | 帮助卡素材入口补充 `[常驻/活动/全部]` 范围词并重生成 `assets/help.png` | 本次 |
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/ops.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
+| 2026-12-20 | 黑名单/白名单/反馈列表管理员判定统一走 `core.admin.is_admin_uid`，支持 `FGOUID_ADMIN_UIDS` 环境变量 | 本次 |
