@@ -186,7 +186,8 @@ def test_material_drop_tables_loaded():
     con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
     try:
         cols = [r[1] for r in con.execute("PRAGMA table_info(material_drop_quests)")]
-        for col in ("item_id", "quest_id", "phase", "category", "spot_cn", "enemies",
+        for col in ("item_id", "quest_id", "phase", "category", "spot_cn",
+                    "event_name_jp", "event_start_at", "event_end_at", "enemies",
                     "consume_type", "consume_items", "drop_expected", "runs"):
             assert col in cols, col
         assert con.execute("SELECT COUNT(*) FROM material_drop_quests").fetchone()[0] > 4000
@@ -194,6 +195,11 @@ def test_material_drop_tables_loaded():
             "SELECT DISTINCT category FROM material_drop_quests")}
         assert {"free", "white_paper", "crown"} <= cats <= {
             "free", "white_paper", "crown", "event"}
+        if "event" in cats:
+            ev = con.execute(
+                "SELECT event_name_jp,event_start_at,event_end_at FROM material_drop_quests"
+                " WHERE category='event' LIMIT 1").fetchone()
+            assert ev and ev[0] and ev[1] > 0 and ev[2] > ev[1]
         for cat in ("white_paper", "crown"):
             assert con.execute(
                 "SELECT COUNT(DISTINCT quest_id) FROM material_drop_quests WHERE category=?",

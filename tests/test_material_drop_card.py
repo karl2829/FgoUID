@@ -115,16 +115,24 @@ def test_scope_event_and_all_titles_notes_empty():
     m["rows"][0]["category"] = "event"
     m["rows"][0]["cost_items"] = []
     html = card.build_html(m)
-    assert "当前/未来活动副本 TOP 5" in html
-    assert "日服当前/未来活动参考" in html
+    m["rows"][0]["event_name_jp"] = "夏予習版:雀のお宿の活動日誌～閻魔亭繁盛記～"
+    m["rows"][0]["event_start_at"] = 1781226000
+    m["rows"][0]["event_end_at"] = 1782446399
+    html = card.build_html(m)
+    assert "活动副本 TOP 5" in html
+    assert "日服近一年活动参考" in html
+    assert "国服未来一年参考" in html
     assert "非国服当前活动" in html
     assert "活动" in html
+    assert "夏予習版:雀のお宿の活動日誌～閻魔亭繁盛記～" in html
+    assert "2026-06-12 ~ 2026-06-26" in html
     text = card.format_text(m)
-    assert "日服当前/未来活动副本 TOP 5" in text and "非国服当前活动" in text
+    assert "日服活动副本 TOP 5" in text and "非国服当前活动" in text
+    assert "活动：夏予習版:雀のお宿の活動日誌～閻魔亭繁盛記～（2026-06-12 ~ 2026-06-26）" in text
     empty = card.format_text(_model(scope="event", rows=[]))
-    assert "日服当前/未来活动本暂无该素材掉落样本" in empty
+    assert "日服近一年活动本暂无该素材掉落样本" in empty
     allm = _model(scope="all")
     html2 = card.build_html(allm)
     assert "常驻 + 活动副本 TOP 5" in html2
-    assert "日服常驻+活动参考" in html2
-    assert "日服常驻副本与当前/未来活动本" in html2
+    assert "日服常驻+近一年活动参考" in html2
+    assert "日服常驻副本与近一年活动本" in html2

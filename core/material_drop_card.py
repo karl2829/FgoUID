@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import html as _html
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from . import render, store
@@ -27,24 +28,25 @@ CATEGORY_LABEL = {"free": "自由本", "white_paper": "白纸化", "crown": "常
 NOTE = "以日服常驻副本掉落样本估算 · 非官方概率 · AP/个仅按 AP 计 · 白纸化/戴冠战另耗风暴罐"
 SCOPE_KIND = {
     "permanent": "日服常驻副本参考",
-    "event": "日服当前/未来活动参考",
-    "all": "日服常驻+活动参考",
+    "event": "日服近一年活动参考",
+    "all": "日服常驻+近一年活动参考",
 }
 SCOPE_TITLE = {
     "permanent": "常驻刷取副本 TOP 5",
-    "event": "当前/未来活动副本 TOP 5",
+    "event": "活动副本 TOP 5",
     "all": "常驻 + 活动副本 TOP 5",
 }
 SCOPE_EMPTY = {
     "permanent": "当前没有可用的常驻副本掉落样本。",
-    "event": "日服当前/未来活动本暂无该素材掉落样本。",
+    "event": "日服近一年活动本暂无该素材掉落样本。",
     "all": "当前没有可用的常驻或活动副本掉落样本。",
 }
 SCOPE_NOTE = {
     "permanent": NOTE,
-    "event": "以日服当前/未来活动本玩家样本估算 · 非国服当前活动 · 非官方概率",
-    "all": "以日服常驻副本与当前/未来活动本样本估算 · 非国服当前活动 · 非官方概率 · AP/个仅按 AP 计",
+    "event": "以日服近一年（含当前/未来）活动本玩家样本估算 · 国服未来一年参考 · 非国服当前活动 · 非官方概率",
+    "all": "以日服常驻副本与近一年活动本样本估算 · 国服未来一年参考 · 非国服当前活动 · 非官方概率 · AP/个仅按 AP 计",
 }
+JP_TZ = timezone(timedelta(hours=9))
 
 
 def _scope(model: dict) -> str:
@@ -95,6 +97,28 @@ def _cost_text(row: dict) -> str:
     if extras:
         base += " + " + " + ".join(extras)
     return base
+
+
+def _jp_date(ts) -> str:
+    try:
+        v = int(ts or 0)
+        if v <= 0:
+            return ""
+        return datetime.fromtimestamp(v, JP_TZ).strftime("%Y-%m-%d")
+    except (TypeError, ValueError, OSError, OverflowError):
+        return ""
+
+
+def _event_line(row: dict) -> str:
+    if str(row.get("category") or "") != "event":
+        return ""
+    name = " ".join(str(row.get("event_name_jp") or "").split())
+    start = _jp_date(row.get("event_start_at"))
+    end = _jp_date(row.get("event_end_at"))
+    dates = f"{start} ~ {end}" if start and end else ""
+    if name and dates:
+        return f"{name}（{dates}）"
+    return name or dates
 
 
 def _location(row: dict) -> str:
@@ -149,6 +173,9 @@ def _row_html(row: dict, rank: int) -> str:
     catlabel = CATEGORY_LABEL.get(cat, cat or "自由本")
     apv = f"{float(row.get('ap_per_item') or 0):.1f}"
     loc = _location(row) or "—"
+    evline = _event_line(row)
+    event_html = (f'<div class="qevent"><span class="mlab">活动：</span>'
+                  f'{_esc(evline)}</div>') if evline else ""
     waves = _enemy_wave_data(row)
     if waves:
         wave_parts = []
@@ -174,6 +201,7 @@ def _row_html(row: dict, rank: int) -> str:
         f'<div class="qtitle"><span class="cat {_esc(cat)}">{_esc(catlabel)}</span>'
         f'<span class="qname">{_esc(row.get("name"))}</span></div>'
         f'<div class="qloc"><span class="mlab">章节 / 地点：</span>{_esc(loc)}</div>'
+        f'{event_html}'
         '<div class="stats">'
         f'<span class="chip">成本 <b>{_esc(_cost_text(row))}</b></span>'
         f'<span class="chip">平均每次 <b>{_esc(_fmt_num(row.get("expected_per_run")))}</b> 个</span>'
@@ -241,6 +269,9 @@ def format_text(model: dict) -> str:
             loc = _location(r)
             if loc:
                 lines.append(f"   章节 / 地点：{loc}")
+            evline = _event_line(r)
+            if evline:
+                lines.append(f"   活动：{evline}")
             lines.append(
                 f"   效率：{_cost_text(r)} ｜ 预计 {float(r.get('ap_per_item') or 0):.1f} AP/个"
                 f" ｜ 平均每次 {_fmt_num(r.get('expected_per_run'))} 个"
