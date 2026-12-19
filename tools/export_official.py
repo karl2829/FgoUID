@@ -44,6 +44,26 @@ def _rows_from_db(db_path: Path, days: int = 400) -> list[dict]:
         con.close()
 
 
+def merge_records(old: dict, data: dict, current_ids: set[str]) -> dict[str, dict]:
+    """合并新数据与旧归档。
+
+    旧归档里仍在本次 news 源行集合中的 ID，如果本次分类不再收录（如旧版误收的
+    PV/维护预告），必须随本次导出移除；源库已裁剪、不在 current_ids 里的旧条目
+    继续保留，用来凑满一年历史数据。
+    """
+    merged: dict[str, dict] = {"events": {}, "gacha": {}}
+    for key in ("events", "gacha"):
+        for r in old.get(key) or []:
+            rid = str(r.get("id") or "")
+            if rid and rid not in current_ids:
+                merged[key][rid] = r
+        for r in data[key]:
+            rid = str(r.get("id") or "")
+            if rid:
+                merged[key][rid] = r
+    return merged
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--from-db", action="store_true", help="不抓官网，用现有 fgouid.db")
@@ -112,11 +132,8 @@ def main() -> int:
             old = json.loads(OUT.read_text(encoding="utf-8"))
         except Exception:
             old = {}
-    merged = {"events": {}, "gacha": {}}
-    for key in ("events", "gacha"):
-        for r in (old.get(key) or []) + data[key]:
-            if r.get("id"):
-                merged[key][str(r["id"])] = r
+    current_ids = {str(r.get("id")) for r in rows if r.get("id")}
+    merged = merge_records(old, data, current_ids)
     for key in merged:
         merged[key] = [r for r in merged[key].values() if within_year(r)]
         merged[key].sort(key=lambda r: (r.get("start_at") or "9999-12-31", r.get("id") or ""))
