@@ -766,12 +766,25 @@ async def fgo_material_drop(bot: Bot, ev: Event):
 
     try:
         matches = material_drop.find_materials(arg)
+        if not matches:
+            unfarmable = material_drop.find_materials(arg, include_unfarmable=True)
+            if unfarmable:
+                names = []
+                for it in unfarmable[:5]:
+                    nm = str(it.get("name") or "")
+                    if nm and nm not in names:
+                        names.append(nm)
+                extra = "" if names == [str(arg).strip()] else (
+                    f"（{'、'.join(names)}）" if names else "")
+                return await bot.send(
+                    f"「{arg}」{extra}不是可刷取素材，不提供副本查询。\n"
+                    "当前只支持可通过常驻副本（自由本/白纸化/常驻戴冠战）刷取的素材；"
+                    "圣晶石、圣杯、传承结晶等不可刷取道具会被排除。")
+            return await bot.send(
+                f"未找到素材「{arg}」。用法：fgo素材 <素材名>，例如 fgo素材 龙之牙\n"
+                "支持国服素材名与日服素材名。")
     except material_drop.MaterialDropError as e:
         return await bot.send(f"素材掉落数据暂不可用：{e}")
-    if not matches:
-        return await bot.send(
-            f"未找到素材「{arg}」。用法：fgo素材 <素材名>，例如 fgo素材 龙之牙\n"
-            "支持国服素材名与日服素材名。")
     if len(matches) > 1:
         lines = [f"「{arg}」命中 {len(matches)} 个素材，请写全名："]
         for it in matches[:8]:

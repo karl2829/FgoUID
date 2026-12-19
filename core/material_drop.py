@@ -2,22 +2,24 @@
 """素材掉落 / 刷本推荐模型（公共 wiki，不读登录快照）。
 
 数据来自 `data/fgo.db`：
-  * ``item_names``：Atlas CN 物品名优先（CN 没有的 JP-only 素材回退日文名，标 name_region=JP）
-  * ``material_drop_quests``：日服常驻自由本最新 phase 的掉落样本
+  * ``item_names``：Atlas CN 物品名优先（CN 没有的 JP-only 素材回退日文名，标 name_region=JP）；farmable 限制只查询可刷取素材
+  * ``material_drop_quests``：日服普通常驻自由本 / 白纸化地球常驻自由本 / 常驻冠位戴冠战（冠位研鑽戦）掉落样本（含 category/enemies）
   * ``quest_names``：优先展示 CN 关卡名/章节（没有则回落契约中的 JP 名）
 
-运行期只读，不联网查掉落；效率口径为 AP / 每次期望获得数量。
+运行期只读，不联网查掉落；效率口径为 AP / 每次期望获得数量（白纸化/戴冠战另耗风暴罐，见 cost_items）。
 """
 from __future__ import annotations
 
-import sqlite3
+import json
 import re
+import sqlite3
 from dataclasses import dataclass
 
 from .db import DB_PATH
 
 MIN_RUNS = 100
 TOP_N = 5
+MATERIAL_DROP_TYPES = ("skillLvUp", "tdLvUp")
 
 
 class MaterialDropError(RuntimeError):
@@ -44,6 +46,7 @@ class MaterialItem:
     name_region: str
     type: str
     icon: str
+    farmable: bool = True
 
     def as_dict(self) -> dict:
         return {
@@ -53,13 +56,15 @@ class MaterialItem:
             "name_region": self.name_region,
             "type": self.type,
             "icon": self.icon,
+            "farmable": bool(self.farmable),
         }
 
 
-def find_materials(query: str) -> list[dict]:
+def find_materials(query: str, include_unfarmable: bool = False) -> list[dict]:
     """按素材名查找道具：归一化精确匹配 > 包含匹配 > 按字符顺序近似。
 
-    返回 list[dict]；多个候选交由入口层让用户收窄，不替用户猜。
+    默认只返回 farmable=1 的可刷取素材；入口层在无结果时可用
+    ``include_unfarmable=True`` 复核是否命中了不可刷取道具（圣晶石/圣杯/传承结晶等）。
     """
     q = _norm(query)
     if not q:
@@ -68,13 +73,15 @@ def find_materials(query: str) -> list[dict]:
         con = _conn()
         try:
             rows = list(con.execute(
-                "SELECT id,name,name_jp,name_region,type,icon FROM item_names ORDER BY id"))
+                "SELECT id,name,name_jp,name_region,type,icon,farmable"
+                " FROM item_names ORDER BY id"))
         finally:
             con.close()
     except sqlite3.Error as e:
         raise MaterialDropError(f"素材表未同步：{e}") from e
     items = [MaterialItem(int(r[0]), str(r[1] or ""), str(r[2] or ""),
-                          str(r[3] or ""), str(r[4] or ""), str(r[5] or ""))
+                          str(r[3] or ""), str(r[4] or ""), str(r[5] or ""),
+                          bool(r[6]))
              for r in rows]
 
     def exact(item):
@@ -96,6 +103,8 @@ def find_materials(query: str) -> list[dict]:
         hit = [it for it in items if contains(it)]
     if not hit:
         hit = [it for it in items if ordered(it)]
+    if not include_unfarmable:
+        hit = [it for it in hit if it.farmable]
     return [it.as_dict() for it in hit]
 
 
@@ -108,11 +117,12 @@ def _quest_rows(item_id: int) -> list[dict]:
                 " m.consume, m.consume_type, m.runs, m.num, m.drop_count,"
                 " m.drop_expected, m.drop_variance,"
                 " COALESCE(NULLIF(q.name,''), m.name_jp),"
-                " COALESCE(NULLIF(q.war,''), m.war_jp)"
+                " COALESCE(NULLIF(q.war,''), m.war_jp),"
+                " m.category, m.enemies, m.consume_items"
                 " FROM material_drop_quests m"
                 " LEFT JOIN quest_names q ON q.id = m.quest_id"
-                " WHERE m.item_id=? AND m.consume_type='ap' AND m.consume>0"
-                " AND m.drop_expected>0", (int(item_id),)))
+                " WHERE m.item_id=? AND m.consume_type IN ('ap','apAndItem')"
+                " AND m.consume>0 AND m.drop_expected>0", (int(item_id),)))
         finally:
             con.close()
     except sqlite3.Error as e:
@@ -125,6 +135,18 @@ def _quest_rows(item_id: int) -> list[dict]:
             runs = int(r[7] or 0)
             if expected <= 0 or consume <= 0 or runs <= 0:
                 continue
+            try:
+                enemies = json.loads(r[15] or "[]")
+            except (TypeError, ValueError):
+                enemies = []
+            if not isinstance(enemies, list):
+                enemies = []
+            try:
+                consume_items = json.loads(r[16] or "[]")
+            except (TypeError, ValueError):
+                consume_items = []
+            if not isinstance(consume_items, list):
+                consume_items = []
             out.append({
                 "quest_id": int(r[0]),
                 "phase": int(r[1]),
@@ -142,20 +164,84 @@ def _quest_rows(item_id: int) -> list[dict]:
                 "ap_per_item": consume / expected,
                 "name": str(r[12] or r[2] or ""),
                 "war": str(r[13] or r[3] or ""),
+                "category": str(r[14] or "free"),
+                "enemies": enemies,
+                "consume_items": consume_items,
             })
         except (TypeError, ValueError, ZeroDivisionError):
             continue
     return out
 
 
+def _other_drops(quest_id: int, phase: int, exclude_item_id: int) -> list[dict]:
+    """同一 quest/phase 的其他素材掉落（排除查询素材与 QP；按期望降序去重）。"""
+    try:
+        con = _conn()
+        try:
+            rows = list(con.execute(
+                "SELECT m.item_id,"
+                " COALESCE(NULLIF(i.name,''), i.name_jp, '') AS nm,"
+                " i.type, MAX(m.drop_expected * m.num) AS exp"
+                " FROM material_drop_quests m JOIN item_names i ON i.id=m.item_id"
+                " WHERE m.quest_id=? AND m.phase=? AND m.item_id<>?"
+                " AND m.consume_type IN ('ap','apAndItem') AND m.drop_expected>0"
+                " AND i.type IN ('skillLvUp','tdLvUp')"
+                " GROUP BY m.item_id, nm, i.type"
+                " ORDER BY exp DESC, m.item_id", (int(quest_id), int(phase), int(exclude_item_id))))
+        finally:
+            con.close()
+    except sqlite3.Error as e:
+        raise MaterialDropError(f"素材掉落表未同步：{e}") from e
+    out = []
+    for r in rows:
+        iid = int(r[0])
+        nm = str(r[1] or "")
+        if not nm:
+            continue
+        out.append({"id": iid, "name": nm, "type": str(r[2] or "")})
+    return out
+
+
+def _cost_items(raw: list) -> list[dict]:
+    """把契约 consume_items 的 item_id 补成可展示的 CN/JP 道具名。"""
+    parsed = []
+    for x in raw or []:
+        if not isinstance(x, dict):
+            continue
+        try:
+            iid = int(x.get("item_id") or 0)
+            amount = int(x.get("amount") or 0)
+        except (TypeError, ValueError):
+            continue
+        if iid > 0 and amount > 0:
+            parsed.append((iid, amount))
+    if not parsed:
+        return []
+    try:
+        con = _conn()
+        try:
+            ids = sorted({iid for iid, _ in parsed})
+            qs = ",".join("?" for _ in ids)
+            rows = con.execute(
+                f"SELECT id, COALESCE(NULLIF(name,''), name_jp, '') FROM item_names"
+                f" WHERE id IN ({qs})", ids).fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        rows = []
+    names = {int(r[0]): str(r[1] or "") for r in rows}
+    return [{"id": iid, "name": names.get(iid, f"#{iid}"), "amount": amount}
+            for iid, amount in parsed]
+
+
 def load_model(item_id: int, limit: int = TOP_N, min_runs: int = MIN_RUNS) -> dict | None:
-    """读某素材的常驻自由本 Top N 模型；找不到道具返回 None。"""
+    """读某素材的常驻副本 Top N 模型；找不到道具返回 None。"""
     try:
         con = _conn()
         try:
             row = con.execute(
-                "SELECT id,name,name_jp,name_region,type,icon FROM item_names WHERE id=?",
-                (int(item_id),)).fetchone()
+                "SELECT id,name,name_jp,name_region,type,icon,farmable"
+                " FROM item_names WHERE id=?", (int(item_id),)).fetchone()
         finally:
             con.close()
     except sqlite3.Error as e:
@@ -163,7 +249,8 @@ def load_model(item_id: int, limit: int = TOP_N, min_runs: int = MIN_RUNS) -> di
     if not row:
         return None
     item = MaterialItem(int(row[0]), str(row[1] or ""), str(row[2] or ""),
-                        str(row[3] or ""), str(row[4] or ""), str(row[5] or ""))
+                        str(row[3] or ""), str(row[4] or ""), str(row[5] or ""),
+                        bool(row[6]))
     all_rows = _quest_rows(item.id)
     # 同一 quest/phase 同一道具可能有多个数量档位（典型：QP 的 10000/20000 桶）；
     # 按 quest 合并期望，避免只取其中一个桶而低估效率。
@@ -183,6 +270,9 @@ def load_model(item_id: int, limit: int = TOP_N, min_runs: int = MIN_RUNS) -> di
     rows = qualified or all_rows
     rows.sort(key=lambda r: (r["ap_per_item"], -r["runs"], r["quest_id"]))
     rows = rows[:max(1, int(limit))]
+    for r in rows:
+        r["cost_items"] = _cost_items(r.get("consume_items") or [])
+        r["other_drops"] = _other_drops(r["quest_id"], r["phase"], item.id)
     return {
         "item": item.as_dict(),
         "rows": rows,

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""素材掉落卡：HTML 投影、占位符、降级文字与来源页脚。"""
+"""素材掉落卡：HTML 投影、类别/敌人/其他掉落/消耗、降级文字与来源页脚。"""
 from __future__ import annotations
 
 from core import material_drop_card as card
@@ -9,13 +9,20 @@ def _model(**kw):
     m = {
         "item": {"id": 6512, "name": "龙之牙", "name_jp": "竜の牙",
                  "name_region": "CN", "type": "skillLvUp",
-                 "icon": "https://static.atlasacademy.io/CN/Items/6512.png"},
+                 "icon": "https://static.atlasacademy.io/CN/Items/6512.png",
+                 "farmable": True},
         "rows": [{
-            "quest_id": 93000306, "phase": 3,
-            "name": "龙们的乐园", "war": "封锁终局四海 俄刻阿诺斯",
-            "consume": 14, "runs": 1528, "num": 1,
+            "quest_id": 93040101, "phase": 1, "category": "white_paper",
+            "name": "冻土的试炼", "war": "Ordeal Call",
+            "consume": 40, "consume_type": "apAndItem",
+            "cost_items": [{"id": 49, "name": "风暴罐", "amount": 1}],
+            "runs": 7564, "num": 1,
             "drop_expected": 0.6014, "expected_per_run": 0.6014,
-            "ap_per_item": 23.275,
+            "ap_per_item": 66.5,
+            "enemies": [[{"name": "ラズルシャーチ", "hp": 108774},
+                         {"name": "ラズルシャーチ", "hp": 108774}]],
+            "other_drops": [{"id": 6001, "name": "剑之辉石", "type": "skillLvUp"},
+                            {"id": 6516, "name": "祸骨", "type": "skillLvUp"}],
         }],
         "total_rows": 1, "qualified_rows": 1, "low_sample": False,
         "min_runs": 100, "top_n": 5, "drop_region": "JP",
@@ -27,11 +34,24 @@ def _model(**kw):
 def test_html_contains_cn_name_rows_and_footer():
     html = card.build_html(_model(icon_asset="matitem_6512_test.png"))
     assert "{{" not in html
-    assert "龙之牙" in html and "龙们的乐园" in html
-    assert "AP / 个" in html and "23.3" in html
-    assert "样本 1,528 次" in html
-    assert "以日服自由本掉落样本估算 · 非官方概率" in html
+    assert "龙之牙" in html and "冻土的试炼" in html
+    assert "白纸化" in html and "AP 40 + 风暴罐×1" in html
+    assert "ラズルシャーチ×2 HP 108,774" in html
+    assert "剑之辉石、祸骨" in html
+    assert "AP / 个" in html and "66.5" in html
+    assert "样本 7,564 次" in html
+    assert "AP/个仅按 AP 计" in html and "白纸化/戴冠战另耗风暴罐" in html
     assert "数据来源　fgo-wiki・Atlas Academy API　｜　版权所有　TYPE-MOON / FGO PROJECT" in html
+
+
+def test_category_badges():
+    m = _model(category="crown")
+    m["rows"][0]["category"] = "crown"
+    m["rows"][0]["name"] = "冠位钻研战〔剑士〕 Ⅰ"
+    html = card.build_html(m)
+    assert "常驻戴冠战" in html
+    text = card.format_text(m)
+    assert "[常驻戴冠战]" in text
 
 
 def test_jp_only_item_badge():
@@ -44,17 +64,32 @@ def test_jp_only_item_badge():
 
 def test_empty_and_low_sample_states():
     html = card.build_html(_model(rows=[], low_sample=False))
-    assert "当前没有可用的常驻自由本掉落样本" in html
+    assert "当前没有可用的常驻副本掉落样本" in html
     html = card.build_html(_model(low_sample=True))
     assert "样本不足 100 次" in html
     text = card.format_text(_model(low_sample=True))
     assert "龙之牙" in text and "样本不足 100 次" in text and "非官方概率" in text
     empty = card.format_text(_model(rows=[]))
-    assert "当前没有可用的常驻自由本掉落样本" in empty
+    assert "当前没有可用的常驻副本掉落样本" in empty
 
 
-def test_text_fallback_keeps_cn_name_and_values():
+def test_text_fallback_keeps_cn_name_and_details():
     text = card.format_text(_model())
     assert "龙之牙" in text
-    assert "龙们的乐园" in text
-    assert "AP 14" in text and "23.3 AP/个" in text and "样本 1,528 次" in text
+    assert "[白纸化]" in text
+    assert "冻土的试炼" in text
+    assert "AP 40 + 风暴罐×1" in text and "66.5 AP/个" in text
+    assert "ラズルシャーチ×2 HP 108,774" in text
+    assert "其他掉落：剑之辉石、祸骨" in text
+
+
+def test_other_drops_capped_at_six_names():
+    m = _model()
+    m["rows"][0]["other_drops"] = [
+        {"id": i, "name": f"素材{i}", "type": "skillLvUp"} for i in range(1, 9)
+    ]
+    html = card.build_html(m)
+    assert "素材6" in html and "素材7" not in html
+    assert "等 8 种" in html
+    text = card.format_text(m)
+    assert "其他掉落：素材1、素材2、素材3、素材4、素材5、素材6 等 8 种" in text
