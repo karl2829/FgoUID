@@ -20,7 +20,7 @@ depends: [wiki-data]
 - 收录范围：普通常驻自由本 + **白纸化地球常驻自由本** + **常驻冠位戴冠战（冠位研鑽戦）**；不含一次性高难/奥尔加玛丽关卡/限时重演/冠位名代战等非常驻副本。
 - 素材名翻译：国服已有该素材时，展示 Atlas CN 的物品名；国服还没有的日服素材才回退日文名并标「日服素材」。
 - **可刷取过滤**：只允许查询在收录副本掉落中出现的道具；圣晶石、圣杯、传承结晶等不出现在掉落表的道具直接提示「不可刷取素材」，不提供空卡。
-- 数据表：`material_drop_quests`（素材→关卡效率索引，含 `category`/`enemies` 简略配置），`item_names`（CN 名称优先 + `farmable`）。
+- 数据表：`material_drop_quests`（素材→关卡效率索引，含 `category`/`spot_cn`/`enemies` 简略配置），`item_names`（CN 名称优先 + `farmable`）。
 - 关键文件：`core/material_drop.py`、`core/material_drop_card.py`、`templates/material_drop_card.html`、`tools/sync_material_drops.py`。
 
 ## 0.1 数据来源边界
@@ -78,8 +78,8 @@ depends: [wiki-data]
 - 顶部：素材图标 + 中文素材名（或「日服素材」标记）、素材类型（技能强化/灵基再临等）。
 - 主体：`常驻刷取副本 TOP 5`，每行显示排名、副本类别标签（自由本 / 白纸化 / 常驻戴冠战）、副本名、章节、AP 成本（白纸化/常驻戴冠战显示 `AP 40 + 风暴罐×1`）、`预计 AP/个`、平均每次获得数量、样本数。
 - 每行简略信息：
-  - `敌人`：按 wave 列出敌人名与血量（如 `W1：ラズルシャーチ HP 108,774 / クリチャーチ HP 127,143`；同名同血合并为 `×N`）。
-  - `其他掉落`：同一副本除当前查询素材外的其他素材名称（skillLvUp/tdLvUp，排除 QP；用 CN 名，没有则 JP 名）；按期望降序最多展示 6 种，超出显示 `等 N 种`。
+  - `敌人配置`：单独区块逐面显示，每面有「第N面 · M体」标题，敌人以独立标签列名称/数量/HP（同名同血合并为 `×N`）；能直接看出有几面、每面几个怪（如 `第1面 · 2体` + `ラズルシャーチ×2 HP 108,774`）。
+  - `其他掉落`：同一副本除当前查询素材外的其他素材名称（skillLvUp/tdLvUp，排除 QP；用 CN 名，没有则 JP 名），单独一行；按期望降序最多展示 6 种，超出显示 `等 N 种`。
 - 底部说明：`以日服常驻副本掉落样本估算 · 非官方概率 · AP/个仅按 AP 计 · 白纸化/戴冠战另耗风暴罐`，页脚来源固定 `fgo-wiki・Atlas Academy API`。
 
 ## 5. 核心规则
@@ -93,9 +93,9 @@ depends: [wiki-data]
 3. **效率**：`expected_per_run = drop_expected * num`；`ap_per_item = consume / expected_per_run`（仅 `consume_type ∈ {ap, apAndItem}` 且 `expected_per_run>0`；AP/个只按 AP 计算，额外风暴罐不折算）。白纸化/常驻戴冠战 `consume_type=apAndItem` 时卡片展示 `AP + 风暴罐×1`。同一 quest/phase 同一道具可能有多个 `num` 档位（典型 QP），按 quest 合并期望。按 `ap_per_item` 升序，其次 `runs` 降序、`quest_id` 升序。
 4. **样本门槛**：默认只展示 `runs >= 100` 的行；若没有达标行，则展示低样本行并在卡上明确标注「样本不足 100 次」，不把低样本结果包装成稳定结论。
 5. **条数**：默认固定 Top 5，不分页；无结果时出空状态卡或文字，不补位、不编造。
-6. **名称与地区**：`item_names.name` 优先 CN 名（来自 Atlas CN `nice_item`），CN 没有时用 JP 名且 `name_region='JP'`，卡上显示「日服素材」；关卡名优先本地 `quest_names.name`，章节优先 `quest_names.war`，没有时回退契约 JP 名；敌人名使用 JP 原文（CN API 无敌人数据）。
-7. **展示口径**：`drop_expected` 不当「掉率百分比」直接展示；展示平均每次获得数量、AP/个与样本量，避免 `num>1` 时误读。其他掉落只列素材名称（最多 6 种，超出显示等 N 种），不含 QP/数量；敌人只列名称与 HP，不含等级/技能/特性。
-8. **降级**：`image_on` 关闭、渲染不可用或渲染异常时走 `format_text`，内容与卡片一致（含类别、敌人简略、其他掉落）；数据库无表/无数据时返回可理解提示。
+6. **名称与地区**：`item_names.name` 优先 CN 名（来自 Atlas CN `nice_item`），CN 没有时用 JP 名且 `name_region='JP'`，卡上显示「日服素材」；关卡名优先本地 `quest_names.name`，章节优先 `quest_names.war`，没有时回退契约 JP `war_jp`；**地点优先契约 `spot_cn`（CN 地图坐标），为空才回落 `spot_jp`**；位置统一显示为「章节 ｜ 地点」，如 `Ordeal Call ｜ 大洋洲南部区域`。敌人名使用 JP 原文（CN API 无敌人数据）。
+7. **展示口径**：`drop_expected` 不当「掉率百分比」直接展示；展示平均每次获得数量、AP/个与样本量，避免 `num>1` 时误读。其他掉落只列素材名称（最多 6 种，超出显示等 N 种），不含 QP/数量；敌人只列名称与 HP，不含等级/技能/特性；敌人配置必须逐面成行、每面显示总怪数，避免把所有 wave 拼成一行难读。
+8. **降级**：`image_on` 关闭、渲染不可用或渲染异常时走 `format_text`，内容与卡片一致（含类别、章节+地点、效率、逐面敌人配置、其他掉落）；数据库无表/无数据时返回可理解提示。
 9. **运行期边界**：不在运行期访问 Atlas/Mooncell/wiki；不写 `fgo.db`。
 10. **不做事件本**：仅收录上述三类常驻副本；若用户输入额外活动词，明确提示当前不支持活动本，不把 JP 活动数据当 CN 当前活动。
 
@@ -105,7 +105,7 @@ depends: [wiki-data]
 |---|---|---|
 | wiki 数据生成 | `scripts/gen_material_drops.py`（fgo-wiki） | 抓 JP 普通 free + 白纸化 war 401 + 常驻戴冠战 war；提取掉落、敌人 wave、CN/JP 道具名与 `farmable`，生成 `data/material_drops.json` |
 | 同步 | `tools/sync_material_drops.py` | 校验 `schema_version`，重建 `material_drop_quests`（含 category/enemies）与 `item_names`（含 farmable） |
-| 查询模型 | `core/material_drop.py::find_materials` / `load_model` | 可刷取过滤、名称解析、SQL 查询、效率计算、样本过滤、Top 5、其他掉落与敌人配置读取 |
+| 查询模型 | `core/material_drop.py::find_materials` / `load_model` | 可刷取过滤、名称解析、SQL 查询（章节/CN 地图地点/效率）、样本过滤、Top 5、其他掉落与敌人配置读取 |
 | 渲染 | `core/material_drop_card.py::build_html` / `get_png` | HTML 模板、类别标签、敌人/其他掉落行、图标 remote fetch、缓存与降级 |
 | 模板 | `templates/material_drop_card.html` | 1080 暗金素材掉落卡 |
 | 入口 | `__init__.py` 的 `素材`/`刷素材` handler | 解析参数、不可刷取提示、出图/文字降级 |
@@ -133,14 +133,14 @@ fgo素材 龙之牙
 
 ## 8. 验证
 
-- 测试：`tests/test_material_drop.py`（CN 名称优先/回退、可刷取过滤与不可刷取提示、效率排序、样本门槛、候选、其他掉落与敌人配置）、`tests/test_material_drop_card.py`（HTML/降级/模板占位符/页脚/敌人与其他掉落）、`tests/test_sync_all.py`（步骤存在）、`tests/test_data_contract.py`（契约映射与 DB 表字段/category/farmable）、`tests/test_footer_sources.py`、`tests/test_help_card.py`。
+- 测试：`tests/test_material_drop.py`（CN 名称优先/回退、可刷取过滤与不可刷取提示、效率排序、样本门槛、候选、地点 `spot_cn` 回落、其他掉落与敌人配置）、`tests/test_material_drop_card.py`（HTML/面板排版/逐面敌人与其他掉落/降级/模板占位符/页脚）、`tests/test_sync_all.py`（步骤存在）、`tests/test_data_contract.py`（契约映射与 DB 表字段/category/spot_cn/farmable）、`tests/test_footer_sources.py`、`tests/test_help_card.py`。
 - 命令：
   ```bash
   cd /home/user/fgo/FGOUID
   FGO_WIKI=/home/user/fgo-wiki bash tools/test.sh -q
   python3 tools/check_docs.py --strict
   ```
-- 手工样例：`fgo素材 龙之牙` → 显示 CN 名「龙之牙」与常驻高效率副本 Top 5（含类别、敌人简略、其他掉落）；`fgo素材 圣晶石` / `fgo素材 圣杯` / `fgo素材 传承结晶` → 明确不可刷取提示；`fgo素材 竜の牙` → 支持日文名查询但展示仍优先 CN 名；`fgo素材 不存在的素材` → 明确未找到。
+- 手工样例：`fgo素材 龙之牙` → 显示 CN 名「龙之牙」与常驻高效率副本 Top 5（含类别、章节+地点、逐面敌人、其他掉落）；`fgo素材 龙之逆鳞` 的蛇龙的恶作剧行应显示 `Ordeal Call ｜ 大洋洲南部区域`；`fgo素材 圣晶石` / `fgo素材 圣杯` / `fgo素材 传承结晶` → 明确不可刷取提示；`fgo素材 竜の牙` → 支持日文名查询但展示仍优先 CN 名；`fgo素材 不存在的素材` → 明确未找到。
 - 数据核对：`SELECT COUNT(*) FROM material_drop_quests; SELECT category,COUNT(DISTINCT quest_id) FROM material_drop_quests GROUP BY category;`；`SELECT name,farmable FROM item_names WHERE id IN (6512,2,6999,7999);`；白纸化 `93040101` 与常驻戴冠战 `94145431` 应存在且 `enemies` 非空。
 
 ## 9. 已知限制与坑
@@ -149,6 +149,7 @@ fgo素材 龙之牙
 - CN 侧 `NiceQuestPhase.drops` 与敌人 `stages[].enemies` 当前为空，因此只能展示 JP 掉落样本和 JP 敌人名；日服已有素材名/关卡名用 CN 导出翻译，不代表掉率来自 CN。
 - 首版只收录 JP 的普通常驻自由本、白纸化地球常驻自由本（war 401 `afterClear=repeatLast`）和常驻冠位戴冠战（`冠位研鑽戦` 永久版本）；活动本、修炼场、主线首通、高难一次性本、奥尔加玛丽关卡/限时重演、冠位名代战不在范围内。白纸化/常驻戴冠战每局另耗风暴罐×1，AP/个仅按 AP 计算。
 - 同一 free quest 多 phase 时契约只保留最新 phase；白纸化/戴冠战常驻版本只取 `afterClear=repeatLast` 且永久 `closedAt` 的条目，避免把一次性或限时本当成可刷副本。
+- 地点 `spot_cn` 来自 CN nice_war 的 spot 名称；冠位戴冠战 quest 在 CN war 中挂空 spot，生成器用该 war 唯一非空 spot `迦勒底之门` 补齐；CN 尚未收录的关卡（如部分新章节）`spot_cn` 为空，卡片会回退日文 `spot_jp`。
 - 敌人配置仅列 name+hp（按 wave；同名同血展示为 ×N），不含等级/技能/特性；其他掉落只列素材名，不展示期望和 QP 数量。
 - `farmable` 随当前收录副本的掉落动态计算；若某素材只在未来活动本掉落，本版会判为不可刷取。新增常驻副本掉落会自动转为可刷取。
 - 图标运行时走 Atlas CDN；首次渲染可能受网络影响，失败显示占位，不影响文字/数据。
@@ -160,3 +161,4 @@ fgo素材 龙之牙
 |---|---|---|
 | 2026-12-19 | 首版：JP 常驻自由本素材掉落 Top 5、CN 素材名优先、样本≥100、卡片/文字降级与契约同步 | 本次 |
 | 2026-12-19 | 扩展：加入白纸化地球常驻自由本与常驻冠位戴冠战；只查 `farmable` 可刷取素材并提示不可刷取道具；卡片/文字增加敌人简略（wave+HP）与其他掉落素材 | 本次 |
+| 2026-12-19 | 修复：显示完整章节+CN 地图地点（如 `Ordeal Call ｜ 大洋洲南部区域`）；素材卡重新面板化排版，标题更大、敌人配置逐面成行并标注每面怪数、其他掉落独立成行 | 本次 |
