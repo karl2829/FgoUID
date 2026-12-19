@@ -106,13 +106,130 @@ from ..core.db import (
 PLUGIN_NAME = Path(__file__).resolve().parents[1].name
 Plugins(name=PLUGIN_NAME, force_prefix=["fgo"], allow_empty_prefix=False)
 
-sv = SV("FGO查询")
+_HANDLER_ORDER = [
+    'fgo_ping',
+    'fgo_bare',
+    'fgo_help',
+    'fgo_block',
+    'fgo_unblock',
+    'fgo_block_list',
+    'fgo_allow_add',
+    'fgo_allow_remove',
+    'fgo_allow_list',
+    'fgo_servant',
+    'fgo_material_drop',
+    'fgo_art',
+    'fgo_trait_index',
+    'fgo_tokou_list',
+    'fgo_ce',
+    'fgo_mystic',
+    'fgo_event',
+    'fgo_gacha',
+    'fgo_teams',
+    'fgo_teams_next',
+    'fgo_husband',
+    'fgo_waifu',
+    'fgo_settings',
+    'fgo_set_hist',
+    'fgo_collection',
+    'fgo_bond_rank_cmd',
+    'fgo_bond_bonus',
+    'fgo_bond_ce',
+    'fgo_strengthen_list',
+    'fgo_strengthen_detail',
+    'fgo_feedback',
+    'fgo_feedback_list',
+    'fgo_prewarm',
+    'fgo_any',
+    'fgo_alias',
+    'fgo_refresh',
+    'fgo_login',
+    'fgo_login_confirm',
+    'fgo_logout',
+    'fgo_import_file',
+    'fgo_import',
+    'fgo_daily',
+    'fgo_coins',
+    'fgo_profile',
+    'fgo_summon_record',
+    'fgo_draw_ledger',
+    'fgo_recent_record',
+    'fgo_year_record',
+    'fgo_diag',
+    'fgo_timeline',
+    'fgo_gacha_rank',
+    'fgo_summon_record_all',
+    'fgo_journey',
+    'fgo_year_summary',
+    'fgo_calendar',
+    'fgo_notice_test',
+    'fgo_bond_level_list',
+    'fgo_my_servants',
+    'fgo_space_dispatch',
+]
+
+
+class _DeferredSV:
+    """按原始注册顺序延迟登记 handler：模块按文档模块拆分，不改 GsCore 触发顺序。"""
+
+    def __init__(self, target, order):
+        self._target = target
+        self._order = {name: i for i, name in enumerate(order)}
+        self._seen = {}
+        self._pending = []
+        self._flushed = False
+
+    def __getattr__(self, name):
+        return getattr(self._target, name)
+
+    def _decorator(self, method, *args, **kwargs):
+        def deco(func):
+            if self._flushed:
+                raise RuntimeError("SV 已完成注册，不能再添加 handler")
+            name = getattr(func, "__name__", "")
+            if name not in self._order:
+                raise RuntimeError(f"handler {name!r} 未登记在 _HANDLER_ORDER")
+            sub = self._seen.get(name, 0)
+            self._seen[name] = sub + 1
+            self._pending.append((self._order[name], sub, method, args, kwargs, func))
+            return func
+        return deco
+
+    def on_command(self, *args, **kwargs):
+        return self._decorator("on_command", *args, **kwargs)
+
+    def on_fullmatch(self, *args, **kwargs):
+        return self._decorator("on_fullmatch", *args, **kwargs)
+
+    def on_file(self, *args, **kwargs):
+        return self._decorator("on_file", *args, **kwargs)
+
+    def on_prefix(self, *args, **kwargs):
+        return self._decorator("on_prefix", *args, **kwargs)
+
+    def flush(self) -> None:
+        missing = [name for name in self._order if name not in self._seen]
+        if missing:
+            raise RuntimeError(f"缺少 handler 注册：{missing}")
+        for _, _, method, args, kwargs, func in sorted(self._pending, key=lambda x: (x[0], x[1])):
+            getattr(self._target, method)(*args, **kwargs)(func)
+        self._pending.clear()
+        self._flushed = True
+
+
+_real_sv = SV("FGO查询")
+sv = _DeferredSV(_real_sv, _HANDLER_ORDER)
+
+
+def flush_registrations() -> None:
+    """由根 __init__.py 在全部模块 import 完后调用。"""
+    sv.flush()
 
 from ..core import blacklist as blacklist_mod  # noqa: E402
 
 from ..core import servant_detail  # noqa: E402
 
-blacklist_mod.bind(sv)   # 黑名单直接写进 GsCore 的 SV 配置
+blacklist_mod.bind(_real_sv)   # 黑名单直接写进 GsCore 的 SV 配置
 
 HELP_IMG = Path(__file__).resolve().parents[1] / "assets" / "help.png"
 
@@ -852,7 +969,7 @@ SETTING_ITEMS = {
 async def _settings_dispatch(bot: Bot, ev: Event, arg: str):
     """把「fgo设置 <项> <值>」转给对应的子处理函数（旧单指令共用同一套实现）。"""
     import copy
-    from .fun_settings import fgo_set_hist
+    from .settings import fgo_set_hist
 
     item, _, val = arg.partition(" ")
     key = SETTING_ITEMS.get(item.strip().lower())

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from . import runtime as _runtime
 from .runtime import (
     Bot,
     Event,
@@ -16,6 +15,7 @@ from .runtime import (
     re,
     sv,
 )
+
 @sv.on_command(("阵容", "配队", "队伍"), block=True)
 async def fgo_teams(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
@@ -95,7 +95,6 @@ async def fgo_teams(bot: Bot, ev: Event):
         "用法：fgo阵容（当前活动）／fgo阵容 弓冠／fgo阵容 94150847／"
         "fgo阵容 伊什塔尔／fgo阵容 术冠 伊什塔尔\n"
         "数量：fgo阵容 4 ／ fgo阵容 术冠 伊什塔尔 5（3~5 队，默认 3）")
-
 
 @sv.on_command("冠位下一页", block=True)
 async def fgo_teams_next(bot: Bot, ev: Event):
