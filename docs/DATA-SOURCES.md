@@ -124,8 +124,8 @@ fgo<功能>
 | 数据 | 来源 |
 |---|---|
 | 素材名称/类型/图标/可刷取 | fgo-wiki `data/material_drops.json`（Atlas CN `nice_item` 优先；CN 无此物品时回退 JP 名；`farmable` 由是否出现在收录副本掉落计算）→ `item_names` |
-| 素材→常驻/当前未来活动副本掉落/期望/样本/敌人简略/地点 | fgo-wiki `data/material_drops.json`（Atlas JP nice phase：普通 `free`、白纸化 war 401 `afterClear=repeatLast`、常驻冠位戴冠战 `冠位研鑽戦` 永久版本、**当前/未来日服限时活动本** `event`；`enemies` 取 `stages[].enemies[].svt.name`+`hp`；`spot_cn` 来自 Atlas CN `nice_war` spots，白纸化/戴冠战补齐地图坐标）+ `quest_names`（CN 关卡名/章节）→ `material_drop_quests(category,spot_cn,enemies,...)` |
-| 掉落口径 | `expected_per_run = dropExpected × num`；`AP/个 = consume / expected_per_run`；白纸化/常驻冠位戴冠战另耗风暴罐×1（`consume_type=apAndItem`，卡片显示）；只按样本 `runs` 参考，非官方概率；只查询 `farmable=1` 的素材，圣晶石/圣杯/传承结晶等拒绝查询；`活动`只查当前/未来日服限时活动（按生成时刻滚动，不收录历史活动），`全部`常驻+活动；活动卡标注「日服当前/未来活动参考 · 非国服当前活动」 |
+| 素材→常驻/近一年活动副本掉落/期望/样本/敌人简略/地点 | fgo-wiki `data/material_drops.json`（Atlas JP nice phase：普通 `free`、白纸化 war 401 `afterClear=repeatLast`、常驻冠位戴冠战 `冠位研鑽戦` 永久版本、**日服最近一年（含当前/未来）限时活动本** `event`（带 `event_name_jp`/`event_start_at`/`event_end_at`）；`enemies` 取 `stages[].enemies[].svt.name`+`hp`；`spot_cn` 来自 Atlas CN `nice_war` spots，白纸化/戴冠战补齐地图坐标）+ `quest_names`（CN 关卡名/章节）→ `material_drop_quests(category,spot_cn,enemies,...)` |
+| 掉落口径 | `expected_per_run = dropExpected × num`；`AP/个 = consume / expected_per_run`；白纸化/常驻冠位戴冠战另耗风暴罐×1（`consume_type=apAndItem`，卡片显示）；只按样本 `runs` 参考，非官方概率；只查询 `farmable=1` 的素材，圣晶石/圣杯/传承结晶等拒绝查询；`活动`查日服最近一年（含当前/未来）限时活动（按生成时刻 365 天滚动，不收录更早历史活动），`全部`常驻+活动；活动卡显示活动名与 JP 起止日期并标注「日服近一年活动参考 · 国服未来一年参考 · 非国服当前活动」 |
 | 卡片简略信息 | 面板化排版：大号副本名+类别（自由本/白纸化/常驻戴冠战）+ 章节/`spot_cn` 地图地点 + AP/个；敌人独立区块逐面显示 `第N面`（左侧 `敌人配置` 标签），每个敌人单独显示名称+HP（JP 原文，不合并 ×N、不写面数/怪数汇总）；其他掉落独立一行（skillLvUp/tdLvUp，排除 QP，CN 名优先，最多 6 种）|
 
 ### 3.8 阵容 / 关卡配置 / 操作（Chaldea + Atlas + fgo-wiki，不读个人快照）
