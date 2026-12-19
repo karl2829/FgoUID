@@ -1,49 +1,39 @@
 # 发布与试运营检查清单（v0.1 试运营）
 
 > 适用：FGOUID 插件 + fgo-wiki 数据契约 + 线上 GsCore 部署。
-> 最近审计：2026-12-19；审计基线：FGOUID `ddaa9fc`、fgo-wiki `06925ee9`（审计中另有 wiki 文档修复提交）。
-> **当前结论：暂不打试运营 tag，先关闭下方「阻塞项」。**
+> 最近审计：2026-12-19（脱敏/同步修复后复检）。
+> **当前结论：敏感信息与每日同步两个阻塞项已处理；打试运营 tag 前只剩「全新 GsCore 安装/灰度冒烟」「备份与回滚演练」两项。**
 
 ## 1. 本次审计记录（2026-12-19）
 
 ### 已通过
 
-- **FGOUID 工作区**：干净；本地 `master` 与 `origin/master`、`server/master` 一致（`ddaa9fc`）。
-- **FGOUID 干净克隆测试**：从 GitHub 全新 clone → 全新 venv → `pip install -r requirements.txt` + `pytest` → `tools/test.sh -q` 全部通过。
+- **公共仓库脱敏（方案 B 已执行）**：两个 GitHub 仓库与服务器裸仓库已重写历史并 force push；当前树与全部历史中的部署主机/登录用户名、个人测试 QQ/UID、个人提交邮箱、本机家目录路径已清理（改用占位符、合成测试标识、相对源路径或不入库的 `~/.config/fgouid/` 配置）。历史 `.pyc` 缓存已移除。
+  - 复检：`git log --all -S<各敏感模式>` 为 0，当前树 `git grep` 为 0；历史扫描仅剩测试文件里的合成假密码字符串。
+  - 数据库内源文件路径已改为 `entities/...` 相对路径，历史 SQLite 二进制做等长替换并校验 `PRAGMA integrity_check=ok`。
+  - 历史重写前已做全 refs 备份（`~/fgo/release-sanitize-backup-*` 下 bundle），当前未创建任何 tag。GitHub 服务端可能短暂缓存旧对象；如需严格清除，可再联系 GitHub 支持并清理服务器裸仓库旧对象。
+- **部署/同步配置外置**：`tools/deploy.sh` / `tools/daily_sync.py` 不再含硬编码主机与本地路径，统一读 `~/.config/fgouid/{server,wiki,deps}`（环境变量 `FGOUID_SERVER` / `FGO_WIKI` / `FGOUID_DEPS` 可覆盖）；本机已创建 600 权限配置，cron 继续可用。
+- **fgo-wiki 同步与脏数据已处理**：先修复网络抖动重试（`servant_refresh._get`、`sync_all.py` 每步重试 + 依赖下载重试）和失败日志保留（`daily_sync.py` 保留 80 行并写 `~/fgo/logs/wiki_sync_last.log`），随后执行完整同步成功（全部 23 步），未提交的 22 个修改 + 1 个未跟踪产物作为独立 `data:` 提交（2026-12-19）收口。
+- **cron 实测**：2026-12-19 20:00 的 `daily_sync.py` 已全绿完成（wiki 全部步骤成功、落库校验通过、数据提交推送；与本次人工 force push 并行时服务器推送曾失败，已由本轮部署补齐）。
+- **FGOUID**：工作区干净；`master` 与 `origin/master` 一致，部署后服务器插件目录将同步到最新。全量测试、`check_docs.py --strict`、`git diff --check` 通过。
+- **FGOUID 干净克隆测试**：从 GitHub 全新 clone → 全新 venv → `pip install -r requirements.txt` + `pytest` → `tools/test.sh -q` 全部通过（脱敏后仍通过）。
 - **发布包隔离**：`git archive HEAD` 只含 `data/FGOUID/users/.gitkeep`；本机被忽略的用户档/索引/凭据不会进入发布包。
-- **敏感内容扫描（当前树+历史）**：未发现真实私钥、access token、cookie 或 API key；仅发现合成测试密码字符串与部署/文档中的环境信息（见阻塞项 1）。
-- **fgo-wiki 干净克隆**：`data/material_drops.json --check` 通过；`scripts.test_material_drops` 9 项通过；依赖/测试流程已补到 wiki `README.md` + `requirements.txt`。
-- **线上基线**：审计时服务器插件目录 HEAD 与本地 `ddaa9fc` 一致；此前部署栈已确认 `插件FGOUID导入成功`。
+- **fgo-wiki 干净克隆**：`data/material_drops.json --check` 通过；`scripts.test_material_drops` 9 项通过；依赖/测试流程已补到 wiki `README.md` + `requirements.txt`；需要 raw 的 `test_generate_resources` 在维护环境 16 项全通过。
+- **文档项**：`README.md` / `docs/AI-INSTALL.md` 已标注 `fgo下载资源` 仅管理员、`fgo.db` 约 15MB；`gacha-history.md` / `profile.md` / `alias.md` / `bond-bonus.md` 模块文档日期与 12-19 代码同步；`tools/check_docs.py --strict` 通过。
 
-### 阻塞项（试运营 tag 前必须处理）
+### 仍待完成（打 tag 前）
 
-1. **公共仓库敏感信息暴露**
-   - 两个 GitHub 仓库当前均为 public；当前树与 git 历史中存在部署主机/登录用户名、个人测试 QQ/UID、个人提交邮箱、维护者本地家目录等可识别信息（不在此文档重复具体值）。
-   - 处理二选一：
-     - **A. 仓库转私有**：最省事，但 README/AI-INSTALL 的公开 `git clone` 安装方式要改成私有分发/压缩包，并评估用户安装体验。
-     - **B. 保持公开并彻底脱敏**：当前树替换为占位符/合成测试数据；用 `git filter-repo`（或 BFG）清理历史；两个 GitHub 仓库与服务器裸仓库同步 force push；更新本地克隆；然后复查历史扫描。**历史重写前先备份所有 refs/tags，并确认没有其他协作者。**
-   - 无论哪种：检查 SSH 只允许密钥登录、关闭密码登录、限制来源/防火墙；若曾暴露任何真实私钥/access token，必须立即轮换。本次审计未发现真实私钥/token，但部署主机地址与个人标识已公开。
-2. **fgo-wiki 未提交数据 + 每日同步失败**
-   - 审计时工作区有 22 个已修改文件 + 1 个未跟踪文件（`data/`、`entities/` 的同步产物）；不要直接 `git add -A`；需决定作为独立数据提交保留，还是丢弃/重建。
-   - `~/fgo/logs/daily_sync.log` 显示 2026-12-16～12-18 连续失败（涉及 `servants`、`craft_essences`、`events`、`campaigns` 等步骤），本轮不落库、不部署；最近一次成功落库时间需在修复后确认。
-   - `tools/daily_sync.py` 日志只保留 wiki 输出尾部 12 行，失败时根因可能被截掉；需保留失败步骤完整错误输出/单独日志，并让 cron 失败有可见告警。
-   - 修复后在维护机手动跑一次 `python3 tools/daily_sync.py`，确认 wiki 步骤全绿、落库校验通过、数据提交/推送成功；再观察至少 3 个 20:00 cron 周期。
-3. **全新环境安装/上线演练未覆盖 GsCore 端到端**
+1. **全新环境安装/上线演练未覆盖 GsCore 端到端**
    - 仓库侧干净克隆测试已过；但还没在全新容器/全新 GsCore 环境按 [AI-INSTALL.md](AI-INSTALL.md)/README 完整走一遍 clone → 依赖自动安装 → 重启 → `fgo测试`/`fgo帮助`/`fgo摩根` 自检。
    - 至少再用一个测试群/测试账号跑一轮系统命令冒烟（含首次无缓存、旧 DB 升级、插件更新后重启）。
-4. **备份与回滚演练未做**
+2. **备份与回滚演练未做**
    - 发布前备份：`data/fgo.db`、`<gsuid_core>/data/FGOUID/`（用户档、sessions、cards/art 缓存）、插件根目录配置；记录数据库 hash、两个仓库 commit、pyproject 版本。
-   - 演练一次：部署失败 → checkout 上一版/恢复 DB → 清缓存/必要时重启 → 验证 `fgo测试`；确认回滚步骤不破坏用户数据。
-5. **没有版本 tag**
-   - 当前无任何 git tag；先完成 1～4 再打试运营 tag（版本策略见 §3）。
-
-### 已顺手修复的文档项
-
-- `README.md` / `docs/AI-INSTALL.md`：`fgo下载资源` 标注 **仅管理员**；`fgo.db` 大小更新为约 15MB。
-- 本文件补充发布检查清单与版本管理计划；`docs/README.md` 已登记。
-- 部署/同步脚本移除硬编码主机与本地路径，改为读 `~/.config/fgouid/{server,wiki,deps}`（环境变量可覆盖）；文档已改为占位符。
-- fgo-wiki：新增 `requirements.txt`（`fgo-api-types` 锁定版本）和 README「维护者本地环境」，区分不依赖 raw 的本地回归与需要 raw 的 `test_generate_resources`。
-- `tools/check_docs.py --strict` 审计时发现 `gacha-history.md` / `profile.md` 的 `updated` 日期落后于 12-19 排名徽章代码提交，已补日期并通过校验（`4e3d471`）。
+   - 演练一次：部署失败 → 回退上一版/恢复 DB → 清缓存/必要时重启 → 验证 `fgo测试`；确认回滚步骤不破坏用户数据。
+3. **观察期与安全加固**
+   - 观察每日 20:00 cron 连续 3 天成功；失败有可见告警。
+   - SSH 仅允许密钥登录、关闭密码登录、限制来源；GitHub 旧对象缓存如需清理另办。
+4. **没有版本 tag**
+   - 当前无任何 git tag；先完成上面 1～2 再打试运营 tag（版本策略见 §3）。
 
 ## 2. 发布前检查清单
 
