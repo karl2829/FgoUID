@@ -35,21 +35,32 @@ def test_stage_is_scoped_and_private_key():
 
 
 def test_load_bytes_url_limit_and_base64(monkeypatch):
+    monkeypatch.setattr(import_stage, "_validate_public_url", lambda url: None)
+
     class _Resp:
         def __init__(self, data): self.data = data
         def read(self, n=-1): return self.data[:n] if n >= 0 else self.data
         def __enter__(self): return self
         def __exit__(self, *a): return False
 
-    monkeypatch.setattr(import_stage.urllib.request, "urlopen",
-                        lambda req, timeout=60: _Resp(b"x" * 20))
+    def fake_open(req, timeout=60):
+        return _Resp(b"x" * 20)
+
     entry = {"file": "https://example/response.txt", "file_type": "url"}
-    assert import_stage.load_bytes(entry, max_bytes=20) == b"x" * 20
+    assert import_stage.load_bytes(entry, max_bytes=20, opener=fake_open) == b"x" * 20
     with pytest.raises(ValueError):
-        import_stage.load_bytes(entry, max_bytes=19)
+        import_stage.load_bytes(entry, max_bytes=19, opener=fake_open)
 
     e2 = {"file": "base64://eyJjYWNoZSI6e319", "file_type": "base64"}
     assert import_stage.load_bytes(e2) == b'{"cache":{}}'
+
+
+def test_load_bytes_rejects_private_and_non_http_urls():
+    for url in ("http://127.0.0.1/x", "http://10.0.0.8/x",
+                "http://169.254.169.254/latest", "http://localhost/x",
+                "file:///tmp/x"):
+        with pytest.raises(ValueError):
+            import_stage.load_bytes({"file": url, "file_type": "url"})
 
 
 def test_import_json_strips_http_response_headers():
@@ -156,3 +167,12 @@ def test_only_private_file_handler_and_staged_consumption_exist():
     assert "import_stage.take_file" in imp
     assert "import_stage.load_bytes" in imp
     assert 'raw = text[text.index("{"):].encode()' in imp
+
+
+def test_import_json_rejects_decompression_bomb(monkeypatch):
+    import gzip
+
+    big = b'{"cache":{"replaced":{"userGame":[{"userId":1}]}}}' + b" " * 5000
+    monkeypatch.setattr(import_json, "MAX_DECODED_BYTES", 1024)
+    with pytest.raises(import_json.DecodeLimitError):
+        import_json.parse(gzip.compress(big))

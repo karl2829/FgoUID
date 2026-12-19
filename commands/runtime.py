@@ -823,14 +823,14 @@ async def _teams_for(bot: Bot, ev: Event, qpart: str, svt_ids: tuple = (),
         return True
 
     # 冠位副本一直开放：剑冠/杀冠/术冠 这类词直接定位对应职阶
-    gq = chaldea.grand_quest(qpart)
+    gq = await asyncio.to_thread(chaldea.grand_quest, qpart)
     if gq:
         await _teams_query(bot, ev, int(gq["qid"]), None, svt_ids,
                            preview=bool(gq.get("preview")))
         return True
 
     # 国服还没有的活动（未来活动名）→ 走日服前瞻
-    nxt = chaldea.search_next_quests(qpart)
+    nxt = await asyncio.to_thread(chaldea.search_next_quests, qpart)
     if nxt:
         await _teams_query(bot, ev, int(nxt["qid"]), None, svt_ids, preview=True)
         return True
@@ -2033,7 +2033,8 @@ def _sess_file(qq: str):
 
     d = store.data_dir() / "sessions"
     d.mkdir(parents=True, exist_ok=True)
-    return d / f"{qq}.json"
+    safe = re.sub(r"[^0-9A-Za-z._-]", "_", str(qq)).strip(".") or "_"
+    return d / f"{safe}.json"
 
 def _load_session(qq: str) -> dict | None:
     """内存优先，其次磁盘（重启后仍可用）。"""
@@ -2068,9 +2069,10 @@ def _save_session(qq: str, sess: dict, usk: str | None = None) -> None:
     info = {"sess": sess, "usk": usk, "at": time.time()}
     _SESSIONS[qq] = info
     try:
+        from ..core import atomic
+
         f = _sess_file(qq)
-        f.write_text(_json.dumps(info, ensure_ascii=False))
-        f.chmod(0o600)
+        atomic.write_text(f, _json.dumps(info, ensure_ascii=False))
     except Exception:
         pass
 

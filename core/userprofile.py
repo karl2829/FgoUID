@@ -44,16 +44,22 @@ def split_account(key: int | str | None) -> tuple[str, str]:
     return "", text
 
 
+def _safe_name(value: str) -> str:
+    """单级文件名安全化：禁止分隔符、控制字符和纯点号。"""
+    text = re.sub(r"[^0-9A-Za-z._-]", "_", str(value or "")).strip(".")
+    return text or "_"
+
+
 def path_for(uid: int | str) -> Path:
     region, num = split_account(uid)
-    num = num.replace("/", "_").replace("\\", "_")
+    num = _safe_name(num)
     if region:
-        return _dir() / region / f"{num}.json.gz"
+        return _dir() / _safe_name(region) / f"{num}.json.gz"
     return _dir() / f"{num}.json.gz"
 
 
 def _legacy_path(num: str) -> Path:
-    return _dir() / f"{num.replace('/', '_')}.json.gz"
+    return _dir() / f"{_safe_name(num)}.json.gz"
 
 
 def _adopt_legacy(path: Path, region: str, num: str) -> None:
@@ -72,9 +78,12 @@ def _adopt_legacy(path: Path, region: str, num: str) -> None:
         doc["region"] = region
         doc["uid"] = str(num)
         doc["account"] = account_key(region, num)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(gzip.compress(json.dumps(doc, ensure_ascii=False).encode("utf-8"), 6))
-        path.chmod(0o600)
+        from . import atomic
+
+        atomic.write_bytes(
+            path,
+            gzip.compress(json.dumps(doc, ensure_ascii=False).encode("utf-8"), 6),
+        )
     except Exception:
         pass
 
@@ -117,8 +126,9 @@ def save(uid: int | str, model: dict, raw_meta: dict | None = None) -> Path:
         "meta": raw_meta,
     }
     blob = json.dumps(doc, ensure_ascii=False).encode("utf-8")
-    path.write_bytes(gzip.compress(blob, 6))
-    path.chmod(0o600)
+    from . import atomic
+
+    atomic.write_bytes(path, gzip.compress(blob, 6))
     return path
 
 
