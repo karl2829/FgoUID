@@ -3,7 +3,7 @@ module: material-drop
 title: 素材掉落与刷本推荐
 status: stable
 updated: 2026-12-19
-code: [__init__.py, core/material_drop.py, core/material_drop_card.py, templates/material_drop_card.html, tools/sync_material_drops.py, core/help_card.py]
+code: [commands/material_drop.py, core/material_drop.py, core/material_drop_card.py, templates/material_drop_card.html, tools/sync_material_drops.py, core/help_card.py, commands/runtime.py]
 tests: [tests/test_material_drop.py, tests/test_material_drop_card.py, tests/test_sync_all.py, tests/test_data_contract.py, tests/test_footer_sources.py, tests/test_help_card.py]
 depends: [wiki-data]
 ---
@@ -171,7 +171,7 @@ depends: [wiki-data]
 | 查询模型 | `core/material_drop.py::find_materials` / `load_model(scope=...)` | 可刷取过滤、名称解析、范围过滤（permanent/event/all）、SQL 查询（章节/CN 地图地点/效率/活动名与日期/推荐等级）、样本过滤、Top 5、其他掉落（图标 URL + 排序元数据）与敌人配置读取 |
 | 渲染 | `core/material_drop_card.py::build_html` / `get_png` | HTML 模板、类别标签、推荐等级、活动行、敌人/其他掉落区块、主/掉落图标 remote fetch、缓存与降级 |
 | 模板 | `templates/material_drop_card.html` | 1080 暗金素材掉落卡；类别含活动、活动名/日期行、推荐等级徽标、范围提示/空状态/底部说明随 scope 变化；较宽松版式 |
-| 入口 | `__init__.py` 的 `素材`/`刷素材` handler | 解析素材名与 `常驻`/`活动`/`全部`（前后缀）、不可刷取提示、默认空但活动有数据时提示、出图/文字降级 |
+| 入口 | `commands/material_drop.py::fgo_material_drop`（`素材`/`刷素材`） | 解析素材名与 `常驻`/`活动`/`全部`（前后缀）、不可刷取提示、默认空但活动有数据时提示、出图/文字降级 |
 | 帮助 | `core/help_card.py`、`commands/runtime.py::HELP_TEXT` | 帮助卡与文字帮助加入 `fgo素材` 及 `[常驻/活动/全部]` |
 
 数据流：
@@ -235,3 +235,4 @@ fgo素材 龙之牙 活动
 | 2026-12-19 | 修正活动口径：`活动`=日服最近一年（含当前/未来）限时活动本，作为国服未来一年参考；事件 quest 不再按 `closedAt` 二次过滤；卡片显示活动名+JP 起止日期 | 本次 |
 | 2026-12-19 | 体验优化：增加推荐等级徽标；其他掉落带素材小图标；放宽卡片内边距与间距，缓解拥挤 | 本次 |
 | 2026-12-19 | 定版文档：明确输出路由、卡片/文字输出规则、范围文案表、排序截断与降级；其他掉落改为与 `fgo阵容配置` 同一掉落展示顺序（金/银/铜素材→秘石/魔石/辉石→金/银棋子等，按 dropPriority/priority） | 本次 |
+| 2026-12-19 | 指令入口按模块文档边界归位到 `commands/material_drop.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |

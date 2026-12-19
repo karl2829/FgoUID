@@ -3,7 +3,7 @@ module: wiki-data
 title: wiki 数据与卡片
 status: stable
 updated: 2026-12-19
-code: [tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, tools/sync_material_drops.py, data/manual_servant_cards.json, core/card.py, card/build.py, card/templates/servant_card_data.html, templates/servant_detail_card.html, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py]
+code: [tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, tools/sync_material_drops.py, data/manual_servant_cards.json, core/card.py, card/build.py, card/templates/servant_card_data.html, templates/servant_detail_card.html, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py, commands/wiki_data.py, commands/runtime.py]
 tests: [tests/test_sync_all.py, tests/test_material_drop.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py, tests/test_jp_translation.py]
 depends: []
 ---
@@ -48,7 +48,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | `fgo御主衣服 <名>` | — | 御主礼装卡 | `core/mystic_card.py` |
 | `fgo待强化` | 强化列表、强化待办 | 国服未开的强化清单 | `core/strengthen_card.py` |
 | `fgo强化 <名>` | 强化详情 | 某从者强化细则 | `core/strengthen_card.py` |
-| `fgo羁绊礼装` | 羁绊礼装从者 | 从者 ↔ 羁绊礼装对照（`bond_ce`）| `commands/personal.py::fgo_bond_ce` |
+| `fgo羁绊礼装` | 羁绊礼装从者 | 从者 ↔ 羁绊礼装对照（`bond_ce`）| `commands/wiki_data.py::fgo_bond_ce` |
 | `fgo特性` | — | 特性索引卡（显示 73 个特性 + 命中从者数；隐藏 16 个并标注，别名如 `魔兽型从者（兽科）`）| `core/trait.py`、`core/trait_card.py` |
 | `fgo从者特性 <特性> [职阶/分组]` / `fgo<特性>特性从者 [职阶]` | — | 持有该特性的从者列表（按职阶头像墙，最多 100 位；支持别名/省略尾缀与职阶筛选）| 同上 |
 | `fgo特攻` | — | 特攻索引（89 个类别：常规目标 + 万物 + 状态目标；顶部四段拼音区间 + 万物索引，每项显示拥有该特攻的从者数）| `core/tokou.py`、`core/tokou_card.py` |
@@ -255,7 +255,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
-| 入口 | `commands/wiki.py::fgo_servant` / `_send_detail_arg`（精确式）+ `fgo_any`（简略式后缀） | 精确式挂 `从者` 命令的 `技能/宝具/追加技能` 前缀，并处理 `技能2` 编号；简略式在 `fgo<名>技能` 末尾拆 `技能/宝具/追加技能`；两条入口都复用套号/区服解析 |
+| 入口 | `commands/wiki_data.py::fgo_servant` / `commands/runtime.py::_send_detail_arg`（精确式）+ `commands/search_routing.py::fgo_any`（简略式后缀） | 精确式挂 `从者` 命令的 `技能/宝具/追加技能` 前缀，并处理 `技能2` 编号；简略式在 `fgo<名>技能` 末尾拆 `技能/宝具/追加技能`；两条入口都复用套号/区服解析 |
 | 模型 | `core/servant_detail.py::build(servant_id, mode, set_no)` | `load_card_model` → `apply_set` 选套 → 组 `BRIEF` / `DETAIL` / `set_line`；不查库、不联网 |
 | 模板 | `templates/servant_detail_card.html` | 1080 暗金；外框/页脚按公共骨架（不引用 `templates/base_card.html`）；`{{BRIEF}}` + `.rule` + `{{SECTION_TITLE}}` + `{{SET_LINE}}` + `{{DETAIL}}` + `.orn` + `{{FOOT}}`；四条指令共用 |
 | 渲染 | `core/servant_detail_card.py::get_png` | 按 HTML 哈希缓存到 `cards/detail_*.img`；超高卡（>3600px 或 hd >2MB）自动降 `std` WebP；渲染失败返回 `None`，入口降级文字 |
@@ -325,7 +325,7 @@ fgo-wiki raw/servants/{CN,JP}/{id}.json
 | 入库（已实现）| `tools/sync_cards_all.py` | 既有逻辑整包写 `current_data`，不改表 |
 | 模型（已实现）| `core/servant_detail.py::build(..., mode="class")` | `MODES["class"]="职阶技能"`、`CARD_TITLES["class"]="从者职阶技能"`、`MODE_CMD["class"]="fgo从者职阶技能"`；`set_line="共 N 个"`，不参与套数 |
 | 渲染（已实现）| `core/servant_detail_card.py` | `kind="class"`：复用 `.sk` 面板，只出图标/名称/描述；不调用数值格 |
-| 入口（已实现）| `__init__.py` | 精确式 `从者职阶技能` 前缀；简略式在 `fgo_any` 末尾拆后缀；别名走既有检索 |
+| 入口（已实现）| `commands/wiki_data.py::fgo_servant` + `commands/runtime.py::_send_detail_arg` | 精确式 `从者职阶技能` 前缀；简略式在 `fgo_any` 末尾拆后缀；别名走既有检索 |
 
 **卡片版式**
 
@@ -405,7 +405,7 @@ fgo-wiki raw/servants/{CN,JP}/{id}.json
 | 模型 | `core/servant_art.py` | `build(servant_id, region)`：读 `load_card_model`，取 `art_urls[:4]`，补 0/1~3 张边界、No./星级/画师/声优/职阶/名称、区服；只读 |
 | 渲染 | `core/servant_art_card.py` | `build_html` + `get_png`；用 `card.fetch.remote_images` 拉 4 张（缓存名含 URL 哈希，避免和 `art_<sid>.png` 冲突）；HTML 哈希缓存 `cards/art_*.img`；hd 图 >2MB/高 >3600 自动降 std |
 | 模板 | `templates/servant_art_card.html` | 1080 宽 2×2 + 底部透明叠加两栏单行小字（左：职阶/星级/名称/No./画师/声优；右：来源/版权）；不改成 `servant_card_data.html` |
-| 入口 | `__init__.py` | 注册 `@sv.on_command("立绘")`；`fgo_any` 末尾识别 `立绘`；`fgo_servant` 支持尾部 `立绘`；`KNOWN_SUBCOMMANDS` 加 `立绘`；复用 `find_servants` / `_split_region` |
+| 入口 | `commands/wiki_data.py::fgo_art` + `commands/search_routing.py::fgo_any` | 注册 `@sv.on_command("立绘")`；`fgo_any` 末尾识别 `立绘`；`fgo_servant` 支持尾部 `立绘`；`KNOWN_SUBCOMMANDS` 加 `立绘`；复用 `find_servants` / `_split_region` |
 | 帮助 | `core/help_card.py` | 已补 `fgo立绘` 入口 |
 | 测试 | `tests/test_servant_art.py`、`tests/test_servant_art_card.py` | 见下 |
 
@@ -700,3 +700,4 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 | 2026-12-15 | 立绘卡版式调整：取消左下叠加，改为底部两栏单行小字（第三张下：职阶/星级/名称/No./画师/声优；第四张下：来源/版权） | 本次 |
 | 2026-12-15 | 立绘卡信息改为透明叠加（无底板/无背景色）：第三张底部职阶/星级/名称/No./画师/声优，第四张底部来源/版权；不分割卡片 | 本次 |
 | 2026-12-18 | 资料/立绘/礼装/御主衣服页脚来源统一严格官方名与 `・` 分隔；页脚规则归并到 CARD-STYLE §〇 / RENDERING §5.1 | 本次 |
+| 2026-12-19 | 指令入口按模块文档边界归位到 `commands/wiki_data.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |

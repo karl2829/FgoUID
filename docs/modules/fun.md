@@ -2,8 +2,8 @@
 module: fun
 title: 趣味模块
 status: stable
-updated: 2026-12-18
-code: [core/fun.py, core/waifu_card.py]
+updated: 2026-12-19
+code: [core/fun.py, core/waifu_card.py, commands/fun.py, commands/runtime.py]
 tests: [tests/test_fun_waifu.py]
 depends: [login-import, wiki-data]
 ---
@@ -56,7 +56,7 @@ depends: [login-import, wiki-data]
 |---|---|---|
 | 选人 | `core/fun.py` | 种子、候选池、性别过滤 |
 | 卡片 | `core/waifu_card.py` | 复用从者卡模型/模板 |
-| 指令 | `commands/fun_settings.py::fgo_waifu/fgo_husband` | 入口 |
+| 指令 | `commands/fun.py::fgo_waifu/fgo_husband` | 入口 |
 
 ## 7. 配置与开关
 
@@ -84,3 +84,4 @@ depends: [login-import, wiki-data]
 | 2026-12-18 | 今日老婆卡页脚补「版权所有 TYPE-MOON / FGO PROJECT」（页脚硬规则）| 本次 |
 | 2026-12-15 | 老婆卡星级改用统一 `stars.span()`（去掉 19px 单独字号，跟随 `STAR_PX=17`） | 本次 |
 | 2026-12-08 | `fgo周常`（旧称 `fgo日常`）移到个人数据模块；本模块只保留今日老婆/老公 | 本次 |
+| 2026-12-19 | 指令入口按模块文档边界归位到 `commands/fun.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |

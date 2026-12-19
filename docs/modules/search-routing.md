@@ -4,7 +4,7 @@ module: search-routing
 title: 检索与指令路由
 status: stable
 updated: 2026-12-19
-code: [__init__.py, core/search.py, core/parsing.py, core/db.py]
+code: [commands/search_routing.py, core/search.py, core/parsing.py, core/db.py, commands/runtime.py]
 tests: [tests/test_search_resolve.py, tests/test_command_merge.py, tests/test_query_rules.py]
 depends: [alias, wiki-data]
 ---
@@ -18,7 +18,7 @@ depends: [alias, wiki-data]
 
 - 是什么：决定「用户这句话走哪条指令 / 指向哪个实体」，以及候选列表、静默、编号/别名规则。
 - 给谁用：所有指令入口；用户感知最强的一层。
-- 关键文件：`__init__.py`（注册与 `fgo_any` 自由查询）、`core/search.py`（跨类型检索）、
+- 关键文件：`commands/search_routing.py`（`fgo_any` 自由查询/空格分发）、`commands/runtime.py`（SV 初始化与延迟注册顺序表）、`core/search.py`（跨类型检索）、
   `core/parsing.py`（参数解析）、`core/db.py`（名称/编号/别名查询）。
 - **不要做**：自然语言理解；未命中时刷屏；让自由查询按编号命中。
 
@@ -119,14 +119,14 @@ depends: [alias, wiki-data]
 
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
-| 注册 | `__init__.py` 各 `@sv.on_command` | 指令入口 |
-| 自由查询 | `commands/ops.py::fgo_any` | `on_prefix("")`；套号/进度/别名/静默；`fgo<名>技能` 后缀分流 |
-| 资料细分 | `commands/wiki.py::fgo_servant/_send_detail_arg`、`core/servant_detail.py::parse_query` | 精确式编号/套号；无空格名字不响应 |
+| 注册 | `commands/<模块>.py` 各 `@sv.on_command`；`commands/runtime.py::_HANDLER_ORDER/_DeferredSV` | 根入口 import 后按原始顺序统一 flush，spec 模块按 `docs/modules` 归属 |
+| 自由查询 | `commands/search_routing.py::fgo_any` | `on_prefix("")`；套号/进度/别名/静默；`fgo<名>技能` 后缀分流 |
+| 资料细分 | `commands/wiki_data.py::fgo_servant`、`commands/runtime.py::_send_detail_arg`、`core/servant_detail.py::parse_query` | 精确式编号/套号；无空格名字不响应 |
 | 跨类型检索 | `core/search.py::resolve` | 自定义别名 → 内置别名 → 三类检索；`allow_cno` |
 | 名称/编号 | `core/db.py::find_servants/find_ces` | 编号/名称/别名顺序 |
 | 查询解析 | `core/db.py::parse_servant_query`、`parse_cno` | 名字/职阶/星级；`No.2` 等格式 |
 | 候选文案 | `commands/runtime.py::candidate_text/_reply_matches` | 候选与收窄 |
-| 空格兼容 | `commands/misc.py::fgo_space_dispatch` | `fgo 从者 xxx` |
+| 空格兼容 | `commands/search_routing.py::fgo_space_dispatch` | `fgo 从者 xxx` |
 
 数据流：
 
@@ -180,3 +180,4 @@ depends: [alias, wiki-data]
 | 2026-12-18 | 随帮助卡/帮助文案精简同步 `__init__.py`（路由规则未变；`fgo<名称>` 自由查询与别名/指令分流不变） | 本次 |
 | 2026-12-19 | 新增 `fgo素材` / `fgo刷素材` 显式命令；`素材`/`刷素材` 加入 `KNOWN_SUBCOMMANDS`，自由查询不抢；不可刷取道具有独立提示 | 本次 |
 | 2026-12-19 | `fgo素材` 增加范围词 `常驻`/`活动`/`全部`（前后缀均可，映射 `permanent`/`event`/`all`）；裸 `素材`/`刷素材` 仍跳过自由查询 | 本次 |
+| 2026-12-19 | 指令入口按模块文档边界归位到 `commands/search_routing.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |

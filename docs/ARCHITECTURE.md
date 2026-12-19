@@ -70,14 +70,14 @@ data/FGOUID/fgouid.db（机器人自己的库：订阅推送状态等，**可写
 - **运行期完全不写 `fgo.db`**（它是 fgo-wiki 产物，随插件更新）；机器人自己的状态写
   `data/FGOUID/fgouid.db`（可读写）。
 - 活动/卡池数据只认**官网公告**，不再使用 Atlas/Mooncell 的预估/日服数据。
-- `core/` **不得 import `gsuid_core`**；指令注册在 `commands/` 的域模块，根 `__init__.py` 只做装配。
+- `core/` **不得 import `gsuid_core`**；指令注册在 `commands/<文档模块>.py`，根 `__init__.py` 只做装配并按 `_HANDLER_ORDER` flush 延迟注册。
 - `card/` 负责“模型 → HTML → 位图”，不查数据库。
 
 ## 4. 目录职责
 
 | 目录 | 职责 |
 |---|---|
-| `__init__.py` / `commands/` | 根文件只按顺序装配；`commands/` 按域放指令注册/handler，`runtime.py` 放共享 helper/状态/`sv` 初始化 |
+| `__init__.py` / `commands/` | 根文件只装配并 flush；`commands/` 与 `docs/modules` 一一对应（`wiki_data.py`、`login_import.py`…），`runtime.py` 放共享 helper/状态/`sv` 初始化和延迟注册 |
 | `core/` | 业务逻辑：每张卡的模型、数据库读写、设置 |
 | `card/` | 从者卡渲染工具包与素材 |
 | `templates/` | 卡片 HTML/CSS 模板（只放样式）|

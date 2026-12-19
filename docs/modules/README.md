@@ -34,7 +34,7 @@
 | 业务 | 别名系统 | [alias.md](alias.md) | `core/aliases.py`、`core/alias_card.py`、`core/db.py` | `test_aliases.py`、`test_alias_card.py`、`test_query_rules.py` | wiki-data | **stable** |
 | 业务 | 礼装羁绊加成 | [bond-bonus.md](bond-bonus.md) | `core/bond_rank.py`、`core/bond_rank_card.py`、`tools/sync_bond_bonus*.py` | `test_bond_cond.py` | wiki-data | **stable** |
 | 业务 | 卡池与活动 | [gacha-event.md](gacha-event.md) | `core/gacha_card.py`、`core/calendar_card.py` | `test_official.py`、`test_year_pools.py`、`test_pool_window.py` | wiki-data | **stable** |
-| 业务 | 素材掉落与刷本推荐 | [material-drop.md](material-drop.md) | `core/material_drop.py`、`core/material_drop_card.py`、`templates/material_drop_card.html`、`tools/sync_material_drops.py`、`__init__.py`、`core/help_card.py` | `test_material_drop.py`、`test_material_drop_card.py`、`test_sync_all.py`、`test_data_contract.py`、`test_footer_sources.py`、`test_help_card.py` | wiki-data | **stable** |
+| 业务 | 素材掉落与刷本推荐 | [material-drop.md](material-drop.md) | `core/material_drop.py`、`core/material_drop_card.py`、`templates/material_drop_card.html`、`tools/sync_material_drops.py`、`commands/material_drop.py`、`core/help_card.py` | `test_material_drop.py`、`test_material_drop_card.py`、`test_sync_all.py`、`test_data_contract.py`、`test_footer_sources.py`、`test_help_card.py` | wiki-data | **stable** |
 | 业务 | Chaldea 阵容 | [chaldea.md](chaldea.md) | `core/chaldea.py`、`core/teams_ui.py`、`core/teams_action.py`、`core/quest_config_card.py` | `test_chaldea_pure.py`、`test_teams_action.py`、`test_teams_ui.py`、`test_quest_config_card.py`、`test_card_common_frame.py` | — | **stable** |
 | 业务 | 登录 / 导入 | [login-import.md](login-import.md) | `core/login.py`、`core/import_json.py`、`core/import_stage.py`、`core/import_meta.py`、`core/journey.py`、`core/snapshot.py`、`core/userprofile.py` | `test_snapshot.py`、`test_userprofile_archive.py`、`test_import_stage.py` | — | **stable** |
 | 业务 | 抽卡记录 | [gacha-history.md](gacha-history.md) | `core/timeline.py`、`core/timeline_card.py`、`core/hist_store.py`、`core/gacha_rank.py`、`core/gacha_rank_card.py` | `test_hist_store.py`、`test_timeline.py`、`test_gacha_rank.py` | login-import、gacha-event | **stable** |
@@ -43,7 +43,10 @@
 | 业务 | 数据汇总 | [summary.md](summary.md) | `core/summary.py`、`core/summary_card.py`、`core/journey.py`、`core/journey_card.py`、`core/grand_view.py`、`core/nickname.py` | `test_summary.py`、`test_journey.py`、`test_grand_view.py`、`test_nickname.py` | login-import、gacha-history、profile、wiki-data | **stable** |
 | 业务 | 设置相关 | [settings.md](settings.md) | `core/settings.py`、`core/settings_card.py`、`core/news.py` | `test_settings.py`、`test_news.py` | — | **stable** |
 | 业务 | 运维与自检 | [ops.md](ops.md) | `core/diag.py`、`core/help_card.py`、`core/feedback.py`、`core/blacklist.py` | `test_diag.py`、`test_help_card.py`、`test_feedback.py`、`test_admin.py` | — | **stable** |
-| 横切 | 检索与指令路由 | [search-routing.md](search-routing.md) | `core/search.py`、`core/parsing.py`、`__init__.py` | `test_search_resolve.py`、`test_command_merge.py` | alias、wiki-data | **stable** |
+| 横切 | 检索与指令路由 | [search-routing.md](search-routing.md) | `core/search.py`、`core/parsing.py`、`commands/search_routing.py`、`commands/runtime.py` | `test_search_resolve.py`、`test_command_merge.py` | alias、wiki-data | **stable** |
+
+> 每个模块的指令实现在 `commands/<module>.py`（连字符改下划线，如 `gacha-history` → `gacha_history.py`）；
+> 共享 helper/状态与延迟注册顺序表在 `commands/runtime.py`。
 
 ## 模块边界速记
 

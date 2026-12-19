@@ -2,8 +2,8 @@
 module: summary
 title: 数据汇总
 status: stable
-updated: 2026-12-18
-code: [core/summary.py, core/summary_card.py, core/journey.py, core/journey_card.py, core/grand_view.py, core/nickname.py]
+updated: 2026-12-19
+code: [core/summary.py, core/summary_card.py, core/journey.py, core/journey_card.py, core/grand_view.py, core/nickname.py, commands/summary.py, commands/runtime.py]
 tests: [tests/test_summary.py, tests/test_journey.py, tests/test_grand_view.py, tests/test_nickname.py]
 depends: [login-import, gacha-history, profile, wiki-data]
 ---
@@ -199,7 +199,7 @@ depends: [login-import, gacha-history, profile, wiki-data]
 | 旅程卡片 | `core/journey_card.py` | 模板 `journey_card.html` |
 | 冠位卡片 | `core/grand_view.py` | 档案/旅程共用：7 席一行、图标/宝具/等级/礼装 |
 | 昵称颜色 | `core/nickname.py` | `[g]` / `[FFC0CB]` → 颜色 |
-| 入口 | `commands/records.py::fgo_year_summary` / `fgo_journey` | 窗口/年份解析、数据新鲜度提示 |
+| 入口 | `commands/summary.py::fgo_year_summary` / `fgo_journey` | 窗口/年份解析、数据新鲜度提示 |
 | 同步挂载 | `commands/runtime.py::_sync_account` | `model` + `meta` 算完后调用 `journey.build` 再 `save` |
 
 数据流：
@@ -321,3 +321,4 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
 | 2026-12-16 | 年终总结评级/出货率改用 `rating.style` 的 `TIER_STYLE`；冠位欧皇显示蓝金文字渐变 | 本次 |
 | 2026-12-16 | 年终总结沿用统一 `rating.style`；冠位渐变颜色/角度随全局改为橙红→金 183deg | 本次 |
 | 2026-12-18 | 旅程记录页脚来源动态列表改用 `・` 分隔（来源名保持官方六种） | 本次 |
+| 2026-12-19 | 指令入口按模块文档边界归位到 `commands/summary.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |

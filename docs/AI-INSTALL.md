@@ -81,7 +81,7 @@ docker restart <gscore 容器名>
 |---|---|
 | 插件名 | `FGOUID` |
 | 命令前缀 | `fgo`（帮助里所有指令都以它开头） |
-| 入口 | `__init__.py`，注册在 `sv = SV("FGO查询")` |
+| 入口 | `__init__.py` 装配；`commands/` 按 `docs/modules` 拆分；`commands/runtime.py` 初始化 `sv = SV("FGO查询")` 并延迟注册 |
 | 依赖 | `pytakumi==0.1.5`、`pillow>=10,<14`、`qrcode>=7` |
 | 数据 | `data/fgo.db`（随仓库分发，约 15MB，只读）|
 | 用户数据 | `<gsuid_core>/data/FGOUID/`（users 汇总档、sessions 会话、art 素材缓存、cards 出图缓存）|

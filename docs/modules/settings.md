@@ -2,8 +2,8 @@
 module: settings
 title: 设置相关
 status: stable
-updated: 2026-12-18
-code: [core/settings.py, core/settings_card.py, core/news.py]
+updated: 2026-12-19
+code: [core/settings.py, core/settings_card.py, core/news.py, commands/settings.py, commands/runtime.py]
 tests: [tests/test_settings.py, tests/test_news.py]
 depends: []
 ---
@@ -79,8 +79,8 @@ depends: []
 |---|---|---|
 | 偏好 | `core/settings.py::get/put/all_of/scope_of` | 读写 settings.json；默认值；出图固定 |
 | 设置卡 | `core/settings_card.py` | 模型 + `settings_card.html`（通用 1080 模板，页脚仅版权） |
-| 指令 | `commands/fun_settings.py::fgo_settings/fgo_set_*` | 参数解析/校验；无出图 handler |
-| 公告测试 | `commands/misc.py::fgo_notice_test` + `core/news.py` | 拉最近维护公告并推送 |
+| 指令 | `commands/settings.py::fgo_settings/fgo_set_hist` + `commands/runtime.py::fgo_set_*` | 参数解析/校验；无出图 handler |
+| 公告测试 | `commands/settings.py::fgo_notice_test` + `core/news.py` | 拉最近维护公告并推送 |
 | 订阅推送 | `core/news.py` + `core/settings.py` | 按群/人订阅；状态写 `fgouid.db` |
 
 ## 7. 配置与开关
@@ -114,3 +114,4 @@ depends: []
 | 2026-12-08 | 建立模块文档（P1）| 本次 |
 | 2026-12-09 | 随活动/卡池官网公告重构核对（规则未变）| 本次 |
 | 2026-12-18 | 移除出图开关（`fgo设置出图`、设置卡/文字出图项、`image` 配置/handler）；出图固定默认开启，渲染失败文字保底；设置卡改走通用 1080 模板（`.rule`/`.orn`/居中页脚），无数据来源页脚仅版权 | 本次 |
+| 2026-12-19 | 指令入口按模块文档边界归位到 `commands/settings.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |

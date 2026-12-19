@@ -3,7 +3,7 @@ module: bond-bonus
 title: 礼装羁绊加成
 status: stable
 updated: 2026-12-19
-code: [core/bond_rank.py, core/bond_rank_card.py, core/bond_card.py, core/db.py, tools/sync_bond_bonus.py, tools/sync_bond_bonus_svt.py, tools/verify_bond_bonus.py, tools/sync_ascension.py]
+code: [core/bond_rank.py, core/bond_rank_card.py, core/bond_card.py, core/db.py, tools/sync_bond_bonus.py, tools/sync_bond_bonus_svt.py, tools/verify_bond_bonus.py, tools/sync_ascension.py, commands/bond_bonus.py, commands/runtime.py]
 tests: [tests/test_bond_cond.py, tests/test_bond_card.py, tests/test_bond_card_pages.py, tests/test_bond_rank_card.py, tests/test_servant_card.py]
 depends: [wiki-data]
 ---
@@ -84,7 +84,7 @@ depends: [wiki-data]
 | 构建 | `core/bond_rank.py::build` | 启动一次性 + TTL 缓存；逐战斗形象匹配，组合按 CE 集合分组 |
 | 卡片 | `core/bond_rank_card.py` | 户口卡：礼装区宽按 `len(ces)` 动态计算，头像起点 `max(430, 72+len(ces)*78+12)`；5 户口及以上显示全部礼装并让每行头像数自适应；`core/bond_card.py` | 加成礼装卡 |
 | 同步 | `tools/sync_ascension.py`、`sync_bond_bonus.py`、`sync_bond_bonus_svt.py`、`verify_bond_bonus.py` | 形态/条件/名单/校正 |
-| 指令 | `commands/personal.py::fgo_bond_rank_cmd/fgo_bond_bonus` | 入口 |
+| 指令 | `commands/bond_bonus.py::fgo_bond_rank_cmd/fgo_bond_bonus` | 入口 |
 
 数据流：
 
@@ -162,3 +162,4 @@ bond_rank.build（条件 + 逐战斗形象特性）→ 卡片
 | 2026-12-15 | 测试补充：`parse_query` 默认 15 / 数字户口 / ex1/ex2 / 移除额外；`rank_grouped` count 过滤 | 本次 |
 | 2026-12-16 | 逐战斗形象（第1/2/3阶段+灵衣+特殊形态）判定；显示 Mooncell 形态标签；修正属性覆盖/兽科/traitAdd；剔除 Mooncell #413 错误；去掉名单扩展到全形态的兜底 | 本次 |
 | 2026-12-16 | 形态角标改为编号 + 组内图例；只有单个第1/2/3阶段使用 ①/②/③，其余组合从④起且一个组合只挂一个编号；非阶段编号在整张卡内连续递增、不跨组重置；全形态命中不标；图例展开组合内全部形态；羁绊加成/户口/特性/特攻卡统一，不遮盖头像 | 本次 |
+| 2026-12-19 | 指令入口按模块文档边界归位到 `commands/bond_bonus.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |

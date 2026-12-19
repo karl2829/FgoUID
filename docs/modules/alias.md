@@ -3,7 +3,7 @@ module: alias
 title: 别名系统
 status: stable
 updated: 2026-12-19
-code: [core/aliases.py, core/alias_card.py, core/db.py, tools/fix_default_aliases.py, tools/sync_from_wiki.py]
+code: [core/aliases.py, core/alias_card.py, core/db.py, tools/fix_default_aliases.py, tools/sync_from_wiki.py, commands/alias.py, commands/runtime.py]
 tests: [tests/test_aliases.py, tests/test_alias_card.py, tests/test_query_rules.py, tests/test_alias_clean.py]
 depends: [wiki-data, search-routing]
 ---
@@ -112,7 +112,7 @@ depends: [wiki-data, search-routing]
 | 查询 | `core/db.py::find_servants` / `alias_targets` / `alias_types` / `builtin_aliases` | 从者卡/特攻对象等指令先查自定义别名再查内置别名；别名 → 实体；卡面显示 |
 | 自定义 | `core/aliases.py::add/remove/list_of/for_target` | `user_aliases.json`，`bot` 桶，线程锁 |
 | 别名卡 | `core/alias_card.py::model_for/alias_html` | 内置+自定义两栏；数字别名过滤规则 |
-| 指令 | `commands/ops.py::fgo_alias`、`_alias_query` | 添加/删除/查询；查询 `allow_cno=False` |
+| 指令 | `commands/alias.py::fgo_alias`、`commands/runtime.py::_alias_query` | 添加/删除/查询；查询 `allow_cno=False` |
 | 自由查询 | `core/search.py::resolve` | 先自定义、再内置别名、再名称 |
 
 数据流：
@@ -159,3 +159,4 @@ wiki alias_map.json → sync_from_wiki → aliases 表 → alias_targets/alias_t
 | 2026-12-09 | 别名唯一化：清理正式名/拼音/跨角色歧义；同角色指向本体；正式名拒绝添加 | 本次 |
 | 2026-12-09 | 修正 Alter 别名：黑无毛→No.3，骑无毛→No.179 | 本次 |
 | 2026-12-16 | 从者名查询（`find_servants`）统一读取用户自定义别名；`fgo从者特攻对象` 等指令可用 `汇呆` 等别名 | 本次 |
+| 2026-12-19 | 指令入口按模块文档边界归位到 `commands/alias.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
