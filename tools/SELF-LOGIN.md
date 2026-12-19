@@ -1,13 +1,13 @@
 # 记住登录（白名单免扫码）
 
-> **只对 `FGOUID_REMEMBER_UIDS` 白名单里的 QQ 生效（部署者自己也要在里面），不是公开功能。**
+> **只对 `FGOUID_WHITELIST_UIDS` 白名单里的 QQ 生效（部署者自己也要在里面），不是公开功能。**
 > 公开用户仍只有「扫码」和「导入」，插件不会向任何用户索要账号密码。本文和实现放在一起，改协议时两处一起改。
 
 ## 1. 两条路
 
 | 方式 | 做什么 | 需要什么 | 推荐度 |
 |---|---|---|---|
-| **机器人内「记住我」**（默认） | 白名单 QQ 发 `fgo登录` → `fgo确认 记住我`，插件**记住这次拿到的 `access_key`** | QQ 在 `FGOUID_REMEMBER_UIDS` 里 | ✅ 首选 |
+| **机器人内「记住我」**（默认） | 白名单 QQ 发 `fgo登录` → `fgo确认 记住我`，插件**记住这次拿到的 `access_key`** | QQ 在 `FGOUID_WHITELIST_UIDS` 里 | ✅ 首选 |
 | **CLI 扫码/密码**（备选） | `tools/self_login.py scan` / `login`，手动换 `access_key` | `qrcode`（scan）/ `cryptography`（login） | 没有机器人环境时用 |
 
 两条路的产物一样：一份只含 `access_key`（约 30 天）、区服、UID 的凭据文件（600）。
@@ -42,7 +42,7 @@
   - `fgo删除白名单 <QQ>`（别名 `fgo解白` / `fgo移除白名单` / `fgo取消白名单`）
   - `fgo白名单列表`（别名 记住列表 / 记住白名单）
   - 存 `<数据目录>/FGOUID/remember_uids.json`（600），改完立即生效、不用重启；
-- **环境变量** `FGOUID_REMEMBER_UIDS=QQ1,QQ2`：只读兜底；指令加不了（提示已在环境变量里），
+- **环境变量** `FGOUID_WHITELIST_UIDS=QQ1,QQ2`（旧名 `FGOUID_REMEMBER_UIDS` 兼容）：只读兜底；指令加不了（提示已在环境变量里），
   指令也删不掉（提示改环境变量），列表里会标「（环境变量）」。
 
 ### 为什么不用密码
@@ -166,7 +166,7 @@ python3 tools/self_login.py scan --qq 123456
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| `fgo确认 记住我` 后没说「已记住」 | QQ 不在白名单里 | 管理员发 `fgo添加白名单 <QQ>`（立即生效）或加进 `FGOUID_REMEMBER_UIDS` |
+| `fgo确认 记住我` 后没说「已记住」 | QQ 不在白名单里 | 管理员发 `fgo添加白名单 <QQ>`（立即生效）或加进 `FGOUID_WHITELIST_UIDS` |
 | `fgo刷新` 说「本机的自动登录没成功」 | access_key 过期 / UID 或区服不符 | `status` 看天数与 UID；`renew` 定位；重新扫码 |
 | 手机游戏被踢下线 | 续期就是重新登录 | 正常现象，别边挂机边刷 |
 | `scan` 打出网址不是二维码 | 没装 `qrcode` | 进容器跑 / `pip install qrcode` / `--qr-png` |
