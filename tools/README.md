@@ -9,6 +9,7 @@
 | `sync_*.py` | 把 fgo-wiki / Atlas 的数据灌进 `data/fgo.db` | `python tools/sync_all.py` |
 | `update_*.sh` / `prune_*.sh` | 数据更新、仓库瘦身 | `bash tools/update_ce.sh` |
 | `render_*.py` / `asset_manifest.py` | 离线渲染、素材清单（排查版式用） | `python tools/render_card.py 105300` |
+| `check_sensitive.py` | 发布前/提交前敏感信息门禁（当前树、暂存区、历史） | `python3 tools/check_sensitive.py` |
 | `deploy.sh` | **一键部署**：推两远端 → 服务器 reset → 清 `cards/*.img` → 等同步 → 重启 → 校验导入 | `bash tools/deploy.sh`（`--no-restart` 只更新代码） |
 
 数据源位置：所有脚本默认读 `~/fgo-wiki`，可用环境变量覆盖：
@@ -18,6 +19,21 @@ FGO_WIKI=/path/to/fgo-wiki python tools/sync_all.py --check
 ```
 
 规则：**新增同步脚本要登记到 `sync_all.py` 的 `STEPS` 里**，否则不会被一键同步跑到。
+
+## 敏感信息门禁
+
+提交前检查当前树/暂存区/历史，防止主机地址、账号标识、密钥、凭据再进入公共仓库：
+
+```bash
+python3 tools/check_sensitive.py            # 当前树
+python3 tools/check_sensitive.py --staged   # 只查暂存区（pre-commit 用）
+python3 tools/check_sensitive.py --history  # 历史新增行（CI / 发布前复核）
+git config core.hooksPath .githooks         # 安装本地 pre-commit 钩子（每台机器执行一次）
+```
+
+规则只报告 `文件:行 [规则]`，不回显值；合成测试标识在脚本 `ALLOW_SYNTHETIC_IDS` 中维护。
+密钥/主机/本机路径放 `~/.config/fgouid/` 或环境变量，文档一律用占位符；CI 见 `.github/workflows/sensitive-guard.yml`。
+该脚本是兜底，不能替代 GitHub Secret Scanning / Push Protection 和人工 review。
 
 ## 部署
 
