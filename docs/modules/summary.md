@@ -2,7 +2,7 @@
 module: summary
 title: 数据汇总
 status: stable
-updated: 2026-12-19
+updated: 2026-12-20
 code: [core/summary.py, core/summary_card.py, core/journey.py, core/journey_card.py, core/grand_view.py, core/nickname.py, commands/summary.py, commands/runtime.py]
 tests: [tests/test_summary.py, tests/test_journey.py, tests/test_grand_view.py, tests/test_nickname.py]
 depends: [login-import, gacha-history, profile, wiki-data]
@@ -322,3 +322,4 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
 | 2026-12-16 | 年终总结沿用统一 `rating.style`；冠位渐变颜色/角度随全局改为橙红→金 183deg | 本次 |
 | 2026-12-18 | 旅程记录页脚来源动态列表改用 `・` 分隔（来源名保持官方六种） | 本次 |
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/summary.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
+| 2026-12-20 | 共享 `commands/runtime.py` 的安全/异步/落盘修复，本模块行为未变 | 本次 |

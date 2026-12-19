@@ -3,7 +3,7 @@ type: cross-cutting
 module: search-routing
 title: 检索与指令路由
 status: stable
-updated: 2026-12-19
+updated: 2026-12-20
 code: [commands/search_routing.py, core/search.py, core/parsing.py, core/db.py, commands/runtime.py]
 tests: [tests/test_search_resolve.py, tests/test_command_merge.py, tests/test_query_rules.py]
 depends: [alias, wiki-data]
@@ -181,3 +181,4 @@ depends: [alias, wiki-data]
 | 2026-12-19 | 新增 `fgo素材` / `fgo刷素材` 显式命令；`素材`/`刷素材` 加入 `KNOWN_SUBCOMMANDS`，自由查询不抢；不可刷取道具有独立提示 | 本次 |
 | 2026-12-19 | `fgo素材` 增加范围词 `常驻`/`活动`/`全部`（前后缀均可，映射 `permanent`/`event`/`all`）；裸 `素材`/`刷素材` 仍跳过自由查询 | 本次 |
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/search_routing.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
+| 2026-12-20 | 共享 `commands/runtime.py` 的安全/异步/落盘修复，本模块行为未变 | 本次 |
