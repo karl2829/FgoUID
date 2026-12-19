@@ -63,10 +63,12 @@ depends: [wiki-data]
 3. **标题清洗**：只去排版符号（`【限时】`、`『』`、`「」`、结尾 `！` 等），**不删改文字**；
    清洗后的 `title` 入库，`raw_title` 保留原文。
 4. **分类**：只收录官网明确的活动/卡池公告；“介绍…内容/详情”“赠送…礼装”“兑换券”
-   等说明/福利公告不算活动/卡池。
+   等说明/福利公告不算活动/卡池。官网列表标为「公告」但标题为正式开幕/开启
+   （如「第2部 终章」开幕）的，按活动收录；带 PV/预告/维护后字样的预告或
+   无日期 PV 不归活动、也不归维护（2026-12-20）。
 5. **不做预估**：不展示 `未来 ⚠预估`、不补日服进度；没有国服公告就不显示。
 6. **日历**：活动 + 维护两条泳道，读 `fgo.db`；不再实时抓官网。
-6.1 **维护按维护日过滤**（2026-12-17）：`official_calendar` 与 `calendar_card.build_model` 对 `kind=maint` 以 `start_at` 为维护日；`start_at < 今天` 即不再展示（即使公告 `end_at` 仍在未来），避免「维护后开幕」类公告把旧日期维护一直挂在时间轴末尾。分类兜底：标题为「维护后开幕/开启」的 PV 预告不归维护（`core/news.py`、`core/official.py`）。
+6.1 **维护按维护日过滤**（2026-12-17，2026-12-20 补充）：`official_calendar` 与 `calendar_card.build_model` 对 `kind=maint` 以 `start_at` 为维护日；`start_at < 今天` 即不再展示（即使公告 `end_at` 仍在未来），避免「维护后开幕」类公告把旧日期维护一直挂在时间轴末尾。分类兜底：标题为「维护后开幕/开启」的 PV 预告不归维护；正式开幕公告（官网标「公告」、标题为「第2部 终章」开幕等、非 PV）归活动并保留官网起止日期（`core/news.py`、`core/official.py`）。导出合并时，源新闻库仍存在但已不再收录的旧条目会从 `official_announcements.json` 中移除，避免旧误分类长期残留（`tools/export_official.py::merge_records`）。
 7. **订阅分离**：订阅公告只推送维护公告，不清洗、不写 `fgo.db`、不影响活动/卡池数据。
 
 ## 6. 实现方案
@@ -77,7 +79,7 @@ depends: [wiki-data]
 | 日历 | `core/calendar_card.py` | 读 `official_events` + 维护公告 |
 | 查询 | `core/db.py::search_official_events/search_official_gacha` | 关键词/时间过滤 |
 | 指令 | `commands/gacha_event.py::fgo_event/fgo_gacha/fgo_calendar` | 活动 = 日历（同一 handler）；卡池；官网公告卡片/降级 |
-| 数据 | `fgo.db::official_events/official_gacha` | wiki 清洗，最近一年 |
+| 数据 | `fgo.db::official_events/official_gacha` + `tools/export_official.py::merge_records` | wiki 清洗，最近一年；已从源库重新分类排除的旧条目在导出时移除 |
 
 ```text
 fgo-wiki 官网公告清洗 → official_*.json → FGOUID sync_official → fgo.db
@@ -94,7 +96,7 @@ fgo活动 / fgo日历 ← calendar_card；fgo卡池 ← gacha_card
 
 ## 8. 验证
 
-- 测试：`tests/test_official.py`（清洗/排除/日期）、`tests/test_year_pools.py`、`tests/test_pool_window.py`。
+- 测试：`tests/test_official.py`（清洗/排除/日期；开幕公告归活动、PV 预告不误收、导出旧条目清理）、`tests/test_year_pools.py`、`tests/test_pool_window.py`。
 - 手工：
   - `fgo卡池` → 只出现官网卡池，不出现“介绍…推荐召唤内容”
   - `fgo活动` → 官网活动，标题/时间与官网一致
@@ -122,3 +124,4 @@ fgo活动 / fgo日历 ← calendar_card；fgo卡池 ← gacha_card
 | 2026-12-18 | 卡池/日历页脚来源统一为严格官方名（`fgo-wiki・游戏官网`），多来源用 `・` | 本次 |
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/gacha_event.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
 | 2026-12-20 | 共享 `commands/runtime.py` 的安全/异步/落盘修复，本模块行为未变 | 本次 |
+| 2026-12-20 | 修复官网「公告」类正式开幕（如「第2部 终章」开幕）被漏收：归活动并保留官网日期；PV/预告仍排除；导出合并移除源库已不再收录的旧误分类条目 | 本次 |
