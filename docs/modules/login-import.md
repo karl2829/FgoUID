@@ -161,7 +161,7 @@ depends: []
 | 层 | 文件 | 作用 |
 |---|---|---|
 | **记住入口** | `commands/login_import.py::fgo_login_confirm` | 白名单里的 QQ 在 `fgo确认` 后带「记住我」时 `remember()` 记住 `access_key`；其他用户不落任何凭据 |
-| **白名单维护** | `commands/login_import.py::fgo_allow_add` / `fgo_allow_remove` / `fgo_allow_list` | 仅管理员（`masters`）：`fgo添加白名单 <QQ>` / `fgo删除白名单 <QQ>` / `fgo白名单列表`；存数据目录 `remember_uids.json`，与环境变量 `FGOUID_REMEMBER_UIDS` 合并 |
+| **白名单维护** | `commands/login_import.py::fgo_allow_add` / `fgo_allow_remove` / `fgo_allow_list` | 仅管理员（`masters`）：`fgo添加白名单 <QQ>` / `fgo删除白名单 <QQ>` / `fgo白名单列表`；存数据目录 `remember_uids.json`，与环境变量 `FGOUID_WHITELIST_UIDS` 合并（旧名 `FGOUID_REMEMBER_UIDS` 兼容） |
 | 换 token | `core/passport.py` | 账号密码 → `access_key`（CLI 备选，RSA 加密上送，密码只在内存） |
 | 存续期 | `core/self_login.py` | 只存 `access_key` + 区服 + UID（600，仓库外）；按 QQ 分开存；`renew()` 免扫码换会话 |
 | 命令 | `tools/self_login.py` | `scan`（推荐）/ `login`（备选）/ `check` / `status` / `renew` / `forget` / `forget-rg` |
@@ -169,7 +169,7 @@ depends: []
 
 **规则（硬）**
 
-1. **白名单 + 记住我**：只有白名单里的 QQ 且 `fgo确认` 文字含「记住我」才会记住凭据（管理员也走白名单）；`fgo登出` 只删自己那条。白名单 = 管理员指令维护的 `remember_uids.json` + 环境变量 `FGOUID_REMEMBER_UIDS`（只读）。
+1. **白名单 + 记住我**：只有白名单里的 QQ 且 `fgo确认` 文字含「记住我」才会记住凭据（管理员也走白名单）；`fgo登出` 只删自己那条。白名单 = 管理员指令维护的 `remember_uids.json` + 环境变量 `FGOUID_WHITELIST_UIDS`（只读）。
 2. **不注册指令**：`self_login` / `passport` 不出现在任何 `@sv.on_command` / `on_fullmatch` 里，
    `tests/test_self_login.py::test_no_command_registration` 守着。
 3. **密码不落盘、不进日志**：只走 `getpass`；`save()` 有字段白名单，多塞的键写不进文件。
@@ -227,4 +227,4 @@ python tools/self_login.py forget --qq <QQ>     # 只删这个人的凭据（不
 | 2026-12-18 | 帮助卡登录/导入组调整顺序：抓包导入（`fgo导入 / fgo导入帮助`）在前，扫码登录（`fgo登录 → fgo确认`）在后；`HELP_TEXT` 同步 | 本次 |
 | 2026-12-19 | 共享 `__init__.py` 新增素材掉落命令，账号登录/导入逻辑未变 | 本次 |
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/login_import.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
-| 2026-12-20 | 链接导入只允许公开 http(s) 主机并校验重定向/大小，URL 下载移入线程；抓包解码增加解压上限；用户档案/索引/会话改为原子落盘；管理员判定统一支持 `FGOUID_ADMIN_UIDS` | 本次 |
+| 2026-12-20 | 链接导入只允许公开 http(s) 主机并校验重定向/大小，URL 下载移入线程；抓包解码增加解压上限；用户档案/索引/会话改为原子落盘；管理员判定统一走 GsCore `masters`；记住登录白名单环境变量改名为 `FGOUID_WHITELIST_UIDS`（旧名 `FGOUID_REMEMBER_UIDS` 兼容），不授予管理员权限 | 本次 |
