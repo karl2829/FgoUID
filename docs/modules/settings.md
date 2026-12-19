@@ -2,7 +2,7 @@
 module: settings
 title: 设置相关
 status: stable
-updated: 2026-12-19
+updated: 2026-12-20
 code: [core/settings.py, core/settings_card.py, core/news.py, commands/settings.py, commands/runtime.py]
 tests: [tests/test_settings.py, tests/test_news.py]
 depends: []
@@ -39,7 +39,7 @@ depends: []
 | `fgo设置` | — | 出设置卡（PNG；渲染失败降级文字） |
 | `fgo设置 <项> <值>` | 语言/画质/技能/数据进度/限频/公告/抽卡记录 | 当场生效；不再提供出图项 |
 | `fgo设置抽卡记录` | 开/关 | 逐抽记录累积策略（全局） |
-| `fgo公告测试` / `fgo推送测试` | — | 手动发最近一条维护公告，检查推送/渲染链路 |
+| `fgo公告测试` / `fgo推送测试` | — | **仅管理员**；手动发最近一条维护公告，检查推送/渲染链路 |
 
 ## 4. 输出
 
@@ -115,3 +115,4 @@ depends: []
 | 2026-12-09 | 随活动/卡池官网公告重构核对（规则未变）| 本次 |
 | 2026-12-18 | 移除出图开关（`fgo设置出图`、设置卡/文字出图项、`image` 配置/handler）；出图固定默认开启，渲染失败文字保底；设置卡改走通用 1080 模板（`.rule`/`.orn`/居中页脚），无数据来源页脚仅版权 | 本次 |
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/settings.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
+| 2026-12-20 | `fgo公告测试/推送测试` 增加 `@admin_only`，与会触发外部同步的设置类测试指令权限一致 | 本次 |
