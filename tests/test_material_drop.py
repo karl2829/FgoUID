@@ -16,7 +16,9 @@ def _make_db(path: Path) -> None:
     con.executescript("""
     CREATE TABLE item_names(
         id INTEGER PRIMARY KEY, name TEXT, name_jp TEXT, name_region TEXT,
-        type TEXT, icon TEXT, farmable INTEGER);
+        type TEXT, icon TEXT, background TEXT DEFAULT '',
+        drop_priority INTEGER DEFAULT 0, priority INTEGER DEFAULT 0,
+        farmable INTEGER);
     CREATE TABLE material_drop_quests(
         item_id INTEGER, quest_id INTEGER, phase INTEGER, category TEXT,
         name_jp TEXT, war_jp TEXT, spot_jp TEXT, spot_cn TEXT DEFAULT '',
@@ -29,7 +31,9 @@ def _make_db(path: Path) -> None:
     CREATE TABLE quest_names(
         id INTEGER PRIMARY KEY, name TEXT, type TEXT, war TEXT, war_id INTEGER);
     """)
-    con.executemany("INSERT INTO item_names VALUES (?,?,?,?,?,?,?)", [
+    con.executemany(
+        "INSERT INTO item_names(id,name,name_jp,name_region,type,icon,farmable)"
+        " VALUES (?,?,?,?,?,?,?)", [
         (6512, "龙之牙", "竜の牙", "CN", "skillLvUp", "https://x/6512.png", 1),
         (6516, "凶骨", "凶骨", "CN", "skillLvUp", "https://x/6516.png", 1),
         (6999, "传承结晶", "伝承結晶", "CN", "skillLvUp", "https://x/6999.png", 0),
@@ -42,6 +46,15 @@ def _make_db(path: Path) -> None:
         (1, "量子", "QP", "CN", "qp", "https://x/1.png", 1),
         (49, "风暴罐", "ストーム・ポッド", "CN", "stormpod", "https://x/49.png", 0),
         (6535, "永远结冰", "永遠の氷", "CN", "skillLvUp", "https://x/6535.png", 1),
+        (6548, "鬼炎鬼灯", "鬼炎鬼灯", "CN", "skillLvUp", "https://x/6548.png", 1),
+        (6601, "测试金素材", "テスト金", "CN", "skillLvUp", "https://x/6601.png", 1),
+        (6602, "测试银素材", "テスト銀", "CN", "skillLvUp", "https://x/6602.png", 1),
+        (6603, "测试铜素材", "テスト銅", "CN", "skillLvUp", "https://x/6603.png", 1),
+        (6604, "测试秘石", "テスト秘石", "CN", "skillLvUp", "https://x/6604.png", 1),
+        (6605, "测试魔石", "テスト魔石", "CN", "skillLvUp", "https://x/6605.png", 1),
+        (6606, "测试辉石", "テスト輝石", "CN", "skillLvUp", "https://x/6606.png", 1),
+        (6607, "测试金像", "テスト金像", "CN", "tdLvUp", "https://x/6607.png", 1),
+        (6608, "测试银棋", "テスト銀棋", "CN", "tdLvUp", "https://x/6608.png", 1),
     ])
     # 6512：q102 白纸化 AP/个 10（最优，消耗风暴罐）；q101 自由本 15；
     # q103 样本仅 50 次，必须被默认门槛排除
@@ -81,6 +94,25 @@ def _make_db(path: Path) -> None:
         (6535, 501, 1, "event", "雪道の緊急往診", "清麗の夜は仄かな淡雪のようで",
          "雪道", "event", "[]", 30, "ap", "[]", "[]",
          200, 1, 50, 0.25, 0.1),
+        # 其他掉落排序测试：金→银→铜→秘石→魔石→辉石→金棋子→银棋子
+        (6548, 601, 1, "free", "排序测试", "冬木", "測試", "free", "[]", 5, "ap", "[]", "[]",
+         200, 1, 50, 0.25, 0.1),
+        (6601, 601, 1, "free", "排序测试", "冬木", "測試", "free", "[]", 5, "ap", "[]", "[]",
+         200, 1, 50, 0.25, 0.1),
+        (6602, 601, 1, "free", "排序测试", "冬木", "測試", "free", "[]", 5, "ap", "[]", "[]",
+         200, 1, 50, 0.25, 0.1),
+        (6603, 601, 1, "free", "排序测试", "冬木", "測試", "free", "[]", 5, "ap", "[]", "[]",
+         200, 1, 50, 0.25, 0.1),
+        (6604, 601, 1, "free", "排序测试", "冬木", "測試", "free", "[]", 5, "ap", "[]", "[]",
+         200, 1, 50, 0.25, 0.1),
+        (6605, 601, 1, "free", "排序测试", "冬木", "測試", "free", "[]", 5, "ap", "[]", "[]",
+         200, 1, 50, 0.25, 0.1),
+        (6606, 601, 1, "free", "排序测试", "冬木", "測試", "free", "[]", 5, "ap", "[]", "[]",
+         200, 1, 50, 0.25, 0.1),
+        (6607, 601, 1, "free", "排序测试", "冬木", "測試", "free", "[]", 5, "ap", "[]", "[]",
+         200, 1, 50, 0.25, 0.1),
+        (6608, 601, 1, "free", "排序测试", "冬木", "測試", "free", "[]", 5, "ap", "[]", "[]",
+         200, 1, 50, 0.25, 0.1),
     ]
     con.executemany(
         "INSERT INTO material_drop_quests(item_id,quest_id,phase,category,name_jp,war_jp,"
@@ -93,6 +125,20 @@ def _make_db(path: Path) -> None:
         "UPDATE material_drop_quests SET event_name_jp=?, event_start_at=?, event_end_at=?,"
         " recommend_lv=? WHERE quest_id=?", ("夏予習版:雀のお宿の活動日誌～閻魔亭繁盛記～",
                                              1781226000, 1782446399, "90++", 501))
+    meta = {
+        6601: ("gold", 8500, 280),
+        6602: ("silver", 8300, 240),
+        6603: ("bronze", 8100, 200),
+        6604: ("gold", 6300, 114),
+        6605: ("silver", 6200, 107),
+        6606: ("bronze", 6100, 100),
+        6607: ("gold", 5300, 307),
+        6608: ("silver", 5200, 300),
+    }
+    for iid, (bg, dp, pr) in meta.items():
+        con.execute(
+            "UPDATE item_names SET background=?, drop_priority=?, priority=? WHERE id=?",
+            (bg, dp, pr, iid))
     con.executemany("INSERT INTO quest_names VALUES (?,?,?,?,?)", [
         (101, "大桥", "free", "冬木", 100),
         (102, "隔离设施", "free", "Ordeal Call", 401),
@@ -156,6 +202,14 @@ def test_scope_permanent_event_all(db):
     assert md.load_model(6512, scope="event")["rows"] == []
     with pytest.raises(ValueError):
         md.load_model(6512, scope="bogus")
+
+
+def test_other_drops_sorted_like_quest_config(db):
+    m = md.load_model(6548)
+    assert m["rows"]
+    row = m["rows"][0]
+    ids = [d["id"] for d in row["other_drops"]]
+    assert ids == [6601, 6602, 6603, 6604, 6605, 6606, 6607, 6608]
 
 
 def test_load_model_efficiency_sort_and_run_threshold(db):
