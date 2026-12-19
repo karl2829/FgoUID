@@ -23,8 +23,34 @@ ITEM_TYPE_CN = {
     "itemSelect": "自选素材",
     "boostItem": "强化道具",
 }
-CATEGORY_LABEL = {"free": "自由本", "white_paper": "白纸化", "crown": "常驻戴冠战"}
+CATEGORY_LABEL = {"free": "自由本", "white_paper": "白纸化", "crown": "常驻戴冠战", "event": "活动"}
 NOTE = "以日服常驻副本掉落样本估算 · 非官方概率 · AP/个仅按 AP 计 · 白纸化/戴冠战另耗风暴罐"
+SCOPE_KIND = {
+    "permanent": "日服常驻副本参考",
+    "event": "日服当前/未来活动参考",
+    "all": "日服常驻+活动参考",
+}
+SCOPE_TITLE = {
+    "permanent": "常驻刷取副本 TOP 5",
+    "event": "当前/未来活动副本 TOP 5",
+    "all": "常驻 + 活动副本 TOP 5",
+}
+SCOPE_EMPTY = {
+    "permanent": "当前没有可用的常驻副本掉落样本。",
+    "event": "日服当前/未来活动本暂无该素材掉落样本。",
+    "all": "当前没有可用的常驻或活动副本掉落样本。",
+}
+SCOPE_NOTE = {
+    "permanent": NOTE,
+    "event": "以日服当前/未来活动本玩家样本估算 · 非国服当前活动 · 非官方概率",
+    "all": "以日服常驻副本与当前/未来活动本样本估算 · 非国服当前活动 · 非官方概率 · AP/个仅按 AP 计",
+}
+
+
+def _scope(model: dict) -> str:
+    sc = str(model.get("scope") or "permanent")
+    return sc if sc in SCOPE_KIND else "permanent"
+
 
 
 def _esc(v) -> str:
@@ -177,19 +203,21 @@ def build_html(model: dict) -> str:
     body = []
     if model.get("low_sample"):
         body.append('<div class="warn">样本不足 100 次，以下结果仅供参考</div>')
+    scope = _scope(model)
     if rows:
         body.extend(_row_html(r, i) for i, r in enumerate(rows, 1))
     else:
-        body.append('<div class="empty">当前没有可用的常驻副本掉落样本。</div>')
+        body.append(f'<div class="empty">{_esc(SCOPE_EMPTY[scope])}</div>')
     repl = {
         "ICON": icon,
         "TITLE": _esc(item.get("name") or "未知素材"),
         "SUB": _esc(_type_label(item)) + ('　<span class="jpbadge">日服素材</span>'
                                           if item.get("name_region") == "JP" else ""),
-        "KIND": "日服常驻副本参考",
+        "KIND": _esc(SCOPE_KIND[scope]),
+        "SEC_TITLE": _esc(SCOPE_TITLE[scope]),
         "BADGES": "".join(badges),
         "BODY": "".join(body),
-        "NOTE": _esc(NOTE),
+        "NOTE": _esc(SCOPE_NOTE[scope]),
     }
     for k, v in repl.items():
         tpl = tpl.replace("{{%s}}" % k, v)
@@ -202,8 +230,9 @@ def format_text(model: dict) -> str:
     lines = [f"{item.get('name') or '未知素材'}（{_type_label(item)}）"]
     if item.get("name_region") == "JP":
         lines.append("日服素材 · 国服名称待实装")
+    scope = _scope(model)
     if rows:
-        lines.append("日服常驻刷取副本 TOP 5：")
+        lines.append(f"日服{SCOPE_TITLE[scope]}：")
         if model.get("low_sample"):
             lines.append("提示：样本不足 100 次，以下结果仅供参考")
         for i, r in enumerate(rows, 1):
@@ -226,8 +255,8 @@ def format_text(model: dict) -> str:
                 lines.append("   敌人配置：暂无")
             lines.append(f"   其他掉落：{_other_drops_text(r)}")
     else:
-        lines.append("当前没有可用的常驻副本掉落样本。")
-    lines.append(NOTE)
+        lines.append(SCOPE_EMPTY[scope])
+    lines.append(SCOPE_NOTE[scope])
     return "\n".join(lines)
 
 

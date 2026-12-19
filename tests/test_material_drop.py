@@ -38,6 +38,7 @@ def _make_db(path: Path) -> None:
         (6001, "剑之辉石", "剣の輝石", "CN", "skillLvUp", "https://x/6001.png", 1),
         (1, "量子", "QP", "CN", "qp", "https://x/1.png", 1),
         (49, "风暴罐", "ストーム・ポッド", "CN", "stormpod", "https://x/49.png", 0),
+        (6535, "永远结冰", "永遠の氷", "CN", "skillLvUp", "https://x/6535.png", 1),
     ])
     # 6512：q102 白纸化 AP/个 10（最优，消耗风暴罐）；q101 自由本 15；
     # q103 样本仅 50 次，必须被默认门槛排除
@@ -73,6 +74,10 @@ def _make_db(path: Path) -> None:
          "ロシアエリア", "free", "[]", 4, "apAndItem",
          json.dumps([{"item_id": 49, "amount": 1}], ensure_ascii=False), "[]",
          200, 1, 100, 0.5, 0.2),
+        # 当前/未来活动本：默认常驻查询看不到，活动/全部查询可见
+        (6535, 501, 1, "event", "雪道の緊急往診", "清麗の夜は仄かな淡雪のようで",
+         "雪道", "event", "[]", 30, "ap", "[]", "[]",
+         200, 1, 50, 0.25, 0.1),
     ]
     con.executemany(
         "INSERT INTO material_drop_quests(item_id,quest_id,phase,category,name_jp,war_jp,"
@@ -128,11 +133,27 @@ def test_find_materials_contains_and_candidates(db):
     assert {x["id"] for x in multi} == {9001, 9002}
 
 
+def test_scope_permanent_event_all(db):
+    ev = md.load_model(6535, scope="event")
+    assert ev["scope"] == "event"
+    assert ev["rows"] and ev["rows"][0]["category"] == "event"
+    assert ev["rows"][0]["name"] == "雪道の緊急往診"
+    perm = md.load_model(6535, scope="permanent")
+    assert perm["rows"] == [] and perm["scope"] == "permanent"
+    allm = md.load_model(6535, scope="all")
+    assert allm["scope"] == "all"
+    assert [r["category"] for r in allm["rows"]] == ["event"]
+    assert md.load_model(6512, scope="event")["rows"] == []
+    with pytest.raises(ValueError):
+        md.load_model(6512, scope="bogus")
+
+
 def test_load_model_efficiency_sort_and_run_threshold(db):
     model = md.load_model(6512)
     assert model["item"]["name"] == "龙之牙"
     assert model["item"]["name_region"] == "CN"
     assert model["item"]["farmable"] is True
+    assert model["scope"] == "permanent"
     assert model["low_sample"] is False
     assert model["total_rows"] == 3 and model["qualified_rows"] == 2
     assert [r["quest_id"] for r in model["rows"]] == [102, 101]

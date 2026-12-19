@@ -108,7 +108,11 @@ def find_materials(query: str, include_unfarmable: bool = False) -> list[dict]:
     return [it.as_dict() for it in hit]
 
 
-def _quest_rows(item_id: int) -> list[dict]:
+SCOPES = ("permanent", "event", "all")
+PERMANENT_CATEGORIES = ("free", "white_paper", "crown")
+
+
+def _quest_rows(item_id: int, scope: str = "permanent") -> list[dict]:
     try:
         con = _conn()
         try:
@@ -130,6 +134,11 @@ def _quest_rows(item_id: int) -> list[dict]:
     out = []
     for r in rows:
         try:
+            category = str(r[14] or "free")
+            if scope == "permanent" and category not in PERMANENT_CATEGORIES:
+                continue
+            if scope == "event" and category != "event":
+                continue
             expected = float(r[10] or 0) * int(r[8] or 0)
             consume = int(r[5] or 0)
             runs = int(r[7] or 0)
@@ -166,7 +175,7 @@ def _quest_rows(item_id: int) -> list[dict]:
                 "war": str(r[13] or r[3] or ""),
                 "spot_cn": str(r[17] or ""),
                 "spot": str(r[17] or r[4] or ""),
-                "category": str(r[14] or "free"),
+                "category": category,
                 "enemies": enemies,
                 "consume_items": consume_items,
             })
@@ -236,8 +245,14 @@ def _cost_items(raw: list) -> list[dict]:
             for iid, amount in parsed]
 
 
-def load_model(item_id: int, limit: int = TOP_N, min_runs: int = MIN_RUNS) -> dict | None:
-    """读某素材的常驻副本 Top N 模型；找不到道具返回 None。"""
+def load_model(item_id: int, limit: int = TOP_N, min_runs: int = MIN_RUNS,
+               scope: str = "permanent") -> dict | None:
+    """读某素材的副本 Top N 模型；找不到道具返回 None。
+
+    scope: permanent（默认，常驻自由本/白纸化/常驻戴冠战）、event（当前/未来日服活动）、all（两者合并）。
+    """
+    if scope not in SCOPES:
+        raise ValueError(f"未知范围：{scope}")
     try:
         con = _conn()
         try:
@@ -253,7 +268,7 @@ def load_model(item_id: int, limit: int = TOP_N, min_runs: int = MIN_RUNS) -> di
     item = MaterialItem(int(row[0]), str(row[1] or ""), str(row[2] or ""),
                         str(row[3] or ""), str(row[4] or ""), str(row[5] or ""),
                         bool(row[6]))
-    all_rows = _quest_rows(item.id)
+    all_rows = _quest_rows(item.id, scope)
     # 同一 quest/phase 同一道具可能有多个数量档位（典型：QP 的 10000/20000 桶）；
     # 按 quest 合并期望，避免只取其中一个桶而低估效率。
     by_quest: dict[int, dict] = {}
@@ -284,4 +299,5 @@ def load_model(item_id: int, limit: int = TOP_N, min_runs: int = MIN_RUNS) -> di
         "min_runs": int(min_runs),
         "top_n": max(1, int(limit)),
         "drop_region": "JP",
+        "scope": scope,
     }

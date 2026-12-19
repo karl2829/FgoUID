@@ -192,7 +192,8 @@ def test_material_drop_tables_loaded():
         assert con.execute("SELECT COUNT(*) FROM material_drop_quests").fetchone()[0] > 4000
         cats = {r[0] for r in con.execute(
             "SELECT DISTINCT category FROM material_drop_quests")}
-        assert cats == {"free", "white_paper", "crown"}
+        assert {"free", "white_paper", "crown"} <= cats <= {
+            "free", "white_paper", "crown", "event"}
         for cat in ("white_paper", "crown"):
             assert con.execute(
                 "SELECT COUNT(DISTINCT quest_id) FROM material_drop_quests WHERE category=?",
