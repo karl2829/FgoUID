@@ -76,11 +76,11 @@ depends: [wiki-data]
 卡片内容：
 
 - 顶部：素材图标 + 中文素材名（或「日服素材」标记）、素材类型（技能强化/灵基再临等）；右上范围提示按 `scope` 显示「日服常驻副本参考」/「日服近一年活动参考」/「日服常驻+近一年活动参考」。
-- 主体：范围标题随 `scope` 变化（常驻 `常驻刷取副本 TOP 5`；活动 `活动副本 TOP 5`；全部 `常驻 + 活动副本 TOP 5`）；每行显示排名、副本类别标签（自由本 / 白纸化 / 常驻戴冠战 / **活动**）、副本名、章节、AP 成本（白纸化/常驻戴冠战显示 `AP 40 + 风暴罐×1`）、`预计 AP/个`、平均每次获得数量、样本数。
+- 主体：范围标题随 `scope` 变化（常驻 `常驻刷取副本 TOP 5`；活动 `活动副本 TOP 5`；全部 `常驻 + 活动副本 TOP 5`）；每行显示排名、副本类别标签（自由本 / 白纸化 / 常驻戴冠战 / **活动**）、副本名、**推荐等级徽标**（如 `推荐等级 90++`）、章节/地点、AP 成本（白纸化/常驻戴冠战显示 `AP 40 + 风暴罐×1`）、`预计 AP/个`、平均每次获得数量、样本数；版式较上一版留出更充足的内边距/行距，避免拥挤。
 - 每行简略信息：
   - `敌人配置`：独立区块，左侧固定 `敌人配置` 标签，右侧每面一行（`第1面`、`第2面`…）；敌人逐个列出名称与 HP，**不合并 `×N`、不写「共 N 面」/「N 体」**，直接看到每个敌人标签即可知道数量和每面构成。
   - 版式尽量压缩高度：面板内边距、标签间距和字号收紧，敌人区块左侧标签与 wave 行并排使用横向空间。
-  - `其他掉落`：同一副本除当前查询素材外的其他素材名称（skillLvUp/tdLvUp，排除 QP；用 CN 名，没有则 JP 名），单独一行；按期望降序最多展示 6 种，超出显示 `等 N 种`。
+  - `其他掉落`：同一副本除当前查询素材外的其他素材名称，单独一行，**每个素材带小图标**（取 `item_names.icon`，通过 Atlas CDN 拉取并按缓存名复用）；用 CN 名，没有则 JP 名；按期望降序最多展示 6 种，超出显示 `等 N 种`。图标下载失败时自动降级为无图标名称，不影响出卡。
 - 活动副本额外显示活动名与 JP 日期行：`活动：<event_name_jp>（YYYY-MM-DD ~ YYYY-MM-DD）`，日期按 JP 时间换算（来自 `basic_event.startedAt/endedAt`）。
 - 底部说明按范围变化：常驻沿用现注；活动/全部注明「日服近一年活动参考」「国服未来一年参考」「非国服当前活动」等边界；页脚来源固定 `fgo-wiki・Atlas Academy API`。
 
@@ -96,7 +96,7 @@ depends: [wiki-data]
 3. **效率**：`expected_per_run = drop_expected * num`；`ap_per_item = consume / expected_per_run`（仅 `consume_type ∈ {ap, apAndItem}` 且 `expected_per_run>0`；AP/个只按 AP 计算，额外风暴罐不折算）。白纸化/常驻戴冠战 `consume_type=apAndItem` 时卡片展示 `AP + 风暴罐×1`。同一 quest/phase 同一道具可能有多个 `num` 档位（典型 QP），按 quest 合并期望。按 `ap_per_item` 升序，其次 `runs` 降序、`quest_id` 升序。
 4. **样本门槛**：默认只展示 `runs >= 100` 的行；若没有达标行，则展示低样本行并在卡上明确标注「样本不足 100 次」，不把低样本结果包装成稳定结论。
 5. **条数**：默认固定 Top 5，不分页；无结果时出空状态卡或文字，不补位、不编造。
-6. **名称与地区**：`item_names.name` 优先 CN 名（来自 Atlas CN `nice_item`），CN 没有时用 JP 名且 `name_region='JP'`，卡上显示「日服素材」；关卡名优先本地 `quest_names.name`，章节优先 `quest_names.war`，没有时回退契约 JP `war_jp`；**地点优先契约 `spot_cn`（CN 地图坐标），为空才回落 `spot_jp`**；位置统一显示为「章节 ｜ 地点」，如 `Ordeal Call ｜ 大洋洲南部区域`。活动行另显示契约的 `event_name_jp` 与 `event_start_at/event_end_at`（JP 日期）；非活动行不显示。敌人名使用 JP 原文（CN API 无敌人数据）。
+6. **名称、地区与推荐等级**：`item_names.name` 优先 CN 名（来自 Atlas CN `nice_item`），CN 没有时用 JP 名且 `name_region='JP'`，卡上显示「日服素材」；关卡名优先本地 `quest_names.name`，章节优先 `quest_names.war`，没有时回退契约 JP `war_jp`；**地点优先契约 `spot_cn`（CN 地图坐标），为空才回落 `spot_jp`**；位置统一显示为「章节 ｜ 地点」，如 `Ordeal Call ｜ 大洋洲南部区域`。活动行另显示契约的 `event_name_jp` 与 `event_start_at/event_end_at`（JP 日期）；非活动行不显示。**推荐等级取契约 `recommend_lv`（Atlas `recommendLv` 原文，如 `90++`/`90★★`），在标题行显示，缺失时不显示**；不参与效率排序。其他掉落图标由模型读取的 `item_names.icon` 提供；敌人名使用 JP 原文（CN API 无敌人数据）。
 7. **展示口径**：`drop_expected` 不当「掉率百分比」直接展示；展示平均每次获得数量、AP/个与样本量，避免 `num>1` 时误读。其他掉落只列素材名称（最多 6 种，超出显示等 N 种），不含 QP/数量；敌人只列名称与 HP，不含等级/技能/特性；敌人配置逐面成行、每个敌人单独展示，不合并 `×N` 也不显示面数/怪数汇总，避免把所有 wave 拼成一行难读。
 8. **降级**：`image_on` 关闭、渲染不可用或渲染异常时走 `format_text`，内容与卡片一致（含类别、章节+地点、效率、逐面敌人配置、其他掉落）；数据库无表/无数据时返回可理解提示。
 9. **运行期边界**：不在运行期访问 Atlas/Mooncell/wiki；不写 `fgo.db`。
@@ -107,8 +107,8 @@ depends: [wiki-data]
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
 | wiki 数据生成 | `scripts/gen_material_drops.py`（fgo-wiki） | 抓 JP 普通 free + 白纸化 war 401 + 常驻戴冠战 war；提取掉落、敌人 wave、CN/JP 道具名与 `farmable`，生成 `data/material_drops.json` |
-| 同步 | `tools/sync_material_drops.py` | 校验 `schema_version`，重建 `material_drop_quests`（含 category/enemies）与 `item_names`（含 farmable） |
-| 查询模型 | `core/material_drop.py::find_materials` / `load_model(scope=...)` | 可刷取过滤、名称解析、范围过滤（permanent/event/all）、SQL 查询（章节/CN 地图地点/效率/活动名与日期）、样本过滤、Top 5、其他掉落与敌人配置读取 |
+| 同步 | `tools/sync_material_drops.py` | 校验 `schema_version`，重建 `material_drop_quests`（含 category/enemies/recommend_lv）与 `item_names`（含 farmable/icon） |
+| 查询模型 | `core/material_drop.py::find_materials` / `load_model(scope=...)` | 可刷取过滤、名称解析、范围过滤（permanent/event/all）、SQL 查询（章节/CN 地图地点/效率/活动名与日期/推荐等级）、样本过滤、Top 5、其他掉落（含图标 URL）与敌人配置读取 |
 | 渲染 | `core/material_drop_card.py::build_html` / `get_png` | HTML 模板、类别标签、敌人/其他掉落行、图标 remote fetch、缓存与降级 |
 | 模板 | `templates/material_drop_card.html` | 1080 暗金素材掉落卡；类别含活动、活动名/日期行、范围提示/空状态/底部说明随 scope 变化 |
 | 入口 | `__init__.py` 的 `素材`/`刷素材` handler | 解析素材名与 `常驻`/`活动`/`全部`（前后缀）、不可刷取提示、默认空但活动有数据时提示、出图/文字降级 |
@@ -143,7 +143,7 @@ fgo素材 龙之牙
   FGO_WIKI=/home/user/fgo-wiki bash tools/test.sh -q
   python3 tools/check_docs.py --strict
   ```
-- 手工样例：`fgo素材 龙之牙` → 默认只显示常驻三类 Top 5；`fgo素材 龙之牙 活动` / `fgo素材 活动 龙之牙` → 只显示近一年活动本（类别 `活动`），无数据显示活动空状态；`fgo素材 龙之牙 全部` → 常驻+活动混排；`fgo素材 鬼炎鬼灯 活动` → 应出现 2026-06-12～06-26 的「夏予習版:雀のお宿の活動日誌～閻魔亭繁盛記～」（war 9201）90++ 任务及活动日期；`fgo素材 龙之逆鳞` 的蛇龙的恶作剧行应显示 `Ordeal Call ｜ 大洋洲南部区域`；`fgo素材 圣晶石` / `圣杯` / `传承结晶` → 明确不可刷取提示；`fgo素材 竜の牙` → 支持日文名但展示优先 CN 名；`fgo素材 不存在的素材` → 明确未找到。
+- 手工样例：`fgo素材 龙之牙` → 默认只显示常驻三类 Top 5；`fgo素材 龙之牙 活动` / `fgo素材 活动 龙之牙` → 只显示近一年活动本（类别 `活动`），无数据显示活动空状态；`fgo素材 龙之牙 全部` → 常驻+活动混排；`fgo素材 鬼炎鬼灯 活动` → 应出现 2026-06-12～06-26 的「夏予習版:雀のお宿の活動日誌～閻魔亭繁盛記～」（war 9201）90++ 任务及活动日期，并显示推荐等级与其他掉落小图标；`fgo素材 龙之逆鳞` 的蛇龙的恶作剧行应显示 `Ordeal Call ｜ 大洋洲南部区域`；`fgo素材 圣晶石` / `圣杯` / `传承结晶` → 明确不可刷取提示；`fgo素材 竜の牙` → 支持日文名但展示优先 CN 名；`fgo素材 不存在的素材` → 明确未找到。
 - 数据核对：`SELECT COUNT(*) FROM material_drop_quests; SELECT category,COUNT(DISTINCT quest_id) FROM material_drop_quests GROUP BY category;`；`SELECT name,farmable FROM item_names WHERE id IN (6512,2,6999,7999);`；白纸化 `93040101` 与常驻戴冠战 `94145431` 应存在且 `enemies` 非空。
 
 ## 9. 已知限制与坑
@@ -168,3 +168,4 @@ fgo素材 龙之牙
 | 2026-12-19 | 精简：敌人逐个展示（不合并 ×N），移除「共N面」「N体」汇总；素材卡紧凑化压缩高度 | 本次 |
 | 2026-12-19 | 新增范围筛选：默认常驻，`活动`=当前/未来日服限时活动本，`全部`=常驻+活动；支持前后缀；活动为空/默认无数据提示；卡片类别/范围提示/空状态/底部说明随 scope 变化 | 本次 |
 | 2026-12-19 | 修正活动口径：`活动`=日服最近一年（含当前/未来）限时活动本，作为国服未来一年参考；事件 quest 不再按 `closedAt` 二次过滤；卡片显示活动名+JP 起止日期 | 本次 |
+| 2026-12-19 | 体验优化：增加推荐等级徽标；其他掉落带素材小图标；放宽卡片内边距与间距，缓解拥挤 | 本次 |
