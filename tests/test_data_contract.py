@@ -186,7 +186,7 @@ def test_material_drop_tables_loaded():
     con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
     try:
         cols = [r[1] for r in con.execute("PRAGMA table_info(material_drop_quests)")]
-        for col in ("item_id", "quest_id", "phase", "category", "enemies",
+        for col in ("item_id", "quest_id", "phase", "category", "spot_cn", "enemies",
                     "consume_type", "consume_items", "drop_expected", "runs"):
             assert col in cols, col
         assert con.execute("SELECT COUNT(*) FROM material_drop_quests").fetchone()[0] > 4000
@@ -209,8 +209,12 @@ def test_material_drop_tables_loaded():
             " WHERE quest_id=93040101 LIMIT 1").fetchone()
         assert wp and wp[0] == "white_paper" and wp[1] == "apAndItem" and wp[2]
         crown = con.execute(
-            "SELECT category,consume_type,enemies FROM material_drop_quests"
+            "SELECT category,consume_type,enemies,spot_cn FROM material_drop_quests"
             " WHERE quest_id=94145431 LIMIT 1").fetchone()
         assert crown and crown[0] == "crown" and crown[1] == "apAndItem" and crown[2]
+        assert crown[3] == "迦勒底之门"
+        spot = con.execute(
+            "SELECT spot_cn FROM material_drop_quests WHERE quest_id=94100501 LIMIT 1").fetchone()
+        assert spot and spot[0] == "大洋洲南部区域"
     finally:
         con.close()

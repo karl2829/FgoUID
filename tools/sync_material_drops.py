@@ -89,6 +89,7 @@ def main() -> int:
                 str(q.get("name_jp") or ""),
                 str(q.get("war_jp") or ""),
                 str(q.get("spot_jp") or ""),
+                str(q.get("spot_cn") or ""),
                 str(q.get("type") or "free"),
                 flags,
                 int(q.get("consume") or 0),
@@ -114,6 +115,7 @@ def main() -> int:
             name_jp TEXT,
             war_jp TEXT,
             spot_jp TEXT,
+            spot_cn TEXT,
             quest_type TEXT,
             flags TEXT,
             consume INTEGER,
@@ -141,7 +143,7 @@ def main() -> int:
         """)
         con.executemany(
             "INSERT OR REPLACE INTO material_drop_quests VALUES "
-            "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", drop_rows)
+            "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", drop_rows)
         con.executemany(
             "INSERT OR REPLACE INTO item_names(id,name,name_jp,name_region,type,icon,farmable)"
             " VALUES (?,?,?,?,?,?,?)", item_rows)
