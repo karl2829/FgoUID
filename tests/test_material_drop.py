@@ -21,7 +21,8 @@ def _make_db(path: Path) -> None:
         item_id INTEGER, quest_id INTEGER, phase INTEGER, category TEXT,
         name_jp TEXT, war_jp TEXT, spot_jp TEXT, spot_cn TEXT DEFAULT '',
         event_name_jp TEXT DEFAULT '', event_start_at INTEGER DEFAULT 0,
-        event_end_at INTEGER DEFAULT 0, quest_type TEXT, flags TEXT,
+        event_end_at INTEGER DEFAULT 0, recommend_lv TEXT DEFAULT '',
+        quest_type TEXT, flags TEXT,
         consume INTEGER, consume_type TEXT, consume_items TEXT, enemies TEXT,
         runs INTEGER, num INTEGER, drop_count INTEGER, drop_expected REAL,
         drop_variance REAL, PRIMARY KEY(item_id, quest_id, phase, num));
@@ -89,9 +90,9 @@ def _make_db(path: Path) -> None:
     con.execute("UPDATE material_drop_quests SET spot_cn=? WHERE quest_id=?", ("俄罗斯区域", 102))
     con.execute("UPDATE material_drop_quests SET spot_cn=? WHERE quest_id=?", ("雪道", 501))
     con.execute(
-        "UPDATE material_drop_quests SET event_name_jp=?, event_start_at=?, event_end_at=?"
-        " WHERE quest_id=?", ("夏予習版:雀のお宿の活動日誌～閻魔亭繁盛記～",
-                              1781226000, 1782446399, 501))
+        "UPDATE material_drop_quests SET event_name_jp=?, event_start_at=?, event_end_at=?,"
+        " recommend_lv=? WHERE quest_id=?", ("夏予習版:雀のお宿の活動日誌～閻魔亭繁盛記～",
+                                             1781226000, 1782446399, "90++", 501))
     con.executemany("INSERT INTO quest_names VALUES (?,?,?,?,?)", [
         (101, "大桥", "free", "冬木", 100),
         (102, "隔离设施", "free", "Ordeal Call", 401),
@@ -145,6 +146,7 @@ def test_scope_permanent_event_all(db):
     assert ev["scope"] == "event"
     assert ev["rows"] and ev["rows"][0]["category"] == "event"
     assert ev["rows"][0]["event_name_jp"] == "夏予習版:雀のお宿の活動日誌～閻魔亭繁盛記～"
+    assert ev["rows"][0]["recommend_lv"] == "90++"
     assert ev["rows"][0]["name"] == "雪道の緊急往診"
     perm = md.load_model(6535, scope="permanent")
     assert perm["rows"] == [] and perm["scope"] == "permanent"
@@ -175,7 +177,8 @@ def test_load_model_efficiency_sort_and_run_threshold(db):
     assert top["enemies"] == [[{"name": "ラズルシャーチ", "hp": 108774},
                                {"name": "クリチャーチ", "hp": 127143}]]
     # 其他掉落：只取素材类型，排除 QP（item 1）与查询素材自身
-    assert top["other_drops"] == [{"id": 6001, "name": "剑之辉石", "type": "skillLvUp"}]
+    assert top["other_drops"] == [{"id": 6001, "name": "剑之辉石", "type": "skillLvUp",
+                                   "icon": "https://x/6001.png"}]
     row2 = model["rows"][1]
     assert row2["name"] == "大桥" and row2["category"] == "free"
     assert row2["spot"] == "橋"  # CN spot 为空时回落 spot_jp
