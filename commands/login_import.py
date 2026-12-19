@@ -331,8 +331,6 @@ async def fgo_import(bot: Bot, ev: Event):
     _arg = (ev.text or "").strip()
     if _arg in ("帮助", "教程", "说明", "怎么用", "怎么导入", "步骤") or _arg.startswith(("帮助", "教程")):
         return await bot.send(IMPORT_HELP_TEXT)
-    import urllib.request
-
     from ..core import import_json, profile_store, userprofile
     from ..core.account_card import card_model, get_card_png
 
@@ -361,9 +359,12 @@ async def fgo_import(bot: Bot, ev: Event):
                 "区服不写时按安卓官服建档；苹果/渠道请显式写。")
     try:
         if m:
-            req = urllib.request.Request(m.group(0), headers={"User-Agent": "FGOUID/0.1"})
-            with urllib.request.urlopen(req, timeout=60) as r:
-                raw = r.read()
+            raw = await asyncio.to_thread(
+                import_stage.load_bytes,
+                {"file": m.group(0), "file_type": "url"},
+                max_bytes=import_stage.MAX_BYTES,
+                timeout=60,
+            )
         elif "{" in text:
             # 允许 fgo导入 苹果 {...}：区服前缀已经解析，正文从第一个 { 开始
             raw = text[text.index("{"):].encode()
@@ -371,9 +372,9 @@ async def fgo_import(bot: Bot, ev: Event):
             raw = await asyncio.to_thread(import_stage.load_bytes, staged)
     except Exception as e:
         logger.warning(f"[FGOUID] 导入数据读取失败：{e}")
+        if isinstance(e, ValueError):
+            return await bot.send(f"数据读取失败：{e}")
         if staged is not None:
-            if isinstance(e, ValueError) and "上限" in str(e):
-                return await bot.send(str(e))
             return await bot.send(
                 "文件读取失败（可能 QQ 文件链接已过期或文件为空），请重新发送文件后再发 fgo导入。")
         return await bot.send("这份数据解析不了，请确认是召唤记录/login 的响应")
@@ -381,6 +382,8 @@ async def fgo_import(bot: Bot, ev: Event):
         rep = await asyncio.to_thread(import_json.parse, raw)
     except Exception as e:
         logger.warning(f"[FGOUID] 导入解析失败：{e}")
+        if isinstance(e, import_json.DecodeLimitError):
+            return await bot.send(f"导入数据解析失败：{e}")
         if staged is not None:
             return await bot.send(
                 "文件解析不了：需要 key=toplogin 的抓包响应正文（不是请求 URL / curl，"

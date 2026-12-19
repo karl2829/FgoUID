@@ -2,7 +2,7 @@
 module: login-import
 title: 登录 / 导入
 status: stable
-updated: 2026-12-19
+updated: 2026-12-20
 code: [core/login.py, core/import_json.py, core/import_stage.py, core/import_meta.py, core/journey.py, core/snapshot.py, core/userprofile.py, core/profile_store.py, commands/login_import.py, commands/runtime.py]
 tests: [tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py, tests/test_account_region.py, tests/test_import_stage.py]
 depends: []
@@ -15,7 +15,7 @@ depends: []
 - 是什么：把游戏账号数据（扫码登录或抓包导入）落成本地快照，供后续所有个人卡片使用。
 - 给谁用：`fgo登录`、`fgo确认`、`fgo刷新`、`fgo导入`、`fgo导入帮助`、`fgo登出`。
 - 关键文件：`core/login.py`（扫码/游戏登录/topLogin）、`core/import_json.py`（抓包解码）、
-  `core/import_stage.py`（私聊抓包文件暂存）、`core/import_meta.py`（导入补 sync 元数据）、`core/snapshot.py`（快照模型）、`core/userprofile.py`（落盘）。
+  `core/import_stage.py`（私聊抓包文件暂存 + 受限 URL 下载）、`core/import_meta.py`（导入补 sync 元数据）、`core/snapshot.py`（快照模型）、`core/userprofile.py`（原子落盘）、`core/import_json.py`（受限解码/解压）。
 - **不要做**：把登录数据写进 `fgo.db`；在同步任务里阻塞事件循环；猜缺失字段。
 
 ## 1. 需求背景与目标
@@ -101,9 +101,13 @@ depends: []
 | 文件暂存 | `core/import_stage.py::stage_file/take_file/load_bytes` | 私聊文件 URL/base64 暂存、TTL、大小限制 |
 | 导入补元数据 | `core/import_meta.py::sync_meta` | 从 `userGacha` 生成 `meta.sync` 最小骨架（`nums`/`gacha_raw`，无逐抽 `hist`）；`fgo_import` 同时写 `model["journey"]` |
 | 文件接收 | `commands/login_import.py::fgo_import_file`（`sv.on_file("txt"/"json")`）| 仅私聊、只暂存并提示，不自动建档 |
+| URL 导入安全 | `core/import_stage.py::_validate_public_url/load_bytes`、`commands/login_import.py::fgo_import` | 仅公开 http(s)，拒绝 loopback/私网/链路本地，校验重定向，线程内下载并限制 64MB；不再在事件循环内同步 `urlopen` |
+| 解码上限 | `core/import_json.py::_decompress_gzip/_decompress_zlib`、`MAX_DECODED_BYTES` | gzip/zlib 流式限制输出，默认 64MB（`FGOUID_IMPORT_MAX_DECODED_MB`），防解压炸弹 |
 | 快照 | `core/snapshot.py` | `topLogin` → 模型（从者/图鉴/礼装/抽卡/羁绊）|
-| 落盘 | `core/userprofile.py::save/load/load_meta/update_meta` | gzip JSON；`prev_model` 归档 |
+| 落盘 | `core/userprofile.py::save/load/load_meta/update_meta` + `core/atomic.py::write_bytes` | gzip JSON；`prev_model` 归档；临时文件 + fsync + `os.replace` 原子写（0600） |
 | 绑定 | `core/userprofile.py` + `core/profile_store.py` + `commands/runtime.py` | QQ ↔ 区服:UID；登出解绑 |
+
+**导入资源边界**：URL 文件和 QQ 文件最终都走 `import_stage.load_bytes` 的大小上限（默认 64MB，`FGOUID_IMPORT_FILE_MAX_MB`）；解压/解码后的输出上限默认 64MB（`FGOUID_IMPORT_MAX_DECODED_MB`），超限直接拒绝并提示。
 
 数据流：
 
@@ -223,3 +227,4 @@ python tools/self_login.py forget --qq <QQ>     # 只删这个人的凭据（不
 | 2026-12-18 | 帮助卡登录/导入组调整顺序：抓包导入（`fgo导入 / fgo导入帮助`）在前，扫码登录（`fgo登录 → fgo确认`）在后；`HELP_TEXT` 同步 | 本次 |
 | 2026-12-19 | 共享 `__init__.py` 新增素材掉落命令，账号登录/导入逻辑未变 | 本次 |
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/login_import.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
+| 2026-12-20 | 链接导入只允许公开 http(s) 主机并校验重定向/大小，URL 下载移入线程；抓包解码增加解压上限；用户档案/索引/会话改为原子落盘；管理员判定统一支持 `FGOUID_ADMIN_UIDS` | 本次 |

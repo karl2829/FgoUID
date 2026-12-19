@@ -8,10 +8,14 @@ FGO 的 UID 只在同一区服内唯一：安卓官服和苹果官服可能出�
 from __future__ import annotations
 
 import json
+import threading
 from pathlib import Path
 
 from . import userprofile
 from .userprofile import account_key, split_account
+
+
+_INDEX_LOCK = threading.Lock()
 
 
 def _index() -> Path:
@@ -30,24 +34,30 @@ def _load_index() -> dict:
 
 def bind(qq: str, uid: int | str, region: str = "") -> None:
     """绑定 QQ → 账号键；传了 region 就存区服键，否则保留旧版裸 UID。"""
+    from . import atomic
+
     text = str(uid or "").strip()
-    key = text if ":" in text else (account_key(region, text) if region else text)
-    idx = _load_index()
-    idx[str(qq)] = key
-    p = _index()
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(idx, ensure_ascii=False, indent=2), encoding="utf-8")
+    if ":" in text:
+        reg, num = text.split(":", 1)
+        key = account_key(reg, num)
+    else:
+        key = account_key(region, text) if region else text
+    with _INDEX_LOCK:
+        idx = _load_index()
+        idx[str(qq)] = key
+        atomic.write_text(_index(), json.dumps(idx, ensure_ascii=False, indent=2))
 
 
 def unbind(qq: str) -> bool:
-    idx = _load_index()
-    if str(qq) not in idx:
-        return False
-    idx.pop(str(qq))
-    p = _index()
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(idx, ensure_ascii=False, indent=2), encoding="utf-8")
-    return True
+    from . import atomic
+
+    with _INDEX_LOCK:
+        idx = _load_index()
+        if str(qq) not in idx:
+            return False
+        idx.pop(str(qq))
+        atomic.write_text(_index(), json.dumps(idx, ensure_ascii=False, indent=2))
+        return True
 
 
 def uid_of(qq: str) -> str | None:
