@@ -22,7 +22,7 @@
 |---|---|---|
 | 礼装羁绊加成 [bond-bonus.md](bond-bonus.md) | `fgo羁绊加成`、`fgo羁绊户口` | 公共 wiki：`bond_bonus` / `bond_bonus_svt` / `servant_entities` |
 | wiki 数据与卡片 [wiki-data.md](wiki-data.md) | `fgo从者`、`fgo立绘`、`fgo从者技能`、`fgo从者宝具`、`fgo从者追加技能`、`fgo从者职阶技能`、`fgo礼装`、`fgo御主衣服`、`fgo待强化`、`fgo强化`、`fgo羁绊礼装`、`fgo特性`、`fgo从者特性 <特性> [职阶]`/`fgo<特性>特性从者 [职阶]`、`fgo特攻`、`fgo从者特攻 <类别> [职阶]`、`fgo从者特攻对象 <从者> [类别]` | 公共 wiki / Atlas CDN；不读登录快照 |
-| 素材掉落 [material-drop.md](material-drop.md) | `fgo素材 <素材名>`（`fgo刷素材 <素材名>`） | 公共 wiki：`item_names` / `material_drop_quests`（Atlas JP 自由本/白纸化/常驻戴冠战样本，只查可刷取，CN 素材名优先）|
+| 素材掉落 [material-drop.md](material-drop.md) | `fgo素材 <素材名> [常驻|活动|全部]`（`fgo刷素材 <素材名>`） | 公共 wiki：`item_names` / `material_drop_quests`（Atlas JP 自由本/白纸化/常驻戴冠战/近一年活动样本，只查可刷取，CN 素材名/地点优先；输出规则见模块文档）|
 | Chaldea 阵容 [chaldea.md](chaldea.md) | `fgo阵容`（别名 `fgo配队`/`fgo队伍`）、`fgo阵容配置`、`fgo阵容敌方配置`、`N操作` | Chaldea；关卡配置/操作另用 Atlas Academy API + fgo-wiki（页脚按卡固定，见 CARD-STYLE §〇） |
 
 > `fgo羁绊户口` 和 `fgo待强化` **不是个人数据**；`fgo阵容` **不是登录快照**。
@@ -48,7 +48,7 @@
 ## 模块边界速记
 
 - **wiki 数据**：把 wiki 变成 fgo.db，并提供所有 wiki 实体卡（从者/礼装/御主衣服/待强化/强化/羁绊礼装/特性/特攻）；不碰用户数据。
-- **素材掉落**：公共 wiki 的日服常驻自由本掉落参考；`fgo素材` 不读登录快照，不把 JP 样本说成 CN 官方掉率。
+- **素材掉落**：公共 wiki 的日服常驻/近一年活动副本掉落参考；`fgo素材` 不读登录快照，不把 JP 样本说成 CN 官方掉率；默认常驻，`活动`/`全部` 才含日服近一年活动，输出按 `material-drop.md` 定版规则。
 - **礼装羁绊加成**：公共 wiki 判定（羁绊加成/户口），不读登录快照；不要把 `fgo羁绊户口` 当个人数据。
 - **Chaldea 阵容**：只读 Chaldea 社区接口，不读登录快照；不要把 `fgo阵容` 当个人数据。
 - **登录/导入**：把抓包变成用户目录，不查 wiki 数据；私聊 `.txt`/`.json`/`.php` 文件只暂存，收到 `fgo导入` 才解析建档；群聊文件不支持；`fgo导入帮助` 只回步骤；导入成功默认发全部抽卡记录卡。
