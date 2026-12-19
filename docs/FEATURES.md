@@ -22,7 +22,7 @@
 |---|---|---|
 | wiki 数据与卡片 | [modules/wiki-data.md](modules/wiki-data.md) | `fgo从者`、`fgo立绘`、`fgo礼装`、`fgo御主衣服`、`fgo待强化`、`fgo强化`、`fgo羁绊礼装` |
 | 别名系统 | [modules/alias.md](modules/alias.md) | `fgo别名`、自由查询的别名部分 |
-| 素材掉落 | [modules/material-drop.md](modules/material-drop.md) | `fgo素材 <素材名> [常驻|活动|全部]`（`fgo刷素材`）；默认常驻，活动含日服最近一年（含当前/未来）限时活动（国服未来一年参考）；只查可刷取素材 |
+| 素材掉落 | [modules/material-drop.md](modules/material-drop.md) | `fgo素材 <素材名> [常驻|活动|全部]`（`fgo刷素材`）；默认常驻，活动含日服最近一年（含当前/未来）限时活动（国服未来一年参考）；显示推荐等级、其他掉落图标与敌人配置；只查可刷取素材 |
 | 礼装羁绊加成 | [modules/bond-bonus.md](modules/bond-bonus.md) | `fgo羁绊户口`、`fgo羁绊加成` |
 | 卡池与活动 | [modules/gacha-event.md](modules/gacha-event.md) | `fgo卡池`、`fgo活动`、`fgo日历` |
 | Chaldea 阵容 | [modules/chaldea.md](modules/chaldea.md) | `fgo阵容/配队/队伍`、`fgo阵容配置`、`fgo阵容敌方配置`、`N操作` |
