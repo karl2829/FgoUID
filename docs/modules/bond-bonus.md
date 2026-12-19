@@ -2,7 +2,7 @@
 module: bond-bonus
 title: 礼装羁绊加成
 status: stable
-updated: 2026-12-18
+updated: 2026-12-19
 code: [core/bond_rank.py, core/bond_rank_card.py, core/bond_card.py, core/db.py, tools/sync_bond_bonus.py, tools/sync_bond_bonus_svt.py, tools/verify_bond_bonus.py, tools/sync_ascension.py]
 tests: [tests/test_bond_cond.py, tests/test_bond_card.py, tests/test_bond_card_pages.py, tests/test_bond_rank_card.py, tests/test_servant_card.py]
 depends: [wiki-data]
@@ -25,6 +25,7 @@ depends: [wiki-data]
 
 | 功能 | 读什么 | 不读什么 |
 |---|---|---|
+| 2026-12-19 | 发布审计：仓库脱敏，数据源文件改相对路径/维护者账号信息外置；行为不变 | 本次 |
 | `fgo羁绊加成 <礼装>` | `bond_bonus` / `bond_bonus_svt` / `servant_entities` / `svt_forms` | 用户快照 |
 | `fgo羁绊户口 [职阶/分组] [户口数]` | 同上 + 逐战斗形象判定 | 用户快照、`meta.bonds` |
 
