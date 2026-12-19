@@ -812,7 +812,7 @@ async def fgo_material_drop(bot: Bot, ev: Event):
             if ev_model and ev_model["rows"]:
                 return await bot.send(
                     f"「{model['item']['name']}」在常驻副本暂无可用样本，"
-                    f"但日服当前/未来活动本有 {ev_model['total_rows']} 条掉落样本；"
+                    f"但日服近一年活动本有 {ev_model['total_rows']} 条掉落样本；"
                     f"可改用：fgo素材 {arg} 活动 或 fgo素材 {arg} 全部")
     except material_drop.MaterialDropError as e:
         return await bot.send(f"素材掉落数据暂不可用：{e}")

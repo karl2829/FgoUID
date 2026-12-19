@@ -19,7 +19,9 @@ def _make_db(path: Path) -> None:
         type TEXT, icon TEXT, farmable INTEGER);
     CREATE TABLE material_drop_quests(
         item_id INTEGER, quest_id INTEGER, phase INTEGER, category TEXT,
-        name_jp TEXT, war_jp TEXT, spot_jp TEXT, spot_cn TEXT DEFAULT '', quest_type TEXT, flags TEXT,
+        name_jp TEXT, war_jp TEXT, spot_jp TEXT, spot_cn TEXT DEFAULT '',
+        event_name_jp TEXT DEFAULT '', event_start_at INTEGER DEFAULT 0,
+        event_end_at INTEGER DEFAULT 0, quest_type TEXT, flags TEXT,
         consume INTEGER, consume_type TEXT, consume_items TEXT, enemies TEXT,
         runs INTEGER, num INTEGER, drop_count INTEGER, drop_expected REAL,
         drop_variance REAL, PRIMARY KEY(item_id, quest_id, phase, num));
@@ -85,6 +87,11 @@ def _make_db(path: Path) -> None:
         "drop_count,drop_expected,drop_variance) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         rows)
     con.execute("UPDATE material_drop_quests SET spot_cn=? WHERE quest_id=?", ("俄罗斯区域", 102))
+    con.execute("UPDATE material_drop_quests SET spot_cn=? WHERE quest_id=?", ("雪道", 501))
+    con.execute(
+        "UPDATE material_drop_quests SET event_name_jp=?, event_start_at=?, event_end_at=?"
+        " WHERE quest_id=?", ("夏予習版:雀のお宿の活動日誌～閻魔亭繁盛記～",
+                              1781226000, 1782446399, 501))
     con.executemany("INSERT INTO quest_names VALUES (?,?,?,?,?)", [
         (101, "大桥", "free", "冬木", 100),
         (102, "隔离设施", "free", "Ordeal Call", 401),
@@ -137,6 +144,7 @@ def test_scope_permanent_event_all(db):
     ev = md.load_model(6535, scope="event")
     assert ev["scope"] == "event"
     assert ev["rows"] and ev["rows"][0]["category"] == "event"
+    assert ev["rows"][0]["event_name_jp"] == "夏予習版:雀のお宿の活動日誌～閻魔亭繁盛記～"
     assert ev["rows"][0]["name"] == "雪道の緊急往診"
     perm = md.load_model(6535, scope="permanent")
     assert perm["rows"] == [] and perm["scope"] == "permanent"
