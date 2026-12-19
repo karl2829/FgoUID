@@ -2,7 +2,7 @@
 module: ops
 title: 运维与自检
 status: stable
-updated: 2026-12-18
+updated: 2026-12-19
 code: [core/diag.py, core/help_card.py, core/feedback.py, core/blacklist.py, __init__.py]
 tests: [tests/test_diag.py, tests/test_help_card.py, tests/test_feedback.py, tests/test_admin.py]
 depends: []
@@ -132,3 +132,4 @@ depends: []
 | 2026-12-18 | 帮助卡去掉模块说明副标题（用户认为无必要）：模块头只留圆形头像 + 标题 + 渐隐横线；测试/文档同步，重生成 `assets/help.png` | 本次 |
 | 2026-12-18 | 帮助卡头像按图鉴编号依次换为 No.2/119/129/179/284/86/155/3（8 位阿尔托莉雅脸从者），头像 50px→54px 微调；更新头像 README/测试并重生成 `assets/help.png` | 本次 |
 | 2026-12-18 | 帮助卡文字修正：`额外职阶戴冠战` 改 `常驻戴冠战` + `fgo阵容 狂冠/ex1冠`；登录/导入组顺序改为抓包导入在前、扫码登录在后；`HELP_TEXT` 同步顺序 | 本次 |
+| 2026-12-19 | 帮助卡 WIKI 查询组新增 `fgo素材 <素材名>` 入口（素材掉落 / 刷本）；重生成 `assets/help.png` | 本次 |
