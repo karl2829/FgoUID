@@ -15,6 +15,7 @@ def _model(**kw):
             "quest_id": 93040101, "phase": 1, "category": "white_paper",
             "name": "蛇龙的恶作剧", "war": "Ordeal Call",
             "spot_cn": "大洋洲南部区域", "spot": "大洋洲南部区域",
+            "recommend_lv": "90++",
             "consume": 40, "consume_type": "apAndItem",
             "cost_items": [{"id": 49, "name": "风暴罐", "amount": 1}],
             "runs": 7564, "num": 1,
@@ -26,8 +27,11 @@ def _model(**kw):
                  {"name": "クリチャーチ", "hp": 127143}],
                 [{"name": "殺戮猟兵", "hp": 146573}],
             ],
-            "other_drops": [{"id": 6001, "name": "剑之辉石", "type": "skillLvUp"},
-                            {"id": 6516, "name": "祸骨", "type": "skillLvUp"}],
+            "other_drops": [
+                {"id": 6001, "name": "剑之辉石", "type": "skillLvUp",
+                 "icon": "https://x/6001.png"},
+                {"id": 6516, "name": "祸骨", "type": "skillLvUp",
+                 "icon": "https://x/6516.png"}],
         }],
         "total_rows": 1, "qualified_rows": 1, "low_sample": False,
         "min_runs": 100, "top_n": 5, "drop_region": "JP",
@@ -49,7 +53,8 @@ def test_html_contains_cn_name_rows_and_footer():
     assert html.count("<b>ラズルシャーチ</b>") == 2
     assert "×2" not in html
     assert "HP 108,774" in html and "<b>クリチャーチ</b>" in html and "HP 127,143" in html
-    assert "剑之辉石、祸骨" in html
+    assert "推荐等级" in html and "90++" in html
+    assert 'class="oicon"' in html and "剑之辉石" in html and "祸骨" in html
     assert "AP / 个" in html and "66.5" in html
     assert "样本 <b>7,564</b> 次" in html
     assert "AP/个仅按 AP 计" in html and "白纸化/戴冠战另耗风暴罐" in html
@@ -92,6 +97,7 @@ def test_text_fallback_keeps_cn_name_and_details():
     assert "蛇龙的恶作剧" in text
     assert "章节 / 地点：Ordeal Call ｜ 大洋洲南部区域" in text
     assert "AP 40 + 风暴罐×1" in text and "66.5 AP/个" in text
+    assert "推荐等级：90++" in text
     assert "敌人配置：" in text and "共 2 面" not in text and "3体" not in text
     assert "第1面：ラズルシャーチ HP 108,774 / ラズルシャーチ HP 108,774 / クリチャーチ HP 127,143" in text
     assert "第2面：殺戮猟兵 HP 146,573" in text

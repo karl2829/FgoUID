@@ -123,7 +123,7 @@ def _quest_rows(item_id: int, scope: str = "permanent") -> list[dict]:
                 " COALESCE(NULLIF(q.name,''), m.name_jp),"
                 " COALESCE(NULLIF(q.war,''), m.war_jp),"
                 " m.category, m.enemies, m.consume_items, m.spot_cn,"
-                " m.event_name_jp, m.event_start_at, m.event_end_at"
+                " m.event_name_jp, m.event_start_at, m.event_end_at, m.recommend_lv"
                 " FROM material_drop_quests m"
                 " LEFT JOIN quest_names q ON q.id = m.quest_id"
                 " WHERE m.item_id=? AND m.consume_type IN ('ap','apAndItem')"
@@ -179,6 +179,7 @@ def _quest_rows(item_id: int, scope: str = "permanent") -> list[dict]:
                 "event_name_jp": str(r[18] or ""),
                 "event_start_at": int(r[19] or 0),
                 "event_end_at": int(r[20] or 0),
+                "recommend_lv": str(r[21] or ""),
                 "category": category,
                 "enemies": enemies,
                 "consume_items": consume_items,
@@ -196,12 +197,12 @@ def _other_drops(quest_id: int, phase: int, exclude_item_id: int) -> list[dict]:
             rows = list(con.execute(
                 "SELECT m.item_id,"
                 " COALESCE(NULLIF(i.name,''), i.name_jp, '') AS nm,"
-                " i.type, MAX(m.drop_expected * m.num) AS exp"
+                " i.type, i.icon, MAX(m.drop_expected * m.num) AS exp"
                 " FROM material_drop_quests m JOIN item_names i ON i.id=m.item_id"
                 " WHERE m.quest_id=? AND m.phase=? AND m.item_id<>?"
                 " AND m.consume_type IN ('ap','apAndItem') AND m.drop_expected>0"
                 " AND i.type IN ('skillLvUp','tdLvUp')"
-                " GROUP BY m.item_id, nm, i.type"
+                " GROUP BY m.item_id, nm, i.type, i.icon"
                 " ORDER BY exp DESC, m.item_id", (int(quest_id), int(phase), int(exclude_item_id))))
         finally:
             con.close()
@@ -213,7 +214,8 @@ def _other_drops(quest_id: int, phase: int, exclude_item_id: int) -> list[dict]:
         nm = str(r[1] or "")
         if not nm:
             continue
-        out.append({"id": iid, "name": nm, "type": str(r[2] or "")})
+        out.append({"id": iid, "name": nm, "type": str(r[2] or ""),
+                    "icon": str(r[3] or "")})
     return out
 
 

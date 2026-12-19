@@ -187,8 +187,8 @@ def test_material_drop_tables_loaded():
     try:
         cols = [r[1] for r in con.execute("PRAGMA table_info(material_drop_quests)")]
         for col in ("item_id", "quest_id", "phase", "category", "spot_cn",
-                    "event_name_jp", "event_start_at", "event_end_at", "enemies",
-                    "consume_type", "consume_items", "drop_expected", "runs"):
+                    "event_name_jp", "event_start_at", "event_end_at", "recommend_lv",
+                    "enemies", "consume_type", "consume_items", "drop_expected", "runs"):
             assert col in cols, col
         assert con.execute("SELECT COUNT(*) FROM material_drop_quests").fetchone()[0] > 4000
         cats = {r[0] for r in con.execute(
@@ -200,6 +200,10 @@ def test_material_drop_tables_loaded():
                 "SELECT event_name_jp,event_start_at,event_end_at FROM material_drop_quests"
                 " WHERE category='event' LIMIT 1").fetchone()
             assert ev and ev[0] and ev[1] > 0 and ev[2] > ev[1]
+        lv = con.execute(
+            "SELECT recommend_lv FROM material_drop_quests WHERE quest_id=93040101 LIMIT 1"
+        ).fetchone()
+        assert lv and lv[0] == "90++"
         for cat in ("white_paper", "crown"):
             assert con.execute(
                 "SELECT COUNT(DISTINCT quest_id) FROM material_drop_quests WHERE category=?",

@@ -78,7 +78,11 @@ def _icon_name(item: dict) -> str:
     url = str(item.get("icon") or "")
     if not url:
         return ""
-    return f"matitem_{int(item['id'])}_{hashlib.sha1(url.encode()).hexdigest()[:6]}.png"
+    try:
+        iid = int(item.get("id") or 0)
+    except (TypeError, ValueError):
+        iid = 0
+    return f"matitem_{iid}_{hashlib.sha1(url.encode()).hexdigest()[:6]}.png"
 
 
 def _cost_text(row: dict) -> str:
@@ -151,14 +155,22 @@ def _enemy_wave_data(row: dict) -> list[dict]:
     return out
 
 
-def _other_drops_text(row: dict) -> str:
-    names = []
+def _unique_other_drops(row: dict) -> list[dict]:
+    out = []
+    seen = set()
     for d in row.get("other_drops") or []:
         if not isinstance(d, dict):
             continue
         nm = str(d.get("name") or "").strip()
-        if nm and nm not in names:
-            names.append(nm)
+        if nm and nm not in seen:
+            seen.add(nm)
+            out.append(d)
+    return out
+
+
+def _other_drops_text(row: dict) -> str:
+    names = [str(d.get("name") or "").strip() for d in _unique_other_drops(row)]
+    names = [n for n in names if n]
     if not names:
         return "—"
     shown = names[:6]
@@ -168,11 +180,30 @@ def _other_drops_text(row: dict) -> str:
     return text
 
 
-def _row_html(row: dict, rank: int) -> str:
+def _other_drops_html(row: dict, icon_assets=None) -> str:
+    drops = _unique_other_drops(row)
+    if not drops:
+        return "—"
+    parts = []
+    for d in drops[:6]:
+        nm = str(d.get("name") or "").strip()
+        asset = _icon_name(d)
+        icon = ""
+        if asset and (icon_assets is None or asset in icon_assets):
+            icon = f'<img class="oicon" src="../assets/{_esc(asset)}">'
+        parts.append(f'<span class="odrop">{icon}<b>{_esc(nm)}</b></span>')
+    if len(drops) > 6:
+        parts.append(f'<span class="omore">等 {len(drops)} 种</span>')
+    return "".join(parts)
+
+
+def _row_html(row: dict, rank: int, icon_assets=None) -> str:
     cat = str(row.get("category") or "free")
     catlabel = CATEGORY_LABEL.get(cat, cat or "自由本")
     apv = f"{float(row.get('ap_per_item') or 0):.1f}"
     loc = _location(row) or "—"
+    lv = str(row.get("recommend_lv") or "").strip()
+    lv_html = f'<span class="lv">推荐等级 <b>{_esc(lv)}</b></span>' if lv else ""
     evline = _event_line(row)
     event_html = (f'<div class="qevent"><span class="mlab">活动：</span>'
                   f'{_esc(evline)}</div>') if evline else ""
@@ -199,7 +230,7 @@ def _row_html(row: dict, rank: int) -> str:
         f'<div class="rk {"r" + str(rank) if rank <= 3 else ""}">{rank}</div>'
         '<div class="qbox">'
         f'<div class="qtitle"><span class="cat {_esc(cat)}">{_esc(catlabel)}</span>'
-        f'<span class="qname">{_esc(row.get("name"))}</span></div>'
+        f'<span class="qname">{_esc(row.get("name"))}</span>{lv_html}</div>'
         f'<div class="qloc"><span class="mlab">章节 / 地点：</span>{_esc(loc)}</div>'
         f'{event_html}'
         '<div class="stats">'
@@ -212,8 +243,8 @@ def _row_html(row: dict, rank: int) -> str:
         '<div class="apl">AP / 个</div>'
         '</div></div>'
         f'{enemy_block}'
-        '<div class="othrow"><span class="mlab">其他掉落：</span>'
-        f'<span class="oval">{_esc(_other_drops_text(row))}</span></div>'
+        '<div class="othrow"><div class="elab">其他掉落</div>'
+        f'<div class="oval">{_other_drops_html(row, icon_assets)}</div></div>'
         '</div>'
     )
 
@@ -233,7 +264,8 @@ def build_html(model: dict) -> str:
         body.append('<div class="warn">样本不足 100 次，以下结果仅供参考</div>')
     scope = _scope(model)
     if rows:
-        body.extend(_row_html(r, i) for i, r in enumerate(rows, 1))
+        body.extend(_row_html(r, i, model.get("icon_assets"))
+                    for i, r in enumerate(rows, 1))
     else:
         body.append(f'<div class="empty">{_esc(SCOPE_EMPTY[scope])}</div>')
     repl = {
@@ -266,6 +298,9 @@ def format_text(model: dict) -> str:
         for i, r in enumerate(rows, 1):
             cat = CATEGORY_LABEL.get(str(r.get("category") or "free"), "自由本")
             lines.append(f"{i}. [{cat}] {r.get('name') or r.get('name_jp') or ''}")
+            lv = str(r.get("recommend_lv") or "").strip()
+            if lv:
+                lines.append(f"   推荐等级：{lv}")
             loc = _location(r)
             if loc:
                 lines.append(f"   章节 / 地点：{loc}")
@@ -294,10 +329,12 @@ def format_text(model: dict) -> str:
 async def get_png(model: dict, quality: str = "std") -> bytes | None:
     if not render.available():
         return None
+    rows = model.get("rows") or []
     item = model.get("item") or {}
     icon_asset = _icon_name(item)
     model2 = dict(model)
     model2["icon_asset"] = icon_asset
+    model2.pop("icon_assets", None)
     html = build_html(model2)
     key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]
     d = store.file("cards")
@@ -309,20 +346,31 @@ async def get_png(model: dict, quality: str = "std") -> bytes | None:
         from ..card import fetch as card_fetch
     except ImportError:
         from card import fetch as card_fetch
-    images = {}
+    mapping: dict[str, str] = {}
     url = str(item.get("icon") or "")
     if icon_asset and url:
+        mapping[icon_asset] = url
+    for row in rows:
+        for drop in _unique_other_drops(row)[:6]:
+            asset = _icon_name(drop)
+            dur = str(drop.get("icon") or "")
+            if asset and dur and asset not in mapping:
+                mapping[asset] = dur
+    images = {}
+    if mapping:
         try:
-            images = await asyncio.to_thread(card_fetch.remote_images, {icon_asset: url}, 1)
+            images = await asyncio.to_thread(card_fetch.remote_images, mapping, 4)
         except Exception:
             images = {}
-    if icon_asset and not images:
-        model2["icon_asset"] = ""
-        html = build_html(model2)
-        key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]
-        path = d / f"material_drop_{key}.img"
-        if path.is_file():
-            return path.read_bytes()
+    available = {name for name in mapping if f"../assets/{name}" in images}
+    model3 = dict(model)
+    model3["icon_asset"] = icon_asset if icon_asset in available else ""
+    model3["icon_assets"] = available
+    html = build_html(model3)
+    key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]
+    path = d / f"material_drop_{key}.img"
+    if path.is_file():
+        return path.read_bytes()
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
                                   extra_images=images, width=WIDTH, bleed=BLEED, margin=MARGIN)
     try:
