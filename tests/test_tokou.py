@@ -246,7 +246,7 @@ def test_class_asset_rarity_colors():
 def test_tokou_command_registration():
     from pathlib import Path
 
-    src = (Path(__file__).resolve().parent.parent / "__init__.py").read_text(encoding="utf-8")
+    src = "\n".join(p.read_text(encoding="utf-8") for p in sorted((Path(__file__).resolve().parent.parent / "commands").glob("*.py")))
     assert '@sv.on_command("特攻", block=True)' in src
     assert '@sv.on_fullmatch("特攻", block=True)' not in src
     assert '@sv.on_fullmatch("特攻从者"' not in src

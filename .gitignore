@@ -36,3 +36,6 @@ cookies*
 *.cookie
 credential*
 secret*
+
+# 历史遗留的 Atlas 原始缓存（旧版 e5c5ff0 误入库，运行期不读取）
+data/cache/

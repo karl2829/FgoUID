@@ -143,7 +143,7 @@ def test_empty_restrictions_gifts_and_enemies():
 
 def test_command_wired_in_teams_handler():
     from pathlib import Path
-    src = (Path(__file__).resolve().parent.parent / "__init__.py").read_text(encoding="utf-8")
+    src = "\n".join(p.read_text(encoding="utf-8") for p in sorted((Path(__file__).resolve().parent.parent / "commands").glob("*.py")))
     assert "parse_command_arg(arg)" in src
     assert "_teams_quest_config" in src
 
