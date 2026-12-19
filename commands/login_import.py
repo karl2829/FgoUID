@@ -94,7 +94,7 @@ async def fgo_allow_remove(bot: Bot, ev: Event):
     if done:
         lines.append("已移出白名单：" + "、".join(done))
     for q, r in skipped:
-        lines.append({"env": f"{q} 在环境变量白名单里，指令删不掉（改 FGOUID_REMEMBER_UIDS）",
+        lines.append({"env": f"{q} 在环境变量白名单里，指令删不掉（改 FGOUID_WHITELIST_UIDS）",
                       "missing": f"{q} 不在白名单里",
                       "bad": f"{q} 不是有效 QQ 号",
                       "fail": f"{q} 写入失败（数据目录不可写？）"}.get(r, f"{q} 失败"))
@@ -242,7 +242,7 @@ async def fgo_login_confirm(bot: Bot, ev: Event):
             fgo_login_core.probe_region, access_key, uid, nickname, order)
         region_cn = {"android": "安卓", "ios": "苹果", "uo": "渠道"}.get(region, region)
         logger.info(f"[FGOUID] 登录区服：{region}（userGacha {pools} 个池，指定={want or '自动'}）")
-        # 「记住我」：白名单里的 QQ（FGOUID_REMEMBER_UIDS）在 fgo确认 后带这三个字才记住
+        # 「记住我」：白名单里的 QQ（FGOUID_WHITELIST_UIDS）在 fgo确认 后带这三个字才记住
         if "记住我" in (ev.text or "") and self_login_remember_allowed(qq):
             self_login_remember(qq, uid, access_key, nickname, region)
             await bot.send(
