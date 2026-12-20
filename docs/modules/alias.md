@@ -38,6 +38,9 @@ depends: [wiki-data, search-routing]
   别名表只放真正的叫法。2026-12-16 起正式名集合也包含 JP-only 从者的中文试译名
   （canonical 标题 `# 中文译名｜日文原名`；fgo-wiki `clean_aliases.py` 纳入），因此「代达罗斯」等
   中文试译正式名直接从内置别名表删除，不能再作为别名重复命中。
+  2026-12-20 补充：正式名会随每日同步变化（如 9947530 中文试译名转正为「马里斯·迦勒底亚斯」），
+  `sync_from_wiki.py::load_formal_names` 直接读当前 canonical 标题并在写 `aliases` 前过滤，
+  不再依赖 wiki `alias_map.json` 是否已重新跑过 `clean_aliases.py`。
 - 自定义别名：`<data>/FGOUID/user_aliases.json`，全局 `bot` 桶（老的 `g:`/`u:` 分桶会自动并入）。
 - 编号规则见 [`../GLOSSARY.md`](../GLOSSARY.md) 第三节。
 
@@ -105,7 +108,7 @@ depends: [wiki-data, search-routing]
 
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
-| 内置写入 | `tools/sync_from_wiki.py::load_aliases` | 读 `alias_map.json`；只写别名，不写正式名；跳过等于自身 cno 的纯数字 |
+| 内置写入 | `tools/sync_from_wiki.py::load_aliases/load_formal_names` | 读 `alias_map.json`；写 `aliases` 前按当前 canonical 标题过滤所有正式名（含新转正试译名）；跳过等于自身 cno 的纯数字 |
 | 清理 | `<wiki>/scripts/clean_aliases.py` | 正式名/拼音/歧义清理，同角色指向本体 |
 | 正式名校验 | `core/db.py::entity_name_exists` | 添加别名时拒绝正式名 |
 | 内置修正 | `tools/fix_default_aliases.py` | 同名从者的别名按职阶/编号归位 |
@@ -153,6 +156,7 @@ wiki alias_map.json → sync_from_wiki → aliases 表 → alias_targets/alias_t
 | 日期 | 变更 | 提交 |
 |---|---|---|
 | 2026-12-18 | 页脚字号 10.5→12.5px、颜色 #8E9CB0 提亮 | 本次 |
+| 2026-12-20 | `sync_from_wiki` 写入前按 canonical 正式名过滤别名：旧中文试译名转正后不再重复进 `aliases` | 本次 |
 | 2026-12-18 | 别名库卡标题 44px、职阶显示改全中文（由「伪」→「伪装者」等）、内边距 40、bleed 40 | 本次 |
 | 2026-12-08 | 编号查询规则；215 归剑式；`グレイ` 归格蕾；数字别名显示规则 | 95eab31 / 4d7e279 / eb56976 |
 | 2026-12-08 | 建立模块文档（P1）| 本次 |

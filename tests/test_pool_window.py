@@ -87,9 +87,18 @@ def test_stale_long_pool_rules():
     assert not is_stale_long_pool(500139, now)   # 剧情召唤（stone，不算福袋）
 
 
-def test_manual_override_pool_enters_sync_window():
-    """卡池表没收录、但人工补过时间的池也要同步（英灵极点 5003762）。"""
-    assert 5003762 in pools_in_window([5003762], int(__import__("time").time()))
+def test_manual_override_pool_enters_sync_window(monkeypatch):
+    """卡池表没收录、但人工补过时间的池按补录时间进入同步窗口（固定时间，不依赖当前时刻）。"""
+    from core import recent_record
+
+    gid = 999999998
+    monkeypatch.setattr(
+        recent_record, "_gacha_overrides",
+        lambda: {gid: {"name": "补录测试池", "gtype": "stone",
+                       "started_at": 1000, "ended_at": 2000}},
+    )
+    assert gid in pools_in_window([gid], 1500)
+    assert gid not in pools_in_window([gid], 2500)
 
 
 def test_pools_in_window_uses_user_gacha_created_at():

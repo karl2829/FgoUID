@@ -496,3 +496,4 @@ depends: [login-import, gacha-event]
 | 2026-12-18 | 抽卡明细支持 `fgo导入`：无 sync 旧档回退 `model.year_pool_draws`（再退 `year_pools`），新导入用 `sync.nums`；全部池显示未统计·无逐抽记录，核实抽数=0、已统计=0；测试同步 | 本次 |
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/gacha_history.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
 | 2026-12-20 | 共享 `commands/runtime.py` 的安全/异步/落盘修复，本模块行为未变 | 本次 |
+| 2026-12-20 | 同步窗口回归测试改用手工补录的合成卡池 ID + 固定窗口，不再依赖真实卡池（5003762）当前是否过期/系统时钟 | 本次 |
