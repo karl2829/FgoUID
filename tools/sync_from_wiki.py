@@ -78,6 +78,28 @@ def load_aliases(wiki: Path) -> dict[str, list[str]]:
     return mapping
 
 
+def load_formal_names(wiki: Path) -> set[str]:
+    """从 wiki canonical 实体标题收集正式名（中/日），别名不得与正式名重复。"""
+    names: set[str] = set()
+    for folder in ("servants", "craft-essences", "mystic-codes"):
+        d = wiki / "entities" / folder
+        if not d.is_dir():
+            continue
+        for f in sorted(d.glob("*.md")):
+            if f.stem == "index":
+                continue
+            try:
+                first = f.read_text(encoding="utf-8", errors="ignore").splitlines()[0]
+            except (OSError, IndexError):
+                continue
+            title = first.lstrip("# ").strip()
+            for part in title.split("｜"):
+                part = part.strip().casefold()
+                if part:
+                    names.add(part)
+    return names
+
+
 def git_commit(path: Path) -> str:
     try:
         r = subprocess.run(
@@ -98,6 +120,7 @@ def _rel_file(f: Path, wiki: Path) -> str:
 
 def build(wiki: Path, out_db: Path) -> dict:
     aliases = load_aliases(wiki)
+    formal_names = load_formal_names(wiki)
     out_db.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(out_db)
     for _name in ("servants", "servant_cards"):
@@ -211,6 +234,10 @@ def build(wiki: Path, out_db: Path) -> dict:
         # 正式名不算别名：名称走 name_cn/name_jp 查询，别名表只放真正的叫法
         for alias in set(al):
             if not alias:
+                continue
+            # 正式名会随官网实装/译名更新：旧试译名转正后必须停止作为别名，
+            # 否则 aliases 表会出现和 name_cn/name_jp 相同的重复项。
+            if alias.strip().casefold() in formal_names:
                 continue
             # 纯数字且等于自己的图鉴编号 = NO.id，不算别名：
             # 否则自由查询 fgo34 会把图鉴编号当别名命中（编号只允许 fgo从者/fgo礼装 查）
@@ -379,6 +406,7 @@ def main() -> None:
 
 # 注意：全量重跑本脚本后，alias_map.json 里同名从者的别名可能又挂到非本体上，
 # 记得再跑一次 `python3 tools/fix_default_aliases.py` 校正。
+# 正式名过滤不依赖 alias_map 是否刚跑过 clean_aliases：旧试译名转正时会在此跳过。
 
 
 if __name__ == "__main__":
