@@ -61,3 +61,15 @@ def test_override_alias_keeps_builtin_targets():
 
     assert alias_targets("所长") == [("servant", "4000100")]
     assert alias_types("所长") == {"servant"}
+
+
+def test_sync_formal_names_from_canonical_titles(tmp_path):
+    from tools import sync_from_wiki
+
+    svt = tmp_path / "entities" / "servants"
+    ce = tmp_path / "entities" / "craft-essences"
+    svt.mkdir(parents=True); ce.mkdir(parents=True)
+    (svt / "9947530.md").write_text("# 马里斯·迦勒底亚斯｜マリス・カルデアス\n", encoding="utf-8")
+    (ce / "1.md").write_text("# 测试礼装｜テスト礼装\n", encoding="utf-8")
+    names = sync_from_wiki.load_formal_names(tmp_path)
+    assert {"马里斯·迦勒底亚斯", "マリス・カルデアス", "测试礼装", "テスト礼装"} <= names
