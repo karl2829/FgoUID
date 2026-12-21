@@ -154,7 +154,7 @@ fgo<功能>
 |---|---|
 | 从者币数量/未换 | 游戏快照 `meta.coins`（`userSvt` 硬币字段）|
 | 圣杯/礼物箱/星图/任务 | 游戏快照（`model` 内字段）|
-| 周常/月常任务名 | `weekly_sets`（历史表，当前流水线不更新，见风险 7.4）|
+| 周常/月常任务名 | `weekly_sets`（历史表，当前流水线不更新；运行时按最近真实周每 7 天 id+1 推算当前周，见风险 7.4）|
 | 道具图标 | Atlas CDN `Items/{id}.png` |
 
 ### 3.11 别名 / 今日老婆
@@ -260,7 +260,7 @@ fgo<功能>
    - 从者中文名：国服已实装用 Atlas CN 名称（wiki MD）；日服独有从者使用 fgo-wiki 中文试译（人工覆盖/记忆库/离线 AI 缓存，随 wiki `CN_TL` 契约同步），卡片标「日服试译 · 非官方」，官方 CN 实装后自动切换。
 2. **截图类快照可能滞后**：礼装获取途径来自 Mooncell 快照 `raw/acquisition/ces.json`，礼装新出时可能缺。
 3. **CDN 依赖**：头像/立绘全在 `static.atlasacademy.io`，抽风时卡片会黑块（已做 LRU + 预热 + 失败退本地图标）。
-4. **历史表**：`weekly_sets` 当前没有同步工具（`daily` 会用 `weekly_sets`），需要时补 `tools/sync_items.py`；`item_names` 已改由 `sync_material_drops.py` 从素材掉落契约同步（CN 优先）。
+4. **历史表**：`weekly_sets` 当前没有同步工具（`daily` 用它，运行时对 2038 占位周按最近真实周每 7 天 id+1 推算当前周，并校验快照完成状态）；需要时补 `tools/sync_items.py`；`item_names` 已改由 `sync_material_drops.py` 从素材掉落契约同步（CN 优先）。
 5. **日服数据**：从者/头像走 Atlas JP；日服专属从者在羁绊户口里单独标「日」。
 6. **Chaldea 是社区接口**：偶尔超时，阵容卡已有超时提示。
 7. **新增数据源时**：先在本表登记来源和落库位置，再写 `tools/sync_<名>.py` 并登记到 `tools/sync_all.py` 的 STEPS；

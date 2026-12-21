@@ -2,9 +2,9 @@
 module: profile
 title: 个人数据
 status: stable
-updated: 2026-12-20
+updated: 2026-12-21
 code: [core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/nickname.py, commands/profile.py, commands/runtime.py]
-tests: [tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_nickname.py]
+tests: [tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_nickname.py, tests/test_daily.py]
 depends: [login-import, wiki-data]
 ---
 
@@ -72,7 +72,7 @@ depends: [login-import, wiki-data]
 | 我的羁绊 | PNG/文字 | 按羁绊等级分行，默认 ≥10；右上角数据时间 |
 | 我的从者 / 我的百级从者（V1 设计稿）| PNG/文字 | 按 120 / 101–119 / 100 分节，默认只展示 100+；右上角数据时间 |
 | 硬币卡 | PNG/文字 | 从者币排行或单个从者 |
-| 周常卡 | PNG/文字 | 圣杯铸造/礼物箱/职阶星图/连续登录 |
+| 周常卡 | PNG/文字 | 通用 1080 卡骨架；御主 7 格 + 本周任务逐条完成状态 + 本月 3 格 |
 
 ## 5. 核心规则
 
@@ -117,9 +117,24 @@ depends: [login-import, wiki-data]
 
 ### 5.5 周常
 
-- `fgo周常`（别名 日常/状态/待办/月常）：圣杯铸造、礼物箱、职阶星图、连续登录。
-- 数据来自登录快照；缺字段显示「未知」，不猜。
-- 只读，不写库。
+- `fgo周常`（别名 日常/状态/待办/月常）：御主信息 + 本周御主任务 + 本月兑换/圣杯铸造；
+  不再只显示圣杯铸造、礼物箱、职阶星图、连续登录。
+- 数据来自登录快照；缺字段显示「未知」，不猜；只读，不写库。
+- **本周集合定位（2026-12-21）**：`weekly_sets` 历史表最后真实带日期的是 100490
+  （2026-12-07~13），100491 之后是 2038 占位值；`core/daily.py::current_weekly_set`
+  先用真实时间窗，没有则以最近真实周为锚点按「每 7 天 id+1」推算（2026-12-21
+  对应 100492），id 空档再用快照任务 id 交集兜底。找不到当前集合时返回空，不猜任务名。
+- **完成判定（2026-12-21）**：`userEventMission` 只含已完成条目的旧响应保持
+  “出现即完成”；带 `clearFlag` 的按标记判断；带 `progress/maxProgress` 的只有
+  达到上限才算完成，未完成条目必须保留为未完成。每项写入 `tasks`（id/name/done/progress），
+  并保留 `done_names`/`todo` 兼容旧档。`weekly_status` 校验当前周集合 id：
+  不是本周（stale）或缺失（missing）时文字/图片只提示「请发 fgo刷新 后查看」，
+  **绝不能显示「本周任务已全部完成」**。
+- **卡片版式（2026-12-21）**：改用通用 1080 卡骨架（`templates/daily_card.html`：
+  金属外框/内框、sheen、四角、金线、星点主题层、`.orn`、居中页脚）；
+  本周任务 7 条逐条列出，用 `✓ 已完成` / `○ 未完成` 徽标和状态标签标识，
+  不再用只按完成数量涂金的步进方块；缺失/过期显示警示面板。本月三格保持
+  呼符/梦火/圣杯铸造。文字版同样逐条输出 `✓/○` 与 `已完成 N/M` / `未完成 N 条`。
 - 所有 PNG 右上角显示「生成日期 + 数据截至 YYYY-MM-DD HH:MM」；超过 24 小时变琥珀色
   （`core/card_time.py`）。
 
@@ -218,7 +233,7 @@ depends: [login-import, wiki-data]
 | 我的从者 | `core/servant_levels.py::build` + `servant_levels_card.py` | 等级分组/排序/100 上限 |
 | 身份条 | `core/player_identity.py` | 御主名/UID/中意从者头像，个人数据卡共用 |
 | 硬币 | `core/coins_card.py` | 排行/单查 |
-| 周常 | `core/daily.py` + `daily_card.py` | 圣杯/礼物箱/星图/登录 |
+| 周常 | `core/daily.py::current_weekly_set/_weekly_progress/weekly_status/weekly_tasks` + `daily_card.py` | 当前周推算、逐条状态、过期/缺失警示、通用模板 |
 | 指令 | `commands/profile.py::fgo_profile/fgo_collection/fgo_bond_level_list/fgo_coins/fgo_daily` | 入口；新命令 `我的图鉴`/`我的硬币` |
 | 指令 | `commands/profile.py::fgo_my_servants` | `我的从者` / `我的百级从者` |
 
@@ -236,7 +251,9 @@ depends: [login-import, wiki-data]
 ## 8. 验证
 
 - 测试：`tests/test_account_model.py`、`tests/test_bond_list.py`、`tests/test_bond_card_pages.py`、
-  `tests/test_grand_view.py`、`tests/test_nickname.py`
+  `tests/test_grand_view.py`、`tests/test_nickname.py`、`tests/test_daily.py`
+- 周常专项：`tests/test_daily.py` 覆盖 100492 当前周推算、`clearFlag`/进度完成判定、
+  旧响应存在即完成、缺失/过期不误报完成、文字与图片逐条状态、通用骨架 token 与页脚。
 - 新增：`tests/test_servant_levels.py`、`tests/test_servant_levels_card.py`
 - 身份条：`tests/test_bond_list.py`、`tests/test_servant_levels_card.py`、`tests/test_personal_identity_cards.py` 覆盖有/无中意从者
 - 手工：`fgo档案`、`fgo周常`、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊`；图鉴分母与游戏内对照。
@@ -291,3 +308,4 @@ depends: [login-import, wiki-data]
 | 2026-12-16 | 账号记录卡「评级 + 百分比」合并到 `.verdict-line`，百分比用 `span.rate-num` 只控字号；冠位渐变改橙红→金 183deg | 本次 |
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/profile.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
 | 2026-12-20 | 用户汇总档/索引落盘改用原子写，避免中断导致档案损坏；路径组件增加单级文件名安全化 | 本次 |
+| 2026-12-21 | 修复周常数据：`weekly_sets` 2038 占位周按 7 天 id+1 推算当前周；`clearFlag`/进度判定不把未完成任务当完成；缺失/过期只提示 `fgo刷新`；卡片改用通用 1080 骨架并逐条显示 `已完成/未完成`，文字同步逐条状态 | 本次 |
