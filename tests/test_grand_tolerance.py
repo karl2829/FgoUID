@@ -35,13 +35,13 @@ def test_ce_is_mb_prefers_limit_count():
     assert grand_view.ce_is_mb({"bond": True}) is True        # 羁绊礼装恒满破
 
 
-def test_shielder_goes_to_ex1_slot():
+def test_extra_classes_share_ex_pool():
     from core import grand_view
 
-    assert grand_view.grand_slot_of("shielder") == "ex1"
-    assert grand_view.grand_slot_of("moonCancer") == "ex1"
-    assert grand_view.grand_slot_of("pretender") == "ex2"
-    assert grand_view.grand_slot_of("beastII") == "ex2"
+    assert grand_view.grand_slot_of("shielder") == "ex"
+    assert grand_view.grand_slot_of("moonCancer") == "ex"
+    assert grand_view.grand_slot_of("pretender") == "ex"
+    assert grand_view.grand_slot_of("beastII") == "ex"
     assert grand_view.grand_slot_of("saber") == "saber"
 
 
@@ -73,3 +73,64 @@ def test_old_snapshot_without_slot_still_single_row():
                                          "caster", "assassin", "berserker",
                                          "shielder", "pretender")])
     assert html.count('class="grow board"') == 1
+
+
+def _seven_regular():
+    return [{"cls": c, "name": f"常规-{c}", "lv": 100, "np": 1, "ces": []}
+            for c in ("saber", "archer", "lancer", "rider", "caster",
+                      "assassin", "berserker")]
+
+
+def test_two_ex2_servants_with_old_empty_ex1_placeholder_stay_single_row():
+    """玩家给 EX2 放了两骑（旧档案为 ex1 补了空占位）时，两骑都进 EX 两席，不再挤到第 10 席。"""
+    from core import grand_view
+
+    old_model = _seven_regular() + [
+        {"cls": "", "slot": "ex1", "empty": True, "name": "", "np": 0, "ces": []},
+        {"cls": "pretender", "slot": "ex2", "name": "堤丰·厄斐墨", "lv": 120, "np": 5, "ces": []},
+        {"cls": "beast", "slot": "ex2", "name": "Ｕ－奥尔加玛丽", "lv": 120, "np": 5, "ces": []},
+    ]
+    out = grand_view.normalize_slots(old_model)
+    assert len(out) == 9
+    slots = [d["slot"] for d in out]
+    assert len(set(slots)) == 9 and set(slots) == set(grand_view.GRAND_SLOTS)
+    by_slot = {d["slot"]: d for d in out}
+    assert by_slot["ex1"]["name"] == "堤丰·厄斐墨"
+    assert by_slot["ex2"]["name"] == "Ｕ－奥尔加玛丽"
+    assert sum(1 for d in out if d.get("empty")) == 0
+
+    html = grand_view.cards_html_board(old_model)
+    assert html.count('class="grow board"') == 1
+    assert html.count('class="gbs"') == 9
+    assert "gbvac" not in html
+    assert "x8" not in html
+
+
+def test_two_ex1_classes_share_the_two_ex_slots():
+    from core import grand_view
+
+    seats = _seven_regular() + [
+        {"cls": "shielder", "name": "玛修·基列莱特", "lv": 120, "np": 5, "ces": []},
+        {"cls": "moonCancer", "name": "谜之代行者C.I.E.L", "lv": 120, "np": 5, "ces": []},
+    ]
+    out = grand_view.normalize_slots(seats)
+    assert len(out) == 9
+    assert [d.get("name") for d in out if d["slot"] in ("ex1", "ex2")] == [
+        "玛修·基列莱特", "谜之代行者C.I.E.L"]
+    html = grand_view.cards_html_board(seats)
+    assert html.count('class="grow board"') == 1 and html.count('class="gbs"') == 9
+
+
+def test_one_ex_servant_plus_empty_placeholder_pads_only_one_empty_ex_seat():
+    from core import grand_view
+
+    seats = _seven_regular() + [
+        {"cls": "", "slot": "ex1", "empty": True, "name": "", "np": 0, "ces": []},
+        {"cls": "beast", "slot": "ex2", "name": "Ｕ－奥尔加玛丽", "lv": 120, "np": 5, "ces": []},
+    ]
+    out = grand_view.normalize_slots(seats)
+    assert len(out) == 9
+    assert sum(1 for d in out if d.get("empty")) == 1
+    ex = {d["slot"]: d for d in out if d["slot"] in ("ex1", "ex2")}
+    assert ex["ex1"]["name"] == "Ｕ－奥尔加玛丽" or ex["ex2"]["name"] == "Ｕ－奥尔加玛丽"
+    assert ex["ex1"].get("empty") or ex["ex2"].get("empty")
