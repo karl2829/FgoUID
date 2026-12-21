@@ -99,3 +99,27 @@ def test_daily_card_missing_or_stale_weekly_never_says_all_done():
         assert "本周任务已全部完成" not in html
         assert "fgo刷新" in html
         assert "已完成 7/7" not in html
+
+
+def test_daily_card_dashboard_pips_and_monthly_progress():
+    wk = daily._weekly_progress(_rep([{"missionId": 2003423}]), now=NOW)
+    html = daily_card.daily_html(_model(wk), "测试御主", "100000000001", 0, now=NOW)
+    assert html.count('class="pip done"') == 1
+    assert html.count('class="pip todo"') == 6
+    assert "hbig" in html and ">1<" in html
+    assert "完成度 14%" in html and "未获得 18 片" in html
+    assert html.count('class="mpip on"') == 4
+    assert html.count('class="mpip"') == 4
+    assert 'class="mtile done"' in html and 'class="mtile warn"' in html
+    assert "未换满" in html and "已兑换" in html and "未铸满" in html
+
+
+def test_daily_card_all_done_hero():
+    entries = [{"missionId": mid} for mid in range(2003423, 2003430)]
+    wk = daily._weekly_progress(_rep(entries), now=NOW)
+    html = daily_card.daily_html(_model(wk), "测试御主", "100000000001", 0, now=NOW)
+    assert html.count('class="pip done"') == 7
+    assert 'class="pip todo"' not in html
+    assert 'class="hpill ok">全部完成' in html
+    assert "本周任务已全部清完" in html
+    assert "已全部完成" in html
