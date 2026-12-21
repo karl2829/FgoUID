@@ -87,50 +87,96 @@ ART_URL_FALLBACK = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}b@2.png"
 ART_URL_FALLBACK2 = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a@1.png"
 
 # 空席卡背用职阶纹章（assets/grand/emblems/）
-# 冠位编队固定 9 席：常规七骑 + EX1（盾/尺/仇/月癌）+ EX2（丑/伪/外/兽）
+# 冠位编队固定 9 席：常规七骑各 1 席 + EX 特殊职阶共 2 席。
+# EX 池包含 EX1 与 EX2 的所有额外职阶（盾/尺/仇/月癌 + 丑/伪/外/兽），
+# 两席不再按职阶组固定为「EX1 一席、EX2 一席」；玩家放两骑 EX2 也都能进这两席。
 GRAND_SLOTS = ("saber", "archer", "lancer", "rider", "caster", "assassin",
                "berserker", "ex1", "ex2")
+REGULAR_CLASSES = GRAND_SLOTS[:7]
+EX_SLOTS = ("ex1", "ex2")
 EX1_CLASSES = ("shielder", "shield", "ruler", "avenger", "moonCancer")
 EX2_CLASSES = ("alterEgo", "pretender", "foreigner", "beast")
 
 
-def grand_slot_of(cls: str) -> str:
-    """职阶 → 冠位席标识（EX 职阶归并到 ex1 / ex2，两席各一个）。"""
+def _is_ex_class(cls: str) -> bool:
     c = str(cls or "")
-    if c in EX1_CLASSES:
-        return "ex1"
-    if c in EX2_CLASSES or c.lower().startswith("beast"):
-        return "ex2"
+    return c in EX1_CLASSES or c in EX2_CLASSES or c.lower().startswith("beast")
+
+
+def grand_slot_of(cls: str) -> str:
+    """职阶 → 冠位席组：常规七骑各自一席；所有 EX 特殊职阶统一归 ``ex`` 池（共享两席）。"""
+    c = str(cls or "")
+    if c in REGULAR_CLASSES:
+        return c
+    if _is_ex_class(c):
+        return "ex"
     return c
 
 
+def _empty_seat(slot: str) -> dict:
+    return {"cls": "", "slot": slot, "empty": True, "np": 0, "icon": "",
+            "icon_url": "", "name": "", "lv": 0, "face": "", "face_url": "",
+            "art": "", "art_url": "", "skills": [], "ces": []}
+
+
+def _temp_slot(used: set[str]) -> str:
+    i = len(used)
+    while f"x{i}" in used:
+        i += 1
+    return f"x{i}"
+
+
 def normalize_slots(seats: list) -> list:
-    """补/去重槽位：老快照没 slot 时按职阶推；同槽冲突顺延到另一个 EX 席。"""
-    out = []
-    for d in seats:
-        if not isinstance(d, dict):
+    """归一成固定 9 席。
+
+    - 丢弃 ``empty=True`` 的旧模型空占位，再重新分配：占位不能占用 EX 席位；
+    - 常规七骑按职阶各一席；
+    - 所有 EX 职阶共用一个池，按快照顺序依次占 ex1/ex2 两席（不看旧 slot 的 ex1/ex2）；
+    - 多余的畸形席位才放临时槽，正常数据始终 9 席；空席最后补卡背。
+    返回新 dict，不修改入参，且重复调用幂等。
+    """
+    pending = []
+    for raw in seats or []:
+        if not isinstance(raw, dict) or raw.get("empty"):
             continue
-        slot = d.get("slot") or grand_slot_of(d.get("cls"))
+        d = dict(raw)
+        c = str(d.get("cls") or "")
+        slot = grand_slot_of(c) if c else str(d.get("slot") or "")
+        if slot in EX_SLOTS or slot == "ex":
+            slot = "ex"
         d["slot"] = slot
-        out.append(d)
-    seen = set()
-    for d in out:
+        pending.append(d)
+
+    used: set[str] = set()
+    out: list[dict] = []
+    for d in pending:
         slot = d["slot"]
-        if slot in seen:
-            # EX 席冲突：先换另一个 EX 席，还不行再给个临时槽（保证不重叠）
-            for alt in ("ex2", "ex1"):
-                if alt not in seen:
-                    slot = alt
-                    break
-            else:
-                slot = f"x{len(seen)}"
-            d["slot"] = slot
-        seen.add(slot)
-    for slot in GRAND_SLOTS:                    # 空席补位（渲染期也能兜住老快照）
-        if slot not in seen:
-            out.append({"cls": "", "slot": slot, "empty": True, "np": 0, "icon": "",
-                        "icon_url": "", "name": "", "lv": 0, "face": "", "face_url": "",
-                        "art": "", "art_url": "", "skills": [], "ces": []})
+        if slot in REGULAR_CLASSES:
+            if slot not in used:
+                used.add(slot)
+                out.append(d)
+                continue
+        elif slot == "ex":
+            free = next((s for s in EX_SLOTS if s not in used), None)
+            if free:
+                used.add(free)
+                d["slot"] = free
+                out.append(d)
+                continue
+        elif slot and slot not in used and slot not in EX_SLOTS:
+            used.add(slot)
+            out.append(d)
+            continue
+        # 重复常规 / 第三骑 EX / 未知冲突：临时槽保证不重叠（正常数据不会走到）
+        tmp = _temp_slot(used)
+        used.add(tmp)
+        d["slot"] = tmp
+        out.append(d)
+
+    for slot in GRAND_SLOTS:
+        if slot not in used:
+            out.append(_empty_seat(slot))
+            used.add(slot)
     return out
 
 

@@ -4,7 +4,7 @@ title: 个人数据
 status: stable
 updated: 2026-12-21
 code: [core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/nickname.py, commands/profile.py, commands/runtime.py]
-tests: [tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_nickname.py, tests/test_daily.py]
+tests: [tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py, tests/test_daily.py]
 depends: [login-import, wiki-data]
 ---
 
@@ -80,11 +80,15 @@ depends: [login-import, wiki-data]
 
 - 内容：御主名/等级/御主礼装/连续登录/总抽数/福袋次数/五星数/图鉴进度/欧非评级。
 - 昵称颜色标记（`[g]` 金色 / `[FFC0CB]` 十六进制）解析成颜色，标记本身不显示（`core/nickname.py`）。
-- 冠位助战 7 席一行、无外框（**档案卡用紧凑版**，旅程卡用 9 席竖卡版，见 [summary.md](summary.md)）：
-  左上角 Atlas 冠位职阶图标（`grandcls_{id}.png`）、右上角宝具数、
-  等级在头像底部（金色居中，不要加横线）、昵称下方顶格单行省略；
-  头像/昵称/礼装三行同宽 116px 且左对齐，礼装图标 36px、不写「礼装」二字；
-  与旅程记录共用 `core/grand_view.py`，两处版式必须一致。
+- 冠位助战 **9 席一排竖卡**（档案卡与旅程卡共用 `cards_html_board()`，不再用紧凑版；
+  见 [summary.md](summary.md) 与 `docs/CARD-STYLE.md`）：
+  固定 9 席 = 常规七骑每职阶 1 席 + EX 特殊职阶合计 2 席；EX 池共享两席，
+  **不再固定 EX1 / EX2 各一席**，`grand_slot_of` 将所有 EX 职阶归入 `"ex"`；
+  模型构建与渲染前都走 `normalize_slots`：先丢弃旧模型 `empty=True` 占位、再分配
+  常规席和 EX 两个席位、最后补缺少的卡背，避免旧「ex1 空占位 + 两骑 ex2」挤出
+  第 10 席另起一行；
+- 竖卡版式：左上角 Atlas 冠位职阶图标（`grandcls_{id}.png`）、右上角宝具数、
+  等级金色居中在礼装上方、3 行礼装横向小图标；不显示职阶大徽记/技能/生命攻击。
 - 五星图鉴分母：CN 可获得 5★（剔除「不可获得」和 enemyCollectionDetail）；2026-12 为 185。
 - 评级：出货率 ÷ 1% → 冠位欧皇…终局非酋，样式取 `core/rating.py::style`（与群排行同表；普通纯色，冠位橙红→金渐变；记录卡评级与百分比同一外层元素）；档案卡的评级和出货率统一用该样式。
 - 纯抽卡口径：分子扣福袋五星和自选/赠送（历史修正 `NON_GACHA_FIVE=4`）。
@@ -237,6 +241,7 @@ depends: [login-import, wiki-data]
 | 身份条 | `core/player_identity.py` | 御主名/UID/中意从者头像，个人数据卡共用 |
 | 硬币 | `core/coins_card.py` | 排行/单查 |
 | 周常 | `core/daily.py::current_weekly_set/_weekly_progress/weekly_status/weekly_tasks` + `daily_card.py` | 当前周推算、逐条状态、过期/缺失警示、通用模板 |
+| 冠位助战 | `core/grand_view.py::normalize_slots/grand_slot_of/cards_html_board` + `account_card.py` 模型构建 | 9 席竖卡、常规七骑各 1 席 + EX 共享 2 席；丢弃旧空占位防第 10 席 |
 | 指令 | `commands/profile.py::fgo_profile/fgo_collection/fgo_bond_level_list/fgo_coins/fgo_daily` | 入口；新命令 `我的图鉴`/`我的硬币` |
 | 指令 | `commands/profile.py::fgo_my_servants` | `我的从者` / `我的百级从者` |
 
@@ -257,6 +262,8 @@ depends: [login-import, wiki-data]
   `tests/test_grand_view.py`、`tests/test_nickname.py`、`tests/test_daily.py`
 - 周常专项：`tests/test_daily.py` 覆盖 100492 当前周推算、`clearFlag`/进度完成判定、
   旧响应存在即完成、缺失/过期不误报完成、文字与图片逐条状态、通用骨架 token 与页脚。
+- 冠位专项：`tests/test_grand_tolerance.py` 覆盖两骑 EX2 + 旧 ex1 空占位仍为 9 席单行、
+  两骑 EX1 共享两席、单骑 EX + 空位只补一个卡背；`tests/test_grand_view.py` 覆盖图标映射与空态。
 - 新增：`tests/test_servant_levels.py`、`tests/test_servant_levels_card.py`
 - 身份条：`tests/test_bond_list.py`、`tests/test_servant_levels_card.py`、`tests/test_personal_identity_cards.py` 覆盖有/无中意从者
 - 手工：`fgo档案`、`fgo周常`、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊`；图鉴分母与游戏内对照。
@@ -313,3 +320,4 @@ depends: [login-import, wiki-data]
 | 2026-12-20 | 用户汇总档/索引落盘改用原子写，避免中断导致档案损坏；路径组件增加单级文件名安全化 | 本次 |
 | 2026-12-21 | 修复周常数据：`weekly_sets` 2038 占位周按 7 天 id+1 推算当前周；`clearFlag`/进度判定不把未完成任务当完成；缺失/过期只提示 `fgo刷新`；卡片改用通用 1080 骨架并逐条显示 `已完成/未完成`，文字同步逐条状态 | 本次 |
 | 2026-12-21 | 周常卡二次重排：身份条 + 本周进度驾驶舱（7 节点/圣晶片/剩余）+ 未完成高亮任务条 + 本月等分进度点，替换平铺盒子列表 | 本次 |
+| 2026-12-21 | 修复冠位助战 EX 规则：常规七骑各 1 席 + EX 特殊职阶共 2 席（EX 池不再固定 EX1/EX2 各一）；`normalize_slots` 先丢弃旧空占位再排席，解决两骑 EX2 的档案卡第 10 席（所长）另起一行 | 本次 |
