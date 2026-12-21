@@ -2,9 +2,9 @@
 module: summary
 title: 数据汇总
 status: stable
-updated: 2026-12-20
+updated: 2026-12-21
 code: [core/summary.py, core/summary_card.py, core/journey.py, core/journey_card.py, core/grand_view.py, core/nickname.py, commands/summary.py, commands/runtime.py]
-tests: [tests/test_summary.py, tests/test_journey.py, tests/test_grand_view.py, tests/test_nickname.py]
+tests: [tests/test_summary.py, tests/test_journey.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py]
 depends: [login-import, gacha-history, profile, wiki-data]
 ---
 
@@ -97,7 +97,7 @@ depends: [login-import, gacha-history, profile, wiki-data]
 | 输出 | 形式 | 说明 |
 |---|---|---|
 | 年终总结卡 | PNG/文字 | 总抽/福袋/五星/出货率/欧非/最欧最非/年度最佳等；右上角数据截至 |
-| 旅程记录卡 | PNG | 1080 宽纵向单图；主视觉（昵称/圣晶石/中意从者）→ 四数据条 → 起点→现在时间轴 → 冠位 7 席一行；右上角数据截至 |
+| 旅程记录卡 | PNG | 1080 宽纵向单图；主视觉（昵称/圣晶石/中意从者）→ 四数据条 → 起点→现在时间轴 → 冠位 9 席竖卡一排（7 常规 + EX 共享 2 席）；右上角数据截至 |
 
 ## 5. 核心规则
 
@@ -140,8 +140,10 @@ depends: [login-import, gacha-history, profile, wiki-data]
     不显示具体任务名、也不显示裸 `questId`（用户不认识 `#4000552`，任务名也未必有辨识度）。
   - 任务名/ID 仍存 `model["journey"]["main"]` 里供对账，但不上卡；章节查不到显示「未知」。
    - 只显示“当前通关至哪一章”，不显示百分比：主线总任务数会受未实装/活动影响，算百分比会误导。
-10. **冠位编队** = `model.grand`（`userSvtGrand`）；按职阶排序，**9 席一排**
-    （常规七骑 + 额外职阶Ⅰ/Ⅱ；超过 9 席自动换行、余数行居中）：
+10. **冠位编队** = `model.grand`（`userSvtGrand`）；按席位排序，**9 席一排**
+    （常规七骑各 1 席 + EX 特殊职阶共享 2 席，不再固定 EX1/EX2 各一席；
+    `normalize_slots` 丢弃旧 `empty=True` 空占位后再排席补卡背，避免两骑 EX2
+    因旧 ex1 占位挤出第 10 席；超过 9 席才自动换行、余数行居中）：
     - **竖卡版式**（1:1 复刻游戏内「冠位编队」）：每席 **98×342**，全身立绘铺满卡片，
       下方 3 行**礼装小图标**（`EquipFaces/f_{ceId}0.png`，94×44，**与立绘同宽、铺满卡片**）压在立绘上、**遮住下半身**；
     - 左上角冠位职阶图标（Atlas `ClassIcons/class1_{id}.png`，`grandcls_{id}.png`），右上角宝具数量；
@@ -197,7 +199,7 @@ depends: [login-import, gacha-history, profile, wiki-data]
 | 年度卡片 | `core/summary_card.py` | 模板 `summary_card.html` |
 | 旅程模型 | `core/journey.py::build(rep, model, meta)` | 同步时算 `model["journey"]` |
 | 旅程卡片 | `core/journey_card.py` | 模板 `journey_card.html` |
-| 冠位卡片 | `core/grand_view.py` | 档案/旅程共用：7 席一行、图标/宝具/等级/礼装 |
+| 冠位卡片 | `core/grand_view.py` | 档案/旅程共用：9 席竖卡、常规七骑 + EX 两席池；`normalize_slots` 防旧空占位错位 |
 | 昵称颜色 | `core/nickname.py` | `[g]` / `[FFC0CB]` → 颜色 |
 | 入口 | `commands/summary.py::fgo_year_summary` / `fgo_journey` | 窗口/年份解析、数据新鲜度提示 |
 | 同步挂载 | `commands/runtime.py::_sync_account` | `model` + `meta` 算完后调用 `journey.build` 再 `save` |
@@ -254,6 +256,7 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
     - 主线取 `clearNum>0` 且排除活动 main（`test_main_story_*`）；
     - 无中意从者/无冠位时不崩、显示未设置（`test_journey_card_no_push_no_grand_placeholders`）；
     - 冠位 9 席一排、竖卡版式、礼装卡面、单行省略（`test_grand_view.py`）；
+    - 两骑 EX2 + 旧 ex1 空占位仍为 9 席单行、EX1/EX2 共享两席（`test_grand_tolerance.py`）；
     - `[g]` / 六位十六进制昵称颜色（`test_nickname.py`）；
     - 旧模型无 `journey` 时给出刷新提示（`test_journey_card_old_snapshot_has_refresh_hint_and_no_empty_src`）。
 - 手工（截图账号 100000000001）：
@@ -323,3 +326,4 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
 | 2026-12-18 | 旅程记录页脚来源动态列表改用 `・` 分隔（来源名保持官方六种） | 本次 |
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/summary.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
 | 2026-12-20 | 共享 `commands/runtime.py` 的安全/异步/落盘修复，本模块行为未变 | 本次 |
+| 2026-12-21 | 冠位助战规则修正：常规七骑各 1 席 + EX 特殊职阶共 2 席；`normalize_slots` 过滤旧空占位后再排席，两骑 EX2 不再把所长挤到第 10 席另起一行；档案/旅程文档同步 | 本次 |

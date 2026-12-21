@@ -1355,16 +1355,9 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             "skills": [int(x) for x in (r.get("skillLvs") or []) if x],
             "ces": ces,
         })
-    # 空席补位：固定 9 席，没放从者的席给「卡背」（不猜职阶）
-    have = {d["slot"] for d in grand}
-    for slot in GRAND_SLOTS:
-        if slot not in have:
-            grand.append({
-                "cls": "", "slot": slot, "empty": True, "np": 0,
-                "icon": "", "icon_url": "", "name": "", "lv": 0,
-                "face": "", "face_url": "", "art": "", "art_url": "",
-                "skills": [], "ces": [],
-            })
+    # 固定 9 席归一：常规七骑各 1 席 + 所有 EX 职阶共享 2 席（不再固定 EX1/EX2 各一）；
+    # 空席占位由 normalize_slots 最后补卡背，避免旧「ex1 空占位」把第二骑 EX2 挤成第 10 席。
+    grand = grand_view.normalize_slots(grand)
     grand.sort(key=lambda d: GRAND_SLOTS.index(d["slot"]) if d.get("slot") in GRAND_SLOTS else 99)
 
     # ===== 通关一览：刷取次数 TOP5 =====
