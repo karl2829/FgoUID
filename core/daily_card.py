@@ -1,11 +1,11 @@
-"""日常卡片：基础 / 本周 / 本月，越往下越醒目。"""
+"""周常卡片：通用 1080 卡骨架（四角/金线/星点主题），逐条标注任务完成状态。"""
 from __future__ import annotations
 
 import asyncio
 import hashlib
 import html as _html
 
-from . import card_time, render, store
+from . import card_time, daily, render, store
 from .account_card import TEMPLATE, _nick_html
 
 ITEM_ICON = "https://static.atlasacademy.io/JP/Items/{}.png"
@@ -14,98 +14,139 @@ TEMPLATE_FILE = TEMPLATE.parent / "daily_card.html"
 
 def _tile(label: str, icon_id: int, got: int, cap: int, unit: str, warn_text: str) -> str:
     ok = got >= cap
-    cls = "mrow done" if ok else "mrow warn"
+    cls = "done" if ok else "warn"
     status = "已完成" if ok else warn_text
-    return (f'<div class="{cls}"><div class="hd">'
-            f'<img src="../assets/item_{icon_id}.png"><div class="lb">{label}</div></div>'
-            f'<div class="big">{got}<s>/ {cap}{unit}</s></div>'
-            f'<div class="st">{status}</div></div>')
+    return (
+        f'<div class="mtile {cls}"><div class="hd">'
+        f'<img src="../assets/item_{icon_id}.png"><div class="lb">{label}</div></div>'
+        f'<div class="big">{got}<s> / {cap}{unit}</s></div>'
+        f'<div class="st">{status}</div></div>'
+    )
 
 
-def daily_html(d: dict, name: str = "", uid: str = "", data_at: int = 0) -> str:
+def _week_html(week: dict, now: int | None) -> str:
+    esc = _html.escape
+    state = daily.weekly_status(week, now)
+    if state != "ok":
+        title = "本周周常数据还没同步" if state == "missing" else "当前显示的不是本周周常数据"
+        return (
+            '<div class="week alert"><div class="alert-t">' + title + '</div>'
+            '<div class="alert-s">请发 fgo刷新 后再查看本周任务完成情况；'
+            '周常按游戏内御主任务逐条核对完成状态。</div></div>'
+        )
+    tasks = daily.weekly_tasks(week)
+    if not tasks:
+        return (
+            '<div class="week alert"><div class="alert-t">本周任务明细缺失</div>'
+            '<div class="alert-s">请发 fgo刷新 后再查看本周任务完成情况。</div></div>'
+        )
+    total = len(tasks)
+    done_n = sum(1 for t in tasks if t.get("done"))
+    all_done = done_n >= total
+    week_cls = "ok" if all_done else "warn"
+    pill_cls = "ok" if all_done else "warn"
+    pill_txt = "全部完成" if all_done else "未完成"
+    segs = "".join(
+        f'<div class="seg{" on" if t.get("done") else ""}"></div>' for t in tasks
+    )
+    rows = []
+    for i, t in enumerate(tasks, 1):
+        done = bool(t.get("done"))
+        cls = "done" if done else "todo"
+        mark = "✓" if done else "○"
+        stat = "已完成" if done else "未完成"
+        prog = str(t.get("progress") or "")
+        prog_html = f'<div class="tp">进度 {esc(prog)}</div>' if prog else ""
+        rows.append(
+            f'<div class="task {cls}">'
+            f'<div class="tm">{mark}</div>'
+            f'<div class="tno">{i:02d}</div>'
+            f'<div class="tname">{esc(str(t.get("name") or ""))}</div>'
+            f'{prog_html}'
+            f'<div class="tstat">{stat}</div>'
+            f'</div>'
+        )
+    frag_got = done_n * 3
+    frag_max = total * 3
+    frag_left = max(frag_max - frag_got, 0)
+    range_html = ""
+    if week.get("week_start") and week.get("week_end"):
+        range_html = (f'<div class="wr">{esc(str(week.get("week_start")))} — '
+                      f'{esc(str(week.get("week_end")))}</div>')
+    return (
+        f'<div class="week {week_cls}">'
+        f'<div class="week-head"><div><div class="wt">御主任务</div>{range_html}</div>'
+        f'<div class="wcount"><b>{done_n}</b><s>/ {total}</s>'
+        f'<span class="pill {pill_cls}">{pill_txt}</span></div></div>'
+        f'<div class="steps">{segs}</div>'
+        f'<div class="frag"><img src="../assets/item_16.png">'
+        f'<div class="fl">圣晶片</div><div class="fv">{frag_got}'
+        f'<s> / {frag_max}</s></div><div class="fr">未获得 {frag_left}</div></div>'
+        f'<div class="tasks">{"".join(rows)}</div>'
+        f'</div>'
+    )
+
+
+def _month_html(d: dict) -> str:
+    mo = d.get("monthly") or {}
+    out = []
+    tk, dm = mo.get("ticket") or {}, mo.get("dream") or {}
+    if tk:
+        cap = int(tk.get("cap", 5))
+        got = int(tk.get("got", 0))
+        out.append(_tile("呼符兑换", 4001, got, cap, " 张",
+                         f"还有 {max(cap - got, 0)} 张没换"))
+    if dm:
+        cap = int(dm.get("cap", 1))
+        got = int(dm.get("got", 0))
+        out.append(_tile("梦火兑换", 1000, got, cap, " 个", "本月还没换"))
+    gr = d.get("grail") or {}
+    if gr:
+        left = int(gr.get("month_left", 0))
+        cap = int(gr.get("month_cap", 0))
+        used = int(gr.get("month_used", 0))
+        cls = "done" if left <= 0 else "warn"
+        status = "本月已铸满" if left <= 0 else f"还剩 {left} 次没铸"
+        out.append(
+            f'<div class="mtile {cls}"><div class="hd">'
+            f'<img src="../assets/item_7999.png"><div class="lb">圣杯铸造</div></div>'
+            f'<div class="big">{used}<s> / {cap} 次</s></div>'
+            f'<div class="st">{status}</div></div>'
+        )
+    return "".join(out)
+
+
+def daily_html(d: dict, name: str = "", uid: str = "", data_at: int = 0,
+               now: int | None = None) -> str:
     esc = _html.escape
     today_label, data_label, stale = card_time.labels(data_at)
-    model_uid = uid
     st = d.get("stats") or {}
-    bd = d.get("board") or {}
-    wk = d.get("weekly") or {}
-    mo = d.get("monthly") or {}
-    gr = d.get("grail") or {}
-
     slots = d.get("slots") or {}
     master_it = [
-        ("昵称", _nick_html(name), " wide"),
-        ("UID", str(model_uid or ""), ""),
+        ("昵称", _nick_html(name), "nick"),
+        ("UID", esc(str(uid or "")), "uid"),
         ("等级", f"Lv.{st.get('lv', 0)}", ""),
         ("队伍 COST", str(st.get("cost_max", 0)), ""),
-        ("连续登录", f"{st.get('seq_login', 0):,}<s>天</s>", ""),
+        ("连续登录", f"{int(st.get('seq_login', 0) or 0):,}<s>天</s>", ""),
         ("好友上限", str(st.get("friends", 0)), ""),
         ("礼物箱", f"{d.get('present', 0)}<s>件</s>", ""),
     ]
     master_html = "".join(
-        f'<div class="it{cls}"><div class="k">{k}</div>'
-        f'<div class="v{" uid" if k == "UID" else ""}">{v}</div></div>'
-        for k, v, cls in master_it)
-
-    def pair(used: int, cap: int) -> str:
-        return f"{used:,}<s>/ {cap:,}</s>" if cap else f"{used:,}"
-
-    ap = int(st.get("ap", -1))
-    ap_max = int(st.get("ap_max", 0) or 0)
-    base_html = ""
-
-    total = int(wk.get("total") or 0)
-    done = int(wk.get("done") or 0)
-    segs = "".join('<div class="seg on"></div>' if i < done else '<div class="seg"></div>'
-                   for i in range(total)) if total else ""
-    done_names = wk.get("done_names") or []
-    todo_items = wk.get("todo") or []
-    total_n = int(wk.get("total") or 0)
-    done_n = int(wk.get("done") or 0)
-    frag_got = done_n * 3
-    frag_max = total_n * 3
-    frag_left = frag_max - frag_got
-    steps = "".join(
-        f'<div class="step{" ok" if i < done_n else ""}">{i + 1}</div>' for i in range(total_n))
-    rows = [f'<div class="tk ok">✔ {esc(t[:30])}</div>' for t in done_names] if done_names else []
-    rows += [f'<div class="tk no">· {esc(t[:30])}</div>' for t in todo_items]
-    todo = "".join(rows) or '<div class="tk ok">本周任务已全部完成</div>'
-
-    month_html = ""
-    tk, dm = mo.get("ticket") or {}, mo.get("dream") or {}
-    if tk:
-        month_html += _tile("呼符兑换", 4001, int(tk.get("got", 0)), int(tk.get("cap", 5)), " 张",
-                            f"还有 {tk.get('cap', 5) - tk.get('got', 0)} 张没换")
-    if dm:
-        month_html += _tile("梦火兑换", 1000, int(dm.get("got", 0)), int(dm.get("cap", 1)), " 个",
-                            "本月还没换")
-    if gr:
-        left = int(gr.get("month_left", 0))
-        month_html += (
-            f'<div class="mrow {"done" if left <= 0 else "warn"}">'
-            f'<div class="hd"><img src="../assets/item_7999.png"><div class="lb">圣杯铸造</div></div>'
-            f'<div class="big">{int(gr.get("month_used", 0))}'
-            f'<s>/ {int(gr.get("month_cap", 2))} 次</s></div>'
-            f'<div class="st">{"本月已铸满" if left <= 0 else f"还剩 {left} 次没铸"}</div></div>')
-
+        f'<div class="it{(" " + cls) if cls else ""}">'
+        f'<div class="k">{k}</div><div class="v">{v}</div></div>'
+        for k, v, cls in master_it
+    )
     html = TEMPLATE_FILE.read_text(encoding="utf-8")
-    for key, val in {
+    values = {
         "NAME": _nick_html(name),
         "MASTER": master_html,
-        "LV": str(st.get("lv", "")),
-        "BASE": base_html,
-        "W_DONE": str(done),
-        "W_TOTAL": str(total),
         "DATE": today_label,
         "DATA_AT": data_label,
         "DATA_CLS": "warn" if stale else "",
-        "W_TODO": todo,
-        "W_STEPS": steps,
-        "FRAG_GOT": str(frag_got),
-        "FRAG_MAX": str(frag_max),
-        "FRAG_LEFT": str(frag_left),
-        "MONTH": month_html,
-    }.items():
+        "WEEK_BODY": _week_html(d.get("weekly") or {}, now),
+        "MONTH": _month_html(d),
+    }
+    for key, val in values.items():
         html = html.replace("{{%s}}" % key, val)
     left = [m for m in html.split("{{") if "}}" in m and m.split("}}")[0].isupper()]
     if left:
