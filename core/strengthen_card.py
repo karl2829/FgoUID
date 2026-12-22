@@ -12,6 +12,7 @@ import html as _html
 from pathlib import Path
 
 from . import render, store
+from .class_icons import icon_name
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "strengthen_card.html"
@@ -70,19 +71,12 @@ def build() -> dict:
     return {"groups": groups, "total": len(by_svt), "skills": skills, "nps": nps}
 
 
-def _tier(rarity: int) -> str:
-    r = int(rarity or 0)
-    return "gold" if r >= 4 else ("silver" if r == 3 else "bronze")
-
-
 def _cells(items: list) -> str:
     esc = _html.escape
     out = []
     for it in items:
         cls = str(it["cls"]).lower()
-        tier = _tier(it["rarity"])
-        suffix = "" if tier == "gold" else f"_{tier}"
-        icon = (f'<div class="cic"><img src="../assets/cls_{cls}{suffix}.png">'
+        icon = (f'<div class="cic"><img src="../assets/{icon_name(cls, it["rarity"])}">'
                 f'</div>') if cls else ""
         date = it.get("opened_date") or ""
         out.append(

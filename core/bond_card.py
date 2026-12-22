@@ -14,6 +14,7 @@ import html as _html
 from pathlib import Path
 
 from . import render, store
+from .class_icons import icon_name
 from .db import bond_bonus_servants, bond_bonus_one
 from .form_ui import MarkerAllocator, pattern_badge, pattern_legend_html
 
@@ -354,8 +355,8 @@ def bond_html(model: dict) -> str:
         if ce_info:
             body += _ce_row(ce_info, rows, markers)
         else:
-            key = CLS_KEY.get(sec_title, "saber")
-            body += _sec_html(sec_title, rows, f"cls_{key}.png", markers=markers)
+            key = CLS_KEY.get(sec_title, "")
+            body += _sec_html(sec_title, rows, icon_name(key), markers=markers)
     if not body:
         body = '<div class="grid"><div class="empty">这个星级段没有达标从者</div></div>'
 

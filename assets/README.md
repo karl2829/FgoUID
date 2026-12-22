@@ -4,9 +4,8 @@
 
 | 文件 | 用途 |
 |---|---|
-| `cls_*.png` | 职阶图标（代码里按 `f"cls_{key}.png"` 拼名，**不要删**）|
-| `cls_1.png` ~ `cls_7.png`、`cls_13.png` | 按 FGO 职阶编号命名的备用图标 |
-| `cls_beast.png` | 兽阶图标 —— 实际是**问号**，图鉴「未定位」占位用它 |
+| `cls_<class>.png` / `cls_<class>_silver.png` / `cls_<class>_bronze.png` | 统一职阶图标（176×176，官方菱形徽章；4/5★金、3★银、1/2★铜；金档不带 `_gold` 后缀）。`tools/make_class_icons.py` 从 fgo-wiki 官方 `assets/classes` 生成，**不要手改/删**；全卡经 `core/class_icons.py` 取用 |
+| `cls_unknown.png` | 未知/未定位职阶占位（官方未知职阶图标；兽阶不再使用问号，未定位也不再借用兽阶图） |
 | `star1.png`~`star5.png` | 星级整条图（解包 CommonUIAtlas，1★~5★）；`card/assets/` 也放一份（从者卡模板指向那里） |
 | `all_gold.png` | ALL 星芒图标（御主档案卡职阶分布列）|
 | `emblem.png` | 迦勒底纹章 |

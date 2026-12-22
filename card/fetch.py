@@ -24,12 +24,9 @@ BUNDLED = HERE / "assets"
 SKILL_HOSTS = ("JP", "CN")
 
 # 模板里会出现、但素材库里没有的名字 → 退到最接近的现成图标
+# 职阶图标已统一到根 assets/cls_*（core/class_icons.py），不再在这里做别名。
 ALIASES = {
     "badge_0.png": "badge_1.png",          # 稀有度 0（安哥拉曼纽、E-玛丽等）
-    "beasteresh_gold.png": "beast_gold.png",
-    "beastiv_gold.png": "beast_gold.png",
-    "unknown_gold.png": "beast_gold.png",
-    "unknown_bronze.png": "beast_gold.png",
 }
 UA = {"User-Agent": "Mozilla/5.0 (compatible; FGOUID/0.1)"}
 CACHE_LIMIT_MB = int(os.environ.get("FGOUID_ART_CACHE_MB", "1200"))
@@ -208,7 +205,7 @@ def extra_images(data: dict, names: list[str], workers: int = 4) -> dict[str, by
     """
     from concurrent.futures import ThreadPoolExecutor
 
-    want = [n for n in names if not (BUNDLED / n).is_file()
+    want = [n for n in names if not n.startswith("cls_") and not (BUNDLED / n).is_file()
             and not ALIASES.get(n) and not (cache_dir() / n).is_file()]
     if want:
         with ThreadPoolExecutor(max_workers=workers) as ex:
@@ -216,7 +213,7 @@ def extra_images(data: dict, names: list[str], workers: int = 4) -> dict[str, by
 
     out: dict[str, bytes] = {}
     for name in names:
-        if (BUNDLED / name).is_file():
+        if name.startswith("cls_") or (BUNDLED / name).is_file():
             continue  # 随包素材由 collect_images 自己读盘
         blob = ensure(name, data)
         if blob:

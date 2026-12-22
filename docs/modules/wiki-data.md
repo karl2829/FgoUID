@@ -3,8 +3,8 @@ module: wiki-data
 title: wiki 数据与卡片
 status: stable
 updated: 2026-12-22
-code: [tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, tools/sync_material_drops.py, data/manual_servant_cards.json, core/card.py, card/build.py, card/templates/servant_card_data.html, templates/servant_detail_card.html, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py, commands/wiki_data.py, commands/runtime.py]
-tests: [tests/test_sync_all.py, tests/test_material_drop.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py, tests/test_jp_translation.py]
+code: [tools/make_class_icons.py, core/class_icons.py, tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, tools/sync_material_drops.py, data/manual_servant_cards.json, core/card.py, card/build.py, card/templates/servant_card_data.html, templates/servant_detail_card.html, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py, commands/wiki_data.py, commands/runtime.py]
+tests: [tests/test_class_icons.py, tests/test_sync_all.py, tests/test_material_drop.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py, tests/test_jp_translation.py]
 depends: []
 ---
 
@@ -388,7 +388,7 @@ fgo-wiki raw/servants/{CN,JP}/{id}.json
   - **第三张立绘底部（左栏）**：职阶图标 → 星级图标 → 从者名 → `No.002` → 画师 → 声优；
   - **第四张立绘底部（右栏）**：数据来源 + 版权所有。
 - 信息内容：
-  - 职阶图标（按稀有度取金/银/铜职阶图标，缺图回退 `cls_13.png`）；
+  - 职阶图标（按稀有度取金/银/铜职阶图标；统一由 `core/class_icons.py::icon_name` 取用，缺图/未知回退 `assets/cls_unknown.png`；`Beast*` 归一为 `beast`）；
   - 星级图标（复用 `core/stars.span` / `starN.png`；0★ 用 `★0` 文字或占位，不伪造星级图）；
   - 从者名；
   - `No.002`；
@@ -630,6 +630,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-22 | 职阶图标统一：根 `assets/cls_*` 改用官方菱形徽章（`tools/make_class_icons.py` 从 fgo-wiki 生成），新增 `cls_unknown.png`；`core/class_icons.py` 统一映射 `Beast*`/`BeastEresh`、`loreGrandCaster`、`U-OlgaMarie*`/UnBeast，全卡改用 helper；`card/assets` 第二套职阶图标与 `card/fetch` 别名移除；`cls_13`/问号占位废弃 | 本次 |
 | 2026-12-18 | 特殊从者展示修复：NP 标题只保留短标签（所长共用宝具不标阶段；长「战斗形象「…」」不再挤压折行），新增全宽 `.setbar` 套装/形态切换条替代旧 sethint，套号提示命令优先人工短别名（`fgo所长 2`）；`_form_label` 改短阶段标签；测试/文档同步 | 本次 |
 | 2026-12-18 | 文档同步：资料卡模板行改「公共骨架（不引用 base_card.html）」 | 本次 |
 | 2026-12-18 | 从者卡宝具名「首字裁切」经原字体字形比对，判定为 `skewX(-7deg)` 斜切效果而非裁切，未改 CSS；立绘卡叠加来源字 9→11px 提亮，#8E9CB0 页脚提亮 | 本次 |

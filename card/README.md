@@ -10,7 +10,7 @@
 | `cardkit/palette.py` | 暗色主题调色板（金色系）|
 | `cardkit/bondce.py` | 羁绊加成礼装反查（读 `bondce.json`）|
 | `bondce.json` | 从者 ↔ 羁绊加成礼装 的固化反查表（由 `tools/sync_bondce.py` 生成）|
-| `assets/` | 卡片专用图标（职阶、星星、队伍框等，**不要和根 `assets/` 混用**）|
+| `assets/` | 卡片专用图标（星星、徽标、指令卡、队伍框等；**职阶图标统一在根 `assets/cls_*`，不再在这里放第二套**）|
 | `templates/` | 从者卡专用模板 |
 
 改了 `card/` 下的模板或样式，记得清缓存：`rm -f data/FGOUID/cards/*.img`。

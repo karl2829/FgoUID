@@ -3,8 +3,8 @@ module: fun
 title: 趣味模块
 status: stable
 updated: 2026-12-22
-code: [core/fun.py, core/waifu_card.py, commands/fun.py, commands/runtime.py]
-tests: [tests/test_fun_waifu.py]
+code: [core/class_icons.py, core/fun.py, core/waifu_card.py, commands/fun.py, commands/runtime.py]
+tests: [tests/test_class_icons.py, tests/test_fun_waifu.py]
 depends: [login-import, wiki-data]
 ---
 
@@ -80,6 +80,7 @@ depends: [login-import, wiki-data]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-22 | 职阶图标统一：今日老婆卡职阶图标改用 `core/class_icons.py`（兽阶归 `beast`，未知 `cls_unknown.png`） | 本次 |
 | 2026-12-18 | 今日老婆卡标题 44px（原 54px）、内边距 40、bleed 40；页脚补版权（同批） | 本次 |
 | 2026-12-18 | 今日老婆卡页脚补「版权所有 TYPE-MOON / FGO PROJECT」（页脚硬规则）| 本次 |
 | 2026-12-15 | 老婆卡星级改用统一 `stars.span()`（去掉 19px 单独字号，跟随 `STAR_PX=17`） | 本次 |

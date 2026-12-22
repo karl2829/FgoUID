@@ -240,7 +240,7 @@ def test_class_asset_rarity_colors():
     assert class_asset("saber", 2) == "cls_saber_bronze.png"
     assert class_asset("saber", 1) == "cls_saber_bronze.png"
     # 无对应彩色文件时回退原版
-    assert class_asset("dummy-class", 3) == "cls_13.png"
+    assert class_asset("dummy-class", 3) == "cls_unknown.png"
 
 
 def test_tokou_command_registration():
