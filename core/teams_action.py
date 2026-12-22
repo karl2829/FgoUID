@@ -19,10 +19,11 @@ from datetime import datetime
 from pathlib import Path
 
 from . import chaldea, render, store, teams_ui
+from .class_icons import icon_name as class_icon_name
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "teams_action.html"
-CARD_ASSETS = PKG / "card" / "assets"
+CLASS_ASSETS = PKG / "assets"
 
 FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 CE_FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
@@ -42,12 +43,6 @@ _MODEL_CACHE: dict[str, dict | None] = {}
 def _esc(s) -> str:
     return (str(s or "").replace("&", "&amp;").replace("<", "&lt;")
             .replace(">", "&gt;").replace('"', "&quot;"))
-
-
-def _tier(rarity: int) -> str:
-    if rarity >= 4:
-        return "gold"
-    return "silver" if rarity == 3 else "bronze"
 
 
 def _enemy_cls(className: str) -> str:
@@ -229,7 +224,7 @@ def _build_waves(quest: dict) -> list[dict]:
             enemies.append({
                 "name": str(e.get("name") or sv.get("name") or "未知敌人"),
                 "cls_key": cls,
-                "cls_icon": f"{cls}_silver.png",
+                "cls_icon": class_icon_name(cls, tier="silver"),
                 "lv": int(e.get("lv") or 0),
                 "hp": int(e.get("hp") or 0),
                 "face_asset": asset,
@@ -289,7 +284,7 @@ def build_action_model(model: dict, team: dict, quest: dict | None = None) -> di
         if sid:
             assets[f"face_{sid}.png"] = FACE.format(sid)
         cls_key = str(s.get("cls_key") or "saber")
-        cls_icon = f"{cls_key}_{_tier(int(s.get('rarity') or 0))}.png"
+        cls_icon = class_icon_name(cls_key, int(s.get("rarity") or 0))
         s["_cls_icon"] = cls_icon
         local_assets.add(cls_icon)
         if int(s.get("grand_cls") or 0) and s.get("grand"):
@@ -644,7 +639,7 @@ async def get_png(model: dict, team: dict, quality: str = "hd") -> bytes | None:
     if assets:
         images.update(await asyncio.to_thread(card_fetch.remote_images, assets, 8))
     for name in am.get("local_assets") or []:
-        p = CARD_ASSETS / name
+        p = CLASS_ASSETS / name
         if p.is_file():
             try:
                 images[f"../assets/{name}"] = p.read_bytes()

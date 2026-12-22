@@ -69,3 +69,18 @@ def test_common_template_decorations_and_orn():
     assert 'class="sheen"' in html
     assert '<div class="orn"><i></i><b></b><i></i></div>' in html
     assert html.rindex('class="orn"') < html.index("<footer")
+
+
+def test_beast_eresh_uses_beast_icon_not_missing_file():
+    def info(ids):
+        return {3300200: {"svt_id": 3300200, "name": "埃列什基伽勒",
+                          "cls": "beasteresh", "rarity": 5, "cno": 404}}
+    old = sl._servant_rows
+    sl._servant_rows = info
+    try:
+        model = sl.build({"usv_raw": {"3300200": {"lv": 120}}}, saved_at=1)
+    finally:
+        sl._servant_rows = old
+    html = sc.card_html(model)
+    assert "../assets/cls_beast.png" in html
+    assert "cls_beasteresh" not in html

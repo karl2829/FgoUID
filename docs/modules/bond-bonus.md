@@ -3,8 +3,8 @@ module: bond-bonus
 title: 礼装羁绊加成
 status: stable
 updated: 2026-12-22
-code: [core/bond_rank.py, core/bond_rank_card.py, core/bond_card.py, core/db.py, tools/sync_bond_bonus.py, tools/sync_bond_bonus_svt.py, tools/verify_bond_bonus.py, tools/sync_ascension.py, commands/bond_bonus.py, commands/runtime.py]
-tests: [tests/test_bond_cond.py, tests/test_bond_card.py, tests/test_bond_card_pages.py, tests/test_bond_rank_card.py, tests/test_servant_card.py]
+code: [core/class_icons.py, core/bond_rank.py, core/bond_rank_card.py, core/bond_card.py, core/db.py, tools/sync_bond_bonus.py, tools/sync_bond_bonus_svt.py, tools/verify_bond_bonus.py, tools/sync_ascension.py, commands/bond_bonus.py, commands/runtime.py]
+tests: [tests/test_class_icons.py, tests/test_bond_cond.py, tests/test_bond_card.py, tests/test_bond_card_pages.py, tests/test_bond_rank_card.py, tests/test_servant_card.py]
 depends: [wiki-data]
 ---
 
@@ -153,6 +153,7 @@ bond_rank.build（条件 + 逐战斗形象特性）→ 卡片
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-22 | 职阶图标统一：羁绊加成卡分节图标改用 `core/class_icons.py` 官方菱形徽章，不再读 `card/assets`；随包 `card/assets` 职阶副本移除 | 本次 |
 | 2026-12-18 | 页脚字号 10.5→12.5px、颜色 #8E9CB0 提亮 | 本次 |
 | 2026-12-18 | 羁绊户口卡标签改「户口 / N 位从者」（原「户口 · N 位」）；礼装名 10.5px/条件 9.5px；标题 44px、内边距 40、bleed 40 | 本次 |
 | 2026-12-08 | 模块边界：羁绊礼装移 wiki-data，删除 `fgo羁绊` 旧指令 | 本次 |

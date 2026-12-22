@@ -12,6 +12,7 @@ import html as _html
 from pathlib import Path
 
 from . import card_time, player_identity, render, store
+from .class_icons import icon_name
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "servant_levels_card.html"
@@ -19,19 +20,12 @@ WIDTH, BLEED, MARGIN = 1080, 40, 8
 COLS = 9
 
 
-def _tier(rarity: int) -> str:
-    r = int(rarity or 0)
-    return "gold" if r >= 4 else ("silver" if r == 3 else "bronze")
-
-
 def _cells(items: list) -> str:
     esc = _html.escape
     out = []
     for it in items:
         cls = str(it.get("cls") or "").lower()
-        tier = _tier(it.get("rarity"))
-        suffix = "" if tier == "gold" else f"_{tier}"
-        icon = (f'<div class="cic"><img src="../assets/cls_{cls}{suffix}.png"></div>'
+        icon = (f'<div class="cic"><img src="../assets/{icon_name(cls, it.get("rarity"))}"></div>'
                 if cls else "")
         out.append(
             f'<div class="cell"><img src="../assets/{it["face"]}">{icon}'

@@ -14,6 +14,7 @@ import re
 from pathlib import Path
 
 from . import render, store
+from .class_icons import icon_name
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "servant_detail_card.html"
@@ -199,7 +200,7 @@ def _brief_html(b: dict, card_title: str, stats_html: str = "") -> str:
                    + "".join(f'<div class="tline">{_html.escape(line)}</div>' for line in lines)
                    + '</div>')
     face = (f'<img src="../assets/{_html.escape(str(face_name))}">' if b.get("face_url")
-            else f'<img src="../assets/cls_{_html.escape(b.get("class") or "beast")}.png">')
+            else f'<img src="../assets/{_html.escape(icon_name(b.get("class"), b.get("rarity")))}">')
     return (
         '<div class="top">'
         f'<div class="topline">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>{_html.escape(card_title)}</b></div>'

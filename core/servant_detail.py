@@ -15,6 +15,7 @@ import re
 from pathlib import Path
 
 from . import db
+from .class_icons import icon_name
 from .card import (apply_set, bond_terms, fgo_name_hint, np_variants,
                    skill_phase_blocks, skill_sets)
 
@@ -129,8 +130,7 @@ def _brief(model: dict, sid: str, idx: int, total: int) -> dict:
         "name_jp": str(model.get("name_jp") or ""),
         "class": klass,
         "class_cn": db.CLASS_CN.get(klass, klass),
-        "class_icon": (f"cls_{klass}.png" if (ASSETS / f"cls_{klass}.png").is_file()
-                       else "cls_13.png"),
+        "class_icon": icon_name(klass, model.get("rarity")),
         "camp": str(model.get("camp") or ""),
         "traits": [str(t) for t in (model.get("traits") or []) if str(t).strip()],
         "gender": str(model.get("gender") or ""),

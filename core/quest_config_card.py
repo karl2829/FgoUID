@@ -15,10 +15,11 @@ from datetime import datetime
 from pathlib import Path
 
 from . import chaldea, render, store
+from .class_icons import icon_name
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "quest_config_card.html"
-CARD_ASSETS = PKG / "card" / "assets"
+CLASS_ASSETS = PKG / "assets"
 ITEM_ICON = "https://static.atlasacademy.io/JP/Items/{}.png"
 
 # 中文译名来源：fgo-wiki 的翻译契约（data/trait_translations.json / generate.py TRAIT_NAME_CN）
@@ -489,9 +490,8 @@ def _enemy_model(e: dict, wi: int, ei: int, model: dict) -> dict:
     svt = e.get("svt") if isinstance(e.get("svt"), dict) else {}
     cls_raw = str(svt.get("className") or "")
     cls_key = _norm_cls(cls_raw)
-    cls_icon = f"{cls_key}_silver.png"
-    if (CARD_ASSETS / cls_icon).is_file():
-        model["local_assets"].add(cls_icon)
+    cls_icon = icon_name(cls_key, tier="silver")
+    model["local_assets"].add(cls_icon)
     face_url = str(svt.get("face") or "")
     face = ""
     if face_url:
@@ -538,7 +538,7 @@ def _enemy_model(e: dict, wi: int, ei: int, model: dict) -> dict:
         "name": str(e.get("name") or svt.get("name") or "未知敌人"),
         "class_name": cls_raw,
         "class_label": _class_label(cls_raw),
-        "class_icon": cls_icon if (CARD_ASSETS / cls_icon).is_file() else "",
+        "class_icon": cls_icon,
         "attribute": ATTR_CN.get(attr_raw, attr_raw),
         "lv": int(e.get("lv") or 0),
         "hp": int(e.get("hp") or 0),
@@ -910,7 +910,7 @@ async def get_png(qid: int, phase: int | None = None,
     if changed:
         html = build_html(model)
     for name in model.get("local_assets") or []:
-        p = CARD_ASSETS / name
+        p = CLASS_ASSETS / name
         if p.is_file():
             try:
                 images[f"../assets/{name}"] = p.read_bytes()
