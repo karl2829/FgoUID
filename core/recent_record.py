@@ -355,8 +355,8 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
     hist = sync.get("hist") or {}
     nums = sync.get("nums") or {}
     bases = sync.get("hist_base") or {}
-    gaps = list(sync.get("hist_gaps") or [])
-    incomplete = bool(sync.get("hist_incomplete") or gaps)
+    gaps = hist_store.visible_gaps(sync)
+    incomplete = hist_store.is_incomplete(sync)
     gacha = gacha_table_for(meta)
     svt, ce = _card_tables()
 
@@ -630,7 +630,7 @@ def year_summary(meta: dict, year: int, now: int | None = None) -> dict:
     """
     sync = (meta or {}).get("sync") or {}
     hist = sync.get("hist") or {}
-    gaps = sync.get("hist_gaps") or []
+    gaps = hist_store.visible_gaps(sync)
     start = int(time.mktime((year - 1, 12, 30, 0, 0, 0, 0, 0, -1)))
     end = int(time.mktime((year, 12, 30, 0, 0, 0, 0, 0, -1)))
     gacha = _gacha_table()
