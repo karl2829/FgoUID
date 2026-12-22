@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""游戏 gachaId → 卡池名/UP（数据来自 fgo-wiki 机器契约，不再直连 Atlas）。
+"""游戏 gachaId → 卡池名/UP/可获得从者（数据来自 fgo-wiki 机器契约，不再直连 Atlas）。
 
 数据源：``<wiki>/data/gacha_ids.json``（来自 Atlas nice_gacha，CN）。
 
@@ -43,20 +43,23 @@ def main() -> int:
                 opened = closed = 0
             rows.append((int(gid), str(g.get("name") or ""), str(g.get("type") or ""),
                          opened, closed,
-                         json.dumps(g.get("featured") or [], ensure_ascii=False), "CN"))
+                         json.dumps(g.get("featured") or [], ensure_ascii=False),
+                         json.dumps(g.get("available") or [], ensure_ascii=False), "CN"))
         except (TypeError, ValueError):
             continue
     con = sqlite3.connect(DB)
     con.execute("""CREATE TABLE IF NOT EXISTS gacha_names(
         id INTEGER PRIMARY KEY, name TEXT NOT NULL, gacha_type TEXT,
-        started_at INTEGER, ended_at INTEGER, featured TEXT)""")
+        started_at INTEGER, ended_at INTEGER, featured TEXT, available TEXT)""")
     cols = {r[1] for r in con.execute("PRAGMA table_info(gacha_names)")}
     if "region" not in cols:
         con.execute("ALTER TABLE gacha_names ADD COLUMN region TEXT DEFAULT 'CN'")
+    if "available" not in cols:
+        con.execute("ALTER TABLE gacha_names ADD COLUMN available TEXT DEFAULT '[]'")
     con.execute("DELETE FROM gacha_names")          # 只保留国服口径，整表以 wiki 产物为准
     con.executemany("INSERT OR REPLACE INTO gacha_names"
-                    "(id,name,gacha_type,started_at,ended_at,featured,region)"
-                    " VALUES (?,?,?,?,?,?,?)", rows)
+                    "(id,name,gacha_type,started_at,ended_at,featured,available,region)"
+                    " VALUES (?,?,?,?,?,?,?,?)", rows)
     con.commit()
     print(f"卡池映射来自 wiki：{len(rows)} 条")
     con.close()

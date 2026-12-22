@@ -22,6 +22,8 @@ from .class_icons import icon_name
 from . import card_time, render, store
 from .db import DB_PATH
 from . import grand_view
+from .gacha_types import (KIND_SPECIAL, classify_pool, is_story_pool,
+                          source_for)
 from .nickname import plain as _nick_plain, to_html as _nick_html
 
 PKG = Path(__file__).resolve().parent.parent
@@ -41,6 +43,27 @@ CLASS_CN = {
 CE_FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 
 _BOND_CE_IDS: set[str] | None = None
+
+
+def _ids_set(value) -> set[int]:
+    """解析 featured/available 字段（JSON 字符串 / 集合 / 列表）→ 整数集合。"""
+    if not value:
+        return set()
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except (TypeError, ValueError):
+            return set()
+    out: set[int] = set()
+    try:
+        for x in value:
+            try:
+                out.add(int(x))
+            except (TypeError, ValueError):
+                continue
+    except TypeError:
+        return set()
+    return out
 
 
 def _bond_ce_ids() -> set[str]:
@@ -177,8 +200,9 @@ def build_all(model: dict, nums: dict, gtype: dict) -> dict:
             continue
         top.append({
             "name": nm,
-            "kind": "福袋" if g.get("gacha_type") == "chargeStone" else (
-                "常驻" if ("剧情" in nm or "常驻" in nm) else "限定"),
+            "kind": classify_pool(str(g.get("gacha_type") or ""), nm,
+                                  _ids_set(g.get("featured")),
+                                  _ids_set(g.get("available"))),
             "draws": int(draws_n), "five": 0, "four": 0, "faces": [], "records": 0,
             "time": datetime.fromtimestamp(int(g.get("started_at") or 0)).strftime("%Y-%m")
             if g.get("started_at") else "",
@@ -212,7 +236,7 @@ def _destiny_group(text: str) -> str | None:
 
 
 # 常驻性质、不能用来解释「歪出来」的池（新手池抽数巨大，会抢走所有判定）
-NORMAL_POOL_KEYS = ("剧情", "常驻", "新手教程", "友情")
+NORMAL_POOL_KEYS = ("常驻", "新手教程", "友情")
 
 
 def infer_pool(sid: int, ts: int, windows: list[tuple[int, int, int, str]],
@@ -234,7 +258,8 @@ def infer_pool(sid: int, ts: int, windows: list[tuple[int, int, int, str]],
         return max(on_up, key=lambda x: int(gacha_num.get(x[0], 0) or 0))[0]
     # ② 歪出来的：优先这个时间段你抽得最多的**限时**池（新手/剧情/友情池抽数会大得离谱）
     limited = [(gid, nm) for _st, _ed, gid, nm in opens
-               if not any(k in nm for k in NORMAL_POOL_KEYS)]
+               if not is_story_pool(nm)
+               and not any(k in nm for k in NORMAL_POOL_KEYS)]
     pool = limited or [(gid, nm) for _st, _ed, gid, nm in opens]
     return max(pool, key=lambda x: int(gacha_num.get(x[0], 0) or 0))[0]
 
@@ -328,8 +353,17 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         except Exception:
             cno = {}
         ce = by_id("SELECT id, name, rarity FROM craft_essences")
-        gtype = by_id("SELECT id, name, gacha_type, started_at, ended_at FROM gacha_names"
-                      " WHERE COALESCE(region, 'CN') = 'CN'")
+        try:
+            gtype = by_id("SELECT id, name, gacha_type, started_at, ended_at,"
+                          " featured, available FROM gacha_names"
+                          " WHERE COALESCE(region, 'CN') = 'CN'")
+        except sqlite3.Error:
+            gtype = by_id("SELECT id, name, gacha_type, started_at, ended_at,"
+                          " featured, '[]' AS available FROM gacha_names"
+                          " WHERE COALESCE(region, 'CN') = 'CN'")
+        for _g in gtype.values():
+            _g["featured"] = _ids_set(_g.get("featured"))
+            _g["available"] = _ids_set(_g.get("available"))
         try:
             ce_names = {int(r[0]): str(r[1] or "") for r in con.execute("SELECT id, name FROM ce_names")}
         except sqlite3.Error:
@@ -356,6 +390,19 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             pass
     finally:
         con.close()
+
+    def _pool_kind(gid: int, ginfo: dict | None = None) -> str:
+        g = ginfo if ginfo else (gtype.get(int(gid)) or {})
+        return classify_pool(str(g.get("gacha_type") or ""),
+                             str(g.get("name") or ""),
+                             featured_map.get(int(gid)) or g.get("featured") or (),
+                             g.get("available") or ())
+
+    def _pool_source(gid: int, sid: int) -> str:
+        g = gtype.get(int(gid)) or {}
+        return source_for(_pool_kind(gid, g),
+                          featured_map.get(int(gid)) or g.get("featured") or (),
+                          g.get("available") or (), sid)
 
     ug = rep["userGame"][0]
     upd = (rep.get("__updated__") or {}).get("userLogin") or rep.get("userLogin") or [{}]
@@ -579,9 +626,10 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             if int(gacha_num.get(gid, 0) or 0) <= 0:
                 continue
             feats = featured_map.get(gid) or ()
+            avail = g.get("available") or set()
             grp = _destiny_group(str(g.get("name") or ""))
-            if sid in feats:
-                cands.append((gid, str(g.get("gacha_type") or ""), len(feats)))
+            if sid in feats or (_pool_kind(gid, g) == KIND_SPECIAL and sid in avail):
+                cands.append((gid, str(g.get("gacha_type") or ""), len(feats) or len(avail)))
             elif grp:
                 # Destiny Order：按职阶分组判断（没有固定 UP 名单）
                 cls = str((svt.get(sid) or {}).get("servant_class") or "").lower()
@@ -635,10 +683,12 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         cat = _category(sid)
         if typ == "chargeStone":
             return False
+        if _pool_kind(gid, g) == KIND_SPECIAL:
+            return int(sid) in (g.get("available") or set())
         ov = _SPOOK_OVERRIDE.get(gid)
         if ov:
             return cat in ov
-        if "剧情" in nm or "常驻" in nm:
+        if is_story_pool(nm) or "常驻" in nm:
             return True
         return cat == "常驻"
 
@@ -708,7 +758,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
 
     def is_normal_pool(gid: int) -> bool:
         nm = str((gtype.get(gid) or {}).get("name") or "")
-        return "剧情" in nm or "常驻" in nm
+        return is_story_pool(nm)
 
     yg = []
     seen_sid: set[int] = set()
@@ -738,16 +788,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         if gid and is_normal_pool(gid):
             # 常驻 / 剧情池不单独成框：先记「来源未确定」，年度自选判定会认领其中一只
             gid, src = 0, "unknown"
-            ginfo = {}
-        else:
-            ginfo = gtype.get(gid) or {}
-        feats = {int(x) for x in (featured_map.get(gid) or []) if str(x).isdigit()}
-        if gid and str(ginfo.get("gacha_type") or "") == "chargeStone":
-            src = "bag"
-        elif gid and sid in feats:
-            src = "up"
-        elif gid:
-            src = "off"
+        if gid:
+            src = _pool_source(gid, sid)
         elif is_non_gacha(ts):
             src = "gift"                  # 那两个都找不到 + 期间没抽卡 → 赠送
         yg.append({
@@ -776,16 +818,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         gid = match_pool(sid, ts) or attribute_pool(sid, ts)
         if gid and is_normal_pool(gid):
             gid, src = 0, "unknown"        # 同上：交给年度自选判定
-            ginfo = {}
-        else:
-            ginfo = gtype.get(gid) or {}
-        feats = {int(x) for x in (featured_map.get(gid) or []) if str(x).isdigit()}
-        if gid and str(ginfo.get("gacha_type") or "") == "chargeStone":
-            src = "bag"
-        elif gid and sid in feats:
-            src = "up"
-        elif gid:
-            src = "off"
+        if gid:
+            src = _pool_source(gid, sid)
         elif is_non_gacha(ts):
             src = "gift"
         else:
@@ -824,13 +858,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         ts, gid = recs[-1]
         if gid and is_normal_pool(gid):
             continue
-        ginfo = gtype.get(gid) or {}
-        feats = {int(x) for x in (featured_map.get(gid) or []) if str(x).isdigit()}
-        if str(ginfo.get("gacha_type") or "") == "chargeStone":
-            src = "bag"
-        else:
-            # 逐抽记录只能证明「这个池抽到了他」，是不是 UP 还要看 UP 名单
-            src = "up" if sid in feats else "off"
+        # 逐抽记录只能证明「这个池抽到了他」，来源按池类型/UP/可获得名单判定
+        src = _pool_source(gid, sid)
         s_meta = svt.get(sid, {})
         yg.append({
             "svt_id": sid, "name": s_meta.get("name", ""), "cno": cno.get(sid, 0),
@@ -918,14 +947,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             _gid = match_pool(_sid, _ts) or attribute_pool(_sid, _ts)
             if _gid and is_normal_pool(_gid):
                 continue
-            _gi = gtype.get(_gid) or {}
-            _feats = {int(x) for x in (featured_map.get(_gid) or []) if str(x).isdigit()}
-            if str(_gi.get("gacha_type") or "") == "chargeStone":
-                _src = "bag"
-            elif _gid and _sid in _feats:
-                _src = "up"
-            elif _gid:
-                _src = "off"
+            if _gid:
+                _src = _pool_source(_gid, _sid)
             else:
                 _src = "gift"          # 没有卡池线索 = 赠送
             _meta_s = svt.get(_sid, {})
@@ -1034,11 +1057,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         elif not gid:
             name, kind = "来源未确定", "未知"
             gkey = -1
-        elif str(ginfo.get("gacha_type") or "") == "chargeStone":
-            kind = "福袋"
-            gkey = f"n:{name}"
         else:
-            kind = "常驻" if ("剧情" in name or "常驻" in name) else "限定"
+            kind = _pool_kind(gid, ginfo)
             # 同一个卡池「复刻 / 隔几天再开」会有多个 gachaId，按池名合并成一个框：
             # 否则同一个 UP 池的歪卡会被拆到不同框里，看不出「这是同一个池抽的」
             gkey = f"n:{name}"
@@ -1141,8 +1161,9 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
                 _nm = (_g.get("name") or "").replace("\n", " ").strip()
                 year_pool_draws.append({
                     "gid": int(_gid), "name": _nm or f"#{_gid}",
-                    "kind": ("福袋" if _t == "chargeStone"
-                             else ("常驻" if ("常驻" in _nm or "剧情" in _nm) else "限定")),
+                    "kind": classify_pool(_t, _nm,
+                                          featured_map.get(int(_gid)) or _g.get("featured"),
+                                          _g.get("available")),
                     "draws": _n, "ts": _st,
                 })
         except Exception:
@@ -1479,8 +1500,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             sid = int(r["objectId"])
             if int((svt.get(sid) or {}).get("rarity") or 0) == 4:
                 four_n += 1
-        kind = "福袋" if g.get("gacha_type") == "chargeStone" else (
-            "常驻" if "剧情" in (g.get("name") or "") or "常驻" in (g.get("name") or "") else "限定")
+        kind = _pool_kind(int(gid), g)
         pools.append({
             "kind": kind,
             "faces": faces[:12],
@@ -1505,8 +1525,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
                 continue
             top.append({
                 "name": nm,
-                "kind": "福袋" if g.get("gacha_type") == "chargeStone" else (
-                    "常驻" if "剧情" in nm else "限定"),
+                "kind": _pool_kind(int(gid), g),
                 "draws": draws_n, "five": 0, "four": 0, "faces": [], "records": 0,
                 "time": datetime.fromtimestamp(started).strftime("%Y-%m"),
                 "last_ts": 0,
@@ -1668,7 +1687,7 @@ def attribute_open_pool(nums: dict, sid: int, ts: int) -> tuple[int, str]:
         con = _conn()
         try:
             rows = con.execute(
-                "SELECT id, name, gacha_type, started_at, ended_at, featured"
+                "SELECT id, name, gacha_type, started_at, ended_at, featured, available"
                 " FROM gacha_names WHERE COALESCE(region,'CN')='CN'").fetchall()
         finally:
             con.close()
@@ -1687,20 +1706,19 @@ def attribute_open_pool(nums: dict, sid: int, ts: int) -> tuple[int, str]:
         if str(r["gacha_type"] or "") == "friendPoint":
             continue
         # 剧情/常驻池一直开着，不能拿它解释「这次是哪抽来的」
-        if any(k in str(r["name"] or "") for k in ("剧情", "常驻", "新手教程")):
+        nm = str(r["name"] or "")
+        if is_story_pool(nm) or any(k in nm for k in ("常驻", "新手教程")):
             continue
-        cands.append((n, gid, str(r["gacha_type"] or ""), r["featured"]))
+        cands.append((n, gid, str(r["gacha_type"] or ""), nm,
+                      _ids_set(r["featured"]), _ids_set(r["available"])))
     if not cands:
         return 0, ""
-    cands.sort(reverse=True)
-    n, gid, typ, feat = cands[0]
+    cands.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    _n, gid, typ, nm, feats, avail = cands[0]
     if typ == "chargeStone":
         return gid, "bag"
-    try:
-        ids = {int(x) for x in json.loads(feat or "[]")}
-    except Exception:
-        ids = set()
-    return gid, ("up" if int(sid) in ids else "off")
+    kind = classify_pool(typ, nm, feats, avail)
+    return gid, source_for(kind, feats, avail, int(sid))
 
 
 def refresh_usv_year(model: dict, meta: dict | None = None) -> dict:
@@ -1794,16 +1812,22 @@ def refresh_usv_year(model: dict, meta: dict | None = None) -> dict:
                     from .db import _conn
                     con = _conn()
                     try:
-                        r = con.execute("SELECT name, gacha_type FROM gacha_names WHERE id=?",
-                                        (gid,)).fetchone()
+                        r = con.execute(
+                            "SELECT name, gacha_type, featured, available"
+                            " FROM gacha_names WHERE id=?", (gid,)).fetchone()
                         ginfo = dict(r) if r else {}
+                        ginfo["featured"] = _ids_set(ginfo.get("featured"))
+                        ginfo["available"] = _ids_set(ginfo.get("available"))
                     finally:
                         con.close()
                 except Exception:
                     ginfo = {}
                 target = {"gid": gid, "name": str(ginfo.get("name") or "来源未确定"),
-                          "kind": "福袋" if str(ginfo.get("gacha_type") or "") == "chargeStone"
-                          else "限定", "draws": 0, "cards": [], "ts": ts}
+                          "kind": classify_pool(str(ginfo.get("gacha_type") or ""),
+                                                str(ginfo.get("name") or ""),
+                                                ginfo.get("featured"),
+                                                ginfo.get("available")),
+                          "draws": 0, "cards": [], "ts": ts}
                 pools.append(target)
         target["cards"].append(card)
         target["ts"] = max(int(target.get("ts") or 0), ts)
@@ -1952,8 +1976,8 @@ def refresh_year_pool_draws(model: dict, nums: dict | None = None) -> dict:
         con = _conn()
         try:
             rows = con.execute(
-                "SELECT id, name, gacha_type, started_at FROM gacha_names"
-                " WHERE COALESCE(region,'CN')='CN'").fetchall()
+                "SELECT id, name, gacha_type, started_at, featured, available"
+                " FROM gacha_names WHERE COALESCE(region,'CN')='CN'").fetchall()
             ny = con.execute(
                 "SELECT name, started_at FROM gacha_names WHERE name LIKE '新年%'"
                 " ORDER BY started_at ASC").fetchall()
@@ -1986,8 +2010,7 @@ def refresh_year_pool_draws(model: dict, nums: dict | None = None) -> dict:
             continue
         out.append({
             "gid": gid, "name": nm or f"#{gid}",
-            "kind": ("福袋" if t == "chargeStone"
-                     else ("常驻" if ("常驻" in nm or "剧情" in nm) else "限定")),
+            "kind": classify_pool(t, nm, _ids_set(r[4]), _ids_set(r[5])),
             "draws": n, "ts": st,
         })
     model["year_pool_draws"] = out
@@ -2010,14 +2033,16 @@ def refresh_sources(model: dict) -> dict:
 
         con = _conn()
         try:
-            gtype = {int(r[0]): dict(zip(("name", "gacha_type"), r[1:]))
-                     for r in con.execute(
-                         "SELECT id, name, gacha_type FROM gacha_names"
-                         " WHERE COALESCE(region,'CN')='CN'")}
-            feats = {int(r[0]): {int(x) for x in json.loads(r[1] or "[]")}
-                     for r in con.execute(
-                         "SELECT id, featured FROM gacha_names"
-                         " WHERE featured IS NOT NULL AND featured NOT IN ('[]','')")}
+            gtype = {}
+            for r in con.execute(
+                    "SELECT id, name, gacha_type, featured, available FROM gacha_names"
+                    " WHERE COALESCE(region,'CN')='CN'"):
+                gtype[int(r[0])] = {
+                    "name": str(r[1] or ""),
+                    "gacha_type": str(r[2] or ""),
+                    "featured": _ids_set(r[3]),
+                    "available": _ids_set(r[4]),
+                }
         finally:
             con.close()
     except Exception:
@@ -2025,16 +2050,25 @@ def refresh_sources(model: dict) -> dict:
 
     changed = False
     for e in pools:
+        egid = int(e.get("gid") or 0)
+        if egid and egid in gtype and e.get("kind") not in ("自选", "赠送", "未知"):
+            g = gtype[egid]
+            nk = classify_pool(g["gacha_type"], g["name"],
+                               g["featured"], g["available"])
+            if e.get("kind") != nk:
+                e["kind"] = nk
+                changed = True
         for c in e.get("cards") or []:
-            if c.get("src") in ("self", "gift", "pick", "unknown"):
+            if c.get("src") in ("self", "gift", "pick"):
                 continue
             gid = int(c.get("pool_id") or 0)
             if not gid or gid not in gtype:
                 continue
-            if str(gtype[gid].get("gacha_type") or "") == "chargeStone":
-                new = "bag"
-            else:
-                new = "up" if int(c.get("svt_id") or 0) in feats.get(gid, set()) else "off"
+            g = gtype[gid]
+            kind = classify_pool(g["gacha_type"], g["name"],
+                                 g["featured"], g["available"])
+            new = source_for(kind, g["featured"], g["available"],
+                             int(c.get("svt_id") or 0))
             if new != c.get("src"):
                 c["src"] = new
                 changed = True
@@ -2382,12 +2416,17 @@ def card_html(model: dict) -> str:
         return (f'<div class="ycell"><img src="../assets/{g["face"]}">'
                 f'{badge}{cnt}{date}{new}{gone}</div>')
 
-    def _short_name(name: str, cards: list | None = None, gid: int = 0) -> str:
+    def _short_name(name: str, cards: list | None = None, gid: int = 0,
+                    kind: str = "") -> str:
         """优先用维护表（overrides/gacha_short.json）里的短名，其次按规则推导。"""
         from .poolname import short as _short
 
-        up = next((c.get("name") for c in (cards or []) if c.get("src") == "up"), "")
-        up = up or next((c.get("name") for c in (cards or []) if not c.get("unknown")), "")
+        up = ""
+        if kind != KIND_SPECIAL:
+            up = next((c.get("name") for c in (cards or [])
+                       if c.get("src") == "up"), "")
+            up = up or next((c.get("name") for c in (cards or [])
+                             if not c.get("unknown")), "")
         return _short(name, up, gid or None)
 
     def _ypool_inner(e: dict) -> str:
@@ -2398,7 +2437,8 @@ def card_html(model: dict) -> str:
         else:
             # 「福袋」已经标在每张卡左上角，框下只留抽数
             tail = f'{e["draws"]:,}<s>抽</s>'
-        name = _short_name(e.get("name") or "", e.get("cards"), e.get("gid") or 0)
+        name = _short_name(e.get("name") or "", e.get("cards"),
+                           e.get("gid") or 0, e.get("kind") or "")
         when = ""
         try:
             if e.get("ts"):
