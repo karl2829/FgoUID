@@ -3,8 +3,8 @@ module: gacha-history
 title: 抽卡记录
 status: stable
 updated: 2026-12-22
-code: [core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/gacha_featured.py, core/rating.py, core/poolname.py, core/account_card.py, commands/gacha_history.py, commands/runtime.py]
-tests: [tests/test_hist_store.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_pool_window.py]
+code: [core/class_icons.py, core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/gacha_featured.py, core/rating.py, core/poolname.py, core/account_card.py, commands/gacha_history.py, commands/runtime.py]
+tests: [tests/test_class_icons.py, tests/test_hist_store.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_pool_window.py]
 depends: [login-import, gacha-event]
 ---
 
@@ -444,6 +444,7 @@ depends: [login-import, gacha-event]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-22 | 职阶图标统一：档案/年度抽卡记录的职阶图标改本地 `assets/cls_*`（无 jsDelivr 远程金图）；未定位占位改 `cls_unknown.png`，不再借用兽阶/问号 | 本次 |
 | 2026-12-19 | 抽卡排行前三名改用升级版 192px 金/银/铜月桂徽章（1 名带小星冠，银/铜区分 2/3）；与素材掉落/档案/硬币共用同一套素材 | 本次 |
 | 2026-12-18 | 抽卡记录单池时头像区收紧并与「五星来源」同行右置；抽卡明细行高统一（min-height 82px 两层池名不再跳动）、顶部统计条 mi 13px/mv 22px 加间距；全部记录名 12px；页脚 #8E9CB0 | 本次 |
 | 2026-12-18 | 全部记录网格 8 列→9 列（头像 84→90px；横向间距 40→22px、行距收紧，图高约 7.1k→6.4k px）| 本次 |

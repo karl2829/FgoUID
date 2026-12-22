@@ -18,6 +18,7 @@ from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
 
+from .class_icons import icon_name
 from . import card_time, render, store
 from .db import DB_PATH
 from . import grand_view
@@ -36,14 +37,6 @@ CLASS_CN = {
     "ruler": "裁定者", "avenger": "复仇者", "alterEgo": "他人格",
     "moonCancer": "月之癌", "foreigner": "降临者", "pretender": "伪装者",
     "shielder": "盾兵", "beast": "兽", "grandCaster": "冠位魔术师",
-}
-CLASS_ICON = "https://cdn.jsdelivr.net/gh/karl2829/fgo-images@main/fgo/classes/{}_gold.png"
-CLASS_ICON_KEY = {
-    "saber": "saber", "archer": "archer", "lancer": "lancer", "rider": "rider",
-    "caster": "caster", "assassin": "assassin", "berserker": "berserker",
-    "ruler": "ruler", "avenger": "avenger", "alterEgo": "alterego",
-    "moonCancer": "mooncancer", "foreigner": "foreigner", "pretender": "pretender",
-    "beast": "beast",
 }
 CE_FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 
@@ -84,8 +77,8 @@ def _class_rows(cnt, totals: dict) -> list[dict]:
         tot = int(totals.get(k) or v)
         rows.append({
             "cls": k, "name": CLASS_CN.get(k, k), "n": int(v),
-            "icon": f"cls_{CLASS_ICON_KEY.get(k, 'saber')}.png",
-            "icon_url": CLASS_ICON.format(CLASS_ICON_KEY.get(k, "saber")),
+            "icon": icon_name(k, tier="gold"),
+            "icon_url": "",
             "total": tot, "pct": round(int(v) / max(tot, 1) * 100),
         })
     return rows
@@ -1344,8 +1337,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             "cls": gcls,
             "slot": grand_slot_of(gcls),
             "np": int(r.get("treasureDeviceLv") or 0),
-            "icon": f"cls_{CLASS_ICON_KEY.get(gcls, 'saber')}.png",
-            "icon_url": CLASS_ICON.format(CLASS_ICON_KEY.get(gcls, "saber")),
+            "icon": icon_name(gcls, rarity=5),
+            "icon_url": "",
             "name": meta.get("name", ""),
             "lv": int(r.get("lv") or 0),
             "face": f"face_{sid}.png", "face_url": FACE.format(sid),
@@ -2378,7 +2371,7 @@ def card_html(model: dict) -> str:
         badge = f'<span class="tg {_cls}">{_tag}</span>'
         if g.get("unknown"):
             return (f'<div class="ycell unk">{badge}'
-                    '<img src="../assets/cls_beast.png"></div>')
+                    '<img src="../assets/cls_unknown.png"></div>')
         gone = '<span class="gone">已变还</span>' if not g.get("owned", True) else ""
         _yr = str(model.get("year") or "")
         new = (f'<span class="newtag">{_yr}</span>'
@@ -2649,10 +2642,10 @@ async def get_card_png(model: dict, quality: str = "std") -> bytes | None:
     if model.get("push"):
         mapping[model["push"]["face"]] = model["push"]["face_url"]
     images = await asyncio.to_thread(card_fetch.remote_images, mapping, 4)
-    # 「未定位」占位用的官方「?」职阶图标是本地素材，要显式喂给渲染器
-    local_q = PKG / "assets" / "cls_beast.png"
+    # 「未定位」占位用的未知职阶图标是本地素材，要显式喂给渲染器
+    local_q = PKG / "assets" / "cls_unknown.png"
     if local_q.is_file():
-        images["../assets/cls_beast.png"] = local_q.read_bytes()
+        images["../assets/cls_unknown.png"] = local_q.read_bytes()
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
                                   extra_images=images, bleed=40, margin=8)
     try:

@@ -13,7 +13,8 @@ import hashlib
 from pathlib import Path
 
 from . import db
-from .stars import span as _star_span, tier as _star_tier
+from .class_icons import icon_name
+from .stars import span as _star_span
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 FOOT = "数据来源　fgo-wiki・Atlas Academy API　｜　版权所有　TYPE-MOON / FGO PROJECT"
@@ -24,14 +25,7 @@ def _hash_url(url: str) -> str:
 
 
 def _class_icon(klass: str, rarity) -> str:
-    k = (klass or "").lower()
-    t = _star_tier(rarity)
-    suffix = "" if t == "gold" else f"_{t}"
-    for name in (f"cls_{k}{suffix}.png", f"cls_{k}.png", "cls_13.png"):
-        if k and (ASSETS / name).is_file():
-            return name
-    return "cls_13.png"
-
+    return icon_name(klass, rarity)
 
 def _stars_html(rarity) -> str:
     html = _star_span(rarity)

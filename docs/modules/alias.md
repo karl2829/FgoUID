@@ -3,8 +3,8 @@ module: alias
 title: 别名系统
 status: stable
 updated: 2026-12-22
-code: [core/aliases.py, core/alias_card.py, core/db.py, tools/fix_default_aliases.py, tools/sync_from_wiki.py, commands/alias.py, commands/runtime.py]
-tests: [tests/test_aliases.py, tests/test_alias_card.py, tests/test_query_rules.py, tests/test_alias_clean.py]
+code: [core/class_icons.py, core/aliases.py, core/alias_card.py, core/db.py, tools/fix_default_aliases.py, tools/sync_from_wiki.py, commands/alias.py, commands/runtime.py]
+tests: [tests/test_class_icons.py, tests/test_aliases.py, tests/test_alias_card.py, tests/test_query_rules.py, tests/test_alias_clean.py]
 depends: [wiki-data, search-routing]
 ---
 
@@ -155,6 +155,7 @@ wiki alias_map.json → sync_from_wiki → aliases 表 → alias_targets/alias_t
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-22 | 职阶图标统一：别名卡条目职阶图标改指根 `assets/cls_*`（`core/class_icons.py`），`BeastEresh` 等兽阶归 `beast`，未知用 `cls_unknown.png` | 本次 |
 | 2026-12-18 | 页脚字号 10.5→12.5px、颜色 #8E9CB0 提亮 | 本次 |
 | 2026-12-20 | `sync_from_wiki` 写入前按 canonical 正式名过滤别名：旧中文试译名转正后不再重复进 `aliases` | 本次 |
 | 2026-12-18 | 别名库卡标题 44px、职阶显示改全中文（由「伪」→「伪装者」等）、内边距 40、bleed 40 | 本次 |

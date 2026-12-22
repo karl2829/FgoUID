@@ -25,11 +25,13 @@ from datetime import datetime
 from pathlib import Path
 
 from . import render, store
+from .class_icons import icon_name
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "teams_card2.html"
 CARD_ASSETS = PKG / "card" / "assets"
 TEAM_ASSETS = CARD_ASSETS / "teams"
+CLASS_ASSETS = PKG / "assets"
 
 FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 CE_FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
@@ -126,7 +128,7 @@ def _seat_head(seat: dict) -> dict:
     tier = _tier(rarity)
     grand = bool(seat.get("grand"))
     icon = (f"grandcls_{int(seat.get('grand_cls') or 0)}.png" if grand
-            and seat.get("grand_cls") else f"{seat.get('cls_key') or 'saber'}_{tier}.png")
+            and seat.get("grand_cls") else icon_name(seat.get("cls_key"), tier=tier))
     return {
         "sid": sid, "rarity": rarity, "tier": tier, "grand": grand, "icon": icon,
         "name": _esc(seat.get("name") or ""),
@@ -411,7 +413,7 @@ def _crop_ce_images(images: dict) -> dict:
 
 
 def _local(name: str) -> bytes | None:
-    for fp in (CARD_ASSETS / name, TEAM_ASSETS / name):
+    for fp in (CLASS_ASSETS / name, CARD_ASSETS / name, TEAM_ASSETS / name):
         if fp.is_file():
             try:
                 return fp.read_bytes()
@@ -549,8 +551,7 @@ async def get_png(model: dict, quality: str = "std") -> bytes | None:
                 continue                     # 冠位图标走远程
             if grand_mode and s0.get("grand") and s0.get("grand_cls"):
                 continue                     # 冠位图标走远程；普通席位仍用本地
-            cls_names.add(f"{s0.get('cls_key') or 'saber'}_"
-                          f"{_tier(int(s0.get('rarity') or 0))}.png")
+            cls_names.add(icon_name(s0.get("cls_key"), tier=_tier(int(s0.get("rarity") or 0))))
     for nm in cls_names:
         blob = _local(nm)
         if blob:
