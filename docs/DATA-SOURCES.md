@@ -56,7 +56,7 @@ fgo<功能>
 | 追加技能 5 条（名称/描述/图标/Lv.1~10 数值）| wiki raw `appendPassive` → wiki `card-render/build_data.py` → `data/servant_cards.json` | `servant_card_entities.append_skills` |
 | 立绘 / 宝具卡面 / 技能图标 | Atlas CDN（**JP 原版优先，CN 兜底**）：`CharaGraph/{id}/…`、`Servants/Commands/{id}/…`、`SkillIcons/…` | `data/FGOUID/art_v2/`（LRU 1200MB）|
 | 指令卡/星级/徽标 | 本地 `card/assets/`（随包）| 无 |
-| 职阶图标 | 本地 `assets/cls_*`（`tools/make_class_icons.py` 从 fgo-wiki 官方菱形职阶徽章生成）| 无 |
+| 职阶图标 | 本地 `assets/cls_*`（`tools/make_class_icons.py` 映射**解包 `DownloadClassIconsAtlas` 切片**生成，15 职阶 × 3 档）| 无 |
 | 别名命中 | `aliases`（wiki alias_map + 内置例外）| DB |
 
 ### 3.2 礼装卡 `fgo礼装`
@@ -273,7 +273,7 @@ fgo<功能>
 | 用途 | 路径 | 来源 |
 |---|---|---|
 | 星级（1★~5★ 整条） | `assets/star1.png`~`star5.png` + `card/assets/star*.png` | 解包 `CommonUIAtlas` 的 单星/★★/★★★/★★★★/★★★★★ 切片；3★ 染银、1★/2★ 染铜、4★/5★ 原始金 |
-| 职阶图标（全卡统一） | 根 `assets/cls_<class>{,_silver,_bronze}.png` + `assets/cls_unknown.png` | 统一为官方菱形职阶徽章：`tools/make_class_icons.py` 从 fgo-wiki `assets/classes`（80×80 官方金银铜）生成 176×176；`Beast*` → `beast`、`loreGrandCaster` → `caster`、U-奥尔加玛丽/UnBeast/未知 → `cls_unknown`，映射只在 `core/class_icons.py` 维护 |
+| 职阶图标（全卡统一） | 根 `assets/cls_<class>{,_silver,_bronze}.png` + `assets/cls_unknown.png` | 统一为解包 `DownloadClassIconsAtlas` 切片（82×82，15 职阶金/银/铜齐全，`tools/make_class_icons.py` 放大为 176×176；**素材规则：优先解包，缺切片列清单提醒维护者补充，不静默用 CDN/fgo-wiki 转绘**）；`cls_unknown` 暂为问号占位（解包无 unknown 切片，待补充）；`Beast*` → `beast`、`loreGrandCaster` → `caster`、U-奥尔加玛丽/UnBeast/未知 → `cls_unknown`，映射只在 `core/class_icons.py` 维护 |
 | 冠位卡用图标 | `assets/grand/bond_ce.png`、`assets/grand/ce_mb_star.png` | 解包 `CommonUIAtlas`（羁绊礼装圆章、满破星 `icon_star_small_gold`） |
 | 指令卡（从者卡） | `card/assets/card_Q.png` / `card_A.png` / `card_B.png` | 现有英文版（Quick/Arts/Buster）；**中文版已拼好放在 `assets/cards/cmd_*.png`**，要换随时可换 |
 | 指令卡 / 宝具卡 / 暴击卡（通用，正方形 270×270） | `assets/cards/cmd_*.png`、`crit_*.png`、`np_*.png`（各红/蓝/绿 3 张） | **三层**：解包 `CommandAtlas` 卡底 + 颜色图标（`ef_cardsealed_burst` / `ef_star_burst_blue` / `ef_ring_green_slash`）+ 自绘文字（`tools/make_card_assets.py`，字体栈同卡片标题：本地商业字体 > Noto Serif SC Black）|
@@ -295,5 +295,7 @@ fgo<功能>
 2. **卡片模板里的 `../assets/` 指向模板所在目录的上级**：`templates/` → 插件 `assets/`，
    `card/templates/` → `card/assets/`。两边都要放的文件（星级图）必须**两处都复制**；
 3. **星级只能用 `core/stars.py` 的 `span()`**（图片）或 `text()`（纯文本），不要再手写 `★`；
-4. **职阶图标恢复/重建**统一用 `tools/make_class_icons.py` 从 fgo-wiki 官方 `assets/classes` 重建并提交 `assets/cls_*`，不要从旧图集猜切片，也不要再复制到 `card/assets/`；映射/兜底只在 `core/class_icons.py`；
+4. **职阶图标恢复/重建**统一用 `tools/make_class_icons.py` 从**解包** `DownloadClassIconsAtlas` 切片重建并提交 `assets/cls_*`（缺解包切片脚本会提醒补充，不要用 fgo-wiki `assets/classes` 的转绘图兜底，尤其特殊职阶那张已严重掉色/镂空）；不要复制到 `card/assets/`；映射/兜底只在 `core/class_icons.py`；
 5. 大批量改礼装/从者显示后，**现场出图验证**（`tools/ws_test.sh`），不要只看单元测试。
+
+> **素材规则（2026-12-22）**：静态图标优先使用游戏解包素材；解包缺少素材时提醒维护者补充，不要静默用 CDN/截图/损坏转绘图替代。职阶图标的具体映射见 `tools/make_class_icons.py::UNPACKED_SLICES`。
