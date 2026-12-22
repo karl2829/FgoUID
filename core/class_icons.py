@@ -2,9 +2,10 @@
 """职阶图标统一入口。
 
 唯一规范素材：``assets/cls_<key>.png``（金）、``assets/cls_<key>_silver.png``、
-``assets/cls_<key>_bronze.png``，统一为官方菱形职阶徽章；``assets/cls_unknown.png``
-是未知/未定位占位（官方未知职阶图标）。所有卡片/模块不要自己拼 ``cls_<原始职阶>.png``，
-一律先经这里归一化并做存在性兜底。
+``assets/cls_<key>_bronze.png``，统一为官方菱形职阶徽章，来自解包
+``DownloadClassIconsAtlas`` 切片（``tools/make_class_icons.py``）；``assets/cls_unknown.png``
+是未知/未定位问号占位（解包暂无官方 unknown 切片，缺图时提醒维护者补充）。
+所有卡片/模块不要自己拼 ``cls_<原始职阶>.png``，一律先经这里归一化并做存在性兜底。
 """
 from __future__ import annotations
 

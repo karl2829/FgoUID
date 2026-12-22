@@ -630,7 +630,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
-| 2026-12-22 | 职阶图标统一：根 `assets/cls_*` 改用官方菱形徽章（`tools/make_class_icons.py` 从 fgo-wiki 生成），新增 `cls_unknown.png`；`core/class_icons.py` 统一映射 `Beast*`/`BeastEresh`、`loreGrandCaster`、`U-OlgaMarie*`/UnBeast，全卡改用 helper；`card/assets` 第二套职阶图标与 `card/fetch` 别名移除；`cls_13`/问号占位废弃 | 本次 |
+| 2026-12-22 | 职阶图标统一：根 `assets/cls_*` 改用官方菱形徽章（**优先解包**：`tools/make_class_icons.py` 映射 `DownloadClassIconsAtlas` 的 15 职阶 × 金/银/铜切片生成 176px；fgo-wiki 转绘图特殊职阶掉色/镂空弃用）；`core/class_icons.py` 统一映射 `Beast*`/`BeastEresh`、`loreGrandCaster`、`U-OlgaMarie*`/UnBeast，全卡改用 helper；`card/assets` 第二套职阶图标与 `card/fetch` 别名移除；`cls_13` 不再冒充未知，未定位改独立问号占位 `cls_unknown.png`（解包暂无 unknown 切片，缺素材提醒补充） | 本次 |
 | 2026-12-18 | 特殊从者展示修复：NP 标题只保留短标签（所长共用宝具不标阶段；长「战斗形象「…」」不再挤压折行），新增全宽 `.setbar` 套装/形态切换条替代旧 sethint，套号提示命令优先人工短别名（`fgo所长 2`）；`_form_label` 改短阶段标签；测试/文档同步 | 本次 |
 | 2026-12-18 | 文档同步：资料卡模板行改「公共骨架（不引用 base_card.html）」 | 本次 |
 | 2026-12-18 | 从者卡宝具名「首字裁切」经原字体字形比对，判定为 `skewX(-7deg)` 斜切效果而非裁切，未改 CSS；立绘卡叠加来源字 9→11px 提亮，#8E9CB0 页脚提亮 | 本次 |

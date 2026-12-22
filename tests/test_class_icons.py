@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from core.class_icons import ASSETS, icon_name, normalize_class
+from core.class_icons import ASSETS, CANONICAL_CLASSES, icon_name, normalize_class
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -42,6 +42,20 @@ def test_icon_name_tiers_and_fallbacks():
         assert p.is_file(), name
         with Image.open(p) as im:
             assert im.size == (176, 176)
+
+
+def test_all_canonical_classes_have_all_three_tiers():
+    """15 个规范职阶 × 金/银/铜都必须有 176px 解包生成素材。"""
+    for cls in sorted(CANONICAL_CLASSES):
+        for tier in ("gold", "silver", "bronze"):
+            name = f"cls_{cls}.png" if tier == "gold" else f"cls_{cls}_{tier}.png"
+            p = ASSETS / name
+            assert p.is_file(), name
+            with Image.open(p) as im:
+                assert im.size == (176, 176)
+                assert im.mode == "RGBA"
+    with Image.open(ASSETS / "cls_unknown.png") as im:
+        assert im.size == (176, 176)
 
 
 def test_every_db_class_has_icons():
