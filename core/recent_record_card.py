@@ -118,7 +118,8 @@ def _sum_grid(data: dict) -> str:
         f'<span class="sep"></span>{_tag("off", "歪")} {int(st.get("off") or 0)}'
         f'<span class="sep"></span>{_tag("bag", "福袋")} {int(st.get("bag") or 0)}'
         f'<span class="sep"></span>{_tag("normal", "常驻")} {int(st.get("normal") or 0)}'
-        '</div>')
+        f'<span class="sep"></span><span class="rate">UP 命中率 '
+        f'{float(st.get("up_rate") or 0):.1f}%</span></div>')
     yps = (f'<div class="yps {size_cls}" style="position:relative;height:{height}px">'
            f'{"".join(rows)}</div>')
     if single:
