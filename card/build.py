@@ -16,8 +16,10 @@ from pathlib import Path
 from typing import Optional
 
 try:                                    # 包内正常导入
+    from ..core.class_icons import icon_name
     from ..core.stars import span as _star_span
 except ImportError:                     # 测试把 card 当顶层包时
+    from core.class_icons import icon_name
     from core.stars import span as _star_span
 
 HERE = Path(__file__).resolve().parent          # FGOUID/card
@@ -379,7 +381,7 @@ def build_html(data: dict, hero_only: bool = False, lang: str = "zh", skill: str
         "TL_BADGE": ('<div class="tl-badge">日服试译 · 非官方</div>'
                      if data.get("translated") and lang != "jp" else ""),
         "CLASS_EN": klass.upper(),
-        "CLASS_ICON": "%s_%s.png" % (klass, "gold" if rarity >= 4 else ("silver" if rarity == 3 else "bronze")) if klass else "saber_gold.png",
+        "CLASS_ICON": icon_name(klass, rarity) if klass else "cls_unknown.png",
         "ATK": f'{int(data["atk"]):,}' if isinstance(data.get("atk"), int) else data.get("atk", ""),
         "HP": f'{int(data["hp"]):,}' if isinstance(data.get("hp"), int) else data.get("hp", ""),
         "ATK_RANK": _rank_cell(data.get("stat_ranks"), "atk"),

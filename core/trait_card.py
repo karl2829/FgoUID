@@ -8,6 +8,8 @@ import html as _html
 from pathlib import Path
 
 from . import render, store
+from .class_icons import icon_name
+from .class_icons import icon_name
 from .class_names import class_cn as _class_cn, trait_name as _trait_name
 from .form_ui import (MarkerAllocator, pattern_badge,
                        pattern_legend_html)
@@ -15,7 +17,6 @@ from .parsing import FILTER_HINT, MAX_SERVANTS, select_servants
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "trait_card.html"
-ASSETS = PKG / "assets"
 WIDTH, BLEED, MARGIN = 1080, 40, 8
 FOOT = "数据来源　fgo-wiki　｜　版权所有　TYPE-MOON / FGO PROJECT"
 EYEBROW = "特 性"
@@ -36,32 +37,8 @@ def _png_height(png: bytes) -> int:
 
 
 def class_asset(cls: str, rarity: int | None = None) -> str:
-    """职阶图标；头像可按星级换成金（4/5★）/银（3★）/铜（1/2★）版本。"""
-    low = str(cls or "").lower()
-    candidates = [low]
-    if low.startswith("beast") or low.startswith("u") or low in (
-            "unbeastolgamarie", "loregrandcaster"):
-        candidates.append("beast")
-    candidates.append("13")
-    tier = ""
-    try:
-        r = int(rarity or 0)
-    except Exception:
-        r = 0
-    if r:
-        if r >= 4:
-            tier = ""           # 原版即金色
-        elif r == 3:
-            tier = "_silver"
-        else:
-            tier = "_bronze"
-    for c in candidates:
-        if tier and (ASSETS / f"cls_{c}{tier}.png").is_file():
-            return f"cls_{c}{tier}.png"
-        if (ASSETS / f"cls_{c}.png").is_file():
-            return f"cls_{c}.png"
-    return "cls_13.png"
-
+    """职阶图标文件名（统一官方菱形徽章；按 4/5★金、3★银、1/2★铜）。"""
+    return icon_name(cls, rarity)
 
 def pre_quality(quality: str, weight: int) -> str:
     """大卡预估：HD 直接改用 std，省掉「先渲染 HD 再超限重渲染」的一次耗时。"""

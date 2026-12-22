@@ -86,7 +86,7 @@
 
 | 层 | 位置 | 说明 |
 |---|---|---|
-| 随包小素材 | `card/assets/`（约 880KB） | 职阶图标（金/银/铜）、星级、徽标、指令卡、点赞图标|
+| 随包小素材 | `assets/cls_*`（职阶）+ `card/assets/` | 职阶图标统一在根 `assets/`（金/银/铜）；`card/assets/` 放星级、徽标、指令卡、队伍框、点赞图标 |
 | 运行时大图 | `<data>/FGOUID/art_v2/` | 立绘 / 礼装卡面 / 御主衣服图标 / 技能图标；JP 原版优先，1200MB LRU |
 | 卡面缓存 | `<data>/FGOUID/cards/` | 渲染结果，key = 模型 JSON + 模板内容 + 画质 |
 
@@ -336,7 +336,7 @@ EX1/EX2 各一）；`normalize_slots` 先过滤旧模型 `empty=True` 占位再�
 
 | 稀有度 | 图标颜色 | 资产 |
 |---|---|---|
-| 5★ / 4★ | 金 | `assets/cls_{class}_gold.png` |
+| 5★ / 4★ | 金 | `assets/cls_{class}.png` |
 | 3★ | 银 | `assets/cls_{class}_silver.png` |
 | 2★ / 1★ | 铜 | `assets/cls_{class}_bronze.png` |
 
@@ -378,9 +378,13 @@ EX1/EX2 各一）；`normalize_slots` 先过滤旧模型 `empty=True` 占位再�
 
 `span()` 会自动从 `extra` 里的 `font-size:Npx` 推导图片尺寸，保证与旧文字版排版一致。
 
-## 职阶图标
+## 职阶图标（2026-12-22 统一）
 
-- 来源：`card/assets/<class>_{gold,silver,bronze}.png`（从者卡/别名卡）、`assets/cls_<class>*.png`（冠位卡）；
-- **特殊职阶**（他人格/伪装者/月之癌/复仇者/降临者）原先的图标符号超出菱形底板、被裁掉一块，
-  已按 `overrides/class_icons.json` 记录的映射从解包 `DownloadClassIconsAtlas` 重建（80×80 与 176×176 两套，
-  金=原始、银/铜按色调重染）。
+- **唯一规范素材**：根 `assets/cls_<class>{,_silver,_bronze}.png`（176×176，官方菱形徽章；金档无 `_gold` 后缀）；
+  由 `tools/make_class_icons.py` 从 fgo-wiki 的官方 `assets/classes` 生成，不再保留 `card/assets` 的第二套职阶图标，
+  也不再用 jsDelivr 金色职阶图或 `cls_1~7`/`cls_13` 编号备用图。
+- **唯一归一化入口**：`core/class_icons.py::icon_name(raw_class, rarity)`；所有卡片/模块必须调用它，不要自己拼
+  `cls_<原始职阶>.png`。`Beast*`（含 `BeastEresh`、`BeastIV` 等）统一映射到 `beast`；`loreGrandCaster` → `caster`；
+  `U-OlgaMarie*`/`UnBeast` 与未知职阶 → `cls_unknown.png`（官方未知职阶图，**不是问号**）。
+- **档位**：4/5★ 金、3★ 银、1/2★ 铜；兽阶官方源缺铜档时由银档临时染铜；任何职阶/档位缺文件都回退 `cls_unknown.png`。
+- **冠位职阶图标例外**：冠位助战仍用 Atlas `ClassIcons/class1_{10000+id}.png`（蓝晶冠位专用），不属普通职阶图标。

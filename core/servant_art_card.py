@@ -38,7 +38,7 @@ def build_html(built: dict, failed: set[str] | None = None) -> str:
     no = _html.escape(str(built.get("no") or "—"))
     artist = _html.escape(str(built.get("artist") or "—"))
     cv = _html.escape(str(built.get("cv") or "—"))
-    cls = _html.escape(str(built.get("class_icon") or "cls_13.png"))
+    cls = _html.escape(str(built.get("class_icon") or "cls_unknown.png"))
     stars = str(built.get("stars_html") or "")
     # 第三张立绘底部（透明叠加）：职阶图标 → 星级 → 名称 → 编号 → 画师 → 声优
     left = (

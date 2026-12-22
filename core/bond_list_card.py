@@ -12,6 +12,7 @@ import html as _html
 from pathlib import Path
 
 from . import card_time, player_identity, render, store
+from .class_icons import icon_name
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "bond_list_card.html"
@@ -30,12 +31,6 @@ def _layout(n: int) -> tuple[int, int]:
     return 64, 13
 
 
-def _tier(rarity: int) -> str:
-    """稀有度 → 职阶图标配色：5/4 金、3 银、2/1 铜。"""
-    r = int(rarity or 0)
-    return "gold" if r >= 4 else ("silver" if r == 3 else "bronze")
-
-
 def _cells(items: list, size: int, cols: int) -> str:
     esc = _html.escape
     icon_size = max(18, round(size * 0.24))
@@ -43,10 +38,8 @@ def _cells(items: list, size: int, cols: int) -> str:
     out = []
     for it in items:
         cls = str(it.get("cls") or "").lower()
-        tier = _tier(it.get("rarity"))
-        suffix = "" if tier == "gold" else f"_{tier}"      # 金档直接复用 cls_{class}.png
         icon = (f'<div class="cic" style="width:{icon_size}px;height:{icon_size}px">'
-                f'<img src="../assets/cls_{cls}{suffix}.png"></div>') if cls else ""
+                f'<img src="../assets/{icon_name(cls, it.get("rarity"))}"></div>') if cls else ""
         out.append(
             f'<div class="cell" style="width:{size}px;height:{size}px">'
             f'<img style="width:{size}px;height:{size}px" src="../assets/{it["face"]}">{icon}'

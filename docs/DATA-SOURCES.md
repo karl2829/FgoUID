@@ -27,7 +27,7 @@
 | **wiki** | fgo-wiki 本地仓库（数据落地层，由 Atlas + Mooncell 生成 MD/raw）| 从者/礼装/活动/卡池/羁绊礼装/别名/道具名 | 每日 20:00 `wiki/scripts/sync_all.py` |
 | **Atlas-构建** | `api.atlasacademy.io`（构建期直连）| basic_servant/basic_equip 增量、nice 详情、按灵基数据、图鉴编号 | 每日同步 / 补数据时 |
 | **Atlas-CDN** | `static.atlasacademy.io`（运行时）| 头像、立绘、技能图标、宝具卡面、礼装图、御主礼装图、职阶图标、道具图标 | 渲染卡片时按需 |
-| **jsdelivr** | `cdn.jsdelivr.net/gh/karl2829/fgo-images`（运行时）| 金色职阶图标、卡池横幅 | 渲染卡片时按需 |
+| **jsdelivr** | `cdn.jsdelivr.net/gh/karl2829/fgo-images`（运行时）| 卡池横幅（普通职阶图标已统一为本地 `assets/cls_*`，不再远程拉金色职阶图） | 渲染卡片时按需 |
 | **Mooncell** | Mooncell 图鉴（经 fgo-wiki 落地）| 卡池名/UP 名单/礼装获取途径/活动/关卡/任务名 | 每日同步时（wiki 侧）|
 | **Chaldea** | `api.chaldea.center` / `api.atlas.chaldea.center`（运行时）| 玩家共享阵容、关卡/活动结构 | `fgo阵容` 时 |
 | **官网** | `api.biligame.com/news`（运行时）| 公告、维护、日历 | `fgo日历` / 公告推送 |
@@ -55,7 +55,8 @@ fgo<功能>
 | 技能/宝具/充能/升级数值/灵基形态/多套 | wiki 从者 MD（card-render 解析，Atlas CN）| `servant_card_entities`（zlib JSON）|
 | 追加技能 5 条（名称/描述/图标/Lv.1~10 数值）| wiki raw `appendPassive` → wiki `card-render/build_data.py` → `data/servant_cards.json` | `servant_card_entities.append_skills` |
 | 立绘 / 宝具卡面 / 技能图标 | Atlas CDN（**JP 原版优先，CN 兜底**）：`CharaGraph/{id}/…`、`Servants/Commands/{id}/…`、`SkillIcons/…` | `data/FGOUID/art_v2/`（LRU 1200MB）|
-| 指令卡/星级/职阶小图标 | 本地 `card/assets/`（随包）| 无 |
+| 指令卡/星级/徽标 | 本地 `card/assets/`（随包）| 无 |
+| 职阶图标 | 本地 `assets/cls_*`（`tools/make_class_icons.py` 从 fgo-wiki 官方菱形职阶徽章生成）| 无 |
 | 别名命中 | `aliases`（wiki alias_map + 内置例外）| DB |
 
 ### 3.2 礼装卡 `fgo礼装`
@@ -134,7 +135,7 @@ fgo<功能>
 | 玩家共享阵容、队伍 actions | Chaldea：`api.chaldea.center/api/v1/teams/`（关卡结构走 `api.atlas.chaldea.center`） |
 | 关卡 phase、敌方、掉落、编队限制、通关奖励 | Atlas Academy API：`/nice/JP/quest/{id}/{phase}`、item 元数据 `/nice/JP/item/{id}` |
 | 物品名、特性译名、本地从者/技能元数据 | fgo-wiki（经每日同步落 `fgo.db`：`item_names`/`trait_entities`/`servant_card_entities`）；`item_names` 现由素材掉落契约同步（CN 名优先） |
-| 从者头像/礼装头像/御主礼装图标/职阶图标/敌方头像 | Atlas CDN（Faces/Enemys/CharaGraph/MysticCode/ClassIcons）+ 本地 `card/assets` |
+| 从者头像/礼装头像/御主礼装图标/职阶图标/敌方头像 | Atlas CDN（Faces/Enemys/CharaGraph/MysticCode/ClassIcons）+ 本地 `assets/cls_*` / `card/assets` |
 | 礼装名 | `ce_names`（fgo-wiki 同步） |
 
 **页脚来源固定**（CARD-STYLE §〇）：阵容卡=`Chaldea`；关卡配置卡=`fgo-wiki・Atlas Academy API`；操作卡=`Chaldea・fgo-wiki・Atlas Academy API`。多来源必须全部列出并用 `・` 连接，不得加括号说明。
@@ -197,8 +198,7 @@ fgo<功能>
 | 宝具卡面 | `Servants/Commands/{id}/card_servant_np*.png` | 从者卡 | `art/` |
 | 技能图标 | `SkillIcons/{icon}.png`（CN 缺→JP）| 从者卡/御主礼装 | `art/` |
 | 指令卡图标 | 本地 `card/assets/` | 从者卡/礼装卡 | 随包 |
-| 职阶图标（金）| `cdn.jsdelivr.net/gh/karl2829/fgo-images@main/fgo/classes/{cls}_gold.png` | 从者卡/记录/档案 | `art/` |
-| 职阶图标（三阶）| 本地 `card/assets/{cls}_{gold\|silver\|bronze}.png` | 从者卡/阵容 | 随包 |
+| 职阶图标（金/银/铜）| 本地 `assets/cls_<class>{,_silver,_bronze}.png`（官方菱形徽章；`core/class_icons.py` 统一映射/兜底）| 从者卡/记录/档案/我的从者/硬币/阵容/关卡配置 | 随包 |
 | 礼装方脸 | `Faces/f_{id}0.png` | 礼装卡/羁绊/阵容 | `art/` |
 | 礼装立绘 | `ce_details.art_url`（from `extraAssets.charaGraph`）| 礼装卡 | `art/` |
 | 御主礼装图 | `MysticCode/{id}.png` | 御主衣服/阵容 | `art/` |
@@ -273,7 +273,7 @@ fgo<功能>
 | 用途 | 路径 | 来源 |
 |---|---|---|
 | 星级（1★~5★ 整条） | `assets/star1.png`~`star5.png` + `card/assets/star*.png` | 解包 `CommonUIAtlas` 的 单星/★★/★★★/★★★★/★★★★★ 切片；3★ 染银、1★/2★ 染铜、4★/5★ 原始金 |
-| 职阶图标（卡片内） | `assets/cls_<class>{,_silver,_bronze}.png`、`card/assets/<class>_{gold,silver,bronze}.png` | 标准职阶用原有 CDN 版；**特殊职阶**（alterego / pretender / mooncancer / avenger / foreigner）从解包 `DownloadClassIconsAtlas` 重建，映射记在 `overrides/class_icons.json` |
+| 职阶图标（全卡统一） | 根 `assets/cls_<class>{,_silver,_bronze}.png` + `assets/cls_unknown.png` | 统一为官方菱形职阶徽章：`tools/make_class_icons.py` 从 fgo-wiki `assets/classes`（80×80 官方金银铜）生成 176×176；`Beast*` → `beast`、`loreGrandCaster` → `caster`、U-奥尔加玛丽/UnBeast/未知 → `cls_unknown`，映射只在 `core/class_icons.py` 维护 |
 | 冠位卡用图标 | `assets/grand/bond_ce.png`、`assets/grand/ce_mb_star.png` | 解包 `CommonUIAtlas`（羁绊礼装圆章、满破星 `icon_star_small_gold`） |
 | 指令卡（从者卡） | `card/assets/card_Q.png` / `card_A.png` / `card_B.png` | 现有英文版（Quick/Arts/Buster）；**中文版已拼好放在 `assets/cards/cmd_*.png`**，要换随时可换 |
 | 指令卡 / 宝具卡 / 暴击卡（通用，正方形 270×270） | `assets/cards/cmd_*.png`、`crit_*.png`、`np_*.png`（各红/蓝/绿 3 张） | **三层**：解包 `CommandAtlas` 卡底 + 颜色图标（`ef_cardsealed_burst` / `ef_star_burst_blue` / `ef_ring_green_slash`）+ 自绘文字（`tools/make_card_assets.py`，字体栈同卡片标题：本地商业字体 > Noto Serif SC Black）|
@@ -295,5 +295,5 @@ fgo<功能>
 2. **卡片模板里的 `../assets/` 指向模板所在目录的上级**：`templates/` → 插件 `assets/`，
    `card/templates/` → `card/assets/`。两边都要放的文件（星级图）必须**两处都复制**；
 3. **星级只能用 `core/stars.py` 的 `span()`**（图片）或 `text()`（纯文本），不要再手写 `★`；
-4. **职阶图标恢复/重建**先看 `overrides/class_icons.json`，别按视觉猜切片；
+4. **职阶图标恢复/重建**统一用 `tools/make_class_icons.py` 从 fgo-wiki 官方 `assets/classes` 重建并提交 `assets/cls_*`，不要从旧图集猜切片，也不要再复制到 `card/assets/`；映射/兜底只在 `core/class_icons.py`；
 5. 大批量改礼装/从者显示后，**现场出图验证**（`tools/ws_test.sh`），不要只看单元测试。

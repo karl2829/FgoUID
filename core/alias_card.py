@@ -15,6 +15,7 @@ from pathlib import Path
 
 from . import render, store
 from . import stars as _stars
+from .class_icons import icon_name
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "alias_card.html"
@@ -26,15 +27,6 @@ CE_FACE_URL = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"   # 方脸图�
 def _stamp() -> str:
     now = _dt.datetime.now()
     return now.strftime("%Y-%m-%d") + "　周" + "一二三四五六日"[now.weekday()]
-
-
-def _icon_key(cls: str) -> str:
-    """servants.servant_class → card/assets 里的图标键。"""
-    return {"alterego": "alterego", "mooncancer": "mooncancer"}.get(
-        cls, cls if cls in {
-            "saber", "archer", "lancer", "rider", "caster", "assassin", "berserker",
-            "ruler", "avenger", "foreigner", "pretender", "shielder", "beast",
-        } else "beast")
 
 
 def model_for(etype: str, row, aliases: list[dict]) -> dict:
@@ -53,8 +45,7 @@ def model_for(etype: str, row, aliases: list[dict]) -> dict:
         name = str(g("name") or "")
         face, furl = f"face_{eid}.png", FACE_URL.format(eid)
         rarity = int(g("rarity", 0) or 0)
-        tier = "gold" if rarity >= 4 else ("silver" if rarity == 3 else "bronze")
-        icon = f"../card/assets/{_icon_key(cls)}_{tier}.png"
+        icon = f"../assets/{icon_name(cls, rarity)}"
         from .class_names import class_cn as _class_cn
         sub = (f'<img src="{icon}"><span>{_class_cn(cls, CLASS_CN.get(cls, cls) or "从者")}</span>'
                f'<span class="star">{_stars.span(rarity)}</span>')

@@ -3,8 +3,8 @@ module: profile
 title: 个人数据
 status: stable
 updated: 2026-12-22
-code: [core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/usv.py, core/nickname.py, commands/profile.py, commands/runtime.py]
-tests: [tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_usv_raw.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py, tests/test_daily.py]
+code: [core/class_icons.py, core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/usv.py, core/nickname.py, commands/profile.py, commands/runtime.py]
+tests: [tests/test_class_icons.py, tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_usv_raw.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py, tests/test_daily.py]
 depends: [login-import, wiki-data]
 ---
 
@@ -196,6 +196,7 @@ depends: [login-import, wiki-data]
 - chips：`持有 N 位`、`百级 N 位`、`120 N 位`、`101–119 N 位`、`100 N 位`、`最高 Lv.120`。
 - 节标题：`120 级` / `101–119 级` / `100 级` + 该节人数；9 个头像一行手工切行（不用 `flex-wrap`）。
 - 每个头像 100×100：左上角职阶图标（按星级配色），右上角 `Lv.120` 等级徽章，底部名字；名字超宽单行省略。
+- 职阶图标统一走 `core/class_icons.py`：`BeastEresh` 等兽阶归 `beast`，未知/未定位用 `cls_unknown.png`；头像墙金/银/铜 = `assets/cls_<class>` / `_silver` / `_bronze`。
 - 通用装饰：外框/内框、top-gloss、sheen、四角 `.corner`；内容结束 `.orn`（金线+菱形）后再接页脚。
 - 页脚：`数据来源　游戏登录快照・fgo-wiki　｜　版权所有　TYPE-MOON / FGO PROJECT`。
 - 无 100+ 从者：文字提示「还没有 100 级及以上的从者」；不强行出空卡。
@@ -295,6 +296,7 @@ depends: [login-import, wiki-data]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-22 | 职阶图标统一：我的从者/我的羁绊/硬币/档案/图鉴柱状图全部改用根 `assets/cls_*` + `core/class_icons.py`；修复兽阶显示问号、`BeastEresh`（艾蕾）缺图；未定位/未知单独用 `cls_unknown.png` | 本次 |
 | 2026-12-19 | 排名徽章：档案「通关一览 TOP5」前 3 名（24px）、硬币排行前 3 名（36px）统一用 `assets/rank_1~3.png` 金/银/铜徽章；4 名起文字数字；测试同步 | 本次 |
 | 2026-12-18 | 文档同步：等级卡说明行改「按等级分节 · 同等级按职阶排序」（chips 已显示计数） | 本次 |
 | 2026-12-18 | 从者等级卡顶部 chips 去掉重复「百级」总数并改「120级/101–119级/100级」；副标题精简为「按等级分节 · 同等级按职阶排序」；全卡标题 44 / 内边距 40 / bleed 40 | 本次 |

@@ -15,6 +15,7 @@ from pathlib import Path
 
 from . import render, store
 from . import stars as _stars
+from .class_icons import icon_name
 from .db import CLASS_CN, _conn, summon_text
 
 PKG = Path(__file__).resolve().parent.parent
@@ -22,13 +23,6 @@ TEMPLATE = PKG / "templates" / "waifu_card.html"
 WIDTH, BLEED, MARGIN = 1080, 40, 8
 ART_W = 470          # 立绘显示宽度（原图 512×724，按比例缩）
 
-CLS_KEY = {
-    "saber": "saber", "archer": "archer", "lancer": "lancer", "rider": "rider",
-    "caster": "caster", "assassin": "assassin", "berserker": "berserker",
-    "ruler": "ruler", "avenger": "avenger", "alterego": "alterego",
-    "mooncancer": "mooncancer", "foreigner": "foreigner", "pretender": "pretender",
-    "shielder": "shielder", "beast": "beast",
-}
 
 # 召唤语：按「当天 + 从者」确定性抽一句，不落库
 QUOTES = (
@@ -88,7 +82,7 @@ def model_for(pick: dict) -> dict | None:
         "name": d.get("name") or pick.get("name") or "",
         "name_jp": d.get("name_jp") or "",
         "class": CLASS_CN.get(cls_en, cls_en or "从者"),
-        "icon": f"cls_{CLS_KEY.get(cls_en, 'saber')}.png",
+        "icon": icon_name(cls_en, d.get("rarity")),
         "stars": int(d.get("rarity") or 0),
         "quote": quote,
         "pool": pick.get("pool") or 0,
