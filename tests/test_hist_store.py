@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import time
 
-from core.hist_store import (GAP_DAYS, describe, merge_hist, merge_rows,
-                             missing_draws, pool_cards, pool_health, tidy)
+from core.hist_store import (GAP_DAYS, GAP_VER, describe, draw_total, draws_grew,
+                             is_incomplete, merge_hist, merge_rows,
+                             missing_draws, pool_cards, pool_health, tidy,
+                             visible_gaps)
 
 
 def _rows(*ts):
@@ -159,3 +161,31 @@ def test_merge_never_shrinks_on_keep():
     merged, info = merge_hist(old, {})
     assert info["action"] == "keep"
     assert len(merged) == 2
+
+
+def test_friend_point_only_growth_is_not_a_gap():
+    """友情点池涨抽数不算缺口；非友情点总抽数没增长时 draws_grew=False。"""
+    now = int(time.time())
+    last = now - 90 * 86400
+    known = {"1": 28347, "14": 2040}
+    nums = {"1": 28397, "14": 2090}
+    friend = {"1", "14"}
+    assert missing_draws(known, nums, {}, last, ignore_ids=friend) == {}
+    assert missing_draws(known, nums, {}, last) == {"1": 50, "14": 50}
+    assert draws_grew(known, nums, friend) is False
+    assert draw_total(nums, friend) == 0
+    assert draws_grew({"1": 5, "2": 10}, {"1": 7, "2": 11}, {"1"}) is True
+    assert draws_grew({"1": 5}, {"1": 5}, set()) is False
+
+
+def test_gap_version_ignores_legacy_markers():
+    """旧版 hist_gaps 未排除友情点，读取时整批作废。"""
+    old = {"hist_gaps": [{"from": 1, "to": 2, "days": 1, "missing": 120, "pools": 6}],
+           "hist_incomplete": True}
+    assert visible_gaps(old) == []
+    assert is_incomplete(old) is False
+    new = {"hist_gap_ver": GAP_VER,
+           "hist_gaps": [{"from": 1, "to": 2, "days": 1, "missing": 1, "pools": 1}],
+           "hist_incomplete": True}
+    assert visible_gaps(new) == new["hist_gaps"]
+    assert is_incomplete(new) is True

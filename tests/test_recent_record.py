@@ -15,7 +15,7 @@ def _patch(monkeypatch, gacha, svt, ce):
 
 def _meta(hist, nums=None, bases=None, gaps=None):
     return {"sync": {"hist": hist, "nums": nums or {}, "hist_base": bases or {},
-                     "hist_gaps": gaps or [],
+                     "hist_gaps": gaps or [], "hist_gap_ver": 2,
                      "hist_incomplete": bool(gaps)}}
 
 
@@ -201,7 +201,7 @@ def test_year_summary_filters_by_year_and_collects_up_costs(monkeypatch):
     assert data["up_costs"] == {"五星从者A": 2}
     assert [p["name"] for p in data["pools"]] == ["限定池"]
     assert data["complete"] is True
-    bad = {"sync": {"hist": hist, "hist_base": {},
+    bad = {"sync": {"hist": hist, "hist_base": {}, "hist_gap_ver": 2,
                     "hist_gaps": [{"from": in_year - 86400, "to": in_year + 86400}]}}
     assert rr.year_summary(bad, 2026)["complete"] is False
 
@@ -422,3 +422,19 @@ def test_recent_card_shows_pool_draws_source_counts_and_rate(monkeypatch):
     assert '<span class="tg bag">福袋</span>' in h
     assert h.index("福袋") < h.index("UP 命中率")
     assert '<div class="ypdraw">2<s>抽</s></div>' in h
+
+
+def test_legacy_gap_markers_are_not_shown(monkeypatch):
+    """旧版 hist_gaps（未排除友情点）不应再让最近记录显示不完整。"""
+    now = int(time.time())
+    gacha = {0: {"name": "旧池", "gtype": "stone", "started_at": now - 200000},
+             1: {"name": "限定池", "gtype": "stone", "started_at": now - 100}}
+    hist = {"0": [[1, 300, now - 50000]], "1": [[1, 100, now - 5]]}
+    _patch(monkeypatch, gacha, SVT, CE)
+    meta = {"sync": {"hist": hist, "nums": {"0": 1, "1": 1},
+                     "hist_base": {},
+                     "hist_gaps": [{"from": now - 10, "to": now, "days": 1,
+                                    "missing": 120, "pools": 6}],
+                     "hist_incomplete": True}}
+    data = rr.build(meta, {})
+    assert data["incomplete"] is False

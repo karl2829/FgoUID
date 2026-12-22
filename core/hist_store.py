@@ -17,6 +17,8 @@ import time
 
 # 游戏保留期约 60 天；两次成功同步间隔超过它就认为中间可能缺记录
 GAP_DAYS = 60
+# 缺口标记格式版本：<2 的旧缺口未排除友情点池，不再显示/沿用
+GAP_VER = 2
 # 整理时保留的最大天数 / 最大条数（一年 + 余量，避免年度窗口首日被裁掉）
 KEEP_DAYS = 400
 MAX_ROWS = 200_000
@@ -102,16 +104,52 @@ def merge_hist(old_hist: dict, fresh: dict) -> tuple[dict, dict]:
     return merged, info
 
 
+def visible_gaps(sync: dict | None) -> list[dict]:
+    """读取可信的缺口标记：旧版（hist_gap_ver < 2）未排除友情点，整批作废。"""
+    sync = sync or {}
+    if int(sync.get("hist_gap_ver") or 0) < GAP_VER:
+        return []
+    return list(sync.get("hist_gaps") or [])
+
+
+def is_incomplete(sync: dict | None) -> bool:
+    return bool(visible_gaps(sync))
+
+
+def draw_total(nums: dict | None, ignore_ids=None) -> int:
+    """非排除池的抽数合计（默认用于比较「非友情点抽卡总数」）。"""
+    ignore = {str(x) for x in (ignore_ids or ())}
+    total = 0
+    for pid, n in (nums or {}).items():
+        if str(pid) in ignore:
+            continue
+        try:
+            total += max(int(n or 0), 0)
+        except (TypeError, ValueError):
+            continue
+    return total
+
+
+def draws_grew(known_nums: dict | None, nums: dict | None,
+               ignore_ids=None) -> bool:
+    """上次同步以来非排除池抽数合计是否增长（没增长 = 断档期间没抽卡）。"""
+    if not known_nums:
+        return True
+    return draw_total(nums, ignore_ids) > draw_total(known_nums, ignore_ids)
+
+
 def missing_draws(known_nums: dict, nums: dict, fresh: dict,
-                  last_sync_at: int) -> dict[str, int]:
+                  last_sync_at: int, ignore_ids=None) -> dict[str, int]:
     """核对本次新增抽数：返回 {池: 缺失抽数}。
 
     只看 ``last_sync_at`` 之后、且 ``giftType=1`` 的卡行：本次拉到的这些行
     至少应等于 ``userGacha.num`` 的增量；少了说明中间有抽卡记录已过期或没抓到。
-    ``num`` 没变或没有上次基线的池无法核对，不计入。
+    ``num`` 没变或没有上次基线的池无法核对，不计入；``ignore_ids`` 里的池
+    （如友情点）不参与抽卡统计/缺口判定。
     """
     if not last_sync_at:
         return {}
+    ignore = {str(x) for x in (ignore_ids or ())}
     got: dict[str, int] = {}
     for pid, rows in (fresh or {}).items():
         n = 0
@@ -122,6 +160,8 @@ def missing_draws(known_nums: dict, nums: dict, fresh: dict,
         got[pid] = n
     missing: dict[str, int] = {}
     for pid, num in (nums or {}).items():
+        if str(pid) in ignore:
+            continue
         prev = (known_nums or {}).get(pid)
         if prev in (None, 0):
             continue          # 0 不是有效基线（旧逻辑误记），不拿它算缺口
