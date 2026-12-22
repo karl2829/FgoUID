@@ -2,7 +2,7 @@
 module: chaldea
 title: Chaldea 阵容
 status: stable
-updated: 2026-12-20
+updated: 2026-12-22
 code: [core/chaldea.py, core/teams_ui.py, core/teams_action.py, core/quest_config_card.py, commands/chaldea.py, commands/runtime.py]
 tests: [tests/test_chaldea_pure.py, tests/test_teams_action.py, tests/test_teams_ui.py, tests/test_quest_config_card.py, tests/test_card_common_frame.py, tests/test_command_merge.py]
 depends: []
@@ -178,3 +178,4 @@ depends: []
 | 2026-12-19 | 共享 `__init__.py` 新增素材掉落命令，Chaldea 阵容逻辑未变 | 本次 |
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/chaldea.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
 | 2026-12-20 | `_teams_for()` 的 `grand_quest` / `search_next_quests` 网络查询移入 `asyncio.to_thread`，修复阵容查询阻塞事件循环 | 本次 |
+| 2026-12-22 | 共享 `commands/runtime.py` 的 `usv_raw` 多副本合并修复（`core/usv.py`），本模块行为未变 | 本次 |

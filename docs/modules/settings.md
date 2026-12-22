@@ -2,7 +2,7 @@
 module: settings
 title: 设置相关
 status: stable
-updated: 2026-12-20
+updated: 2026-12-22
 code: [core/settings.py, core/settings_card.py, core/news.py, commands/settings.py, commands/runtime.py]
 tests: [tests/test_settings.py, tests/test_news.py]
 depends: []
@@ -116,3 +116,4 @@ depends: []
 | 2026-12-18 | 移除出图开关（`fgo设置出图`、设置卡/文字出图项、`image` 配置/handler）；出图固定默认开启，渲染失败文字保底；设置卡改走通用 1080 模板（`.rule`/`.orn`/居中页脚），无数据来源页脚仅版权 | 本次 |
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/settings.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
 | 2026-12-20 | `fgo公告测试/推送测试` 增加 `@admin_only`，与会触发外部同步的设置类测试指令权限一致 | 本次 |
+| 2026-12-22 | 共享 `commands/runtime.py` 的 `usv_raw` 多副本合并修复（`core/usv.py`），本模块行为未变 | 本次 |

@@ -1626,26 +1626,9 @@ def _extra_meta(rep: dict, pools: int = 0) -> dict:
     # （孔明就是 createdAt 2016-10-15 / updatedAt 2017-06-10），
     # 用来判断「某只在某个时间点是不是又被抽到过」
     try:
-        usv = {}
-        for r in rep.get("userSvt") or []:
-            try:
-                sid = int(r["svtId"])
-            except (TypeError, ValueError, KeyError):
-                continue
-            row = {k: r.get(k) for k in
-                   ("createdAt", "updatedAt", "lv", "exp", "treasureDeviceLv1",
-                    "skillLv1", "skillLv2", "skillLv3", "limitCount")}
-            old = usv.get(str(sid))
-            if old:      # 满宝后多出的副本是独立一行：留最早时间、np 累加
-                try:
-                    if int(row.get("createdAt") or 0) > int(old.get("createdAt") or 0):
-                        row["createdAt"] = old.get("createdAt")
-                    row["treasureDeviceLv1"] = int(old.get("treasureDeviceLv1") or 1) + \
-                        int(row.get("treasureDeviceLv1") or 1)
-                except (TypeError, ValueError):
-                    pass
-            usv[str(sid)] = row
-        meta["usv_raw"] = usv
+        from ..core.usv import merge_rows
+
+        meta["usv_raw"] = merge_rows(rep.get("userSvt") or [])
     except Exception:
         pass
     # 从者羁绊等级（用户SvtCollection.friendshipRank）：「fgo我的羁绊」用。
