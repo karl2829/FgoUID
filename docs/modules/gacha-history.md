@@ -3,7 +3,7 @@ module: gacha-history
 title: 抽卡记录
 status: stable
 updated: 2026-12-22
-code: [core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/rating.py, core/poolname.py, core/account_card.py, commands/gacha_history.py, commands/runtime.py]
+code: [core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/gacha_featured.py, core/rating.py, core/poolname.py, core/account_card.py, commands/gacha_history.py, commands/runtime.py]
 tests: [tests/test_hist_store.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_pool_window.py]
 depends: [login-import, gacha-event]
 ---
@@ -53,6 +53,7 @@ depends: [login-import, gacha-event]
 - 卡池数据：`gacha_names`（gachaId → 池名/类型/开池时间）、`gacha`（UP 名单）。
 - 年度窗口：以「新年卡池开池时间」为界，不是 1 月 1 日。
 - 人工修正：`overrides/year_pick.json`（年度自选）、`overrides/pool_spook.json`（歪池范围）、
+  `overrides/gacha_featured.json`（UP 名单补录，年记录与最近记录共用）、
   `overrides/year_record.json`（人工记录）。
 
 ## 3. 输入
@@ -183,6 +184,9 @@ depends: [login-import, gacha-event]
 - **抽卡总结**：只列已核实池的五星，每抽到一只一个头像（不合并 ×N），
   每个头像标自己的花费抽数（福袋标「福袋」）；卡池框按行装箱（放得下追加、放不下换行），
   不再显示池级总抽数。头像尺寸按五星总数：<50→108px、50–99→86px、100–199→74px、≥200→64px。
+- **UP / 歪 / 未定判定与年度记录同源**：`featured` 先取 `gacha_names`，再叠加
+  `overrides/gacha_featured.json`（非空名单覆盖；空名单不生效，不能清空 DB 名单），
+  统一由 `core/gacha_featured.py::load` 读取；最近记录与年度记录都读同一份补录表。
 - **最近抽卡明细**：取最多 9 个「有有效输出」的已核实池（按最后抽卡倒序）；
   有效输出 = **五星从者 / 四星从者 / 五星礼装**（即明细实际展示的类型）；
   只有四星礼装、3★ 或道具的池不占名额。池名显示**全名**（不截短名）。
@@ -240,6 +244,7 @@ depends: [login-import, gacha-event]
 | 时间轴 | `core/timeline.py` + `timeline_card.py` | `meta.monthly` 或现算 |
 | 存储 | `core/hist_store.py` | 历史快照/逐抽 |
 | 最近记录 | `core/recent_record.py` | 核实池筛选 + 有效统计起点 + 统计汇总 |
+| UP 名单补录 | `core/gacha_featured.py::load` | 年记录与最近记录共用 `overrides/gacha_featured.json` |
 | 最近卡面 | `core/recent_record_card.py` + `templates/recent_record_card.html` | 身份卡 / 统计周期 / 数据汇总 / 抽卡总结 / 明细 |
 | 抽卡明细 | `core/draw_ledger.py` + `core/draw_ledger_card.py` + `templates/draw_ledger_card.html` | hist ∪ userGacha；导入旧档回退 model.year_pool_draws；逐池统计状态、默认最近 30 |
 | 抽卡排行 | `core/gacha_rank.py` | 本群成员 QQ + 汇总档 → 门槛/排序/前 10/自己 |
@@ -257,6 +262,7 @@ depends: [login-import, gacha-event]
 | `HIST_TIDY_HOUR` | 4 | 每日整理时刻 |
 | 自选 | `overrides/year_pick.json` | 年度自选判定 |
 | 歪池 | `overrides/pool_spook.json` | 特殊池范围 |
+| UP 名单补录 | `overrides/gacha_featured.json` | 年记录与最近记录共用；非空名单覆盖 |
 | 人工记录 | `overrides/year_record.json` | 修正结果 |
 | 排行门槛 | 3000 | `core/gacha_rank.py::MIN_DRAWS`，严格大于；固定值，暂不做指令参数 |
 | 排行展示 | 10 | `TOP_N`：前 10 名，另补自己一行 |
@@ -499,3 +505,4 @@ depends: [login-import, gacha-event]
 | 2026-12-20 | 同步窗口回归测试改用手工补录的合成卡池 ID + 固定窗口，不再依赖真实卡池（5003762）当前是否过期/系统时钟 | 本次 |
 | 2026-12-21 | 共享 `core/account_card.py` 的冠位模型构建改用 `grand_view.normalize_slots`（常规七骑 + EX 共享两席，旧空占位不占席）；抽卡记录字段/口径未变 | 本次 |
 | 2026-12-22 | 共享 `commands/runtime.py` 的 `usv_raw` 多副本合并修复（`core/usv.py`），本模块行为未变 | 本次 |
+| 2026-12-22 | 最近抽卡记录与年度记录统一读取 `overrides/gacha_featured.json` UP 名单补录（抽出 `core/gacha_featured.py`）；空名单不生效，修复补录表只对年记录生效的问题；补回归测试 | 本次 |
