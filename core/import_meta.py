@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import time
 
+from .hist_store import GAP_VER
+
 GACHA_RAW_FIELDS = (
     "gachaId", "num", "tenNum", "freeDrawAt", "updatedAt", "createdAt",
     "status", "openedAt", "closedAt", "gachaType", "type", "isDaily",
@@ -44,6 +46,7 @@ def sync_meta(rep: dict, now: int | None = None) -> dict:
         "hist_seen_ver": 4,
         "hist_base": {},
         "hist_gaps": [],
+        "hist_gap_ver": GAP_VER,
         "hist_incomplete": False,
         "hist_range": {
             "start": 0, "end": 0, "pools": 0, "rows": 0,

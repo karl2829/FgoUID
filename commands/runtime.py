@@ -1504,7 +1504,7 @@ async def _tidy_all_hist() -> None:
             sync.pop("hist_range", None)
             sync["hist_range"] = {"start": info["start"], "end": info["end"],
                                   "pools": info["pools"], "rows": info["rows"],
-                                  "incomplete": bool(sync.get("hist_gaps")),
+                                  "incomplete": hist_store.is_incomplete(sync),
                                   "at": int(time.time())}
             # 年度聚合：已结束的年份生成一份快照（先生成、后裁剪的顺序见下）
             from ..core import recent_record as _recent
@@ -1733,6 +1733,9 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
                         known_seen.pop(gid, None)
             except Exception:
                 pass
+        friend_ids = fgo_login_core.friend_point_ids()
+        known_seen = {k: v for k, v in known_seen.items()
+                      if str(k) not in friend_ids}
         if known_hist:
             # 刷新 = 用户已经登录过，只需要补「现在还能抽的池」：
             # 关掉的池不可能再产生新记录，没必要每次把几百个历史池扫一遍。
@@ -1778,22 +1781,30 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
                 for r in (rep.get("userGacha") or [])}
         old_full = {pid: fgo_login_core.expand(rows) for pid, rows in known_hist.items()}
         now = int(time.time())
-        gaps = list(sync_old.get("hist_gaps") or [])
-        # 旧版本产生的「0 天缺口」是 seen=0 假基线造成的，不是真实断档
-        if int(sync_old.get("hist_seen_ver") or 0) < 3:
-            gaps = [g for g in gaps if int(g.get("days") or 0) > 0]
+        # 旧版 hist_gaps 未排除友情点，整批作废；新版按 GAP_VER 保留
+        gaps = hist_store.visible_gaps(sync_old)
         base = dict(sync_old.get("hist_base") or {})
         seen = dict(known_seen)
         last_sync_at = int(sync_old.get("at") or 0)
         gap_days = max(0, (now - last_sync_at) // 86400) if last_sync_at else 0
+        prev_nums = sync_old.get("nums") or {}
+        total_grew = True
+        if last_sync_at and prev_nums:
+            total_grew = hist_store.draws_grew(prev_nums, nums, friend_ids)
         missing: dict[str, int] = {}
         if keep_hist:
             merged, hist_info = hist_store.merge_hist(old_full, fresh)
-            missing = hist_store.missing_draws(known_seen, nums, fresh, last_sync_at)
+            missing = hist_store.missing_draws(
+                known_seen, nums, fresh, last_sync_at, ignore_ids=friend_ids)
+            # 抽卡总数没有增长（完全没抽 / 只抽了友情点）：即使断档也不记缺口
+            if last_sync_at and not total_grew:
+                missing = {}
             # 上次没见过、这次拉不到任何卡行的池：如果又隔了超过保留期，
             # 说明期间抽过但记录已经过期，按缺口计。
-            if last_sync_at and gap_days > hist_store.GAP_DAYS:
+            if last_sync_at and gap_days > hist_store.GAP_DAYS and total_grew:
                 for pid in handled:
+                    if str(pid) in friend_ids:
+                        continue
                     if pid in missing or known_seen.get(str(pid)) is not None:
                         continue
                     if int(nums.get(str(pid)) or 0) <= 0:
@@ -1867,6 +1878,8 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
             "hist_seen_ver": 4,
             "hist_base": base if keep_hist else (sync_old.get("hist_base") or {}),
             "hist_gaps": gaps if keep_hist else (sync_old.get("hist_gaps") or []),
+            "hist_gap_ver": hist_store.GAP_VER if keep_hist
+                            else int(sync_old.get("hist_gap_ver") or 0),
             "hist_incomplete": incomplete if keep_hist
                                else bool(sync_old.get("hist_incomplete")),
             # 只读模式不覆盖已存的区间统计
@@ -2385,10 +2398,11 @@ async def _send_summon_card(bot: Bot, ev: Event, mode: str = "year",
         return await bot.send("账号数据读取失败，请重新 fgo登录。")
     try:
         from ..core import userprofile as _up
+        from ..core import hist_store as _hs
 
         _sync = ((_up.load_meta(uid) or {}).get("sync") or {})
-        _gaps = _sync.get("hist_gaps") or []
-        if _sync.get("hist_incomplete") or _gaps:
+        _gaps = _hs.visible_gaps(_sync)
+        if _hs.is_incomplete(_sync):
             model["_incomplete"] = True
             model["_gap_days"] = int((_gaps[-1] or {}).get("days") or 0) if _gaps else 0
     except Exception:
