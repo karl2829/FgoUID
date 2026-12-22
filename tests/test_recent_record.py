@@ -403,7 +403,7 @@ def test_special_pool_counts_available_as_up_and_other_as_off(monkeypatch):
     assert cards == {100: "up", 101: "off"}
 
 
-def test_recent_card_shows_pool_draws_and_four_source_counts(monkeypatch):
+def test_recent_card_shows_pool_draws_source_counts_and_rate(monkeypatch):
     from core.recent_record_card import html
 
     now = int(time.time())
@@ -418,6 +418,7 @@ def test_recent_card_shows_pool_draws_and_four_source_counts(monkeypatch):
     _patch(monkeypatch, gacha, SVT, CE)
     data = rr.build(_meta(hist, {"0": 1, "1": 2}), {})
     h = html(data, 0)
-    assert "五星来源" in h and "UP 命中率" not in h
+    assert "五星来源" in h and "UP 命中率" in h
     assert '<span class="tg bag">福袋</span>' in h
+    assert h.index("福袋") < h.index("UP 命中率")
     assert '<div class="ypdraw">2<s>抽</s></div>' in h
