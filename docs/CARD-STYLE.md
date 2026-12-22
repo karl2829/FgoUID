@@ -381,10 +381,11 @@ EX1/EX2 各一）；`normalize_slots` 先过滤旧模型 `empty=True` 占位再�
 ## 职阶图标（2026-12-22 统一）
 
 - **唯一规范素材**：根 `assets/cls_<class>{,_silver,_bronze}.png`（176×176，官方菱形徽章；金档无 `_gold` 后缀）；
-  由 `tools/make_class_icons.py` 从 fgo-wiki 的官方 `assets/classes` 生成，不再保留 `card/assets` 的第二套职阶图标，
-  也不再用 jsDelivr 金色职阶图或 `cls_1~7`/`cls_13` 编号备用图。
+  **优先使用解包素材**：`tools/make_class_icons.py` 映射解包 `DownloadClassIconsAtlas` 切片（15 职阶 × 3 档，含特殊职阶与兽阶）生成，
+  不再保留 `card/assets` 的第二套职阶图标，也不再用 jsDelivr 金色职阶图、fgo-wiki 转绘图或 `cls_1~7`/`cls_13` 编号备用图。
+- **缺解包素材的纪律**：解包缺少某个职阶/档位时，生成脚本必须列出缺项并提醒维护者补充，不得静默用 CDN/截图/损坏转绘图兜底。
 - **唯一归一化入口**：`core/class_icons.py::icon_name(raw_class, rarity)`；所有卡片/模块必须调用它，不要自己拼
   `cls_<原始职阶>.png`。`Beast*`（含 `BeastEresh`、`BeastIV` 等）统一映射到 `beast`；`loreGrandCaster` → `caster`；
-  `U-OlgaMarie*`/`UnBeast` 与未知职阶 → `cls_unknown.png`（官方未知职阶图，**不是问号**）。
-- **档位**：4/5★ 金、3★ 银、1/2★ 铜；兽阶官方源缺铜档时由银档临时染铜；任何职阶/档位缺文件都回退 `cls_unknown.png`。
+  `U-OlgaMarie*`/`UnBeast` 与未知职阶 → `cls_unknown.png`（**问号占位**；解包暂无官方 unknown 切片，待维护者补充；兽阶已用真实解包兽阶图，未定位不再借用兽阶图）。
+- **档位**：4/5★ 金、3★ 银、1/2★ 铜；全部 15 职阶 × 3 档直接取解包切片，不做染色推导；任何职阶/档位缺文件都回退 `cls_unknown.png`。
 - **冠位职阶图标例外**：冠位助战仍用 Atlas `ClassIcons/class1_{10000+id}.png`（蓝晶冠位专用），不属普通职阶图标。
