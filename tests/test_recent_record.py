@@ -2,6 +2,7 @@
 """最近抽卡记录：精确口径 / 9+1 选取 / 花费抽数 / 完整性标记。"""
 from __future__ import annotations
 
+import json
 import time
 
 from core import recent_record as rr
@@ -343,3 +344,39 @@ def test_override_keeps_db_featured():
     out = _merge_gacha({1: {"name": "旧", "featured": {100}}},
                        {1: {"name": "新", "featured": set()}})
     assert out[1]["name"] == "新" and out[1]["featured"] == {100}
+
+
+def test_featured_override_applies_to_recent_record(monkeypatch, tmp_path):
+    """最近抽卡记录和年度记录共用 gacha_featured.json 补录 UP 名单。"""
+    ov = tmp_path / "gacha_featured.json"
+    ov.write_text(json.dumps({"1": [100]}), encoding="utf-8")
+    monkeypatch.setattr(rr, "GACHA_FEATURED_OVERRIDES", ov, raising=False)
+    now = int(time.time())
+    gacha = {1: {"name": "限定池", "gtype": "stone", "started_at": now - 500,
+                 "featured": set()}}
+    rows = [[1, 100, now - 100]]
+    _patch(monkeypatch, gacha, SVT, CE)
+    data = rr.build(_meta({"1": rows}, {"1": 1}), {})
+    assert data["sum_stat"]["up"] == 1
+    assert data["sum_stat"]["unknown"] == 0
+    assert data["sum_pools"][0]["cards"][0]["src"] == "up"
+
+
+def test_featured_override_does_not_clear_db_featured(monkeypatch, tmp_path):
+    """补录里空名单不生效，DB 已有的 UP 名单仍保留。"""
+    ov = tmp_path / "gacha_featured.json"
+    ov.write_text(json.dumps({"1": [], "2": [101]}), encoding="utf-8")
+    monkeypatch.setattr(rr, "GACHA_FEATURED_OVERRIDES", ov, raising=False)
+    now = int(time.time())
+    gacha = {
+        1: {"name": "限定池A", "gtype": "stone", "started_at": now - 500,
+            "featured": {100}},
+        2: {"name": "限定池B", "gtype": "stone", "started_at": now - 500,
+            "featured": set()},
+    }
+    rows_a = [[1, 100, now - 100]]
+    rows_b = [[1, 101, now - 90]]
+    _patch(monkeypatch, gacha, SVT, CE)
+    data = rr.build(_meta({"1": rows_a, "2": rows_b}, {"1": 1, "2": 1}), {})
+    assert data["sum_stat"]["up"] == 2
+    assert data["sum_stat"]["unknown"] == 0
