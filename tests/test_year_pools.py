@@ -19,12 +19,12 @@ def test_four_source_kinds():
 
 def test_fubao_pool_marked_bag():
     src = _src()
-    assert 'src = "bag"' in src and 'gacha_type") == "chargeStone"' in src
+    assert "classify_pool" in src and '"chargeStone"' in src
 
 
 def test_off_banner_marked_off():
     src = _src()
-    assert 'elif gid:' in src and 'src = "off"' in src
+    assert "src = _pool_source(gid, sid)" in src and "source_for" in src
 
 
 def test_pool_attribution_before_non_gacha():
@@ -60,11 +60,11 @@ def test_collection_summary_uses_full_server_denominator():
 
 
 def test_hist_source_checks_featured_list():
-    """逐抽记录命中的五星，要按 UP 名单区分 up / off，不能一律算 up。"""
+    """逐抽记录命中的五星按池类型/UP/可获得名单判定，不能一律算 up。"""
     src = _src()
     i = src.index('逐抽记录里今年出的五星')
-    body = src[i:i + 1600]
-    assert 'src = "up" if sid in feats else "off"' in body
+    body = src[i:i + 1200]
+    assert "src = _pool_source(gid, sid)" in body
 
 
 def test_year_includes_copy_obtained_this_year():

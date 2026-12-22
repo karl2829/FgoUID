@@ -27,7 +27,7 @@ def _chips(label: str, items: list[dict], cap: int = 4) -> str:
 
 def _pool_html(p: dict) -> str:
     esc = _html.escape
-    tag_cls = {"常驻": "c", "福袋": "f"}.get(p["kind"], "")
+    tag_cls = {"常驻": "c", "福袋": "f", "特殊": "s"}.get(p["kind"], "")
     five_n = len(p.get("five") or [])
     four_n = sum(int(x.get("count") or 0) for x in p.get("four") or [])
     faces = []
@@ -84,7 +84,8 @@ def _sum_grid(data: dict) -> str:
                 f'<span class="cd">{esc(date)}</span></div>')
         return (f'<div class="yp" style="width:{width}px">'
                 f'<div class="ypname">{esc(e.get("name") or "")}</div>'
-                f'<div class="ypbox">{"".join(cells)}</div></div>')
+                f'<div class="ypbox">{"".join(cells)}</div>'
+                f'<div class="ypdraw">{int(e.get("draws") or 0):,}<s>抽</s></div></div>')
 
     placed: list[tuple[dict, int, int, int]] = []
     x = row = 0
@@ -104,7 +105,7 @@ def _sum_grid(data: dict) -> str:
         for e, px, pr, w in placed
     ]
     if single:
-        height = cell + 34          # 名字 20 + 格高 + 内边距，不留空行
+        height = cell + 60          # 名字 20 + 格高 + 池抽数行
     else:
         height = (max((pr for _e, _x, pr, _w in placed), default=0) + 1) * row_h
 
@@ -115,9 +116,9 @@ def _sum_grid(data: dict) -> str:
         '<div class="ysum"><span class="tot">五星来源</span>'
         f'<span class="sep"></span>{_tag("up", "UP")} {int(st.get("up") or 0)}'
         f'<span class="sep"></span>{_tag("off", "歪")} {int(st.get("off") or 0)}'
+        f'<span class="sep"></span>{_tag("bag", "福袋")} {int(st.get("bag") or 0)}'
         f'<span class="sep"></span>{_tag("normal", "常驻")} {int(st.get("normal") or 0)}'
-        f'<span class="sep"></span><span class="rate">UP 命中率 '
-        f'{float(st.get("up_rate") or 0):.1f}%</span></div>')
+        '</div>')
     yps = (f'<div class="yps {size_cls}" style="position:relative;height:{height}px">'
            f'{"".join(rows)}</div>')
     if single:

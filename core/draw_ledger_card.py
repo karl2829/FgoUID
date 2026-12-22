@@ -25,7 +25,8 @@ def _rows(data: dict) -> str:
     out = []
     for p in data.get("pools") or []:
         kind = str(p.get("kind") or "")
-        tag_cls = {"福袋": "f", "常驻": "c", "友情": "g", "未分类": "g"}.get(kind, "")
+        tag_cls = {"福袋": "f", "常驻": "c", "特殊": "s",
+                   "友情": "g", "未分类": "g"}.get(kind, "")
         tag = f'<span class="tag {tag_cls}">{esc(kind)}</span>' if kind else ""
         draws = int(p.get("draws") or 0)
         recorded = int(p.get("recorded") or 0)

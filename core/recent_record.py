@@ -18,16 +18,14 @@ from pathlib import Path
 from . import db as _db
 from . import gacha_featured as _gacha_featured
 from . import hist_store
+from .gacha_types import (KIND_BAG, KIND_FRIEND, KIND_LIMITED, KIND_SPECIAL,
+                          classify_pool, source_for)
 from .poolname import short as _short
 
 DETAIL_SLOTS = 9
 NORMAL_SLOTS = 1
 FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 
-KIND_LIMITED = "限定"
-KIND_BAG = "福袋"
-KIND_NORMAL = "常驻"
-KIND_UNKNOWN = "未分类"
 
 
 GACHA_NAME_OVERRIDES = (Path(__file__).resolve().parent.parent
@@ -60,6 +58,8 @@ def _gacha_overrides() -> dict[int, dict]:
                 "ended_at": int(info.get("ended_at") or 0),
                 "featured": {int(x) for x in (info.get("featured") or [])
                              if str(x).isdigit()},
+                "available": {int(x) for x in (info.get("available") or [])
+                              if str(x).isdigit()},
             }
     except (OSError, ValueError, TypeError):
         pass
@@ -71,18 +71,29 @@ def _gacha_table() -> dict[int, dict]:
     try:
         con = _db._conn()
         try:
-            for r in con.execute(
-                    "SELECT id, name, gacha_type, started_at, ended_at, featured"
-                    " FROM gacha_names WHERE COALESCE(region, 'CN') = 'CN'"):
+            try:
+                cursor = con.execute(
+                    "SELECT id, name, gacha_type, started_at, ended_at, featured, available"
+                    " FROM gacha_names WHERE COALESCE(region, 'CN') = 'CN'")
+            except Exception:
+                cursor = con.execute(
+                    "SELECT id, name, gacha_type, started_at, ended_at, featured, '[]'"
+                    " FROM gacha_names WHERE COALESCE(region, 'CN') = 'CN'")
+            for r in cursor:
                 try:
                     featured = {int(x) for x in (json.loads(r[5] or "[]") or [])}
                 except (TypeError, ValueError):
                     featured = set()
+                try:
+                    available = {int(x) for x in (json.loads(r[6] or "[]") or [])}
+                except (TypeError, ValueError):
+                    available = set()
                 out[int(r[0])] = {"name": str(r[1] or "").replace("\n", " ").strip(),
                                   "gtype": str(r[2] or ""),
                                   "started_at": int(r[3] or 0),
                                   "ended_at": int(r[4] or 0),
-                                  "featured": featured}
+                                  "featured": featured,
+                                  "available": available}
         finally:
             con.close()
     except Exception:
@@ -120,7 +131,7 @@ def _merge_gacha(base: dict, overrides: dict) -> dict:
             base[gid] = info
             continue
         for key, val in info.items():
-            if key == "featured" and not val:
+            if key in ("featured", "available") and not val:
                 continue
             cur[key] = val
     return base
@@ -133,7 +144,8 @@ def gacha_table_for(meta: dict) -> dict[int, dict]:
         info = gacha.get(gid)
         if info is None:
             gacha[gid] = {"name": f"未收录卡池 #{gid}", "gtype": "stone",
-                          "started_at": ts, "ended_at": 0, "featured": set()}
+                          "started_at": ts, "ended_at": 0, "featured": set(),
+                          "available": set()}
         elif not int(info.get("started_at") or 0):
             info["started_at"] = ts
     return _apply_featured_overrides(gacha)
@@ -156,15 +168,8 @@ def _card_tables() -> tuple[dict[int, dict], dict[int, dict]]:
     return svt, ce
 
 
-def _kind(gtype: str, name: str) -> str:
-    name = name or ""
-    if gtype == "friendPoint":
-        return "友情"
-    if gtype == "chargeStone" or "福袋" in name:
-        return KIND_BAG
-    if "剧情" in name or "常驻" in name:
-        return KIND_NORMAL
-    return KIND_LIMITED
+def _kind(gtype: str, name: str, featured=None, available=None) -> str:
+    return classify_pool(gtype, name, featured, available)
 
 
 def _cards(rows: list) -> list[dict]:
@@ -268,7 +273,8 @@ def _pool_stats(pid: str, rows: list, num: int, base: dict | None,
         prev = int(x.get("idx") or 0)
     drops = sorted(shown, key=lambda x: -int(x.get("idx") or 0))
 
-    kind = _kind(ginfo.get("gtype", ""), ginfo.get("name", ""))
+    kind = _kind(ginfo.get("gtype", ""), ginfo.get("name", ""),
+                 ginfo.get("featured"), ginfo.get("available"))
     draws = len(cards)
     last_ts = max((c["ts"] for c in cards), default=0)
     return {
@@ -370,7 +376,7 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
         num = int(nums.get(pid) or 0)
         stats = _pool_stats(pid, rows, num, bases.get(pid), ginfo, svt, ce,
                             coverage_start)
-        if stats["kind"] == "友情":
+        if stats["kind"] == KIND_FRIEND:
             continue
         cards = stats["draws"]
         ok, reason = _verify(stats, cards, num, coverage_start)
@@ -466,14 +472,8 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
 
     # 抽卡总结：核实池的五星按卡池分组（短名 + UP/歪/福袋/常驻 + 抽数 + 日期）
     def _src(kind: str, ginfo: dict, sid: int) -> str:
-        if kind == KIND_BAG:
-            return "bag"
-        featured = ginfo.get("featured") or set()
-        if sid in featured:
-            return "up"
-        if kind == KIND_NORMAL:
-            return "normal"
-        return "off" if featured else "unknown"
+        return source_for(kind, ginfo.get("featured") or set(),
+                          ginfo.get("available") or set(), sid)
 
     sum_pools = []
     sum_stat = Counter()
@@ -496,11 +496,10 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
                           "face_url": f["face_url"], "src": src,
                           "cost": int(f.get("cost") or 0),
                           "ts": int(f.get("ts") or 0)})
-        up_name = next((c["name"] for c in cards if c["src"] == "up"), "")
         cards.sort(key=lambda c: -int(c["ts"] or 0))
         sum_pools.append({
             "gid": p["gid"], "kind": p["kind"],
-            "name": _short(p["name"], up_name, int(p["gid"]) or None),
+            "name": p.get("short") or _short(p["name"], "", int(p["gid"]) or None),
             "full_name": p["name"],
             "draws": int(p["draws"] or 0),
             "ts": max((int(c["ts"] or 0) for c in cards), default=0),
@@ -602,7 +601,7 @@ def text(data: dict) -> str:
     for p in data["pools"]:
         names = "、".join(
             f"{f['name']}" + (f"（花费 {f['cost']} 抽）"
-                             if p["kind"] == KIND_LIMITED else "")
+                             if p["kind"] in (KIND_LIMITED, KIND_SPECIAL) else "")
             for f in p["five"][:3]) or "无五星"
         lines.append(f"· {p['name']}　{p['draws']} 抽（已核实）　{names}")
     for x in data.get("excluded") or []:
@@ -645,7 +644,7 @@ def year_summary(meta: dict, year: int, now: int | None = None) -> dict:
         yr_rows = [[1, c["id"], c["ts"]] for c in cards]
         ginfo = gacha.get(int(pid)) or {}
         stats = _pool_stats(pid, yr_rows, len(yr_rows), None, ginfo, svt, ce)
-        if stats["kind"] == "友情":
+        if stats["kind"] == KIND_FRIEND:
             continue
         pools.append(stats)
     pools.sort(key=lambda p: -int(p["last_ts"] or 0))
@@ -656,7 +655,7 @@ def year_summary(meta: dict, year: int, now: int | None = None) -> dict:
     ce4_n = sum(x["count"] for p in pools for x in p["ce4"])
     up_costs: dict[str, int] = {}
     for p in pools:
-        if p["kind"] != KIND_LIMITED:
+        if p["kind"] not in (KIND_LIMITED, KIND_SPECIAL):
             continue
         for f in p["five"]:
             up_costs.setdefault(f["name"], int(f.get("cost") or 0))
