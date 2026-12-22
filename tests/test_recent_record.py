@@ -380,3 +380,44 @@ def test_featured_override_does_not_clear_db_featured(monkeypatch, tmp_path):
     data = rr.build(_meta({"1": rows_a, "2": rows_b}, {"1": 1, "2": 1}), {})
     assert data["sum_stat"]["up"] == 2
     assert data["sum_stat"]["unknown"] == 0
+
+
+def test_special_pool_counts_available_as_up_and_other_as_off(monkeypatch):
+    """特殊池：池内可获得从者算 UP，池外算歪，不再出现未定。"""
+    now = int(time.time())
+    gacha = {
+        0: {"name": "旧池", "gtype": "stone", "started_at": now - 200000,
+            "featured": set(), "available": set()},
+        1: {"name": "英灵极点推荐召唤", "gtype": "stone", "started_at": now - 500,
+            "featured": set(), "available": {100}},
+    }
+    hist = {"0": [[1, 300, now - 50000]],
+            "1": [[1, 100, now - 400], [1, 101, now - 350]]}
+    _patch(monkeypatch, gacha, SVT, CE)
+    data = rr.build(_meta(hist, {"0": 1, "1": 2}), {})
+    st = data["sum_stat"]
+    assert st["up"] == 1 and st["off"] == 1 and st["unknown"] == 0
+    pool = [p for p in data["pools"] if p["name"] == "英灵极点推荐召唤"][0]
+    assert pool["kind"] == "特殊"
+    cards = {c["svt_id"]: c["src"] for c in data["sum_pools"][0]["cards"]}
+    assert cards == {100: "up", 101: "off"}
+
+
+def test_recent_card_shows_pool_draws_and_four_source_counts(monkeypatch):
+    from core.recent_record_card import html
+
+    now = int(time.time())
+    gacha = {
+        0: {"name": "旧池", "gtype": "stone", "started_at": now - 200000,
+            "featured": set()},
+        1: {"name": "英灵极点推荐召唤", "gtype": "stone", "started_at": now - 500,
+            "featured": set(), "available": {100}},
+    }
+    hist = {"0": [[1, 300, now - 50000]],
+            "1": [[1, 100, now - 400], [1, 101, now - 350]]}
+    _patch(monkeypatch, gacha, SVT, CE)
+    data = rr.build(_meta(hist, {"0": 1, "1": 2}), {})
+    h = html(data, 0)
+    assert "五星来源" in h and "UP 命中率" not in h
+    assert '<span class="tg bag">福袋</span>' in h
+    assert '<div class="ypdraw">2<s>抽</s></div>' in h

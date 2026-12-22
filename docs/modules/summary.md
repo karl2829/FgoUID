@@ -2,7 +2,7 @@
 module: summary
 title: 数据汇总
 status: stable
-updated: 2026-12-22
+updated: 2026-12-23
 code: [core/summary.py, core/summary_card.py, core/journey.py, core/journey_card.py, core/grand_view.py, core/nickname.py, commands/summary.py, commands/runtime.py]
 tests: [tests/test_summary.py, tests/test_journey.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py]
 depends: [login-import, gacha-history, profile, wiki-data]
@@ -293,6 +293,7 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-23 | 共享 `commands/runtime.py`/卡池数据读取更新（特殊池可获得名单字段），本模块行为未变 | 本次 |
 | 2026-12-18 | 旅程卡来源顺序提取为常量 `JOURNEY_SOURCE_ORDER`（游戏登录快照→fgo-wiki→Atlas Academy API）并纳入页脚校验 | 本次 |
 | 2026-12-18 | 旅程/年终总结卡统一标题 44px、内边距 40、bleed 40 | 本次 |
 | 2026-12-08 | 模块改名「数据汇总」：从“年终总结”扩为跨维度汇总；明确与档案/抽卡记录的边界 | 本次 |

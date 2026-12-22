@@ -2,7 +2,7 @@
 module: ops
 title: 运维与自检
 status: stable
-updated: 2026-12-22
+updated: 2026-12-23
 code: [core/diag.py, core/help_card.py, core/feedback.py, core/blacklist.py, commands/ops.py, commands/runtime.py]
 tests: [tests/test_diag.py, tests/test_help_card.py, tests/test_feedback.py, tests/test_admin.py]
 depends: []
@@ -104,6 +104,7 @@ depends: []
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-23 | 共享 `commands/runtime.py`/卡池数据读取更新（特殊池可获得名单字段），本模块行为未变 | 本次 |
 | 2026-12-18 | 帮助卡：hero 统计深色底+金边、标签 14px、数字 36px；指令语法 13px #B4C4D9；三列网格按行均分项数（避免 3+1 孤项）；页脚提亮 | 本次 |
 | 2026-12-18 | 帮助卡 hero 统计条：gap 34→52px、标签 12px/字距收窄、数值上边距 4px，间距更松 | 本次 |
 | 2026-12-18 | 帮助卡 hero 标题 44px、内边距 40、bleed 40 | 本次 |

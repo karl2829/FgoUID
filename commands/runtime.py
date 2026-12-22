@@ -2425,7 +2425,8 @@ def userprofile_load(uid, mode: str = "year", year: int | None = None):
             con = _conn()
             try:
                 gtype = {int(r["id"]): dict(r) for r in con.execute(
-                    "SELECT id,name,gacha_type,started_at,ended_at FROM gacha_names WHERE region='CN'")}
+                    "SELECT id,name,gacha_type,started_at,ended_at,featured,available"
+                    " FROM gacha_names WHERE region='CN'")}
             finally:
                 con.close()
         except Exception:
