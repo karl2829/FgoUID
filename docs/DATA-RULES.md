@@ -155,6 +155,12 @@ usv_np[sid] = usv_np.get(sid, 0) + int(r.get("treasureDeviceLv1") or 1)
 - 特殊池五星来源：抽到的从者在 `available` 内 → 记 `UP`（计入 UP 命中率）；不在 `available` 内 → 记 `歪`；不再因 `featured` 为空而显示「未定」。
 - 「未定」仅保留给历史缺 UP 数据且无法判定来源的池；上述判据在年度记录、最近记录、抽卡明细/时间轴共用。
 
+### 2.4b 详细记录断档判定
+
+- 断档核对只比较**非友情点池**：`gacha_type='friendPoint'` 不参与抽卡统计，也不能进入 `hist_seen` / `missing_draws` / 缺口；旧档里残留的友情点 `hist_seen` 在同步时清掉。
+- **抽卡总数没有增长就不记缺口**：比较上次同步的 `nums` 与本次 `nums` 的非友情点合计；没有增长（完全没抽，或只抽了友情点）时，即使距上次同步超过 60 天，也不写 `hist_gaps`、不置 `hist_incomplete`。只有总数确实增长且池级增量对不上，才记缺口。
+- 旧版 `hist_gaps` 未排除友情点、可能大量误报；`hist_gap_ver < 2` 的旧缺口不再显示，下次同步按新规则清零重写 `hist_gap_ver=2`。
+
 ### 2.5 年度窗口
 
 ```
