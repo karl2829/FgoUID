@@ -2,7 +2,7 @@
 module: fun
 title: 趣味模块
 status: stable
-updated: 2026-12-20
+updated: 2026-12-22
 code: [core/fun.py, core/waifu_card.py, commands/fun.py, commands/runtime.py]
 tests: [tests/test_fun_waifu.py]
 depends: [login-import, wiki-data]
@@ -86,3 +86,4 @@ depends: [login-import, wiki-data]
 | 2026-12-08 | `fgo周常`（旧称 `fgo日常`）移到个人数据模块；本模块只保留今日老婆/老公 | 本次 |
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/fun.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
 | 2026-12-20 | 共享 `commands/runtime.py` 的安全/异步/落盘修复，本模块行为未变 | 本次 |
+| 2026-12-22 | 共享 `commands/runtime.py` 的 `usv_raw` 多副本合并修复（`core/usv.py`），本模块行为未变 | 本次 |

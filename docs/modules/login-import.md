@@ -2,9 +2,9 @@
 module: login-import
 title: 登录 / 导入
 status: stable
-updated: 2026-12-20
-code: [core/login.py, core/import_json.py, core/import_stage.py, core/import_meta.py, core/journey.py, core/snapshot.py, core/userprofile.py, core/profile_store.py, commands/login_import.py, commands/runtime.py]
-tests: [tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py, tests/test_account_region.py, tests/test_import_stage.py]
+updated: 2026-12-22
+code: [core/login.py, core/import_json.py, core/import_stage.py, core/import_meta.py, core/journey.py, core/snapshot.py, core/userprofile.py, core/profile_store.py, core/usv.py, commands/login_import.py, commands/runtime.py]
+tests: [tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py, tests/test_account_region.py, tests/test_import_stage.py, tests/test_usv_raw.py]
 depends: []
 ---
 
@@ -71,6 +71,10 @@ depends: []
 | 公共数据 | `data/fgo.db` | 只读，不含任何用户数据 |
 
 > 原始 `topLogin` 不整包落盘；解析成上述模型/数组后丢弃。
+>
+> `meta.usv_raw` 同一 `svtId` 多副本行的合并口径：`createdAt` 取最早有效值、
+> `treasureDeviceLv1` 累加、`lv` 取最高（`core/usv.py::merge_rows`）；
+> 2026-12-22 修复前的旧档需发一次 `fgo刷新` 重建。
 
 ## 5. 核心规则
 
@@ -228,3 +232,4 @@ python tools/self_login.py forget --qq <QQ>     # 只删这个人的凭据（不
 | 2026-12-19 | 共享 `__init__.py` 新增素材掉落命令，账号登录/导入逻辑未变 | 本次 |
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/login_import.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
 | 2026-12-20 | 链接导入只允许公开 http(s) 主机并校验重定向/大小，URL 下载移入线程；抓包解码增加解压上限；用户档案/索引/会话改为原子落盘；管理员判定统一走 GsCore `masters`；记住登录白名单环境变量改名为 `FGOUID_WHITELIST_UIDS`（旧名 `FGOUID_REMEMBER_UIDS` 兼容），不授予管理员权限 | 本次 |
+| 2026-12-22 | `meta.usv_raw` 合并改走 `core/usv.py::merge_rows`：同一 `svtId` 多副本 `lv` 取最高（原按行序覆盖会丢弃高等级副本），最早 `createdAt` 与宝具累加保持不变；旧档需 `fgo刷新` 重建 | 本次 |

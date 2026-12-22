@@ -2,7 +2,7 @@
 module: alias
 title: 别名系统
 status: stable
-updated: 2026-12-20
+updated: 2026-12-22
 code: [core/aliases.py, core/alias_card.py, core/db.py, tools/fix_default_aliases.py, tools/sync_from_wiki.py, commands/alias.py, commands/runtime.py]
 tests: [tests/test_aliases.py, tests/test_alias_card.py, tests/test_query_rules.py, tests/test_alias_clean.py]
 depends: [wiki-data, search-routing]
@@ -165,3 +165,4 @@ wiki alias_map.json → sync_from_wiki → aliases 表 → alias_targets/alias_t
 | 2026-12-16 | 从者名查询（`find_servants`）统一读取用户自定义别名；`fgo从者特攻对象` 等指令可用 `汇呆` 等别名 | 本次 |
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/alias.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
 | 2026-12-20 | 共享 `commands/runtime.py` 的安全/异步/落盘修复，本模块行为未变 | 本次 |
+| 2026-12-22 | 共享 `commands/runtime.py` 的 `usv_raw` 多副本合并修复（`core/usv.py`），本模块行为未变 | 本次 |
