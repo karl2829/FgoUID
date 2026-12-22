@@ -354,13 +354,11 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
                 "SELECT id, featured FROM gacha_names WHERE featured IS NOT NULL AND featured NOT IN ('[]','')")}
         except sqlite3.Error:
             featured_map = {}
-        # 手工补录（官方/Atlas 都没名单的卡池）
+        # 手工补录（官方/Atlas 都没名单的卡池）：与最近抽卡记录共用同一读取
         try:
-            _ov = PKG / "overrides" / "gacha_featured.json"
-            if _ov.is_file():
-                for _k, _v in json.loads(_ov.read_text(encoding="utf-8")).items():
-                    if str(_k).isdigit() and isinstance(_v, list) and _v:
-                        featured_map[int(_k)] = [int(x) for x in _v]
+            from .gacha_featured import load as _load_gacha_featured
+            for _gid, _feats in _load_gacha_featured().items():
+                featured_map[_gid] = _feats
         except Exception:
             pass
     finally:
