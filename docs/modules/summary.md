@@ -2,7 +2,7 @@
 module: summary
 title: 数据汇总
 status: stable
-updated: 2026-12-21
+updated: 2026-12-22
 code: [core/summary.py, core/summary_card.py, core/journey.py, core/journey_card.py, core/grand_view.py, core/nickname.py, commands/summary.py, commands/runtime.py]
 tests: [tests/test_summary.py, tests/test_journey.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py]
 depends: [login-import, gacha-history, profile, wiki-data]
@@ -276,8 +276,8 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
 - **官方页 435 与 box 396 差 39，已决定不追**：box 分布是 0★1 / 1★12 / 2★15 / 3★49 /
   4★175 / 5★144；保留室 33 个全在 box。官方可能用图鉴/历史获得/保管室/0★特殊灵基口径，
   但未确认；不要为了凑 435 改公式，卡片按 396 显示。
-- **`usv_raw` 的 `lv` 不能直接用来算百级**：同一 `svtId` 多副本行合并时只保留了最后一行的等级，
-  不是最高等级；百级必须在同步时从原始 `userSvt` 取 `max(lv)` 算。
+- **`usv_raw` 的 `lv` 已改为多副本取最高**（2026-12-22，`core/usv.py`）：旧档在修复前合并时只保留了
+  最后一行的等级，不是最高等级，需 `fgo刷新` 重建；旅程口径仍按原始 `userSvt` 去重取 `max(lv)` 计算百级。
 - **推荐从者 = 中意从者**，不是官方推荐算法；用户没设置就显示未设置。
 - **主线只到章节**：不显示百分比；`quest_names` 未同步到的新章节会显示「未知」。
 - **冠位编队不是每个号都有**；没有就显示未设置，不要用普通助战顶替。
@@ -327,3 +327,4 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/summary.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
 | 2026-12-20 | 共享 `commands/runtime.py` 的安全/异步/落盘修复，本模块行为未变 | 本次 |
 | 2026-12-21 | 冠位助战规则修正：常规七骑各 1 席 + EX 特殊职阶共 2 席；`normalize_slots` 过滤旧空占位后再排席，两骑 EX2 不再把所长挤到第 10 席另起一行；档案/旅程文档同步 | 本次 |
+| 2026-12-22 | 随 `usv_raw` 多副本合并修复更新已知限制：`lv` 已取最高，旧档需 `fgo刷新` 重建；旅程百级口径不变 | 本次 |

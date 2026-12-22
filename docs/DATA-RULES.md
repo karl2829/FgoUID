@@ -60,6 +60,10 @@
 
 - **首次获得时间** = 同一 `svtId` 所有行的 `min(createdAt)`
 - **真实宝具数** = 同一 `svtId` 所有行的 `treasureDeviceLv1` **之和**（这就是 Chaldea 442 vs 我们 420 的差）
+- **最高等级** = 同一 `svtId` 所有行的 `max(lv)`：同步落盘 `meta["usv_raw"]` 时
+  `createdAt` 取最早有效值、`treasureDeviceLv1` 累加、`lv` 取最高（`core/usv.py::merge_rows`）。
+  不能按行序用最后一行覆盖，否则另练的高等级副本会被低等级副本盖掉（`我的从者` 漏显示 120 级）。
+  2026-12-22 前的旧档 `usv_raw` 仍是旧合并结果，需 `fgo刷新` 重建。
 
 ```python
 prev = usv_first.get(sid)
