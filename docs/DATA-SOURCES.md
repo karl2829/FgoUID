@@ -256,7 +256,7 @@ fgo<功能>
 
 1. **同一数据多来源**：
    - 卡池名/UP 名单：Mooncell（wiki 卡池 MD）与 Atlas `featuredSvtIds` 两条链，最终以 `gacha_names.featured` 为准；
-     官方/Atlas 都没名单的池用 `overrides/gacha_featured.json` 手工补。
+     官方/Atlas 都没名单的池用 `overrides/gacha_featured.json` 手工补（年度记录与最近抽卡记录共用）。
    - 从者中文名：国服已实装用 Atlas CN 名称（wiki MD）；日服独有从者使用 fgo-wiki 中文试译（人工覆盖/记忆库/离线 AI 缓存，随 wiki `CN_TL` 契约同步），卡片标「日服试译 · 非官方」，官方 CN 实装后自动切换。
 2. **截图类快照可能滞后**：礼装获取途径来自 Mooncell 快照 `raw/acquisition/ces.json`，礼装新出时可能缺。
 3. **CDN 依赖**：头像/立绘全在 `static.atlasacademy.io`，抽风时卡片会黑块（已做 LRU + 预热 + 失败退本地图标）。

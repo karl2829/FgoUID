@@ -16,6 +16,7 @@ from collections import Counter
 from pathlib import Path
 
 from . import db as _db
+from . import gacha_featured as _gacha_featured
 from . import hist_store
 from .poolname import short as _short
 
@@ -31,6 +32,17 @@ KIND_UNKNOWN = "未分类"
 
 GACHA_NAME_OVERRIDES = (Path(__file__).resolve().parent.parent
                          / "overrides" / "gacha_names_manual.json")
+GACHA_FEATURED_OVERRIDES = (Path(__file__).resolve().parent.parent
+                            / "overrides" / "gacha_featured.json")
+
+
+def _apply_featured_overrides(gacha: dict[int, dict]) -> dict[int, dict]:
+    """手工补录 UP 名单：与年度记录共用 ``overrides/gacha_featured.json``。"""
+    for gid, feats in _gacha_featured.load(GACHA_FEATURED_OVERRIDES).items():
+        info = gacha.get(gid)
+        if info is not None:
+            info["featured"] = set(feats)
+    return gacha
 
 
 def _gacha_overrides() -> dict[int, dict]:
@@ -74,7 +86,7 @@ def _gacha_table() -> dict[int, dict]:
         finally:
             con.close()
     except Exception:
-        return _gacha_overrides()
+        return _apply_featured_overrides(_gacha_overrides())
     # 清掉占位日期（如 2030-07-30 的常驻/剧情池），避免被当成未来卡池排到最前
     now = int(time.time())
     for info in out.values():
@@ -82,7 +94,7 @@ def _gacha_table() -> dict[int, dict]:
         if st > now + 30 * 86400 and abs(st - en) <= 86400:
             info["started_at"] = info["ended_at"] = 0
     out = _merge_gacha(out, _gacha_overrides())
-    return out
+    return _apply_featured_overrides(out)
 
 
 def user_gacha_times(meta: dict) -> dict[int, int]:
@@ -124,7 +136,7 @@ def gacha_table_for(meta: dict) -> dict[int, dict]:
                           "started_at": ts, "ended_at": 0, "featured": set()}
         elif not int(info.get("started_at") or 0):
             info["started_at"] = ts
-    return gacha
+    return _apply_featured_overrides(gacha)
 
 
 def _card_tables() -> tuple[dict[int, dict], dict[int, dict]]:
