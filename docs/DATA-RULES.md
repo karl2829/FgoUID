@@ -144,6 +144,17 @@ usv_np[sid] = usv_np.get(sid, 0) + int(r.get("treasureDeviceLv1") or 1)
 - 未映射的池只有「10 连 / 11 连」才可能是福袋，作为下限候选（`≥N`）
 - ⚠️ 老号未映射池很多，不能把所有未映射池都算进去（会出现「≥111 次」这种离谱值）
 
+### 2.4a 卡池类型与特殊池
+
+- 卡池展示类型固定 4 种：`限定` / `特殊` / `福袋` / `常驻`（友情点池仍内部排除）。
+  - `福袋`：`gacha_type = chargeStone`（含 Destiny Order），名称含「福袋」也归此类；
+  - `常驻`：`剧情召唤` 连续 ID 链（Atlas 会按剧情更新拆成多个 id，部分分段很短，整条链仍是一个长期开放的常驻剧情池），以及早期 `剧情池` 历史状态；
+  - `特殊`：非福袋、`featured` 为空且 fgo-wiki `available` 有池内可获得名单的池（如 OTS、简中版 PV 纪念、英灵极点）；
+  - `限定`：其余带 UP 的圣晶石池，**按限时开放判断，不看 UP 从者本身属于限定/剧情限定/常驻**。
+- `featured` 仍是**概率提升的 UP 名单**；`available` 是**池内可获得从者名单**（含 4★/3★，不是 UP）。2026 特殊池的 `featured=[]`，`available` 来自上游 fgo-wiki `data/gacha_ids.json`，经 `sync_gacha_ids.py` 落到 `gacha_names.available`。
+- 特殊池五星来源：抽到的从者在 `available` 内 → 记 `UP`（计入 UP 命中率）；不在 `available` 内 → 记 `歪`；不再因 `featured` 为空而显示「未定」。
+- 「未定」仅保留给历史缺 UP 数据且无法判定来源的池；上述判据在年度记录、最近记录、抽卡明细/时间轴共用。
+
 ### 2.5 年度窗口
 
 ```
