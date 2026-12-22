@@ -13,9 +13,9 @@ import time
 from datetime import datetime
 
 from . import hist_store
+from .gacha_types import KIND_UNKNOWN, classify_pool
 from .recent_record import (_cards, _day_key, gacha_table_for, _card_tables,
-                            _pool_stats, _verify, KIND_BAG, KIND_LIMITED,
-                            KIND_NORMAL, KIND_UNKNOWN)
+                            _pool_stats, _verify)
 
 DEFAULT_LIMIT = 30
 MAX_LIMIT = 200
@@ -40,17 +40,11 @@ def _period(ginfo: dict) -> str:
 
 
 def _kind(ginfo: dict) -> str:
-    gtype = str(ginfo.get("gtype") or "")
-    name = str(ginfo.get("name") or "")
-    if gtype == "friendPoint":
-        return "友情"
-    if gtype == "chargeStone":
-        return KIND_BAG
-    if "剧情" in name or "常驻" in name:
-        return KIND_NORMAL
-    if ginfo:
-        return KIND_LIMITED
-    return KIND_UNKNOWN
+    if not ginfo:
+        return KIND_UNKNOWN
+    return classify_pool(str(ginfo.get("gtype") or ""),
+                         str(ginfo.get("name") or ""),
+                         ginfo.get("featured"), ginfo.get("available"))
 
 
 def _approx_ts(gid: int, gacha: dict) -> int:
@@ -174,7 +168,7 @@ def _pool_entries(meta: dict, model: dict | None = None) -> list[dict]:
             ginfo = gacha.get(pid) or {}
             if str(ginfo.get("gtype") or "") == "friendPoint":
                 continue
-            kind = str(row.get("kind") or "") or (_kind(ginfo) if ginfo else KIND_UNKNOWN)
+            kind = (_kind(ginfo) if ginfo else "") or str(row.get("kind") or "") or KIND_UNKNOWN
             entries.append({
                 "gid": str(pid),
                 "name": str(row.get("name") or ginfo.get("name") or f"未收录卡池 #{pid}"),

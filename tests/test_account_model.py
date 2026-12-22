@@ -152,3 +152,26 @@ def test_refresh_first_obtain_uses_usv_and_clears_missing():
     refresh_first_obtain(model, {"605100": {"createdAt": _ts(2026, 10, 20)}})
     assert int(model["grid"][0]["ts"]) == _ts(2026, 10, 20)
     assert int(model["grid"][1]["ts"]) == 0
+
+
+def test_refresh_sources_special_pool_uses_available_list():
+    """年度记录：特殊池 kind=特殊，池内可获得算 UP、其他算歪。"""
+    from core.account_card import refresh_sources
+
+    model = {
+        "year_pools": [{
+            "gid": 5003386, "kind": "限定",
+            "cards": [
+                {"svt_id": 202000, "src": "off", "count": 1, "pool_id": 5003386},
+                {"svt_id": 100100, "src": "off", "count": 1, "pool_id": 5003386},
+            ],
+        }],
+        "year_stat": {},
+    }
+    refresh_sources(model)
+    pool = model["year_pools"][0]
+    assert pool["kind"] == "特殊"
+    assert {c["svt_id"]: c["src"] for c in pool["cards"]} == {
+        202000: "up", 100100: "off"}
+    assert model["year_stat"]["up"] == 1 and model["year_stat"]["off"] == 1
+    assert model["year_stat"]["rate"] == 50.0
