@@ -346,6 +346,31 @@ def is_friend_point(gacha_id: int) -> bool:
         return False
 
 
+def friend_point_ids() -> set[str]:
+    """所有友情点池 ID（字符串键）：不参与抽卡统计/缺口判定。"""
+    out: set[str] = set()
+    try:
+        from .db import _conn
+
+        con = _conn()
+        try:
+            out = {str(r[0]) for r in con.execute(
+                "SELECT id FROM gacha_names WHERE gacha_type = 'friendPoint'")}
+        finally:
+            con.close()
+    except Exception:
+        pass
+    try:
+        from .recent_record import _gacha_overrides
+
+        for gid, info in _gacha_overrides().items():
+            if str((info or {}).get("gtype") or "") == "friendPoint":
+                out.add(str(gid))
+    except Exception:
+        pass
+    return out
+
+
 def is_stale_long_pool(gacha_id: int, since: int) -> bool:
     """长期挂着但「早就不可能有新记录」的池：新手池、以及开在保留期很久之前的福袋。
 
