@@ -162,6 +162,6 @@ Opus 6 张代表卡（帮助/从者/个人档案/抽卡记录/礼装/从者特�
 ## 14. 职阶图标统一（2026-12-22）
 
 - **问题**：`card/assets`（80px 官方菱形）、根 `assets/cls_*`（176px 混合无底板符号/菱形）、jsDelivr 金色图三套并存；`assets/cls_beast*.png` 是问号且复用作“未定位”；`BeastEresh`（艾蕾）缺映射，`我的从者` 引用不存在的 `cls_beasteresh.png`。
-- **方案**：采用 ADR [`0008`](adr/0008-class-icon-unification.md)。根 `assets/cls_<class>{,_silver,_bronze}.png` 统一为官方菱形徽章（176×176，`tools/make_class_icons.py` 从 fgo-wiki 官方 `assets/classes` 生成），新增 `assets/cls_unknown.png`；`core/class_icons.py` 集中处理 `Beast*→beast`、`loreGrandCaster→caster`、`U-OlgaMarie*/UnBeast→unknown` 及存在性兜底；所有卡片调用 `icon_name()`。
+- **方案**：采用 ADR [`0008`](adr/0008-class-icon-unification.md)。根 `assets/cls_<class>{,_silver,_bronze}.png` 统一为官方菱形徽章（176×176，`tools/make_class_icons.py` **映射解包 `DownloadClassIconsAtlas` 的 15 职阶 × 金/银/铜切片**生成；fgo-wiki 转绘特殊职阶图有掉色/镂空，弃用），新增 `assets/cls_unknown.png`（问号占位，待补充解包 unknown 切片）；`core/class_icons.py` 集中处理 `Beast*→beast`、`loreGrandCaster→caster`、`U-OlgaMarie*/UnBeast→unknown` 及存在性兜底；所有卡片调用 `icon_name()`。素材规则：优先解包，缺解包切片列清单提醒维护者补充。
 - **清理**：移除 `card/assets` 职阶图标副本、`card/fetch.py` 职阶别名、旧 `cls_1~7`/`cls_13`、`overrides/class_icons.json`；`account_card` 不再下载 jsDelivr 普通职阶图；冠位 Atlas 冠位图标保留为例外。
 - **验证**：`tests/test_class_icons.py`（别名/全 DB 职阶×星级文件存在/模板路径/旧副本删除）+ 我的从者 Eresh 回归；测试与文档门禁通过后复出相关卡片。
