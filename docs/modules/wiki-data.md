@@ -2,7 +2,7 @@
 module: wiki-data
 title: wiki 数据与卡片
 status: stable
-updated: 2026-12-22
+updated: 2026-12-23
 code: [tools/make_class_icons.py, core/class_icons.py, tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, tools/sync_material_drops.py, data/manual_servant_cards.json, core/card.py, card/build.py, card/templates/servant_card_data.html, templates/servant_detail_card.html, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py, commands/wiki_data.py, commands/runtime.py]
 tests: [tests/test_class_icons.py, tests/test_sync_all.py, tests/test_material_drop.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py, tests/test_jp_translation.py]
 depends: []
@@ -38,6 +38,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 
 | 指令 | 别名 | 说明 | 代码 |
 |---|---|---|---|
+| 2026-12-23 | `gacha_names` 同步 wiki `data/gacha_ids.json` 新字段 `available`（2026 特殊池可获得从者；`featured` 仍为 UP）；不手改 DB | 本次 |
 | `fgo从者 <名/编号>` | — | 从者卡（技能/宝具/灵基/多套）| `core/card.py`、`card/` |
 | `fgo从者技能 <名/编号> [套号]` / `fgo<名>技能 [套号]` | — | 只出 3 个持有技能详情（精确式认编号，简略式只认名称/别名）| `core/servant_detail.py`、`core/servant_detail_card.py` |
 | `fgo从者宝具 <名/编号> [套号]` / `fgo<名>宝具 [套号]` | — | 只出 1 个宝具详情（多宝具可查第 N 套）| 同上 |
@@ -196,7 +197,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | 3 | `sync_quests.py` | `quest_names` |
 | 4 | `sync_shops.py` | `shop_names` |
 | 5 | `sync_gacha.py` | 回填 `gacha`（banner/UP）|
-| 6 | `sync_gacha_ids.py` | `gacha_names` |
+| 6 | `sync_gacha_ids.py` | `gacha_names`（含 `available` 池内可获得名单）|
 | 7 | `sync_cards_all.py` | `servant_card_entities` |
 | 8 | `sync_traits.py` | `trait_entities`、`trait_meta` |
 | 9 | `sync_tokou.py` | `tokou_entities`、`tokou_targets` |

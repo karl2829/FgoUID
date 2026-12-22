@@ -2,9 +2,9 @@
 module: gacha-history
 title: 抽卡记录
 status: stable
-updated: 2026-12-22
-code: [core/class_icons.py, core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/gacha_featured.py, core/rating.py, core/poolname.py, core/account_card.py, commands/gacha_history.py, commands/runtime.py]
-tests: [tests/test_class_icons.py, tests/test_hist_store.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_pool_window.py]
+updated: 2026-12-23
+code: [core/class_icons.py, core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/gacha_featured.py, core/gacha_types.py, core/rating.py, core/poolname.py, core/account_card.py, commands/gacha_history.py, commands/runtime.py]
+tests: [tests/test_class_icons.py, tests/test_hist_store.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_pool_window.py, tests/test_gacha_types.py]
 depends: [login-import, gacha-event]
 ---
 
@@ -29,6 +29,7 @@ depends: [login-import, gacha-event]
 
 | 功能 | 读什么 | 不读什么 |
 |---|---|---|
+| 2026-12-23 | 卡池类型统一为限定/特殊/福袋/常驻；fgo-wiki `available` 名单落地特殊池（池内从者算 UP、池外算歪）；最近记录卡池框下方补池总抽数，右下角五星来源改 UP/歪/福袋/常驻；年度/最近/明细统一判定 | 本次 |
 | `fgo抽卡记录` | `model` 主信息 + `meta.hist`（**只统计已核实池**）+ `userGacha.num` | 过期池、猜归属 |
 | `fgo抽卡明细` | `meta.hist` ∪ `userGacha.num`；`fgo导入` 旧档无 sync 时回退 `model.year_pool_draws`（逐池列抽数与核实状态） | 个人数据卡 |
 | `fgo年抽卡记录` | `model` 当年记录 + `meta.hist` + `gacha_names` | 个人数据卡 |
@@ -113,6 +114,17 @@ depends: [login-import, gacha-event]
 
 个别池用 `overrides/pool_spook.json` 指定。
 
+### 5.4a 卡池类型与特殊池
+
+- 池类型固定 4 种：`限定` / `特殊` / `福袋` / `常驻`（友情点仍内部排除）：
+  - `福袋`：`chargeStone`（含 Destiny Order；名称含「福袋」也归此类）；
+  - `常驻`：`剧情召唤` 连续 ID 链（长期开放，不按单段时长判限定；早期 `剧情池` 历史状态同归常驻）；
+  - `特殊`：非福袋、无 `featured` 但有 `available`（池内可获得从者名单）；
+  - `限定`：其余有 UP 的短期限时圣晶石池；**UP 从者是期间限定/剧情限定/常驻都不影响池类型**。
+- `available` 来自 fgo-wiki `data/gacha_ids.json` → `gacha_names.available`，只表示池内可获得（含 4★/3★），不是 UP，不覆盖 `featured`。
+- 特殊池五星来源：在 `available` 内 → `UP`（计入 UP 命中率）；不在 → `歪`；池类型标签显示「特殊」，不再显示「未定」。历史缺 UP 且无 `available` 的池才保留 `未定`。
+- 统一由 `core/gacha_types.py::classify_pool/source_for` 判定，年度记录、最近记录、抽卡明细/时间轴共用。
+
 ### 5.5 年度自选
 
 - 只有活动窗内、没被 UP 池解释、且不是活动固定赠送的常驻/剧情限定五星，才可能算自选。
@@ -183,10 +195,13 @@ depends: [login-import, gacha-event]
   无核实抽卡显示「暂无记录」；其余评级沿用 `core/rating.py`。
 - **抽卡总结**：只列已核实池的五星，每抽到一只一个头像（不合并 ×N），
   每个头像标自己的花费抽数（福袋标「福袋」）；卡池框按行装箱（放得下追加、放不下换行），
-  不再显示池级总抽数。头像尺寸按五星总数：<50→108px、50–99→86px、100–199→74px、≥200→64px。
+  每个卡池框下方标明该池总抽数（与年记录 `ypdraw` 同款，数字 + 小号「抽」）。
+  头像尺寸按五星总数：<50→108px、50–99→86px、100–199→74px、≥200→64px。
+- **右下角五星来源统计**：显示 `UP / 歪 / 福袋 / 常驻` 四项数量（特殊池池内可获得计入 UP、池外计入歪），不再显示 UP 命中率。
 - **UP / 歪 / 未定判定与年度记录同源**：`featured` 先取 `gacha_names`，再叠加
   `overrides/gacha_featured.json`（非空名单覆盖；空名单不生效，不能清空 DB 名单），
   统一由 `core/gacha_featured.py::load` 读取；最近记录与年度记录都读同一份补录表。
+  池类型与特殊池可获取名单口径见 5.4a；特殊池在 `available` 内计 `UP`、池外计 `歪`。
 - **最近抽卡明细**：取最多 9 个「有有效输出」的已核实池（按最后抽卡倒序）；
   有效输出 = **五星从者 / 四星从者 / 五星礼装**（即明细实际展示的类型）；
   只有四星礼装、3★ 或道具的池不占名额。池名显示**全名**（不截短名）。
@@ -244,6 +259,7 @@ depends: [login-import, gacha-event]
 | 时间轴 | `core/timeline.py` + `timeline_card.py` | `meta.monthly` 或现算 |
 | 存储 | `core/hist_store.py` | 历史快照/逐抽 |
 | 最近记录 | `core/recent_record.py` | 核实池筛选 + 有效统计起点 + 统计汇总 |
+| 卡池类型/来源 | `core/gacha_types.py` | 4 类池 + 特殊池 `available` 名单判定 |
 | UP 名单补录 | `core/gacha_featured.py::load` | 年记录与最近记录共用 `overrides/gacha_featured.json` |
 | 最近卡面 | `core/recent_record_card.py` + `templates/recent_record_card.html` | 身份卡 / 统计周期 / 数据汇总 / 抽卡总结 / 明细 |
 | 抽卡明细 | `core/draw_ledger.py` + `core/draw_ledger_card.py` + `templates/draw_ledger_card.html` | hist ∪ userGacha；导入旧档回退 model.year_pool_draws；逐池统计状态、默认最近 30 |
@@ -269,7 +285,7 @@ depends: [login-import, gacha-event]
 
 ## 8. 验证
 
-- 测试：`tests/test_year_pools.py`、`tests/test_pool_window.py`、`tests/test_timeline.py`、`tests/test_hist_store.py`、`tests/test_recent_record.py`、`tests/test_draw_ledger.py`、`tests/test_gacha_rank.py`
+- 测试：`tests/test_year_pools.py`、`tests/test_pool_window.py`、`tests/test_timeline.py`、`tests/test_hist_store.py`、`tests/test_recent_record.py`、`tests/test_draw_ledger.py`、`tests/test_gacha_rank.py`、`tests/test_gacha_types.py`
 - 手工：`fgo抽卡记录`、`fgo抽卡明细`、`fgo年抽卡记录` / `fgo2026抽卡记录`、`fgo全部抽卡记录`、`fgo时间轴`、`fgo抽卡排行` / `fgo抽卡排行非`；与 Chaldea 对账（DATA-RULES 第五节）。
 
 ## 8.1 边界与命令路线
