@@ -2,7 +2,7 @@
 module: bond-bonus
 title: 礼装羁绊加成
 status: stable
-updated: 2026-12-20
+updated: 2026-12-22
 code: [core/bond_rank.py, core/bond_rank_card.py, core/bond_card.py, core/db.py, tools/sync_bond_bonus.py, tools/sync_bond_bonus_svt.py, tools/verify_bond_bonus.py, tools/sync_ascension.py, commands/bond_bonus.py, commands/runtime.py]
 tests: [tests/test_bond_cond.py, tests/test_bond_card.py, tests/test_bond_card_pages.py, tests/test_bond_rank_card.py, tests/test_servant_card.py]
 depends: [wiki-data]
@@ -164,3 +164,4 @@ bond_rank.build（条件 + 逐战斗形象特性）→ 卡片
 | 2026-12-16 | 形态角标改为编号 + 组内图例；只有单个第1/2/3阶段使用 ①/②/③，其余组合从④起且一个组合只挂一个编号；非阶段编号在整张卡内连续递增、不跨组重置；全形态命中不标；图例展开组合内全部形态；羁绊加成/户口/特性/特攻卡统一，不遮盖头像 | 本次 |
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/bond_bonus.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
 | 2026-12-20 | 共享 `commands/runtime.py` 的安全/异步/落盘修复，本模块行为未变 | 本次 |
+| 2026-12-22 | 共享 `commands/runtime.py` 的 `usv_raw` 多副本合并修复（`core/usv.py`），本模块行为未变 | 本次 |

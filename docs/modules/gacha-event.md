@@ -2,7 +2,7 @@
 module: gacha-event
 title: 卡池与活动
 status: stable
-updated: 2026-12-20
+updated: 2026-12-22
 code: [core/gacha_card.py, core/calendar_card.py, core/db.py, core/poolname.py, core/news.py, core/official.py, commands/gacha_event.py, commands/runtime.py]
 tests: [tests/test_official.py, tests/test_calendar_card.py, tests/test_news.py, tests/test_year_pools.py, tests/test_pool_window.py]
 depends: [wiki-data]
@@ -125,3 +125,4 @@ fgo活动 / fgo日历 ← calendar_card；fgo卡池 ← gacha_card
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/gacha_event.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
 | 2026-12-20 | 共享 `commands/runtime.py` 的安全/异步/落盘修复，本模块行为未变 | 本次 |
 | 2026-12-20 | 修复官网「公告」类正式开幕（如「第2部 终章」开幕）被漏收：归活动并保留官网日期；PV/预告仍排除；导出合并移除源库已不再收录的旧误分类条目 | 本次 |
+| 2026-12-22 | 共享 `commands/runtime.py` 的 `usv_raw` 多副本合并修复（`core/usv.py`），本模块行为未变 | 本次 |

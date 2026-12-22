@@ -2,7 +2,7 @@
 module: ops
 title: 运维与自检
 status: stable
-updated: 2026-12-20
+updated: 2026-12-22
 code: [core/diag.py, core/help_card.py, core/feedback.py, core/blacklist.py, commands/ops.py, commands/runtime.py]
 tests: [tests/test_diag.py, tests/test_help_card.py, tests/test_feedback.py, tests/test_admin.py]
 depends: []
@@ -137,3 +137,4 @@ depends: []
 | 2026-12-19 | 帮助卡素材入口补充 `[常驻/活动/全部]` 范围词并重生成 `assets/help.png` | 本次 |
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/ops.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
 | 2026-12-20 | 黑名单/白名单/反馈列表管理员判定统一走 `core.admin.is_admin_uid`；管理员只认 GsCore `masters`，不使用环境变量追加权限 | 本次 |
+| 2026-12-22 | 共享 `commands/runtime.py` 的 `usv_raw` 多副本合并修复（`core/usv.py`），本模块行为未变 | 本次 |

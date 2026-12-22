@@ -2,9 +2,9 @@
 module: profile
 title: 个人数据
 status: stable
-updated: 2026-12-21
-code: [core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/nickname.py, commands/profile.py, commands/runtime.py]
-tests: [tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py, tests/test_daily.py]
+updated: 2026-12-22
+code: [core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/usv.py, core/nickname.py, commands/profile.py, commands/runtime.py]
+tests: [tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_usv_raw.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py, tests/test_daily.py]
 depends: [login-import, wiki-data]
 ---
 
@@ -166,6 +166,9 @@ depends: [login-import, wiki-data]
 
 - 只读 `meta["usv_raw"]`：`userSvt` 当前 box 的 `svtId` / `lv` / `limitCount`。
 - **不读** `userSvtStorage`（灵基保管室）；同一 `svtId` 多行时取最高 `lv` 合并。
+  同步落盘 `meta["usv_raw"]` 时走 `core/usv.py::merge_rows`：`createdAt` 取最早有效值、
+  `treasureDeviceLv1` 累加、`lv` 取最高，不会按行序把高等级副本覆盖成低等级。
+  2026-12-22 修复前已同步的旧档仍是旧合并结果，需发一次 `fgo刷新` 重建 `usv_raw`。
 - 名称/职阶/星级/图鉴号来自 `servant_entities`（`cn_released=1`）+ `servant_cno`。
 - `lv` 缺失/0 → 跳过；`lv < 100` → 默认不展示；`lv > 120` 按 120 处理。
 - 库里查不到的 `svtId`（新从者未同步）跳过，并在模型里记 `unmatched` 数。
@@ -238,6 +241,7 @@ depends: [login-import, wiki-data]
 | 图鉴 | `core/collection_card.py::collect/get_png` | 分母/持有/排序 |
 | 我的羁绊 | `core/bond_list.py::build` + `bond_list_card.py` | 分行/分页 |
 | 我的从者 | `core/servant_levels.py::build` + `servant_levels_card.py` | 等级分组/排序/100 上限 |
+| 持有原始行 | `core/usv.py::merge_rows` + `commands/runtime.py::_extra_meta` | `userSvt` 多副本：最早时间/NP 累加/最高等级 |
 | 身份条 | `core/player_identity.py` | 御主名/UID/中意从者头像，个人数据卡共用 |
 | 硬币 | `core/coins_card.py` | 排行/单查 |
 | 周常 | `core/daily.py::current_weekly_set/_weekly_progress/weekly_status/weekly_tasks` + `daily_card.py` | 当前周推算、逐条状态、过期/缺失警示、通用模板 |
@@ -264,7 +268,9 @@ depends: [login-import, wiki-data]
   旧响应存在即完成、缺失/过期不误报完成、文字与图片逐条状态、通用骨架 token 与页脚。
 - 冠位专项：`tests/test_grand_tolerance.py` 覆盖两骑 EX2 + 旧 ex1 空占位仍为 9 席单行、
   两骑 EX1 共享两席、单骑 EX + 空位只补一个卡背；`tests/test_grand_view.py` 覆盖图标映射与空态。
-- 新增：`tests/test_servant_levels.py`、`tests/test_servant_levels_card.py`
+- 新增：`tests/test_servant_levels.py`、`tests/test_servant_levels_card.py`、`tests/test_usv_raw.py`
+- 重复副本合并：`tests/test_usv_raw.py` 覆盖同一 `svtId` 的 120/90 两行按两种顺序进入时都取 120，
+  且保留最早 `createdAt`、累加宝具等级，并验证 `我的从者` 不会漏掉 120 级副本
 - 身份条：`tests/test_bond_list.py`、`tests/test_servant_levels_card.py`、`tests/test_personal_identity_cards.py` 覆盖有/无中意从者
 - 手工：`fgo档案`、`fgo周常`、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊`；图鉴分母与游戏内对照。
 - 手工：`fgo我的从者`、`fgo我的百级从者`；核对 120 / 101–119 / 100 分节与同等级职阶顺序。
@@ -279,6 +285,8 @@ depends: [login-import, wiki-data]
   `fgo羁绊户口`/`fgo待强化` 是公共 wiki，`fgo阵容` 是 Chaldea，不要再混进来。
 - 大图 base64 有截断风险，超过阈值必须转 WebP。
 - 我的从者 V1 只读当前 box 的 `usv_raw`，不含灵基保管室；`lv > 120` 按 120 处理，`lv < 100` 默认不展示。
+- 修复前同步的旧档 `usv_raw.lv` 可能被低等级副本覆盖（玩家实际 120 级副本丢失），
+  需要 `fgo刷新` 重新拉 `userSvt` 重建；不要在查询时凭空推断旧档被覆盖前的等级。
 - 我的从者最多 100 位，超出截断；V1 不提供全部/筛选/分页。
 - 我的羁绊最多 200 位，超出只展示前 200；头像尺寸/列数按展示人数自适应。
 - 身份条 UID 用登录快照的 `userGame.userId`，不是好友码；中意从者为空时只显示 `?`，不猜。
@@ -321,3 +329,4 @@ depends: [login-import, wiki-data]
 | 2026-12-21 | 修复周常数据：`weekly_sets` 2038 占位周按 7 天 id+1 推算当前周；`clearFlag`/进度判定不把未完成任务当完成；缺失/过期只提示 `fgo刷新`；卡片改用通用 1080 骨架并逐条显示 `已完成/未完成`，文字同步逐条状态 | 本次 |
 | 2026-12-21 | 周常卡二次重排：身份条 + 本周进度驾驶舱（7 节点/圣晶片/剩余）+ 未完成高亮任务条 + 本月等分进度点，替换平铺盒子列表 | 本次 |
 | 2026-12-21 | 修复冠位助战 EX 规则：常规七骑各 1 席 + EX 特殊职阶共 2 席（EX 池不再固定 EX1/EX2 各一）；`normalize_slots` 先丢弃旧空占位再排席，解决两骑 EX2 的档案卡第 10 席（所长）另起一行 | 本次 |
+| 2026-12-22 | 修复 `usv_raw` 多副本合并：同一 `svtId` 的 `lv` 取最高（原按行序最后一行覆盖，导致「我的从者」漏掉 120 级副本），保留最早 `createdAt` 与宝具累加；旧档需 `fgo刷新` 重建；补 `tests/test_usv_raw.py` | 本次 |
