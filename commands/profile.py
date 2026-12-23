@@ -256,3 +256,39 @@ async def fgo_my_servants(bot: Bot, ev: Event):
         except Exception as e:
             logger.warning(f"[FGOUID] 从者等级卡渲染失败，降级文字：{e}")
     await bot.send(servant_levels.text(model))
+
+
+@sv.on_command(("我的道具",), block=True)
+async def fgo_my_items(bot: Bot, ev: Event):
+    """我的道具：登录快照中数量 > 0 的持有道具，按 item_names.type 分组。"""
+    if _rate_limited(bot, ev):
+        return
+    from ..core import item_list, item_list_card, player_identity, profile_store, userprofile
+
+    uid = profile_store.uid_of(ev.user_id)
+    if not uid:
+        return await bot.send(
+            "还没有你的账号数据。\n"
+            "使用 fgo登录 扫码授权后即可查看持有道具。")
+    if (ev.text or "").strip():
+        return await bot.send("用法：fgo我的道具\n查看登录快照中数量大于 0 的道具。")
+    meta = userprofile.load_meta(uid) or {}
+    if not isinstance(meta.get("items_raw"), dict):
+        return await bot.send(
+            "道具数据还没同步（这是新加的字段）。\n"
+            "发一次 fgo刷新 就有了（或重新 fgo登录 / fgo导入）。")
+    saved_at = int((userprofile.info(uid) or {}).get("saved_at") or 0)
+    prof = userprofile.load(uid) or {}
+    owner = player_identity.build(prof, uid)
+    model = item_list.build(meta, prof, saved_at=saved_at, owner=owner)
+    if not model.get("groups"):
+        return await bot.send("当前没有数量大于 0 的道具。")
+    if image_on(ev):
+        try:
+            png = await asyncio.wait_for(
+                item_list_card.get_item_list_png(model, quality_of(ev)), timeout=120)
+            if png:
+                return await bot.send(MessageSegment.image(png))
+        except Exception as e:
+            logger.warning(f"[FGOUID] 道具卡渲染失败，降级文字：{e}")
+    await bot.send(item_list.text(model))

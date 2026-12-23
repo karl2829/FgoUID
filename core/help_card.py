@@ -88,6 +88,7 @@ SECTION_ACCOUNT = {
         {"t": "从者图鉴", "k": "fgo我的图鉴 [职阶]", "i": "book-open", "on": True},
         {"t": "我的羁绊", "k": "fgo我的羁绊 [职阶] [全部]", "i": "link", "on": True},
         {"t": "百级从者", "k": "fgo我的从者 / fgo我的百级从者", "i": "star", "on": True},
+        {"t": "我的道具", "k": "fgo我的道具", "i": "archive", "on": True},
         {"t": "从者硬币", "k": "fgo我的硬币", "i": "coins", "on": True},
     ],
 }

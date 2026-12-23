@@ -165,6 +165,7 @@ _HANDLER_ORDER = [
     'fgo_notice_test',
     'fgo_bond_level_list',
     'fgo_my_servants',
+    'fgo_my_items',
     'fgo_space_dispatch',
 ]
 
@@ -258,7 +259,7 @@ HELP_TEXT = (
     "fgo羁绊加成 / fgo羁绊户口 / fgo别名\n"
     "— 阵容 / 个人 / 抽卡 —\n"
     "fgo阵容 [活动/关卡] [N] / fgo阵容配置 / fgo阵容 N操作\n"
-    "fgo档案 / fgo周常 / fgo我的图鉴 / fgo我的羁绊 / fgo我的从者 / fgo我的百级从者 / fgo我的硬币\n"
+    "fgo档案 / fgo周常 / fgo我的图鉴 / fgo我的羁绊 / fgo我的从者 / fgo我的百级从者 / fgo我的硬币 / fgo我的道具\n"
     "fgo抽卡记录 / fgo抽卡明细 / fgo全部抽卡记录 / fgo抽卡时间轴 / fgo抽卡排行\n"
     "fgo旅程记录 / fgo年终总结 / fgo今日老婆\n"
     "— 登录 / 设置 —\n"
@@ -1622,6 +1623,13 @@ def _extra_meta(rep: dict, pools: int = 0) -> dict:
         meta["coins"] = servant_coins(rep)
     except Exception:
         meta["coins"] = []
+    # 持有道具原始数量（只存 >0）：fgo我的道具用；旧档缺字段需 fgo刷新/重新登录/导入
+    try:
+        from ..core.item_list import extract_items_raw
+
+        meta["items_raw"] = extract_items_raw(rep)
+    except Exception:
+        pass
     # 持有从者（userSvt）的原始时间字段留档：这个表的 updatedAt 会变
     # （孔明就是 createdAt 2016-10-15 / updatedAt 2017-06-10），
     # 用来判断「某只在某个时间点是不是又被抽到过」
@@ -2591,6 +2599,7 @@ _SPACE_CMD = {
     "羁绊查询": "fgo_bond_level_list",
     "我的从者": "fgo_my_servants", "我的百级从者": "fgo_my_servants",
     "我的硬币": "fgo_coins", "我的图鉴": "fgo_collection",
+    "我的道具": "fgo_my_items",
     "拉黑": "fgo_block", "屏蔽": "fgo_block",
     "解黑": "fgo_unblock", "解除屏蔽": "fgo_unblock",
     "黑名单": "fgo_block_list", "拉黑列表": "fgo_block_list",
