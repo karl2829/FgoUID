@@ -86,7 +86,6 @@ def card_html(model: dict, available_icons: set[str] | None = None) -> str:
         "DATA_CLS": "warn" if stale else "",
         "CHIPS": _chips(model or {}),
         "OWNER": _owner(model or {}, available_icons),
-        "SPAN": "按道具类型分组　·　全量展示数量大于 0 的道具",
         "BODY": _body(model or {}, available_icons),
     }.items():
         html = html.replace("{{%s}}" % key, val)
