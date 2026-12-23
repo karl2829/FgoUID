@@ -31,6 +31,8 @@ VIRTUAL_NAMES = {
     "2": "圣晶石（免费）",
     "6": "圣晶石（付费）",
 }
+# 图标别名：圣晶片 id 11 的官方 icon 曾变成「2倍!!」活动宣传图，改用 id 16 的图标
+ICON_ID_ALIAS = {"11": 16}
 
 # 展示分组（由官方 item_names.type 映射）；按用户确认顺序输出，未列入不展示
 GROUP_META = {
@@ -66,9 +68,10 @@ TYPE_GROUP = {
 # 货币与资源：圣晶石 → 呼符 → 稀有棱镜 → 魔力棱镜 → 纯净/重置券 → 其他
 CURRENCY_ORDER = {
     "stone": 0, "chargeStone": 1, "aniplexPlusChargeStone": 2,
+    "stoneFragments": 3,
     "gachaTicket": 10, "rarePri": 20, "mana": 30,
     "purePri": 40, "purePriShopReset": 50,
-    "qp": 60, "stoneFragments": 61, "friendPoint": 62,
+    "qp": 60, "friendPoint": 62,
     "anonymous": 63, "stormpod": 64, "revivalItem": 65,
 }
 # 消耗品：果实（金→银→红→铜）→ 续关/灵脉石等
@@ -214,7 +217,8 @@ def build(meta: dict | None, profile: dict | None = None, saved_at: int = 0,
             continue
         group_info[group_key] = GROUP_META[group_key]
         name = VIRTUAL_NAMES.get(key) or info.get("name") or info.get("name_jp") or f"未收录道具 #{iid}"
-        icon_url = str(info.get("icon") or "")
+        icon_info = table.get(ICON_ID_ALIAS.get(str(iid), iid)) or info
+        icon_url = str(icon_info.get("icon") or info.get("icon") or "")
         grouped[group_key].append({
             "id": iid,
             "name": name,
