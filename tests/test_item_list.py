@@ -17,6 +17,8 @@ def _table():
             "icon": "https://static.atlasacademy.io/CN/Items/6.png", "background": "gold"},
         11: {"name": "圣晶片", "name_jp": "聖晶片", "type": "stoneFragments",
              "icon": "https://static.atlasacademy.io/CN/Items/11.png", "background": "silver"},
+        16: {"name": "圣晶片", "name_jp": "聖晶片", "type": "stoneFragments",
+             "icon": "https://static.atlasacademy.io/CN/Items/16.png", "background": "silver"},
         18: {"name": "稀有魔力棱镜", "name_jp": "レアプリズム", "type": "rarePri",
              "icon": "https://static.atlasacademy.io/CN/Items/18.png", "background": "gold"},
         46: {"name": "纯净棱镜", "name_jp": "ピュアプリズム", "type": "purePri",
@@ -147,11 +149,14 @@ def test_currency_priority(monkeypatch):
     m = item_list.build(meta, {})
     currency = next(g for g in m["groups"] if g["label"] == "货币与资源")
     assert [it["id"] for it in currency["items"]] == [
-        2, 6, 4001, 18, 3, 46, 94137703, 1, 11,
+        2, 6, 11, 4001, 18, 3, 46, 94137703, 1,
     ]
     assert [it["name"] for it in currency["items"][:2]] == [
         "圣晶石（免费）", "圣晶石（付费）",
     ]
+    frag = next(it for it in currency["items"] if it["id"] == 11)
+    assert frag["icon_url"] == "https://static.atlasacademy.io/CN/Items/16.png"
+    assert "https://static.atlasacademy.io/CN/Items/11.png" not in frag["icon_url"]
 
 
 def test_consumable_order_kept(monkeypatch):
