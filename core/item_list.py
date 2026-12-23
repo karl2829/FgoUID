@@ -7,7 +7,9 @@
     作为虚拟道具并入；
   * ``data/fgo.db::item_names``：道具名称（CN 优先、JP 兜底）、``type`` 分类、``icon``。
 
-只读快照与本地 wiki 数据，不写库、不联网。V1 不剔除任何类型，仅过滤数量 > 0。
+只读快照与本地 wiki 数据，不写库、不联网。只展示数量 > 0 的道具；
+当前展示 4 个分组（货币与资源 / 消耗品 / 兑换与选择券 / 强化素材），
+从者硬币、活动与道具、未收录及未映射类型不展示，组内按重要度/类型排序。
 """
 from __future__ import annotations
 
@@ -30,16 +32,18 @@ VIRTUAL_NAMES = {
     "6": "圣晶石（付费）",
 }
 
-# 展示分组（由官方 item_names.type 映射；V1 全部保留，后续按类别剔除）
+# 展示分组（由官方 item_names.type 映射）；按用户确认顺序输出，未列入不展示
 GROUP_META = {
     "currency": ("货币与资源", 10),
-    "material": ("强化素材", 20),
-    "consumable": ("消耗品", 30),
-    "servant": ("从者硬币", 40),
-    "exchange": ("兑换与选择券", 50),
-    "event": ("活动与道具", 60),
-    "uncollected": ("未收录", 999),
+    "consumable": ("消耗品", 20),
+    "exchange": ("兑换与选择券", 30),
+    "material": ("强化素材", 40),
+    # 隐藏分组：不参与展示/计数（保留映射便于后续再启）
+    "servant": ("从者硬币", 90),
+    "event": ("活动与道具", 91),
+    "uncollected": ("未收录", 92),
 }
+VISIBLE_GROUPS = ("currency", "consumable", "exchange", "material")
 TYPE_GROUP = {
     "qp": "currency", "stone": "currency", "chargeStone": "currency",
     "aniplexPlusChargeStone": "currency", "stoneFragments": "currency",
@@ -59,24 +63,37 @@ TYPE_GROUP = {
     "eventPassiveSkillGiven": "event", "euqipSkillUseItem": "event",
     "questRewardQp": "event",
 }
-# 同组内按官方 type 顺序（也是各类型的语义顺序）
+# 货币与资源：圣晶石 → 呼符 → 稀有棱镜 → 魔力棱镜 → 纯净/重置券 → 其他
+CURRENCY_ORDER = {
+    "stone": 0, "chargeStone": 1, "aniplexPlusChargeStone": 2,
+    "gachaTicket": 10, "rarePri": 20, "mana": 30,
+    "purePri": 40, "purePriShopReset": 50,
+    "qp": 60, "stoneFragments": 61, "friendPoint": 62,
+    "anonymous": 63, "stormpod": 64, "revivalItem": 65,
+}
+# 消耗品：果实（金→银→红→铜）→ 续关/灵脉石等
+CONSUMABLE_ORDER = {
+    "apRecover": 0, "apAdd": 1, "continueItem": 2,
+    "battleItem": 3, "rpAdd": 4,
+}
+# 强化素材最优先的固定道具
+MATERIAL_FIXED = {
+    "7999": 0,   # 圣杯
+    "7998": 1,   # 圣杯之滴
+    "6999": 2,   # 传承结晶
+    "1000": 3,   # 迦勒底梦火
+    "2000": 4,   # 兽之足迹
+}
+# 后续金银铜道具按卡面背景色：金 → 银 → 铜
+BACKGROUND_ORDER = {"gold": 0, "silver": 1, "bronze": 2}
 TYPE_ORDER = {
-    "qp": 0, "stone": 1, "chargeStone": 2, "aniplexPlusChargeStone": 3,
-    "stoneFragments": 4, "mana": 5, "rarePri": 6, "purePri": 7,
-    "purePriShopReset": 8, "friendPoint": 9, "gachaTicket": 10,
-    "anonymous": 11, "stormpod": 12, "revivalItem": 13,
     "skillLvUp": 20, "tdLvUp": 21, "commandCardPrmUp": 22, "boostItem": 23,
     "friendshipUpItem": 24, "classBoardResetItem": 25,
     "apRecover": 30, "apAdd": 31, "continueItem": 32, "battleItem": 33,
     "rpAdd": 34,
-    "svtCoin": 40, "exchangeSvtCoin": 41, "itemSelect": 50,
-    "eventItem": 60, "eventPoint": 61, "costumeRelease": 62,
-    "tradeAp": 63, "reduceTradeTime": 64, "dice": 65,
-    "eventPassiveSkillGiven": 66, "euqipSkillUseItem": 67, "questRewardQp": 68,
 }
 UNCOLLECTED = "uncollected"
 UNKNOWN_ORDER = 500
-
 
 def extract_items_raw(rep: dict | None) -> dict[str, int]:
     """从 topLogin 快照的 ``userItem`` 提取 {itemId: num}：只留 >0，重复取最大。"""
@@ -102,19 +119,20 @@ def _load_item_table() -> dict[int, dict]:
         con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
         try:
             rows = con.execute(
-                "SELECT id,name,name_jp,type,icon FROM item_names").fetchall()
+                "SELECT id,name,name_jp,type,icon,background FROM item_names").fetchall()
         finally:
             con.close()
     except (sqlite3.Error, OSError):
         return {}
     out: dict[int, dict] = {}
-    for iid, name, name_jp, typ, icon in rows:
+    for iid, name, name_jp, typ, icon, background in rows:
         try:
             out[int(iid)] = {
                 "name": str(name or "").strip(),
                 "name_jp": str(name_jp or "").strip(),
                 "type": str(typ or "").strip(),
                 "icon": str(icon or "").strip(),
+                "background": str(background or "").strip(),
             }
         except (TypeError, ValueError):
             continue
@@ -125,6 +143,30 @@ def _icon_asset(iid: int, url: str) -> str:
     if not url:
         return ""
     return f"item_{int(iid)}_{hashlib.sha1(url.encode('utf-8')).hexdigest()[:8]}.png"
+
+
+def _sort_key(group_key: str, item: dict) -> tuple:
+    """组内排序：按用户确认的重要度/道具类型顺序，同项按 itemId。"""
+    iid = int(item["id"])
+    typ = str(item.get("type") or "")
+    bg = str(item.get("background") or "")
+    if group_key == "currency":
+        return (CURRENCY_ORDER.get(typ, UNKNOWN_ORDER), iid)
+    if group_key == "consumable":
+        return (CONSUMABLE_ORDER.get(typ, UNKNOWN_ORDER), iid)
+    if group_key == "exchange":
+        return (0, iid)
+    if group_key == "material":
+        fixed = MATERIAL_FIXED.get(str(iid))
+        if fixed is not None:
+            return (0, fixed, 0, iid)
+        if typ == "commandCardPrmUp":
+            return (0, 5, 0, iid)       # 其余兽之足迹变体紧跟本尊
+        if typ == "friendshipUpItem":
+            return (1, 0, 0, iid)       # 占星茶壶
+        return (2, BACKGROUND_ORDER.get(bg, 9),
+                TYPE_ORDER.get(typ, UNKNOWN_ORDER), iid)
+    return (0, iid)
 
 
 def build(meta: dict | None, profile: dict | None = None, saved_at: int = 0,
@@ -168,12 +210,9 @@ def build(meta: dict | None, profile: dict | None = None, saved_at: int = 0,
             group_key = TYPE_GROUP[typ]
         else:
             group_key = f"raw:{typ}"
-        if group_key == UNCOLLECTED:
-            group_info[group_key] = GROUP_META[UNCOLLECTED]
-        elif group_key in GROUP_META:
-            group_info[group_key] = GROUP_META[group_key]
-        else:
-            group_info[group_key] = (typ, UNKNOWN_ORDER)
+        if group_key not in VISIBLE_GROUPS:
+            continue
+        group_info[group_key] = GROUP_META[group_key]
         name = VIRTUAL_NAMES.get(key) or info.get("name") or info.get("name_jp") or f"未收录道具 #{iid}"
         icon_url = str(info.get("icon") or "")
         grouped[group_key].append({
@@ -181,6 +220,7 @@ def build(meta: dict | None, profile: dict | None = None, saved_at: int = 0,
             "name": name,
             "num": int(num),
             "type": typ or UNCOLLECTED,
+            "background": str(info.get("background") or ""),
             "icon": _icon_asset(iid, icon_url),
             "icon_url": icon_url,
         })
@@ -188,7 +228,7 @@ def build(meta: dict | None, profile: dict | None = None, saved_at: int = 0,
     groups = []
     for key, items in grouped.items():
         label, order = group_info[key]
-        items.sort(key=lambda x: (TYPE_ORDER.get(x["type"], UNKNOWN_ORDER), x["id"]))
+        items.sort(key=lambda x: _sort_key(key, x))
         groups.append({
             "key": key,
             "label": label,
