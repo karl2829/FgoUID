@@ -3,8 +3,8 @@ module: profile
 title: 个人数据
 status: stable
 updated: 2026-12-23
-code: [core/class_icons.py, core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/usv.py, core/nickname.py, commands/profile.py, commands/runtime.py]
-tests: [tests/test_class_icons.py, tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_usv_raw.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py, tests/test_daily.py]
+code: [core/class_icons.py, core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/item_list.py, core/item_list_card.py, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/usv.py, core/nickname.py, commands/profile.py, commands/runtime.py]
+tests: [tests/test_class_icons.py, tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_item_list.py, tests/test_item_list_card.py, tests/test_usv_raw.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py, tests/test_daily.py]
 depends: [login-import, wiki-data]
 ---
 
@@ -19,7 +19,7 @@ depends: [login-import, wiki-data]
   - `fgo我的硬币`（旧别名 `fgo硬币`）
   - `fgo我的图鉴`（旧别名 `fgo图鉴`）
   - `fgo我的羁绊`
-- V1：`fgo我的从者` / `fgo我的百级从者`（见 5.7）；`fgo我的道具`（见 5.8，本轮先定需求文档）。
+- V1：`fgo我的从者` / `fgo我的百级从者`（见 5.7）；`fgo我的道具`（见 5.8）。
 - 关键文件：`core/account_card.py`（档案）、`core/daily.py` + `daily_card.py`（周常）、
   `core/coins_card.py`（硬币）、`core/collection_card.py`（图鉴）、
   `core/bond_list.py` + `bond_list_card.py`（我的羁绊）。
@@ -76,7 +76,7 @@ depends: [login-import, wiki-data]
 | 图鉴卡 | PNG/文字 | 5★/4★ 头像网格，已获得/未获得/不可获得；右上角数据时间 |
 | 我的羁绊 | PNG/文字 | 按羁绊等级分行，默认 ≥10；右上角数据时间 |
 | 我的从者 / 我的百级从者（V1 设计稿）| PNG/文字 | 按 120 / 101–119 / 100 分节，默认只展示 100+；右上角数据时间 |
-| 我的道具（V1 设计稿）| PNG/文字 | 按道具类型分组展示数量大于 0 的道具：图标 + 名称 + 数量；右上角数据时间 |
+| 我的道具（V1）| PNG/文字 | 按道具类型分组展示数量大于 0 的道具：图标 + 名称 + 数量；右上角数据时间 |
 | 硬币卡 | PNG/文字 | 从者币排行或单个从者 |
 | 周常卡 | PNG/文字 | 通用 1080 卡骨架；御主 7 格 + 本周任务逐条完成状态 + 本月 3 格 |
 
@@ -240,8 +240,6 @@ depends: [login-import, wiki-data]
 
 ### 5.8 我的道具
 
-> 本轮先确认需求与展示口径，确认后再写代码。
-
 **指令**
 
 - `fgo我的道具`：查看本人登录快照中持有数量大于 0 的道具；只能查绑定账号，私聊/群聊入口同个人数据其它指令。
@@ -257,10 +255,10 @@ depends: [login-import, wiki-data]
 - **V1 全量范围** = `meta.items_raw` 全部道具 + `model.base` 中的 `userGame` 货币/资源，不按类型做白名单/黑名单过滤：
   - `QP`（道具 id 1）← `base.qp`；
   - `圣晶石（免费）`（id 2）← `base.free_stone`；
-  - `圣晶石（有偿）`（id 6）← `base.charge_stone`；
+  - `圣晶石（付费）`（id 6）← `base.charge_stone`；
   - `魔力棱镜`（id 3）← `base.mana`；
   - `稀有魔力棱镜`（id 18）← `base.rare_pri`。
-  - `userGame.stone` 是免费+有偿总数，**不单独再显示**，避免与免费/有偿重复；
+  - `userGame.stone` 是免费+付费总数，**不单独再显示**，避免与免费/付费重复；
   - 同一 id 同时来自 `userItem` 和上述货币字段时，以 `userGame` 货币字段为准覆盖数量，不重复成两行；
   - 合并后再次过滤 `num > 0`（落实“只展示数量大于 0 的道具”）。
 - V1 暂不并入 `userSvtCoin`（独立从者硬币数组）、礼物箱、AP/御主经验/好友栏位等非道具字段；如游戏持有道具一览还含其它字段，确认后另行增补/剔除。
@@ -268,10 +266,10 @@ depends: [login-import, wiki-data]
 
 **名称、图标、分类**
 
-- 名称查 `item_names.id = itemId`：`name`（CN）优先，空则 `name_jp`，再空则 `未收录道具 #ID`；id 2/6 分别显示 `圣晶石（免费）` / `圣晶石（有偿）`。
+- 名称查 `item_names.id = itemId`：`name`（CN）优先，空则 `name_jp`，再空则 `未收录道具 #ID`；id 2/6 分别显示 `圣晶石（免费）` / `圣晶石（付费）`。
 - 图标取 `item_names.icon` 的实际 URL（**不能自行拼 `Items/{id}.png`**：魔力棱镜 id 3 用 `Items/7.png`、圣晶石/魔力棱镜等特殊物品、从者币用 `Coins/...`）；按 URL 摘要命名 assets，避免同名旧缓存；下载失败/无 icon 用占位，不允许空 `<img src="">`。图标来源为 Atlas URL 时通过渲染层 `extra_images` 注入。
-- 分类键 = `item_names.type`；分组标题用中文映射（货币/资源、强化素材、活动道具、兑换/选择券、从者币、其他等；未映射回退原始 `type`）；查不到道具主数据归「未收录」。
-- **V1 保留所有类型**（含活动道具、从者币、选择券等），按 `TYPE_ORDER` 固定分组顺序；组内按 `itemId` 升序。后续按用户反馈逐类剔除时，只在 `core/item_list.py` 的排除表/标签表调整并记录到本文件，**不改已存快照，用户不必重新同步**。
+- 展示分组由官方 `item_names.type` 映射（`TYPE_GROUP`）：`货币与资源` / `强化素材` / `消耗品` / `从者硬币` / `兑换与选择券` / `活动与道具` / `未收录`；未映射的新 type 单独以原始 `type` 成组；道具自身仍保留原始 `type`，查不到道具主数据归「未收录」。
+- **V1 保留所有类型**（含活动道具、从者币、选择券等），分组按 `GROUP_META` 固定顺序；同组内按 `TYPE_ORDER`（货币→素材→硬币→活动）再按 `itemId` 升序。后续按用户反馈逐类剔除时，只在 `core/item_list.py` 的类型分组表/排除表调整并记录到本文件，**不改已存快照，用户不必重新同步**。
 
 **展示与排序**
 
@@ -289,9 +287,9 @@ depends: [login-import, wiki-data]
 3. 旧档缺 `items_raw` 必须提示 `fgo刷新`/重新登录/导入，不能只展示 `model` 里的部分资源。
 4. 友情点/友情点池等若出现在 `userItem` 中则按普通道具全量显示，不做额外剔除；由后续反馈决定去留。
 5. `fgo我的道具` 与 `fgo素材`（公共 wiki 素材掉落）互不替代；本指令读个人快照。
-6. 本轮文档确认点：全量范围（`userItem` + 5 个 `userGame` 货币字段）、按 `item_names.type` 分组且 V1 不剔除、单张长图不分页；确认后再实现。
+6. 已确认并实现：全量范围（`userItem` + 5 个 `userGame` 货币字段）、官方 `type` 映射展示分组且 V1 不剔除、单张长图不分页。
 
-**验收（待实现时执行）**
+**验收**
 
 - 同步/导入测试：`userItem` 含 `0/正数/重复 itemId/非法行` → `meta.items_raw` 只留正数且重复取最大；缺字段旧档提示刷新；空 `{}` 提示无道具。
 - 模型测试：`items_raw` + `base` 合并 5 个货币项、同 id 覆盖、`num=0` 过滤、未收录 id 保留；`item_names` 名称优先级和 `未收录道具 #ID`；分组/组内排序稳定。
@@ -316,7 +314,7 @@ depends: [login-import, wiki-data]
 | 冠位助战 | `core/grand_view.py::normalize_slots/grand_slot_of/cards_html_board` + `account_card.py` 模型构建 | 9 席竖卡、常规七骑各 1 席 + EX 共享 2 席；丢弃旧空占位防第 10 席 |
 | 指令 | `commands/profile.py::fgo_profile/fgo_collection/fgo_bond_level_list/fgo_coins/fgo_daily` | 入口；新命令 `我的图鉴`/`我的硬币` |
 | 指令 | `commands/profile.py::fgo_my_servants` | `我的从者` / `我的百级从者` |
-| 我的道具（V1，待实现） | `core/item_list.py::build` + `core/item_list_card.py` + `templates/item_list_card.html` + `commands/profile.py::fgo_my_items` | 快照 `items_raw` + `userGame` 货币 + `item_names`；分类全量展示 |
+| 我的道具 | `core/item_list.py::build/extract_items_raw/text` + `core/item_list_card.py` + `templates/item_list_card.html` + `commands/profile.py::fgo_my_items` | 快照 `items_raw` + `userGame` 货币 + `item_names`；分类全量展示 |
 | 道具原始行 | `commands/runtime.py::_extra_meta`（同步/导入共用）| 落 `meta["items_raw"]`（只存 `num>0`） |
 
 ## 7. 配置与开关
@@ -346,7 +344,7 @@ depends: [login-import, wiki-data]
 - 身份条：`tests/test_bond_list.py`、`tests/test_servant_levels_card.py`、`tests/test_personal_identity_cards.py` 覆盖有/无中意从者
 - 手工：`fgo档案`、`fgo周常`、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊`；图鉴分母与游戏内对照。
 - 手工：`fgo我的从者`、`fgo我的百级从者`；核对 120 / 101–119 / 100 分节与同等级职阶顺序。
-- 我的道具（待实现）：新增 `tests/test_item_list.py`、`tests/test_item_list_card.py`；覆盖 `items_raw` 落盘过滤/去重、5 个货币字段合并与覆盖、未收录 ID、分类排序、文字/图片降级；手工对照游戏持有道具一览。
+- 我的道具：`tests/test_item_list.py`、`tests/test_item_list_card.py` 覆盖 `items_raw` 提取过滤/去重、5 个货币字段合并与覆盖、未收录 ID、展示分组/排序、文字/图片降级、图标占位、身份条/页脚/旧档提示；`tests/test_help_card.py` 覆盖帮助入口；手工对照游戏持有道具一览。
 
 ## 9. 已知限制与坑
 
@@ -363,12 +361,13 @@ depends: [login-import, wiki-data]
 - 我的从者最多 100 位，超出截断；V1 不提供全部/筛选/分页。
 - 我的羁绊最多 200 位，超出只展示前 200；头像尺寸/列数按展示人数自适应。
 - 身份条 UID 用登录快照的 `userGame.userId`，不是好友码；中意从者为空时只显示 `?`，不猜。
-- **我的道具 V1**：只覆盖 `userItem` + 5 个 `userGame` 货币字段；不并入 `userSvtCoin`/礼物箱/AP 等；旧档缺 `meta.items_raw` 需 `fgo刷新` / 重新登录 / `fgo导入`；V1 按 `item_names.type` 分组但**不剔除任何类型**，先全量看再按反馈逐类剔除；单张长图不分页。
+- **我的道具 V1**：只覆盖 `userItem` + 5 个 `userGame` 货币字段；不并入 `userSvtCoin`/礼物箱/AP 等；旧档缺 `meta.items_raw` 需 `fgo刷新` / 重新登录 / `fgo导入`；V1 按 `item_names.type` 映射展示分组但**不剔除任何类型**，先全量看再按反馈逐类剔除；单张长图不分页。
 
 ## 10. 变更记录
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-23 | 实现 `fgo我的道具`：同步/导入落 `meta.items_raw`（>0 去重）；并入 `userGame` 五个货币字段；`item_names.type` 映射展示分组（货币与资源/强化素材/消耗品/从者硬币/兑换与选择券/活动与道具/未收录），图标按实际 URL 下载/失败占位；1080 单张全量卡 + 文字降级 + 帮助入口；补 `tests/test_item_list*.py` | 本次 |
 | 2026-12-23 | 需求文档：新增 `fgo我的道具`（V1 全量展示 `meta.items_raw` + `userGame` 货币 + `item_names` 图标/名称，按类型分组，仅数量 >0，文字/图片双输出；待确认后实现） | 本次 |
 | 2026-12-22 | 职阶图标统一：我的从者/我的羁绊/硬币/档案/图鉴柱状图全部改用根 `assets/cls_*` + `core/class_icons.py`；修复兽阶显示问号、`BeastEresh`（艾蕾）缺图；未定位/未知单独用问号占位 `cls_unknown.png`（解包暂无 unknown 切片，待补充） | 本次 |
 | 2026-12-19 | 排名徽章：档案「通关一览 TOP5」前 3 名（24px）、硬币排行前 3 名（36px）统一用 `assets/rank_1~3.png` 金/银/铜徽章；4 名起文字数字；测试同步 | 本次 |
