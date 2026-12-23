@@ -26,6 +26,7 @@ LITERAL = {
     "templates/daily_card.html": "游戏登录快照・fgo-wiki・Mooncell",
     "templates/draw_ledger_card.html": "游戏登录快照・fgo-wiki・Atlas Academy API",
     "templates/gacha_rank_card.html": "游戏登录快照",
+    "templates/item_list_card.html": "游戏登录快照・fgo-wiki・Atlas Academy API",
     "templates/journey_card.html": "{{SOURCES}}",
     "templates/mystic_card.html": "fgo-wiki・Atlas Academy API",
     "templates/profile_card.html": "游戏登录快照・fgo-wiki・Atlas Academy API",
