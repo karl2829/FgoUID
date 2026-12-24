@@ -472,8 +472,8 @@ def test_final_copy_ten_sets_stable_and_style_targeted():
     assert "攻坚" in copy_for("grind") and "AP" in copy_for("grind")
     assert "抽" in copy_for("whale") and "五星" in copy_for("whale")
     assert "累计签到" in copy_for("signin") and "签到" in copy_for("signin")
-    assert "摸鱼" in copy_for("casual") and "咸鱼" in copy_for("casual")
-    assert "平衡" in copy_for("balanced") or "节奏" in copy_for("balanced")
+    assert "摸鱼" in copy_for("casual") and "时间自由" in copy_for("casual")
+    assert "刚刚好" in copy_for("balanced") or "生活" in copy_for("balanced")
     # 不同玩家会选到不同的套（至少出现两种索引）
     idxs = set()
     for n in range(1, 30):
@@ -481,3 +481,17 @@ def test_final_copy_ten_sets_stable_and_style_targeted():
         d2["owner"] = dict(data["owner"], uid=f"0000000{n:02d}")
         idxs.add(final_copy_index(d2))
     assert len(idxs) >= 2
+
+
+def test_2027_copy_is_blessing_not_preaching():
+    for style, sets in FINAL_COPY_SETS.items():
+        for _year_copy, next_copy in sets:
+            assert "愿" in next_copy, style
+            for bad in ("量力而行", "别把游戏", "不用逼自己", "不用追进度",
+                        "别太用力", "别忘了", "别跟自己较劲"):
+                assert bad not in next_copy, (style, bad)
+    assert "身边每处都是风景" in FINAL_COPY_SETS["grind"][0][1]
+    assert "十连满宝" in FINAL_COPY_SETS["whale"][0][1]
+    assert "万事皆顺" in FINAL_COPY_SETS["signin"][0][1]
+    assert "时间自由" in FINAL_COPY_SETS["casual"][0][1]
+    assert "刚刚好" in FINAL_COPY_SETS["balanced"][0][1]
