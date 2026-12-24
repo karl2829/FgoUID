@@ -4,7 +4,7 @@ title: 礼装羁绊加成
 status: stable
 updated: 2026-12-24
 code: [core/class_icons.py, core/bond_rank.py, core/bond_rank_card.py, core/bond_card.py, core/db.py, tools/sync_bond_bonus.py, tools/sync_bond_bonus_svt.py, tools/verify_bond_bonus.py, tools/sync_ascension.py, commands/bond_bonus.py, commands/runtime.py]
-tests: [tests/test_class_icons.py, tests/test_bond_cond.py, tests/test_bond_card.py, tests/test_bond_card_pages.py, tests/test_bond_rank_card.py, tests/test_servant_card.py]
+tests: [tests/test_class_icons.py, tests/test_bond_cond.py, tests/test_bond_card.py, tests/test_bond_card_pages.py, tests/test_parse_bond.py, tests/test_bond_rank_card.py, tests/test_servant_card.py]
 depends: [wiki-data]
 ---
 
@@ -69,6 +69,12 @@ depends: [wiki-data]
 1. **条件匹配** `cond_matches`：支持〔七骑士职阶〕集合词、`特指从者「X」`、特性词、`或/且`。
 2. **名单定位**：2026-12-16 校准后，逐战斗形象 raw 判定为主；`bond_bonus_svt` 只用于校验/显示
    （名单里与 raw 不符的条目会被过滤；Mooncell 已知错误 #413 苍崎青子已从 `异星之神` 剔除）。
+2.1 **职阶标签以 `bond_bonus_svt.cls` 实际值为唯一口径**：数据库里是
+   `他人格`（Alterego）/`伪装者`（Pretender）/`兽`（Beast）/`月之癌`（MoonCancer）/
+   `降临者`（Foreigner）/`盾兵`/`裁定者`/`复仇者`，不是英文 `MoonCancer`/`Alterego`/`Pretender`/`Beast`。
+   `core/parsing.py::BOND_CLS/EX1/EX2/BOND_GROUPS` 与 `core/bond_card.py::EX1/EX2/CLS_KEY/CLS_ORDER`
+   必须全部使用 DB 中文标签；显示/筛选/分组/图标映射共用一份标签，禁止混用英文 canonical，
+   否则 `ex`、`ex1`、`ex2` 和单职阶筛选会漏掉额外职阶从者。
 3. **逐形态**：每个战斗形象独立匹配条件；`count` = 各形态命中礼装的并集（排序/筛选用），
    `combos` = 不同礼装组合，只对部分形态显示的组带 `form_label`（如 `战斗形象「第1阶段」`）。
 4. **日服前瞻**：只统计 JP 独有从者（`cn_released=0`），卡片标「日」角标；国服从者按国服名单。
@@ -153,6 +159,7 @@ bond_rank.build（条件 + 逐战斗形象特性）→ 卡片
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-24 | 修 `fgo羁绊加成 … ex` 漏职阶：解析与卡片筛选改用 `bond_bonus_svt.cls` 实际中文标签（月之癌/他人格/伪装者/兽），补回 MoonCancer/Alterego/Pretender/Beast 达标从者；补回归测试 | 本次 |
 | 2026-12-23 | 共享 `commands/runtime.py`/卡池数据读取更新（特殊池可获得名单字段），本模块行为未变 | 本次 |
 | 2026-12-22 | 职阶图标统一：羁绊加成卡分节图标改用 `core/class_icons.py` 官方菱形徽章，不再读 `card/assets`；随包 `card/assets` 职阶副本移除 | 本次 |
 | 2026-12-18 | 页脚字号 10.5→12.5px、颜色 #8E9CB0 提亮 | 本次 |
