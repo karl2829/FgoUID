@@ -49,13 +49,13 @@ FINAL_COPY_SETS = {
     ),
     "signin": (
         (
-            "{year} 年，你登录了 <b>{days} 天</b>，全年全勤。战斗打得不多，"
+            "{year} 年，你的累计签到已经 <b>{login_days} 天</b>。战斗打得不多，"
             "卡池抽得克制，但每天都会回迦勒底看一眼。细水长流，也是一种陪伴。",
             "<b>{next}，继续每天回来看看。</b>不用逼自己清完体力，记得签到就很好。",
         ),
         (
-            "{year} 年，<b>{days} 天全勤</b>，<b>{clears} 场战斗</b>，<b>{draws} 抽</b>。"
-            "你没有爆肝，也没有乱花石头，只是安静地陪着迦勒底走过一年。",
+            "{year} 年，累计签到 <b>{login_days} 天</b>，<b>{clears} 场战斗</b>，"
+            "<b>{draws} 抽</b>。你没有爆肝，也没有乱花石头，只是安静地陪着迦勒底。",
             "<b>{next}，按自己的节奏继续。</b>游戏是放松，不是另一份工作。",
         ),
     ),
@@ -114,6 +114,7 @@ def _final_copy(model: dict, copy_index: int | None = None) -> tuple[str, str]:
     else:
         clears = ap = apples = "—"
     days = int((model.get("attendance") or {}).get("days") or 0)
+    login_days = int(model.get("login_days") or 0)
     ctx = {
         "year": int(model.get("year") or 0),
         "next": int(model.get("year") or 0) + 1,
@@ -123,6 +124,7 @@ def _final_copy(model: dict, copy_index: int | None = None) -> tuple[str, str]:
         "five": f'{int(model.get("five") or 0):,}',
         "draws": f'{int(model.get("draws") or 0):,}',
         "days": f"{days:,}" if days else "—",
+        "login_days": f"{login_days:,}" if login_days else "—",
     }
     return year_tpl.format(**ctx), next_tpl.format(**ctx)
 
