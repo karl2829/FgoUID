@@ -35,7 +35,7 @@ LITERAL = {
     "templates/recent_record_card.html": "游戏登录快照・fgo-wiki・Atlas Academy API",
     "templates/servant_levels_card.html": "游戏登录快照・fgo-wiki",
     "templates/strengthen_card.html": "fgo-wiki・Atlas Academy API",
-    "templates/summary_card.html": "游戏登录快照・fgo-wiki",
+    "templates/summary_card.html": "游戏登录快照・fgo-wiki・Atlas Academy API",
     "templates/teams_action.html": "Chaldea・fgo-wiki・Atlas Academy API",
     "templates/teams_card2.html": "Chaldea",
     "templates/timeline_card.html": "游戏登录快照・fgo-wiki",

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""年终总结：开放窗口、口径计算与模板填充。"""
+"""年终总结 V5：开放窗口、抽卡口径回归、旅程全勤、战历、XP 归因与模板填充。"""
 from __future__ import annotations
 
 from datetime import datetime
@@ -8,6 +8,7 @@ import pytest
 
 from core import summary
 from core.summary_card import summary_html
+from core.summary_battles import build_battles
 
 
 def _model(**over) -> dict:
@@ -15,6 +16,10 @@ def _model(**over) -> dict:
     m = {
         "year": 2026,
         "mode": "year",
+        "name": "测试御主",
+        "lv": 186,
+        "uid": "000000001",
+        "seq_days": 100,
         "grid_year": [
             {"svt_id": 100, "name": "阿尔托莉雅", "count": 2, "pool_id": 1,
              "ts": datetime(2026, 1, 5).timestamp()},
@@ -32,10 +37,33 @@ def _model(**over) -> dict:
             {"gid": 3, "name": "夏日池", "kind": "限定", "draws": 300, "ts": 0},
         ],
         "year_mine": 1, "year_all": 10,
+        "base": {"act": 149},
     }
     m.update(over)
     return m
 
+
+def _ts(y: int, mo: int, d: int, h: int = 12) -> int:
+    return int(datetime(y, mo, d, h).timestamp())
+
+
+def _battle_model() -> dict:
+    """带真实 userQuest 合成数据的年度模型：战历走真实配置/DB，跑完整 V5。"""
+    rep = {"userQuest": [
+        {"questId": 94145407, "clearNum": 1},      # 剑士 冠位钻研战（限定）
+        {"questId": 94145431, "clearNum": 1},      # 剑士 冠位钻研战（常驻）
+        {"questId": 94145400, "clearNum": 9},      # 解放战：不计
+        {"questId": 94145410, "clearNum": 9},      # 认定战：不计
+        {"questId": 94148907, "clearNum": 3},      # 额外Ⅰ
+        {"questId": 94149007, "clearNum": 4},      # 额外Ⅱ
+        {"questId": 94148900, "clearNum": 9},      # 额外职阶单次解放：不计
+        {"questId": 4000806, "clearNum": 5},       # 终章 狂
+        {"questId": 4000848, "clearNum": 2},       # 终章 伪
+    ]}
+    return _model(battles=build_battles(rep, 2026))
+
+
+# ---------------- 开放窗口 / 文字 ----------------
 
 def test_window_open_dec_27_to_jan_15():
     assert summary.window_year(datetime(2026, 12, 27)) == 2026
@@ -54,6 +82,8 @@ def test_release_notice_mentions_final_chapter_delay():
     assert "12 月 27 日" in summary.release_notice(datetime(2026, 6, 1))
 
 
+# ---------------- 抽卡口径回归 ----------------
+
 def test_build_counts_only_this_year():
     m = summary.build(_model())
     assert m["draws"] == 700            # 2025-12 不计入
@@ -68,18 +98,18 @@ def test_rate_uses_chaldea_formula():
     m = summary.build(_model())
     # (3 - 1 福袋 - 0 自选) / (700 - 11 福袋抽 + 1 次) = 2 / 690
     assert m["rate"] == pytest.approx(2 / 690 * 100, rel=1e-6)
+    assert m["pure_draws"] == 690 and m["pure_five"] == 2
     assert m["tier"]
     html = summary_html(m)
-    assert f'<div class="v" style="{m["tier_style"]}">{m["rate"]:.2f}<s>%</s></div>' in html
-    assert "出 货 率" in html
+    assert f'{m["rate"]:.2f}' in html
+    assert "出货率" in html and "{{" not in html
 
 
 def test_best_worst_pool_skips_bag_and_small_pools():
     m = summary.build(_model())
-    # 福袋不参与；两个限定池都 >=30 抽
-    assert m["best_pool"]["name"] == "正月卡池"       # 400 抽 2 个五星
+    assert m["best_pool"]["name"] == "正月卡池"
     assert m["best_pool"]["rate"] > m["worst_pool"]["rate"]
-    assert m["worst_pool"]["name"] == "夏日池"        # 300 抽 1 个五星
+    assert m["worst_pool"]["name"] == "夏日池"
     assert m["bag_times"] == 1 and m["bag_five"] == 1
 
 
@@ -116,10 +146,176 @@ def test_build_empty_without_data():
 def test_text_fallback():
     txt = summary.text(summary.build(_model()))
     assert "2026" in txt and "700" in txt and "最欧" in txt
+    assert "第 11 年" in txt
 
 
-def test_template_placeholders_all_filled():
-    html = summary_html(summary.build(_model()))
+# ---------------- V5 旅程 ----------------
+
+def test_journey_year_number_from_2016():
+    m = summary.build(_model())
+    assert m["fgo_start_year"] == 2016
+    assert m["year_no"] == 11
+    assert summary.build(_model(year=2016))["year_no"] == 1
+    assert summary.build(_model(year=2027))["year_no"] == 12
+
+
+def test_full_attendance_shown_only_when_seq_covers_elapsed_days():
+    # 2026-04-10 已过 31+28+31+10 = 100 天
+    saved = _ts(2026, 4, 10)
+    m = summary.build(_model(seq_days=100), saved_at=saved)
+    assert m["attendance"] == {"full": True, "days": 100, "seq_days": 100}
+    html = summary_html(m)
+    assert "FULL ATTENDANCE" in html and "100" in html
+
+    # 少一天：整项隐藏（不显示登录天数）
+    m2 = summary.build(_model(seq_days=99), saved_at=saved)
+    assert m2["attendance"] == {}
+    html2 = summary_html(m2)
+    assert "FULL ATTENDANCE" not in html2
+    assert "今年登录 100 天" not in html2
+
+
+def test_attendance_for_previous_year_caps_at_year_end():
+    # 数据在 2027-01-03 回顾 2026：全勤为 365 天
+    m = summary.build(_model(year=2026, seq_days=365), saved_at=_ts(2027, 1, 3))
+    assert m["attendance"]["days"] == 365
+    m2 = summary.build(_model(year=2026, seq_days=364), saved_at=_ts(2027, 1, 3))
+    assert m2["attendance"] == {}
+
+
+def test_attendance_hidden_without_saved_at():
+    m = summary.build(_model(seq_days=365))
+    assert m["attendance"] == {}
+
+
+# ---------------- V5 战历 ----------------
+
+def test_battles_grouped_by_class_with_ap_and_energy():
+    m = summary.build(_battle_model())
+    b = m["battles"]
+    assert b["available"] and b["total_clears"] == 16
+    # 冠位：剑 2 + EX1 3 + EX2 4 = 9 战 ×40 = 360；终章：狂 5 + 伪 2 = 7 战 ×40 = 280
+    assert b["crown_clears"] == 9 and b["crown_ap"] == 360
+    assert b["raid_clears"] == 7 and b["raid_ap"] == 280
+    assert b["total_ap"] == 640
+    # base.act=149 → ceil(640/149) = 5 个等效黄金果实
+    assert b["act_max"] == 149 and b["apple_equiv"] == 5
+    crown = next(e for e in b["events"] if e["key"] == "crown")
+    raid = next(e for e in b["events"] if e["key"] == "raid")
+    sword = next(c for c in crown["classes"] if c["name"] == "剑士")
+    assert sword["count"] == 2 and sword["ap"] == 80
+    berserker = next(c for c in raid["classes"] if c["name"] == "狂战士")
+    assert berserker["count"] == 5 and berserker["ap"] == 200
+    html = summary_html(m)
+    assert "冠位戴冠战" in html and "终章击退战" in html
+    assert "≈5" in html
+
+
+def test_battle_counts_exclude_one_time_liberation_and_validation_quests():
+    rep = {"userQuest": [
+        {"questId": 94145400, "clearNum": 9},      # 冠位解放战
+        {"questId": 94145410, "clearNum": 9},      # 冠位认定战
+        {"questId": 94148900, "clearNum": 9},      # 额外职阶单次解放
+    ]}
+    b = build_battles(rep, 2026)
+    assert b["crown_clears"] == 0 and b["total_clears"] == 0
+
+
+def test_missing_battles_renders_refresh_hint():
+    m = summary.build(_model())
+    assert m["battles"] == {}
+    html = summary_html(m)
+    assert "尚未记录战历数据" in html and "fgo刷新" in html
     assert "{{" not in html
-    assert "2026 年度总结" in html
+
+
+def test_battle_config_absent_year_returns_empty():
+    assert build_battles({"userQuest": []}, 2025) == {}
+
+
+# ---------------- V5 XP ----------------
+
+XP_INFO = {
+    100100: {"name": "阿尔托莉雅·潘德拉贡", "rarity": 5, "servant_class": "saber",
+             "traits": "地、善、秩序、人型、龙、阿尔托莉雅脸、被EA特攻、王"},
+    604200: {"name": "光之高扬斯卡娅", "rarity": 5, "servant_class": "assassin",
+             "traits": "兽、恶、神性、人型、魔性、骑乘"},
+    300800: {"name": "恩奇都", "rarity": 5, "servant_class": "lancer",
+             "traits": "人型、神性、龙"},
+    504500: {"name": "阿尔托莉雅·卡斯特", "rarity": 5, "servant_class": "caster",
+             "traits": "星、善、阿尔托莉雅脸、亚瑟、圆桌骑士"},
+    100200: {"name": "四星剑", "rarity": 4, "servant_class": "saber",
+             "traits": "龙、王"},
+}
+XP_FEATURED = {1: [100100, 300800], 2: [604200, 100100], 3: [504500], 4: [100200]}
+
+
+def _xp_model() -> dict:
+    m = _model()
+    m["year_pool_draws"] = [
+        {"gid": 1, "name": "池1", "kind": "限定", "draws": 100, "ts": 0},
+        {"gid": 2, "name": "池2", "kind": "限定", "draws": 200, "ts": 0},
+        {"gid": 3, "name": "池3", "kind": "限定", "draws": 50, "ts": 0},
+        {"gid": 4, "name": "四星池", "kind": "限定", "draws": 300, "ts": 0},
+        {"gid": 5, "name": "福袋", "kind": "福袋", "draws": 999, "ts": 0},
+    ]
+    return m
+
+
+def test_xp_attributes_up_investment_to_featured_five_stars():
+    m = _xp_model()
+    # 直接调 build_xp 注入测试名单/属性，避免依赖实时 wiki 卡池
+    xp = summary.build_xp(m, featured_map=XP_FEATURED, svt_info=XP_INFO)
+    assert xp["available"] is True
+    top = xp["top"]
+    assert [(x["svt_id"], x["draws"]) for x in top] == [
+        (100100, 300), (604200, 200), (300800, 100), (504500, 50)]
+    # 4★ 不进入 5★ UP 投入
+    assert all(x["svt_id"] != 100200 for x in top)
+    assert "王系" in xp["tags"] and "龙属性" in xp["tags"]
+    assert xp["quote_tags"] == xp["tags"][:3]
+    # 福袋不参与 XP 投入
+    assert xp["draws_considered"] == 650
+
+
+def test_xp_unavailable_when_only_four_star_featured():
+    m = _xp_model()
+    xp = summary.build_xp(m, featured_map={4: [100200]}, svt_info=XP_INFO)
+    assert xp["available"] is False and xp["top"] == []
+    m["xp"] = xp
+    html = summary_html(summary.build(m))
+    assert "4★ UP 全年明细不足" in html and "{{" not in html
+
+
+def test_xp_uses_real_db_for_2026_model():
+    """不注入时能读真实卡池 featured + 从者表；无匹配时优雅返回不可用。"""
+    m = _xp_model()
+    xp = summary.build_xp(m)
+    assert isinstance(xp, dict) and "available" in xp
+
+
+# ---------------- 模板 ----------------
+
+def test_template_placeholders_all_filled_and_v5_layout():
+    m = _battle_model()
+    m["seq_days"] = 100
+    m["saved_at"] = _ts(2026, 4, 10)
+    data = summary.build(m, saved_at=m["saved_at"], region="安卓", uid="000000001")
+    html = summary_html(data)
+    assert "{{" not in html
+    assert "迦勒底年度档案" in html and "第 11 年" in html
+    assert "FULL ATTENDANCE" in html
+    assert "2026" in html and "365" not in html
     assert "正月卡池" in html
+    assert "战历" in html and "终章击退战" in html
+    assert "DATA NOTES" in html
+    assert "2027" in html
+    assert 'src=""' not in html
+    # 三口径图例 + 视觉骨架
+    for key in ("精确可得", "累计口径", "2026 缺口 / 近似", "battle-zone", "xpwrap"):
+        assert key in html
+    # 主视觉风格已不再是旧版 summary 卡片
+    assert 'class="card"' in html and 'class="eclipse"' in html
+    assert "通关副本" not in html
+    # 数据截至与生成日期
+    assert "2026-04-10" in html

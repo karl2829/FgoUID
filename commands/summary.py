@@ -83,12 +83,19 @@ async def fgo_year_summary(bot: Bot, ev: Event):
             return await bot.send(
                 f"没有 {year} 年的抽卡数据：游戏只在当年度同步时保留明细。\n"
                 f"可以看今年的：fgo年终总结 {datetime.now().year}")
-    data = summary_mod.build(model)
+    meta = userprofile.load_meta(uid) or {}
+    saved_at = int(model.get("_saved_at") or 0)
+    if not saved_at:
+        saved_at = int(meta.get("prev_saved_at") or 0)
+    region_cn = str(meta.get("region_cn") or "")
+    if not region_cn:
+        region = str(meta.get("region") or "")
+        region_cn = {"android": "安卓", "ios": "苹果", "uo": "渠道"}.get(region, "")
+    display_uid = str(meta.get("uid") or (uid.split(":", 1)[-1] if ":" in str(uid) else uid or ""))
+    data = summary_mod.build(model, saved_at=saved_at, region=region_cn, uid=display_uid)
     if not data:
         return await bot.send(f"{year} 年没有可回顾的抽卡记录（或者这一年还没开始记录）。")
-    data["_saved_at"] = int(model.get("_saved_at") or 0)
-    if not data["_saved_at"]:
-        data["_saved_at"] = int((userprofile.load_meta(uid) or {}).get("prev_saved_at") or 0)
+    data["_saved_at"] = saved_at
     if image_on(ev):
         try:
             from ..core.summary_card import get_summary_png
