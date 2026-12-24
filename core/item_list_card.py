@@ -55,7 +55,7 @@ def _owner(model: dict, available_icons: set[str] | None = None) -> str:
     owner = dict(model.get("owner") or {})
     if available_icons is not None:
         face = str(owner.get("face") or "")
-        if face and face not in available_icons:
+        if face and face not in available_icons and not (PKG / "assets" / face).is_file():
             owner["face"] = ""
     return player_identity.block(owner, show_push=False)
 

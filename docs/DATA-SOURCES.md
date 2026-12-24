@@ -78,7 +78,7 @@ fgo<功能>
 | 五星/四星全量 + 图鉴编号 + 获取类别 | `servant_entities` + `servant_cno`（wiki/Atlas basic_servant）|
 | 持有数量 | 用户档 `meta.coll_raw` / `meta.usv_raw`（游戏快照）|
 | 头像 | Atlas CDN `Faces/f_{id}0.png` |
-| 身份条 | `model.name` / `userGame.userId` / `model.push`（中意从者头像）|
+| 身份条 | `model.name` / `userGame.userId` / `model.push`（中意从者头像；无则 `model.gender` 主角头像兜底）|
 
 ### 3.5 个人数据：档案 / 周常 / 硬币 `fgo档案` / `fgo周常` / `fgo我的硬币`
 | 数据 | 来源 |
@@ -88,7 +88,7 @@ fgo<功能>
 | 五星图鉴分母 | `servant_entities`（口径见 FEATURES 第 8 节）|
 | 周常/月常/礼物箱/圣杯铸造/职阶星图 | 游戏快照 `meta.daily`（`fgo周常`）|
 | 从者币 | 游戏快照硬币字段（`fgo我的硬币`）|
-| 身份条 | `model.name` / `userGame.userId` / `model.push`（中意从者头像）|
+| 身份条 | `model.name` / `userGame.userId` / `model.push`（中意从者头像；无则 `model.gender` 主角头像兜底）|
 
 ### 3.6 抽卡记录（当年 / 全部 / 时间轴）
 | 数据 | 来源 |
@@ -174,7 +174,7 @@ fgo<功能>
 ### 3.13 旅程记录 `fgo旅程记录`
 | 数据 | 来源 |
 |---|---|
-| 启程日 / 累计登录 / 连续登录 / 等级 / 圣晶石 / 中意从者 | 游戏快照 `userGame` + `userLogin` |
+| 启程日 / 累计登录 / 连续登录 / 等级 / 圣晶石 / 中意从者 / 玩家性别（`genderType`→`model.gender`） | 游戏快照 `userGame` + `userLogin`；无中意从者时按性别用主角头像兜底 |
 | 持有 / 百级 / 五星 | `userSvt` 去重（`servant_entities` 判真实从者；保管室不重复计）|
 | 十牵绊 | `meta.bonds`（`friendshipRank >= 10`）|
 | 羁绊上限 | `meta.bonds_exceed`（`userSvtCollection.friendshipExceedCount`；上限 = `min(15, 10 + 次数)`）|
@@ -207,6 +207,7 @@ fgo<功能>
 | 卡池横幅 | jsdelivr fgo-images | 卡池/日历 | 直接 URL |
 | 道具图标 | `Items/{id}.png` | 日常/档案 | `art/` |
 | 星星/徽标/指令卡 | 本地 `card/assets/` | 多张卡 | 随包 |
+| 主角头像兜底 | 本地 `assets/master_face_equip00001.png` / `master_face_equip00002.png`（Atlas `MasterFace`，来自 fgo-wiki `assets/masters/`）| 御主身份条/档案/记录/时间轴/旅程 | 随包 |
 | 公告图 | 官网返回图片 | 公告卡 | 直接 URL |
 
 **缓存**：大图在 `data/FGOUID/art_v2/`（LRU，默认 1200MB，`FGOUID_ART_CACHE_MB` 可调）；JP 优先、CN 兜底。
