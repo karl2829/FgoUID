@@ -414,26 +414,62 @@ def test_template_placeholders_all_filled_and_v5_layout():
     assert "2026-04-10" in html
 
 
-def test_final_copy_five_variants_stable_per_player():
-    assert len(FINAL_COPY_SETS) >= 5
+def test_player_style_tags_and_five_categories():
+    def st(clears=0, draws=0, full=True, battles=True):
+        b = {"events": [{}], "total_clears": clears} if battles else {}
+        att = {"full": True, "days": 358} if full else {}
+        return summary.build_style({"battles": b}, draws=draws, attendance=att)
+    assert st(1500, 2000) == {"key": "grind", "tags": ["肝帝", "重氪"]}
+    assert st(1500, 500) == {"key": "grind", "tags": ["肝帝"]}
+    assert st(50, 2000) == {"key": "whale", "tags": ["重氪"]}
+    assert st(50, 100, full=True) == {"key": "signin", "tags": ["签到党"]}
+    assert st(50, 100, full=False) == {"key": "casual", "tags": ["咸鱼"]}
+    assert st(300, 600, full=True) == {"key": "balanced", "tags": ["均衡党"]}
+    assert st(50, 100, full=True, battles=False) == {"key": "signin", "tags": ["签到党"]}
+    assert st(50, 100, full=False, battles=False) == {"key": "balanced", "tags": ["均衡党"]}
+    m = _battle_model()
+    m["saved_at"] = _ts(2026, 4, 10)
+    data = summary.build(m, saved_at=m["saved_at"], region="安卓", uid="000000001")
+    assert data["style"]["key"] == "balanced"
+    html = summary_html(data)
+    assert "玩法标签" in html and "均衡党" in html
+
+
+def test_final_copy_ten_sets_stable_and_style_targeted():
+    assert len(FINAL_COPY_SETS) == 5
+    assert sum(len(v) for v in FINAL_COPY_SETS.values()) == 10
+    assert all(len(v) == 2 for v in FINAL_COPY_SETS.values())
     m = _battle_model()
     m["seq_days"] = 100
     m["saved_at"] = _ts(2026, 4, 10)
     data = summary.build(m, saved_at=m["saved_at"], region="安卓", uid="000000001")
     idx = final_copy_index(data)
+    assert 0 <= idx < 2
     assert summary_html(data) == summary_html(data)
     assert final_copy_index(data) == idx
-    b = data["battles"]
-    clears = f'{int(b["total_clears"]):,}'
-    ap = f'{int(b["total_ap"]):,}'
-    apples = f'{int(b["apple_equiv"]):,}'
-    for i in range(len(FINAL_COPY_SETS)):
-        html = summary_html(data, copy_index=i)
-        assert "{{" not in html
-        assert clears in html and ap in html and apples in html
-        assert "年度回望" in html and "2027" in html
-        assert "金光" not in html and "年度总结" not in html
-    # 不同玩家至少有一个会选到不同的文案套
+    # 全部 10 套都能完整填充，无占位符残留
+    for style_key, sets in FINAL_COPY_SETS.items():
+        for i in range(len(sets)):
+            d = dict(data)
+            d["style"] = {"key": style_key, "tags": ["测试标签"]}
+            html = summary_html(d, copy_index=i)
+            assert "{{" not in html
+            for token in ("{year}", "{next}", "{clears}", "{ap}", "{apples}",
+                          "{five}", "{draws}", "{days}"):
+                assert token not in html
+            assert "2027" in html and "年度回望" in html
+            assert "测试标签" in html
+    # 分类文案各有侧重，不是同一套换皮
+    def copy_for(style_key, i=0):
+        d = dict(data)
+        d["style"] = {"key": style_key, "tags": [style_key]}
+        return summary_html(d, copy_index=i)
+    assert "攻坚" in copy_for("grind") and "AP" in copy_for("grind")
+    assert "抽" in copy_for("whale") and "五星" in copy_for("whale")
+    assert "全勤" in copy_for("signin") and "签到" in copy_for("signin")
+    assert "摸鱼" in copy_for("casual") and "咸鱼" in copy_for("casual")
+    assert "平衡" in copy_for("balanced") or "节奏" in copy_for("balanced")
+    # 不同玩家会选到不同的套（至少出现两种索引）
     idxs = set()
     for n in range(1, 30):
         d2 = dict(data)

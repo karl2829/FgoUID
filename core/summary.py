@@ -557,6 +557,59 @@ def build_xp(model: dict, *, featured_map: dict | None = None,
     }
 
 
+# ---------------- 玩法标签（结尾文案按标签生成） ----------------
+
+STYLE_GRIND_CLEARS = 1000
+STYLE_WHALE_DRAWS = 1500
+STYLE_SIGNIN_CLEARS = 300
+STYLE_SIGNIN_DRAWS = 500
+STYLE_CASUAL_CLEARS = 150
+STYLE_CASUAL_DRAWS = 300
+
+
+def build_style(model: dict, *, draws: int | None = None,
+                attendance: dict | None = None,
+                battles: dict | None = None) -> dict:
+    """按年度行为打玩法标签，返回 {"key": ..., "tags": [...]}。
+
+    可多标签（如肝帝 + 重氪）；结尾文案按 key 选对应风格的 2 套之一。
+    规则见 docs/DATA-RULES.md §2.7。
+    """
+    model = model or {}
+    d = int(draws if draws is not None else model.get("draws") or 0)
+    full = bool((attendance or {}).get("full"))
+    b = battles if isinstance(battles, dict) else (model.get("battles") or {})
+    has_battles = bool(b.get("events"))
+    try:
+        clears = int(b.get("total_clears") or 0)
+    except (TypeError, ValueError):
+        clears = 0
+    tags: list[str] = []
+    if has_battles and clears >= STYLE_GRIND_CLEARS:
+        tags.append("肝帝")
+    if d >= STYLE_WHALE_DRAWS:
+        tags.append("重氪")
+    if (not tags and full and (not has_battles or clears < STYLE_SIGNIN_CLEARS)
+            and d < STYLE_SIGNIN_DRAWS):
+        tags.append("签到党")
+    if (not tags and has_battles and clears < STYLE_CASUAL_CLEARS
+            and d < STYLE_CASUAL_DRAWS):
+        tags.append("咸鱼")
+    if not tags:
+        tags.append("均衡党")
+    if "签到党" in tags:
+        key = "signin"
+    elif "咸鱼" in tags:
+        key = "casual"
+    elif "肝帝" in tags:
+        key = "grind"
+    elif "重氪" in tags:
+        key = "whale"
+    else:
+        key = "balanced"
+    return {"key": key, "tags": tags}
+
+
 # ---------------- 年度模型 ----------------
 
 def build(model: dict, saved_at: int | None = None,
@@ -684,6 +737,7 @@ def build(model: dict, saved_at: int | None = None,
         battles["apple_equiv"] = (math.ceil(battles["total_ap"] / act_max)
                                   if act_max > 0 and battles["total_ap"] > 0 else 0)
 
+    style = build_style(model, draws=draws, attendance=attendance, battles=battles)
     xp = build_xp(model)
     ident = player_identity.build(model, "")
     owner = {
@@ -708,6 +762,7 @@ def build(model: dict, saved_at: int | None = None,
         "saved_at": saved,
         "owner": owner,
         "attendance": attendance,
+        "style": style,
         "draws": draws,
         "bag_draws": bag_draws,
         "five": five_total,
@@ -767,6 +822,9 @@ def text(model: dict) -> str:
                      + (f" ≈ {b.get('apple_equiv', 0)} 个金苹果" if b.get("apple_equiv") else ""))
     else:
         lines.append("战历数据尚未记录：发 fgo刷新 后更新")
+    st = model.get("style") or {}
+    if st.get("tags"):
+        lines.append("玩法标签：" + " / ".join(str(x) for x in st["tags"]))
     lines.append(f"今年抽卡 {model['draws']:,} 抽，五星 {model['five']} 个"
                  f"（不重复 {model['unique']} 位），出货率 {model['rate']:.2f}%")
     for p, label in ((model.get("best_pool"), "最欧"), (model.get("worst_pool"), "最非")):
