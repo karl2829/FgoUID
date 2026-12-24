@@ -517,21 +517,96 @@ def retention_cutoff(known_hist: dict | None, fallback_days: int = 70) -> int:
     return min(ts) - 86400
 
 
-def filter_hist_rows(rows: list[dict], gid: int | str) -> list[dict]:
+def _hist_windows(rep: dict) -> dict[int, tuple[int, int]]:
+    """卡池开放窗口（started_at, ended_at），用于过滤轮换系列混回的行。
+
+    优先读卡池表 ``gacha_names``；缺失时用本次 ``userGacha.createdAt/updatedAt``
+    （或 closedAt/openedAt）兜底。只返回至少有一个有效边界的池。
+    """
+    out: dict[int, tuple[int, int]] = {}
+    ids: list[int] = []
+    rows_ug = []
+    for r in (rep or {}).get("userGacha") or []:
+        try:
+            gid = int(r.get("gachaId") or 0)
+        except (TypeError, ValueError):
+            continue
+        if gid > 0:
+            rows_ug.append((gid, r))
+            if gid not in ids:
+                ids.append(gid)
+    if ids:
+        try:
+            from .db import _conn
+
+            con = _conn()
+            try:
+                for i in range(0, len(ids), 400):
+                    chunk = ids[i:i + 400]
+                    marks = ",".join("?" * len(chunk))
+                    for gid, started, ended in con.execute(
+                            f"SELECT id, started_at, ended_at FROM gacha_names "
+                            f"WHERE id IN ({marks})", tuple(chunk)).fetchall():
+                        s, e = int(started or 0), int(ended or 0)
+                        if s > 0 and (e == 0 or e >= s):
+                            out[int(gid)] = (s, e)
+            finally:
+                con.close()
+        except Exception:
+            pass
+    for gid, r in rows_ug:
+        try:
+            start = int(r.get("createdAt") or r.get("openedAt") or 0)
+            end = int(r.get("closedAt") or r.get("endedAt") or r.get("updatedAt") or 0)
+        except (TypeError, ValueError):
+            continue
+        cur = out.get(gid)
+        if cur:
+            s, e = cur
+            if not s:
+                s = start
+            if not e:
+                e = end
+            if s > 0 and (e == 0 or e >= s):
+                out[gid] = (s, e)
+        elif start > 0 and (end == 0 or end >= start):
+            out[gid] = (start, end)
+    return out
+
+
+def filter_hist_rows(rows: list[dict], gid: int | str,
+                     started_at: int = 0, ended_at: int = 0) -> list[dict]:
     """只保留属于请求卡池的逐抽行。
 
-    ``gachadrawhistory`` 对「每日轮换全骑推荐召唤」等池，可能返回同一从者
-    其它日期/其它 gachaId 的行（每行自带 gachaId）；不按 gachaId 过滤会把
-    多个池的记录并进一个池，造成卡行数 ≠ userGacha.num 的假缺口。
-    无 gachaId 的旧格式行保留，保持兼容。
+    ``gachadrawhistory`` 对「每日轮换全骑推荐召唤」等池，会返回同系列
+    多天/多个 gachaId 的历史行；部分行不带 gachaId（或同一批行被各轮换池
+    重复返回）。先按行内 gachaId（存在时）过滤，再按该池开放窗口
+    ``started_at..ended_at``（闭区间）过滤；无 createdAt 的行保留兼容。
+    不这样过滤会把多个池的记录并进一个池，造成卡行数 ≠ userGacha.num 的假缺口。
     """
     want = str(gid)
+    try:
+        start = int(started_at or 0)
+        end = int(ended_at or 0)
+    except (TypeError, ValueError):
+        start = end = 0
+    if start and end and end < start:
+        start = end = 0
     out: list[dict] = []
     for row in rows or []:
         if isinstance(row, dict):
             rid = row.get("gachaId")
             if rid is not None and str(rid) != want:
                 continue
+            try:
+                ts = int(row.get("createdAt") or 0)
+            except (TypeError, ValueError):
+                ts = 0
+            if ts:
+                if start and ts < start:
+                    continue
+                if end and ts > end:
+                    continue
         out.append(row)
     return out
 
@@ -551,6 +626,7 @@ async def fetch_histories(st: dict, rep: dict, usk: str,
              for r in (rep.get("userGacha") or []) if int(r.get("num") or 0) > 0]
     pools = [p for p in pools if not is_friend_point(p[0])]
     pools.sort(key=lambda x: -x[1])
+    windows = _hist_windows(rep)
     probe: dict[str, list[dict]] = {}
     handled: set[int] = set()
     if not since and pools and only is None:
@@ -559,13 +635,18 @@ async def fetch_histories(st: dict, rep: dict, usk: str,
         try:
             r, usk = await asyncio.to_thread(ac_action, st, "gachadrawhistory", usk,
                                              {"gachaId": str(pgid)})
-            rows = ((r.get("cache") or {}).get("replaced") or {}).get("userGachadrawHistory") \
-                or ((r.get("cache") or {}).get("replaced") or {}).get("userGachaDrawHistory") or []
-            rows = filter_hist_rows(rows, pgid)
+            raw_rows = (((r.get("cache") or {}).get("replaced") or {}).get("userGachadrawHistory")
+                        or ((r.get("cache") or {}).get("replaced") or {}).get("userGachaDrawHistory")
+                        or [])
+            # 探针边界用「按 gachaId 过滤后（不裁窗口）」的最早行，避免轮换池窗口
+            # 把保留边界算窄；真正落盘的探针行仍按该池开放窗口过滤。
+            probe_rows = filter_hist_rows(raw_rows, pgid)
+            rows = filter_hist_rows(raw_rows, pgid, *windows.get(pgid, (0, 0)))
             handled.add(pgid)
             if rows:
                 probe[str(pgid)] = rows
-                earliest = min(int(x["createdAt"]) for x in rows if x.get("createdAt"))
+            if probe_rows:
+                earliest = min(int(x["createdAt"]) for x in probe_rows if x.get("createdAt"))
                 # 常驻/剧情池的历史可能横跨好几年，直接拿来当边界会导致「几百个池全拉一遍」
                 floor = int(time.time()) - 100 * 86400
                 since = max(earliest - 86400, floor)
@@ -599,7 +680,7 @@ async def fetch_histories(st: dict, rep: dict, usk: str,
             r, usk = await asyncio.to_thread(ac_action, st, "gachadrawhistory", usk,
                                              {"gachaId": str(gid)})
             rows = ((r.get("cache") or {}).get("replaced") or {}).get("userGachaDrawHistory") or []
-            rows = filter_hist_rows(rows, gid)
+            rows = filter_hist_rows(rows, gid, *windows.get(gid, (0, 0)))
             handled.add(gid)
             if rows:
                 histories[str(gid)] = rows
