@@ -17,6 +17,21 @@ def test_minimal_rep_does_not_crash():
     assert m["five_owned"] == 0
 
 
+def test_stale_grand_records_are_skipped_and_keep_nine_seats():
+    """撤下冠位后游戏残留的 svtId=0/无效空壳不能变成第 10 张问号卡。"""
+    from core.grand_view import GRAND_SLOTS
+
+    rep = _rep(userSvtGrand=[
+        {"svtId": 0, "lv": 0, "treasureDeviceLv": 0, "skillLvs": []},
+        {"svtId": -1, "lv": 0, "treasureDeviceLv": 0},
+    ])
+    m = card_model(rep, {}, "year")
+    assert len(m["grand"]) == 9
+    assert [g["slot"] for g in m["grand"]] == list(GRAND_SLOTS)
+    assert all(g.get("empty") for g in m["grand"])
+    assert all("cls" not in g or not g.get("cls") for g in m["grand"])
+
+
 def test_account_card_rate_uses_unified_tier_color():
     from core.account_card import card_html, card_model
 
