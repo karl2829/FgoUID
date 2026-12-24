@@ -139,6 +139,9 @@ def normalize_slots(seats: list) -> list:
     for raw in seats or []:
         if not isinstance(raw, dict) or raw.get("empty"):
             continue
+        # 旧模型/撤下冠位后的空壳：无职阶且无名字，不能占临时席（会多出第 10 张卡）
+        if not str(raw.get("cls") or "").strip() and not str(raw.get("name") or "").strip():
+            continue
         d = dict(raw)
         c = str(d.get("cls") or "")
         slot = grand_slot_of(c) if c else str(d.get("slot") or "")
@@ -316,8 +319,9 @@ def _ce_rows(g: dict) -> str:
 
 def _card_board(g: dict, idx: int, art_override: str = "") -> str:
     if g.get("empty"):
-        # 空席只放卡背，不显示职阶纹章（EX 席可能对应多个职阶，猜了会错）
-        return '<div class="gbc gbvac"></div>' 
+        # 空席只放卡背，不显示职阶纹章/宝具/等级/礼装；必须套 .gbs 保持与实卡同宽，
+        # 否则直接作为 .grow 的 flex 子项会被压缩成窄条（看起来「卡背只有一半」）。
+        return '<div class="gbs"><div class="gbc gbvac"></div></div>'
     cls = str(g.get("cls") or "").lower()
     art = _esc(art_override or art_for(g)[0])
     pic = (f'<img class="gbart" src="../assets/{art}">' if art else '<i class="gbart noimg"></i>')

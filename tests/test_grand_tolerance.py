@@ -24,8 +24,33 @@ def test_ce_rows_fill_blank_when_only_one():
 
 def test_empty_seat_shows_plain_card_back():
     html = grand_view._card_board({"slot": "ex1", "empty": True}, 0)
-    assert "gbvac" in html
+    assert html == '<div class="gbs"><div class="gbc gbvac"></div></div>'
     assert "emblems/" not in html          # 空席不显示职阶纹章（EX 席可能对应多个职阶）
+    for bad in ("gic2", "gnp2", "gblv2", "gbces"):
+        assert bad not in html             # 空席只有卡背，不显示图标/宝具/等级/礼装
+
+
+def test_stale_empty_grand_row_and_missing_lancer_render_nine_slots():
+    """撤下枪冠后：残留空壳记录被丢弃，缺的枪席只补一张完整卡背，单行 9 席。"""
+    seats = [s for s in _seven_regular() if s["cls"] != "lancer"] + [
+        {"cls": "shielder", "name": "玛修", "lv": 100, "np": 1, "ces": []},
+        {"cls": "pretender", "name": "堤丰", "lv": 100, "np": 1, "ces": []},
+        {"cls": "", "slot": "", "empty": None, "name": "", "lv": 0, "np": 0,
+         "icon": "cls_unknown.png", "ces": []},       # 撤下后残留的空壳
+    ]
+    out = grand_view.normalize_slots(seats)
+    assert len(out) == 9
+    assert {d["slot"] for d in out} == set(grand_view.GRAND_SLOTS)
+    by_slot = {d["slot"]: d for d in out}
+    assert by_slot["lancer"].get("empty") is True
+    assert all(not str(s).startswith("x") for s in by_slot)
+
+    html = grand_view.cards_html_board(seats)
+    assert html.count('class="grow board"') == 1
+    assert html.count('class="gbs"') == 9
+    assert html.count('class="gbc gbvac"') == 1
+    assert "cls_unknown.png" not in html
+    assert 'class="gblv2">0<' not in html
 
 
 def test_ce_is_mb_prefers_limit_count():
