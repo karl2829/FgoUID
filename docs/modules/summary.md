@@ -4,7 +4,7 @@ title: 数据汇总
 status: stable
 updated: 2026-12-24
 code: [core/summary.py, core/summary_card.py, core/summary_battles.py, core/account_card.py, core/journey.py, core/journey_card.py, core/grand_view.py, core/nickname.py, commands/summary.py, commands/runtime.py]
-tests: [tests/test_summary.py, tests/test_journey.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py]
+tests: [tests/test_master_avatar_fallback.py, tests/test_summary.py, tests/test_journey.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py]
 depends: [login-import, gacha-history, profile, wiki-data]
 ---
 
@@ -130,7 +130,7 @@ depends: [login-import, gacha-history, profile, wiki-data]
 8. **推荐从者** = 游戏内「中意从者」（`pushUserSvtId` / `favoriteUserSvtId`），不是官方另算的推荐算法：
    - 头像/Lv 取 `userSvt` 当前行；羁绊取 `meta.bonds`；宝具等级取该 `svtId` 所有副本的**最大**
      `treasureDeviceLv1`（不是副本数之和）。
-   - 未设置中意从者时显示「未设置」，不要拿最高等级从者顶替。
+   - 未设置中意从者时显示「未设置」，头像按 `model.gender` 用主角头像兜底；不要拿最高等级从者顶替。
 9. **主线进度**：
    - 只取 `userQuest` 中 `clearNum > 0` 且 `quest_names.type = 'main'`、`id < 10000000` 的任务；
      排除 94xxxxxx 的活动 main。
@@ -296,7 +296,7 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
   但未确认；不要为了凑 435 改公式，卡片按 396 显示。
 - **`usv_raw` 的 `lv` 已改为多副本取最高**（2026-12-22，`core/usv.py`）：旧档在修复前合并时只保留了
   最后一行的等级，不是最高等级，需 `fgo刷新` 重建；旅程口径仍按原始 `userSvt` 去重取 `max(lv)` 计算百级。
-- **推荐从者 = 中意从者**，不是官方推荐算法；用户没设置就显示未设置。
+- **推荐从者 = 中意从者**，不是官方推荐算法；用户没设置就显示未设置（头像用按性别的主角头像兜底）。
 - **主线只到章节**：不显示百分比；`quest_names` 未同步到的新章节会显示「未知」。
 - **冠位编队不是每个号都有**；没有就显示未设置，不要用普通助战顶替。
 - **不做历史旅程**：只保留当前快照，没有“去年今天的旅程”这种回放。
@@ -311,6 +311,7 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-24 | 御主头像兜底：旅程卡/最近抽卡/时间轴无中意从者时按 `model.gender` 取 `assets/master_face_equip00001/00002.png`，文字仍「未设置」；`journey_card` 不再显示空图；补 `test_master_avatar_fallback` | 本次 |
 | 2026-12-24 | 2026 年终总结提前到 12-24 开放用于实机验证（仅 2026；其他年份仍 12-27），开放窗口提示同步使用当年开池日；其余逻辑不变 | 本次 |
 | 2026-12-24 | **年终总结 V5 重构**：单张 1080 长图年度档案（旅程年份/全勤、冠位九职阶 + 终章八职阶战历/AP/金苹果、出货率刻度/柱状图/五星墙、XP 画像）；移除通关副本 TOP；新增 `core/summary_battles.py` 与 `overrides/summary_battles.json` 同步落盘 `model["battles"]`；三口径标签/缺口说明 | 本次 |
 | 2026-12-23 | 共享 `commands/runtime.py`/卡池数据读取更新（特殊池可获得名单字段），本模块行为未变 | 本次 |

@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import time
 
+from . import player_identity
+
 # 展示最近 12 个月（含当月）
 MONTHS = 12
 NON_GACHA_FIVE = 4   # 非抽卡获得的五星（自选/赠送/兑换），和抽卡记录同口径
@@ -248,13 +250,14 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
         return {}
 
     push = model.get("push") or {}
+    master_face, master_face_url = player_identity.push_face(model)
     master = {
         "name": str(model.get("name") or "未知御主"),
         "lv": int(model.get("lv") or 0),
         "uid": str(model.get("friend_code") or ""),
         "push_name": str(push.get("name") or ""),
-        "face": str(push.get("face") or ""),
-        "face_url": str(push.get("face_url") or ""),
+        "face": master_face,
+        "face_url": master_face_url,
         "start": str(model.get("start") or "未知"),
         "login_days": int(model.get("login_days") or 0),
         "seq_days": int(model.get("seq_days") or 0),

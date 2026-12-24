@@ -4,7 +4,7 @@ title: 个人数据
 status: stable
 updated: 2026-12-24
 code: [core/class_icons.py, core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/item_list.py, core/item_list_card.py, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/usv.py, core/nickname.py, commands/profile.py, commands/runtime.py]
-tests: [tests/test_class_icons.py, tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_item_list.py, tests/test_item_list_card.py, tests/test_usv_raw.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py, tests/test_daily.py]
+tests: [tests/test_master_avatar_fallback.py, tests/test_class_icons.py, tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_item_list.py, tests/test_item_list_card.py, tests/test_usv_raw.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py, tests/test_daily.py]
 depends: [login-import, wiki-data]
 ---
 
@@ -330,7 +330,7 @@ depends: [login-import, wiki-data]
 | 我的羁绊 | `core/bond_list.py::build` + `bond_list_card.py` | 分行/分页 |
 | 我的从者 | `core/servant_levels.py::build` + `servant_levels_card.py` | 等级分组/排序/100 上限 |
 | 持有原始行 | `core/usv.py::merge_rows` + `commands/runtime.py::_extra_meta` | `userSvt` 多副本：最早时间/NP 累加/最高等级 |
-| 身份条 | `core/player_identity.py` | 御主名/UID/中意从者头像，个人数据卡共用 |
+| 身份条 | `core/player_identity.py` | 御主名/UID/中意从者头像；无中意从者时按 `model.gender` 用主角头像兜底 |
 | 硬币 | `core/coins_card.py` | 排行/单查 |
 | 周常 | `core/daily.py::current_weekly_set/_weekly_progress/weekly_status/weekly_tasks` + `daily_card.py` | 当前周推算、逐条状态、过期/缺失警示、通用模板 |
 | 冠位助战 | `core/grand_view.py::normalize_slots/grand_slot_of/cards_html_board` + `account_card.py` 模型构建 | 9 席竖卡、常规七骑各 1 席 + EX 共享 2 席；丢弃旧空占位防第 10 席 |
@@ -384,13 +384,14 @@ depends: [login-import, wiki-data]
 - 我的从者最多 100 位，超出截断；V1 不提供全部/筛选/分页。
 - 我的羁绊最多 200 位，超出只展示前 200；头像尺寸/列数按展示人数自适应。
 - 旧档 `meta` 只有 `bonds`、没有 `bonds_exceed`：头像只显示当前羁绊等级，需 `fgo刷新`（或重新登录/导入）后才会显示 `当前/上限`；不凭空按当前等级推断上限。
-- 身份条 UID 用登录快照的 `userGame.userId`，不是好友码；中意从者为空时只显示 `?`，不猜。
+- 身份条 UID 用登录快照的 `userGame.userId`，不是好友码；中意从者为空时按 `userGame.genderType`（1 男/2 女，落 `model.gender`）取主角头像兜底，缺失默认男主；完全无账号数据时仍显示 `?`。
 - **我的道具 V1**：只覆盖 `userItem` + 5 个 `userGame` 货币字段；不并入 `userSvtCoin`/礼物箱/AP 等；旧档缺 `meta.items_raw` 需 `fgo刷新` / 重新登录 / `fgo导入`；展示四分组（货币与资源/消耗品/兑换与选择券/强化素材），隐藏从者硬币/活动与道具/未收录/未知 type/`rpAdd`；按 `ended_at` 去掉过期并合并同名有效版本；强化素材按种类+金银铜/职阶/沙漏/杂项排序；单张长图不分页。测试/预览依赖同步后的 `item_names.started_at/ended_at`（wiki `material_drops.json`）。
 
 ## 10. 变更记录
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-24 | 御主头像兜底：无中意从者时按 `userGame.genderType`（1 男/2 女）取 `assets/master_face_equip00001/00002.png`；覆盖身份条（我的从者/羁绊/图鉴/硬币/道具）、档案卡、年度/全部记录卡、最近抽卡、时间轴、旅程卡、道具卡本地头像保留；`card_model` 记 `model.gender`，旧档未刷新默认男主；新增 `test_master_avatar_fallback` | 本次 |
 | 2026-12-24 | `fgo我的羁绊` 头像右上角新增 `当前羁绊/上限` 徽章：同步 `userSvtCollection.friendshipExceedCount` 落 `meta.bonds_exceed`，上限 `min(15,10+次数)`（如 11/12）；旧档缺字段只显示当前等级；补测试与预览 | 本次 |
 | 2026-12-24 | `fgo我的道具` 按反馈调整：接入 wiki `material_drops.json` 的 `started_at/ended_at`，按 `ended_at` 去掉已到期道具；同名多版本（灵脉石/占星茶壶等）有效数量合并；`rpAdd`（黄金饭团/力量饭团等限时任务道具）按官方 type 隐藏；占星茶壶改归消耗品；强化素材改为种类+金/银/铜与职阶排序（圣杯系→兽之足迹→回溯/开启器/火炬→金/银/铜素材→秘石→棋子→沙漏→其他）；补测试 | 本次 |
 | 2026-12-23 | `fgo我的道具` 微调：圣晶片提到圣晶石（付费）后、呼符前；圣晶片 id 11 图标改用 id 16（修复显示「2倍!!」宣传图）；补测试 | 本次 |
