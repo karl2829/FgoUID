@@ -2,7 +2,7 @@
 module: material-drop
 title: 素材掉落与刷本推荐
 status: stable
-updated: 2026-12-23
+updated: 2026-12-24
 code: [commands/material_drop.py, core/material_drop.py, core/material_drop_card.py, templates/material_drop_card.html, tools/sync_material_drops.py, core/help_card.py, commands/runtime.py]
 tests: [tests/test_material_drop.py, tests/test_material_drop_card.py, tests/test_sync_all.py, tests/test_data_contract.py, tests/test_footer_sources.py, tests/test_help_card.py]
 depends: [wiki-data]
@@ -66,8 +66,8 @@ depends: [wiki-data]
 | 输入 | 来源 | 格式 / 示例 | 校验 |
 |---|---|---|---|
 | 素材名 + 范围 | 用户 | `fgo素材 龙之牙`（默认常驻）；`fgo素材 龙之牙 活动` / `fgo素材 活动 龙之牙`；`fgo素材 龙之牙 全部`；`fgo刷素材 凶骨`；支持国服名和日文名 | 空参数给用法；精确匹配优先，其次包含匹配；只返回 `farmable=1` 的候选；非刷取道具给明确提示；范围词仅识别 `常驻`/`自由`/`常驻自由本`/`活动`/`活动本`/`全部`（可前/后缀，只解析一个） |
-| 素材掉落契约 | fgo-wiki `data/material_drops.json` | `schema_version=1`；`items`（含 `background/drop_priority/priority`）+ `quests`（`category`/`enemies`/`spot_cn`/`recommend_lv`/event 字段/farmable） | `tools/sync_material_drops.py` 校验 schema；缺失/异常不同步 |
-| 道具名/类型/图标/可刷取/排序元数据 | 同上 `items` | `id/name/name_jp/name_region/type/icon/background/drop_priority/priority/farmable` | 同步写 `item_names` |
+| 素材掉落契约 | fgo-wiki `data/material_drops.json` | `schema_version=1`；`items`（含 `background/drop_priority/priority/started_at/ended_at`）+ `quests`（`category`/`enemies`/`spot_cn`/`recommend_lv`/event 字段/farmable） | `tools/sync_material_drops.py` 校验 schema；缺失/异常不同步 |
+| 道具名/类型/图标/可刷取/排序/起止时间 | 同上 `items` | `id/name/name_jp/name_region/type/icon/background/drop_priority/priority/started_at/ended_at/farmable` | 同步写 `item_names`（`started_at/ended_at` 供我的道具过滤到期） |
 | 关卡名叠层 | `fgo.db.quest_names` | 按 quest_id 取 CN 关卡名/章节；没有则回落契约中的 JP 名 | 运行期只读，不访问 wiki |
 | 掉落索引 | `fgo.db.material_drop_quests` | 每行一个 (item_id, quest_id, phase, num) 的期望掉落，含 category/enemies/spot_cn/recommend_lv/event 字段 | 查询 `runs` 与 `drop_expected` |
 
@@ -167,7 +167,7 @@ depends: [wiki-data]
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
 | wiki 数据生成 | `scripts/gen_material_drops.py`（fgo-wiki） | 抓 JP 普通 free + 白纸化 war 401 + 常驻戴冠战 war + 最近一年活动 war；提取掉落、敌人 wave、推荐等级、CN/JP 道具名、道具排序元数据与 `farmable`，生成 `data/material_drops.json` |
-| 同步 | `tools/sync_material_drops.py` | 校验 `schema_version`，重建 `material_drop_quests`（含 category/enemies/spot_cn/recommend_lv/event 字段）与 `item_names`（含 icon/background/drop_priority/priority/farmable） |
+| 同步 | `tools/sync_material_drops.py` | 校验 `schema_version`，重建 `material_drop_quests`（含 category/enemies/spot_cn/recommend_lv/event 字段）与 `item_names`（含 icon/background/drop_priority/priority/farmable/started_at/ended_at） |
 | 查询模型 | `core/material_drop.py::find_materials` / `load_model(scope=...)` | 可刷取过滤、名称解析、范围过滤（permanent/event/all）、SQL 查询（章节/CN 地图地点/效率/活动名与日期/推荐等级）、样本过滤、Top 5、其他掉落（图标 URL + 排序元数据）与敌人配置读取 |
 | 渲染 | `core/material_drop_card.py::build_html` / `get_png` | HTML 模板、类别标签、推荐等级、活动行、敌人/其他掉落区块、主/掉落图标 remote fetch、缓存与降级 |
 | 模板 | `templates/material_drop_card.html` | 1080 暗金素材掉落卡；类别含活动、活动名/日期行、推荐等级徽标、范围提示/空状态/底部说明随 scope 变化；较宽松版式 |
