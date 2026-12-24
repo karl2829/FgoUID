@@ -6,6 +6,7 @@
 |---|---|
 | `cls_<class>.png` / `cls_<class>_silver.png` / `cls_<class>_bronze.png` | 统一职阶图标（176×176，官方菱形徽章；4/5★金、3★银、1/2★铜；金档不带 `_gold` 后缀）。**优先使用解包素材**：由 `tools/make_class_icons.py` 映射解包 `DownloadClassIconsAtlas` 切片生成（全部 15 职阶 × 3 档），**不要手改/删**；全卡经 `core/class_icons.py` 取用。缺解包切片先提醒维护者补充，不要用 CDN/截图替代 |
 | `cls_unknown.png` | 未知/未定位职阶问号占位（解包暂无官方 unknown 切片；兽阶已改用真实解包兽阶图，未定位不再借用兽阶图）。拿到解包未知图标后替换并告知维护者 |
+| `master_face_equip00001.png` / `master_face_equip00002.png` | 玩家没有中意从者时的御主头像兜底（男/女，256×256）；来源 Atlas `MasterFace/equip00001|00002`（fgo-wiki `assets/masters/`，见 `tools/README` 的素材来源说明）；由 `core/player_identity.py` 按 `model.gender` 选用 |
 | `star1.png`~`star5.png` | 星级整条图（解包 CommonUIAtlas，1★~5★）；`card/assets/` 也放一份（从者卡模板指向那里） |
 | `all_gold.png` | ALL 星芒图标（御主档案卡职阶分布列）|
 | `emblem.png` | 迦勒底纹章 |

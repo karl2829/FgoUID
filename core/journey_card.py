@@ -11,7 +11,7 @@ import hashlib
 import html as _html
 from pathlib import Path
 
-from . import card_time, grand_view, render, store
+from . import card_time, grand_view, player_identity, render, store
 from .nickname import to_html as _nick_html
 
 PKG = Path(__file__).resolve().parent.parent
@@ -40,14 +40,14 @@ def _name(v, n: int = 7) -> str:
     return s if len(s) <= n else s[:n] + "…"
 
 
-def _push_block(p: dict) -> str:
-    if not p:
-        return ('<div class="fav"><div class="fav-pic empty">未设置中意从者</div>'
-                '<div class="fav-nm">未设置</div>'
-                '<div class="fav-meta">在游戏内设置后显示</div></div>')
-    face = _esc(p.get("face") or "")
-    pic = (f'<div class="fav-pic"><img src="../assets/{face}"></div>'
+def _push_block(p: dict, gender: object = None) -> str:
+    p = p or {}
+    face = str(p.get("face") or "") or player_identity.master_face_for(gender)
+    pic = (f'<div class="fav-pic"><img src="../assets/{_esc(face)}"></div>'
            if face else '<div class="fav-pic"><div class="noimg"></div></div>')
+    if not p:
+        return (f'<div class="fav">{pic}<div class="fav-nm">未设置中意从者</div>'
+                '<div class="fav-meta">在游戏内设置后显示</div></div>')
     bond = p.get("bond")
     np = p.get("np")
     meta = (f'Lv.{_esc(p.get("lv") or "—")}　·　羁绊 {_esc(bond if bond is not None else "—")}'
@@ -102,7 +102,7 @@ def journey_html(model: dict, fallback: dict | None = None, art_override: dict |
         "LV100": _num(j.get("lv100")),
         "OWNED": _num(j.get("owned")),
         "BOND10": _num(j.get("bond10", fallback.get("bond10"))),
-        "PUSH": _push_block(j.get("push") or model.get("push") or {}),
+        "PUSH": _push_block(j.get("push") or model.get("push") or {}, model.get("gender")),
         "MAIN_TITLE": _esc(main_title),
         "GRAND": _grand_block(grand, art_override),
         "SOURCES": _esc("・".join(sources)),

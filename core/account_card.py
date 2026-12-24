@@ -19,7 +19,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .class_icons import icon_name
-from . import card_time, render, store
+from . import card_time, player_identity, render, store
 from .db import DB_PATH
 from . import grand_view
 from .gacha_types import (KIND_SPECIAL, classify_pool, is_story_pool,
@@ -1545,6 +1545,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
 
     result = {
         "name": ug.get("name", ""),
+        "gender": player_identity.normalize_gender(ug.get("genderType")),
         "lv": ug.get("lv"),
         "uid": str(ug.get("userId") or ""),
         "start": datetime.fromtimestamp(int(ug.get("createdAt") or 0)).strftime("%Y-%m-%d"),
@@ -2267,6 +2268,7 @@ def profile_html(model: dict) -> str:
         f'<div class="n">{q["n"]:,} 次</div></div>'
         for i, q in enumerate(model.get("quest_top") or [], 1))
 
+    push_face, _push_url = player_identity.push_face(model)
     html = PROFILE_TEMPLATE.read_text(encoding="utf-8")
     for key, val in {
         "NAME": _nick_html(model.get("name", "")),
@@ -2276,10 +2278,9 @@ def profile_html(model: dict) -> str:
         "START": esc(model.get("start", "")),
         "LOGIN": f"{model.get('login_days', 0):,}",
         "SEQ_LOGIN": f"{model.get('seq_days', 0):,}",
-        "PUSH_IMG": (f'<img src="../assets/{model["push"]["face"]}">'
-                     if (model.get("push") or {}).get("face")
-                     else '<div class="noimg"></div>'),
-        "PUSH_NAME": esc(model["push"].get("name", "")) if model.get("push") else "",
+        "PUSH_IMG": (f'<img src="../assets/{_html.escape(push_face)}">'
+                     if push_face else '<div class="noimg"></div>'),
+        "PUSH_NAME": esc((model.get("push") or {}).get("name") or "未设置"),
         "STONE": f"{base.get('stone', 0):,}",
         "FRAG": (f"{base['frag']:,}" if 'frag' in base else "—"),
         "FREE_STONE": str(base.get("free_stone", 0)),
@@ -2592,6 +2593,7 @@ def card_html(model: dict) -> str:
         f'<span class="nm">{esc(e["name"])}</span>'
         f'<span class="pool">{esc(e["pool"][:18])}</span></div>'
         for e in model["events"])
+    card_push_face, _card_push_url = player_identity.push_face(model)
     html = TEMPLATE.read_text(encoding="utf-8")
     for key, val in {
         "NAME": _nick_html(model["name"]),
@@ -2643,10 +2645,9 @@ def card_html(model: dict) -> str:
         "POOL_TITLE": pool_title,
         "POOL_SUB": pool_sub,
         "EVENTS": rows or '<div class="empty">还没有出金记录</div>',
-        "PUSH_IMG": (f'<img src="../assets/{model["push"]["face"]}">'
-                     if (model.get("push") or {}).get("face")
-                     else '<div class="noimg"></div>'),
-        "PUSH_NAME": esc(model["push"].get("name", "")) if model.get("push") else "",
+        "PUSH_IMG": (f'<img src="../assets/{_html.escape(card_push_face)}">'
+                     if card_push_face else '<div class="noimg"></div>'),
+        "PUSH_NAME": esc((model.get("push") or {}).get("name") or "未设置"),
         "PUSH_LV": str(model["push"].get("lv", "")) if model.get("push") else "",
         "WARN": (f'⚠ 抽卡记录不完整（断档约 {int(model.get("_gap_days") or 0)} 天），'
                  "以下统计仅供参考。"

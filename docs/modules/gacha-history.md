@@ -4,7 +4,7 @@ title: 抽卡记录
 status: stable
 updated: 2026-12-24
 code: [core/class_icons.py, core/login.py, core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/gacha_featured.py, core/gacha_types.py, core/rating.py, core/poolname.py, core/account_card.py, commands/gacha_history.py, commands/runtime.py]
-tests: [tests/test_class_icons.py, tests/test_hist_store.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_pool_window.py, tests/test_gacha_types.py]
+tests: [tests/test_master_avatar_fallback.py, tests/test_class_icons.py, tests/test_hist_store.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_pool_window.py, tests/test_gacha_types.py]
 depends: [login-import, gacha-event]
 ---
 
@@ -318,7 +318,7 @@ depends: [login-import, gacha-event]
 
 自上而下：
 
-1. **御主身份卡**：头像、御主名（昵称颜色）、UID、中意从者、启程日、累计/连续登录。
+1. **御主身份卡**：头像（中意从者；没有时按性别用主角头像兜底）、御主名（昵称颜色）、UID、中意从者、启程日、累计/连续登录。
 2. **统计周期**：起/止日期 + 统计卡池 / 统计抽数 / 核实抽数 / 断档抽数（时间轴样式）。
 3. **数据汇总**：左侧欧非评价卡（评级 / 出货率 / 平均抽 / 五星 + 评价描述），
    右侧键值列表：总抽数、五星从者、四星从者、福袋次数、福袋产出。
@@ -465,6 +465,7 @@ depends: [login-import, gacha-event]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-24 | 御主头像兜底：档案卡/年度与全部记录卡/最近抽卡/时间轴无中意从者时，按 `model.gender` 取主角头像 `assets/master_face_equip00001/00002.png`；文字仍「未设置」；新增 `test_master_avatar_fallback` | 本次 |
 | 2026-12-24 | 修逐抽混池：`fetch_histories` 按响应 `gachaId` 过滤（每日全骑推荐召唤同从者多日期池）；新增 `hist_store.pools_needing_repair`，同步时对旧污染历史重拉并替换该池、重置基线；修复抽卡明细显示 2 抽/28 记录并误标「记录有缺口」 | 本次 |
 | 2026-12-23 | 断档判定排除友情点池；仅非友情点抽卡总数增长时才记缺口（无增长即使断档 >60 天也不提示不完整）；旧版 `hist_gaps` 标记作废并在下次同步重写 `hist_gap_ver=2`；补回归测试 | 本次 |
 | 2026-12-22 | 职阶图标统一：档案/年度抽卡记录的职阶图标改本地 `assets/cls_*`（无 jsDelivr 远程金图）；未定位占位改 `cls_unknown.png`，不再借用兽阶/问号 | 本次 |
