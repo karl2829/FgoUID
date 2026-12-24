@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """年终总结卡（V5）：把 :func:`core.summary.build` 渲染成 1080 宽单张长图。
 
-视觉：暗金 / 冰蓝电影主视觉 + 章节幽灵编号 + 战报 HUD + XP 档案 + 2027 终章；
-数据口径：精确可得 / 累计口径（活动内）/ 2026 缺口·近似，三层角标 + 页尾 DATA NOTES。
+视觉：暗金 / 冰蓝主视觉 + 御主头像/半身像 + 章节幽灵编号 + 战报 HUD + 玩家类型 XP + 年度回望；
+说明精简：只在顶部保留数据截止、页脚保留来源，不再堆三口径标签/图例/DATA NOTES。
 """
 from __future__ import annotations
 
@@ -46,9 +46,8 @@ def _attendance(model: dict) -> str:
     days = int(att.get("days") or 0)
     year = int(model.get("year") or 0)
     return (
-        f'<div class="attend"><div class="ak">{year}　FULL ATTENDANCE</div>'
-        f'<div class="av"><b>{days}</b>天</div>'
-        f'<div class="an">今年登录 {days} 天 · 仅全勤显示</div></div>')
+        f'<div class="attend"><div class="ak">{year}　全勤</div>'
+        f'<div class="av"><b>{days}</b>天</div></div>')
 
 
 # ---------------- 战历 ----------------
@@ -74,13 +73,8 @@ def _class_cols(classes: list[dict], *, live: bool) -> str:
 
 def _event_block(ev: dict, *, raid: bool) -> str:
     status = str(ev.get("status") or "")
-    if raid:
-        # 配置文案示例「进行中 · 预计 12/27 结束」→ 主状态 + 脉冲 pill
-        if " · " in status:
-            head, tail = status.split(" · ", 1)
-            status_html = f'{_esc(head)}<span class="live"><i></i>{_esc(tail)}</span>'
-        else:
-            status_html = _esc(status)
+    if raid and "进行中" in status:
+        status_html = f'<span class="live"><i></i>{_esc(status)}</span>'
     else:
         status_html = _esc(status)
     label = "FINAL RAID" if raid else "GRAND CROWN"
@@ -92,7 +86,7 @@ def _event_block(ev: dict, *, raid: bool) -> str:
         f'<div class="bhead{ " raid" if raid else "" }">'
         f'<div><div class="k">{label}　·　{status_html}</div>'
         f'<div class="t">{_esc(ev.get("title") or "")}</div>'
-        f'<div class="scope">{_esc(ev.get("scope") or "")}　·　逐职阶详细次数</div></div>'
+        f'<div class="scope">{_esc(ev.get("scope") or "")}</div></div>'
         f'<div class="r"><div class="tot">{clears:,}<s>战</s></div>'
         f'<div class="ap">{ap:,} AP　·　{ap_each} AP / 次</div></div></div>'
         f'<div class="brule"></div><div class="crow">{cols}</div>')
@@ -102,10 +96,9 @@ def _event_block(ev: dict, *, raid: bool) -> str:
 
 
 def _battle_zone(model: dict) -> str:
-    tag = '<div class="tagg exact">精确可得 · 活动累计</div>'
     sec = ('<div class="sec"><div class="ghost">02</div><div class="tt">战历</div>'
            '<div class="en">BATTLE REPORT</div><div class="ln"></div><div class="dia"></div>'
-           + tag + '</div>')
+           '</div>')
     battles = model.get("battles") or {}
     events = battles.get("events") or []
     if not events:
@@ -131,15 +124,16 @@ def _battle_zone(model: dict) -> str:
         f'<span class="apsub">冠位戴冠战 + 终章击退战 · {int(model.get("year") or 0)} 活动期间</span></div>'
         f'<div class="apmain"><div class="apbig">{total_ap:,}</div>'
         f'<div class="aplab">AP　/　{total_clears:,} 战</div>'
-        f'<div class="apcircle"><div class="ak">GOLDEN APPLES</div>'
-        f'<div class="av">{apple_big}</div><div class="al">{apple_label}</div></div></div>'
+        f'<div class="apcircle"><div class="ak">金苹果</div>'
+        f'<div class="apc"><div class="av">{apple_big}</div>'
+        f'<img class="apple" src="../assets/item_100.png"></div>'
+        f'<div class="al">{apple_label}</div></div></div>'
         f'<div class="apsplit"><div class="apbar">'
         f'<i class="gold" style="width:{crown_pct:.1f}%"></i>'
         f'<i class="blue" style="width:{raid_pct:.1f}%"></i></div>'
         f'<div class="aplabs"><span><b>冠位戴冠战</b>　{crown_ap:,} AP　·　{crown_pct:.1f}%</span>'
         f'<span><b>终章击退战</b>　{raid_ap:,} AP　·　{raid_pct:.1f}%</span></div></div>'
-        f'<div class="apnote">不显示风暴罐。AP 按副本标称 40 AP × 通关次数合计；'
-        f'黄金果实按 100% 当前 AP 上限折算，仅为等效参考，不含减半、失败与体力药。</div></div>')
+        f'<div class="apnote">AP 按 40 / 次计；金苹果按当前 AP 上限折算。</div></div>')
     return sec + "".join(blocks) + total
 
 
@@ -227,16 +221,22 @@ def _wall(model: dict) -> tuple[str, str]:
 
 def _xp_zone(model: dict) -> str:
     xp = model.get("xp") or {}
-    tags = list(xp.get("tags") or [])
+    personas = list(xp.get("personas") or [])
+    tags = [str(p.get("label") or "") for p in personas] or list(xp.get("tags") or [])
     top = list(xp.get("top") or [])
-    year = int(model.get("year") or 0)
     if tags:
         spans = []
         for i, tg in enumerate(tags):
-            cls = "t1" if i == 0 else ("t2" if i <= 2 else "t3")
+            cls = "t1" if i == 0 else ("t2" if i == 1 else "t3")
             if i:
                 spans.append('<span class="dot"></span>')
-            spans.append(f'<span class="{cls}">{_esc(tg)}</span>')
+            share = ""
+            if i < len(personas):
+                try:
+                    share = f'<em>{float(personas[i].get("share") or 0):.0f}%</em>'
+                except (TypeError, ValueError):
+                    share = ""
+            spans.append(f'<span class="{cls}">{_esc(tg)}{share}</span>')
         tag_html = "".join(spans)
     else:
         tag_html = '<span class="t3">暂无 UP 投入数据</span>'
@@ -253,25 +253,19 @@ def _xp_zone(model: dict) -> str:
             f'<div class="xpbar"><i style="width:{w}%"></i></div></div></div>')
     rows_html = "".join(rows)
     if not rows_html:
-        rows_html = '<div class="xpsub">今年没有可归属的 5★ UP 池投入记录。</div>'
-    qtags = list(xp.get("quote_tags") or [])
-    if qtags:
-        quote = (f'你今年最愿意为之按下召唤键的，是<b>{_esc("、".join(qtags))}</b>。'
-                 f'审美非常稳定，歪了也不改。')
-    else:
-        quote = '今年还没有可解码的 5★ UP 投入；等下一次金光，再做 XP 画像。'
-    next_year = year + 1
+        rows_html = '<div class="xpsub">今年没有可归属的 5★ UP 投入记录。</div>'
+    quote = str(xp.get("verdict") or "").strip()
+    if not quote:
+        quote = ('今年最常让你按下召唤键的，是<b>' + _esc("、".join(tags[:2]))
+                 + '</b>。石头去向很诚实。') if tags else '今年还没有可解码的 5★ UP 投入。'
     return (
         f'<div class="xpghost">XP</div><div class="xpcols">'
-        f'<div class="xpleft"><div class="xphead"><span class="k">你 的 年 度 X P 关 键 词</span>'
-        f'<span class="tagg gap">A · 投入型</span></div>'
+        f'<div class="xpleft"><div class="xphead"><span class="k">你 的 年 度 X P</span></div>'
         f'<div class="xptags">{tag_html}</div>'
-        f'<div class="xpsub">今年最舍得交石头的 UP（按 5★ UP 投入）</div>{rows_html}</div>'
+        f'<div class="xpsub">今年最舍得交石头的 5★ UP</div>{rows_html}</div>'
         f'<div class="xpright"><div class="k">PREFERENCE DECODED　·　X P 诊 断</div>'
         f'<div class="xpquote">{quote}</div><div class="xpqmark">“</div>'
-        f'<div class="gapbox"><b>{year} 缺口：</b>4★ UP 全年明细不足（逐抽记录只保留约 60 天，'
-        f'且 4★ UP 名单不全），本次 XP 只按 <b>5★ UP 投入</b> 画像；'
-        f'{next_year} 起补 4★ 年度记录后可做完整的 5★ + 4★ XP。</div></div></div>')
+        f'<div class="xpsmall">按 5★ UP 抽数估算</div></div></div>')
 
 
 # ---------------- 终章 / 彩蛋 ----------------
@@ -300,7 +294,7 @@ def _final_eggs(model: dict) -> str:
                 f'{int(model.get("bag_times") or 0)}</b></div>')
     top = (model.get("xp") or {}).get("top") or []
     if top:
-        eggs.append(f'<div class="egg">本命 XP：<b>{_esc(_short(top[0].get("name"), 12))}</b></div>')
+        eggs.append(f'<div class="egg">本命 UP：<b>{_esc(_short(top[0].get("name"), 12))}</b></div>')
     return "".join(eggs)
 
 
@@ -347,7 +341,9 @@ def summary_html(model: dict) -> str:
         "YEAR": year,
         "NEXT_YEAR": year + 1,
         "YEAR_NO": int(model.get("year_no") or 0) or "—",
-        "OWNER_NAME": esc(owner.get("name") or "御主"),
+        "OWNER_NAME": owner.get("name_html") or esc(owner.get("name") or "御主"),
+        "OWNER_FACE": esc(owner.get("master_face") or "master_face_equip00001.png"),
+        "OWNER_FIGURE": esc(owner.get("master_figure") or "master_figure_equip00001.png"),
         "OWNER_UID": esc(owner.get("uid") or "—"),
         "OWNER_REGION": esc(owner.get("region") or "国服"),
         "OWNER_LV": int(owner.get("lv") or 0),

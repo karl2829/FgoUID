@@ -173,14 +173,15 @@ def test_full_attendance_shown_only_when_seq_covers_elapsed_days():
     m = summary.build(_model(seq_days=100), saved_at=saved)
     assert m["attendance"] == {"full": True, "days": 100, "seq_days": 100}
     html = summary_html(m)
-    assert "FULL ATTENDANCE" in html and "100" in html
+    assert "2026　全勤" in html and "100" in html
+    assert "仅全勤显示" not in html
 
     # 少一天：整项隐藏（不显示登录天数）
     m2 = summary.build(_model(seq_days=99), saved_at=saved)
     assert m2["attendance"] == {}
     html2 = summary_html(m2)
-    assert "FULL ATTENDANCE" not in html2
-    assert "今年登录 100 天" not in html2
+    assert "2026　全勤" not in html2
+    assert "仅全勤显示" not in html2
 
 
 def test_attendance_for_previous_year_caps_at_year_end():
@@ -229,6 +230,26 @@ def test_battle_counts_exclude_one_time_liberation_and_validation_quests():
     assert b["crown_clears"] == 0 and b["total_clears"] == 0
 
 
+def test_legacy_battle_status_drops_estimate_suffix():
+    m = _battle_model()
+    for ev in m["battles"]["events"]:
+        if ev["key"] == "raid":
+            ev["status"] = "进行中 · 预计 12/27 结束"
+    data = summary.build(m)
+    raid = next(e for e in data["battles"]["events"] if e["key"] == "raid")
+    assert raid["status"] == "进行中"
+    html = summary_html(data)
+    assert "进行中" in html and "预计 12/27 结束" not in html
+
+
+def test_ap_apple_asset_rendered():
+    m = summary.build(_battle_model())
+    html = summary_html(m)
+    assert 'src="../assets/item_100.png"' in html
+    assert "金苹果" in html
+    assert "黄金果实" not in html
+
+
 def test_missing_battles_renders_refresh_hint():
     m = summary.build(_model())
     assert m["battles"] == {}
@@ -245,15 +266,17 @@ def test_battle_config_absent_year_returns_empty():
 
 XP_INFO = {
     100100: {"name": "阿尔托莉雅·潘德拉贡", "rarity": 5, "servant_class": "saber",
-             "traits": "地、善、秩序、人型、龙、阿尔托莉雅脸、被EA特攻、王"},
+             "gender": "女性", "traits": "地、善、秩序、人型、龙、阿尔托莉雅脸、被EA特攻、王"},
     604200: {"name": "光之高扬斯卡娅", "rarity": 5, "servant_class": "assassin",
-             "traits": "兽、恶、神性、人型、魔性、骑乘"},
+             "gender": "女性", "traits": "兽、恶、神性、人型、魔性、骑乘"},
     300800: {"name": "恩奇都", "rarity": 5, "servant_class": "lancer",
-             "traits": "人型、神性、龙"},
+             "gender": "男性", "traits": "人型、神性、龙"},
     504500: {"name": "阿尔托莉雅·卡斯特", "rarity": 5, "servant_class": "caster",
-             "traits": "星、善、阿尔托莉雅脸、亚瑟、圆桌骑士"},
+             "gender": "女性", "traits": "星、善、阿尔托莉雅脸、亚瑟、圆桌骑士"},
     100200: {"name": "四星剑", "rarity": 4, "servant_class": "saber",
-             "traits": "龙、王"},
+             "gender": "女性", "traits": "龙、王"},
+    100300: {"name": "萝莉弓", "rarity": 5, "servant_class": "archer",
+             "gender": "女性", "traits": "孩童从者、人型"},
 }
 XP_FEATURED = {1: [100100, 300800], 2: [604200, 100100], 3: [504500], 4: [100200]}
 
@@ -273,17 +296,32 @@ def _xp_model() -> dict:
 def test_xp_attributes_up_investment_to_featured_five_stars():
     m = _xp_model()
     # 直接调 build_xp 注入测试名单/属性，避免依赖实时 wiki 卡池
-    xp = summary.build_xp(m, featured_map=XP_FEATURED, svt_info=XP_INFO)
+    xp = summary.build_xp(m, featured_map=XP_FEATURED, svt_info=XP_INFO,
+                          strong_ids={604200})
     assert xp["available"] is True
     top = xp["top"]
     assert [(x["svt_id"], x["draws"]) for x in top] == [
         (100100, 300), (604200, 200), (300800, 100), (504500, 50)]
     # 4★ 不进入 5★ UP 投入
     assert all(x["svt_id"] != 100200 for x in top)
-    assert "王系" in xp["tags"] and "龙属性" in xp["tags"]
-    assert xp["quote_tags"] == xp["tags"][:3]
+    assert xp["tags"][0] == "熟女党"
+    assert "强度党" in xp["tags"] and "兽控" in xp["tags"]
+    assert xp["quote_tags"] == xp["tags"][:2]
+    assert "成熟" in xp["verdict"] and "强度" in xp["verdict"]
+    assert xp["personas"][0]["label"] == "熟女党"
+    assert xp["personas"][0]["share"] > 50
     # 福袋不参与 XP 投入
     assert xp["draws_considered"] == 650
+
+
+def test_xp_loli_archetype():
+    m = _xp_model()
+    m["year_pool_draws"] = [{"gid": 6, "name": "萝莉池", "kind": "限定", "draws": 300, "ts": 0}]
+    xp = summary.build_xp(m, featured_map={6: [100300]}, svt_info=XP_INFO,
+                          strong_ids=set())
+    assert xp["available"] is True
+    assert "萝莉控" in xp["tags"]
+    assert xp["top"][0]["svt_id"] == 100300
 
 
 def test_xp_unavailable_when_only_four_star_featured():
@@ -292,7 +330,8 @@ def test_xp_unavailable_when_only_four_star_featured():
     assert xp["available"] is False and xp["top"] == []
     m["xp"] = xp
     html = summary_html(summary.build(m))
-    assert "4★ UP 全年明细不足" in html and "{{" not in html
+    assert "4★ UP 全年明细不足" not in html
+    assert "抽卡 XP 画像" in html and "{{" not in html
 
 
 def test_xp_uses_real_db_for_2026_model():
@@ -300,6 +339,49 @@ def test_xp_uses_real_db_for_2026_model():
     m = _xp_model()
     xp = summary.build_xp(m)
     assert isinstance(xp, dict) and "available" in xp
+
+
+# ---------------- 多复刻池五星归属 ----------------
+
+def test_attribute_pool_fives_splits_repeat_banners():
+    gy = [{"svt_id": 2801100, "count": 5, "pool_id": 1, "ts": 100}]
+    pools = [{"gid": 1, "name": "第一次 UP", "kind": "限定", "draws": 434, "ts": 100},
+             {"gid": 2, "name": "第二次 UP", "kind": "限定", "draws": 265, "ts": 200}]
+    feat = {1: [2801100], 2: [2801100]}
+    assert summary.attribute_pool_fives(gy, pools, feat) == {1: 4, 2: 1}
+    # 逐抽已观察到第二次 UP 也有 1 只时，剩余仍按首次池保底拆分
+    obs = {2801100: {2: 1}}
+    assert summary.attribute_pool_fives(gy, pools, feat, obs) == {1: 4, 2: 1}
+
+
+def test_summary_pool_rows_use_pool_five_for_best_worst():
+    model = _model(
+        grid_year=[{"svt_id": 2801100, "name": "堤丰·厄斐墨洛斯", "count": 5,
+                    "pool_id": 5003316, "ts": _ts(2026, 6, 3)}],
+        year_pool_draws=[
+            {"gid": 5003316, "name": "第一次 UP", "kind": "限定",
+             "draws": 434, "ts": _ts(2026, 6, 3)},
+            {"gid": 5003484, "name": "第二次 UP", "kind": "限定",
+             "draws": 265, "ts": _ts(2026, 8, 26)},
+        ],
+        pool_five={"5003316": 4, "5003484": 1},
+    )
+    data = summary.build(model)
+    assert data["worst_pool"]["name"] == "第二次 UP"
+    assert data["worst_pool"]["draws"] == 265 and data["worst_pool"]["five"] == 1
+
+
+def test_summary_master_name_parsed_and_avatar_figure_used():
+    model = _model(name="[g]测试御主\u202f", gender="female")
+    data = summary.build(model, uid="000000001")
+    assert data["owner"]["name"] == "测试御主"
+    assert "<span" in data["owner"]["name_html"] and "[g]" not in data["owner"]["name_html"]
+    assert data["owner"]["master_face"] == "master_face_equip00002.png"
+    assert data["owner"]["master_figure"] == "master_figure_equip00002.png"
+    html = summary_html(data)
+    assert "master_face_equip00002.png" in html
+    assert "master_figure_equip00002.png" in html
+    assert "oseal" not in html
 
 
 # ---------------- 模板 ----------------
@@ -312,16 +394,19 @@ def test_template_placeholders_all_filled_and_v5_layout():
     html = summary_html(data)
     assert "{{" not in html
     assert "迦勒底年度档案" in html and "第 11 年" in html
-    assert "FULL ATTENDANCE" in html
+    assert "2026　全勤" in html
     assert "2026" in html and "365" not in html
     assert "正月卡池" in html
     assert "战历" in html and "终章击退战" in html
-    assert "DATA NOTES" in html
     assert "2027" in html
     assert 'src=""' not in html
-    # 三口径图例 + 视觉骨架
-    for key in ("精确可得", "累计口径", "2026 缺口 / 近似", "battle-zone", "xpwrap"):
+    # 新主视觉/精简说明/文案修订
+    for key in ("年度回望", "还在迦勒底", "下 一 站", "master_figure_equip00001.png",
+                "master_face_equip00001.png", "item_100.png", "battle-zone", "xpwrap"):
         assert key in html
+    for bad in ("精确可得", "累计口径", "DATA NOTES", "仅全勤显示", "年度总结",
+                "THANK YOU", "金光", "预计 12/27 结束", "2026 缺口"):
+        assert bad not in html
     # 主视觉风格已不再是旧版 summary 卡片
     assert 'class="card"' in html and 'class="eclipse"' in html
     assert "通关副本" not in html

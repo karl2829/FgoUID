@@ -7,7 +7,7 @@ import hashlib
 import html as _html
 from pathlib import Path
 
-from . import card_time, nickname, render, store
+from . import card_time, player_identity, render, store
 
 TEMPLATE_FILE = Path(__file__).resolve().parent.parent / "templates" / "recent_record_card.html"
 EMPTY = "暂无逐抽记录（游戏端只保留 60 天，登录后开始累积）"
@@ -243,7 +243,7 @@ def html(data: dict, saved_at: int = 0) -> str:
         "DATA_AT": data_at,
         "DATA_CLS": "warn" if stale else "",
         "MASTER_IMG": m_img,
-        "MASTER_NAME": nickname.to_html(str(master.get("name") or "未知御主")),
+        "MASTER_NAME": player_identity.name_html(master),
         "MASTER_LV": str(int(master.get("lv") or 0)),
         "MASTER_UID": esc(str(master.get("uid") or "")),
         "MASTER_PUSH": esc(str(master.get("push_name") or "未设置")),

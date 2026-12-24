@@ -15,6 +15,8 @@ from .userprofile import REGION_CN, split_account
 
 MASTER_FACE_MALE = "master_face_equip00001.png"
 MASTER_FACE_FEMALE = "master_face_equip00002.png"
+MASTER_FIGURE_MALE = "master_figure_equip00001.png"
+MASTER_FIGURE_FEMALE = "master_figure_equip00002.png"
 
 
 def normalize_gender(value: object) -> str:
@@ -28,8 +30,30 @@ def normalize_gender(value: object) -> str:
 
 
 def master_face_for(gender: object = None) -> str:
-    """无中意从者时的主角头像文件名；性别缺失默认男主头像。"""
+    """主角头像文件名；性别缺失默认男主头像。"""
     return MASTER_FACE_FEMALE if normalize_gender(gender) == "female" else MASTER_FACE_MALE
+
+
+def master_figure_for(gender: object = None) -> str:
+    """主角半身像文件名；性别缺失默认男主。"""
+    return MASTER_FIGURE_FEMALE if normalize_gender(gender) == "female" else MASTER_FIGURE_MALE
+
+
+def _raw_name(profile_or_name: object) -> str:
+    if isinstance(profile_or_name, dict):
+        return str(profile_or_name.get("name") or "未知御主")
+    return str(profile_or_name if profile_or_name is not None else "未知御主")
+
+
+def name_plain(profile_or_name: object) -> str:
+    """御主昵称纯文本（去颜色标记与首尾空白）；所有卡片统一走这里。"""
+    return nickname.plain(_raw_name(profile_or_name)).strip() or "未知御主"
+
+
+def name_html(profile_or_name: object) -> str:
+    """御主昵称 HTML（[g]/[FFC0CB] 等颜色标记转 span，清理首尾空白）。"""
+    raw = _raw_name(profile_or_name).strip()
+    return nickname.to_html(raw or "未知御主")
 
 
 def push_face(profile: dict | None) -> tuple[str, str]:
@@ -51,13 +75,17 @@ def build(profile: dict | None, uid: int | str = "") -> dict:
     raw_name = str(profile.get("name") or "未知御主")
     region, num = split_account(uid)
     face, face_url = push_face(raw_profile)
+    gender = normalize_gender(profile.get("gender"))
     return {
-        "name": nickname.plain(raw_name),
-        "name_html": nickname.to_html(raw_name),
+        "name_raw": raw_name,
+        "name": name_plain(raw_name),
+        "name_html": name_html(raw_name),
         "uid": num or "未知",
         "region": region,
         "region_cn": REGION_CN.get(region, ""),
-        "gender": normalize_gender(profile.get("gender")),
+        "gender": gender,
+        "master_face": master_face_for(gender),
+        "master_figure": master_figure_for(gender),
         "face": face,
         "face_url": face_url,
         "face_fallback": not bool(str(push.get("face") or "")),

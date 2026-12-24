@@ -7,7 +7,7 @@ import hashlib
 import html as _html
 from pathlib import Path
 
-from . import card_time, nickname, render, store
+from . import card_time, player_identity, render, store
 
 TEMPLATE_FILE = Path(__file__).resolve().parent.parent / "templates" / "draw_ledger_card.html"
 
@@ -71,7 +71,7 @@ def html(data: dict, saved_at: int = 0) -> str:
         "LIMIT": str(int(data.get("limit") or 0)),
         "ROWS": _rows(data),
         "MASTER_IMG": m_img,
-        "MASTER_NAME": nickname.to_html(str(master.get("name") or "未知御主")),
+        "MASTER_NAME": player_identity.name_html(master),
         "MASTER_LV": str(int(master.get("lv") or 0)),
         "MASTER_UID": _html.escape(str(master.get("uid") or "")),
         "MASTER_START": _html.escape(str(master.get("start") or "未知")),

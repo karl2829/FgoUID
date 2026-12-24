@@ -6,8 +6,8 @@ import hashlib
 import html as _html
 import re
 
-from . import card_time, daily, render, store
-from .account_card import TEMPLATE, _nick_html
+from . import card_time, daily, player_identity, render, store
+from .account_card import TEMPLATE
 
 ITEM_ICON = "https://static.atlasacademy.io/JP/Items/{}.png"
 TEMPLATE_FILE = TEMPLATE.parent / "daily_card.html"
@@ -171,7 +171,7 @@ def _identity_html(d: dict, name: str, uid: str) -> str:
     )
     return (
         f'<div class="identity"><div class="who">'
-        f'<div class="nick">{_nick_html(name)}</div>'
+        f'<div class="nick">{player_identity.name_html(name)}</div>'
         f'<div class="uid">UID {_esc(uid)}</div></div>'
         f'<div class="facts">{fact_html}</div></div>'
     )
@@ -182,7 +182,7 @@ def daily_html(d: dict, name: str = "", uid: str = "", data_at: int = 0,
     today_label, data_label, stale = card_time.labels(data_at)
     html = TEMPLATE_FILE.read_text(encoding="utf-8")
     values = {
-        "NAME": _nick_html(name),
+        "NAME": player_identity.name_html(name),
         "MASTER": _identity_html(d, name, uid),
         "DATE": today_label,
         "DATA_AT": data_label,
