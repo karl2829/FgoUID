@@ -1543,9 +1543,10 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
     for e in events:
         e["time"] = datetime.fromtimestamp(e["ts"]).strftime("%m-%d %H:%M")
 
-    return {
+    result = {
         "name": ug.get("name", ""),
         "lv": ug.get("lv"),
+        "uid": str(ug.get("userId") or ""),
         "start": datetime.fromtimestamp(int(ug.get("createdAt") or 0)).strftime("%Y-%m-%d"),
         "login_days": int(login_row.get("totalLoginCount") or 0),
         "seq_days": int(login_row.get("seqLoginCount") or 0),
@@ -1604,10 +1605,20 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         "year_new_cno": year_new_cno,
         "pool_draws": sum(p["draws"] for p in pools),
 
+        "battles": {},
         "push": push,
         "pools": pools[:10],
         "events": events[:40],
     }
+    # 年度战历：冠位戴冠战 + 终章击退战（2026 配置见 overrides/summary_battles.json）
+    if mode != "all":
+        try:
+            from .summary_battles import build_battles
+
+            result["battles"] = build_battles(rep, year)
+        except Exception:
+            result["battles"] = {}
+    return result
 
 
 def _stamp(model: dict) -> tuple[str, str, bool]:

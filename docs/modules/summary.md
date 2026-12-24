@@ -201,6 +201,8 @@ depends: [login-import, gacha-history, profile, wiki-data]
 7. **三口径标签**：顶部图例 + 区块角标 + 底部 DATA NOTES：`精确可得` / `累计口径（活动内）` / `2026 缺口 / 近似`。四星 XP 缺口、金苹果折算、AP 标称值都归于「缺口 / 近似」。
 8. **数据落盘**：`card_model` 每年同步时调用 `summary_battles.build_battles(rep, year)` 写入 `model["battles"]`（配置缺失/失败时为空 dict），并写 `uid`；`prev_model` 随年度模型保留。旧模型缺 `battles` 时，卡上战历显示「需刷新」占位（不做猜测），`fgo刷新` 后恢复。
 9. **旧实现退场**：`core/summary.py` 只保留开放窗口/延迟文案/新 build 与 text；旧 `summary_card.py`/`summary_card.html` 被 V5 版式替换；不保留「通关副本 TOP」。旧 `core/journey.py`、旅程卡与本功能无关，保持不变。
+10. **年度称号彩蛋**：`_annual_title` 按战历总次数分档（`≥1000 人理肝帝` / `≥300 迦勒底常驻` / `≥50 星之开拓者` / 其余 `迦勒底新星`；无战历 `迦勒底年度御主`），仅作彩蛋，不参与任何统计口径；其余彩蛋（欧非评级、最非池、福袋命中、本命 XP、2027 祝愿）均来自实际字段。
+11. **XP 属性**：职阶名统一小写（`Beast*` 归「兽」），特质只取王/龙/阿尔托莉雅脸/神性/兽/妖精/圆桌骑士/魔性/骑乘/亚瑟；不展示通用标签；4★ featured 不进入 5★ UP 投入。
 
 ## 6. 实现方案
 
