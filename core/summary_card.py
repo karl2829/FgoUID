@@ -342,22 +342,6 @@ def _wall(model: dict) -> tuple[str, str]:
 
 # ---------------- XP ----------------
 
-def _owner_push(model: dict) -> str:
-    o = model.get("owner") or {}
-    name = str(o.get("push_name") or "")
-    if not name:
-        return ('<div class="push empty"><div class="pav"><span class="pno">?</span></div>'
-                '<div class="ptx"><div class="pl">中意从者</div><div class="pn">未设置</div>'
-                '<div class="ps">设置后计入 XP 画像</div></div></div>')
-    face = str(o.get("push_face") or "")
-    avatar = (f'<img src="../assets/{_esc(face)}" alt="">'
-              if face else '<span class="pno">?</span>')
-    return (f'<div class="push"><div class="pav">{avatar}</div>'
-            f'<div class="ptx"><div class="pl">中意从者</div>'
-            f'<div class="pn">{_esc(name)}</div>'
-            f'<div class="ps">已计入 XP 画像</div></div></div>')
-
-
 def _xp_zone(model: dict) -> str:
     xp = model.get("xp") or {}
     personas = list(xp.get("personas") or [])
@@ -397,35 +381,6 @@ def _xp_zone(model: dict) -> str:
     if not quote:
         quote = ('今年最常让你按下召唤键的，是<b>' + _esc("、".join(tags[:2]))
                  + '</b>。石头去向很诚实。') if tags else '今年还没有可解码的 5★ UP 投入。'
-    bars = []
-    for p in personas[:3]:
-        try:
-            share = max(0.0, min(100.0, float(p.get("share") or 0)))
-        except (TypeError, ValueError):
-            share = 0.0
-        w = max(4, min(100.0, share)) if share else 4
-        bars.append(
-            f'<div class="xpcr"><span class="xpc-l">{_esc(p.get("label") or "")}</span>'
-            f'<span class="xpc-t"><i style="width:{w:.1f}%"></i></span>'
-            f'<span class="xpc-v">{share:.0f}%</span></div>')
-    bars_html = "".join(bars)
-    bars_block = (f'<div class="xpsec">偏好成分</div><div class="xpbars">{bars_html}</div>'
-                  if bars_html else "")
-    fav = xp.get("favorite") or {}
-    if fav:
-        fav_face = str(fav.get("face") or "")
-        fav_img = (f'<img src="../assets/{_esc(fav_face)}" alt="">'
-                   if fav_face else '<span class="pno">?</span>')
-        fav_class = str(fav.get("class_cn") or "")
-        fav_sub = (fav_class + " · 已计入 XP 画像") if fav_class else "已计入 XP 画像"
-        fav_html = (
-            f'<div class="xpfav"><div class="xpav">{fav_img}</div>'
-            f'<div class="xpfavtx"><div class="xpfavnm">{_esc(fav.get("name") or "")}</div>'
-            f'<div class="xpfavsub">{_esc(fav_sub)}</div></div></div>')
-    else:
-        fav_html = ('<div class="xpfav empty"><div class="xpav"><span class="pno">?</span></div>'
-                    '<div class="xpfavtx"><div class="xpfavnm">未设置</div>'
-                    '<div class="xpfavsub">中意从者</div></div></div>')
     return (
         f'<div class="xpghost">XP</div><div class="xpcols">'
         f'<div class="xpleft"><div class="xphead"><span class="k">你 的 年 度 X P</span></div>'
@@ -433,8 +388,7 @@ def _xp_zone(model: dict) -> str:
         f'<div class="xpsub">今年最舍得交石头的 5★ UP</div>{rows_html}</div>'
         f'<div class="xpright"><div class="k">PREFERENCE DECODED　·　X P 诊 断</div>'
         f'<div class="xpquote">{quote}</div><div class="xpqmark">“</div>'
-        f'{bars_block}<div class="xpsec">中意从者</div>{fav_html}'
-        f'<div class="xpsmall">按 5★ UP 抽数 + 中意从者加权估算</div></div></div>')
+        f'<div class="xpsmall">按 5★ UP 投入估算</div></div></div>')
 
 
 # ---------------- 终章 / 彩蛋 ----------------
@@ -514,7 +468,6 @@ def summary_html(model: dict, copy_index: int | None = None) -> str:
         "NEXT_YEAR": year + 1,
         "YEAR_NO": int(model.get("year_no") or 0) or "—",
         "OWNER_NAME": owner.get("name_html") or esc(owner.get("name") or "御主"),
-        "OWNER_PUSH": _owner_push(model),
         "OWNER_FACE": esc(owner.get("master_face") or "master_face_equip00001.png"),
         "OWNER_FIGURE": esc(owner.get("master_figure") or "master_figure_equip00001.png"),
         "OWNER_UID": esc(owner.get("uid") or "—"),
@@ -579,12 +532,6 @@ async def get_summary_png(model: dict, quality: str = "std") -> bytes | None:
     for x in ((model.get("xp") or {}).get("top") or []):
         if x.get("face") and x.get("face_url"):
             mapping.setdefault(x["face"], x["face_url"])
-    fav = (model.get("xp") or {}).get("favorite") or {}
-    if fav.get("face") and fav.get("face_url"):
-        mapping.setdefault(fav["face"], fav["face_url"])
-    o = model.get("owner") or {}
-    if o.get("push_face") and o.get("push_face_url"):
-        mapping.setdefault(o["push_face"], o["push_face_url"])
     images = await asyncio.to_thread(_fetch, mapping) if mapping else None
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
                                   extra_images=images, width=WIDTH,
