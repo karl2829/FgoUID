@@ -28,7 +28,21 @@ def test_bond_parse_glued_suffix():
 
 def test_bond_parse_ex_group_contents():
     assert parsing.BOND_GROUPS["ex"] == parsing.EX1 + parsing.EX2
-    assert "盾兵" in parsing.EX1 and "Pretender" in parsing.EX2
+    assert "盾兵" in parsing.EX1 and "伪装者" in parsing.EX2
+    assert "月之癌" in parsing.EX1 and "他人格" in parsing.EX2 and "兽" in parsing.EX2
+
+
+def test_bond_class_labels_match_bond_bonus_svt_cn_values():
+    """解析结果必须和 bond_bonus_svt.cls 实际中文标签一致，不能混用英文。"""
+    assert parsing.BOND_CLS["月"] == "月之癌"
+    assert parsing.BOND_CLS["mooncancer"] == "月之癌"
+    assert parsing.BOND_CLS["ae"] == "他人格"
+    assert parsing.BOND_CLS["丑"] == "他人格"
+    assert parsing.BOND_CLS["伪"] == "伪装者"
+    assert parsing.BOND_CLS["兽"] == "兽"
+    assert parsing.BOND_CLS["降"] == "降临者"
+    _, cls, _ = parsing.bond_parse("献给幸福的新娘 ex")
+    assert cls == parsing.BOND_GROUPS["ex"]
 
 
 @pytest.mark.parametrize("arg,action,rest", [
