@@ -64,7 +64,7 @@
 | `fgo全部抽卡记录` | 全部召唤记录… | gacha-history |
 | `fgo时间轴` | 抽卡时间轴/抽卡曲线 | gacha-history |
 | `fgo抽卡排行` | 抽卡排行欧/抽卡排行非/抽卡群排行 | gacha-history |
-| `fgo年终总结 [年份]` | 年度总结 | summary（数据汇总）|
+| `fgo年终总结 [年份]` | 年度档案（V5 定版） | summary（数据汇总）|
 | `fgo旅程记录` | 旅程 | summary（数据汇总）|
 | `fgo今日老婆/老公` | 老婆/老公 | fun |
 | `fgo周常` | 日常/状态/待办/月常 | profile |
