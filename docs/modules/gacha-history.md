@@ -465,6 +465,7 @@ depends: [login-import, gacha-event]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-24 | 年度模型 `card_model` 新增 `pool_five`：复刻/多 UP 池的年度 5★ 归属按逐抽证据 + 首次池/各 UP 池保底拆分（年度卡读取；`grid_year` 口径不变），详见 `DATA-RULES.md` §2.7 | 本次 |
 | 2026-12-24 | 御主头像兜底：档案卡/年度与全部记录卡/最近抽卡/时间轴无中意从者时，按 `model.gender` 取主角头像 `assets/master_face_equip00001/00002.png`；文字仍「未设置」；新增 `test_master_avatar_fallback` | 本次 |
 | 2026-12-24 | 修逐抽混池：`fetch_histories` 按响应 `gachaId` 过滤（每日全骑推荐召唤同从者多日期池）；新增 `hist_store.pools_needing_repair`，同步时对旧污染历史重拉并替换该池、重置基线；修复抽卡明细显示 2 抽/28 记录并误标「记录有缺口」 | 本次 |
 | 2026-12-23 | 断档判定排除友情点池；仅非友情点抽卡总数增长时才记缺口（无增长即使断档 >60 天也不提示不完整）；旧版 `hist_gaps` 标记作废并在下次同步重写 `hist_gap_ver=2`；补回归测试 | 本次 |

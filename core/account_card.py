@@ -24,7 +24,7 @@ from .db import DB_PATH
 from . import grand_view
 from .gacha_types import (KIND_SPECIAL, classify_pool, is_story_pool,
                           source_for)
-from .nickname import plain as _nick_plain, to_html as _nick_html
+from .nickname import plain as _nick_plain
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "account_card.html"
@@ -1171,6 +1171,47 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
 
     recent = yg or grid
 
+    # 年度卡池五星归属：逐抽证据 + 复刻池保底拆分；只影响年度卡池展示
+    pool_five: dict[int, int] = {}
+    if mode != "all" and year_pool_draws:
+        try:
+            from .summary import attribute_pool_fives
+
+            obs: dict[int, dict[int, int]] = {}
+            for _gid_s, _rows in (histories or {}).items():
+                try:
+                    _gid = int(_gid_s)
+                except (TypeError, ValueError):
+                    continue
+                for _r in _rows or []:
+                    if isinstance(_r, dict):
+                        _g, _sid, _ts = (_r.get("giftType"), _r.get("objectId"),
+                                         _r.get("createdAt"))
+                    else:
+                        try:
+                            _g, _sid, _ts = _r[0], _r[1], _r[2]
+                        except (TypeError, IndexError):
+                            continue
+                    try:
+                        _g, _sid, _ts = int(_g or 0), int(_sid or 0), int(_ts or 0)
+                    except (TypeError, ValueError):
+                        continue
+                    if _g != 1 or not _sid or not (year_start <= _ts < year_end):
+                        continue
+                    _meta = svt.get(_sid) or {}
+                    if int(_meta.get("rarity") or 0) != 5:
+                        continue
+                    if str(_meta.get("gacha") or "") == "enemyCollectionDetail":
+                        continue
+                    per = obs.setdefault(_sid, {})
+                    per[_gid] = per.get(_gid, 0) + 1
+            avail_map = {int(gid): (g.get("available") or set())
+                         for gid, g in gtype.items()}
+            pool_five = attribute_pool_fives(yg, year_pool_draws, featured_map,
+                                             obs, avail_map)
+        except Exception:
+            pool_five = {}
+
     # ===== 御主档案卡用的数据 =====
     items = {}
     try:
@@ -1593,6 +1634,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         "monthly_draws": monthly_draws,
         "monthly_bag": monthly_bag,
         "grid_year": recent,
+        "pool_five": pool_five,
         "last_five": last_five,
         "year_mine": year_mine,
         "year_stat": year_stat,
@@ -2271,7 +2313,7 @@ def profile_html(model: dict) -> str:
     push_face, _push_url = player_identity.push_face(model)
     html = PROFILE_TEMPLATE.read_text(encoding="utf-8")
     for key, val in {
-        "NAME": _nick_html(model.get("name", "")),
+        "NAME": player_identity.name_html(model.get("name", "")),
         "NAME_SIZE": str(_name_size(model.get("name", ""))),
         "LV": str(model.get("lv", "")),
         "FRIEND": esc(str(model.get("friend_code", ""))),
@@ -2596,7 +2638,7 @@ def card_html(model: dict) -> str:
     card_push_face, _card_push_url = player_identity.push_face(model)
     html = TEMPLATE.read_text(encoding="utf-8")
     for key, val in {
-        "NAME": _nick_html(model["name"]),
+        "NAME": player_identity.name_html(model["name"]),
         "NAME_SIZE": str(_name_size(model.get("name", ""))),
         "LV": str(model["lv"]),
         "START": esc(model.get("start", "")),

@@ -12,7 +12,7 @@ import html as _html
 from pathlib import Path
 
 from . import card_time, grand_view, player_identity, render, store
-from .nickname import to_html as _nick_html
+from . import player_identity
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "journey_card.html"
@@ -89,7 +89,7 @@ def journey_html(model: dict, fallback: dict | None = None, art_override: dict |
 
     html = TEMPLATE.read_text(encoding="utf-8")
     for key, val in {
-        "NAME": _nick_html(model.get("name") or "未知御主"),
+        "NAME": player_identity.name_html(model),
         "LV": _esc(model.get("lv") or "?"),
         "FRIEND_CODE": _esc(model.get("friend_code") or "未知"),
         "STONE": _num(base.get("stone")),

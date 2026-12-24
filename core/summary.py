@@ -11,8 +11,9 @@
 2026 V5 新增（详见 docs/modules/summary.md §5.5、docs/DATA-RULES.md §2.7）：
   * 旅程年份：2016 开服为第 1 年；全勤登录天数只在本年度全勤时显示，非全勤隐藏
   * 战历：model["battles"] 里同步落盘的冠位戴冠战 9 职阶 + 终章击退战 8 职阶
-  * AP ↔ 黄金果实：ceil(合计 AP ÷ 当前 AP 上限)，仅为等效参考
-  * XP 画像：按年度非福袋/非常驻池的 5★ UP 投入归因；4★ 全年明细缺口必须标注
+  * AP ↔ 金苹果：ceil(合计 AP ÷ 当前 AP 上限)，仅为等效参考
+  * XP 画像：按年度非福袋/非常驻池的 5★ UP 投入归因到玩家类型（强度党/熟女党/萝莉控等）
+  * 多复刻池 5★ 归属：model["pool_five"] / 兜底拆分，避免把复刻池五星全算到首次池
 """
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ from collections import Counter
 from datetime import datetime
 
 from .rating import rating as _rating, style as _rating_style
+from . import player_identity
 
 # 要比较「最欧 / 最非」的池，至少抽这么多才参与
 MIN_POOL_DRAWS = 30
@@ -39,7 +41,7 @@ FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 # 国服开服年份；「陪伴第几年」按开服为第 1 年（2026 = 第 11 年）
 FGO_START_YEAR = 2016
 
-# XP 画像：职阶中文 + 特质标签（只取对审美画像有辨识度的词，忽略人型/被EA特攻等通用词）
+# 玩家类型 XP 画像的职阶中文
 XP_CLASS_CN = {
     "saber": "剑士", "archer": "弓兵", "lancer": "枪兵", "rider": "骑兵",
     "caster": "魔术师", "assassin": "暗匿者", "berserker": "狂战士",
@@ -47,10 +49,13 @@ XP_CLASS_CN = {
     "avenger": "复仇者", "mooncancer": "月之癌", "foreigner": "降临者",
     "pretender": "伪装者", "beast": "兽",
 }
-XP_TRAITS = ("王", "龙", "阿尔托莉雅脸", "神性", "兽", "妖精", "圆桌骑士", "魔性", "骑乘", "亚瑟")
-XP_TRAIT_LABEL = {"王": "王系", "龙": "龙属性"}
-XP_TOPIC_ORDER = list(dict.fromkeys(
-    [XP_TRAIT_LABEL.get(x, x) for x in XP_TRAITS] + list(XP_CLASS_CN.values())))
+
+# 强度/人权参考名单（仅作趣味 XP 画像，不代表官方强度榜；可按版本人工维护）
+XP_STRONG_IDS = frozenset({
+    504500, 704700, 604200, 2800100, 500800, 503900, 901400,
+    2501100, 704000, 2801100, 205400, 1001600, 4000100, 605100,
+    705100, 2801000, 2501400, 305700, 2301100, 105600,
+})
 
 
 def open_day(year: int | None = None) -> int:
@@ -94,16 +99,121 @@ def _month_key(ts: int) -> str:
     return f"{dt.year}-{dt.month:02d}"
 
 
-def _pool_rows(model: dict) -> list[dict]:
-    """合并同名卡池（复刻会拆成多个 gachaId），算出每个池的抽数与五星数。"""
-    five_by_gid: dict[int, int] = {}
-    for g in model.get("grid_year") or []:
+def attribute_pool_fives(grid_year: list[dict], year_pool_draws: list[dict],
+                        featured_map: dict[int, list[int]],
+                        observed: dict[int, dict[int, int]] | None = None,
+                        available_map: dict[int, list[int]] | None = None) -> dict[int, int]:
+    """把年度五星拆到实际抽过的卡池，返回 {gid: five_count}。
+
+    精确证据：``observed`` = {svt_id: {gid: 本次年度逐抽里数到的五星数}}。
+    60 天外的重复副本快照不保留逐只时间：先扣掉 observed，剩余副本按
+    「首次获得池保底 1、其它本年有抽数的 UP 池各保底 1、剩余归首次池」拆分。
+    只用于年度卡的卡池展示，不改 ``grid_year`` 的总数和首次获得时间。
+    """
+    pools = {}
+    for p in year_pool_draws or []:
         try:
-            gid = int(g.get("pool_id") or 0)
+            gid = int(p.get("gid") or 0)
+            draws = int(p.get("draws") or 0)
         except (TypeError, ValueError):
             continue
-        if gid:
-            five_by_gid[gid] = five_by_gid.get(gid, 0) + int(g.get("count") or 1)
+        if gid and draws > 0:
+            pools[gid] = p
+    if not pools:
+        return {}
+    out: Counter = Counter()
+    obs: dict[int, dict[int, int]] = {}
+    for sid, per in (observed or {}).items():
+        try:
+            sid_i = int(sid)
+        except (TypeError, ValueError):
+            continue
+        for gid, n in (per or {}).items():
+            try:
+                gid_i, n_i = int(gid), int(n)
+            except (TypeError, ValueError):
+                continue
+            if gid_i in pools and n_i > 0:
+                obs.setdefault(sid_i, {})[gid_i] = n_i
+                out[gid_i] += n_i
+
+    by_sid: dict[int, list[dict]] = {}
+    for g in grid_year or []:
+        try:
+            sid = int(g.get("svt_id") or 0)
+            count = int(g.get("count") or 1)
+        except (TypeError, ValueError):
+            continue
+        if sid and count > 0:
+            by_sid.setdefault(sid, []).append({"count": count, "pool_id": int(g.get("pool_id") or 0),
+                                               "ts": int(g.get("ts") or 0)})
+
+    for sid, gs in by_sid.items():
+        total = sum(x["count"] for x in gs)
+        first = min(gs, key=lambda x: (x["ts"] or 10 ** 18, x["pool_id"]))
+        first_pool = int(first["pool_id"])
+        observed_total = sum(obs.get(sid, {}).values())
+        remaining = max(total - observed_total, 0)
+        if remaining <= 0:
+            continue
+        cands: list[int] = []
+        for gid, p in pools.items():
+            feats = {int(x) for x in (featured_map or {}).get(gid) or ()}
+            avail = {int(x) for x in (available_map or {}).get(gid) or ()}
+            kind = str(p.get("kind") or "")
+            if kind == "福袋":
+                continue
+            if sid in feats or sid in avail:
+                cands.append(gid)
+        if first_pool in pools and first_pool not in cands:
+            cands.insert(0, first_pool)
+        if not cands:
+            if first_pool in pools:
+                out[first_pool] += remaining
+            continue
+        cands.sort(key=lambda gid: (int(pools[gid].get("ts") or 0), gid))
+        if first_pool in cands:
+            cands.remove(first_pool)
+            cands.insert(0, first_pool)
+        # 没有逐抽证据的候选池：先给首次池，再给其它 UP 池，各 1 只
+        need = [gid for gid in cands if obs.get(sid, {}).get(gid, 0) == 0]
+        need.sort(key=lambda gid: (0 if gid == first_pool else 1,
+                                   int(pools[gid].get("ts") or 0), gid))
+        for gid in need:
+            if remaining <= 0:
+                break
+            out[gid] += 1
+            remaining -= 1
+        if remaining > 0:
+            target = first_pool if first_pool in pools else cands[0]
+            out[target] += remaining
+    return {gid: int(n) for gid, n in out.items() if n > 0}
+
+
+def _pool_five_map(model: dict, pool_ids: list[int]) -> dict[int, int]:
+    """卡池展示用五星数：优先 model.pool_five，旧模型按同一规则现场兜底。"""
+    raw = model.get("pool_five")
+    if isinstance(raw, dict) and raw:
+        out = {}
+        for k, v in raw.items():
+            try:
+                out[int(k)] = int(v or 0)
+            except (TypeError, ValueError):
+                continue
+        if out:
+            return out
+    gids = [int(g) for g in pool_ids if int(g or 0)]
+    feat, avail = _load_pool_lists(gids)
+    return attribute_pool_fives(model.get("grid_year") or [],
+                                model.get("year_pool_draws") or [],
+                                feat, None, avail)
+
+
+def _pool_rows(model: dict) -> list[dict]:
+    """合并同名卡池（复刻会拆成多个 gachaId），算出每个池的抽数与五星数。"""
+    pool_ids = [int(p.get("gid") or 0) for p in (model.get("year_pool_draws") or [])
+                if isinstance(p, dict)]
+    five_by_gid = _pool_five_map(model, pool_ids)
 
     merged: dict[str, dict] = {}
     for p in model.get("year_pool_draws") or []:
@@ -199,6 +309,43 @@ def _load_featured(gids: list[int]) -> dict[int, list[int]]:
     return out
 
 
+def _load_pool_lists(gids: list[int]) -> tuple[dict[int, list[int]], dict[int, list[int]]]:
+    """gachaId → (featured, available) 的整数列表；读 DB + 人工 UP 补录。"""
+    if not gids:
+        return {}, {}
+    try:
+        from .db import _conn
+
+        con = _conn()
+        try:
+            marks = ",".join("?" * len(gids))
+            rows = con.execute(
+                "SELECT id, featured, available FROM gacha_names WHERE id IN (%s)" % marks,
+                tuple(gids)).fetchall()
+        finally:
+            con.close()
+    except Exception:
+        return {}, {}
+    feat: dict[int, list[int]] = {}
+    avail: dict[int, list[int]] = {}
+    for r in rows:
+        try:
+            gid = int(r[0])
+            feat[gid] = [int(x) for x in json.loads(r[1] or "[]") if str(x).lstrip("-").isdigit()]
+            avail[gid] = [int(x) for x in json.loads(r[2] or "[]") if str(x).lstrip("-").isdigit()]
+        except (TypeError, ValueError, json.JSONDecodeError, IndexError):
+            continue
+    try:
+        from .gacha_featured import load as _load_featured_overrides
+
+        for gid, sids in _load_featured_overrides().items():
+            if int(gid) in (set(feat) | set(avail)):
+                feat[int(gid)] = [int(x) for x in sids]
+    except Exception:
+        pass
+    return feat, avail
+
+
 def _load_svt_info(sids: list[int]) -> dict[int, dict]:
     if not sids:
         return {}
@@ -209,7 +356,7 @@ def _load_svt_info(sids: list[int]) -> dict[int, dict]:
         try:
             marks = ",".join("?" * len(sids))
             rows = con.execute(
-                "SELECT id, name_cn AS name, rarity, servant_class, traits, gacha, cn_released"
+                "SELECT id, name_cn AS name, rarity, servant_class, traits, gacha, cn_released, gender"
                 " FROM servant_entities WHERE id IN (%s)" % marks, tuple(sids)).fetchall()
         finally:
             con.close()
@@ -225,6 +372,7 @@ def _load_svt_info(sids: list[int]) -> dict[int, dict]:
             "name": str(r[1] or ""), "rarity": int(r[2] or 0),
             "servant_class": str(r[3] or ""), "traits": str(r[4] or ""),
             "gacha": str(r[5] or ""), "cn_released": int(r[6] or 0),
+            "gender": str(r[7] or ""),
         }
     return out
 
@@ -253,23 +401,106 @@ def _xp_pool_list(model: dict) -> list[tuple[int, int]]:
     return out
 
 
+def _xp_personas(invest: dict[int, int], svt_info: dict[int, dict],
+                 strong_ids: set[int]) -> tuple[list[tuple[str, float]], dict[int, list[str]]]:
+    """按 5★ UP 抽数权重判断玩家类型（强度/熟女/萝莉/帅哥/兽/专一）。"""
+    total = sum(invest.values()) or 1
+    female = adult_female = child_female = male = beast = strong = 0
+    for sid, w in invest.items():
+        info = svt_info.get(sid) or {}
+        gender = str(info.get("gender") or "").strip()
+        traits = _split_traits(info.get("traits"))
+        cls = str(info.get("servant_class") or "").strip().lower()
+        is_female = gender in ("女性", "女", "female", "f")
+        is_male = gender in ("男性", "男", "male", "m")
+        child = "孩童从者" in traits
+        if is_female:
+            female += w
+            if child:
+                child_female += w
+            else:
+                adult_female += w
+        elif is_male:
+            male += w
+        if cls.startswith("beast") or (traits & {"兽", "兽科从者", "魔兽型从者", "猛兽"}):
+            beast += w
+        if sid in strong_ids:
+            strong += w
+    scores: list[tuple[str, float]] = []
+    def add(label: str, value: int, threshold: float) -> None:
+        share = value / total
+        if share >= threshold:
+            scores.append((label, share))
+    add("强度党", strong, 0.30)
+    add("熟女党", adult_female, 0.40)
+    add("萝莉控", child_female, 0.25)
+    add("帅哥控", male, 0.40)
+    if female / total >= 0.50 and adult_female / total < 0.40 and child_female / total < 0.25:
+        scores.append(("美少女党", female / total))
+    add("兽控", beast, 0.30)
+    if invest:
+        top_share = max(invest.values()) / total
+        if top_share >= 0.50:
+            scores.append(("专一党", top_share))
+    scores.sort(key=lambda x: (-x[1], x[0]))
+    if not scores:
+        scores.append(("随缘党", 1.0))
+    labels = [x[0] for x in scores[:3]]
+    # 每个 TOP 从者自己的小标签：只作投入列表里的味道，不是主画像
+    per: dict[int, list[str]] = {}
+    for sid in invest:
+        info = svt_info.get(sid) or {}
+        gender = str(info.get("gender") or "").strip()
+        traits = _split_traits(info.get("traits"))
+        cls = str(info.get("servant_class") or "").strip().lower()
+        tags: list[str] = []
+        if sid in strong_ids:
+            tags.append("强度向")
+        if gender in ("女性", "女", "female", "f"):
+            tags.append("萝莉" if "孩童从者" in traits else "熟女")
+        elif gender in ("男性", "男", "male", "m"):
+            tags.append("帅哥")
+        if cls.startswith("beast") or (traits & {"兽", "兽科从者", "魔兽型从者", "猛兽"}):
+            tags.append("兽系")
+        per[sid] = tags
+    return scores, per
+
+
+def _xp_verdict(labels: list[str]) -> str:
+    has = set(labels)
+    if "强度党" in has and "熟女党" in has:
+        return "又要强度，又要成熟大姐姐。石头交得很果断，钱包走得很安详。"
+    if "萝莉控" in has:
+        return "萝莉一出手，石头就不归你管了。"
+    if "熟女党" in has:
+        return "今年你的石头，基本都交给了成熟大姐姐。审美稳定，目标明确。"
+    if "强度党" in has:
+        return "抽卡先看强度，感情可以之后慢慢培养。"
+    if "帅哥控" in has:
+        return "今年你的迦勒底，男模含量明显偏高。"
+    if "兽控" in has:
+        return "人类的 XP 已经跟不上你了。"
+    return "今年你的石头散得比较均匀，口味很难被一句话概括。"
+
+
 def build_xp(model: dict, *, featured_map: dict | None = None,
-             svt_info: dict | None = None) -> dict:
-    """按年度 5★ UP 投入做 XP 画像；可注入 featured_map/svt_info 供测试。"""
+             svt_info: dict | None = None,
+             strong_ids: set[int] | None = None) -> dict:
+    """按年度 5★ UP 投入做玩家类型 XP 画像；可注入 featured_map/svt_info/strong_ids 供测试。"""
     pools = _xp_pool_list(model or {})
     if not pools:
-        return {"available": False, "top": [], "tags": [], "quote_tags": []}
+        return {"available": False, "top": [], "tags": [], "quote_tags": [],
+                "personas": [], "verdict": ""}
     if featured_map is None:
         featured_map = _load_featured([gid for gid, _ in pools])
-    # 只保留五星、可获得的从者；featured 可能同时含 4★/3★
+    all_ids: set[int] = set()
+    for gid, _ in pools:
+        for sid in (featured_map or {}).get(gid) or []:
+            try:
+                all_ids.add(int(sid))
+            except (TypeError, ValueError):
+                continue
     if svt_info is None:
-        all_ids: set[int] = set()
-        for gid, _ in pools:
-            for sid in (featured_map or {}).get(gid) or []:
-                try:
-                    all_ids.add(int(sid))
-                except (TypeError, ValueError):
-                    continue
         svt_info = _load_svt_info(sorted(all_ids))
     invest: dict[int, int] = {}
     for gid, draws in pools:
@@ -285,56 +516,44 @@ def build_xp(model: dict, *, featured_map: dict | None = None,
                 continue
             invest[si] = invest.get(si, 0) + draws
     if not invest:
-        return {"available": False, "top": [], "tags": [], "quote_tags": []}
+        return {"available": False, "top": [], "tags": [], "quote_tags": [],
+                "personas": [], "verdict": ""}
 
+    strong = set(XP_STRONG_IDS if strong_ids is None else strong_ids)
+    scores, per = _xp_personas(invest, svt_info, strong)
+    labels = [x[0] for x in scores[:3]]
+    total_invest = sum(invest.values()) or 1
     ranked = sorted(invest.items(), key=lambda kv: (-kv[1], kv[0]))[:4]
     top = []
-    counts: Counter = Counter()
     for sid, draws in ranked:
         info = (svt_info or {}).get(sid) or {}
         cls = str(info.get("servant_class") or "").strip().lower()
         if cls.startswith("beast"):
             cls = "beast"
         cls_cn = XP_CLASS_CN.get(cls, cls)
-        traits = _split_traits(info.get("traits"))
-        picked = []
-        for t in XP_TRAITS:
-            if t in traits:
-                label = XP_TRAIT_LABEL.get(t, t)
-                counts[label] += 1
-                if label not in picked:
-                    picked.append(label)
-        if cls_cn:
-            counts[cls_cn] += 1
-        tagline = " / ".join(([cls_cn] if cls_cn else []) + picked[:2])
+        tags = per.get(sid) or []
+        tagline = cls_cn + ((" · " + " / ".join(tags[:2])) if tags else "")
         top.append({
             "svt_id": sid,
             "name": str(info.get("name") or ""),
             "draws": draws,
+            "share": draws / total_invest * 100,
             "class_key": cls,
             "class_cn": cls_cn,
             "tagline": tagline,
             "face": f"face_{sid}.png",
             "face_url": FACE.format(sid),
         })
-
-    def order(label: str):
-        try:
-            pri = XP_TOPIC_ORDER.index(label)
-        except ValueError:
-            pri = 99
-        return (-counts[label], pri, label)
-
-    tags = sorted(counts, key=order)[:5]
-    if not tags:
-        tags = [x["class_cn"] for x in top if x.get("class_cn")][:5]
     return {
         "available": True,
         "top": top,
-        "tags": tags,
-        "quote_tags": tags[:3],
+        "tags": labels,
+        "quote_tags": labels[:2],
+        "personas": [{"label": lab, "share": round(score * 100, 1)} for lab, score in scores[:3]],
+        "verdict": _xp_verdict(labels),
         "pools_count": len(pools),
         "draws_considered": sum(d for _, d in pools),
+        "investment_total": total_invest,
     }
 
 
@@ -445,6 +664,10 @@ def build(model: dict, saved_at: int | None = None,
             ev["classes"] = cls
             ev["clears"] = sum(int(c.get("count") or 0) for c in cls)
             ev["ap"] = sum(int(c.get("ap") or 0) for c in cls)
+            # 旧快照里可能存了「进行中 · 预计 12/27 结束」；只保留主状态
+            status = str(ev.get("status") or "")
+            if " · " in status:
+                ev["status"] = status.split(" · ", 1)[0]
         battles["events"] = events
         battles["total_clears"] = sum(int(e.get("clears") or 0) for e in events)
         battles["total_ap"] = sum(int(e.get("ap") or 0) for e in events)
@@ -462,11 +685,17 @@ def build(model: dict, saved_at: int | None = None,
                                   if act_max > 0 and battles["total_ap"] > 0 else 0)
 
     xp = build_xp(model)
+    ident = player_identity.build(model, "")
     owner = {
-        "name": str(model.get("name") or ""),
+        "name": ident["name"],
+        "name_html": ident["name_html"],
         "lv": int(model.get("lv") or 0),
         "uid": str(uid or model.get("uid") or model.get("friend_code") or ""),
-        "region": str(region or ""),
+        "region": str(region or ident.get("region_cn") or ""),
+        "master_face": ident["master_face"],
+        "master_figure": ident["master_figure"],
+        "face": ident["face"],
+        "face_url": ident["face_url"],
     }
 
     year_no = year - FGO_START_YEAR + 1 if year >= FGO_START_YEAR else 0
@@ -474,7 +703,7 @@ def build(model: dict, saved_at: int | None = None,
         "year": year,
         "year_no": year_no,
         "fgo_start_year": FGO_START_YEAR,
-        "title": f"{year} 年度总结",
+        "title": f"{year} 年度档案",
         "span": span,
         "saved_at": saved,
         "owner": owner,
@@ -535,7 +764,7 @@ def text(model: dict) -> str:
         for ev in b["events"]:
             lines.append(f"{ev.get('title')}：{ev.get('clears', 0):,} 战 / {ev.get('ap', 0):,} AP")
         lines.append(f"合计 {b.get('total_clears', 0):,} 战 · {b.get('total_ap', 0):,} AP"
-                     + (f" ≈ {b.get('apple_equiv', 0)} 个黄金果实" if b.get("apple_equiv") else ""))
+                     + (f" ≈ {b.get('apple_equiv', 0)} 个金苹果" if b.get("apple_equiv") else ""))
     else:
         lines.append("战历数据尚未记录：发 fgo刷新 后更新")
     lines.append(f"今年抽卡 {model['draws']:,} 抽，五星 {model['five']} 个"
@@ -557,9 +786,11 @@ def text(model: dict) -> str:
         lines.append(f'最活跃 {model["best_draw_month"]}（{model["best_draws"]:,} 抽）')
     xp = model.get("xp") or {}
     if xp.get("available"):
-        lines.append("XP 关键词：" + " / ".join(xp.get("tags") or []))
+        lines.append("XP 画像：" + " / ".join(xp.get("tags") or []))
+        if xp.get("verdict"):
+            lines.append(xp["verdict"])
         for x in xp.get("top") or []:
             lines.append(f'· {x["name"]}（{x["draws"]:,} 抽）')
-    if not b.get("events") or not xp.get("available"):
-        lines.append("说明：战历需刷新快照；XP 只按 5★ UP 投入，4★ UP 全年明细仍缺口。")
+    else:
+        lines.append("说明：战历需刷新快照；XP 画像只按 5★ UP 投入估算。")
     return "\n".join(lines)

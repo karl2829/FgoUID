@@ -3,7 +3,7 @@ module: summary
 title: 数据汇总
 status: stable
 updated: 2026-12-24
-code: [core/summary.py, core/summary_card.py, core/summary_battles.py, core/account_card.py, core/journey.py, core/journey_card.py, core/grand_view.py, core/nickname.py, commands/summary.py, commands/runtime.py]
+code: [core/summary.py, core/summary_card.py, core/summary_battles.py, core/account_card.py, core/player_identity.py, core/journey.py, core/journey_card.py, core/grand_view.py, core/nickname.py, commands/summary.py, commands/runtime.py]
 tests: [tests/test_master_avatar_fallback.py, tests/test_summary.py, tests/test_journey.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py]
 depends: [login-import, gacha-history, profile, wiki-data]
 ---
@@ -95,7 +95,7 @@ depends: [login-import, gacha-history, profile, wiki-data]
 
 | 输出 | 形式 | 说明 |
 |---|---|---|
-| 年终总结卡（V5） | PNG/文字 | 单张 1080 宽长图：旅程年份/全勤 → 冠位+终章逐职阶战历/AP/金苹果 → 2026 召唤（出货率刻度、月度柱状图、最欧最非、五星墙）→ XP 画像 → 年度总结与 2027 祝愿；右上角数据截至；三口径标签 |
+| 年终总结卡（V5） | PNG/文字 | 单张 1080 宽长图：主视觉（超大年份、御主头像/半身像、日食环）→ 旅程/全勤 → 冠位+终章逐职阶战历/AP（金苹果图标）→ 2026 召唤（出货率刻度、月度柱状图、最欧最非、五星墙）→ 玩家类型 XP 画像 → 年度回望与下一站；右上角数据截至；无三口径标签/长说明 |
 | 旅程记录卡 | PNG | 1080 宽纵向单图；主视觉（昵称/圣晶石/中意从者）→ 四数据条 → 起点→现在时间轴 → 冠位 9 席竖卡一排（7 常规 + EX 共享 2 席）；右上角数据截至 |
 
 ## 5. 核心规则
@@ -193,17 +193,17 @@ depends: [login-import, gacha-history, profile, wiki-data]
 
 ### 5.5 年终总结 V5（2026 年度档案）
 
-1. **布局**：按 V5 样稿实现，不再走旧版通用卡片模板；`fgo年终总结` 输出一张 1080 宽纵向长图（超大 2026 金属字、星轨日食环、顶部刊号栏、章节幽灵编号、暗金/冰蓝战报、XP 档案、2027 终章）。保留旧指令名/年份参数/开放窗口。
-2. **旅程**：年份按 2016 开服算第 1 年（2026 = 第 11 年）；全勤时显示 `2026 全勤 · N 天`（`N` 为截至数据日期的当年日历天数，最多全年），非全勤隐藏。详见 [DATA-RULES](../DATA-RULES.md) §2.7。
-3. **战历（取代通关副本 TOP）**：不再做「通关副本 TOP」（无年度基线，不能精确）；改为冠位戴冠战 9 职阶（七骑 + 额外Ⅰ/Ⅱ）与终章击退战 8 职阶（七骑 + 伪装者）逐职阶 `clearNum`。冠位只计 `冠位钻研战`（不含一次性解放战/认定战与额外职阶单次解放）；终章关卡 ID 读取 `overrides/event_schedule.json` 的 `终章击退战` 变体。职阶/AP/状态配置在 `overrides/summary_battles.json`。
-4. **AP 与黄金果实**：AP = 活动内通关次数 × 40（标称值，不含风暴罐/减半/失败/体力药）；合计 AP 后按快照 `actMax` 计算 `ceil(AP ÷ actMax)` 等价黄金果实；不显示风暴罐。
-5. **召唤**：沿用 gacha-history 年度口径；月度柱状图、最欧/最非、福袋/自选、今年新实装五星、五星墙；出货率下增加相对官方 1.00% 基准的刻度条；五星墙显示前 12 位。
-6. **XP 画像（近似）**：按年度内非福袋/非常驻池的 `year_pool_draws` 投入，归属到 `gacha_names.featured` 的五星 UP 从者，取前 4 位；关键词取 TOP UP 的职阶 + 特性高频词。4★ UP 全年明细缺口必须在卡上和数据说明中明示，仅看 5★ UP 投入；不得伪装成完整 4★ 统计。
-7. **三口径标签**：顶部图例 + 区块角标 + 底部 DATA NOTES：`精确可得` / `累计口径（活动内）` / `2026 缺口 / 近似`。四星 XP 缺口、金苹果折算、AP 标称值都归于「缺口 / 近似」。
-8. **数据落盘**：`card_model` 每年同步时调用 `summary_battles.build_battles(rep, year)` 写入 `model["battles"]`（配置缺失/失败时为空 dict），并写 `uid`；`prev_model` 随年度模型保留。旧模型缺 `battles` 时，卡上战历显示「需刷新」占位（不做猜测），`fgo刷新` 后恢复。
-9. **旧实现退场**：`core/summary.py` 只保留开放窗口/延迟文案/新 build 与 text；旧 `summary_card.py`/`summary_card.html` 被 V5 版式替换；不保留「通关副本 TOP」。旧 `core/journey.py`、旅程卡与本功能无关，保持不变。
-10. **年度称号彩蛋**：`_annual_title` 按战历总次数分档（`≥1000 人理肝帝` / `≥300 迦勒底常驻` / `≥50 星之开拓者` / 其余 `迦勒底新星`；无战历 `迦勒底年度御主`），仅作彩蛋，不参与任何统计口径；其余彩蛋（欧非评级、最非池、福袋命中、本命 XP、2027 祝愿）均来自实际字段。
-11. **XP 属性**：职阶名统一小写（`Beast*` 归「兽」），特质只取王/龙/阿尔托莉雅脸/神性/兽/妖精/圆桌骑士/魔性/骑乘/亚瑟；不展示通用标签；4★ featured 不进入 5★ UP 投入。
+1. **布局与文案**：`fgo年终总结` 输出 1080 宽单张长图（超大年份、日食环、章节幽灵编号、暗金/冰蓝战报、XP 档案、年度回望）。主视觉右侧展示**御主半身像**（`assets/master_figure_equip00001/00002.png`），身份行展示**御主头像**（`assets/master_face_equip00001/00002.png`）；按 `model.gender` 选用，旧档缺 gender 默认男主。**不再展示**三口径标签、顶部图例、DATA NOTES 长说明、「仅全勤显示」「预计结束」等半成品式注记；删除「年度总结」字样（章节改「年度回望 & 下一站」，说明不写 `THANK YOU`，改「还在迦勒底」）。时间/数据等必要短注保留。五星统一称「五星」不写「金光」（4★也是金光）。
+2. **通用御主身份入口**：`core/player_identity.py` 统一提供 `name_plain()` / `name_html()`（走 `core/nickname.py` 解析 `[g]`/十六进制颜色并清理尾部空白）、`master_face_for()` / `master_figure_for()`、`build()`；所有卡片御主名都走 `name_html()`（档案/最近抽卡/时间轴/明细/周常/旅程等），避免年终卡漏解析直接显示 `[g]`。个人卡仍优先中意从者头像；**年终主视觉固定展示玩家御主头像/半身像**，不用中意从者顶替。
+3. **旅程**：年份按 2016 开服算第 1 年（2026 = 第 11 年）；全勤时只显示 `2026 全勤 · N 天`（`N` 为截至数据日期的当年日历天数，最多全年），非全勤隐藏。详见 [DATA-RULES](../DATA-RULES.md) §2.7。
+4. **战历**：冠位戴冠战 9 职阶（七骑 + 额外Ⅰ/Ⅱ）与终章击退战 8 职阶（七骑 + 伪装者）逐职阶 `clearNum`。冠位只计 `冠位钻研战`（不含一次性解放/认定与额外职阶单次解放）；终章关卡 ID 复用 `overrides/event_schedule.json` 的 `终章击退战` 变体。职阶/AP/状态配置在 `overrides/summary_battles.json`；状态只写「进行中 / 已结束」，不写预计结束时间。
+5. **AP 与金苹果**：AP = 活动内通关次数 × 40（标称值，不含风暴罐/减半/失败/体力药）；合计后按快照 `actMax` 计算 `ceil(AP ÷ actMax)` 等价金苹果，卡片显示 `assets/item_100.png` 金苹果图标，只在区块内留一句极短折算说明；不显示风暴罐。
+6. **召唤与卡池五星**：沿用 gacha-history 年度口径；月度柱状图、最欧/最非、福袋/自选、今年新实装五星、五星墙；五星墙前 12 位。`summary` 的卡池五星优先读同步写入的 `model["pool_five"]`（多复刻池按逐抽证据 + 首次池/各 UP 池保底拆分；详见 [DATA-RULES](../DATA-RULES.md) §2.7），旧档无该字段时现场用 `grid_year + year_pool_draws + featured` 兜底，避免把第二次 UP 的 265 抽 1 个显示成 0。
+7. **XP 画像（玩家类型）**：按年度非福袋/非常驻池的 5★ UP 投入权重生成 `强度党 / 熟女党 / 萝莉控 / 帅哥控 / 美少女党 / 兽控 / 专一党` 等玩家画像标签（不再展示职阶/神性/龙等特性词）；按权重取前 3，并展示投入前 4 的 5★ UP；4★ UP 全年明细缺口不伪装成完整统计。规则见 [DATA-RULES](../DATA-RULES.md) §2.7。
+8. **数据落盘**：`card_model` 每年同步时写入 `model["battles"]`（配置缺失/失败为空）、`model["pool_five"]`（本年度 5★ 卡池归属），并写 `uid`；`prev_model` 随年度模型保留。旧模型缺 `battles` 时战历显示「需刷新」占位，缺 `pool_five` 时年终卡兜底拆分。
+9. **旧实现退场**：旧 `summary_card` 通用版式/「通关副本 TOP」不保留；`core/journey.py`、旅程卡不变。
+10. **年度称号彩蛋**：`_annual_title` 按战历总次数分档（`≥1000 人理肝帝` / `≥300 迦勒底常驻` / `≥50 星之开拓者` / 其余 `迦勒底新星`；无战历 `迦勒底年度御主`），仅作彩蛋；其余彩蛋（欧非评级、最非池、福袋命中、本命 UP）均来自实际字段。年度回望/下一站文案用玩家口吻，不再写「愿你所念皆如愿…」和「金光」。
+11. **昵称/素材**：御主头像/半身像与金苹果图标随包本地素材（不依赖请求时外网）；昵称颜色解析继续用 `core/nickname.py`，通过 `core/player_identity.py` 的统一入口输出 HTML；`[g]` 金色，尾部空白清理。
 
 ## 6. 实现方案
 
@@ -311,6 +311,7 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-24 | 年终卡 V5 实机反馈修订：精简说明/取消三口径标签与 DATA NOTES；换掉 THANK YOU/年度总结/2027 祝愿文案与「金光」；主视觉加御主头像+半身像并统一昵称入口 `player_identity`；战历 AP 加金苹果图标；新增 `pool_five` 多池五星拆分；XP 改为强度党/熟女党/萝莉控等玩家类型 | 本次 |
 | 2026-12-24 | 御主头像兜底：旅程卡/最近抽卡/时间轴无中意从者时按 `model.gender` 取 `assets/master_face_equip00001/00002.png`，文字仍「未设置」；`journey_card` 不再显示空图；补 `test_master_avatar_fallback` | 本次 |
 | 2026-12-24 | 2026 年终总结提前到 12-24 开放用于实机验证（仅 2026；其他年份仍 12-27），开放窗口提示同步使用当年开池日；其余逻辑不变 | 本次 |
 | 2026-12-24 | **年终总结 V5 重构**：单张 1080 长图年度档案（旅程年份/全勤、冠位九职阶 + 终章八职阶战历/AP/金苹果、出货率刻度/柱状图/五星墙、XP 画像）；移除通关副本 TOP；新增 `core/summary_battles.py` 与 `overrides/summary_battles.json` 同步落盘 `model["battles"]`；三口径标签/缺口说明 | 本次 |
