@@ -26,9 +26,11 @@ from .rating import rating as _rating, style as _rating_style
 # 要比较「最欧 / 最非」的池，至少抽这么多才参与
 MIN_POOL_DRAWS = 30
 
-# 年终总结开放日：受 2026 年终章进度影响，从 12-15 推迟到 12-27。
+# 年终总结开放日：默认 12-27 ~ 次年 1-15。
+# 2026 年按维护者安排提前到 12-24 开放用于实机验证（仅该年，其他年份仍 12-27）。
 OPEN_MONTH = 12
 OPEN_DAY = 27
+EARLY_OPEN_DAY = {2026: 24}
 CLOSE_MONTH = 1
 CLOSE_DAY = 15
 
@@ -51,10 +53,19 @@ XP_TOPIC_ORDER = list(dict.fromkeys(
     [XP_TRAIT_LABEL.get(x, x) for x in XP_TRAITS] + list(XP_CLASS_CN.values())))
 
 
+def open_day(year: int | None = None) -> int:
+    """某年的开放日：2026 实机验证提前到 24 日，其他年份默认 27 日。"""
+    try:
+        y = int(year if year is not None else datetime.now().year)
+    except (TypeError, ValueError):
+        y = 0
+    return int(EARLY_OPEN_DAY.get(y, OPEN_DAY))
+
+
 def window_year(now: datetime | None = None) -> int:
-    """年终总结开放窗口：12-27 ~ 次年 1-15；返回要回顾的年份，未开放返回 0。"""
+    """年终总结开放窗口：默认 12-27 ~ 次年 1-15（2026 为 12-24 起）；未开放返回 0。"""
     now = now or datetime.now()
-    if now.month == OPEN_MONTH and now.day >= OPEN_DAY:
+    if now.month == OPEN_MONTH and now.day >= open_day(now.year):
         return now.year
     if now.month == CLOSE_MONTH and now.day <= CLOSE_DAY:
         return now.year - 1
@@ -62,10 +73,11 @@ def window_year(now: datetime | None = None) -> int:
 
 
 def release_notice(now: datetime | None = None) -> str:
-    """开放前 / 窗口外的统一提示；12 月开放前说明终章进度导致的延期。"""
+    """开放前 / 窗口外的统一提示；按当年开放日说明。"""
     now = now or datetime.now()
-    if now.month == OPEN_MONTH and now.day < OPEN_DAY:
-        return ("年终总结受终章进度影响，预计 12 月 27 日开放。\n"
+    day = open_day(now.year)
+    if now.month == OPEN_MONTH and now.day < day:
+        return (f"年终总结预计 12 月 {day} 日开放。\n"
                 "开放后发 fgo年终总结 即可查看今年；往年可发 fgo年终总结 2025。\n"
                 "期间可以先看：fgo抽卡记录 / fgo时间轴。")
     return (f"年终总结在 12 月 {OPEN_DAY} 日 ~ 次年 {CLOSE_MONTH} 月 {CLOSE_DAY} 日开放。\n"
