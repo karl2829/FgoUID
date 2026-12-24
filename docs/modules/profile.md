@@ -39,7 +39,7 @@ depends: [login-import, wiki-data]
 | `fgo周常` | `meta.daily` / 快照任务字段 | 公共 wiki 活动结构（仅做名称映射）|
 | `fgo我的硬币` | 快照硬币字段 | Chaldea |
 | `fgo我的图鉴` | `meta.coll_raw` / `usv_raw` + `servant_entities` | `bond_bonus` |
-| `fgo我的羁绊` | `meta.bonds` | `bond_bonus` / `bond_bonus_svt` |
+| `fgo我的羁绊` | `meta.bonds` + `meta.bonds_exceed`（`friendshipExceedCount`） | `bond_bonus` / `bond_bonus_svt` |
 | `fgo我的从者` / `fgo我的百级从者`（V1）| `meta.usv_raw` 的 `lv` + `servant_entities` | Chaldea / `bond_bonus` / 灵基保管室 |
 | `fgo我的道具`（V1）| `meta.items_raw` + `item_names`（名称/类型/图标）+ `model.base` 的 `userGame` 货币字段 | Chaldea / `userSvtCoin` / 礼物箱 |
 
@@ -51,7 +51,7 @@ depends: [login-import, wiki-data]
 
 ## 2. 前置知识
 
-- 快照字段：`userSvt` / `userSvtCollection`（`totalGetNum`/`getNum`）、`meta.bonds`、硬币数据；道具来自 `userItem`（同步落 `meta.items_raw`）和 `userGame` 的货币字段。
+- 快照字段：`userSvt` / `userSvtCollection`（`totalGetNum`/`getNum`）、`meta.bonds` + `meta.bonds_exceed`、硬币数据；道具来自 `userItem`（同步落 `meta.items_raw`）和 `userGame` 的货币字段。
 - 道具主数据：`item_names`（CN 名称优先、JP 名兜底、`type`、`icon`）；图鉴编号：`servant_cno`；五星分母：`servant_entities` + 进度。
 - 术语见 [`../GLOSSARY.md`](../GLOSSARY.md)。
 
@@ -110,8 +110,9 @@ depends: [login-import, wiki-data]
 
 ### 5.3 我的羁绊
 
-- 数据：`meta["bonds"]`（同步时存的羁绊等级）。
+- 数据：`meta["bonds"]`（同步时存的羁绊等级 `userSvtCollection.friendshipRank`）与 `meta["bonds_exceed"]`（`userSvtCollection.friendshipExceedCount`，喂梦火突破次数；官方登录响应确有该字段）。**羁绊上限 = `min(15, 10 + friendshipExceedCount)`**，例如杀狐 11 级、`friendshipExceedCount=2` → `11/12`。
 - 版式：按羁绊等级分行（15→1），默认只看 ≥10；说明行放在身份条下方，不再放页眉/右上角。
+- **头像右上角徽章**：每个头像显示 `当前羁绊/上限`（如 `11/12`、`14/14`、`10/10`；`全部` 模式下低羁绊也显示 `5/10`），字号随头像尺寸自适应；旧档未存 `bonds_exceed` 时只显示当前等级，不猜上限，刷新后补全。
 - 头像自适应：`shown<50` 100px/9 列；`50–99` 86px/10 列；`100–199` 74px/12 列；`≥200` 64px/13 列。
 - 上限 200 骑；超过时只展示前 200，并在内容末尾提示「另有 N 骑未展示」，不再显示固定操作说明。
 - 身份条与「我的从者」一致：96px 中意从者头像 + 27px 御主名（`core/nickname.py` 解析颜色）+ 18px 游戏 UID；不显示中意从者名。
@@ -363,6 +364,7 @@ depends: [login-import, wiki-data]
 - 重复副本合并：`tests/test_usv_raw.py` 覆盖同一 `svtId` 的 120/90 两行按两种顺序进入时都取 120，
   且保留最早 `createdAt`、累加宝具等级，并验证 `我的从者` 不会漏掉 120 级副本
 - 身份条：`tests/test_bond_list.py`、`tests/test_servant_levels_card.py`、`tests/test_personal_identity_cards.py` 覆盖有/无中意从者
+- 羁绊上限：`tests/test_bond_list.py` 覆盖 `friendshipExceedCount` → `rank/rank_max`、15 封顶、旧档缺字段只显示当前等级，以及头像右上角 `.bd` 徽章渲染
 - 手工：`fgo档案`、`fgo周常`、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊`；图鉴分母与游戏内对照。
 - 手工：`fgo我的从者`、`fgo我的百级从者`；核对 120 / 101–119 / 100 分节与同等级职阶顺序。
 - 我的道具：`tests/test_item_list.py`、`tests/test_item_list_card.py` 覆盖 `items_raw` 提取过滤/去重、5 个货币字段合并与覆盖、隐藏分组/未知 type、四分组顺序与重要度排序、文字/图片降级、图标占位、身份条/页脚/旧档提示；`tests/test_help_card.py` 覆盖帮助入口；手工对照游戏持有道具一览。
@@ -381,6 +383,7 @@ depends: [login-import, wiki-data]
   需要 `fgo刷新` 重新拉 `userSvt` 重建；不要在查询时凭空推断旧档被覆盖前的等级。
 - 我的从者最多 100 位，超出截断；V1 不提供全部/筛选/分页。
 - 我的羁绊最多 200 位，超出只展示前 200；头像尺寸/列数按展示人数自适应。
+- 旧档 `meta` 只有 `bonds`、没有 `bonds_exceed`：头像只显示当前羁绊等级，需 `fgo刷新`（或重新登录/导入）后才会显示 `当前/上限`；不凭空按当前等级推断上限。
 - 身份条 UID 用登录快照的 `userGame.userId`，不是好友码；中意从者为空时只显示 `?`，不猜。
 - **我的道具 V1**：只覆盖 `userItem` + 5 个 `userGame` 货币字段；不并入 `userSvtCoin`/礼物箱/AP 等；旧档缺 `meta.items_raw` 需 `fgo刷新` / 重新登录 / `fgo导入`；展示四分组（货币与资源/消耗品/兑换与选择券/强化素材），隐藏从者硬币/活动与道具/未收录/未知 type/`rpAdd`；按 `ended_at` 去掉过期并合并同名有效版本；强化素材按种类+金银铜/职阶/沙漏/杂项排序；单张长图不分页。测试/预览依赖同步后的 `item_names.started_at/ended_at`（wiki `material_drops.json`）。
 
@@ -388,6 +391,7 @@ depends: [login-import, wiki-data]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-24 | `fgo我的羁绊` 头像右上角新增 `当前羁绊/上限` 徽章：同步 `userSvtCollection.friendshipExceedCount` 落 `meta.bonds_exceed`，上限 `min(15,10+次数)`（如 11/12）；旧档缺字段只显示当前等级；补测试与预览 | 本次 |
 | 2026-12-24 | `fgo我的道具` 按反馈调整：接入 wiki `material_drops.json` 的 `started_at/ended_at`，按 `ended_at` 去掉已到期道具；同名多版本（灵脉石/占星茶壶等）有效数量合并；`rpAdd`（黄金饭团/力量饭团等限时任务道具）按官方 type 隐藏；占星茶壶改归消耗品；强化素材改为种类+金/银/铜与职阶排序（圣杯系→兽之足迹→回溯/开启器/火炬→金/银/铜素材→秘石→棋子→沙漏→其他）；补测试 | 本次 |
 | 2026-12-23 | `fgo我的道具` 微调：圣晶片提到圣晶石（付费）后、呼符前；圣晶片 id 11 图标改用 id 16（修复显示「2倍!!」宣传图）；补测试 | 本次 |
 | 2026-12-23 | 按反馈调整 `fgo我的道具`：去掉卡片 scope 说明行；分类顺序改为货币与资源→消耗品→兑换与选择券→强化素材；组内按重要度/道具类型排序（圣晶石→呼符→稀有/魔力/纯净棱镜与重置券；圣杯→滴→结晶→梦火→兽之足迹→占星茶壶→金银铜；消耗品原序）；隐藏从者硬币/活动与道具/未收录/未知 type；补排序测试 | 本次 |

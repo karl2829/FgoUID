@@ -83,6 +83,37 @@ def test_text_fallback():
     assert "fgo刷新" in bond_list.text({"missing": True})
 
 
+def test_bond_cap_badge_from_friendship_exceed_count():
+    meta = {
+        "bonds": {"604200": 11, "100100": 14, "100300": 10, "100200": 5},
+        "bonds_exceed": {"604200": 2, "100100": 4, "100300": 0, "100200": 0},
+    }
+    m = bond_list.build(meta, show_all=True)
+    flat = {it["svt_id"]: it for g in m["groups"] for it in g["items"]}
+    assert (flat[604200]["rank"], flat[604200]["rank_max"]) == (11, 12)
+    assert (flat[100100]["rank"], flat[100100]["rank_max"]) == (14, 14)
+    assert (flat[100300]["rank"], flat[100300]["rank_max"]) == (10, 10)
+    assert (flat[100200]["rank"], flat[100200]["rank_max"]) == (5, 10)
+    html = bond_list_html(m)
+    assert '<div class="bd"' in html
+    assert '>11/12</div>' in html
+    assert '>14/14</div>' in html
+    assert '>10/10</div>' in html
+    assert '>5/10</div>' in html
+
+
+def test_bond_cap_clamped_to_15_and_missing_falls_back_to_rank_only():
+    m = bond_list.build({"bonds": {"604200": 15, "100100": 11},
+                         "bonds_exceed": {"604200": 9}}, show_all=True)
+    flat = {it["svt_id"]: it for g in m["groups"] for it in g["items"]}
+    assert flat[604200]["rank_max"] == 15
+    assert flat[100100]["rank_max"] is None
+    html = bond_list_html(m)
+    assert '>15/15</div>' in html
+    assert '>11</div>' in html
+    assert '>11/' not in html
+
+
 def test_template_placeholders_all_filled():
     html = bond_list_html(bond_list.build(_meta(s100100=14, s500100=12)))
     assert "{{" not in html
