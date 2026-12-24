@@ -492,11 +492,18 @@ def test_2027_copy_is_subtle_blessing_headline_then_detail():
             assert detail.strip(), style
             assert "愿" not in next_copy and "祝" not in next_copy, style
             for bad in ("量力而行", "别把游戏", "不用逼自己", "不用追进度",
-                        "别太用力", "别忘了", "别跟自己较劲"):
+                        "别太用力", "别忘了", "别跟自己较劲", "手气",
+                        "体力花得值", "卡池温柔", "松弛一点", "好好生活",
+                        "忙里偷闲", "节奏正好", "想刷的都能出"):
                 assert bad not in next_copy, (style, bad)
     assert "万事皆顺" in FINAL_COPY_SETS["signin"][0][1]
     assert "轻松游戏，福利拿满，常回迦看看。" in FINAL_COPY_SETS["signin"][0][1]
+    assert "细水长流" in FINAL_COPY_SETS["signin"][1][1]
     assert "时间自由" in FINAL_COPY_SETS["casual"][0][1]
+    assert "空闲常在" in FINAL_COPY_SETS["casual"][1][1]
     assert "沿途有风景" in FINAL_COPY_SETS["grind"][0][1]
-    assert "手气在线" in FINAL_COPY_SETS["whale"][0][1]
+    assert "步履生风" in FINAL_COPY_SETS["grind"][1][1]
+    assert "从者缘好" in FINAL_COPY_SETS["whale"][0][1]
+    assert "抽卡顺意" in FINAL_COPY_SETS["whale"][1][1]
     assert "刚刚好" in FINAL_COPY_SETS["balanced"][0][1]
+    assert "保持节奏" in FINAL_COPY_SETS["balanced"][1][1]
