@@ -415,25 +415,29 @@ def test_template_placeholders_all_filled_and_v5_layout():
 
 
 def test_player_style_tags_and_five_categories():
-    def st(clears=0, draws=0, full=True, battles=True):
+    def st(clears=0, draws=0, login_days=100, battles=True):
         b = {"events": [{}], "total_clears": clears} if battles else {}
-        att = {"full": True, "days": 358} if full else {}
-        return summary.build_style({"battles": b}, draws=draws, attendance=att)
-    assert st(1500, 2000) == {"key": "grind", "tags": ["肝帝", "重氪"]}
-    assert st(1500, 500) == {"key": "grind", "tags": ["肝帝"]}
-    assert st(50, 2000) == {"key": "whale", "tags": ["重氪"]}
-    assert st(50, 100, full=True) == {"key": "signin", "tags": ["签到党"]}
-    assert st(50, 100, full=False) == {"key": "casual", "tags": ["咸鱼"]}
-    assert st(300, 600, full=True) == {"key": "balanced", "tags": ["均衡党"]}
-    assert st(50, 100, full=True, battles=False) == {"key": "signin", "tags": ["签到党"]}
-    assert st(50, 100, full=False, battles=False) == {"key": "balanced", "tags": ["均衡党"]}
+        return summary.build_style({"battles": b}, draws=draws, login_days=login_days)
+    assert st(3000, 4000) == {"key": "grind", "tags": ["肝帝", "重氪"]}
+    assert st(3000, 2000) == {"key": "grind", "tags": ["肝帝"]}
+    assert st(2999, 2000) == {"key": "balanced", "tags": ["均衡党"]}
+    assert st(50, 4000) == {"key": "whale", "tags": ["重氪"]}
+    assert st(50, 3999, login_days=301)["key"] in {"signin", "balanced"}
+    assert st(50, 100, login_days=301) == {"key": "signin", "tags": ["签到党"]}
+    assert st(299, 999, login_days=301)["key"] == "signin"
+    assert st(300, 999, login_days=301)["key"] == "balanced"
+    assert st(50, 100, login_days=300)["key"] == "casual"
+    assert st(50, 100, login_days=300, battles=False)["key"] == "balanced"
+    assert st(50, 100, login_days=301, battles=False)["key"] == "signin"
+    assert st(399, 499, login_days=100) == {"key": "casual", "tags": ["咸鱼"]}
+    assert st(400, 499, login_days=100)["key"] == "balanced"
+    assert st(100, 1000, login_days=301)["key"] == "balanced"
     m = _battle_model()
     m["saved_at"] = _ts(2026, 4, 10)
     data = summary.build(m, saved_at=m["saved_at"], region="安卓", uid="000000001")
     assert data["style"]["key"] == "balanced"
     html = summary_html(data)
     assert "玩法标签" in html and "均衡党" in html
-
 
 def test_final_copy_ten_sets_stable_and_style_targeted():
     assert len(FINAL_COPY_SETS) == 5
@@ -443,6 +447,7 @@ def test_final_copy_ten_sets_stable_and_style_targeted():
     m["seq_days"] = 100
     m["saved_at"] = _ts(2026, 4, 10)
     data = summary.build(m, saved_at=m["saved_at"], region="安卓", uid="000000001")
+    data["login_days"] = 358
     idx = final_copy_index(data)
     assert 0 <= idx < 2
     assert summary_html(data) == summary_html(data)
@@ -455,7 +460,7 @@ def test_final_copy_ten_sets_stable_and_style_targeted():
             html = summary_html(d, copy_index=i)
             assert "{{" not in html
             for token in ("{year}", "{next}", "{clears}", "{ap}", "{apples}",
-                          "{five}", "{draws}", "{days}"):
+                          "{five}", "{draws}", "{days}", "{login_days}"):
                 assert token not in html
             assert "2027" in html and "年度回望" in html
             assert "测试标签" in html
@@ -466,7 +471,7 @@ def test_final_copy_ten_sets_stable_and_style_targeted():
         return summary_html(d, copy_index=i)
     assert "攻坚" in copy_for("grind") and "AP" in copy_for("grind")
     assert "抽" in copy_for("whale") and "五星" in copy_for("whale")
-    assert "全勤" in copy_for("signin") and "签到" in copy_for("signin")
+    assert "累计签到" in copy_for("signin") and "签到" in copy_for("signin")
     assert "摸鱼" in copy_for("casual") and "咸鱼" in copy_for("casual")
     assert "平衡" in copy_for("balanced") or "节奏" in copy_for("balanced")
     # 不同玩家会选到不同的套（至少出现两种索引）

@@ -559,16 +559,17 @@ def build_xp(model: dict, *, featured_map: dict | None = None,
 
 # ---------------- 玩法标签（结尾文案按标签生成） ----------------
 
-STYLE_GRIND_CLEARS = 1000
-STYLE_WHALE_DRAWS = 1500
-STYLE_SIGNIN_CLEARS = 300
-STYLE_SIGNIN_DRAWS = 500
-STYLE_CASUAL_CLEARS = 150
-STYLE_CASUAL_DRAWS = 300
+STYLE_GRIND_CLEARS = 3000
+STYLE_WHALE_DRAWS = 4000
+STYLE_SIGNIN_LOGIN_DAYS = 300        # strictly >
+STYLE_SIGNIN_CLEARS = 300            # unchanged <
+STYLE_SIGNIN_DRAWS = 1000            # <
+STYLE_CASUAL_CLEARS = 400            # <
+STYLE_CASUAL_DRAWS = 500             # <
 
 
 def build_style(model: dict, *, draws: int | None = None,
-                attendance: dict | None = None,
+                login_days: int | None = None,
                 battles: dict | None = None) -> dict:
     """按年度行为打玩法标签，返回 {"key": ..., "tags": [...]}。
 
@@ -577,7 +578,8 @@ def build_style(model: dict, *, draws: int | None = None,
     """
     model = model or {}
     d = int(draws if draws is not None else model.get("draws") or 0)
-    full = bool((attendance or {}).get("full"))
+    login_n = int(login_days if login_days is not None
+                  else model.get("login_days") or 0)
     b = battles if isinstance(battles, dict) else (model.get("battles") or {})
     has_battles = bool(b.get("events"))
     try:
@@ -589,7 +591,8 @@ def build_style(model: dict, *, draws: int | None = None,
         tags.append("肝帝")
     if d >= STYLE_WHALE_DRAWS:
         tags.append("重氪")
-    if (not tags and full and (not has_battles or clears < STYLE_SIGNIN_CLEARS)
+    if (not tags and login_n > STYLE_SIGNIN_LOGIN_DAYS
+            and (not has_battles or clears < STYLE_SIGNIN_CLEARS)
             and d < STYLE_SIGNIN_DRAWS):
         tags.append("签到党")
     if (not tags and has_battles and clears < STYLE_CASUAL_CLEARS
@@ -737,7 +740,7 @@ def build(model: dict, saved_at: int | None = None,
         battles["apple_equiv"] = (math.ceil(battles["total_ap"] / act_max)
                                   if act_max > 0 and battles["total_ap"] > 0 else 0)
 
-    style = build_style(model, draws=draws, attendance=attendance, battles=battles)
+    style = build_style(model, draws=draws, battles=battles)
     xp = build_xp(model)
     ident = player_identity.build(model, "")
     owner = {
@@ -763,6 +766,7 @@ def build(model: dict, saved_at: int | None = None,
         "owner": owner,
         "attendance": attendance,
         "style": style,
+        "login_days": int(model.get("login_days") or 0),
         "draws": draws,
         "bag_draws": bag_draws,
         "five": five_total,
