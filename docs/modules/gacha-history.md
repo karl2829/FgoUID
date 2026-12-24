@@ -3,7 +3,7 @@ module: gacha-history
 title: 抽卡记录
 status: stable
 updated: 2026-12-24
-code: [core/class_icons.py, core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/gacha_featured.py, core/gacha_types.py, core/rating.py, core/poolname.py, core/account_card.py, commands/gacha_history.py, commands/runtime.py]
+code: [core/class_icons.py, core/login.py, core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/gacha_featured.py, core/gacha_types.py, core/rating.py, core/poolname.py, core/account_card.py, commands/gacha_history.py, commands/runtime.py]
 tests: [tests/test_class_icons.py, tests/test_hist_store.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_pool_window.py, tests/test_gacha_types.py]
 depends: [login-import, gacha-event]
 ---
@@ -168,6 +168,8 @@ depends: [login-import, gacha-event]
   - **60 天没登录、期间抽过且记录已全部过期**：本次拉不到卡行、但非友情点 `num` 增量 >0 → 标记缺口（旧实现会漏报）。
   - `GAP_DAYS=60` 只用于辅助判断「上次没见过的池、本次零卡行但 num>0」是否算缺口（覆盖期间新开池抽完又过期）。
 - **旧缺口标记作废**：旧版断档判定未排除友情点，`hist_gap_ver < 2` 的 `hist_gaps` / `hist_incomplete` 不可信，读取时不再显示；下次同步清零并按新规则重写 `hist_gap_ver=2`。
+- **逐抽响应可能混入同从者其它日期池**：`第2部 终章 开幕！从者全骑推荐召唤` 这类每日轮换池，`gachadrawhistory` 按 `gachaId` 请求仍可能返回同一从者多天/多个 `gachaId` 的历史行（响应行自带 `gachaId`）。`core/login.py::filter_hist_rows` 必须按请求 `gachaId` 过滤后再进缓存/合并（无 `gachaId` 的旧格式行保留），探测池同样过滤；否则一个池会拿到 28 条卡行、`userGacha.num=2`，抽卡明细误判「记录有缺口」并把已抽数据标未统计。
+- **旧污染记录自动修复**：若旧档 `hist` 的卡行数 > `sync.nums[pid]`，或 `hist_base[pid].cards > hist_base[pid].num`，下次同步用 `hist_store.pools_needing_repair` 识别并强制重拉该池；成功拿到过滤后的新行时**替换该池旧历史并重置该池基线**（不合并脏行，不动其它池）。拿不到新行则保留旧数据并下次再试，不丢其它池记录。
 - **不再整段作废**（本轮 B 方案）：
   - 旧记录永久保留；新数据按池**并集去重**合并（同池按 `(giftType, objectId, createdAt)` 做多重集合取最大值，顺带修掉历史重复行）。
   - 缺口只写标记：`meta.sync.hist_gaps` 追加 `{from, to, days, missing, pools}`，并置 `hist_incomplete=True`。
@@ -463,6 +465,7 @@ depends: [login-import, gacha-event]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-24 | 修逐抽混池：`fetch_histories` 按响应 `gachaId` 过滤（每日全骑推荐召唤同从者多日期池）；新增 `hist_store.pools_needing_repair`，同步时对旧污染历史重拉并替换该池、重置基线；修复抽卡明细显示 2 抽/28 记录并误标「记录有缺口」 | 本次 |
 | 2026-12-23 | 断档判定排除友情点池；仅非友情点抽卡总数增长时才记缺口（无增长即使断档 >60 天也不提示不完整）；旧版 `hist_gaps` 标记作废并在下次同步重写 `hist_gap_ver=2`；补回归测试 | 本次 |
 | 2026-12-22 | 职阶图标统一：档案/年度抽卡记录的职阶图标改本地 `assets/cls_*`（无 jsDelivr 远程金图）；未定位占位改 `cls_unknown.png`，不再借用兽阶/问号 | 本次 |
 | 2026-12-19 | 抽卡排行前三名改用升级版 192px 金/银/铜月桂徽章（1 名带小星冠，银/铜区分 2/3）；与素材掉落/档案/硬币共用同一套素材 | 本次 |
