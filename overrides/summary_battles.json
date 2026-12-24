@@ -1,0 +1,43 @@
+{
+  "_说明": "年终总结「战历」活动配置：按年份登记冠位戴冠战/终章击退战，职阶→war/变体/图标；AP 为标称值（不含风暴罐），终章击退战关卡 ID 复用 event_schedule.json 的 variants。",
+  "years": {
+    "2026": {
+      "crown": {
+        "title": "冠位戴冠战",
+        "status": "已结束",
+        "scope": "七骑 + EX1 + EX2 · 9 职阶",
+        "war_prefix": "冠位戴冠战",
+        "name_keyword": "冠位钻研战",
+        "ap": 40,
+        "classes": [
+          {"key": "saber", "short": "剑", "name": "剑士", "icon": "cls_saber.png", "war": "冠位戴冠战\n剑士"},
+          {"key": "archer", "short": "弓", "name": "弓兵", "icon": "cls_archer.png", "war": "冠位戴冠战\n弓兵"},
+          {"key": "lancer", "short": "枪", "name": "枪兵", "icon": "cls_lancer.png", "war": "冠位戴冠战\n枪兵"},
+          {"key": "rider", "short": "骑", "name": "骑兵", "icon": "cls_rider.png", "war": "冠位戴冠战\n骑兵"},
+          {"key": "caster", "short": "术", "name": "魔术师", "icon": "cls_caster.png", "war": "冠位戴冠战\n魔术师"},
+          {"key": "assassin", "short": "杀", "name": "暗匿者", "icon": "cls_assassin.png", "war": "冠位戴冠战\n暗匿者"},
+          {"key": "berserker", "short": "狂", "name": "狂战士", "icon": "cls_berserker.png", "war": "冠位戴冠战\n狂战士"},
+          {"key": "extra1", "short": "EXⅠ", "name": "额外Ⅰ", "icon": "grand/emblems/class_motif_extra1_gold.png", "war": "冠位戴冠战\n额外职阶Ⅰ"},
+          {"key": "extra2", "short": "EXⅡ", "name": "额外Ⅱ", "icon": "grand/emblems/class_motif_extra2_gold.png", "war": "冠位戴冠战\n额外职阶Ⅱ"}
+        ]
+      },
+      "raid": {
+        "title": "终章击退战",
+        "status": "进行中 · 预计 12/27 结束",
+        "scope": "七骑 + 伪装者 · 8 职阶",
+        "schedule_event": "终章击退战",
+        "ap": 40,
+        "classes": [
+          {"key": "saber", "short": "剑", "name": "剑士", "icon": "cls_saber.png", "variant": "剑"},
+          {"key": "archer", "short": "弓", "name": "弓兵", "icon": "cls_archer.png", "variant": "弓"},
+          {"key": "lancer", "short": "枪", "name": "枪兵", "icon": "cls_lancer.png", "variant": "枪"},
+          {"key": "rider", "short": "骑", "name": "骑兵", "icon": "cls_rider.png", "variant": "骑"},
+          {"key": "caster", "short": "术", "name": "魔术师", "icon": "cls_caster.png", "variant": "术"},
+          {"key": "assassin", "short": "杀", "name": "暗匿者", "icon": "cls_assassin.png", "variant": "杀"},
+          {"key": "berserker", "short": "狂", "name": "狂战士", "icon": "cls_berserker.png", "variant": "狂"},
+          {"key": "pretender", "short": "伪", "name": "伪装者", "icon": "cls_pretender.png", "variant": "伪"}
+        ]
+      }
+    }
+  }
+}
