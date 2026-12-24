@@ -168,7 +168,8 @@ depends: [login-import, gacha-event]
   - **60 天没登录、期间抽过且记录已全部过期**：本次拉不到卡行、但非友情点 `num` 增量 >0 → 标记缺口（旧实现会漏报）。
   - `GAP_DAYS=60` 只用于辅助判断「上次没见过的池、本次零卡行但 num>0」是否算缺口（覆盖期间新开池抽完又过期）。
 - **旧缺口标记作废**：旧版断档判定未排除友情点，`hist_gap_ver < 2` 的 `hist_gaps` / `hist_incomplete` 不可信，读取时不再显示；下次同步清零并按新规则重写 `hist_gap_ver=2`。
-- **逐抽响应可能混入同从者其它日期池**：`第2部 终章 开幕！从者全骑推荐召唤` 这类每日轮换池，`gachadrawhistory` 按 `gachaId` 请求仍可能返回同一从者多天/多个 `gachaId` 的历史行（响应行自带 `gachaId`）。`core/login.py::filter_hist_rows` 必须按请求 `gachaId` 过滤后再进缓存/合并（无 `gachaId` 的旧格式行保留），探测池同样过滤；否则一个池会拿到 28 条卡行、`userGacha.num=2`，抽卡明细误判「记录有缺口」并把已抽数据标未统计。
+- **逐抽响应可能混入同系列其它日期池**：`第2部 终章 开幕！从者全骑推荐召唤` 这类每日轮换池，`gachadrawhistory` 按 `gachaId` 请求仍会返回同系列多天/多个 `gachaId` 的历史行；**部分响应行没有 `gachaId`（或同一批行会被各轮换池重复返回）**，只按 `gachaId` 过滤不够。`core/login.py::filter_hist_rows` 需先按请求 `gachaId`（行内存在时），再按该池开放窗口 `started_at..ended_at`（`gacha_names`，缺失时用 `userGacha.createdAt/updatedAt` 兜底）过滤后，才能进缓存/合并；探测池也按同样规则。否则一个池会拿到 28 条卡行、`userGacha.num=2`，抽卡明细误判「记录有缺口」并把已抽数据标未统计。
+  - 旧同步已落盘的混池由 `pools_needing_repair` 识别（卡行数 > `userGacha.num` 或基线 cards > num），下次登录/`fgo刷新` 强制重拉并按上述窗口过滤后调用 `apply_repairs` 替换，同时重建 `hist_base`；`500139` 这类早于记录起点的 partial 池不当作污染。
 - **旧污染记录自动修复**：若旧档 `hist` 的卡行数 > `sync.nums[pid]`，或 `hist_base[pid].cards > hist_base[pid].num`，下次同步用 `hist_store.pools_needing_repair` 识别并强制重拉该池；成功拿到过滤后的新行时**替换该池旧历史并重置该池基线**（不合并脏行，不动其它池）。拿不到新行则保留旧数据并下次再试，不丢其它池记录。
 - **不再整段作废**（本轮 B 方案）：
   - 旧记录永久保留；新数据按池**并集去重**合并（同池按 `(giftType, objectId, createdAt)` 做多重集合取最大值，顺带修掉历史重复行）。
@@ -465,6 +466,7 @@ depends: [login-import, gacha-event]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-25 | 修逐抽混池二次修复：`filter_hist_rows` 增加按卡池开放窗口过滤（`gacha_names.started_at..ended_at`，缺失用 `userGacha` 兜底），覆盖无 `gachaId` 的轮换系列；旧混池下次刷新自动重拉替换并重建基线；补窗口过滤测试 | 本次 |
 | 2026-12-25 | 年终总结 V5 定版：跨模块收口 `pool_five` 多池五星归属、`TIER_STYLE` 统一评级/出货率色、玩法标签/XP 画像与 10 套结尾文案；本模块抽卡口径不变 | 本次 |
 | 2026-12-24 | 年度模型 `card_model` 新增 `pool_five`：复刻/多 UP 池的年度 5★ 归属按逐抽证据 + 首次池/各 UP 池保底拆分（年度卡读取；`grid_year` 口径不变），详见 `DATA-RULES.md` §2.7 | 本次 |
 | 2026-12-24 | 御主头像兜底：档案卡/年度与全部记录卡/最近抽卡/时间轴无中意从者时，按 `model.gender` 取主角头像 `assets/master_face_equip00001/00002.png`；文字仍「未设置」；新增 `test_master_avatar_fallback` | 本次 |

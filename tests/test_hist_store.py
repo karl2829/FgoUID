@@ -206,6 +206,65 @@ def test_filter_hist_rows_only_keeps_requested_gacha():
     assert [r["createdAt"] for r in kept] == [3, 4]
 
 
+def test_filter_hist_rows_splits_rotation_series_by_open_window():
+    """轮换系列整批下发且行内 gachaId 缺失时，按各池开放窗口拆回各自的记录。"""
+    from core.login import filter_hist_rows
+
+    raw = [
+        {"giftType": 1, "objectId": 1, "createdAt": 50},   # 12-13 池
+        {"giftType": 1, "objectId": 2, "createdAt": 100},  # 12-18 池
+        {"giftType": 1, "objectId": 3, "createdAt": 150},
+        {"giftType": 1, "objectId": 4, "createdAt": 200},  # 12-24 池
+        {"giftType": 2, "objectId": 9, "createdAt": 100},  # 同窗口道具行
+    ]
+    a = filter_hist_rows(raw, "1", 1, 75)
+    b = filter_hist_rows(raw, "2", 76, 175)
+    c = filter_hist_rows(raw, "3", 176, 250)
+    assert [r["objectId"] for r in a] == [1]
+    assert [r["objectId"] for r in b] == [2, 3, 9]
+    assert [r["objectId"] for r in c] == [4]
+    # 行内 gachaId 存在且属于别的池时，即使在窗口内也不能留下
+    wrong = [{"gachaId": "9", "giftType": 1, "objectId": 5, "createdAt": 100}]
+    assert filter_hist_rows(wrong, "2", 76, 175) == []
+
+
+def test_hist_windows_falls_back_to_user_gacha_times():
+    from core import login
+
+    windows = login._hist_windows({"userGacha": [
+        {"gachaId": 999999991, "createdAt": 100, "updatedAt": 200},
+        {"gachaId": 999999992, "createdAt": 300, "closedAt": 400},
+    ]})
+    assert windows[999999991] == (100, 200)
+    assert windows[999999992] == (300, 400)
+
+
+def test_fetch_histories_filters_series_rows_by_window(monkeypatch):
+    """gachadrawhistory 整系列返回时，fetch_histories 按各池窗口拆行后再落盘。"""
+    import asyncio
+    from core import login
+
+    monkeypatch.setattr(login, "_hist_windows",
+                        lambda rep: {1: (100, 200), 2: (300, 400)})
+    monkeypatch.setattr(login, "is_friend_point", lambda gid: False)
+
+    def fake_ac(_st, _key, _usk, extra=None):
+        rows = [
+            {"giftType": 1, "objectId": 11, "createdAt": 150},
+            {"giftType": 1, "objectId": 22, "createdAt": 350},
+        ]
+        return ({"cache": {"replaced": {"userGachaDrawHistory": rows}}}, _usk)
+
+    monkeypatch.setattr(login, "ac_action", fake_ac)
+    rep = {"userGacha": [{"gachaId": 1, "num": 1, "createdAt": 100},
+                         {"gachaId": 2, "num": 1, "createdAt": 300}]}
+    hist, _usk, handled = asyncio.run(
+        login.fetch_histories({}, rep, "u", only={1, 2}, delay=0))
+    assert handled == {1, 2}
+    assert [r["objectId"] for r in hist["1"]] == [11]
+    assert [r["objectId"] for r in hist["2"]] == [22]
+
+
 def test_pools_needing_repair_detects_cards_over_num_and_bad_base():
     rows = [[1, 100, t] for t in range(28)]
     hist = {"5004288": rows, "5004311": [[1, 200, 1], [1, 201, 2]],
