@@ -414,6 +414,69 @@ def test_template_placeholders_all_filled_and_v5_layout():
     assert "2026-04-10" in html
 
 
+def test_xp_favorite_servant_is_weighted_into_personas():
+    m = _xp_model()
+    m["year_pool_draws"] = [
+        {"gid": 3, "name": "池3", "kind": "限定", "draws": 50, "ts": 0}]
+    m["push"] = {"svt_id": 100300, "name": "中意萝莉", "face": "face_100300.png",
+                 "face_url": "https://example.invalid/100300.png"}
+    xp = summary.build_xp(m, featured_map={3: [504500]}, svt_info=XP_INFO,
+                          strong_ids=set())
+    assert xp["available"] is True
+    assert xp["draws_considered"] == 50
+    assert "熟女党" in xp["tags"] and "萝莉控" in xp["tags"]
+    fav = xp["favorite"]
+    assert fav["svt_id"] == 100300 and fav["name"] == "中意萝莉"
+    assert fav["class_cn"] == "弓兵"
+    assert fav["bonus"] == 25 and fav["share"] == pytest.approx(25 / 75 * 100, abs=.1)
+    # 中意从者只计入画像权重，不混进 UP 投入榜
+    assert [(x["svt_id"], x["draws"]) for x in xp["top"]] == [(504500, 50)]
+
+
+def test_hero_owner_push_and_xp_right_side_render():
+    m = _battle_model()
+    m["seq_days"] = 100
+    m["saved_at"] = _ts(2026, 4, 10)
+    m["push"] = {"name": "中意萝莉", "svt_id": 100300,
+                 "face": "face_100300.png", "face_url": "https://example.invalid/100300.png"}
+    data = summary.build(m, saved_at=m["saved_at"], region="安卓", uid="000000001")
+    assert data["owner"]["push_name"] == "中意萝莉"
+    assert data["owner"]["push_face"] == "face_100300.png"
+    data["xp"] = {
+        "available": True, "tags": ["熟女党", "强度党", "兽控"],
+        "quote_tags": ["熟女党", "强度党"],
+        "personas": [{"label": "熟女党", "share": 66.7},
+                     {"label": "强度党", "share": 50.0},
+                     {"label": "兽控", "share": 33.3}],
+        "verdict": "测试诊断", "top": [],
+        "favorite": {"svt_id": 100300, "name": "中意萝莉", "class_cn": "弓兵",
+                     "tags": ["萝莉控"], "face": "face_100300.png",
+                     "face_url": "https://example.invalid/100300.png"},
+    }
+    html = summary_html(data, copy_index=0)
+    assert "中意从者" in html and "已计入 XP 画像" in html
+    assert "偏好成分" in html and "熟女党" in html
+    assert 'style="width:66.7%"' in html and 'style="width:50.0%"' in html
+    assert 'style="width:160' not in html  # 条形宽度失真是错的
+    assert "测试诊断" in html
+    assert '<div class="push">' in html and "中意萝莉" in html
+    assert '<div class="xpfav">' in html
+    # 2026 回望分段，字号提升，双栏拉伸对齐
+    assert '<div class="ftxt"><p>' in html
+    assert "font-size:16.5px" in html and "align-items:stretch" in html
+
+
+def test_xp_unavailable_renders_empty_favorite_placeholder():
+    m = _battle_model()
+    m["saved_at"] = _ts(2026, 4, 10)
+    data = summary.build(m, saved_at=m["saved_at"], region="安卓", uid="000000001")
+    data["xp"] = {"available": False, "tags": [], "quote_tags": [], "personas": [],
+                  "verdict": "", "top": [], "favorite": None}
+    html = summary_html(data)
+    assert "中意从者" in html and "未设置" in html
+    assert "偏好成分" not in html
+
+
 def test_player_style_tags_and_five_categories():
     def st(clears=0, draws=0, login_days=100, battles=True):
         b = {"events": [{}], "total_clears": clears} if battles else {}
@@ -464,6 +527,8 @@ def test_final_copy_ten_sets_stable_and_style_targeted():
                 assert token not in html
             assert "2027" in html and "年度回望" in html
             assert "测试标签" in html
+            year_col = html.split('<div class="ftxt">', 1)[1].split("</div>", 1)[0]
+            assert year_col.count("<p>") >= 2, (style_key, i)
     # 分类文案各有侧重，不是同一套换皮
     def copy_for(style_key, i=0):
         d = dict(data)
