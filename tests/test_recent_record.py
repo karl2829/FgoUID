@@ -82,7 +82,11 @@ def test_pool_not_covering_opening_day_is_excluded(monkeypatch):
 
 def test_pool_with_missing_draws_is_excluded(monkeypatch):
     """卡行数和 num 对不上 → 记录有缺口，不纳入。"""
-    now = int(time.time())
+    from datetime import datetime
+
+    # 固定在当天中午，避免 00:00 附近 now - 700 跨天被误判成未覆盖开池首日
+    now = int(datetime.now().replace(hour=12, minute=0, second=0,
+                                     microsecond=0).timestamp())
     gacha = {0: {"name": "起点池", "gtype": "stone", "started_at": now - 800},
              1: {"name": "缺记录池", "gtype": "stone", "started_at": now - 700}}
     _patch(monkeypatch, gacha, SVT, CE)
