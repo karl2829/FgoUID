@@ -4,7 +4,7 @@ title: 登录 / 导入
 status: stable
 updated: 2026-12-24
 code: [core/login.py, core/import_json.py, core/import_stage.py, core/import_meta.py, core/journey.py, core/snapshot.py, core/userprofile.py, core/profile_store.py, core/usv.py, commands/login_import.py, commands/runtime.py]
-tests: [tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py, tests/test_account_region.py, tests/test_import_stage.py, tests/test_usv_raw.py]
+tests: [tests/test_master_avatar_fallback.py, tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py, tests/test_account_region.py, tests/test_import_stage.py, tests/test_usv_raw.py]
 depends: []
 ---
 
@@ -46,7 +46,7 @@ depends: []
 | `fgo导入 [苹果/安卓/渠道]`（先私聊发文件）| 用户 | 先私聊发 `.txt` / `.json` / `.php` 抓包响应文件（抓包工具按 `ac.php` 路径存成 `.php` 也认），再发本命令；文件暂存 5 分钟，命令才解析建档；群聊不支持文件 |
 | `fgo导入帮助` / `fgo导入教程` / `fgo导入说明` | 用户 | 文字返回完整抓包导入步骤、区服写法、隐私提醒和常见错误（不涉及扫码/导入）|
 | `fgo刷新` | 用户 | 只拉抽数变化的池子；成功后出「抽卡记录」图（不是档案卡）|
-| 游戏 `topLogin` | B站 SDK / 导入包 | 从者/图鉴/礼装/御主礼装/抽卡/羁绊 |
+| 游戏 `topLogin` | B站 SDK / 导入包 | 从者/图鉴/礼装/御主礼装/抽卡/羁绊；`userGame.genderType`（1 男/2 女）落 `model.gender` |
 
 ## 4. 输出
 
@@ -61,7 +61,7 @@ depends: []
 
 | 数据 | 位置 | 说明 |
 |---|---|---|
-| 账号汇总模型 | `data/FGOUID/users/<region>/<uid>.json.gz` → `model` | 当前年度统计/御主信息 |
+| 账号汇总模型 | `data/FGOUID/users/<region>/<uid>.json.gz` → `model` | 当前年度统计/御主信息（含 `model.gender`，旧档需刷新/重登/导入补齐）|
 | 旅程汇总 | 同文件 `model.journey` | 起点/持有/百级/十绊/主线/推荐从者；同步时算，旧档需刷新 |
 | 原始快照数组 | 同文件 `meta.usv_raw` / `coll_raw` / `gacha_raw` | 登录时解析出的原始行 |
 | 详细抽卡记录 | 同文件 `meta.sync.hist` | 累积保留，最多 730 天 / 20 万行；关“保留抽卡记录”则不存 |
@@ -216,6 +216,7 @@ python tools/self_login.py forget --qq <QQ>     # 只删这个人的凭据（不
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-24 | 登录/刷新/导入把 `userGame.genderType`（1 男/2 女）归一化写入 `model.gender`；旧档缺该字段需刷新/重登/导入，卡面在缺性别时默认男主头像 | 本次 |
 | 2026-12-23 | 共享 `commands/runtime.py`/卡池数据读取更新（特殊池可获得名单字段），本模块行为未变 | 本次 |
 | 2026-12-08 | 建立模块文档（P1）| 本次 |
 | 2026-12-09 | 随活动/卡池官网公告重构核对（规则未变）| 本次 |

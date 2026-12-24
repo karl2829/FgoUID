@@ -16,6 +16,7 @@ from collections import Counter
 from pathlib import Path
 
 from . import db as _db
+from . import player_identity
 from . import gacha_featured as _gacha_featured
 from . import hist_store
 from .gacha_types import (KIND_BAG, KIND_FRIEND, KIND_LIMITED, KIND_SPECIAL,
@@ -527,13 +528,14 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
     m = model or {}
     push = m.get("push") or {}
     display_uid = str(uid or "").split(":")[-1]
+    master_face, master_face_url = player_identity.push_face(m)
     master = {
         "name": str(m.get("name") or "未知御主"),
         "lv": int(m.get("lv") or 0),
         "uid": str(m.get("friend_code") or display_uid or ""),
         "push_name": str(push.get("name") or ""),
-        "face": str(push.get("face") or ""),
-        "face_url": str(push.get("face_url") or ""),
+        "face": master_face,
+        "face_url": master_face_url,
         "start": str(m.get("start") or "未知"),
         "login_days": int(m.get("login_days") or 0),
         "seq_days": int(m.get("seq_days") or 0),
