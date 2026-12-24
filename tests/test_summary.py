@@ -461,6 +461,7 @@ def test_removed_favorite_and_preference_bars_not_rendered():
     # 2026 回望分段，字号提升，双栏拉伸对齐
     assert '<div class="ftxt"><p>' in html
     assert "font-size:16.5px" in html and "align-items:stretch" in html
+    assert 'class="xpdiag"' in html and 'class="xpright"' not in html
 
 def test_xp_unavailable_renders_clean_right_column():
     m = _battle_model()
@@ -471,7 +472,7 @@ def test_xp_unavailable_renders_clean_right_column():
     html = summary_html(data)
     assert "PREFERENCE DECODED" in html
     assert "中意从者" not in html and "偏好成分" not in html
-    assert 'style="width:' not in html.split('class="xpright"', 1)[-1].split("</div></div>", 1)[0]
+    assert 'class="xpright"' not in html and 'class="xpdiag"' in html
 
 
 def test_player_style_tags_and_five_categories():
