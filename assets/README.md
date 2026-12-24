@@ -7,7 +7,7 @@
 | `cls_<class>.png` / `cls_<class>_silver.png` / `cls_<class>_bronze.png` | 统一职阶图标（176×176，官方菱形徽章；4/5★金、3★银、1/2★铜；金档不带 `_gold` 后缀）。**优先使用解包素材**：由 `tools/make_class_icons.py` 映射解包 `DownloadClassIconsAtlas` 切片生成（全部 15 职阶 × 3 档），**不要手改/删**；全卡经 `core/class_icons.py` 取用。缺解包切片先提醒维护者补充，不要用 CDN/截图替代 |
 | `cls_unknown.png` | 未知/未定位职阶问号占位（解包暂无官方 unknown 切片；兽阶已改用真实解包兽阶图，未定位不再借用兽阶图）。拿到解包未知图标后替换并告知维护者 |
 | `master_face_equip00001.png` / `master_face_equip00002.png` | 御主头像（男/女，256×256）；来源 Atlas `MasterFace/equip00001|00002`（fgo-wiki `assets/masters/`）；由 `core/player_identity.py` 按 `model.gender` 选用；无中意从者时个人卡用作兜底，年终卡主视觉固定展示御主头像 |
-| `master_figure_equip00001.png` / `master_figure_equip00002.png` | 御主半身像（男/女，1024×1024 透明 PNG）；来源 Atlas `MasterFigure/equip00001|00002`（fgo-wiki `assets/masters/`）；由 `core/player_identity.py::master_figure_for()` 选用，年终卡主视觉右侧使用 |
+| `master_figure_equip00001.png` / `master_figure_equip00002.png` | 御主半身像（男/女，透明 PNG；源图 1024×1024，随包按 alpha 裁掉透明边后男 446×1024 / 女 630×1013）；来源 Atlas `MasterFigure/equip00001|00002`（fgo-wiki `assets/masters/`）；由 `core/player_identity.py::master_figure_for()` 选用，年终卡主视觉右侧使用 |
 | `item_100.png` | 金苹果图标（Atlas `Items/100.png`，fgo-wiki `assets/items/100.png`）；战历 AP 折算展示用 |
 | `star1.png`~`star5.png` | 星级整条图（解包 CommonUIAtlas，1★~5★）；`card/assets/` 也放一份（从者卡模板指向那里） |
 | `all_gold.png` | ALL 星芒图标（御主档案卡职阶分布列）|
