@@ -385,7 +385,7 @@ def _xp_zone(model: dict) -> str:
         f'<div class="xpghost">XP</div><div class="xpcols">'
         f'<div class="xpleft"><div class="xphead"><span class="k">你 的 年 度 X P</span></div>'
         f'<div class="xptags">{tag_html}</div>'
-        f'<div class="xpsub">今年最舍得交石头的 5★ UP</div>{rows_html}</div></div>'
+        f'<div class="xpsub xplist">今年最舍得交石头的 5★ UP</div>{rows_html}</div></div>'
         f'<div class="xpdiag"><div class="k">PREFERENCE DECODED　·　X P 诊 断</div>'
         f'<div class="xpquote">{quote}</div>'
         f'<div class="xpsmall">按 5★ UP 投入估算</div></div>')
@@ -412,7 +412,9 @@ def _final_eggs(model: dict) -> str:
     style_tags = (model.get("style") or {}).get("tags") or []
     if style_tags:
         eggs.append(f'<div class="egg">玩法标签：<b>{_esc(" / ".join(str(x) for x in style_tags))}</b></div>')
-    eggs.append(f'<div class="egg">欧非评级：<b>{_esc(model.get("tier") or "—")}</b></div>')
+    tier_style = _esc(model.get("tier_style") or f'color:{model.get("tier_color") or "#E3C36B"}')
+    eggs.append(f'<div class="egg">欧非评级：<b style="{tier_style}">'
+                f'{_esc(model.get("tier") or "—")}</b></div>')
     worst = model.get("worst_pool")
     if worst:
         eggs.append(f'<div class="egg">最非池：<b>{_esc(_short(worst.get("name"), 14))}</b></div>')
@@ -480,6 +482,8 @@ def summary_html(model: dict, copy_index: int | None = None) -> str:
         "RATE": f"{rate:.2f}",
         "RATE_MARK": f"{rate_mark:.2f}",
         "TIER": esc(model.get("tier") or ""),
+        "TIER_STYLE": esc(model.get("tier_style") or
+                          f'color:{model.get("tier_color") or "#E3C36B"}'),
         "DRAWS": f'{int(model.get("draws") or 0):,}',
         "AVG": f'{float(model.get("avg") or 0):.1f}',
         "PURE_DRAWS": f"{pure_draws:,}",

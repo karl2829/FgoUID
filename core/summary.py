@@ -539,7 +539,7 @@ def build_xp(model: dict, *, featured_map: dict | None = None,
     scores, per = _xp_personas(persona_weights, svt_info, strong)
     labels = [x[0] for x in scores[:3]]
     total_invest = sum(persona_weights.values()) or 1
-    ranked = sorted(invest.items(), key=lambda kv: (-kv[1], kv[0]))[:4]
+    ranked = sorted(invest.items(), key=lambda kv: (-kv[1], kv[0]))[:5]
     base_total = up_total or 1
     top = []
     for sid, draws in ranked:
