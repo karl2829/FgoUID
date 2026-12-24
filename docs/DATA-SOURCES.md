@@ -235,7 +235,7 @@ fgo<功能>
 | `svt_voice` | wiki 从者召唤台词 | `tools/sync_voice.py` |
 | `svt_ascension` / `svt_forms` | **wiki `data/ascension.json`**（原 Atlas nice；`forms` 含阶段/灵衣/属性覆盖）| `tools/sync_ascension.py` |
 | `aliases` | wiki alias_map + 例外表 + 自定义 | `fix_default_aliases` / `aliases.py` |
-| `item_names` | **wiki `data/material_drops.json`**（CN 物品名优先，JP 兜底；含 type/icon/farmable）| `tools/sync_material_drops.py` |
+| `item_names` | **wiki `data/material_drops.json`**（CN 物品名优先，JP 兜底；含 type/icon/background/priority/farmable 与起止时间 `started_at`/`ended_at`）| `tools/sync_material_drops.py` |
 | `material_drop_quests` | **wiki `data/material_drops.json`**（JP 常驻自由本/白纸化/常驻戴冠战掉落样本；含 category/enemies）| `tools/sync_material_drops.py` |
 | `weekly_sets` | 历史脚本（当前流水线未更新）| — |
 

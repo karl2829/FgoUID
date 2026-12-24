@@ -61,6 +61,8 @@ def main() -> int:
             int(it.get("drop_priority") or 0),
             int(it.get("priority") or 0),
             int(bool(it.get("farmable"))),
+            int(it.get("started_at") or 0),
+            int(it.get("ended_at") or 0),
         ))
 
     drop_rows = []
@@ -152,7 +154,9 @@ def main() -> int:
             background TEXT,
             drop_priority INTEGER,
             priority INTEGER,
-            farmable INTEGER
+            farmable INTEGER,
+            started_at INTEGER DEFAULT 0,
+            ended_at INTEGER DEFAULT 0
         );
         """)
         con.executemany(
@@ -160,7 +164,8 @@ def main() -> int:
             "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", drop_rows)
         con.executemany(
             "INSERT OR REPLACE INTO item_names(id,name,name_jp,name_region,type,icon,"
-            "background,drop_priority,priority,farmable) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            "background,drop_priority,priority,farmable,started_at,ended_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
             item_rows)
         con.commit()
     finally:
