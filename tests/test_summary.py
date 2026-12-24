@@ -7,7 +7,7 @@ from datetime import datetime
 import pytest
 
 from core import summary
-from core.summary_card import summary_html
+from core.summary_card import FINAL_COPY_SETS, final_copy_index, summary_html
 from core.summary_battles import build_battles
 
 
@@ -412,3 +412,31 @@ def test_template_placeholders_all_filled_and_v5_layout():
     assert "通关副本" not in html
     # 数据截至与生成日期
     assert "2026-04-10" in html
+
+
+def test_final_copy_five_variants_stable_per_player():
+    assert len(FINAL_COPY_SETS) >= 5
+    m = _battle_model()
+    m["seq_days"] = 100
+    m["saved_at"] = _ts(2026, 4, 10)
+    data = summary.build(m, saved_at=m["saved_at"], region="安卓", uid="000000001")
+    idx = final_copy_index(data)
+    assert summary_html(data) == summary_html(data)
+    assert final_copy_index(data) == idx
+    b = data["battles"]
+    clears = f'{int(b["total_clears"]):,}'
+    ap = f'{int(b["total_ap"]):,}'
+    apples = f'{int(b["apple_equiv"]):,}'
+    for i in range(len(FINAL_COPY_SETS)):
+        html = summary_html(data, copy_index=i)
+        assert "{{" not in html
+        assert clears in html and ap in html and apples in html
+        assert "年度回望" in html and "2027" in html
+        assert "金光" not in html and "年度总结" not in html
+    # 不同玩家至少有一个会选到不同的文案套
+    idxs = set()
+    for n in range(1, 30):
+        d2 = dict(data)
+        d2["owner"] = dict(data["owner"], uid=f"0000000{n:02d}")
+        idxs.add(final_copy_index(d2))
+    assert len(idxs) >= 2
