@@ -116,6 +116,7 @@ depends: [login-import, wiki-data]
 - 数据：`meta["bonds"]`（同步时存的羁绊等级 `userSvtCollection.friendshipRank`）与 `meta["bonds_exceed"]`（`userSvtCollection.friendshipExceedCount`，喂梦火突破次数；官方登录响应确有该字段）。**羁绊上限 = `min(15, 10 + friendshipExceedCount)`**，例如杀狐 11 级、`friendshipExceedCount=2` → `11/12`。
 - 版式：按羁绊等级分行（15→1），默认只看 ≥10；说明行放在身份条下方，不再放页眉/右上角。
 - **头像右上角徽章**：每个头像显示 `当前羁绊/上限`（如 `11/12`、`14/14`、`10/10`；`全部` 模式下低羁绊也显示 `5/10`），字号随头像尺寸自适应；旧档未存 `bonds_exceed` 时只显示当前等级，不猜上限，刷新后补全。
+- **羁绊未满统计**：卡片 `羁绊 10+` 标签后紧跟「羁绊未满 N 位」，统计当前筛选范围内 `rank >= 10` 且 `rank < rank_max`（未达到该从者当前羁绊上限，如 `11/12`、`10/12`）的从者；`10/10`、`14/14`、`15/15` 算已满不计数；旧档缺 `bonds_exceed` 的从者上限未知，不猜也不计入；文字版同步带出该统计。
 - 头像自适应：`shown<50` 100px/9 列；`50–99` 86px/10 列；`100–199` 74px/12 列；`≥200` 64px/13 列。
 - 上限 200 骑；超过时只展示前 200，并在内容末尾提示「另有 N 骑未展示」，不再显示固定操作说明。
 - 身份条与「我的从者」一致：96px 中意从者头像 + 27px 御主名（`core/nickname.py` 解析颜色）+ 18px 游戏 UID；不显示中意从者名。
@@ -367,7 +368,7 @@ depends: [login-import, wiki-data]
 - 重复副本合并：`tests/test_usv_raw.py` 覆盖同一 `svtId` 的 120/90 两行按两种顺序进入时都取 120，
   且保留最早 `createdAt`、累加宝具等级，并验证 `我的从者` 不会漏掉 120 级副本
 - 身份条：`tests/test_bond_list.py`、`tests/test_servant_levels_card.py`、`tests/test_personal_identity_cards.py` 覆盖有/无中意从者
-- 羁绊上限：`tests/test_bond_list.py` 覆盖 `friendshipExceedCount` → `rank/rank_max`、15 封顶、旧档缺字段只显示当前等级，以及头像右上角 `.bd` 徽章渲染
+- 羁绊上限：`tests/test_bond_list.py` 覆盖 `friendshipExceedCount` → `rank/rank_max`、15 封顶、旧档缺字段只显示当前等级、头像右上角 `.bd` 徽章渲染，以及「羁绊未满 N 位」统计（10+/满羁绊/缺字段/文字版）
 - 手工：`fgo档案`、`fgo周常`、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊`；图鉴分母与游戏内对照。
 - 手工：`fgo我的从者`、`fgo我的百级从者`；核对 120 / 101–119 / 100 分节与同等级职阶顺序。
 - 我的道具：`tests/test_item_list.py`、`tests/test_item_list_card.py` 覆盖 `items_raw` 提取过滤/去重、5 个货币字段合并与覆盖、隐藏分组/未知 type、四分组顺序与重要度排序、文字/图片降级、图标占位、身份条/页脚/旧档提示；`tests/test_help_card.py` 覆盖帮助入口；手工对照游戏持有道具一览。
@@ -394,6 +395,7 @@ depends: [login-import, wiki-data]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-25 | `fgo我的羁绊` 在「羁绊 10+」标签后新增「羁绊未满 N 位」统计：当前筛选范围内羁绊 ≥10 且未达上限（如 11/12；10/10、14/14 不算）的数量；旧档缺 `bonds_exceed` 不计入；文字版同步；补测试 | 本次 |
 | 2026-12-25 | 修复撤下冠位从者后的渲染：跳过 `userSvtGrand` 空壳/`svtId=0` 记录，`normalize_slots` 过滤畸形空占位；空席返回完整 `.gbs > .gbc.gbvac` 卡背，不再出现窄半卡、问号职阶、Lv.0 或第 10 席；补测试 | 本次 |
 | 2026-12-24 | 通用御主身份入口：`player_identity.name_plain/name_html` 统一昵称解析并清理尾部空白，`master_figure_for` 提供半身像素材；个人卡仍优中意从者，年终卡固定展示御主头像/半身像；各卡片昵称改走统一入口 | 本次 |
 | 2026-12-24 | 御主头像兜底：无中意从者时按 `userGame.genderType`（1 男/2 女）取 `assets/master_face_equip00001/00002.png`；覆盖身份条（我的从者/羁绊/图鉴/硬币/道具）、档案卡、年度/全部记录卡、最近抽卡、时间轴、旅程卡、道具卡本地头像保留；`card_model` 记 `model.gender`，旧档未刷新默认男主；新增 `test_master_avatar_fallback` | 本次 |
