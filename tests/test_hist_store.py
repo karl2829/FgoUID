@@ -233,14 +233,18 @@ def test_apply_repairs_replaces_only_repaired_pool():
     assert merged["2"] == [[1, 200, 2]]
 
 
-def test_repair_then_ledger_counts_latest_draw():
+def test_repair_then_ledger_counts_latest_draw(monkeypatch):
     """修复后 5004288（2 抽）不再因混入旧的 28 条记录而判「记录有缺口」。"""
     from core import draw_ledger
 
     now = int(time.time())
+    # 固定同一天的卡池/记录，避免测试跨午夜时被「未覆盖开池首日」干扰
+    monkeypatch.setattr(draw_ledger, "gacha_table_for", lambda meta: {
+        5004288: {"name": "示意池", "gtype": "stone", "started_at": now - 10,
+                  "ended_at": now + 86400, "featured": set(), "available": set()}})
     # 同一天的两抽 + 7 条道具行（只是示意结构）
-    hist = {"5004288": [[1, 9405200, now - 100], [1, 9408510, now - 50]]
-            + [[2, 3, now - 20 - i] for i in range(7)]}
+    hist = {"5004288": [[1, 9405200, now - 5], [1, 9408510, now - 4]]
+            + [[2, 3, now - 3 - i] for i in range(7)]}
     meta = {"sync": {
         "hist": hist, "nums": {"5004288": 2},
         "hist_base": {"5004288": {"num": 2, "cards": 2}},
