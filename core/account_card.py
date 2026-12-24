@@ -1372,10 +1372,16 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
     grand = []
     for r in (rep.get("userSvtGrand") or []):
         try:
-            sid = int(r["svtId"])
+            sid = int(r.get("svtId") or 0)
         except (TypeError, ValueError):
             continue
+        # 撤下冠位后游戏可能残留 svtId=0 / 查不到从者数据的空壳记录：不生成卡片，
+        # 缺的席位交给 normalize_slots 补一张纯卡背（避免问号职阶 + Lv.0 + 第 10 席）。
+        if sid <= 0:
+            continue
         meta = svt.get(sid) or {}
+        if not meta:
+            continue
         ces = []
         for slot_no, k in enumerate(("equipTarget1", "equipTarget2", "equipTarget3"), start=1):
             e = r.get(k)
