@@ -84,14 +84,26 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .hero-sub{font-size:13px;line-height:1.65;letter-spacing:.07em;color:var(--txt2);margin-top:13px}
 .hero-sub b{font-weight:400;color:var(--num);text-shadow:0 0 20px rgba(255,233,174,.35)}
 .hero-sub .arrow{color:var(--gold);padding:0 8px}
-.owner{display:flex;align-items:center;gap:12px;margin-top:21px}
-.oava{width:54px;height:54px;flex:0 0 54px;border-radius:50%;padding:2px;position:relative;
+.owner{display:flex;align-items:center;gap:15px;margin-top:22px}
+.oava{width:72px;height:72px;flex:0 0 72px;border-radius:50%;padding:3px;position:relative;
  background:linear-gradient(140deg,#FFF2C3,#C69238 48%,#5B3A10);
- box-shadow:0 0 22px rgba(226,189,109,.22)}
+ box-shadow:0 0 28px rgba(226,189,109,.28)}
 .oava img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}
-.onm{font-size:17px;color:var(--ink);letter-spacing:.04em;line-height:1.25}
-.ometa{font-size:9.5px;color:var(--txt3);letter-spacing:.09em;margin-top:4px}
-.hchips{display:flex;gap:7px;margin-left:auto}
+.otx{min-width:0}
+.onm{font-size:24px;color:var(--ink);letter-spacing:.04em;line-height:1.22}
+.ometa{font-size:10.5px;color:var(--txt3);letter-spacing:.07em;margin-top:6px}
+.hchips{display:flex;gap:7px;margin-left:auto;flex:0 0 auto}
+.push{display:flex;align-items:center;gap:11px;margin-top:15px;padding:8px 14px 8px 9px;width:fit-content;max-width:100%;
+ background:linear-gradient(90deg,rgba(226,189,109,.11),rgba(255,255,255,.018));
+ border-left:2px solid rgba(226,189,109,.62)}
+.push.empty{opacity:.58}
+.pav{width:46px;height:46px;flex:0 0 46px;border-radius:50%;padding:2px;overflow:hidden;
+ background:linear-gradient(140deg,#FFF0BD,#A67323)}
+.pav img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}
+.pav .pno,.xpfav .pno{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:50%;background:#1A2235;color:var(--gold);font-family:var(--serif);font-size:19px}
+.pl{font-size:8px;letter-spacing:.18em;color:var(--gold)}
+.pn{font-size:16px;color:#EEF3FB;letter-spacing:.03em;margin-top:2px;line-height:1.25}
+.ps{font-size:8.5px;color:var(--txt3);margin-top:2px;letter-spacing:.02em}
 .hchip{font-size:8.5px;color:var(--txt2);padding:5px 9px;border-radius:999px;letter-spacing:.04em;white-space:nowrap;
  background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
 .hchip.gold{color:var(--gold-hi);background:rgba(226,189,109,.08);box-shadow:inset 0 0 0 1px rgba(226,189,109,.38)}
@@ -346,7 +358,21 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .xpquote{font-size:14px;line-height:1.85;color:#EEF3FB;margin-top:11px}
 .xpquote b{font-weight:400;color:var(--gold-hi)}
 .xpqmark{font-family:var(--serif);font-size:42px;line-height:.65;color:rgba(226,189,109,.36);margin-top:9px}
-.xpsmall{font-size:8px;color:var(--txt3);margin-top:9px;letter-spacing:.03em}
+.xpsmall{font-size:8px;color:var(--txt3);margin-top:11px;letter-spacing:.03em}
+.xpsec{font-size:8px;letter-spacing:.16em;color:var(--gold);margin-top:14px}
+.xpbars{margin-top:8px}
+.xpcr{display:flex;align-items:center;gap:8px;margin-top:6px}
+.xpc-l{width:58px;flex:0 0 58px;font-size:9.5px;color:var(--gold-hi);white-space:nowrap}
+.xpc-t{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.07);overflow:hidden}
+.xpc-t i{display:block;height:100%;border-radius:2px;background:linear-gradient(90deg,rgba(226,189,109,.35),#E8C77B)}
+.xpc-v{font-family:var(--serif);font-size:11px;color:var(--num);width:27px;flex:0 0 27px;text-align:right}
+.xpfav{display:flex;align-items:center;gap:10px;margin-top:8px;padding:7px 10px;background:rgba(255,255,255,.035);
+ border-left:2px solid rgba(226,189,109,.52)}
+.xpfav.empty{opacity:.58}
+.xpfav .xpav{width:38px;height:38px;flex:0 0 38px;padding:2px}
+.xpfav .xpav img{width:100%;height:100%;border-radius:50%;display:block;object-fit:cover}
+.xpfavnm{font-size:13px;color:#EEF3FB;line-height:1.25}
+.xpfavsub{font-size:8px;color:var(--txt3);margin-top:3px;letter-spacing:.02em}
 .gapbox{margin-top:14px;padding:10px 11px;border-left:2px solid rgba(244,185,109,.76);background:rgba(244,185,109,.065);
  font-size:8.5px;line-height:1.65;color:#E7C99F;position:relative;overflow:hidden}
 .gapbox::before{content:"";position:absolute;right:-12px;top:-12px;width:36px;height:36px;transform:rotate(45deg);background:rgba(244,185,109,.10)}
@@ -362,15 +388,18 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .egg{padding:0 10px;border-left:1px solid rgba(255,255,255,.14);white-space:nowrap}
 .egg:first-child{padding-left:0;border-left:none;color:var(--gold-hi);font-size:9.5px}
 .egg b{font-weight:400;color:var(--num)}
-.finalcols{display:flex;gap:30px;margin-top:20px;position:relative}
-.fl{flex:1.18 1 0;min-width:0}
+.finalcols{display:flex;gap:30px;margin-top:20px;position:relative;align-items:stretch}
+.fl{flex:1.06 1 0;min-width:0;display:flex;flex-direction:column}
 .fk{font-size:8.5px;letter-spacing:.18em;color:var(--gold)}
-.ftxt{font-size:14.5px;line-height:1.92;color:#EFF4FC;margin-top:8px}
+.ftxt{font-size:16.5px;line-height:1.88;color:#EFF4FC;margin-top:9px;flex:1}
+.ftxt p{margin:0 0 10px;padding:0}
+.ftxt p:last-child{margin-bottom:0}
 .ftxt b{font-weight:400;color:var(--num)}
-.fr{flex:.82 1 0;min-width:0;padding-left:28px;border-left:1px solid rgba(255,255,255,.10)}
-.wtxt{font-size:12.5px;line-height:1.95;color:var(--gold-hi);margin-top:10px}
-.wtxt b{display:block;font-family:var(--serif);font-size:26px;font-weight:400;letter-spacing:.03em;color:var(--num);margin-bottom:3px}
+.fr{flex:.94 1 0;min-width:0;padding-left:28px;border-left:1px solid rgba(255,255,255,.10);display:flex;flex-direction:column}
+.wtxt{font-size:14px;line-height:1.95;color:var(--gold-hi);margin-top:10px;flex:1}
+.wtxt b{display:block;font-family:var(--serif);font-size:27px;font-weight:400;letter-spacing:.03em;color:var(--num);margin-bottom:4px}
 .micro{font-size:7.5px;color:var(--txt3);letter-spacing:.14em;margin-top:13px}
+.fr .micro{margin-top:auto;padding-top:12px}
 
 /* NOTES */
 .notes{margin-top:28px;padding-top:13px;border-top:1px solid rgba(255,255,255,.09)}
@@ -424,6 +453,7 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
           <div><div class="onm">{{OWNER_NAME}}</div><div class="ometa">UID {{OWNER_UID}}　·　{{OWNER_REGION}}　·　Lv.{{OWNER_LV}}</div></div>
           <div class="hchips"><div class="hchip gold">{{YEAR}} 年度档案</div><div class="hchip">新年池为界</div></div>
         </div>
+        {{OWNER_PUSH}}
       </div>
       <div class="hero-r">
         <div class="eclipse"><div class="orb x"></div><div class="orb y"></div>
