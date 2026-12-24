@@ -433,6 +433,40 @@ def test_xp_favorite_servant_is_weighted_into_personas():
     assert [(x["svt_id"], x["draws"]) for x in xp["top"]] == [(504500, 50)]
 
 
+def test_tier_color_uses_shared_rating_entry():
+    from core import rating as rating_mod
+
+    m = _model()
+    data = summary.build(m, saved_at=_ts(2026, 4, 10), region="安卓", uid="000000001")
+    assert data["tier_style"] == rating_mod.style(data["rate"])
+    html = summary_html(data)
+    style_attr = f'style="{data["tier_style"]}"'
+    assert style_attr in html
+    assert html.count(style_attr) >= 2  # 欧非评级 + 出货率标题
+    assert "TIER_STYLE" not in html
+
+
+def test_xp_top_five_and_rendered_rows():
+    m = _xp_model()
+    featured = {1: [100100, 300800], 2: [604200, 504500],
+                3: [100300], 4: [100200]}
+    xp = summary.build_xp(m, featured_map=featured, svt_info=XP_INFO,
+                          strong_ids=set())
+    assert xp["available"] is True and len(xp["top"]) == 5
+    assert {x["svt_id"] for x in xp["top"]} == {100100, 300800, 604200, 504500, 100300}
+    bm = _battle_model()
+    bm["seq_days"] = 100
+    bm["saved_at"] = _ts(2026, 4, 10)
+    data = summary.build(bm, saved_at=bm["saved_at"], region="安卓", uid="000000001")
+    data["xp"] = xp
+    html = summary_html(data)
+    assert html.count('class="xprow"') == 5
+    assert 'class="xpsub xplist"' in html
+    assert ".ometa{font-size:12.5px" in html
+    assert ".apcircle .apple{width:36px" in html
+    assert ".xplist{font-size:9px;color:var(--txt3);margin-top:15px" in html
+
+
 def test_removed_favorite_and_preference_bars_not_rendered():
     m = _battle_model()
     m["seq_days"] = 100
