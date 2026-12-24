@@ -2,7 +2,7 @@
 module: fun
 title: 趣味模块
 status: stable
-updated: 2026-12-23
+updated: 2026-12-24
 code: [core/class_icons.py, core/fun.py, core/waifu_card.py, commands/fun.py, commands/runtime.py]
 tests: [tests/test_class_icons.py, tests/test_fun_waifu.py]
 depends: [login-import, wiki-data]
