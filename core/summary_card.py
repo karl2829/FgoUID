@@ -385,10 +385,10 @@ def _xp_zone(model: dict) -> str:
         f'<div class="xpghost">XP</div><div class="xpcols">'
         f'<div class="xpleft"><div class="xphead"><span class="k">你 的 年 度 X P</span></div>'
         f'<div class="xptags">{tag_html}</div>'
-        f'<div class="xpsub">今年最舍得交石头的 5★ UP</div>{rows_html}</div>'
-        f'<div class="xpright"><div class="k">PREFERENCE DECODED　·　X P 诊 断</div>'
-        f'<div class="xpquote">{quote}</div><div class="xpqmark">“</div>'
-        f'<div class="xpsmall">按 5★ UP 投入估算</div></div></div>')
+        f'<div class="xpsub">今年最舍得交石头的 5★ UP</div>{rows_html}</div></div>'
+        f'<div class="xpdiag"><div class="k">PREFERENCE DECODED　·　X P 诊 断</div>'
+        f'<div class="xpquote">{quote}</div>'
+        f'<div class="xpsmall">按 5★ UP 投入估算</div></div>')
 
 
 # ---------------- 终章 / 彩蛋 ----------------
