@@ -593,14 +593,26 @@ def test_2027_copy_is_subtle_blessing_headline_then_detail():
                         "体力花得值", "卡池温柔", "松弛一点", "好好生活",
                         "忙里偷闲", "节奏正好", "想刷的都能出"):
                 assert bad not in next_copy, (style, bad)
-    assert "万事皆顺" in FINAL_COPY_SETS["signin"][0][1]
-    assert "轻松游戏，福利拿满，常回迦看看。" in FINAL_COPY_SETS["signin"][0][1]
-    assert "细水长流" in FINAL_COPY_SETS["signin"][1][1]
-    assert "时间自由" in FINAL_COPY_SETS["casual"][0][1]
-    assert "空闲常在" in FINAL_COPY_SETS["casual"][1][1]
-    assert "沿途有风景" in FINAL_COPY_SETS["grind"][0][1]
-    assert "步履生风" in FINAL_COPY_SETS["grind"][1][1]
-    assert "从者缘好" in FINAL_COPY_SETS["whale"][0][1]
-    assert "抽卡顺意" in FINAL_COPY_SETS["whale"][1][1]
-    assert "刚刚好" in FINAL_COPY_SETS["balanced"][0][1]
-    assert "保持节奏" in FINAL_COPY_SETS["balanced"][1][1]
+    expected = {
+        "grind": (
+            "<b>{next}，沿途有风景。</b>周回顺畅，素材合意；清完体力抬头看，种火和QP够用，身边处处是好光景。",
+            "<b>{next}，步履生风。</b>打本顺手，掉落刚好；刷过的每一趟本，都换成满破素材与满绊从者。",
+        ),
+        "whale": (
+            "<b>{next}，从者缘好。</b>想要的五星，来得早一点；十连多几颗金，呼符也能响一声。",
+            "<b>{next}，抽卡顺意。</b>少一点常驻歪，多一点单UP；想要的都能来，圣晶石和圣晶片也留得住。",
+        ),
+        "signin": (
+            "<b>{next}，日常轻快。</b>登录不落，签到石和呼符拿满；忙时领完邮件就下线，闲时回迦看看。",
+            "<b>{next}，细水长流。</b>连续登录不断，每月五张呼符都在；有空回迦转转，迦勒底的光景一直都在。",
+        ),
+        "casual": (
+            "<b>{next}，时间自由。</b>想上线就上线，想摸鱼就摸鱼；活动慢慢追，长草期慢慢过。",
+            "<b>{next}，空闲常在。</b>想起来再回迦看看，奖励刚好都在；不想肝的时候，活动尾声也刚好拿到核心奖励。",
+        ),
+        "balanced": (
+            "<b>{next}，刚刚好。</b>游戏有得玩，生活有得闲；想抽的卡池，刚好攒够石头。",
+            "<b>{next}，保持节奏。</b>周回不卡素材，卡池不卡石头；活动与长草期各占一半，各有各的忙，也各有各的轻松。",
+        ),
+    }
+    assert {k: tuple(x[1] for x in v) for k, v in FINAL_COPY_SETS.items()} == expected
