@@ -3,7 +3,7 @@ type: cross-cutting
 module: search-routing
 title: 检索与指令路由
 status: stable
-updated: 2026-12-23
+updated: 2026-12-24
 code: [commands/search_routing.py, core/search.py, core/parsing.py, core/db.py, commands/runtime.py]
 tests: [tests/test_search_resolve.py, tests/test_command_merge.py, tests/test_query_rules.py]
 depends: [alias, wiki-data]
