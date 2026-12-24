@@ -2,7 +2,7 @@
 module: profile
 title: 个人数据
 status: stable
-updated: 2026-12-24
+updated: 2026-12-25
 code: [core/class_icons.py, core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/item_list.py, core/item_list_card.py, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/usv.py, core/nickname.py, commands/profile.py, commands/runtime.py]
 tests: [tests/test_master_avatar_fallback.py, tests/test_class_icons.py, tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_item_list.py, tests/test_item_list_card.py, tests/test_usv_raw.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py, tests/test_daily.py]
 depends: [login-import, wiki-data]
@@ -93,7 +93,9 @@ depends: [login-import, wiki-data]
   **不再固定 EX1 / EX2 各一席**，`grand_slot_of` 将所有 EX 职阶归入 `"ex"`；
   模型构建与渲染前都走 `normalize_slots`：先丢弃旧模型 `empty=True` 占位、再分配
   常规席和 EX 两个席位、最后补缺少的卡背，避免旧「ex1 空占位 + 两骑 ex2」挤出
-  第 10 席另起一行；
+  第 10 席另起一行；玩家撤下某冠位后残留的空记录（`svtId=0` / 空职阶空名）在
+  `account_card` 构建时跳过，`normalize_slots` 也会过滤，缺少的席位只渲染一张与
+  实卡同宽的纯卡背（不出现问号职阶 / Lv.0 / 第 10 席）；
 - 竖卡版式：左上角 Atlas 冠位职阶图标（`grandcls_{id}.png`）、右上角宝具数、
   等级金色居中在礼装上方、3 行礼装横向小图标；不显示职阶大徽记/技能/生命攻击。
 - 五星图鉴分母：CN 可获得 5★（剔除「不可获得」和 enemyCollectionDetail）；2026-12 为 185。
@@ -325,7 +327,7 @@ depends: [login-import, wiki-data]
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
 | 档案 | `core/account_card.py::card_model`（profile 部分）| 统计 + 评级；昵称颜色 |
-| 冠位助战 | `core/grand_view.py` | 档案：7 席紧凑版；旅程：9 席竖卡版（同数据源） |
+| 冠位助战 | `core/grand_view.py` | 档案与旅程共用 9 席竖卡棋盘版（同数据源；空席仅完整卡背） |
 | 昵称颜色 | `core/nickname.py` | `[g]` / 十六进制 → HTML 颜色 |
 | 图鉴 | `core/collection_card.py::collect/get_png` | 分母/持有/排序 |
 | 我的羁绊 | `core/bond_list.py::build` + `bond_list_card.py` | 分行/分页 |
@@ -392,6 +394,7 @@ depends: [login-import, wiki-data]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-25 | 修复撤下冠位从者后的渲染：跳过 `userSvtGrand` 空壳/`svtId=0` 记录，`normalize_slots` 过滤畸形空占位；空席返回完整 `.gbs > .gbc.gbvac` 卡背，不再出现窄半卡、问号职阶、Lv.0 或第 10 席；补测试 | 本次 |
 | 2026-12-24 | 通用御主身份入口：`player_identity.name_plain/name_html` 统一昵称解析并清理尾部空白，`master_figure_for` 提供半身像素材；个人卡仍优中意从者，年终卡固定展示御主头像/半身像；各卡片昵称改走统一入口 | 本次 |
 | 2026-12-24 | 御主头像兜底：无中意从者时按 `userGame.genderType`（1 男/2 女）取 `assets/master_face_equip00001/00002.png`；覆盖身份条（我的从者/羁绊/图鉴/硬币/道具）、档案卡、年度/全部记录卡、最近抽卡、时间轴、旅程卡、道具卡本地头像保留；`card_model` 记 `model.gender`，旧档未刷新默认男主；新增 `test_master_avatar_fallback` | 本次 |
 | 2026-12-24 | `fgo我的羁绊` 头像右上角新增 `当前羁绊/上限` 徽章：同步 `userSvtCollection.friendshipExceedCount` 落 `meta.bonds_exceed`，上限 `min(15,10+次数)`（如 11/12）；旧档缺字段只显示当前等级；补测试与预览 | 本次 |
