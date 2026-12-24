@@ -20,52 +20,89 @@ WIDTH, BLEED, MARGIN = 1080, 40, 8
 BAR_H = 128
 WALL_SHOW = 12
 
-# 结尾 5 套配对文案：按玩家 UID + 年份稳定选一套（同一玩家同一年永远不变）
-FINAL_COPY_SETS = (
-    (
-        "{year} 年，你在迦勒底共打了 <b>{clears} 场攻坚战</b>，消耗 <b>{ap} AP</b>，"
-        "折合约 <b>{apples} 枚金苹果</b>，也带回了 <b>{five} 个五星</b>。欧过非过，都是这一年的存档。",
-        "<b>{next}，接着在迦勒底并肩作战。</b>喜欢的从者慢慢抽，想打的仗一场不落；"
-        "石头可以再攒，故事还长。",
+# 结尾 10 套配对文案：5 类玩家 × 每类 2 套；按玩家 UID + 年份 + 风格稳定选取
+FINAL_COPY_SETS = {
+    "grind": (
+        (
+            "{year} 年，你在迦勒底打了 <b>{clears} 场攻坚战</b>，消耗 <b>{ap} AP</b>，"
+            "折合约 <b>{apples} 枚金苹果</b>，还带回 <b>{five} 个五星</b>。"
+            "体力清得干干净净，是今年的迦勒底劳模。",
+            "<b>{next}，继续按自己的节奏肝。</b>该清的体力别落下，该休息的时候也别硬撑。",
+        ),
+        (
+            "{year} 年，你完成了 <b>{clears} 场战斗</b>，用掉 <b>{ap} AP</b>，"
+            "约等于 <b>{apples} 枚金苹果</b>；这一年的副本，几乎都被你踏平了。",
+            "<b>{next}，新副本已经在路上。</b>慢慢打，别把游戏玩成另一份工。",
+        ),
     ),
-    (
-        "{year} 年，你完成了 <b>{clears} 场战斗</b>，花掉 <b>{ap} AP</b>，"
-        "按体力上限折算约 <b>{apples} 枚金苹果</b>；这一年的收获是 <b>{five} 个五星</b>。"
-        "有惊喜也有沉船，但迦勒底没有白待。",
-        "<b>{next}，把石头留给真正心动的从者。</b>抽卡有欧有非，副本有难有易，明年迦勒底见。",
+    "whale": (
+        (
+            "{year} 年，你在卡池里投下 <b>{draws} 抽</b>，带回 <b>{five} 个五星</b>。"
+            "石头大多变成了从者和回忆，抽卡这件事，你一次没落下。",
+            "<b>{next}，抽喜欢的，量力而行。</b>石头会再有的，钱包也要好好的。",
+        ),
+        (
+            "{year} 年，你一共抽了 <b>{draws} 抽</b>，收获 <b>{five} 个五星</b>，"
+            "副本打了 <b>{clears} 场</b>。卡池的起起落落，你最清楚。",
+            "<b>{next}，卡池一直在，钱包也要在。</b>想要的就抽，抽不到也别跟自己较劲。",
+        ),
     ),
-    (
-        "{year} 年，你在迦勒底留下 <b>{clears} 场战斗</b>和 <b>{ap} AP</b>，"
-        "折合 <b>{apples} 枚金苹果</b>，带回 <b>{five} 个五星</b>。"
-        "抽到的、没抽到的，都写进这一年的回忆里。",
-        "<b>{next}，继续做一个快乐的御主。</b>抽得到就赚到，抽不到就当攒运气；"
-        "石头会有的，从者也会有的。",
+    "signin": (
+        (
+            "{year} 年，你登录了 <b>{days} 天</b>，全年全勤。战斗打得不多，"
+            "卡池抽得克制，但每天都会回迦勒底看一眼。细水长流，也是一种陪伴。",
+            "<b>{next}，继续每天回来看看。</b>不用逼自己清完体力，记得签到就很好。",
+        ),
+        (
+            "{year} 年，<b>{days} 天全勤</b>，<b>{clears} 场战斗</b>，<b>{draws} 抽</b>。"
+            "你没有爆肝，也没有乱花石头，只是安静地陪着迦勒底走过一年。",
+            "<b>{next}，按自己的节奏继续。</b>游戏是放松，不是另一份工作。",
+        ),
     ),
-    (
-        "{year} 年，<b>{clears} 场副本</b>、<b>{ap} AP</b>、约 <b>{apples} 枚金苹果</b>，"
-        "换来 <b>{five} 个五星</b>。肝是真的肝，非也是真的非，但还在玩就赢了。",
-        "<b>{next}，卡池见，副本也见。</b>喜欢的从者慢慢接回家，想打的仗打到通关，明年也请多指教。",
+    "casual": (
+        (
+            "{year} 年，你打了 <b>{clears} 场战斗</b>，抽了 <b>{draws} 抽</b>，"
+            "大部分时间可能在现实里忙，也可能单纯在摸鱼。没关系，游戏本来就是为了开心。",
+            "<b>{next}，想玩就上线，不想玩就休息。</b>迦勒底不会因为你咸鱼就关门。",
+        ),
+        (
+            "{year} 年，你的迦勒底很清静：<b>{clears} 场战斗</b>、<b>{ap} AP</b>、"
+            "<b>{draws} 抽</b>。能躺着就不站着，能摸鱼就不肝，这也是一种玩法。",
+            "<b>{next}，继续按舒服的方式玩。</b>不用追进度，也不用跟别人比。",
+        ),
     ),
-    (
-        "{year} 年，你在迦勒底打了 <b>{clears} 场攻坚战</b>，用掉 <b>{ap} AP</b>"
-        "（约 <b>{apples} 枚金苹果</b>），迎来了 <b>{five} 个五星</b>。"
-        "卡池有起有落，故事还没写完。",
-        "<b>{next}，别忘了给迦勒底留点时间。</b>活动慢慢打，喜欢的从者慢慢抽；新的一年，接着一起抽卡。",
+    "balanced": (
+        (
+            "{year} 年，你打了 <b>{clears} 场战斗</b>，用掉 <b>{ap} AP</b>，"
+            "抽了 <b>{draws} 抽</b>，收获 <b>{five} 个五星</b>。"
+            "不算特别肝，也不算特别摆，刚刚好的迦勒底生活。",
+            "<b>{next}，继续按自己的节奏来。</b>想打就打，想抽就抽，开心最重要。",
+        ),
+        (
+            "{year} 年，<b>{clears} 场战斗</b>、<b>{draws} 抽</b>、<b>{five} 个五星</b>。"
+            "你的年度关键词大概就是：平衡。",
+            "<b>{next}，保持这份平衡。</b>游戏和生活，都别太用力。",
+        ),
     ),
-)
+}
+COPY_VARIANT_COUNT = 2
 
 
 def final_copy_index(model: dict) -> int:
-    """玩家 + 年份 → 固定的文案套数；不在渲染时随机跳动。"""
+    """玩家 + 年份 + 风格 → 固定的文案套数；不在渲染时随机跳动。"""
     owner = model.get("owner") or {}
+    style = model.get("style") or {}
     year = int(model.get("year") or 0)
-    key = f"{year}:{owner.get('uid') or ''}:{owner.get('region') or ''}".encode("utf-8")
-    return int.from_bytes(hashlib.sha1(key).digest()[:4], "big") % len(FINAL_COPY_SETS)
+    key = (f"{year}:{owner.get('uid') or ''}:{owner.get('region') or ''}:"
+           f"{style.get('key') or 'balanced'}").encode("utf-8")
+    return int.from_bytes(hashlib.sha1(key).digest()[:4], "big") % COPY_VARIANT_COUNT
 
 
 def _final_copy(model: dict, copy_index: int | None = None) -> tuple[str, str]:
+    style_key = str((model.get("style") or {}).get("key") or "balanced")
+    sets = FINAL_COPY_SETS.get(style_key) or FINAL_COPY_SETS["balanced"]
     idx = final_copy_index(model) if copy_index is None else int(copy_index)
-    year_tpl, next_tpl = FINAL_COPY_SETS[idx % len(FINAL_COPY_SETS)]
+    year_tpl, next_tpl = sets[idx % len(sets)]
     battles = model.get("battles") or {}
     events = battles.get("events") or []
     if events:
@@ -76,6 +113,7 @@ def _final_copy(model: dict, copy_index: int | None = None) -> tuple[str, str]:
                   else "—")
     else:
         clears = ap = apples = "—"
+    days = int((model.get("attendance") or {}).get("days") or 0)
     ctx = {
         "year": int(model.get("year") or 0),
         "next": int(model.get("year") or 0) + 1,
@@ -83,9 +121,10 @@ def _final_copy(model: dict, copy_index: int | None = None) -> tuple[str, str]:
         "ap": ap,
         "apples": apples,
         "five": f'{int(model.get("five") or 0):,}',
+        "draws": f'{int(model.get("draws") or 0):,}',
+        "days": f"{days:,}" if days else "—",
     }
     return year_tpl.format(**ctx), next_tpl.format(**ctx)
-
 
 def _esc(v: object) -> str:
     return _html.escape(str(v or ""))
@@ -351,8 +390,11 @@ def _annual_title(model: dict) -> str:
 
 
 def _final_eggs(model: dict) -> str:
-    eggs = [f'<div class="egg"><b>年度称号 · {_esc(_annual_title(model))}</b></div>',
-            f'<div class="egg">欧非评级：<b>{_esc(model.get("tier") or "—")}</b></div>']
+    eggs = [f'<div class="egg"><b>年度称号 · {_esc(_annual_title(model))}</b></div>']
+    style_tags = (model.get("style") or {}).get("tags") or []
+    if style_tags:
+        eggs.append(f'<div class="egg">玩法标签：<b>{_esc(" / ".join(str(x) for x in style_tags))}</b></div>')
+    eggs.append(f'<div class="egg">欧非评级：<b>{_esc(model.get("tier") or "—")}</b></div>')
     worst = model.get("worst_pool")
     if worst:
         eggs.append(f'<div class="egg">最非池：<b>{_esc(_short(worst.get("name"), 14))}</b></div>')
