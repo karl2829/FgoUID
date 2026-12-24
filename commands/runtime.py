@@ -1718,6 +1718,9 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
         sync_old = old.get("sync") or {}
         known_nums = sync_old.get("nums") or {}
         known_hist = sync_old.get("hist") or {}
+        base_old = sync_old.get("hist_base") or {}
+        repair_ids: set[int] = set()
+        from ..core import hist_store
 
         fresh: dict[str, list[dict]] = {}
         handled: set[int] = set()
@@ -1784,6 +1787,15 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
                     fgo_login_core._user_times(rep))
                 todo = fgo_login_core.changed_pools(rep, known_seen, known_hist,
                                                     eligible=alive)
+            # 旧混池/越界基线：即使 num 没变也必须重拉并替换该池历史
+            repair_ids = {
+                int(pid) for pid in hist_store.pools_needing_repair(
+                    known_hist, live, base_old)
+                if int(pid) in live and live[int(pid)] > 0
+            }
+            if repair_ids:
+                todo |= repair_ids
+                logger.info(f"[FGOUID] 历史污染修复：重拉 {len(repair_ids)} 个池（卡行 > 抽数）")
             if todo:
                 fresh, usk, handled = await fgo_login_core.fetch_histories(
                     sess, rep, usk, only=todo, progress=progress)
@@ -1792,8 +1804,6 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
             cutoff = fgo_login_core.retention_cutoff(known_hist)
             fresh, usk, handled = await fgo_login_core.fetch_histories(
                 sess, rep, usk, since=cutoff, progress=progress)
-
-        from ..core import hist_store
 
         nums = {str(int(r["gachaId"])): int(r.get("num") or 0)
                 for r in (rep.get("userGacha") or [])}
@@ -1810,8 +1820,19 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
         if last_sync_at and prev_nums:
             total_grew = hist_store.draws_grew(prev_nums, nums, friend_ids)
         missing: dict[str, int] = {}
+        replace_pids: set[str] = set()
         if keep_hist:
             merged, hist_info = hist_store.merge_hist(old_full, fresh)
+            if repair_ids:
+                replace_pids = hist_store.apply_repairs(merged, fresh, repair_ids)
+                # 没拉到干净新行的脏池不推进 seen、保留旧数据，下次同步再试
+                for pid in repair_ids:
+                    if str(pid) not in replace_pids:
+                        handled.discard(int(pid))
+                if replace_pids:
+                    hs, he, hn = hist_store._rows_range(merged)
+                    hist_info.update({"start": hs, "end": he, "pools": len(merged),
+                                      "rows": hn})
             missing = hist_store.missing_draws(
                 known_seen, nums, fresh, last_sync_at, ignore_ids=friend_ids)
             # 抽卡总数没有增长（完全没抽 / 只抽了友情点）：即使断档也不记缺口
@@ -1833,8 +1854,8 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
                 # seen 一律用字符串键（nums 的键就是字符串），别再写成 int 键
                 seen[str(pid)] = nums.get(str(pid), 0)
             for pid, rows in merged.items():
-                if pid not in base:
-                    # 首次抓到这个池：以当时 num/卡行作为完整性基线
+                if pid not in base or pid in replace_pids:
+                    # 首次抓到这个池 / 修复替换后：以当前 num/卡行重建完整性基线
                     cards_n = hist_store.pool_cards(rows)
                     base[pid] = {"num": nums.get(pid, 0), "cards": cards_n,
                                  "partial": cards_n < int(nums.get(pid) or 0)}

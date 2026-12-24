@@ -517,6 +517,25 @@ def retention_cutoff(known_hist: dict | None, fallback_days: int = 70) -> int:
     return min(ts) - 86400
 
 
+def filter_hist_rows(rows: list[dict], gid: int | str) -> list[dict]:
+    """只保留属于请求卡池的逐抽行。
+
+    ``gachadrawhistory`` 对「每日轮换全骑推荐召唤」等池，可能返回同一从者
+    其它日期/其它 gachaId 的行（每行自带 gachaId）；不按 gachaId 过滤会把
+    多个池的记录并进一个池，造成卡行数 ≠ userGacha.num 的假缺口。
+    无 gachaId 的旧格式行保留，保持兼容。
+    """
+    want = str(gid)
+    out: list[dict] = []
+    for row in rows or []:
+        if isinstance(row, dict):
+            rid = row.get("gachaId")
+            if rid is not None and str(rid) != want:
+                continue
+        out.append(row)
+    return out
+
+
 async def fetch_histories(st: dict, rep: dict, usk: str,
                           only: set[int] | None = None,
                           delay: float = 0.45, limit: int = 0,
@@ -542,6 +561,7 @@ async def fetch_histories(st: dict, rep: dict, usk: str,
                                              {"gachaId": str(pgid)})
             rows = ((r.get("cache") or {}).get("replaced") or {}).get("userGachadrawHistory") \
                 or ((r.get("cache") or {}).get("replaced") or {}).get("userGachaDrawHistory") or []
+            rows = filter_hist_rows(rows, pgid)
             handled.add(pgid)
             if rows:
                 probe[str(pgid)] = rows
@@ -579,6 +599,7 @@ async def fetch_histories(st: dict, rep: dict, usk: str,
             r, usk = await asyncio.to_thread(ac_action, st, "gachadrawhistory", usk,
                                              {"gachaId": str(gid)})
             rows = ((r.get("cache") or {}).get("replaced") or {}).get("userGachaDrawHistory") or []
+            rows = filter_hist_rows(rows, gid)
             handled.add(gid)
             if rows:
                 histories[str(gid)] = rows
