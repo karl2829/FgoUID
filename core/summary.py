@@ -486,11 +486,17 @@ def _xp_verdict(labels: list[str]) -> str:
 def build_xp(model: dict, *, featured_map: dict | None = None,
              svt_info: dict | None = None,
              strong_ids: set[int] | None = None) -> dict:
-    """按年度 5★ UP 投入做玩家类型 XP 画像；可注入 featured_map/svt_info/strong_ids 供测试。"""
-    pools = _xp_pool_list(model or {})
-    if not pools:
+    """按年度 5★ UP 投入 + 中意从者权重做玩家类型 XP 画像；可注入地图供测试。"""
+    model = model or {}
+    pools = _xp_pool_list(model)
+    push = model.get("push") or {}
+    try:
+        fav_sid = int(push.get("svt_id") or 0)
+    except (TypeError, ValueError):
+        fav_sid = 0
+    if not pools and not fav_sid:
         return {"available": False, "top": [], "tags": [], "quote_tags": [],
-                "personas": [], "verdict": ""}
+                "personas": [], "verdict": "", "favorite": None}
     if featured_map is None:
         featured_map = _load_featured([gid for gid, _ in pools])
     all_ids: set[int] = set()
@@ -500,6 +506,8 @@ def build_xp(model: dict, *, featured_map: dict | None = None,
                 all_ids.add(int(sid))
             except (TypeError, ValueError):
                 continue
+    if fav_sid:
+        all_ids.add(fav_sid)
     if svt_info is None:
         svt_info = _load_svt_info(sorted(all_ids))
     invest: dict[int, int] = {}
@@ -515,15 +523,24 @@ def build_xp(model: dict, *, featured_map: dict | None = None,
             if str(info.get("gacha") or "") == "enemyCollectionDetail":
                 continue
             invest[si] = invest.get(si, 0) + draws
-    if not invest:
+    fav_info = (svt_info or {}).get(fav_sid) if fav_sid else None
+    if not invest and not fav_info:
         return {"available": False, "top": [], "tags": [], "quote_tags": [],
-                "personas": [], "verdict": ""}
+                "personas": [], "verdict": "", "favorite": None}
 
+    up_total = sum(invest.values())
+    persona_weights = dict(invest)
+    fav_bonus = 0
+    if fav_info:
+        # 中意从者按年度 5★ UP 投入合计约 50% 计入画像（不改 UP 榜/抽数）
+        fav_bonus = max(1, round(up_total * 0.5))
+        persona_weights[fav_sid] = persona_weights.get(fav_sid, 0) + fav_bonus
     strong = set(XP_STRONG_IDS if strong_ids is None else strong_ids)
-    scores, per = _xp_personas(invest, svt_info, strong)
+    scores, per = _xp_personas(persona_weights, svt_info, strong)
     labels = [x[0] for x in scores[:3]]
-    total_invest = sum(invest.values()) or 1
+    total_invest = sum(persona_weights.values()) or 1
     ranked = sorted(invest.items(), key=lambda kv: (-kv[1], kv[0]))[:4]
+    base_total = up_total or 1
     top = []
     for sid, draws in ranked:
         info = (svt_info or {}).get(sid) or {}
@@ -537,13 +554,29 @@ def build_xp(model: dict, *, featured_map: dict | None = None,
             "svt_id": sid,
             "name": str(info.get("name") or ""),
             "draws": draws,
-            "share": draws / total_invest * 100,
+            "share": draws / base_total * 100,
             "class_key": cls,
             "class_cn": cls_cn,
             "tagline": tagline,
             "face": f"face_{sid}.png",
             "face_url": FACE.format(sid),
         })
+    favorite = None
+    if fav_info:
+        cls = str(fav_info.get("servant_class") or "").strip().lower()
+        if cls.startswith("beast"):
+            cls = "beast"
+        cls_cn = XP_CLASS_CN.get(cls, cls)
+        favorite = {
+            "svt_id": fav_sid,
+            "name": str(push.get("name") or fav_info.get("name") or ""),
+            "class_cn": cls_cn,
+            "tags": per.get(fav_sid) or [],
+            "face": str(push.get("face") or f"face_{fav_sid}.png"),
+            "face_url": str(push.get("face_url") or FACE.format(fav_sid)),
+            "bonus": fav_bonus,
+            "share": round(fav_bonus / total_invest * 100, 1),
+        }
     return {
         "available": True,
         "top": top,
@@ -551,6 +584,7 @@ def build_xp(model: dict, *, featured_map: dict | None = None,
         "quote_tags": labels[:2],
         "personas": [{"label": lab, "share": round(score * 100, 1)} for lab, score in scores[:3]],
         "verdict": _xp_verdict(labels),
+        "favorite": favorite,
         "pools_count": len(pools),
         "draws_considered": sum(d for _, d in pools),
         "investment_total": total_invest,
@@ -743,6 +777,7 @@ def build(model: dict, saved_at: int | None = None,
     style = build_style(model, draws=draws, battles=battles)
     xp = build_xp(model)
     ident = player_identity.build(model, "")
+    push = model.get("push") or {}
     owner = {
         "name": ident["name"],
         "name_html": ident["name_html"],
@@ -751,6 +786,10 @@ def build(model: dict, saved_at: int | None = None,
         "region": str(region or ident.get("region_cn") or ""),
         "master_face": ident["master_face"],
         "master_figure": ident["master_figure"],
+        "push_name": str(push.get("name") or ""),
+        "push_svt_id": int(push.get("svt_id") or 0),
+        "push_face": ident["face"] if str(push.get("name") or "") else "",
+        "push_face_url": ident["face_url"] if str(push.get("name") or "") else "",
         "face": ident["face"],
         "face_url": ident["face_url"],
     }
