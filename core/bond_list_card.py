@@ -78,6 +78,7 @@ def _chips(model: dict) -> str:
     items = [
         (f'持有 <b>{model["owned"]}</b> 位', ""),
         (f'羁绊 10+ <b>{model["ten_plus"]}</b> 位', "hot"),
+        (f'羁绊未满 <b>{int(model.get("ten_plus_unfull") or 0)}</b> 位', ""),
         (f'最高 <b>羁绊 {model["max_rank"]}</b>', ""),
         (f'本次展示 <b>{model["shown"]}</b> 位', "hot" if model.get("capped") else ""),
     ]
