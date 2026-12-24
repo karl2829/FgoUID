@@ -65,21 +65,29 @@ def _battle_model() -> dict:
 
 # ---------------- 开放窗口 / 文字 ----------------
 
-def test_window_open_dec_27_to_jan_15():
-    assert summary.window_year(datetime(2026, 12, 27)) == 2026
+def test_window_open_dec_27_to_jan_15_with_2026_early_open():
+    # 2026 实机验证提前到 12-24 开放
+    assert summary.window_year(datetime(2026, 12, 24)) == 2026
     assert summary.window_year(datetime(2026, 12, 31)) == 2026
     assert summary.window_year(datetime(2027, 1, 1)) == 2026
     assert summary.window_year(datetime(2027, 1, 15)) == 2026
-    assert summary.window_year(datetime(2026, 12, 26)) == 0
+    assert summary.window_year(datetime(2026, 12, 23)) == 0
     assert summary.window_year(datetime(2027, 1, 16)) == 0
     assert summary.window_year(datetime(2026, 6, 1)) == 0
+    # 其他年份维持 12-27
+    assert summary.window_year(datetime(2027, 12, 26)) == 0
+    assert summary.window_year(datetime(2027, 12, 27)) == 2027
+    assert summary.window_year(datetime(2025, 12, 26)) == 0
+    assert summary.window_year(datetime(2025, 12, 27)) == 2025
 
 
-def test_release_notice_mentions_final_chapter_delay():
+def test_release_notice_uses_open_day():
     text = summary.release_notice(datetime(2026, 12, 14))
-    assert "终章" in text and "12 月 27 日" in text
+    assert "12 月 24 日" in text and "终章" not in text
     assert "fgo年终总结 2025" in text
-    assert "12 月 27 日" in summary.release_notice(datetime(2026, 6, 1))
+    assert "12 月 27 日" in summary.release_notice(datetime(2027, 6, 1))
+    assert summary.open_day() in (24, 27)
+    assert summary.open_day(2026) == 24 and summary.open_day(2027) == 27
 
 
 # ---------------- 抽卡口径回归 ----------------
