@@ -119,6 +119,25 @@ def test_bond_unfull_count_after_ten_plus_chip():
     assert "羁绊未满 2 位" in bond_list.text(m)
 
 
+def test_bond_unfull_all_mode_counts_low_bond_servants_too():
+    meta = {
+        "bonds": {"604200": 11, "100100": 14, "100300": 10, "500100": 10, "100200": 5},
+        "bonds_exceed": {"604200": 2, "100100": 4, "100300": 0, "500100": 1,
+                         "100200": 0},
+    }
+    m = bond_list.build(meta, show_all=True)
+    assert m["ten_plus"] == 4
+    # 全部模式列出 5 位：11/12、10/11、5/10 未满；14/14、10/10 已满
+    assert m["ten_plus_unfull"] == 3
+    html = bond_list_html(m)
+    assert '羁绊未满 <b>3</b> 位' in html
+    assert "羁绊未满 3 位" in bond_list.text(m)
+    # 职阶筛选后只统计该职阶展示列表
+    m_saber = bond_list.build(meta, cls_key="saber", show_all=True)
+    # 剑阶：阿尔托莉雅 14/14、Lily 10/10 已满；Alter 5/10 未满
+    assert m_saber["ten_plus_unfull"] == 1
+
+
 def test_bond_unfull_ignores_unknown_cap_when_old_meta_missing_exceed():
     m = bond_list.build({"bonds": {"604200": 11}})
     assert m["ten_plus"] == 1 and m["ten_plus_unfull"] == 0
