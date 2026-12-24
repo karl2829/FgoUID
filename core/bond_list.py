@@ -3,6 +3,7 @@
 出一张排行卡。
 
 规则：
+  * 头像右上角显示当前羁绊/上限（如 ``11/12``；上限 = 10 + 梦火次数，最高 15）
   * 默认只看羁绊 10 及以上（从者羁绊礼装的门槛）
   * ``全部`` 看所有有羁绊记录的从者，按羁绊降序只展示前 ``MAX_ROWS`` 位
   * 按职阶筛选：剑 / 弓 / 枪 / 骑 / 术 / 杀 / 狂 / 盾 / 额外 都认
@@ -73,6 +74,9 @@ def build(meta: dict | None, cls_key: str = "", show_all: bool = False,
     bonds = meta.get("bonds")
     if bonds is None:
         return {"missing": True}
+    exceed_map = meta.get("bonds_exceed")
+    if not isinstance(exceed_map, dict):
+        exceed_map = {}
     ids = []
     ranks: dict[int, int] = {}
     for k, v in bonds.items():
@@ -89,7 +93,19 @@ def build(meta: dict | None, cls_key: str = "", show_all: bool = False,
         meta_row = info.get(sid)
         if not meta_row or not meta_row.get("name"):
             continue                      # 库里没有的从者（新从者未同步）跳过
-        rows.append({**meta_row, "rank": rank})
+        # friendshipExceedCount（喂梦火次数）→ 羁绊上限 = 10 + 次数，最高 15；
+        # 旧档没存该字段时不猜，只显示当前等级（需要 fgo刷新 补数据）。
+        rank_max = None
+        raw_ex = exceed_map.get(str(sid))
+        if raw_ex is not None:
+            try:
+                ex = max(0, int(raw_ex))
+                rank_max = min(15, 10 + ex)
+                if rank_max < rank:
+                    rank_max = rank
+            except (TypeError, ValueError):
+                rank_max = None
+        rows.append({**meta_row, "rank": rank, "rank_max": rank_max})
     if cls_key == "extra":
         rows = [r for r in rows if r["cls"] in EXTRA_CLS]
     elif cls_key:
@@ -110,6 +126,7 @@ def build(meta: dict | None, cls_key: str = "", show_all: bool = False,
             "svt_id": r["svt_id"], "name": r["name"], "rarity": r["rarity"],
             "cls": r["cls"] or "", "cls_cn": CLS_CN.get(r["cls"], r["cls"] or "—"),
             "face": f"face_{r['svt_id']}.png", "face_url": FACE.format(r["svt_id"]),
+            "rank": r["rank"], "rank_max": r["rank_max"],
             # 羁绊 10 解锁羁绊礼装；10 以上是「羁绊上限突破」
             "bond_ce": r["rank"] >= 10,
         })

@@ -177,6 +177,7 @@ fgo<功能>
 | 启程日 / 累计登录 / 连续登录 / 等级 / 圣晶石 / 中意从者 | 游戏快照 `userGame` + `userLogin` |
 | 持有 / 百级 / 五星 | `userSvt` 去重（`servant_entities` 判真实从者；保管室不重复计）|
 | 十牵绊 | `meta.bonds`（`friendshipRank >= 10`）|
+| 羁绊上限 | `meta.bonds_exceed`（`userSvtCollection.friendshipExceedCount`；上限 = `min(15, 10 + 次数)`）|
 | 主线「当前通关至」 | `userQuest.clearNum` + `quest_names`（同步时算）|
 | 冠位编队 | `userSvtGrand`（模型 `grand`）|
 | 头像 / 职阶图标 | Atlas CDN Faces / 本地 `cls_*.png` |
