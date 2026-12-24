@@ -132,6 +132,10 @@ def build(meta: dict | None, cls_key: str = "", show_all: bool = False,
         })
 
     max_rank = max((r["rank"] for r in rows), default=0)
+    ten_plus_rows = [r for r in all_rows if r["rank"] >= MIN_RANK]
+    ten_plus_unfull = sum(
+        1 for r in ten_plus_rows
+        if r.get("rank_max") is not None and r["rank"] < int(r["rank_max"]))
     return {
         "missing": False,
         "groups": groups,
@@ -140,7 +144,8 @@ def build(meta: dict | None, cls_key: str = "", show_all: bool = False,
         "capped": capped,
         "limit": limit,
         "owned": len(all_rows),
-        "ten_plus": len([r for r in all_rows if r["rank"] >= MIN_RANK]),
+        "ten_plus": len(ten_plus_rows),
+        "ten_plus_unfull": ten_plus_unfull,
         "max_rank": max_rank,
         "cls_key": cls_key,
         "cls_cn": ("额外职阶" if cls_key == "extra"
@@ -164,7 +169,8 @@ def text(model: dict) -> str:
     lines = [head] if head else []
     lines.append(f"从者羁绊（{'全部' if model['show_all'] else '羁绊 10+'}）"
                  f"{model['cls_cn'] + '　' if model['cls_cn'] else ''}"
-                 f"{model['shown']}/{model['total']} 位")
+                 f"{model['shown']}/{model['total']} 位"
+                 f"　·　羁绊未满 {int(model.get('ten_plus_unfull') or 0)} 位")
     for g in model["groups"]:
         names = "、".join(x["name"] for x in g["items"][:10])
         more = f" 等 {len(g['items'])} 位" if len(g["items"]) > 10 else ""

@@ -102,6 +102,29 @@ def test_bond_cap_badge_from_friendship_exceed_count():
     assert '>5/10</div>' in html
 
 
+def test_bond_unfull_count_after_ten_plus_chip():
+    meta = {
+        "bonds": {"604200": 11, "100100": 14, "100300": 10, "500100": 10, "100200": 5},
+        "bonds_exceed": {"604200": 2, "100100": 4, "100300": 0, "500100": 1,
+                         "100200": 0},
+    }
+    m = bond_list.build(meta)
+    assert m["ten_plus"] == 4
+    # 杀狐 11/12、500100 10/11 未满；14/14、10/10 已满；5/10 不足 10+ 不计
+    assert m["ten_plus_unfull"] == 2
+    html = bond_list_html(m)
+    a = html.index('羁绊 10+ <b>4</b> 位')
+    b = html.index('羁绊未满 <b>2</b> 位')
+    assert a < b
+    assert "羁绊未满 2 位" in bond_list.text(m)
+
+
+def test_bond_unfull_ignores_unknown_cap_when_old_meta_missing_exceed():
+    m = bond_list.build({"bonds": {"604200": 11}})
+    assert m["ten_plus"] == 1 and m["ten_plus_unfull"] == 0
+    assert "羁绊未满 <b>0</b> 位" in bond_list_html(m)
+
+
 def test_bond_cap_clamped_to_15_and_missing_falls_back_to_rank_only():
     m = bond_list.build({"bonds": {"604200": 15, "100100": 11},
                          "bonds_exceed": {"604200": 9}}, show_all=True)
