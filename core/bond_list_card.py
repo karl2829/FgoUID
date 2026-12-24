@@ -35,14 +35,21 @@ def _cells(items: list, size: int, cols: int) -> str:
     esc = _html.escape
     icon_size = max(18, round(size * 0.24))
     font = 10.5 if size >= 86 else 9.5
+    badge_font = 11.5 if size >= 86 else 10.5
     out = []
     for it in items:
         cls = str(it.get("cls") or "").lower()
         icon = (f'<div class="cic" style="width:{icon_size}px;height:{icon_size}px">'
                 f'<img src="../assets/{icon_name(cls, it.get("rarity"))}"></div>') if cls else ""
+        rank = it.get("rank") or 0
+        rank_max = it.get("rank_max")
+        badge = f"{rank}/{rank_max}" if rank_max else (str(rank) if rank else "")
+        badge_html = (f'<div class="bd" style="font-size:{badge_font}px">{esc(badge)}</div>'
+                      if badge else "")
         out.append(
             f'<div class="cell" style="width:{size}px;height:{size}px">'
             f'<img style="width:{size}px;height:{size}px" src="../assets/{it["face"]}">{icon}'
+            f'{badge_html}'
             f'<div class="nm" style="font-size:{font}px">{esc(it["name"])}</div></div>')
     rows = ["".join(out[i:i + cols]) for i in range(0, len(out), cols)]
     return "".join(f'<div class="wrow">{r}</div>' for r in rows)
