@@ -86,6 +86,7 @@ depends: [login-import, wiki-data]
 
 - 内容：御主名/等级/御主礼装/连续登录/总抽数/福袋次数/五星数/图鉴进度/欧非评级。
 - 昵称颜色标记（`[g]` 金色 / `[FFC0CB]` 十六进制）解析成颜色，标记本身不显示（`core/nickname.py`）。
+- 通用御主身份入口：`core/player_identity.py` 提供 `name_plain()` / `name_html()`（昵称解析 + 清理尾部空白）、`master_face_for()` / `master_figure_for()`、`build()`；新卡片统一走这里，不要各自拼 `nickname`。旧档缺 `gender` 默认男主头像/半身像，不编造性别。
 - 冠位助战 **9 席一排竖卡**（档案卡与旅程卡共用 `cards_html_board()`，不再用紧凑版；
   见 [summary.md](summary.md) 与 `docs/CARD-STYLE.md`）：
   固定 9 席 = 常规七骑每职阶 1 席 + EX 特殊职阶合计 2 席；EX 池共享两席，
@@ -391,6 +392,7 @@ depends: [login-import, wiki-data]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-24 | 通用御主身份入口：`player_identity.name_plain/name_html` 统一昵称解析并清理尾部空白，`master_figure_for` 提供半身像素材；个人卡仍优中意从者，年终卡固定展示御主头像/半身像；各卡片昵称改走统一入口 | 本次 |
 | 2026-12-24 | 御主头像兜底：无中意从者时按 `userGame.genderType`（1 男/2 女）取 `assets/master_face_equip00001/00002.png`；覆盖身份条（我的从者/羁绊/图鉴/硬币/道具）、档案卡、年度/全部记录卡、最近抽卡、时间轴、旅程卡、道具卡本地头像保留；`card_model` 记 `model.gender`，旧档未刷新默认男主；新增 `test_master_avatar_fallback` | 本次 |
 | 2026-12-24 | `fgo我的羁绊` 头像右上角新增 `当前羁绊/上限` 徽章：同步 `userSvtCollection.friendshipExceedCount` 落 `meta.bonds_exceed`，上限 `min(15,10+次数)`（如 11/12）；旧档缺字段只显示当前等级；补测试与预览 | 本次 |
 | 2026-12-24 | `fgo我的道具` 按反馈调整：接入 wiki `material_drops.json` 的 `started_at/ended_at`，按 `ended_at` 去掉已到期道具；同名多版本（灵脉石/占星茶壶等）有效数量合并；`rpAdd`（黄金饭团/力量饭团等限时任务道具）按官方 type 隐藏；占星茶壶改归消耗品；强化素材改为种类+金/银/铜与职阶排序（圣杯系→兽之足迹→回溯/开启器/火炬→金/银/铜素材→秘石→棋子→沙漏→其他）；补测试 | 本次 |

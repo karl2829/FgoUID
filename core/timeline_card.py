@@ -11,7 +11,7 @@ import hashlib
 import html as _html
 from pathlib import Path
 
-from . import card_time, nickname, render, store
+from . import card_time, player_identity, render, store
 from .timeline import build
 
 PKG = Path(__file__).resolve().parent.parent
@@ -55,7 +55,7 @@ def _kpi(model: dict) -> str:
     m_img = (f'<img src="../assets/{_html.escape(m_face)}">' if m_face
              else '<div class="noimg"></div>')
     master = (f'<div class="b master"><div class="mpic">{m_img}</div>'
-              f'<div class="mtx"><div class="mname">{nickname.to_html(str(m.get("name") or "未知御主"))}</div>'
+              f'<div class="mtx"><div class="mname">{player_identity.name_html(m)}</div>'
               f'<div class="muid">UID {_html.escape(str(m.get("uid") or ""))}</div></div></div>')
     items = [
         ("五 星 出 货", f'{w["five"]:,}<s>骑</s>', "含重复，只算实际抽到", ""),
@@ -134,7 +134,7 @@ def timeline_html(model: dict) -> str:
                      "所以分月出货率不提供；近一年出货率见上方。"),
         "KPI": _kpi(model),
         "MASTER_IMG": m_img,
-        "MASTER_NAME": nickname.to_html(str(master.get("name") or "未知御主")),
+        "MASTER_NAME": player_identity.name_html(master),
         "MASTER_LV": str(int(master.get("lv") or 0)),
         "MASTER_UID": _html.escape(str(master.get("uid") or "")),
         "MASTER_START": _html.escape(str(master.get("start") or "未知")),
