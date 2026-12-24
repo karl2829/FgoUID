@@ -133,8 +133,9 @@ def build(meta: dict | None, cls_key: str = "", show_all: bool = False,
 
     max_rank = max((r["rank"] for r in rows), default=0)
     ten_plus_rows = [r for r in all_rows if r["rank"] >= MIN_RANK]
+    # 未满统计跟随当前展示列表：默认只有 10+，全部模式含低羁绊的所有列出从者
     ten_plus_unfull = sum(
-        1 for r in ten_plus_rows
+        1 for r in rows
         if r.get("rank_max") is not None and r["rank"] < int(r["rank_max"]))
     return {
         "missing": False,
