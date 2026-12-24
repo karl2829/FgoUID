@@ -35,3 +35,25 @@ def test_class_reverse_lists_class_only_ce_first():
     ce = first[2]
     assert ce["cls_only"] == "魔术师"      # 手稿之翼这种职阶限定礼装排最前
     assert first[1] == []                  # 没有具体从者，用 ALL 图标代替
+
+
+def test_ex_filter_includes_mooncancer_alterego_pretender_beast():
+    """兽科礼装 ex：DB 的 cls 是中文标签，四个特殊职阶都要在筛选结果里。"""
+    from core import parsing
+
+    m = bond_card.model_for("1949", 0, show_all=True, only_cls=parsing.BOND_GROUPS["ex"])
+    titles = {t for page in m["pages"] for t, *_ in page}
+    assert {"月之癌", "他人格", "伪装者", "兽"} <= titles
+    assert titles <= set(parsing.BOND_GROUPS["ex"])
+
+
+def test_single_extra_class_filter_accepts_cn_db_label():
+    """单职阶筛选同样走 DB 中文标签（月/丑/伪/兽）。"""
+    from core import parsing
+
+    for token, title in (("月", "月之癌"), ("ae", "他人格"),
+                         ("伪", "伪装者"), ("兽", "兽")):
+        _, cls, _ = parsing.bond_parse("来自ＮＦＦ的爱 " + token)
+        m = bond_card.pages_for("1949", show_all=True, only_cls=cls)
+        names = {t for page in m for t, *_ in page}
+        assert names == {title}, (token, cls, names)

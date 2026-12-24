@@ -32,22 +32,21 @@ PER_PAGE = 96          # 每页头像上限（8 个/行 × 12 行）
 COLS = 9
 WIDTH, BLEED, MARGIN = 1080, 40, 8
 
-# 中文职阶 → 资源里的图标名
+# 中文职阶（与 bond_bonus_svt.cls 数据库口径一致）→ 资源里的图标名
 NORMAL7 = ("剑士", "弓兵", "枪兵", "骑兵", "魔术师", "暗杀者", "狂战士")
-EX1 = ("盾兵", "裁定者", "复仇者", "MoonCancer")
-EX2 = ("Alterego", "降临者", "Pretender", "Beast")
+EX1 = ("盾兵", "裁定者", "复仇者", "月之癌")
+EX2 = ("他人格", "降临者", "伪装者", "兽")
 
 CLS_KEY = {
     "剑士": "saber", "弓兵": "archer", "枪兵": "lancer", "骑兵": "rider",
     "魔术师": "caster", "暗杀者": "assassin", "狂战士": "berserker",
-    "裁定者": "ruler", "复仇者": "avenger", "Alterego": "alterego",
-    "MoonCancer": "mooncancer", "降临者": "foreigner", "Pretender": "pretender",
-    "盾兵": "shielder", "Beast": "beast",
+    "裁定者": "ruler", "复仇者": "avenger", "他人格": "alterego",
+    "月之癌": "mooncancer", "降临者": "foreigner", "伪装者": "pretender",
+    "盾兵": "shielder", "兽": "beast",
 }
 # 游戏里的职阶顺序：常规七 → 盾 → 特殊
 CLS_ORDER = ["剑士", "弓兵", "枪兵", "骑兵", "魔术师", "暗杀者", "狂战士", "盾兵",
-             "裁定者", "复仇者", "MoonCancer", "Alterego", "降临者", "Pretender",
-             "Beast"]
+             "裁定者", "复仇者", "月之癌", "他人格", "降临者", "伪装者", "兽"]
 
 
 def _fit(blob: bytes, w: int, h: int, crop_top: bool = True) -> bytes:

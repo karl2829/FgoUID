@@ -82,6 +82,47 @@ def merge_rows(old: list, fresh: list) -> list:
     return out
 
 
+def pools_needing_repair(hist: dict | None, nums: dict | None,
+                         base: dict | None = None) -> set[str]:
+    """旧污染历史的池：卡行数 > userGacha.num，或首抓基线本身 cards > num。
+
+    正常池不可能出现卡行比抽数还多；这种池是接口混池或旧同步写入的脏数据，
+    下次同步应强制重拉并替换（见 ``apply_repairs``）。只读判断，不改输入。
+    """
+    out: set[str] = set()
+    for pid, rows in (hist or {}).items():
+        key = str(pid)
+        try:
+            limit = int((nums or {}).get(key) or 0)
+        except (TypeError, ValueError):
+            limit = 0
+        if limit <= 0:
+            continue                       # 当前 userGacha 已无此池：无法重拉，不参与修复
+        cards = pool_cards(rows or [])
+        if cards > limit:
+            out.add(key)
+            continue
+        b = (base or {}).get(key) or {}
+        try:
+            if int(b.get("num") or 0) > 0 and int(b.get("cards") or 0) > int(b.get("num") or 0):
+                out.add(key)
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def apply_repairs(merged: dict, fresh: dict, repair_ids) -> set[str]:
+    """用过滤后的新行替换修复池的旧历史，返回实际替换的池键集合。"""
+    replaced: set[str] = set()
+    for pid in repair_ids or ():
+        key = str(pid)
+        rows = (fresh or {}).get(key)
+        if rows:
+            merged[key] = list(rows)
+            replaced.add(key)
+    return replaced
+
+
 def merge_hist(old_hist: dict, fresh: dict) -> tuple[dict, dict]:
     """把本次拉到的记录并进历史，返回 (合并结果, 整理信息)。
 

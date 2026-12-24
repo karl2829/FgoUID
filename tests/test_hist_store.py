@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import time
 
-from core.hist_store import (GAP_DAYS, GAP_VER, describe, draw_total, draws_grew,
-                             is_incomplete, merge_hist, merge_rows,
-                             missing_draws, pool_cards, pool_health, tidy,
-                             visible_gaps)
+from core.hist_store import (GAP_DAYS, GAP_VER, apply_repairs, describe, draw_total,
+                             draws_grew, is_incomplete, merge_hist, merge_rows,
+                             missing_draws, pool_cards, pool_health,
+                             pools_needing_repair, tidy, visible_gaps)
 
 
 def _rows(*ts):
@@ -189,3 +189,64 @@ def test_gap_version_ignores_legacy_markers():
            "hist_incomplete": True}
     assert visible_gaps(new) == new["hist_gaps"]
     assert is_incomplete(new) is True
+
+
+def test_filter_hist_rows_only_keeps_requested_gacha():
+    """gachadrawhistory 混入同从者其它日期池时，只保留下发 gachaId 的行。"""
+    from core.login import filter_hist_rows
+
+    rows = [
+        {"gachaId": "5003920", "giftType": 1, "objectId": 100, "createdAt": 1},
+        {"gachaId": "5004104", "giftType": 1, "objectId": 101, "createdAt": 2},
+        {"gachaId": "5004288", "giftType": 1, "objectId": 102, "createdAt": 3},
+        {"giftType": 1, "objectId": 103, "createdAt": 4},   # 旧格式无 gachaId：保留
+    ]
+    kept = filter_hist_rows(rows, "5004288")
+    assert [r.get("gachaId") for r in kept] == ["5004288", None]
+    assert [r["createdAt"] for r in kept] == [3, 4]
+
+
+def test_pools_needing_repair_detects_cards_over_num_and_bad_base():
+    rows = [[1, 100, t] for t in range(28)]
+    hist = {"5004288": rows, "5004311": [[1, 200, 1], [1, 201, 2]],
+            "5004266": [[1, 300, 1]], "5004000": [[1, 400, 1]]}
+    nums = {"5004288": 2, "5004311": 2, "5004266": 2, "5004000": 0}
+    base = {
+        "5004288": {"num": 2, "cards": 28},
+        "5004311": {"num": 2, "cards": 2},
+        "5004266": {"num": 2, "cards": 1},
+        "5004000": {"num": 10, "cards": 12},  # 当前 num=0 不参与修复
+    }
+    # 5004288 卡行 28 > 抽数 2；5004266 修复前基线本身 cards 1<=2，不误报
+    assert pools_needing_repair(hist, nums, base) == {"5004288"}
+    # 基线 cards > num 也是污染信号（即使当前 hist 行数已被裁剪）
+    base2 = {"5004266": {"num": 2, "cards": 7}}
+    assert pools_needing_repair({"5004266": [[1, 300, 1]]}, nums, base2) == {"5004266"}
+
+
+def test_apply_repairs_replaces_only_repaired_pool():
+    merged = {"1": [[1, 100, 1]], "2": [[1, 200, 2]]}
+    fresh = {"1": [[1, 300, 3]], "2": [[1, 400, 4]]}
+    replaced = apply_repairs(merged, fresh, {"1", "3"})
+    assert replaced == {"1"}
+    assert merged["1"] == [[1, 300, 3]]
+    assert merged["2"] == [[1, 200, 2]]
+
+
+def test_repair_then_ledger_counts_latest_draw():
+    """修复后 5004288（2 抽）不再因混入旧的 28 条记录而判「记录有缺口」。"""
+    from core import draw_ledger
+
+    now = int(time.time())
+    # 同一天的两抽 + 7 条道具行（只是示意结构）
+    hist = {"5004288": [[1, 9405200, now - 100], [1, 9408510, now - 50]]
+            + [[2, 3, now - 20 - i] for i in range(7)]}
+    meta = {"sync": {
+        "hist": hist, "nums": {"5004288": 2},
+        "hist_base": {"5004288": {"num": 2, "cards": 2}},
+        "hist_gaps": [],
+    }}
+    data = draw_ledger.build(meta, 50, "u1")
+    row = next(p for p in data["pools"] if p["gid"] == "5004288")
+    assert row["draws"] == 2 and row["recorded"] == 2
+    assert row["counted"] is True and row["reason"] == ""
