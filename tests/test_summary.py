@@ -433,15 +433,15 @@ def test_xp_favorite_servant_is_weighted_into_personas():
     assert [(x["svt_id"], x["draws"]) for x in xp["top"]] == [(504500, 50)]
 
 
-def test_hero_owner_push_and_xp_right_side_render():
+def test_removed_favorite_and_preference_bars_not_rendered():
     m = _battle_model()
     m["seq_days"] = 100
     m["saved_at"] = _ts(2026, 4, 10)
     m["push"] = {"name": "中意萝莉", "svt_id": 100300,
                  "face": "face_100300.png", "face_url": "https://example.invalid/100300.png"}
     data = summary.build(m, saved_at=m["saved_at"], region="安卓", uid="000000001")
+    # 中意从者仍参与 XP 画像权重，但不展示在卡片上
     assert data["owner"]["push_name"] == "中意萝莉"
-    assert data["owner"]["push_face"] == "face_100300.png"
     data["xp"] = {
         "available": True, "tags": ["熟女党", "强度党", "兽控"],
         "quote_tags": ["熟女党", "强度党"],
@@ -454,27 +454,24 @@ def test_hero_owner_push_and_xp_right_side_render():
                      "face_url": "https://example.invalid/100300.png"},
     }
     html = summary_html(data, copy_index=0)
-    assert "中意从者" in html and "已计入 XP 画像" in html
-    assert "偏好成分" in html and "熟女党" in html
-    assert 'style="width:66.7%"' in html and 'style="width:50.0%"' in html
-    assert 'style="width:160' not in html  # 条形宽度失真是错的
     assert "测试诊断" in html
-    assert '<div class="push">' in html and "中意萝莉" in html
-    assert '<div class="xpfav">' in html
+    for gone in ("中意从者", "偏好成分", "已计入 XP 画像", "<div class=\"push",
+                 "<div class=\"xpfav", "xpbars"):
+        assert gone not in html
     # 2026 回望分段，字号提升，双栏拉伸对齐
     assert '<div class="ftxt"><p>' in html
     assert "font-size:16.5px" in html and "align-items:stretch" in html
 
-
-def test_xp_unavailable_renders_empty_favorite_placeholder():
+def test_xp_unavailable_renders_clean_right_column():
     m = _battle_model()
     m["saved_at"] = _ts(2026, 4, 10)
     data = summary.build(m, saved_at=m["saved_at"], region="安卓", uid="000000001")
     data["xp"] = {"available": False, "tags": [], "quote_tags": [], "personas": [],
                   "verdict": "", "top": [], "favorite": None}
     html = summary_html(data)
-    assert "中意从者" in html and "未设置" in html
-    assert "偏好成分" not in html
+    assert "PREFERENCE DECODED" in html
+    assert "中意从者" not in html and "偏好成分" not in html
+    assert 'style="width:' not in html.split('class="xpright"', 1)[-1].split("</div></div>", 1)[0]
 
 
 def test_player_style_tags_and_five_categories():
