@@ -2,9 +2,9 @@
 module: login-import
 title: 登录 / 导入
 status: stable
-updated: 2026-12-24
+updated: 2026-12-25
 code: [core/login.py, core/import_json.py, core/import_stage.py, core/import_meta.py, core/journey.py, core/snapshot.py, core/userprofile.py, core/profile_store.py, core/usv.py, commands/login_import.py, commands/runtime.py]
-tests: [tests/test_master_avatar_fallback.py, tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py, tests/test_account_region.py, tests/test_import_stage.py, tests/test_usv_raw.py]
+tests: [tests/test_master_avatar_fallback.py, tests/test_hist_store.py, tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py, tests/test_account_region.py, tests/test_import_stage.py, tests/test_usv_raw.py]
 depends: []
 ---
 
@@ -216,6 +216,7 @@ python tools/self_login.py forget --qq <QQ>     # 只删这个人的凭据（不
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-25 | 逐抽抓取：`filter_hist_rows` 先按行内 `gachaId`、再按卡池开放窗口（`gacha_names.started_at..ended_at`，缺失用 `userGacha` 兜底）过滤；修复轮换池整系列行混入导致的抽卡明细假缺口，旧脏池由刷新重拉替换 | 本次 |
 | 2026-12-24 | 登录/刷新/导入把 `userGame.genderType`（1 男/2 女）归一化写入 `model.gender`；旧档缺该字段需刷新/重登/导入，卡面在缺性别时默认男主头像 | 本次 |
 | 2026-12-23 | 共享 `commands/runtime.py`/卡池数据读取更新（特殊池可获得名单字段），本模块行为未变 | 本次 |
 | 2026-12-08 | 建立模块文档（P1）| 本次 |
