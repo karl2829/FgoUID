@@ -19,5 +19,6 @@
 | `gacha_short_manual.json` | 卡池短名人工覆盖（优先于上表）| 手写 `{"池ID": "短名"}` |
 | `gacha_names_manual.json` | 卡池表未收录的 gachaId 补名/补开池时间 | 手写 `{"池ID": {"name","gtype","started_at","ended_at"}}`；可从 Atlas 单池接口人工核对 |
 | `event_schedule.json` | 周回活动时间表，决定 `fgo阵容` 的「当前活动」与提前查询 | 手写；`start/end` 支持宽窗口（日期或日期时间，只决定裸 `fgo阵容` 当前活动，后开优先、到期自动换下一条）；`aliases` 别名；`variants` 职阶→`qid`/`query`（如终章追忆战职阶直接指向最高难度 α）；显式 `fgo阵容 <活动名> [职阶]` 未到 start 也可提前查 |
+| `summary_battles.json` | 年终总结战历：按年份登记冠位戴冠战/终章击退战，职阶→`war`/变体/图标、标称 AP、状态文案 | 手写；`years.<年>` 下 `crown` 按 `war` + `name_keyword` 汇总 `userQuest.clearNum`，`raid` 按 `event_schedule.json` 的 `variants` 取关卡 ID；AP 不计风暴罐 |
 
 改这两张表**不需要重启**，下次查询自动生效（`fgo阵容` 有 30 分钟缓存）。
