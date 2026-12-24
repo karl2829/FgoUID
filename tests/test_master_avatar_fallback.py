@@ -26,6 +26,22 @@ def test_gender_normalization_and_faces():
     assert player_identity.master_face_for("2") == "master_face_equip00002.png"
     assert player_identity.master_face_for("1") == "master_face_equip00001.png"
     assert player_identity.master_face_for("") == "master_face_equip00001.png"
+    assert player_identity.master_figure_for("2") == "master_figure_equip00002.png"
+    assert player_identity.master_figure_for("1") == "master_figure_equip00001.png"
+    assert player_identity.master_figure_for("") == "master_figure_equip00001.png"
+
+
+def test_shared_master_name_entry_parses_color_and_trims():
+    raw = "[g]karl\u202f"
+    assert player_identity.name_plain(raw) == "karl"
+    assert "#E3C36B" in player_identity.name_html(raw)
+    assert "[g]" not in player_identity.name_html(raw)
+    assert player_identity.name_html({"name": "[FFC0CB]露娜"}) .count("露娜") == 1
+    assert player_identity.name_plain("") == "未知御主"
+    b = player_identity.build({"name": raw, "gender": "2"}, "android:100")
+    assert b["name"] == "karl" and "[g]" not in b["name_html"]
+    assert b["master_face"] == "master_face_equip00002.png"
+    assert b["master_figure"] == "master_figure_equip00002.png"
 
 
 def test_identity_block_fallback_and_push_priority():

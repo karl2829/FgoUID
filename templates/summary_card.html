@@ -68,7 +68,7 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .thinrule{height:1px;margin-top:13px;background:linear-gradient(90deg,rgba(226,189,109,.62),rgba(226,189,109,.12) 55%,rgba(127,214,255,.25))}
 
 /* HERO */
-.hero{position:relative;display:flex;justify-content:space-between;align-items:flex-start;margin-top:29px;min-height:425px}
+.hero{position:relative;display:flex;justify-content:space-between;align-items:flex-start;margin-top:29px;min-height:440px}
 .hero-l{position:relative;z-index:2;flex:1 1 auto;min-width:0}
 .eyebrow{display:flex;align-items:center;gap:9px;font-size:9.5px;letter-spacing:.18em;color:var(--gold)}
 .eyebrow .n{font-family:var(--serif);font-size:14px;letter-spacing:.04em;color:var(--gold-hi)}
@@ -84,43 +84,45 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .hero-sub{font-size:13px;line-height:1.65;letter-spacing:.07em;color:var(--txt2);margin-top:13px}
 .hero-sub b{font-weight:400;color:var(--num);text-shadow:0 0 20px rgba(255,233,174,.35)}
 .hero-sub .arrow{color:var(--gold);padding:0 8px}
-.owner{display:flex;align-items:center;gap:11px;margin-top:21px}
-.oseal{width:40px;height:40px;flex:0 0 40px;border-radius:50%;display:flex;align-items:center;justify-content:center;
- font-family:var(--serif);font-size:20px;color:var(--gold-hi);
- background:radial-gradient(circle at 34% 26%,#314565,#091225 76%);
- box-shadow:inset 0 0 0 1px rgba(226,189,109,.78),0 0 22px rgba(226,189,109,.18)}
-.onm{font-size:17px;color:var(--ink);letter-spacing:.04em}
+.owner{display:flex;align-items:center;gap:12px;margin-top:21px}
+.oava{width:54px;height:54px;flex:0 0 54px;border-radius:50%;padding:2px;position:relative;
+ background:linear-gradient(140deg,#FFF2C3,#C69238 48%,#5B3A10);
+ box-shadow:0 0 22px rgba(226,189,109,.22)}
+.oava img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}
+.onm{font-size:17px;color:var(--ink);letter-spacing:.04em;line-height:1.25}
 .ometa{font-size:9.5px;color:var(--txt3);letter-spacing:.09em;margin-top:4px}
 .hchips{display:flex;gap:7px;margin-left:auto}
 .hchip{font-size:8.5px;color:var(--txt2);padding:5px 9px;border-radius:999px;letter-spacing:.04em;white-space:nowrap;
  background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
 .hchip.gold{color:var(--gold-hi);background:rgba(226,189,109,.08);box-shadow:inset 0 0 0 1px rgba(226,189,109,.38)}
-.hero-r{flex:0 0 330px;display:flex;flex-direction:column;align-items:center;position:relative;z-index:2;padding-top:4px}
-.eclipse{width:278px;height:278px;border-radius:50%;position:relative;display:flex;align-items:center;justify-content:center;
+.hero-r{flex:0 0 360px;height:432px;position:relative;z-index:2;padding-top:0}
+.eclipse{position:absolute;left:0;top:4px;width:236px;height:236px;border-radius:50%;display:flex;align-items:center;justify-content:center;z-index:1;
  background:
   radial-gradient(circle at 37% 30%,rgba(255,240,193,.16),rgba(226,189,109,.04) 35%,rgba(5,10,20,.92) 68%),
   radial-gradient(circle at 50% 50%,#0A1527 0%,#050A14 72%);
  box-shadow:inset 0 0 0 1px rgba(255,235,176,.62),inset 0 0 52px rgba(226,189,109,.13),
   0 0 0 12px rgba(226,189,109,.035),0 0 0 13px rgba(226,189,109,.30),0 0 0 28px rgba(226,189,109,.035),
   0 0 82px rgba(226,189,109,.17)}
-.eclipse::before{content:"";position:absolute;width:318px;height:318px;border-radius:50%;
+.eclipse::before{content:"";position:absolute;width:270px;height:270px;border-radius:50%;
  border:1px dashed rgba(226,189,109,.31);transform:rotate(-22deg)}
-.eclipse::after{content:"";position:absolute;width:304px;height:304px;border-radius:50%;
+.eclipse::after{content:"";position:absolute;width:258px;height:258px;border-radius:50%;
  border:2px solid transparent;border-top-color:rgba(255,244,206,.9);border-right-color:rgba(255,244,206,.14);
  border-bottom-color:rgba(255,244,206,.12);border-left-color:rgba(255,244,206,.08);transform:rotate(14deg)}
 .eclipse .orb{position:absolute;width:7px;height:7px;border-radius:50%;background:#FFF4C9;box-shadow:0 0 15px rgba(255,233,174,.95)}
 .eclipse .orb.x{right:2px;top:42%}
 .eclipse .orb.y{left:24px;bottom:39px;width:4px;height:4px;opacity:.8}
 .eclipse .el-in{text-align:center;position:relative;z-index:1}
-.eclipse .ek{font-size:8.5px;letter-spacing:.27em;color:var(--gold)}
-.eclipse .en{font-family:var(--serif);font-size:104px;line-height:.86;margin-top:1px;
+.eclipse .ek{font-size:8px;letter-spacing:.24em;color:var(--gold)}
+.eclipse .en{font-family:var(--serif);font-size:88px;line-height:.86;margin-top:1px;
  background:linear-gradient(180deg,#FFFCEB,#F4D88D 46%,#B77F2B);-webkit-background-clip:text;background-clip:text;color:transparent}
-.eclipse .ed{font-size:8.5px;letter-spacing:.27em;color:var(--gold-hi);margin-top:1px}
-.attend{margin-top:17px;text-align:center}
-.attend .ak{font-size:8.5px;letter-spacing:.22em;color:var(--txt3)}
-.attend .av{font-size:15px;color:var(--gold-hi);letter-spacing:.05em;margin-top:4px}
-.attend .av b{font-family:var(--serif);font-size:28px;color:var(--num);font-weight:400;margin:0 5px}
-.attend .an{font-size:8px;color:var(--txt3);margin-top:4px;letter-spacing:.03em}
+.eclipse .ed{font-size:8.5px;letter-spacing:.20em;color:var(--gold-hi);margin-top:2px}
+.hero-master{position:absolute;right:-26px;bottom:0;height:372px;z-index:3;pointer-events:none;
+ filter:drop-shadow(0 12px 24px rgba(0,0,0,.72))}
+.hero-master img{height:100%;width:auto;display:block}
+.attend{position:absolute;left:2px;bottom:42px;width:148px;z-index:4;text-align:center}
+.attend .ak{font-size:8.5px;letter-spacing:.18em;color:var(--txt3)}
+.attend .av{font-size:14px;color:var(--gold-hi);letter-spacing:.05em;margin-top:4px}
+.attend .av b{font-family:var(--serif);font-size:27px;color:var(--num);font-weight:400;margin:0 4px}
 .hero-ghost{position:absolute;right:185px;top:-45px;font-family:var(--serif);font-size:335px;line-height:1;letter-spacing:-15px;
  color:rgba(226,189,109,.035);z-index:0;pointer-events:none}
 .hero-line{position:absolute;left:0;right:0;bottom:0;height:1px;
@@ -199,12 +201,14 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .apbig{font-family:var(--serif);font-size:67px;line-height:.82;letter-spacing:-3px;
  background:linear-gradient(180deg,#FFFBE8,#F5DE9C 46%,#CA9434);-webkit-background-clip:text;background-clip:text;color:transparent}
 .aplab{font-size:10.5px;color:var(--txt2);letter-spacing:.06em}
-.apcircle{margin-left:auto;width:118px;height:118px;flex:0 0 118px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;position:relative;
+.apcircle{margin-left:auto;width:126px;height:126px;flex:0 0 126px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;position:relative;
  background:radial-gradient(circle at 35% 30%,rgba(226,189,109,.19),rgba(5,11,23,.75) 74%);
  box-shadow:0 0 0 1px rgba(226,189,109,.62),0 0 0 6px rgba(226,189,109,.05),0 0 0 7px rgba(226,189,109,.24),0 0 28px rgba(226,189,109,.1)}
 .apcircle .ak{font-size:7px;letter-spacing:.16em;color:var(--gold)}
-.apcircle .av{font-family:var(--serif);font-size:32px;line-height:1;color:var(--num);margin-top:3px}
-.apcircle .al{font-size:7.5px;color:var(--txt3);margin-top:3px}
+.apc{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:2px}
+.apcircle .av{font-family:var(--serif);font-size:30px;line-height:1;color:var(--num)}
+.apcircle .apple{width:27px;height:27px;object-fit:contain;filter:drop-shadow(0 2px 5px rgba(0,0,0,.55))}
+.apcircle .al{font-size:7px;color:var(--txt3);margin-top:2px}
 .apsplit{margin-top:14px}
 .apbar{display:flex;height:6px;overflow:hidden;border-radius:999px;background:rgba(255,255,255,.055);box-shadow:inset 0 0 0 1px rgba(255,255,255,.05)}
 .apbar i{display:block;height:100%}
@@ -321,6 +325,7 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .xptags span.t1{font-size:15px;padding:6px 14px}
 .xptags span.t2{font-size:12.5px;padding:5px 11px}
 .xptags span.t3{font-size:11px;padding:5px 9px}
+.xptags span em{font-style:normal;font-size:9px;color:var(--gold);margin-left:5px;letter-spacing:0}
 .xptags .dot{width:3px;height:3px;border-radius:50%;background:var(--gold);box-shadow:none;display:block}
 .xpsub{font-size:8px;color:var(--txt3);margin-top:9px;letter-spacing:.03em}
 .xprow{display:flex;align-items:center;gap:9px;padding:8px 0 7px;border-bottom:1px solid rgba(255,255,255,.055)}
@@ -341,6 +346,7 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .xpquote{font-size:14px;line-height:1.85;color:#EEF3FB;margin-top:11px}
 .xpquote b{font-weight:400;color:var(--gold-hi)}
 .xpqmark{font-family:var(--serif);font-size:42px;line-height:.65;color:rgba(226,189,109,.36);margin-top:9px}
+.xpsmall{font-size:8px;color:var(--txt3);margin-top:9px;letter-spacing:.03em}
 .gapbox{margin-top:14px;padding:10px 11px;border-left:2px solid rgba(244,185,109,.76);background:rgba(244,185,109,.065);
  font-size:8.5px;line-height:1.65;color:#E7C99F;position:relative;overflow:hidden}
 .gapbox::before{content:"";position:absolute;right:-12px;top:-12px;width:36px;height:36px;transform:rotate(45deg);background:rgba(244,185,109,.10)}
@@ -409,33 +415,28 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
     <div class="hero">
       <div class="hero-ghost">{{YEAR}}</div>
       <div class="hero-l">
-        <div class="eyebrow"><span class="n">01</span><span>旅程</span><span class="sl"></span><span>JOURNEY</span><span class="tagg exact">精确可得</span></div>
+        <div class="eyebrow"><span class="n">01</span><span>旅程</span><span class="sl"></span><span>JOURNEY</span></div>
         <div class="hero-year">{{YEAR}}</div>
         <div class="hero-title">迦勒底年度档案</div>
         <div class="hero-sub">2016 开服 <span class="arrow">→</span> {{YEAR}}　·　这是你陪伴 FGO 的<b> 第 {{YEAR_NO}} 年</b></div>
         <div class="owner">
-          <div class="oseal">M</div>
+          <div class="oava"><img src="../assets/{{OWNER_FACE}}" alt=""></div>
           <div><div class="onm">{{OWNER_NAME}}</div><div class="ometa">UID {{OWNER_UID}}　·　{{OWNER_REGION}}　·　Lv.{{OWNER_LV}}</div></div>
           <div class="hchips"><div class="hchip gold">{{YEAR}} 年度档案</div><div class="hchip">新年池为界</div></div>
         </div>
       </div>
       <div class="hero-r">
         <div class="eclipse"><div class="orb x"></div><div class="orb y"></div>
-          <div class="el-in"><div class="ek">YEARS WITH FGO</div><div class="en">{{YEAR_NO}}</div><div class="ed">THANK YOU</div></div>
+          <div class="el-in"><div class="ek">YEARS WITH FGO</div><div class="en">{{YEAR_NO}}</div><div class="ed">还在迦勒底</div></div>
         </div>
+        <div class="hero-master"><img src="../assets/{{OWNER_FIGURE}}" alt=""></div>
         {{ATTENDANCE}}
       </div>
-    </div>
-    <div class="legend">
-      <div class="lg exact"><i></i>精确可得</div>
-      <div class="lg cum"><i></i>累计口径 · 活动内</div>
-      <div class="lg gap"><i></i>{{YEAR}} 缺口 / 近似</div>
-      <div class="r">先看数字，再看口径；不把近似写成精确。</div>
     </div>
 
     {{BATTLE_ZONE}}
 
-    <div class="sec"><div class="ghost">03</div><div class="tt">召唤</div><div class="en">SUMMON RECORD</div><div class="ln"></div><div class="dia"></div><div class="tagg exact">精确可得 · {{YEAR}} 年度</div></div>
+    <div class="sec"><div class="ghost">03</div><div class="tt">召唤</div><div class="en">SUMMON RECORD</div><div class="ln"></div><div class="dia"></div></div>
     <div class="sumhero">
       <div class="sl"><div class="s23">{{FIVE}}</div><div class="s23s"><div class="k">LEGENDARY SERVANTS</div><div class="v">五星从者</div><div class="d">去重 {{UNIQUE}} 位　·　重复另计</div></div></div>
       <div class="sr"><div class="v">{{RATE}}<s>%</s></div><div class="k">出货率　·　<b>{{TIER}}</b></div></div>
@@ -461,32 +462,26 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
     <div class="wallcap"><div class="lt">{{YEAR}}　五 星 墙</div><div class="rt">{{WALL_NOTE}}</div></div>
     <div class="wall">{{WALL}}</div>
 
-    <div class="sec"><div class="ghost">04</div><div class="tt">抽卡 XP 画像</div><div class="en">PREFERENCE ARCHIVE</div><div class="ln"></div><div class="dia"></div><div class="tagg gap">近似 · {{YEAR}} 缺口</div></div>
+    <div class="sec"><div class="ghost">04</div><div class="tt">抽卡 XP 画像</div><div class="en">PREFERENCE ARCHIVE</div><div class="ln"></div><div class="dia"></div></div>
     <div class="xpwrap">{{XP_ZONE}}</div>
 
     <div class="final">
       <div class="finalghost">{{NEXT_YEAR}}</div>
-      <div class="sec"><div class="ghost">05</div><div class="tt">年度总结 &amp; {{NEXT_YEAR}} 祝愿</div><div class="en">FINAL WORDS</div><div class="ln"></div><div class="dia"></div><div class="tagg exact">模板生成</div></div>
+      <div class="sec"><div class="ghost">05</div><div class="tt">年度回望 &amp; {{NEXT_YEAR}}</div><div class="en">ONE MORE YEAR</div><div class="ln"></div><div class="dia"></div></div>
       <div class="eggs">{{FINAL_EGGS}}</div>
       <div class="finalcols">
         <div class="fl">
-          <div class="fk">{{YEAR}}　年 度 总 结 词</div>
-          <div class="ftxt">{{YEAR}}，你在迦勒底留下 <b>{{TOTAL_CLEARS}} 场战斗</b>，用 <b>{{TOTAL_AP}} AP</b> 与 <b>{{APPLES}} 个黄金果实</b>，换来 <b>{{FIVE}} 次金光</b>。你追过自己真正喜欢的从者，也在最非的池子里学会了深呼吸；审美没变，石头也没少交。</div>
+          <div class="fk">{{YEAR}}　年 度 回 望</div>
+          <div class="ftxt">{{YEAR}}，你在迦勒底打了 <b>{{TOTAL_CLEARS}} 场</b>，烧掉 <b>{{TOTAL_AP}} AP</b>，折合 <b>{{APPLES}} 个金苹果</b>，也迎来了 <b>{{FIVE}} 个五星</b>。喜欢过的从者、沉过的船、没歪过的卡，都留在这一年里。</div>
         </div>
         <div class="fr">
-          <div class="fk">{{NEXT_YEAR}}　祝 愿</div>
-          <div class="wtxt"><b>愿你所念皆如愿，所抽皆不歪。</b>下一年的金光，依旧为你而来。</div>
+          <div class="fk">{{NEXT_YEAR}}　下 一 站</div>
+          <div class="wtxt"><b>{{NEXT_YEAR}}，继续在迦勒底玩下去。</b>喜欢的从者慢慢抽，想打的仗一场不落；石头可以再攒，故事还没完结。</div>
           <div class="micro">TO BE CONTINUED　·　CHALDEA {{NEXT_YEAR}}</div>
         </div>
       </div>
     </div>
 
-    <div class="notes">
-      <div class="nh"><i></i>DATA NOTES　·　数 据 口 径<span>NO APPROXIMATION AS EXACT</span></div>
-      <div class="nrow exact"><div class="nl">精确可得</div><div><b>旅程年份</b>（2016 开服起算、第 {{YEAR_NO}} 年）、<b>{{YEAR}} 全勤登录天数</b>（仅全勤显示，非全勤隐藏）、<b>{{YEAR}} 五星出货 / 出货率</b>、福袋 / 自选、今年新实装五星收集。</div></div>
-      <div class="nrow cum"><div class="nl">累计口径<br>（活动内）</div><div><b>冠位戴冠战 + 终章击退战</b>为 {{YEAR}} 活动期间累计通关次数（<b>clearNum</b>，两活动均在 {{YEAR}}）；AP = 次数 × 40 AP 标称值，不含减半 / 失败 / 风暴罐。</div></div>
-      <div class="nrow gap"><div class="nl">{{YEAR}} 缺口<br>/ 近似</div><div><b>4★ UP 全年明细</b>不足（逐抽只保留约 60 天、4★ UP 名单不全）→ XP 仅按 5★ UP 投入；金苹果 = AP ÷ 当前 AP 上限向上取整，仅为等效参考。</div></div>
-    </div>
     <div class="foot"><div>数据来源　游戏登录快照・fgo-wiki・Atlas Academy API　｜　版权所有　TYPE-MOON / FGO PROJECT</div><div class="fr">CHALDEA　{{YEAR}}</div></div>
   </div>
 </div></div></body></html>
