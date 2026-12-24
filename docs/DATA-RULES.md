@@ -43,7 +43,7 @@
 | 表 | 语义 | 关键字段 |
 |---|---|---|
 | `userSvt` | **当前持有的每一只从者副本** | `svtId` / `createdAt` / `treasureDeviceLv1`(宝具等级) |
-| `userSvtCollection` | **图鉴**（历史累计） | `svtId` / `createdAt` / `totalGetNum` / `getNum` |
+| `userSvtCollection` | **图鉴 + 羁绊**（历史累计/当前羁绊） | `svtId` / `createdAt` / `totalGetNum` / `getNum` / `friendshipRank`（当前羁绊等级）/ `friendshipExceedCount`（喂梦火突破次数，羁绊上限 = `min(15, 10 + 次数)`） |
 | `userGacha` | 每个卡池抽了多少 + 记录时间 | `gachaId` / `num` / `createdAt` / `updatedAt` / `freeDrawAt` |
 | `gachadrawhistory` | 逐抽记录（**只保留约 60 天**） | `gachaId` / `createdAt` / `giftType` / `objectId` |
 

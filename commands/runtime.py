@@ -1639,10 +1639,12 @@ def _extra_meta(rep: dict, pools: int = 0) -> dict:
         meta["usv_raw"] = merge_rows(rep.get("userSvt") or [])
     except Exception:
         pass
-    # 从者羁绊等级（用户SvtCollection.friendshipRank）：「fgo我的羁绊」用。
-    # 只存 >0 的，0 就是没养过；一次同步一份，几十 KB。
+    # 从者羁绊等级（userSvtCollection.friendshipRank）与梦火突破次数
+    # （friendshipExceedCount）：上限 = 10 + 次数（最高 15）；「fgo我的羁绊」用。
+    # 只存 rank > 0 的，0 就是没养过；一次同步一份，几十 KB。
     try:
         bonds = {}
+        bonds_exceed = {}
         for r in rep.get("userSvtCollection") or []:
             try:
                 sid = int(r["svtId"])
@@ -1651,7 +1653,15 @@ def _extra_meta(rep: dict, pools: int = 0) -> dict:
                 continue
             if rank > 0:
                 bonds[str(sid)] = rank
+                raw_ex = r.get("friendshipExceedCount")
+                if raw_ex is not None:
+                    try:
+                        bonds_exceed[str(sid)] = max(0, int(raw_ex or 0))
+                    except (TypeError, ValueError):
+                        pass
         meta["bonds"] = bonds
+        if bonds_exceed:
+            meta["bonds_exceed"] = bonds_exceed
     except Exception:
         pass
     # 五星图鉴原始字段留档（用于和游戏内「获取时间」核对）
