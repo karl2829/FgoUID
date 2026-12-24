@@ -20,6 +20,72 @@ WIDTH, BLEED, MARGIN = 1080, 40, 8
 BAR_H = 128
 WALL_SHOW = 12
 
+# 结尾 5 套配对文案：按玩家 UID + 年份稳定选一套（同一玩家同一年永远不变）
+FINAL_COPY_SETS = (
+    (
+        "{year} 年，你在迦勒底共打了 <b>{clears} 场攻坚战</b>，消耗 <b>{ap} AP</b>，"
+        "折合约 <b>{apples} 枚金苹果</b>，也带回了 <b>{five} 个五星</b>。欧过非过，都是这一年的存档。",
+        "<b>{next}，接着在迦勒底并肩作战。</b>喜欢的从者慢慢抽，想打的仗一场不落；"
+        "石头可以再攒，故事还长。",
+    ),
+    (
+        "{year} 年，你完成了 <b>{clears} 场战斗</b>，花掉 <b>{ap} AP</b>，"
+        "按体力上限折算约 <b>{apples} 枚金苹果</b>；这一年的收获是 <b>{five} 个五星</b>。"
+        "有惊喜也有沉船，但迦勒底没有白待。",
+        "<b>{next}，把石头留给真正心动的从者。</b>抽卡有欧有非，副本有难有易，明年迦勒底见。",
+    ),
+    (
+        "{year} 年，你在迦勒底留下 <b>{clears} 场战斗</b>和 <b>{ap} AP</b>，"
+        "折合 <b>{apples} 枚金苹果</b>，带回 <b>{five} 个五星</b>。"
+        "抽到的、没抽到的，都写进这一年的回忆里。",
+        "<b>{next}，继续做一个快乐的御主。</b>抽得到就赚到，抽不到就当攒运气；"
+        "石头会有的，从者也会有的。",
+    ),
+    (
+        "{year} 年，<b>{clears} 场副本</b>、<b>{ap} AP</b>、约 <b>{apples} 枚金苹果</b>，"
+        "换来 <b>{five} 个五星</b>。肝是真的肝，非也是真的非，但还在玩就赢了。",
+        "<b>{next}，卡池见，副本也见。</b>喜欢的从者慢慢接回家，想打的仗打到通关，明年也请多指教。",
+    ),
+    (
+        "{year} 年，你在迦勒底打了 <b>{clears} 场攻坚战</b>，用掉 <b>{ap} AP</b>"
+        "（约 <b>{apples} 枚金苹果</b>），迎来了 <b>{five} 个五星</b>。"
+        "卡池有起有落，故事还没写完。",
+        "<b>{next}，别忘了给迦勒底留点时间。</b>活动慢慢打，喜欢的从者慢慢抽；新的一年，接着一起抽卡。",
+    ),
+)
+
+
+def final_copy_index(model: dict) -> int:
+    """玩家 + 年份 → 固定的文案套数；不在渲染时随机跳动。"""
+    owner = model.get("owner") or {}
+    year = int(model.get("year") or 0)
+    key = f"{year}:{owner.get('uid') or ''}:{owner.get('region') or ''}".encode("utf-8")
+    return int.from_bytes(hashlib.sha1(key).digest()[:4], "big") % len(FINAL_COPY_SETS)
+
+
+def _final_copy(model: dict, copy_index: int | None = None) -> tuple[str, str]:
+    idx = final_copy_index(model) if copy_index is None else int(copy_index)
+    year_tpl, next_tpl = FINAL_COPY_SETS[idx % len(FINAL_COPY_SETS)]
+    battles = model.get("battles") or {}
+    events = battles.get("events") or []
+    if events:
+        clears = f'{int(battles.get("total_clears") or 0):,}'
+        ap = f'{int(battles.get("total_ap") or 0):,}'
+        apples = (f'{int(battles.get("apple_equiv") or 0):,}'
+                  if int(battles.get("act_max") or 0) > 0 and int(battles.get("total_ap") or 0) > 0
+                  else "—")
+    else:
+        clears = ap = apples = "—"
+    ctx = {
+        "year": int(model.get("year") or 0),
+        "next": int(model.get("year") or 0) + 1,
+        "clears": clears,
+        "ap": ap,
+        "apples": apples,
+        "five": f'{int(model.get("five") or 0):,}',
+    }
+    return year_tpl.format(**ctx), next_tpl.format(**ctx)
+
 
 def _esc(v: object) -> str:
     return _html.escape(str(v or ""))
@@ -298,7 +364,7 @@ def _final_eggs(model: dict) -> str:
     return "".join(eggs)
 
 
-def summary_html(model: dict) -> str:
+def summary_html(model: dict, copy_index: int | None = None) -> str:
     if not model:
         raise ValueError("空模型不能渲染年终总结")
     esc = _esc
@@ -373,6 +439,9 @@ def summary_html(model: dict) -> str:
         "TOTAL_AP": total_ap,
         "APPLES": apples,
     }
+    year_copy, next_copy = _final_copy(model, copy_index)
+    values["YEAR_COPY"] = year_copy
+    values["NEXT_COPY"] = next_copy
     html = TEMPLATE.read_text(encoding="utf-8")
     for key, val in values.items():
         html = html.replace("{{%s}}" % key, str(val))
