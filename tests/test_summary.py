@@ -483,15 +483,20 @@ def test_final_copy_ten_sets_stable_and_style_targeted():
     assert len(idxs) >= 2
 
 
-def test_2027_copy_is_blessing_not_preaching():
+def test_2027_copy_is_subtle_blessing_headline_then_detail():
     for style, sets in FINAL_COPY_SETS.items():
         for _year_copy, next_copy in sets:
-            assert "愿" in next_copy, style
+            assert next_copy.startswith("<b>{next}，"), style
+            head, detail = next_copy.split("。</b>", 1)
+            assert 1 <= len(head.replace("<b>{next}，", "")) <= 6, (style, head)
+            assert detail.strip(), style
+            assert "愿" not in next_copy and "祝" not in next_copy, style
             for bad in ("量力而行", "别把游戏", "不用逼自己", "不用追进度",
                         "别太用力", "别忘了", "别跟自己较劲"):
                 assert bad not in next_copy, (style, bad)
-    assert "身边每处都是风景" in FINAL_COPY_SETS["grind"][0][1]
-    assert "十连满宝" in FINAL_COPY_SETS["whale"][0][1]
     assert "万事皆顺" in FINAL_COPY_SETS["signin"][0][1]
+    assert "轻松游戏，福利拿满，常回迦看看。" in FINAL_COPY_SETS["signin"][0][1]
     assert "时间自由" in FINAL_COPY_SETS["casual"][0][1]
+    assert "沿途有风景" in FINAL_COPY_SETS["grind"][0][1]
+    assert "手气在线" in FINAL_COPY_SETS["whale"][0][1]
     assert "刚刚好" in FINAL_COPY_SETS["balanced"][0][1]
