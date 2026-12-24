@@ -2,7 +2,7 @@
 module: profile
 title: 个人数据
 status: stable
-updated: 2026-12-23
+updated: 2026-12-24
 code: [core/class_icons.py, core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/item_list.py, core/item_list_card.py, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/usv.py, core/nickname.py, commands/profile.py, commands/runtime.py]
 tests: [tests/test_class_icons.py, tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_item_list.py, tests/test_item_list_card.py, tests/test_usv_raw.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py, tests/test_daily.py]
 depends: [login-import, wiki-data]
@@ -252,7 +252,7 @@ depends: [login-import, wiki-data]
   - 只保存 `num > 0` 的道具，格式 `{ "itemId": num }`，键为字符串、值为整数；
   - 同一 `itemId` 出现多行取最大 `num`（不累加，避免重复行翻倍）；非法条目跳过；
   - `meta["items_raw"] = {}` 表示已同步且没有数量大于 0 的道具；字段缺失表示旧档未同步。
-- **数据范围（全量）** = `meta.items_raw` 全部道具 + `model.base` 中的 `userGame` 货币/资源；展示层只输出 4 个分组（`VISIBLE_GROUPS`）：货币与资源 / 消耗品 / 兑换与选择券 / 强化素材，其余分组不展示、不计入 chips：
+- **数据范围（全量）** = `meta.items_raw` 全部道具 + `model.base` 中的 `userGame` 货币/资源；展示层只输出 4 个分组（`VISIBLE_GROUPS`）：货币与资源 / 消耗品 / 兑换与选择券 / 强化素材；从者硬币、活动与道具、未收录、未知 type 与 `rpAdd` 不展示、不计入 chips：
   - `QP`（道具 id 1）← `base.qp`；
   - `圣晶石（免费）`（id 2）← `base.free_stone`；
   - `圣晶石（付费）`（id 6）← `base.charge_stone`；
@@ -263,19 +263,34 @@ depends: [login-import, wiki-data]
   - 合并后再次过滤 `num > 0`（落实“只展示数量大于 0 的道具”）。
 - V1 暂不并入 `userSvtCoin`（独立从者硬币数组）、礼物箱、AP/御主经验/好友栏位等非道具字段；如游戏持有道具一览还含其它字段，确认后另行增补/剔除。
 - 旧档没有 `meta["items_raw"]`：提示「道具数据还没同步（这是新加的字段）。发一次 fgo刷新 就有了（或重新 fgo登录 / fgo导入）」，不拿 `model` 的部分资源假装全量。
+- 展示前按 `item_names.ended_at`（fgo-wiki `material_drops.json` 的 Atlas `endedAt`）过滤**已到期**的道具：`0 < ended_at < 当前时间` 即不展示；`0` 或 2038 永久哨兵 `2145888000` 视为无到期。旧快照不改写，过期判断在渲染时实时生效。
+- **同名多版本合并**：已过期版本过滤后，同一展示分组内同名道具（如灵脉石、占星茶壶的不同活动 ID）合并为一行，数量相加；代表条目取剩余版本中到期最晚者（`ended_at` 较大，便于稳定复用图标/ID）。例如占星茶壶 2026-12 与 2027-01 两版同时有效时显示合并数量。
+
+**限时任务道具判明**
+
+- `item_names.type = "rpAdd"` 为限时任务回复道具（黄金饭团、力量饭团、勇气/黄金吉备团子等），官方明细均为活动限时道具，已全部过期；展示层按 `HIDDEN_TYPES = {"rpAdd"}` **直接不展示**，不靠道具名硬编码。
+- 其他类型仍按上述 `ended_at` 过期规则统一过滤，例如旧版灵脉石、旧版占星茶壶会先被移除，剩余的当前版本再合并；同组隐藏类型还有从者硬币（`svtCoin`/`exchangeSvtCoin`）、活动与道具（`eventItem`/`eventPoint` 等）、未收录及未知 type。
 
 **名称、图标、分类**
 
 - 名称查 `item_names.id = itemId`：`name`（CN）优先，空则 `name_jp`，再空则 `未收录道具 #ID`；id 2/6 分别显示 `圣晶石（免费）` / `圣晶石（付费）`。
 - 图标取 `item_names.icon` 的实际 URL（**不能自行拼 `Items/{id}.png`**：魔力棱镜 id 3 用 `Items/7.png`、圣晶石/魔力棱镜等特殊物品、从者币用 `Coins/...`）；按 URL 摘要命名 assets，避免同名旧缓存；下载失败/无 icon 用占位，不允许空 `<img src="">`。图标来源为 Atlas URL 时通过渲染层 `extra_images` 注入。
 - 圣晶片 id 11 的官方 icon 被活动改成「2倍!!」宣传图，展示时**改用 id 16 的图标**（`ICON_ID_ALIAS`；表里没有 16 时回退 11）。
-- 展示分组由官方 `item_names.type` 映射（`TYPE_GROUP`），固定顺序：**货币与资源 → 消耗品 → 兑换与选择券 → 强化素材**（强化素材最下面）；**从者硬币、活动与道具、未收录以及未映射 type 不展示**。
-- 组内按重要度/道具类型排序（同类型按 `itemId` 升序）：
+- 展示分组由官方 `item_names.type` 映射（`TYPE_GROUP`），固定顺序：**货币与资源 → 消耗品 → 兑换与选择券 → 强化素材**（强化素材最下面）；**从者硬币、活动与道具、未收录以及未映射 type 不展示**；`rpAdd` 限时任务道具不展示。
+- 组内按重要度/道具类型排序：
   - **货币与资源**：圣晶石（免费/付费）→ 圣晶片 → 呼符 → 稀有魔力棱镜 → 魔力棱镜 → 纯净棱镜 → 纯净棱镜兑换库存重置券 → 其余（量子、友情点、无记名灵基、风暴罐、巡灵之叶等，顺序固定即可）。
-  - **消耗品**：黄金果实 → 白银果实 → 赤铜果实 → 青铜果实 → 续关道具/灵脉石（保持原顺序）。
-  - **强化素材**：圣杯（7999）→ 圣杯之滴（7998）→ 传承结晶（6999）→ 迦勒底梦火（1000）→ 兽之足迹（2000 及变体）→ 占星茶壶（friendshipUpItem）→ 其余金银铜道具按 `item_names.background` 金 → 银 → 铜（同背景按官方 type 顺序、`itemId` 升序）。
+  - **消耗品**：黄金果实 → 白银果实 → 赤铜果实 → 青铜果实 → 灵脉石 → 占星茶壶（`friendshipUpItem`）→ 其余（续关/战斗道具等）；`rpAdd` 不展示。
+  - **强化素材**：按种类分桶，再按金/银/铜与职阶排序，最后其他杂项：
+    1. 固定最前：圣杯（7999）→ 圣杯之滴（7998）→ 传承结晶（6999）→ 迦勒底梦火（1000）→ 大梦火（1001，若有）；
+    2. 兽之足迹：本尊（2000）→ 各职阶（2000 变体 2101–2109，职阶顺序 **剑→枪→弓→骑→术→杀→狂→EX1→EX2**）；
+    3. 回溯罗盘（70）→ 纹章开启器/移除器（5000–5003）→ 火炬（新星/明星/极星，51–53）；
+    4. 金素材 → 银素材 → 铜素材（普通素材按 `background` 金/银/铜；同色按官方 `priority` 升序）；
+    5. 金秘石 → 银秘石 → 铜秘石（官方名：秘石/魔石/辉石，按 `background` 金/银/铜；同类按职阶顺序）；
+    6. 金棋子 → 银棋子（金像/银棋，按 `background` 金/银；同类按职阶顺序；铜棋子若未来存在同桶）；
+    7. 各职阶回归沙漏（71–79，按职阶顺序 **剑→枪→弓→骑→术→杀→狂→EX1→EX2**）；
+    8. 其他杂项（星冠结晶、星光之砂等未归类素材，按 `priority` 升序）。
   - **兑换与选择券**：按 `itemId` 升序。
-- 后续调整展示分组/顺序只改 `core/item_list.py` 的 `VISIBLE_GROUPS` / `GROUP_META` / 排序表并记录到本文件，**不改已存快照，用户不必重新同步**。
+- 后续调整展示分组/顺序只改 `core/item_list.py` 的 `VISIBLE_GROUPS` / `GROUP_META` / 排序函数并记录到本文件，**不改已存快照，用户不必重新同步**。
 
 **展示与排序**
 
@@ -288,17 +303,17 @@ depends: [login-import, wiki-data]
 
 **边界**
 
-1. 只读快照，不写库、不联网查道具；名称/图标缺失照常展示（未收录/占位）。
+1. 只读快照，不写库、不联网查道具；名称/图标缺失用占位；未收录/隐藏组不展示。
 2. 道具数量为 0 一律不显示；数量过大按千分位显示。
 3. 旧档缺 `items_raw` 必须提示 `fgo刷新`/重新登录/导入，不能只展示 `model` 里的部分资源。
 4. 友情点/友情点池等若出现在 `userItem` 中则按普通道具全量显示，不做额外剔除；由后续反馈决定去留。
 5. `fgo我的道具` 与 `fgo素材`（公共 wiki 素材掉落）互不替代；本指令读个人快照。
-6. 已确认并实现：数据范围（`userItem` + 5 个 `userGame` 货币字段）；展示四分组、隐藏从者硬币/活动与道具/未收录/未映射 type；组内按上述重要度排序；单张长图不分页。
+6. 已确认并实现：数据范围（`userItem` + 5 个 `userGame` 货币字段）；展示四分组、隐藏从者硬币/活动与道具/未收录/未映射 type 与 `rpAdd`；按 `ended_at` 去掉过期、同名有效版本合并；组内按上述重要度排序；单张长图不分页。
 
 **验收**
 
 - 同步/导入测试：`userItem` 含 `0/正数/重复 itemId/非法行` → `meta.items_raw` 只留正数且重复取最大；缺字段旧档提示刷新；空 `{}` 提示无道具。
-- 模型测试：`items_raw` + `base` 合并 5 个货币项、同 id 覆盖、`num=0` 过滤；隐藏分组/未知 type 不输出；货币/消耗品/强化素材优先顺序与金→银→铜背景排序稳定。
+- 模型测试：`items_raw` + `base` 合并 5 个货币项、同 id 覆盖、`num=0` 过滤；隐藏分组/未知 type/`rpAdd` 不输出；按 `ended_at` 过滤过期、同名多版本合并数量与代表条目；货币/消耗品/强化素材分桶、金银铜、职阶与杂项排序稳定。
 - 卡片测试：标题/数据截至/身份条/摘要/分类标题/图标占位/数量千分位/页脚；无 scope 说明行；隐藏组不出现；无空 `<img src="">`；长名称省略。
 - 指令测试：绑定账号出图/文字、无绑定提示、旧档提示、空道具提示、带参数回用法、`fgo设置图片 关` 文字降级。
 - 手工：`fgo我的道具` 与游戏内持有道具一览核对；清渲染缓存后重新出图；跑全量测试 + `check_docs.py --strict`。
@@ -320,7 +335,7 @@ depends: [login-import, wiki-data]
 | 冠位助战 | `core/grand_view.py::normalize_slots/grand_slot_of/cards_html_board` + `account_card.py` 模型构建 | 9 席竖卡、常规七骑各 1 席 + EX 共享 2 席；丢弃旧空占位防第 10 席 |
 | 指令 | `commands/profile.py::fgo_profile/fgo_collection/fgo_bond_level_list/fgo_coins/fgo_daily` | 入口；新命令 `我的图鉴`/`我的硬币` |
 | 指令 | `commands/profile.py::fgo_my_servants` | `我的从者` / `我的百级从者` |
-| 我的道具 | `core/item_list.py::build/extract_items_raw/text` + `core/item_list_card.py` + `templates/item_list_card.html` + `commands/profile.py::fgo_my_items` | 快照 `items_raw` + `userGame` 货币 + `item_names`；分类全量展示 |
+| 我的道具 | `core/item_list.py::build/extract_items_raw/text/_material_sort_key` + `core/item_list_card.py` + `templates/item_list_card.html` + `commands/profile.py::fgo_my_items` | 快照 `items_raw` + `userGame` 货币 + `item_names`（含起止时间/排序）；过期过滤、同名合并、四分组排序展示 |
 | 道具原始行 | `commands/runtime.py::_extra_meta`（同步/导入共用）| 落 `meta["items_raw"]`（只存 `num>0`） |
 
 ## 7. 配置与开关
@@ -333,7 +348,7 @@ depends: [login-import, wiki-data]
 | 从者等级下限 | 100 | 我的从者默认只显示 100+ |
 | 我的从者上限 | 100 | 超出截断并提示 |
 | 我的羁绊上限 | 200 | 超出只展示前 200 并提示省略数 |
-| 我的道具过滤 | 隐藏从者硬币/活动与道具/未收录/未映射 type | 只展示数量 > 0；显示分组固定为货币与资源/消耗品/兑换与选择券/强化素材 |
+| 我的道具过滤 | 隐藏从者硬币/活动与道具/未收录/未映射 type/`rpAdd`；按 `ended_at` 过滤过期 | 只展示数量 > 0；同名有效版本合并；显示分组固定为货币与资源/消耗品/兑换与选择券/强化素材 |
 | 我的道具分页 | 不分页（V1 单张长图） | 道具过多时再确认是否加分页 |
 
 ## 8. 验证
@@ -367,12 +382,13 @@ depends: [login-import, wiki-data]
 - 我的从者最多 100 位，超出截断；V1 不提供全部/筛选/分页。
 - 我的羁绊最多 200 位，超出只展示前 200；头像尺寸/列数按展示人数自适应。
 - 身份条 UID 用登录快照的 `userGame.userId`，不是好友码；中意从者为空时只显示 `?`，不猜。
-- **我的道具 V1**：只覆盖 `userItem` + 5 个 `userGame` 货币字段；不并入 `userSvtCoin`/礼物箱/AP 等；旧档缺 `meta.items_raw` 需 `fgo刷新` / 重新登录 / `fgo导入`；展示四分组（货币与资源/消耗品/兑换与选择券/强化素材），隐藏从者硬币/活动与道具/未收录/未知 type；组内按重要度/金→银→铜排序；单张长图不分页。
+- **我的道具 V1**：只覆盖 `userItem` + 5 个 `userGame` 货币字段；不并入 `userSvtCoin`/礼物箱/AP 等；旧档缺 `meta.items_raw` 需 `fgo刷新` / 重新登录 / `fgo导入`；展示四分组（货币与资源/消耗品/兑换与选择券/强化素材），隐藏从者硬币/活动与道具/未收录/未知 type/`rpAdd`；按 `ended_at` 去掉过期并合并同名有效版本；强化素材按种类+金银铜/职阶/沙漏/杂项排序；单张长图不分页。测试/预览依赖同步后的 `item_names.started_at/ended_at`（wiki `material_drops.json`）。
 
 ## 10. 变更记录
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-24 | `fgo我的道具` 按反馈调整：接入 wiki `material_drops.json` 的 `started_at/ended_at`，按 `ended_at` 去掉已到期道具；同名多版本（灵脉石/占星茶壶等）有效数量合并；`rpAdd`（黄金饭团/力量饭团等限时任务道具）按官方 type 隐藏；占星茶壶改归消耗品；强化素材改为种类+金/银/铜与职阶排序（圣杯系→兽之足迹→回溯/开启器/火炬→金/银/铜素材→秘石→棋子→沙漏→其他）；补测试 | 本次 |
 | 2026-12-23 | `fgo我的道具` 微调：圣晶片提到圣晶石（付费）后、呼符前；圣晶片 id 11 图标改用 id 16（修复显示「2倍!!」宣传图）；补测试 | 本次 |
 | 2026-12-23 | 按反馈调整 `fgo我的道具`：去掉卡片 scope 说明行；分类顺序改为货币与资源→消耗品→兑换与选择券→强化素材；组内按重要度/道具类型排序（圣晶石→呼符→稀有/魔力/纯净棱镜与重置券；圣杯→滴→结晶→梦火→兽之足迹→占星茶壶→金银铜；消耗品原序）；隐藏从者硬币/活动与道具/未收录/未知 type；补排序测试 | 本次 |
 | 2026-12-23 | 实现 `fgo我的道具`：同步/导入落 `meta.items_raw`（>0 去重）；并入 `userGame` 五个货币字段；`item_names.type` 映射展示分组（货币与资源/强化素材/消耗品/从者硬币/兑换与选择券/活动与道具/未收录），图标按实际 URL 下载/失败占位；1080 单张全量卡 + 文字降级 + 帮助入口；补 `tests/test_item_list*.py` | 本次 |
