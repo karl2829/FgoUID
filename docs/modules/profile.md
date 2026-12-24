@@ -366,12 +366,12 @@ depends: [login-import, wiki-data]
 - 周常专项：`tests/test_daily.py` 覆盖 100492 当前周推算、`clearFlag`/进度完成判定、
   旧响应存在即完成、缺失/过期不误报完成、文字与图片逐条状态、通用骨架 token 与页脚。
 - 冠位专项：`tests/test_grand_tolerance.py` 覆盖两骑 EX2 + 旧 ex1 空占位仍为 9 席单行、
-  两骑 EX1 共享两席、单骑 EX + 空位只补一个卡背；`tests/test_grand_view.py` 覆盖图标映射与空态。
+  两骑 EX1 共享两席、单骑 EX + 空位只补一个卡背，以及撤下冠位后的残留空壳被丢弃、缺枪席只补一张完整卡背（单行 9 席、无问号/等级 0/礼装）；`tests/test_grand_view.py` 覆盖图标映射与空态；`tests/test_account_model.py` 覆盖 `svtId<=0`/无元数据空壳跳过。
 - 新增：`tests/test_servant_levels.py`、`tests/test_servant_levels_card.py`、`tests/test_usv_raw.py`
 - 重复副本合并：`tests/test_usv_raw.py` 覆盖同一 `svtId` 的 120/90 两行按两种顺序进入时都取 120，
   且保留最早 `createdAt`、累加宝具等级，并验证 `我的从者` 不会漏掉 120 级副本
 - 身份条：`tests/test_bond_list.py`、`tests/test_servant_levels_card.py`、`tests/test_personal_identity_cards.py` 覆盖有/无中意从者
-- 羁绊上限：`tests/test_bond_list.py` 覆盖 `friendshipExceedCount` → `rank/rank_max`、15 封顶、旧档缺字段只显示当前等级、头像右上角 `.bd` 徽章渲染，以及「羁绊未满 N 位」统计（10+/满羁绊/缺字段/文字版）
+- 羁绊上限：`tests/test_bond_list.py` 覆盖 `friendshipExceedCount` → `rank/rank_max`、15 封顶、旧档缺字段只显示当前等级、头像右上角 `.bd` 徽章渲染，以及「羁绊未满 N 位」统计（默认 10+ 未满 / `全部` 模式含低羁绊列出从者 / 已满不计 / 缺字段不计 / 职阶筛选 / 文字版）
 - 手工：`fgo档案`、`fgo周常`、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊`；图鉴分母与游戏内对照。
 - 手工：`fgo我的从者`、`fgo我的百级从者`；核对 120 / 101–119 / 100 分节与同等级职阶顺序。
 - 我的道具：`tests/test_item_list.py`、`tests/test_item_list_card.py` 覆盖 `items_raw` 提取过滤/去重、5 个货币字段合并与覆盖、隐藏分组/未知 type、四分组顺序与重要度排序、文字/图片降级、图标占位、身份条/页脚/旧档提示；`tests/test_help_card.py` 覆盖帮助入口；手工对照游戏持有道具一览。

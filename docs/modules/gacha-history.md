@@ -292,6 +292,7 @@ depends: [login-import, gacha-event]
 ## 8. 验证
 
 - 测试：`tests/test_year_pools.py`、`tests/test_pool_window.py`、`tests/test_timeline.py`、`tests/test_hist_store.py`、`tests/test_recent_record.py`、`tests/test_draw_ledger.py`、`tests/test_gacha_rank.py`、`tests/test_gacha_types.py`
+  - 逐抽混池：`tests/test_hist_store.py` 覆盖 `filter_hist_rows` 按行内 `gachaId` + 卡池开放窗口拆分无 `gachaId` 的轮换系列、`_hist_windows` 读库/`userGacha` 兜底、`fetch_histories` 落盘前按窗口过滤、`pools_needing_repair` / `apply_repairs` 重拉替换旧脏池。
 - 手工：`fgo抽卡记录`、`fgo抽卡明细`、`fgo年抽卡记录` / `fgo2026抽卡记录`、`fgo全部抽卡记录`、`fgo时间轴`、`fgo抽卡排行` / `fgo抽卡排行非`；与 Chaldea 对账（DATA-RULES 第五节）。
 
 ## 8.1 边界与命令路线
