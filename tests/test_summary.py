@@ -532,19 +532,19 @@ def test_player_style_tags_and_five_categories():
     def st(clears=0, draws=0, login_days=100, battles=True):
         b = {"events": [{}], "total_clears": clears} if battles else {}
         return summary.build_style({"battles": b}, draws=draws, login_days=login_days)
-    assert st(3000, 4000) == {"key": "grind", "tags": ["肝帝", "重氪"]}
-    assert st(3000, 2000) == {"key": "grind", "tags": ["肝帝"]}
-    assert st(2999, 2000) == {"key": "balanced", "tags": ["均衡党"]}
+    assert st(1500, 4000) == {"key": "grind", "tags": ["肝帝", "重氪"]}
+    assert st(1500, 2000) == {"key": "grind", "tags": ["肝帝"]}
+    assert st(1499, 2000) == {"key": "balanced", "tags": ["均衡党"]}
     assert st(50, 4000) == {"key": "whale", "tags": ["重氪"]}
     assert st(50, 3999, login_days=301)["key"] in {"signin", "balanced"}
     assert st(50, 100, login_days=301) == {"key": "signin", "tags": ["签到党"]}
-    assert st(299, 999, login_days=301)["key"] == "signin"
-    assert st(300, 999, login_days=301)["key"] == "balanced"
+    assert st(149, 999, login_days=301)["key"] == "signin"
+    assert st(150, 999, login_days=301)["key"] == "balanced"
     assert st(50, 100, login_days=300)["key"] == "casual"
     assert st(50, 100, login_days=300, battles=False)["key"] == "balanced"
     assert st(50, 100, login_days=301, battles=False)["key"] == "signin"
-    assert st(399, 499, login_days=100) == {"key": "casual", "tags": ["咸鱼"]}
-    assert st(400, 499, login_days=100)["key"] == "balanced"
+    assert st(199, 499, login_days=100) == {"key": "casual", "tags": ["咸鱼"]}
+    assert st(200, 499, login_days=100)["key"] == "balanced"
     assert st(100, 1000, login_days=301)["key"] == "balanced"
     m = _battle_model()
     m["saved_at"] = _ts(2026, 4, 10)
@@ -552,6 +552,19 @@ def test_player_style_tags_and_five_categories():
     assert data["style"]["key"] == "balanced"
     html = summary_html(data)
     assert "玩法标签" in html and "均衡党" in html
+
+def test_annual_title_thresholds_follow_deduped_totals():
+    from core.summary_card import _annual_title
+    def t(n):
+        return _annual_title({"battles": {"events": [{}], "total_clears": n}})
+    assert t(500) == "人理肝帝"
+    assert t(499) == "迦勒底常驻"
+    assert t(150) == "迦勒底常驻"
+    assert t(149) == "星之开拓者"
+    assert t(25) == "星之开拓者"
+    assert t(24) == "迦勒底新星"
+    assert _annual_title({"battles": {}}) == "迦勒底年度御主"
+
 
 def test_final_copy_ten_sets_stable_and_style_targeted():
     assert len(FINAL_COPY_SETS) == 5
