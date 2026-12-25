@@ -72,20 +72,19 @@ def test_card_stale_time_mark():
     assert "上次同步" in html
 
 
-def test_card_renders_special_rows_like_other_types():
+def test_card_renders_crown_and_raid_labels_like_other_types():
     m = _model()
     m["rows"] = [
-        {"rank": 1, "quest_id": 0, "n": 20, "name": "冠位戴冠战",
-         "type": "crown", "type_label": "戴冠战", "war": "",
-         "detail": "剑 10 · 术 0", "special": True},
-        {"rank": 2, "quest_id": 0, "n": 5, "name": "终章团体战",
-         "type": "raid", "type_label": "团体战", "war": "",
-         "detail": "弓 5", "special": True},
+        {"rank": 1, "quest_id": 10, "n": 20, "name": "冠位钻研战〔剑士〕 Ⅶ",
+         "type": "event", "type_label": "戴冠战", "war": "冠位戴冠战 · 剑士"},
+        {"rank": 2, "quest_id": 20, "n": 5, "name": "大蛇·冻土 追忆战α",
+         "type": "event", "type_label": "团体战", "war": "终章"},
     ]
     html = quest_clear_card.card_html(m)
     assert '<span class="ty">戴冠战</span>' in html
     assert '<span class="ty">团体战</span>' in html
-    assert "冠位戴冠战" in html and "终章团体战" in html
-    assert "剑 10 · 术 0" in html and "弓 5" in html
+    assert "冠位钻研战〔剑士〕 Ⅶ" in html
+    assert "大蛇·冻土 追忆战α" in html
+    assert "冠位戴冠战 · 剑士" in html and "终章" in html
     assert 'class="events"' not in html
     assert "{{" not in html
