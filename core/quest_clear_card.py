@@ -59,6 +59,31 @@ def _body(model: dict) -> str:
     return "".join(out)
 
 
+def _events_html(model: dict) -> str:
+    events = model.get("events") or []
+    if not events:
+        return ""
+    out = []
+    for ev in events:
+        cells = []
+        for c in ev.get("classes") or []:
+            label = str(c.get("short") or c.get("name") or c.get("key") or "")
+            cells.append(
+                '<div class="ec">'
+                f'<div class="ec-n">{_esc(label)}</div>'
+                f'<div class="ec-v">{int(c.get("count") or 0):,}</div>'
+                '</div>')
+        out.append(
+            '<div class="ev">'
+            '<div class="ev-h">'
+            f'<div class="ev-t">{_esc(ev.get("title") or ev.get("key") or "特殊战历")}</div>'
+            f'<div class="ev-total">合计 {int(ev.get("clears") or 0):,} 次</div>'
+            '</div>'
+            f'<div class="ev-cls">{"".join(cells)}</div>'
+            '</div>')
+    return '<div class="events">' + "".join(out) + '</div>'
+
+
 def card_html(model: dict) -> str:
     today, data_at, stale = card_time.labels((model or {}).get("saved_at"))
     owner = (model or {}).get("owner") or {}
@@ -70,6 +95,7 @@ def card_html(model: dict) -> str:
         "OWNER": player_identity.block(owner, show_push=False),
         "CHIPS": _chips(model or {}),
         "BODY": _body(model or {}),
+        "EVENTS": _events_html(model or {}),
     }.items():
         html = html.replace("{{%s}}" % key, val)
     left = [m for m in html.split("{{") if "}}" in m and m.split("}}")[0].isupper()]
