@@ -7,6 +7,7 @@
 口径（见 docs/DATA-RULES.md §2.7、docs/modules/summary.md §5.5）：
   * 冠位戴冠战：``overrides/summary_battles.json`` 登记 9 组（七骑 + 额外Ⅰ/Ⅱ），
     只计该 war 下的「冠位钻研战」；一次性冠位解放战/认定战（5 AP）与额外职阶单次解放不计。
+    同 war 同名副本存在多个内部 questId（不同版本记录）时取最大 clearNum，不重复累加。
   * 终章击退战：8 组职阶关卡 ID 复用 ``overrides/event_schedule.json`` 的 variants。
   * AP = 通关次数 × 事件配置的标称 AP（40）；不显示/不计风暴罐，不含减半、失败与体力药。
 """
@@ -59,7 +60,7 @@ def _clear_map(rep: dict) -> dict[int, int]:
 
 
 def _crown_counts(classes: list[dict], keyword: str, clears: dict[int, int]) -> dict[str, int]:
-    """按 war 名找冠位钻研战 quest，返回 {war: clearNum 合计}。"""
+    """按 war/name 汇总冠位钻研战；同 war 同名副本的多个内部 questId 取最大，不累加。"""
     wars = [str(c.get("war") or "") for c in classes if c.get("war")]
     if not wars:
         return {}
@@ -70,21 +71,29 @@ def _crown_counts(classes: list[dict], keyword: str, clears: dict[int, int]) -> 
         try:
             marks = ",".join("?" * len(wars))
             rows = con.execute(
-                "SELECT id, war FROM quest_names WHERE war IN (%s) AND name LIKE ?" % marks,
+                "SELECT id, war, name FROM quest_names WHERE war IN (%s) AND name LIKE ?" % marks,
                 (*wars, f"%{keyword}%")).fetchall()
         finally:
             con.close()
     except (sqlite3.Error, OSError):
         return {}
-    out: dict[str, int] = {}
+    per_quest: dict[tuple[str, str], int] = {}
     for r in rows:
         try:
             qid = int(r[0])
             war = str(r[1] or "")
+            name = str(r[2] or "") or f"#{qid}"
         except (TypeError, ValueError, IndexError):
             continue
-        if qid in clears:
-            out[war] = out.get(war, 0) + clears[qid]
+        if qid not in clears:
+            continue
+        key = (war, name)
+        n = int(clears[qid])
+        if n > per_quest.get(key, 0):
+            per_quest[key] = n
+    out: dict[str, int] = {}
+    for (war, _name), n in per_quest.items():
+        out[war] = out.get(war, 0) + n
     return out
 
 
