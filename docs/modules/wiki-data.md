@@ -2,7 +2,7 @@
 module: wiki-data
 title: wiki 数据与卡片
 status: stable
-updated: 2026-12-25
+updated: 2026-12-26
 code: [tools/make_class_icons.py, core/class_icons.py, tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_servant_materials.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, tools/sync_material_drops.py, data/manual_servant_cards.json, core/card.py, card/build.py, card/templates/servant_card_data.html, templates/servant_detail_card.html, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/servant_material.py, core/servant_material_card.py, templates/servant_material_card.html, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py, commands/wiki_data.py, commands/runtime.py]
 tests: [tests/test_class_icons.py, tests/test_sync_all.py, tests/test_material_drop.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_servant_material.py, tests/test_servant_material_card.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py, tests/test_jp_translation.py]
 depends: []
@@ -208,7 +208,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 6. **名称/图标**：主名称读 `item_names.name`（CN 优先、JP 兜底），再回退契约 raw `name`，最后 `未收录道具 #ID`；图标读 `item_names.icon` 按需拉取并缓存；缺失显示占位，不编造。
 7. **区域提示**：契约逐字段 CN 优先/JP 回退；若当前从者字段来自 JP（国服未实装/缺项），卡片用简短说明标注「素材数据：日服（国服未收录/缺项）」，不改变从者持有/图鉴状态。
 8. **缺失**：整个从者无素材数据 / 小节无数据 → 明确「暂无素材需求数据」；`再临与技能总计` 缺少灵基或技能任一侧时不硬凑总数，显示「数据不完整」。
-9. **展示**：1080 暗金卡；顶部从者信息区 128px 圆形头像（Atlas Faces，缺图回退职阶图标且不重复）+ 顶部职阶图标（替代职阶文字）/名称/日文名/No./星级/区域标签；四段正文为**两列阶段网格（间距 16px）**，每阶段 2–5 项强制单行并按项数缩放图标（2/3/4/5 项约 40/36/24/22px）；`总计` 为主题深蓝面板（金色顶线/徽标），总计格为独立深色槽位；公共卡无「数据截至」个人时间。文字降级与图片同源，逐阶段输出事件清单（QP、名称 ×数量、`再临与技能总计`），不省略数据。出图关闭、渲染失败或超时回落文字。
+9. **展示**：1080 暗金卡；顶部从者信息区 128px 圆形头像（Atlas Faces，缺图回退职阶图标且不重复）+ 顶部职阶图标（替代职阶文字）/名称/日文名/No./星级/区域标签；四段正文为**两列阶段网格（间距 16px）**，每格阶段徽标 + 素材格；**QP 独立为阶段右侧固定槽**（图标+数量，个人加持有），素材格最多 4 种且始终单行，**素材图标不按种类缩放**：公共版约 30px（名称+数量两行高），个人版约 42px（名称+需求数量+持有三行高），个人版图标随三行文字同步变高；`总计` 为主题深蓝面板（金色顶线/徽标），总计格为独立深色槽位并沿用同图标/行高；公共卡无「数据截至」个人时间。文字降级与图片同源，逐阶段输出事件清单（QP、名称 ×数量、`再临与技能总计`），不省略数据。出图关闭、渲染失败或超时回落文字。
 10. **路由与兼容**：`fgo素材 <素材名>` 掉落查询保持原行为；`fgo从者素材` 在 `fgo从者` 处理器内先于普通从者查询分流；后缀式在 `fgo_any` 的别名/从者检索前识别，`素材规划` 长于 `素材` 先判断。帮助卡加入素材需求与素材规划入口。
 11. **缓存**：图片按 HTML 哈希缓存；清 `data/FGOUID/cards/*.img` 后用 `fgo从者素材`/`fgo<名>素材` 复核。
 
@@ -575,7 +575,7 @@ fgo从者特攻对象 <从者> [类别]   → find_servants + tokou.combo_groups
 | wiki 契约 | `<wiki>/data/servant_materials.json`、`scripts/gen_servant_materials.py` | 三组 raw 素材阶段 + QP；逐字段 CN 优先/JP 回退；`schema_version=1`；示例 `106500` 灵基 QP 440 万、单技能 5440 万、`skill_count=3`、`append_skill_count=5` |
 | 同步 | `tools/sync_servant_materials.py` | 校验 schema 后重建 `servant_materials(servant_id, skill_count, append_skill_count, data, synced_at)`；挂到 `sync_all.STEPS` |
 | 模型 | `core/servant_material.py::build` | 读 `servant_materials` + `servant_entities`/`servant_cno` + `item_names`；生成四段、阶段/总计、QP、名称/图标/排序；可选 `holdings` 参数供个人版复用；公共版不传 |
-| 卡片 | `core/servant_material_card.py`、`templates/servant_material_card.html` | 1080 暗金卡；128px 从者头像 + 顶部职阶图标；两列阶段网格（2–5 项单行/自适应图标）+ 主题深蓝总计面板与独立槽位；服务端 HTML 哈希缓存；文字降级 `format_text` |
+| 卡片 | `core/servant_material_card.py`、`templates/servant_material_card.html` | 1080 暗金卡；128px 从者头像 + 顶部职阶图标；两列阶段网格 + QP 独立固定槽 + 固定素材图标（公共 30px/个人 42px）+ 主题深蓝总计面板与独立槽位；服务端 HTML 哈希缓存；文字降级 `format_text` |
 | 入口 | `commands/wiki_data.py::fgo_servant`（`素材` 子路由）与 `commands/search_routing.py::fgo_any`（`素材` 后缀）| 精确式 `fgo从者素材 <从者>` 与后缀式 `fgo<从者>素材`；`fgo素材` 掉落查询不受影响 |
 | 帮助 | `commands/runtime.py::HELP_TEXT`、`core/help_card.py` | 帮助卡加入公共素材入口（个人规划入口同时加入）|
 
@@ -678,6 +678,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-26 | 素材卡改版为 QP 独立固定槽：素材取消按项数缩放，公共版图标 30px 对齐名称+数量两行、个人版 42px 对齐三行持有文字；QP 槽显示图标/数量/个人持有并按足够与否绿红；总计格同步固定尺寸 | 本次 |
 | 2026-12-25 | 实机反馈修正：职阶图标移至顶部替代职阶文字并移除头像右下角圆底徽标；阶段网格间距 16px；2–5 项素材强制单行并按项数缩放图标；总计改为主题深蓝面板 + 金色顶线/徽标 + 独立槽位 | 本次 |
 | 2026-12-25 | 从者素材卡视觉改版：新增 128px 从者头像 + 职阶徽标/区域标签；正文改为两列阶段网格、整行金色总计面板、素材格独立持有行；同步测试与预览 | 本次 |
 | 2026-12-25 | 新增从者素材需求公共版：`fgo从者素材` / `fgo<从者>素材`；读 wiki `servant_materials.json`，四段（灵基再临/技能强化/再临与技能总计/追加技能强化）；单技能与总计口径、QP、排序、无数据和文字降级；见 5.3/6.11 | 本次 |
