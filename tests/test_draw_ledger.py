@@ -62,6 +62,18 @@ def test_ledger_sorted_by_last_draw_and_limit(monkeypatch):
     assert [p["gid"] for p in data["pools"]] == ["1", "2", "3"]
 
 
+def test_ledger_default_limit_is_thirty(monkeypatch):
+    """抽卡明细默认只展示最近 30 个池，不分页；这是现行展示规则。"""
+    now = int(time.time())
+    gacha = {i: {"name": f"池{i}", "gtype": "stone",
+                 "started_at": now - 1000 - i, "ended_at": now} for i in range(1, 36)}
+    hist = {str(i): [[1, 100, now - i * 10]] for i in range(1, 36)}
+    _patch(monkeypatch, gacha)
+    data = dl.build(_meta(hist, {str(i): 1 for i in range(1, 36)}), uid="u1")
+    assert data["limit"] == 30 and data["total"] == 35 and data["shown"] == 30
+    assert [p["gid"] for p in data["pools"]] == [str(i) for i in range(1, 31)]
+
+
 def test_pool_with_draws_but_no_hist_is_listed(monkeypatch):
     """userGacha 有抽数、但没有逐抽记录：也要展示并标原因。"""
     now = int(time.time())

@@ -26,7 +26,7 @@ async def fgo_summon_record(bot: Bot, ev: Event):
 
 @sv.on_fullmatch(("抽卡明细", "召唤明细"), block=True)
 async def fgo_draw_ledger(bot: Bot, ev: Event):
-    """fgo抽卡明细：逐池抽数 + 是否计入统计（默认最近 50 个池）。"""
+    """fgo抽卡明细：逐池抽数 + 是否计入统计（默认最近 30 个池）。"""
     if _rate_limited(bot, ev):
         return
     await _send_draw_ledger(bot, ev)
