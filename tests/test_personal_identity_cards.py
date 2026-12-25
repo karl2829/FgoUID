@@ -51,7 +51,7 @@ def test_coins_ranking_top_three_uses_rank_badges():
     assert '<div class="rk">4</div>' in html
 
 
-def test_profile_quest_top_three_uses_rank_badges():
+def test_profile_no_longer_renders_quest_top():
     from core import account_card
     model = {
         "name": "卡尔", "lv": 188, "friend_code": "1", "start": "2016-10-15",
@@ -60,7 +60,6 @@ def test_profile_quest_top_three_uses_rank_badges():
         "quest_top": [{"name": f"副本{i}", "war": "w", "n": i} for i in range(1, 5)],
     }
     html = account_card.profile_html(model)
-    for i in (1, 2, 3):
-        assert f'src="../assets/rank_{i}.png"' in html
-    assert 'src="../assets/rank_4.png"' not in html
-    assert '<div class="rk">4</div>' in html
+    assert "通关一览" not in html
+    assert "副本1" not in html
+    assert 'rank_1.png' not in html

@@ -53,6 +53,8 @@
 | `parsing.py` | 指令参数解析（纯函数，不依赖 gsuid_core，方便单元测试） |
 | `prewarm.py` | 素材预热：按热点分档后台下载（默认 4 路；五星全部立绘/头像/技能，全部档含羁绊礼装/礼装头像） |
 | `profile_store.py` | QQ ↔ FGO UID 绑定与汇总档读取 |
+| `quest_clear.py` | 我的通关：`userQuest` 前 20 提取、`quest_names` 补齐、文字版 |
+| `quest_clear_card.py` | 我的通关卡：模型 → HTML → 渲染 → 缓存 |
 | `qr.py` | 二维码生成：优先 qrcode，其次 segno，都没有就返回 None |
 | `rating.py` | 欧非评级：出货率 ÷ 官方 1% → 评级 + 一句话说明 |
 | `render.py` | 服务器端卡片渲染：pytakumi（HTML/CSS → Skia 位图），不启浏览器进程 |
