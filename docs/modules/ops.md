@@ -2,7 +2,7 @@
 module: ops
 title: 运维与自检
 status: stable
-updated: 2026-12-24
+updated: 2026-12-25
 code: [core/diag.py, core/help_card.py, core/feedback.py, core/blacklist.py, commands/ops.py, commands/runtime.py]
 tests: [tests/test_diag.py, tests/test_help_card.py, tests/test_feedback.py, tests/test_admin.py]
 depends: []
@@ -104,6 +104,7 @@ depends: []
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-25 | 帮助卡羁绊户口语法补充从者名/别名入口（`fgo羁绊户口 [职阶/户口数/从者]`），重生成 `assets/help.png` | 本次 |
 | 2026-12-23 | 帮助卡个人数据组新增「我的道具」入口（`fgo我的道具`） | 本次 |
 | 2026-12-23 | 共享 `commands/runtime.py`/卡池数据读取更新（特殊池可获得名单字段），本模块行为未变 | 本次 |
 | 2026-12-18 | 帮助卡：hero 统计深色底+金边、标签 14px、数字 36px；指令语法 13px #B4C4D9；三列网格按行均分项数（避免 3+1 孤项）；页脚提亮 | 本次 |

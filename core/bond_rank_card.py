@@ -66,6 +66,10 @@ def _group_html(g: dict, top: int, markers: dict[tuple, str] | None = None) -> t
     base_h = max(ROW_CE_H + 10, rows * ROW_AV_H + 12)
     legend_h = (sum(13 for _ in range(_legend_lines(legend_items))) + 8) if legend_items else 0
     h = base_h + legend_h
+    match = str(g.get("match") or "")
+    panel_cls = "panel exact" if match == "exact" else "panel"
+    badge = (f'<span class="mt {_esc(match)}">{_esc(g.get("match_label") or "")}</span>'
+             if g.get("match_label") else "")
 
     chips = "".join(
         f'<div class="chip" style="left:{i * CE_W}px">'
@@ -91,16 +95,79 @@ def _group_html(g: dict, top: int, markers: dict[tuple, str] | None = None) -> t
             for m, text in legend_items)
         legend = (f'<div class="legend" style="left:72px;right:18px;'
                   f'top:{top + base_h}px">{items}</div>')
-    return (f'<div class="panel" style="top:{top}px;height:{h}px"></div>'
+    return (f'<div class="{panel_cls}" style="top:{top}px;height:{h}px"></div>'
             f'<div class="num" style="top:{top + 8}px"><b>{g["count"]}</b>'
-            f'<span>户口</span><span class="ns">{len(svts)} 位从者</span></div>'
+            f'<span>户口</span><span class="ns">{len(svts)} 位从者</span>{badge}</div>'
             f'<div class="chips" style="left:72px;top:{top + 6}px">{chips}</div>'
             f'<div class="avs" style="left:{av_left}px;top:{top + 8}px">{avs}</div>'
             f'{legend}'), h
 
 
+def _model_groups(model: dict) -> list[dict]:
+    if model.get("mode") == "servant":
+        return [g for sec in model.get("combos") or []
+                for g in (sec.get("groups") or [])]
+    return list(model.get("groups") or [])
+
+
+def _cond_label(c: dict) -> str:
+    return str(c.get("cond") or "").replace("〔", "").replace("〕", "").strip()
+
+
+def _servant_html(tpl: str, model: dict) -> str:
+    parts, y = [], 0
+    alloc = MarkerAllocator()
+    combos = model.get("combos") or []
+    svt = model.get("svt") or {}
+    name = str(svt.get("name") or "从者")
+    for idx, sec in enumerate(combos):
+        tgt = sec.get("target") or {}
+        count = int(tgt.get("count") or 0)
+        head = (f"组合 {idx + 1}/{len(combos)} · {count} 户口"
+                if len(combos) > 1 else f"{name} · {count} 户口")
+        stats = (f"完全匹配 {sec.get('full_groups', 0)} 组"
+                 f" · 半匹配 {sec.get('half_groups', 0)} 组")
+        conds = " ＋ ".join(_cond_label(c) for c in (tgt.get("ces") or [])
+                           if _cond_label(c))
+        parts.append(
+            f'<div class="qhead" style="top:{y}px">'
+            f'<span class="qt">{_esc(head)}</span>'
+            f'<span class="qs">{_esc(stats)}</span>'
+            f'<span class="qc">{_esc(conds)}</span></div>')
+        y += 40
+        for g in sec.get("groups") or []:
+            label_lists = [_svt_labels(s_) for s_ in (g.get("svts") or [])]
+            markers = alloc.assign(label_lists)
+            html, h = _group_html(g, y, markers)
+            parts.append(html)
+            y += h + 8
+        y += 8
+    half_total = int(model.get("half_total") or 0)
+    half = int(model.get("half_groups") or 0)
+    jp_n = int(model.get("jp_total") or 0)
+    jp_txt = f"，含日服 {jp_n} 位" if jp_n else ""
+    if len(combos) > 1:
+        sub = (f"{name} · {len(combos)} 种户口组合 · 完全匹配 "
+               f"{model.get('full_groups', 0)} 组 / 半匹配 {half} 组")
+    else:
+        cnt = int((combos[0].get("target") or {}).get("count") or 0) if combos else 0
+        sub = (f"{name} · {cnt} 户口 · 完全匹配 {model.get('full_groups', 0)} 组"
+               f" / 半匹配 {half} 组")
+    if half_total > half:
+        sub += f"（半匹配仅列前 {half} / 共 {half_total} 组）"
+    sub += jp_txt
+    repl = {"BODY": "".join(parts), "HEIGHT": str(max(y, 40)),
+            "SUB": _esc(sub), "TITLE": "羁绊户口",
+            "COUNT": str(len(combos))}
+    for k, v in repl.items():
+        tpl = tpl.replace("{{%s}}" % k, v)
+    return tpl
+
+
 def build_html(model: dict) -> str:
     tpl = TEMPLATE.read_text(encoding="utf-8")
+    if model.get("mode") == "servant":
+        return _servant_html(tpl, model)
     parts, y = [], 0
     alloc = MarkerAllocator()
     for g in model.get("groups") or []:
@@ -130,10 +197,9 @@ def build_html(model: dict) -> str:
         tpl = tpl.replace("{{%s}}" % k, v)
     return tpl
 
-
 def face_map(model: dict) -> dict[str, str]:
     out = {}
-    for g in model.get("groups") or []:
+    for g in _model_groups(model):
         for c in g.get("ces") or []:
             cid = c.get("ce_id") or c["ce_no"]
             out[f"ce_{cid}.png"] = CE_FACE.format(cid)
@@ -144,7 +210,7 @@ def face_map(model: dict) -> dict[str, str]:
 
 
 async def get_png(model: dict, quality: str = "std") -> bytes | None:
-    if not render.available() or not model.get("groups"):
+    if not render.available() or not _model_groups(model):
         return None
     html = build_html(model)
     key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]

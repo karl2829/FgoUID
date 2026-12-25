@@ -14,11 +14,23 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .panel{position:absolute;left:0;right:0;border-radius:12px;
   background:linear-gradient(180deg,rgba(28,44,72,.55),rgba(14,24,40,.55));
   box-shadow:inset 0 0 0 1.5px rgba(201,162,39,.26)}
+.panel.exact{background:linear-gradient(180deg,rgba(92,73,32,.62),rgba(48,37,17,.58));
+  box-shadow:inset 0 0 0 2px rgba(245,227,174,.90), 0 0 18px rgba(227,195,107,.22)}
 .num{position:absolute;left:8px;width:62px;text-align:center}
 .num b{display:block;font-weight:400;font-size:24px;color:var(--gold-hi);line-height:1.1}
 .num span{display:block;font-size:9.5px;color:#8FA2BC;letter-spacing:.04em}
 .num .ns{font-size:9px;color:#7E8CA2;white-space:nowrap}
+.num .mt{display:block;margin-top:2px;font-size:9px;line-height:1.35;border-radius:6px;
+  padding:1px 2px;white-space:nowrap;color:#C9D6E8;background:rgba(120,150,190,.16);
+  border:1px solid rgba(150,180,220,.25)}
+.num .mt.exact{color:#2A1F0A;background:linear-gradient(180deg,#F8EDCB,#D9B45A);
+  border-color:#F5E3AE;font-weight:600}
+.num .mt.full{color:#FFE9AE;background:rgba(201,162,39,.22);border-color:rgba(245,227,174,.45)}
 .chips{position:absolute}
+.qhead{position:absolute;left:8px;right:10px;padding-left:12px;border-left:4px solid #C9A227;line-height:1.25}
+.qhead .qt{font-size:16px;color:#F5E3AE;letter-spacing:.05em}
+.qhead .qs{margin-left:10px;font-size:10.5px;color:#9FB0C6}
+.qhead .qc{display:block;margin-top:2px;font-size:10.5px;color:#DCE6F3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip{position:absolute;top:0;width:74px;text-align:center}
 .chip img{width:58px;height:58px;border-radius:8px;
   box-shadow:0 0 0 1px rgba(201,162,39,.45)}
