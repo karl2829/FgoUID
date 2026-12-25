@@ -3,8 +3,8 @@ module: profile
 title: 个人数据
 status: stable
 updated: 2026-12-25
-code: [core/class_icons.py, core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/item_list.py, core/item_list_card.py, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/usv.py, core/nickname.py, commands/profile.py, commands/runtime.py]
-tests: [tests/test_master_avatar_fallback.py, tests/test_class_icons.py, tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_item_list.py, tests/test_item_list_card.py, tests/test_usv_raw.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py, tests/test_daily.py]
+code: [core/class_icons.py, core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/item_list.py, core/item_list_card.py, core/quest_clear.py, core/quest_clear_card.py, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/usv.py, core/nickname.py, commands/profile.py, commands/runtime.py]
+tests: [tests/test_master_avatar_fallback.py, tests/test_class_icons.py, tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_item_list.py, tests/test_item_list_card.py, tests/test_quest_clear.py, tests/test_quest_clear_card.py, tests/test_usv_raw.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py, tests/test_daily.py]
 depends: [login-import, wiki-data]
 ---
 
@@ -19,10 +19,12 @@ depends: [login-import, wiki-data]
   - `fgo我的硬币`（旧别名 `fgo硬币`）
   - `fgo我的图鉴`（旧别名 `fgo图鉴`）
   - `fgo我的羁绊`
-- V1：`fgo我的从者` / `fgo我的百级从者`（见 5.7）；`fgo我的道具`（见 5.8）。
+  - `fgo我的通关`（别名 `fgo我的副本` / `fgo我的free本`）
+- V1：`fgo我的从者` / `fgo我的百级从者`（见 5.7）；`fgo我的道具`（见 5.8）；`fgo我的通关`（见 5.9）。
 - 关键文件：`core/account_card.py`（档案）、`core/daily.py` + `daily_card.py`（周常）、
   `core/coins_card.py`（硬币）、`core/collection_card.py`（图鉴）、
-  `core/bond_list.py` + `bond_list_card.py`（我的羁绊）。
+  `core/bond_list.py` + `bond_list_card.py`（我的羁绊）；
+  `core/quest_clear.py` + `quest_clear_card.py`（我的通关）。
 - **不要做**：把「我的羁绊等级」和「羁绊加成礼装」混在一起（后者是 bond-bonus 模块）；
   把 `fgo羁绊户口`、`fgo待强化`、`fgo阵容` 算进本模块（前两个是公共 wiki，最后一个是 Chaldea）。
 
@@ -42,11 +44,13 @@ depends: [login-import, wiki-data]
 | `fgo我的羁绊` | `meta.bonds` + `meta.bonds_exceed`（`friendshipExceedCount`） | `bond_bonus` / `bond_bonus_svt` |
 | `fgo我的从者` / `fgo我的百级从者`（V1）| `meta.usv_raw` 的 `lv` + `servant_entities` | Chaldea / `bond_bonus` / 灵基保管室 |
 | `fgo我的道具`（V1）| `meta.items_raw` + `item_names`（名称/类型/图标）+ `model.base` 的 `userGame` 货币字段 | Chaldea / `userSvtCoin` / 礼物箱 |
+| `fgo我的通关` / `fgo我的副本` / `fgo我的free本` | `meta.quest_clear`（同步时从 `rep.userQuest` 提取前 20）+ `quest_names` | Chaldea / 实时游戏接口 |
 
 ## 1. 需求背景与目标
 
 - 问题：玩家想快速看账号进度、图鉴缺口、羁绊等级、硬币排行。
 - 目标：所有分母/分子口径可追溯，和游戏内显示/Chaldea 对得上。
+- 新增需求（2026-12-25）：档案卡移除「通关一览」，独立卡片展示用户通关次数前 20 的副本（从高到低）。
 - 非目标：替代游戏内图鉴；记录每一只副本（见 DATA-RULES）。
 
 ## 2. 前置知识
@@ -66,6 +70,7 @@ depends: [login-import, wiki-data]
 | 持有道具 | `meta["items_raw"]` | 本次同步/导入的 `userItem`，只存 `num > 0` |
 | 货币/资源 | `model["base"]` | `userGame` 的 `freeStone`/`chargeStone`/`qp`/`mana`/`rarePri`，作为虚拟道具并入 |
 | 道具主数据 | `item_names` | 道具名称（CN 优先/JP 兜底）、`type` 分类、`icon` 图标 URL |
+| 通关副本 | `meta["quest_clear"]` + `quest_names` | 同步/导入时存前 20（questId/clearNum）；查询时补名称/类型/章节 |
 | 设置 | 数据进度 / 画质 / 图片开关 | 分母、图片质量与文字降级 |
 
 ## 4. 输出
@@ -79,6 +84,7 @@ depends: [login-import, wiki-data]
 | 我的道具（V1）| PNG/文字 | 按道具类型分组展示数量大于 0 的道具：图标 + 名称 + 数量；右上角数据时间 |
 | 硬币卡 | PNG/文字 | 从者币排行或单个从者 |
 | 周常卡 | PNG/文字 | 通用 1080 卡骨架；御主 7 格 + 本周任务逐条完成状态 + 本月 3 格 |
+| 我的通关卡 | PNG/文字 | 按通关次数从高到低展示前 20 个副本；类型标签/章节/次数；前 3 名排名徽章 |
 
 ## 5. 核心规则
 
@@ -101,6 +107,8 @@ depends: [login-import, wiki-data]
 - 五星图鉴分母：CN 可获得 5★（剔除「不可获得」和 enemyCollectionDetail）；2026-12 为 185。
 - 评级：出货率 ÷ 1% → 冠位欧皇…终局非酋，样式取 `core/rating.py::style`（与群排行同表；普通纯色，冠位橙红→金渐变；记录卡评级与百分比同一外层元素）；档案卡的评级和出货率统一用该样式。
 - 纯抽卡口径：分子扣福袋五星和自选/赠送（历史修正 `NON_GACHA_FIVE=4`）。
+
+> 2026-12-25：档案卡不再显示「通关一览」TOP5（原前 3 名排名徽章一并移除），改由独立指令 `fgo我的通关` / `fgo我的副本` / `fgo我的free本` 展示，见 5.9。
 
 ### 5.2 图鉴
 
@@ -326,6 +334,48 @@ depends: [login-import, wiki-data]
 - 指令测试：绑定账号出图/文字、无绑定提示、旧档提示、空道具提示、带参数回用法、`fgo设置图片 关` 文字降级。
 - 手工：`fgo我的道具` 与游戏内持有道具一览核对；清渲染缓存后重新出图；跑全量测试 + `check_docs.py --strict`。
 
+### 5.9 我的通关 / 我的副本 / 我的free本
+
+> 已实现（2026-12-25）：档案卡移除「通关一览」，新增独立个人卡；读取同步时保存的 top20。
+
+**指令**
+
+- `fgo我的通关` / `fgo我的副本` / `fgo我的free本`：三条指令同输出，按通关次数从高到低展示前 20 个通关副本（`userQuest.clearNum > 0`）。
+- 不接受参数；带多余文字返回用法提示。
+- 旧档缺 `meta["quest_clear"]`：提示「通关数据还没同步（这是新加的字段）。发一次 fgo刷新 就有了（或重新 fgo登录 / fgo导入）」；不拿旧模型 `quest_top` 冒充前 20。
+
+**数据与落盘**
+
+- 同步/导入时（`commands/runtime.py::_extra_meta`）调用 `core/quest_clear.py::extract_quest_clear(rep)`：
+  - 遍历 `rep.userQuest`，只保留 `questId > 0` 且 `clearNum > 0`；
+  - 同一 `questId` 多行取最大 `clearNum`，不累加；非法行跳过；
+  - 排序：`clearNum` 降序，同次数按 `questId` 升序；
+  - 取前 20 条；`total` = 去重后通关副本总数；
+  - 落 `meta["quest_clear"] = {"total": N, "top": [{"quest_id": id, "n": 次数}, ...]}`，只存 id/次数，不存整份 `userQuest`。
+- 查询时用 `quest_names` 补 `name` / `type` / `war`：
+  - 查不到名称显示 `未知副本 #ID`，不丢行；
+  - `war` 的换行转成 `·`；
+  - 类型标签：`main` 主线 / `free` 自由本 / `event` 活动 / `friendship` 羁绊 / `warBoard` 战线 / `autoExecute` 自动；未知类型原样显示。
+- 档案卡不再在 `card_model` 计算 `quest_top`，模板/渲染不再显示「通关一览」；旧模型遗留的 `quest_top` 字段直接忽略。
+- 排序固定为通关次数从高到低；不足 20 条全出；最多 20 条。
+
+**卡片**
+
+- 1080 暗金个人卡（`templates/quest_clear_card.html`）；标题 `我的通关`；右上角生成日期 + `数据截至 YYYY-MM-DD HH:MM`（`card_time`，超过 24 小时琥珀）。
+- 身份条：96px 中意从者头像（无则主角头像兜底）+ 御主名 + UID；chips 显示 `通关副本 N 个` / `本次展示 N 个` / `最高 N 次`。
+- 说明行：`按通关次数从高到低 · 最多展示前 20 个`。
+- 每行显示排名、类型标签、副本名、章节（`war`）、通关次数（千分位）；前 3 名用 `assets/rank_1~3.png`（32px），4 名起灰底数字；行高固定、名字/章节过长单行省略。
+- 页脚固定：`数据来源　游戏登录快照・fgo-wiki　｜　版权所有　TYPE-MOON / FGO PROJECT`。
+- 文字降级：`1. [主线] 副本名 · 章节 · 123 次`；缺字段/无数据分别提示；不出空图。
+
+**边界**
+
+1. 只读登录快照（`meta.quest_clear`）+ 本地 `quest_names`，不写库、不联网。
+2. 没有 `meta.quest_clear` 的旧档必须 `fgo刷新`（或重新登录/导入）；不能拿档案旧模型 `quest_top` 仅 5 条代替前 20。
+3. 只统计 `clearNum > 0` 的通关记录；同次数按 `questId` 升序；最多前 20。
+4. 类型包括主线/自由本/活动/羁绊/战线等全部 `userQuest` 类型，不按 free 本过滤（`我的free本` 只是别名）。
+5. 名称查不到时保留行并显示 `未知副本 #ID`。
+
 ## 6. 实现方案
 
 | 层 | 文件 / 函数 | 说明 |
@@ -345,6 +395,8 @@ depends: [login-import, wiki-data]
 | 指令 | `commands/profile.py::fgo_my_servants` | `我的从者` / `我的百级从者` |
 | 我的道具 | `core/item_list.py::build/extract_items_raw/text/_material_sort_key` + `core/item_list_card.py` + `templates/item_list_card.html` + `commands/profile.py::fgo_my_items` | 快照 `items_raw` + `userGame` 货币 + `item_names`（含起止时间/排序）；过期过滤、同名合并、四分组排序展示 |
 | 道具原始行 | `commands/runtime.py::_extra_meta`（同步/导入共用）| 落 `meta["items_raw"]`（只存 `num>0`） |
+| 我的通关 | `core/quest_clear.py::extract_quest_clear/build/text` + `core/quest_clear_card.py` + `templates/quest_clear_card.html` + `commands/profile.py::fgo_my_quests` | `userQuest` 前 20 + `quest_names`；个人卡/文字降级 |
+| 通关原始行 | `commands/runtime.py::_extra_meta`（同步/导入共用）| 落 `meta["quest_clear"]`（`total` + 前 20 条 id/次数） |
 
 ## 7. 配置与开关
 
@@ -358,6 +410,7 @@ depends: [login-import, wiki-data]
 | 我的羁绊上限 | 200 | 超出只展示前 200 并提示省略数 |
 | 我的道具过滤 | 隐藏从者硬币/活动与道具/未收录/未映射 type/`rpAdd`；按 `ended_at` 过滤过期 | 只展示数量 > 0；同名有效版本合并；显示分组固定为货币与资源/消耗品/兑换与选择券/强化素材 |
 | 我的道具分页 | 不分页（V1 单张长图） | 道具过多时再确认是否加分页 |
+| 我的通关上限 | 20 | 按 `clearNum` 降序取前 20；总数超过时只展示前 20 |
 
 ## 8. 验证
 
@@ -375,6 +428,7 @@ depends: [login-import, wiki-data]
 - 手工：`fgo档案`、`fgo周常`、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊`；图鉴分母与游戏内对照。
 - 手工：`fgo我的从者`、`fgo我的百级从者`；核对 120 / 101–119 / 100 分节与同等级职阶顺序。
 - 我的道具：`tests/test_item_list.py`、`tests/test_item_list_card.py` 覆盖 `items_raw` 提取过滤/去重、5 个货币字段合并与覆盖、隐藏分组/未知 type、四分组顺序与重要度排序、文字/图片降级、图标占位、身份条/页脚/旧档提示；`tests/test_help_card.py` 覆盖帮助入口；手工对照游戏持有道具一览。
+- 我的通关：`tests/test_quest_clear.py` 覆盖 `userQuest` 提取（只留 >0、同 id 取最大、按次数降序/同次数按 id、取前 20、总数）、旧档缺字段/空数据/名称缺失回退/类型标签/文字版；`tests/test_quest_clear_card.py` 覆盖卡片标题/身份条/排名徽章/类型标签/章节/次数/页脚/旧数据时间；`tests/test_personal_identity_cards.py` 验证档案卡不再渲染通关；`tests/test_footer_sources.py` 验证新模板页脚。
 
 ## 9. 已知限制与坑
 
@@ -393,11 +447,13 @@ depends: [login-import, wiki-data]
 - 旧档 `meta` 只有 `bonds`、没有 `bonds_exceed`：头像只显示当前羁绊等级，需 `fgo刷新`（或重新登录/导入）后才会显示 `当前/上限`；不凭空按当前等级推断上限。
 - 身份条 UID 用登录快照的 `userGame.userId`，不是好友码；中意从者为空时按 `userGame.genderType`（1 男/2 女，落 `model.gender`）取主角头像兜底，缺失默认男主；完全无账号数据时仍显示 `?`。
 - **我的道具 V1**：只覆盖 `userItem` + 5 个 `userGame` 货币字段；不并入 `userSvtCoin`/礼物箱/AP 等；旧档缺 `meta.items_raw` 需 `fgo刷新` / 重新登录 / `fgo导入`；展示四分组（货币与资源/消耗品/兑换与选择券/强化素材），隐藏从者硬币/活动与道具/未收录/未知 type/`rpAdd`；按 `ended_at` 去掉过期并合并同名有效版本；强化素材按种类+金银铜/职阶/沙漏/杂项排序；单张长图不分页。测试/预览依赖同步后的 `item_names.started_at/ended_at`（wiki `material_drops.json`）。
+- **我的通关**：旧档缺 `meta.quest_clear` 需 `fgo刷新` / 重新登录 / `fgo导入`；查询只读本地 `quest_names`，查不到名称保留为 `未知副本 #ID`；`我的free本` 只是别名，不按 free 类型过滤。
 
 ## 10. 变更记录
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-25 | 新增 `fgo我的通关` / `fgo我的副本` / `fgo我的free本`：同步/导入提取 `userQuest` 前 20（`clearNum` 降序、同次数按 id，落 `meta.quest_clear`），独立个人卡展示；档案卡移除通关一览及 `quest_top` 计算；旧档需 `fgo刷新`；补 `tests/test_quest_clear*.py` | 本次 |
 | 2026-12-25 | 「羁绊未满」统计改按当前展示列表：默认只算 10+；`fgo我的羁绊 全部` 时低羁绊（如 5/10）也计入未满，仍受 200 展示上限和职阶筛选约束；补测试与文档 | 本次 |
 | 2026-12-25 | `fgo我的羁绊` 在「羁绊 10+」标签后新增「羁绊未满 N 位」统计：当前筛选范围内羁绊 ≥10 且未达上限（如 11/12；10/10、14/14 不算）的数量；旧档缺 `bonds_exceed` 不计入；文字版同步；补测试 | 本次 |
 | 2026-12-25 | 修复撤下冠位从者后的渲染：跳过 `userSvtGrand` 空壳/`svtId=0` 记录，`normalize_slots` 过滤畸形空占位；空席返回完整 `.gbs > .gbc.gbvac` 卡背，不再出现窄半卡、问号职阶、Lv.0 或第 10 席；补测试 | 本次 |
