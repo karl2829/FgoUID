@@ -2,6 +2,8 @@
 """从者素材卡面：公共四段、个人绿/红、回退提示、页脚与占位符。"""
 from __future__ import annotations
 
+import re
+
 from core import servant_material, servant_material_card
 
 
@@ -28,6 +30,8 @@ def test_public_card_has_four_sections_and_no_personal_marks():
     assert 'class="tile ok"' not in html and 'class="tile bad"' not in html
     assert "个人道具截至" not in html and "我的持有" not in html
     assert '<div class="owner-row">' not in html
+    assert '<div class="hero-master">' not in html
+    assert 'class="hero-servant"' in html
     assert "数据来源　fgo-wiki・Atlas Academy API" in html
     assert "游戏登录快照" not in html
     assert "{{" not in html and 'src=""' not in html
@@ -125,10 +129,18 @@ def test_personal_card_colors_and_identity():
     assert 'class="tile ok"' in html and 'class="tile bad"' in html
     assert '<span class="own ok">持 5 ✓</span>' in html
     assert '<span class="own bad">持 10 ✗</span>' in html
-    assert "个人道具截至" in html
-    assert '<div class="owner-row">' in html and "测试御主" in html and "UID 123" in html
+    assert "测试御主" in html and "UID 123" in html
     assert "个人持有按当前格需求比较" in html
     assert 'class="qpcell ok"' in html
+    assert 'class="hero-servant"' in html and 'class="hero-master"' in html
+    assert html.count('class="facewrap"') == 1 and html.count('class="owner-face"') == 1
+    assert html.index('<div class="hero">') < html.index('<div class="hero-servant"') < html.index('<div class="hero-master"')
+    assert 'class="master-kicker"' in html and "我的持有" in html and "逐格比较" in html
+    tpl = servant_material_card.TEMPLATE.read_text(encoding="utf-8")
+    assert ".owner-row" not in tpl
+    assert ".hero-servant{display:flex;align-items:center;gap:22px;flex:1;min-width:0}" in tpl
+    assert ".hero-master{display:flex;flex-direction:column;justify-content:center;gap:7px;flex:0 0 316px;" in tpl
+    assert "个人道具截至" in html
     assert "数据来源　游戏登录快照・fgo-wiki・Atlas Academy API" in html
     assert "{{" not in html
 
@@ -146,7 +158,7 @@ def test_personal_fallback_public_with_warning():
     html = servant_material_card.build_html(m)
     assert "从者素材规划" in html
     assert "道具数据未同步" in html and "fgo刷新" in html
-    assert '<div class="owner-row">' not in html and "个人道具截至" not in html
+    assert '<div class="hero-master">' not in html and "个人道具截至" not in html
     assert 'class="tile ok"' not in html and 'class="tile bad"' not in html
     assert "个人持有按当前格需求比较" not in html
     assert "数据来源　fgo-wiki・Atlas Academy API" in html
@@ -159,3 +171,15 @@ def test_missing_section_renders_empty_message():
     assert "暂无素材需求数据" in html
     assert "数据不完整" in html
     assert "{{" not in html
+
+
+def test_personal_long_servant_name_shrinks_to_fit_left_of_master():
+    owner = {"name": "测试御主", "name_html": "测试御主", "uid": "123",
+             "region_cn": "安卓", "face": "", "face_url": ""}
+    m_pub = servant_material.build("204200")
+    m_me = servant_material.build(
+        "204200", holdings={}, owner=owner, saved_at=1797969600, personal=True)
+    pub = re.search(r'hero-name" style="font-size:(\d+)px', servant_material_card.build_html(m_pub))
+    me = re.search(r'hero-name" style="font-size:(\d+)px', servant_material_card.build_html(m_me))
+    assert pub and int(pub.group(1)) == 38
+    assert me and 22 <= int(me.group(1)) < 38
