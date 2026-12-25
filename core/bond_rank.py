@@ -53,6 +53,8 @@ EX1_CLS = {"shielder", "ruler", "avenger", "mooncancer"}
 EX2_CLS = {"alterego", "foreigner", "pretender"} | BEAST_CLS
 GROUP_CLS = {"beast": BEAST_CLS, "ex1": EX1_CLS, "ex2": EX2_CLS}
 DEFAULT_TOP = 15
+SERVANT_DOWN_LIMIT = 5
+MATCH_LABELS = {"exact": "完全一致", "full": "完全匹配", "half": "半匹配"}
 _REMOVED = {"额外", "extra", "ex", "EX"}
 
 ALIGN_WORDS = {"秩序", "混沌", "中立", "善", "恶", "中庸", "夏", "狂"}
@@ -221,6 +223,43 @@ def parse_query(arg: str) -> tuple[str, int | None, int, str]:
     return cls_key, count, top, ""
 
 
+def _combo_key(ces) -> tuple[str, ...]:
+    return tuple(sorted(str(c.get("ce_id") or c["ce_no"]) for c in (ces or [])))
+
+
+def _svt_entry(r: dict, cb: dict) -> dict:
+    return {"svt_id": r["svt_id"], "name": r["name"],
+            "rarity": r["rarity"], "cls_cn": r["cls_cn"],
+            "jp": r.get("jp", False),
+            "form_label": cb.get("form_label", ""),
+            "form_labels": [str(f.get("label") or "")
+                            for f in cb.get("forms") or []]
+            if cb.get("form_label") else []}
+
+
+def _collect_groups(rows: list[dict]) -> dict[tuple, dict]:
+    """全库按礼装集合聚合：key = 排序后的 ce_id/ce_no。"""
+    groups: dict[tuple, dict] = {}
+    for r in rows:
+        # 一个从者可能有几套「灵基组合」，每套都单独成组展示
+        combos = r.get("combos") or [{"ces": r["ces"], "form_label": ""}]
+        for cb in combos:
+            key = _combo_key(cb.get("ces") or [])
+            g = groups.get(key)
+            if g is None:
+                g = groups[key] = {"count": cb.get("count", r["count"]),
+                                   "ces": cb.get("ces") or [], "svts": []}
+            g["svts"].append(_svt_entry(r, cb))
+    return groups
+
+
+def _sort_groups(groups) -> list[dict]:
+    out = sorted(groups, key=lambda g: (-g["count"], -len(g["svts"])))
+    for g in out:
+        g["svts"].sort(key=lambda x: (-x["rarity"], x["name"]))
+    return out
+
+
 def rank_grouped(cls_key: str = "", top: int = 0,
                  count: int | None = None) -> dict:
     """按「命中的礼装组合」分组：同一组从者共用一组羁绊礼装。"""
@@ -231,26 +270,7 @@ def rank_grouped(cls_key: str = "", top: int = 0,
     elif cls_key:
         rows = [r for r in rows if r["cls"] == cls_key]
 
-    groups: dict[tuple, dict] = {}
-    for r in rows:
-        # 一个从者可能有几套「灵基组合」，每套都单独成组展示
-        combos = r.get("combos") or [{"ces": r["ces"], "form_label": ""}]
-        for cb in combos:
-            key = tuple(sorted(str(c.get("ce_id") or c["ce_no"]) for c in cb["ces"]))
-            g = groups.get(key)
-            if g is None:
-                g = groups[key] = {"count": cb.get("count", r["count"]),
-                                   "ces": cb["ces"], "svts": []}
-            g["svts"].append({"svt_id": r["svt_id"], "name": r["name"],
-                              "rarity": r["rarity"], "cls_cn": r["cls_cn"],
-                              "jp": r.get("jp", False),
-                              "form_label": cb.get("form_label", ""),
-                              "form_labels": [str(f.get("label") or "")
-                                              for f in cb.get("forms") or []]
-                              if cb.get("form_label") else []})
-    out = sorted(groups.values(), key=lambda g: (-g["count"], -len(g["svts"])))
-    for g in out:
-        g["svts"].sort(key=lambda x: (-x["rarity"], x["name"]))
+    out = _sort_groups(_collect_groups(rows).values())
     if count is not None:
         out = [g for g in out if g["count"] == count]
         total_svts = len({s["svt_id"] for g in out for s in g["svts"]})
@@ -265,6 +285,123 @@ def rank_grouped(cls_key: str = "", top: int = 0,
             "jp_total": jp_total, "top": top, "cls": cls_key, "count": count,
             "cls_cn": CLASS_CN.get(cls_key, "") if cls_key else ""}
 
+
+def _match_group(g: dict, match: str) -> dict:
+    return {"count": g["count"], "ces": g["ces"], "svts": g["svts"],
+            "match": match, "match_label": MATCH_LABELS.get(match, "")}
+
+
+def resolve_servant(arg: str) -> list[dict]:
+    """从者名/别名 → 候选（不走图鉴编号，避免和户口数字冲突）。"""
+    from .db import find_servants
+
+    return find_servants(arg, allow_cno=False)
+
+
+def servant_model(svt_id: int, down_limit: int = SERVANT_DOWN_LIMIT) -> dict:
+    """按从者反查户口：目标每个户口组合各出一段，拓展更高/更低户口组合。
+
+    - 完全一致：礼装集合与目标相同；
+    - 完全匹配：严格包含目标组合的所有更高户口组合；
+    - 半匹配：目标组合的非空真子集，合计最多 ``down_limit`` 行（优先多户口）。
+    """
+    rows = build()
+    target = next((r for r in rows if int(r["svt_id"]) == int(svt_id)), None)
+    if target is None:
+        return {"mode": "servant", "svt": {}, "combos": [],
+                "full_groups": 0, "half_groups": 0, "half_total": 0,
+                "jp_total": 0, "down_limit": down_limit}
+    by_key = _collect_groups(rows)
+    all_groups = list(by_key.items())
+    target_combos = []
+    seen = set()
+    for cb in target.get("combos") or []:
+        key = _combo_key(cb.get("ces") or [])
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        target_combos.append((key, cb))
+
+    out = []
+    jp_ids = set()
+    for key, cb in target_combos:
+        tset = frozenset(key)
+        exact_base = by_key.get(key) or {
+            "count": len(key), "ces": cb.get("ces") or [], "svts": []}
+        exact = _match_group(exact_base, "exact")
+        supers = [g for k, g in all_groups
+                  if k and frozenset(k) > tset]
+        subs = [g for k, g in all_groups
+                if k and frozenset(k) < tset]
+        supers.sort(key=lambda g: (-g["count"], -len(g["svts"]), _combo_key(g["ces"])))
+        subs.sort(key=lambda g: (-g["count"], -len(g["svts"]), _combo_key(g["ces"])))
+        half_total = len(subs)
+        if down_limit > 0:
+            subs = subs[:down_limit]
+        full = [exact] + [_match_group(g, "full") for g in supers]
+        half = [_match_group(g, "half") for g in subs]
+        match_groups = full + half
+        match_groups.sort(key=lambda g: (-g["count"], -len(g["svts"]),
+                                         _combo_key(g["ces"])))
+        for g in match_groups:
+            for s in g["svts"]:
+                if s.get("jp"):
+                    jp_ids.add(s["svt_id"])
+        target_ces = exact_base.get("ces") or []
+        out.append({
+            "target": {"count": len(key), "ces": target_ces,
+                       "form_label": cb.get("form_label") or ""},
+            "groups": match_groups,
+            "exact": exact,
+            "full_groups": len(full),
+            "half_groups": len(half),
+            "half_total": half_total,
+        })
+
+    return {
+        "mode": "servant",
+        "svt": {"svt_id": target["svt_id"], "name": target["name"],
+                "cls": target["cls"], "cls_cn": target["cls_cn"],
+                "rarity": target["rarity"], "jp": target.get("jp", False)},
+        "combos": out,
+        "full_groups": sum(c["full_groups"] for c in out),
+        "half_groups": sum(c["half_groups"] for c in out),
+        "half_total": sum(c["half_total"] for c in out),
+        "jp_total": len(jp_ids),
+        "down_limit": down_limit,
+    }
+
+
+def servant_text(model: dict) -> str:
+    svt = model.get("svt") or {}
+    name = svt.get("name") or "从者"
+    combos = model.get("combos") or []
+    if not combos:
+        return f"「{name}」没有命中任何羁绊加成礼装（0 户口）。"
+    lines = [f"【羁绊户口】{name}（{len(combos)} 种户口组合）"]
+    for i, sec in enumerate(combos):
+        tgt = sec.get("target") or {}
+        ces = "、".join(c["name"] for c in tgt.get("ces") or [])
+        if len(combos) > 1:
+            lines.append(
+                f"── 组合 {i + 1}/{len(combos)}：{tgt.get('count', 0)} 户口（{ces}）")
+        else:
+            lines.append(f"{tgt.get('count', 0)} 户口：{ces}")
+        extra = ""
+        if sec.get("half_total", sec.get("half_groups", 0)) > sec.get("half_groups", 0):
+            extra = f"（仅列前 {sec.get('half_groups', 0)} / 共 {sec.get('half_total')} 组）"
+        lines.append(
+            f"完全匹配 {sec.get('full_groups', 0)} 组 / 半匹配 {sec.get('half_groups', 0)} 组{extra}")
+        for g in sec.get("groups") or []:
+            ce_txt = "、".join(c["name"] for c in g.get("ces") or [])
+            who = "、".join(
+                s["name"] + (f"（{s['form_label']}）" if s.get("form_label") else "")
+                + ("（日服）" if s.get("jp") else "")
+                for s in (g.get("svts") or [])[:8])
+            mark = f"【{g.get('match_label')}】" if g.get("match_label") else ""
+            lines.append(
+                f"{mark}{g['count']} 户口　{ce_txt}\n　　{len(g.get('svts') or [])} 位：{who}")
+    return "\n".join(lines)
 
 def rank(cls_key: str = "", top: int = 0) -> dict:
     rows = build()
