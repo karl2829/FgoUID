@@ -313,7 +313,7 @@ async def fgo_my_quests(bot: Bot, ev: Event):
     saved_at = int((userprofile.info(uid) or {}).get("saved_at") or 0)
     prof = userprofile.load(uid) or {}
     owner = player_identity.build(prof, uid)
-    model = quest_clear.build(meta, saved_at=saved_at, owner=owner)
+    model = quest_clear.build(meta, saved_at=saved_at, owner=owner, profile=prof)
     if model.get("missing"):
         return await bot.send(quest_clear.text(model))
     if not model.get("rows"):
