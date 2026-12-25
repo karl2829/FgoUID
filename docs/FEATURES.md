@@ -53,7 +53,7 @@
 | `fgo阵容 <关卡> [N]` | 配队/队伍 | chaldea |
 | `fgo阵容配置 [关卡/活动/ID]` / `fgo阵容敌方配置 [关卡/活动/ID]` | 关卡配置 | chaldea |
 | `fgo我的图鉴 [四星] [职阶]` | 从者图鉴/图鉴 | profile |
-| `fgo档案` | 我的/御主档案 | profile |
+| `fgo档案` | 我的/我的档案/御主档案 | profile |
 | `fgo我的羁绊` | 羁绊一览/羁绊查询 | profile |
 | `fgo我的从者` / `fgo我的百级从者` | —（两条同输出）| profile |
 | `fgo我的硬币 [从者]` | 硬币/币/金币 | profile |
