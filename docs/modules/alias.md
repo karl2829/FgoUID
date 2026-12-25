@@ -2,7 +2,7 @@
 module: alias
 title: 别名系统
 status: stable
-updated: 2026-12-24
+updated: 2026-12-25
 code: [core/class_icons.py, core/aliases.py, core/alias_card.py, core/db.py, tools/fix_default_aliases.py, tools/sync_from_wiki.py, commands/alias.py, commands/runtime.py]
 tests: [tests/test_class_icons.py, tests/test_aliases.py, tests/test_alias_card.py, tests/test_query_rules.py, tests/test_alias_clean.py]
 depends: [wiki-data, search-routing]
@@ -155,6 +155,7 @@ wiki alias_map.json → sync_from_wiki → aliases 表 → alias_targets/alias_t
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-25 | 共享 `commands/runtime.py` 新增羁绊户口从者反查分支，本模块行为未变 | 本次 |
 | 2026-12-23 | 共享 `commands/runtime.py`/卡池数据读取更新（特殊池可获得名单字段），本模块行为未变 | 本次 |
 | 2026-12-22 | 职阶图标统一：别名卡条目职阶图标改指根 `assets/cls_*`（`core/class_icons.py`），`BeastEresh` 等兽阶归 `beast`，未知用 `cls_unknown.png` | 本次 |
 | 2026-12-18 | 页脚字号 10.5→12.5px、颜色 #8E9CB0 提亮 | 本次 |
