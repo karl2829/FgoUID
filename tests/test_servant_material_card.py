@@ -40,15 +40,39 @@ def test_public_card_has_servant_face_and_two_column_stage_grid():
     face = m["servant"]["face"]
     html = servant_material_card.build_html(m, {face})
     assert f'src="../assets/{face}"' in html
-    assert 'class="clsbadge"' in html
-    assert 'src="../assets/cls_saber.png"' in html
+    assert '<img class="clsm" src="../assets/cls_saber.png">' in html
+    assert 'clsbadge' not in html and 'clsn' not in html
+    assert "剑士" not in html                     # 顶部职阶图标替代职阶文字
     assert html.count('class="stage-grid"') == 3
     assert html.count('class="stage total"') == 4
     assert "hero-name" in html and "hero-jp" in html
-    # 未拿到头像时退化职阶图标，不破图
+    # 未拿到头像时退化为职阶图标，不再顶部重复
     fallback = servant_material_card.build_html(m)
     assert 'class="fallback"' in fallback
-    assert 'class="clsbadge"' not in fallback
+    assert 'clsbadge' not in fallback and '<img class="clsm"' not in fallback
+
+
+def test_class_icon_replaces_ruler_text_without_duplicate():
+    m = servant_material.build("900100")
+    html = servant_material_card.build_html(m)
+    assert "裁定者" not in html
+    assert 'class="fallback"' in html
+    assert 'cls_ruler.png' in html
+
+
+def test_four_and_five_item_stages_stay_one_line():
+    assert 'class="stage n4"' in servant_material_card.build_html(_public())
+    html = servant_material_card.build_html(servant_material.build("900100"))
+    assert 'class="stage n5"' in html
+    tpl = servant_material_card.TEMPLATE.read_text(encoding="utf-8")
+    assert ".stage .tiles{flex-wrap:nowrap}" in tpl
+    assert ".stage-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}" in tpl
+    for n, size in ((2, 40), (3, 36), (4, 24), (5, 22)):
+        assert f".stage.n{n} .ic{{width:{size}px;height:{size}px;flex:0 0 {size}px}}" in tpl
+    # 总计统一主题深蓝底 + 独立深色格；个人版绿/红覆盖仍在
+    assert ".stage.total .tile{flex:0 0 136px" in tpl
+    assert "rgba(23,39,64,.94)" in tpl
+    assert ".stage.total .tile.ok" in tpl and ".stage.total .tile.bad" in tpl
 
 
 def test_public_card_material_icons_only_when_available():

@@ -64,8 +64,12 @@ def _tile_html(tile: dict, available: set[str]) -> str:
 
 
 def _row_html(row: dict, available: set[str], total: bool = False) -> str:
-    tiles = "".join(_tile_html(t, available) for t in row.get("tiles") or [])
-    cls = "stage total" if total else "stage"
+    tile_list = row.get("tiles") or []
+    tiles = "".join(_tile_html(t, available) for t in tile_list)
+    if total:
+        cls = "stage total"
+    else:
+        cls = f"stage n{max(1, min(5, len(tile_list)))}"
     return (
         f'<div class="{cls}"><div class="slabel">{_esc(row.get("label"))}</div>'
         f'<div class="tiles">{tiles}</div></div>'
@@ -138,13 +142,10 @@ def _servant_html(servant: dict, available: set[str]) -> str:
     face_ok = bool(face and face in available)
     if face_ok:
         face_img = f'<img src="../assets/{_esc(face)}">'
-        badge = f'<div class="clsbadge"><img src="../assets/{_esc(cls_icon)}"></div>'
+        top = [f'<img class="clsm" src="../assets/{_esc(cls_icon)}">']
     else:
         face_img = f'<img class="fallback" src="../assets/{_esc(cls_icon)}">'
-        badge = ""
-    top = []
-    if servant.get("class_name"):
-        top.append(f'<span class="clsn">{_esc(servant.get("class_name"))}</span>')
+        top = []
     if servant.get("cno") is not None:
         top.append(f'<span class="no">No.{int(servant["cno"])}</span>')
     if servant.get("rarity"):
@@ -159,7 +160,7 @@ def _servant_html(servant: dict, available: set[str]) -> str:
           if servant.get("name_jp") else "")
     return (
         '<div class="hero">'
-        f'<div class="facewrap"><div class="face">{face_img}</div>{badge}</div>'
+        f'<div class="facewrap"><div class="face">{face_img}</div></div>'
         '<div class="hero-tx">'
         f'<div class="hero-top">{"".join(top)}</div>'
         f'<div class="hero-name">{_esc(servant.get("name"))}</div>'
