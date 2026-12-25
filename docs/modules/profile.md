@@ -4,7 +4,7 @@ title: 个人数据
 status: stable
 updated: 2026-12-26
 code: [core/class_icons.py, core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/item_list.py, core/item_list_card.py, core/quest_clear.py, core/quest_clear_card.py, core/servant_material.py, core/servant_material_card.py, templates/servant_material_card.html, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/usv.py, core/nickname.py, commands/profile.py, commands/runtime.py]
-tests: [tests/test_master_avatar_fallback.py, tests/test_class_icons.py, tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_item_list.py, tests/test_item_list_card.py, tests/test_quest_clear.py, tests/test_quest_clear_card.py, tests/test_servant_material_plan.py, tests/test_usv_raw.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py, tests/test_daily.py]
+tests: [tests/test_master_avatar_fallback.py, tests/test_class_icons.py, tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_item_list.py, tests/test_item_list_card.py, tests/test_quest_clear.py, tests/test_quest_clear_card.py, tests/test_servant_material_card.py, tests/test_servant_material_plan.py, tests/test_usv_raw.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py, tests/test_daily.py]
 depends: [login-import, wiki-data]
 ---
 
@@ -483,7 +483,7 @@ depends: [login-import, wiki-data]
 - 手工：`fgo我的从者`、`fgo我的百级从者`；核对 120 / 101–119 / 100 分节与同等级职阶顺序。
 - 我的道具：`tests/test_item_list.py`、`tests/test_item_list_card.py` 覆盖 `items_raw` 提取过滤/去重、5 个货币字段合并与覆盖、隐藏分组/未知 type、四分组顺序与重要度排序、文字/图片降级、图标占位、身份条/页脚/旧档提示；`tests/test_help_card.py` 覆盖帮助入口；手工对照游戏持有道具一览。
 - 我的通关：`tests/test_quest_clear.py` 覆盖 `userQuest` 提取（只留 >0、同 id 取最大、按次数降序/同次数按 id、取前 20、总数）、旧档缺字段/空数据/名称缺失回退、戴冠战/团体战单个 questId 标签（war=冠位戴冠战→戴冠战；war=终章+追忆战→团体战；普通活动仍为活动）、不汇总/不保底/不追加、最多 20 行、文字版；`tests/test_quest_clear_card.py` 覆盖卡片标题/身份条/排名徽章/类型标签/章节/次数/页脚/旧数据时间，以及戴冠战/团体战普通行渲染；`tests/test_personal_identity_cards.py` 验证档案卡不再渲染通关；`tests/test_footer_sources.py` 验证新模板页脚；`tests/test_command_merge.py` 验证 `fgo我的档案` 别名与移除裸 `fgo我的`。
-- 从者素材规划：`tests/test_servant_material_plan.py` 覆盖绑定账号正常出图、`items_raw` 缺字段回退公共版、空 `{}` 按 0 处理、QP 从 `base.qp` 覆盖、逐格绿/红（阶段/总计分别比较）、未绑定回退、文本降级 `✓/✗`、不读快照的公共命令边界、`fgo从者素材规划` 与 `fgo<从者>素材规划` 同结果；`tests/test_servant_material.py` 覆盖公共模型与同源数据。
+- 从者素材规划：`tests/test_servant_material_plan.py` 覆盖绑定账号正常出图、`items_raw` 缺字段回退公共版、空 `{}` 按 0 处理、QP 从 `base.qp` 覆盖、逐格绿/红（阶段/总计分别比较）、未绑定回退、文本降级 `✓/✗`、不读快照的公共命令边界、`fgo从者素材规划` 与 `fgo<从者>素材规划` 同结果；`tests/test_servant_material.py` 覆盖公共模型与同源数据；`tests/test_servant_material_card.py` 覆盖个人版御主右侧布局、68px 御主头像、QP 槽绿红、42px 三行图标高度、长从者名自适应与公共版无御主区。
 
 ## 9. 已知限制与坑
 
