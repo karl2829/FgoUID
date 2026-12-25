@@ -44,7 +44,7 @@ depends: [login-import, wiki-data]
 | `fgo我的羁绊` | `meta.bonds` + `meta.bonds_exceed`（`friendshipExceedCount`） | `bond_bonus` / `bond_bonus_svt` |
 | `fgo我的从者` / `fgo我的百级从者`（V1）| `meta.usv_raw` 的 `lv` + `servant_entities` | Chaldea / `bond_bonus` / 灵基保管室 |
 | `fgo我的道具`（V1）| `meta.items_raw` + `item_names`（名称/类型/图标）+ `model.base` 的 `userGame` 货币字段 | Chaldea / `userSvtCoin` / 礼物箱 |
-| `fgo我的通关` / `fgo我的副本` / `fgo我的free本` | `meta.quest_clear`（同步时从 `rep.userQuest` 提取前 20）+ `quest_names`；戴冠战/团体战另取 `model.battles`（`summary_battles` 同口径） | Chaldea / 实时游戏接口 |
+| `fgo我的通关` / `fgo我的副本` / `fgo我的free本` | `meta.quest_clear`（同步时从 `rep.userQuest` 提取前 20）+ `quest_names` | Chaldea / 实时游戏接口 |
 
 ## 1. 需求背景与目标
 
@@ -358,10 +358,7 @@ depends: [login-import, wiki-data]
   - 类型标签：`main` 主线 / `free` 自由本 / `event` 活动 / `friendship` 羁绊 / `warBoard` 战线 / `autoExecute` 自动；未知类型原样显示。
 - 档案卡不再在 `card_model` 计算 `quest_top`，模板/渲染不再显示「通关一览」；旧模型遗留的 `quest_top` 字段直接忽略。
 - 排序固定为通关次数从高到低；不足 20 条全出；最多 20 条。
-- **戴冠战 / 团体战**：复用 `model["battles"]`（与年终总结同一份 `summary_battles` 口径），聚合成榜单条目直接参与 top20 排名：
-  - `crown` → 类型标签 `戴冠战`、名称 `冠位戴冠战`、次数 = 9 职阶合计，副行显示 9 职阶明细（含 0 次）；
-  - `raid` → 类型标签 `团体战`（游戏正式名称，不再写「击退战」）、名称 `终章团体战`、次数 = 8 职阶合计，副行显示 8 职阶明细（含 0 次）；
-  - 合计为 0 的模式不生成条目；条目与普通副本一起按次数从高到低排序，参与前 20 截断；**有次数时保底进榜**（不在前 20 时替换最低的普通条目，仍展示 20 行），不再单独放在卡片下方。
+- **戴冠战 / 团体战（逐副本）**：戴冠战和团体战都按 `userQuest` 的**单个 questId** 作为普通副本参与排行；不聚合、不保底、不单独出面板。查询时只额外区分类型标签：`quest_names.war` 以「冠位戴冠战」开头 → `戴冠战`；`war = 终章` 且名称含「追忆战」→ `团体战`（游戏正式名称，不写「击退战」）；其余仍按 `type` 映射。次数就是该副本自己的 `clearNum`。
 
 **卡片**
 
@@ -369,9 +366,9 @@ depends: [login-import, wiki-data]
 - 身份条：96px 中意从者头像（无则主角头像兜底）+ 御主名 + UID；chips 显示 `通关副本 N 个` / `本次展示 N 个` / `最高 N 次`。
 - 说明行：`按通关次数从高到低 · 最多展示前 20 个`。
 - 每行显示排名、类型标签、副本名、章节（`war`）、通关次数（千分位）；前 3 名用 `assets/rank_1~3.png`（32px），4 名起灰底数字；行高固定、名字/章节过长单行省略。
-- **特殊战历条目**：作为普通榜单行展示，行首类型标签为 `戴冠战` / `团体战`，第二行显示各职阶短名+次数（含 0 次）；不再有独立面板。
+- **类型标签**：戴冠战/团体战条目也按普通榜单行展示，仅在行首类型标签区分；不显示聚合明细、不额外占位。
 - 页脚固定：`数据来源　游戏登录快照・fgo-wiki　｜　版权所有　TYPE-MOON / FGO PROJECT`。
-- 文字降级：`1. [主线] 副本名 · 章节 · 123 次`；特殊条目输出 `x. [戴冠战] 冠位戴冠战 · 剑 450 · … 7,837 次` / `x. [团体战] 终章团体战 · 剑 0 · … 492 次`；缺字段/无数据分别提示；不出空图。
+- 文字降级：`1. [主线] 副本名 · 章节 · 123 次`；戴冠战/团体战条目同格式，仅类型标签不同（如 `[戴冠战]`、`[团体战]`）；缺字段/无数据分别提示；不出空图。
 
 **边界**
 
@@ -380,7 +377,7 @@ depends: [login-import, wiki-data]
 3. 只统计 `clearNum > 0` 的通关记录；同次数按 `questId` 升序；最多前 20。
 4. 类型包括主线/自由本/活动/羁绊/战线等全部 `userQuest` 类型，不按 free 本过滤（`我的free本` 只是别名）。
 5. 名称查不到时保留行并显示 `未知副本 #ID`。
-6. 戴冠战/团体战使用 `model.battles` 的汇总，不是 `meta.quest_clear` 的单条副本；旧档缺 `battles` 时该类条目不显示（下次同步/刷新补）。聚合条目合计为 0 时不显示；有次数时保底进入前 20。
+6. 戴冠战/团体战只是类型标签，不聚合 `model.battles`、不保底、不替换普通条目；次数为单个 `questId` 的 `clearNum`，若该类没有单个条目进入前 20 则不显示。
 
 ## 6. 实现方案
 
@@ -401,7 +398,7 @@ depends: [login-import, wiki-data]
 | 指令 | `commands/profile.py::fgo_my_servants` | `我的从者` / `我的百级从者` |
 | 我的道具 | `core/item_list.py::build/extract_items_raw/text/_material_sort_key` + `core/item_list_card.py` + `templates/item_list_card.html` + `commands/profile.py::fgo_my_items` | 快照 `items_raw` + `userGame` 货币 + `item_names`（含起止时间/排序）；过期过滤、同名合并、四分组排序展示 |
 | 道具原始行 | `commands/runtime.py::_extra_meta`（同步/导入共用）| 落 `meta["items_raw"]`（只存 `num>0`） |
-| 我的通关 | `core/quest_clear.py::extract_quest_clear/build/text` + `core/quest_clear_card.py` + `templates/quest_clear_card.html` + `commands/profile.py::fgo_my_quests` | `userQuest` 前 20 + `quest_names`；`model.battles` 的戴冠战/团体战聚合条目参与排序；个人卡/文字降级 |
+| 我的通关 | `core/quest_clear.py::extract_quest_clear/build/text` + `core/quest_clear_card.py` + `templates/quest_clear_card.html` + `commands/profile.py::fgo_my_quests` | `userQuest` 逐副本前 20 + `quest_names`；戴冠战/团体战仅改类型标签；个人卡/文字降级 |
 | 通关原始行 | `commands/runtime.py::_extra_meta`（同步/导入共用）| 落 `meta["quest_clear"]`（`total` + 前 20 条 id/次数） |
 
 ## 7. 配置与开关
@@ -434,7 +431,7 @@ depends: [login-import, wiki-data]
 - 手工：`fgo档案`、`fgo周常`、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊`；图鉴分母与游戏内对照。
 - 手工：`fgo我的从者`、`fgo我的百级从者`；核对 120 / 101–119 / 100 分节与同等级职阶顺序。
 - 我的道具：`tests/test_item_list.py`、`tests/test_item_list_card.py` 覆盖 `items_raw` 提取过滤/去重、5 个货币字段合并与覆盖、隐藏分组/未知 type、四分组顺序与重要度排序、文字/图片降级、图标占位、身份条/页脚/旧档提示；`tests/test_help_card.py` 覆盖帮助入口；手工对照游戏持有道具一览。
-- 我的通关：`tests/test_quest_clear.py` 覆盖 `userQuest` 提取（只留 >0、同 id 取最大、按次数降序/同次数按 id、取前 20、总数）、旧档缺字段/空数据/名称缺失回退/类型标签/文字版、戴冠战/团体战聚合条目参与 top20 排名（类别标签、名称、职阶明细、0 次保留、0 合计不生成、同榜排序/截断、不单独出面板）；`tests/test_quest_clear_card.py` 覆盖卡片标题/身份条/排名徽章/类型标签/章节/次数/页脚/旧数据时间/特殊条目行渲染；`tests/test_personal_identity_cards.py` 验证档案卡不再渲染通关；`tests/test_footer_sources.py` 验证新模板页脚；`tests/test_command_merge.py` 验证 `fgo我的档案` 别名与移除裸 `fgo我的`。
+- 我的通关：`tests/test_quest_clear.py` 覆盖 `userQuest` 提取（只留 >0、同 id 取最大、按次数降序/同次数按 id、取前 20、总数）、旧档缺字段/空数据/名称缺失回退、戴冠战/团体战逐副本标签（war=冠位戴冠战→戴冠战；war=终章+追忆战→团体战；普通活动仍为活动）、不聚合/不保底/无面板、文字版；`tests/test_quest_clear_card.py` 覆盖卡片标题/身份条/排名徽章/类型标签/章节/次数/页脚/旧数据时间，以及戴冠战/团体战普通行渲染；`tests/test_personal_identity_cards.py` 验证档案卡不再渲染通关；`tests/test_footer_sources.py` 验证新模板页脚；`tests/test_command_merge.py` 验证 `fgo我的档案` 别名与移除裸 `fgo我的`。
 
 ## 9. 已知限制与坑
 
@@ -459,6 +456,7 @@ depends: [login-import, wiki-data]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-25 | `我的通关` 戴冠战/团体战改回逐副本展示：不聚合、不保底、不单独出面板；`userQuest` 单条正常参与排行，仅类型标签分别标 `戴冠战`（war=冠位戴冠战）/`团体战`（war=终章+追忆战） | 本次 |
 | 2026-12-25 | `我的通关` 特殊战历改为榜单条目：冠位戴冠战聚合为 `[戴冠战] 冠位戴冠战`、终章击退战（游戏正式名 `团体战`）聚合为 `[团体战] 终章团体战`，副行显示各职阶明细（含 0 次），按合计次数与普通副本一起排序并参与前 20；移除卡片下方独立面板；补测试 | 本次 |
 | 2026-12-25 | 修复/补齐：① `fgo我的档案` 重新作为 `fgo档案` 别名支持，同时移除裸 `fgo我的` 别名（避免与大量 `我的…` 指令冲突）；② `我的通关` 卡片下方增加戴冠战/终章击退战面板（后续改为榜单条目）；补测试与帮助卡 | 本次 |
 | 2026-12-25 | 新增 `fgo我的通关` / `fgo我的副本` / `fgo我的free本`：同步/导入提取 `userQuest` 前 20（`clearNum` 降序、同次数按 id，落 `meta.quest_clear`），独立个人卡展示；档案卡移除通关一览及 `quest_top` 计算；旧档需 `fgo刷新`；补 `tests/test_quest_clear*.py` | 本次 |
