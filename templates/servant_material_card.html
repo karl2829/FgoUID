@@ -27,20 +27,20 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .corner.tr{right:14px;top:14px;border-right:1.5px solid var(--gold);border-top:1.5px solid var(--gold);border-radius:0 4px 0 0}
 .corner.bl{left:14px;bottom:14px;border-left:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);border-radius:0 0 0 4px}
 .corner.br{right:14px;bottom:14px;border-right:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);border-radius:0 0 4px 0}
-.rule{height:1px;margin:20px var(--pad-x) 0;
+.rule{height:1px;margin:22px var(--pad-x) 0;
   background:linear-gradient(90deg,rgba(201,162,39,0),rgba(201,162,39,.32) 10%,rgba(245,227,174,.78) 50%,rgba(201,162,39,.32) 90%,rgba(201,162,39,0) 100%)}
 .orn{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:8px;
-  margin:24px var(--pad-x) 8px}
+  margin:26px var(--pad-x) 8px}
 .orn i{flex:1;height:1px;background:linear-gradient(90deg,rgba(201,162,39,0),var(--g60))}
 .orn i:last-child{background:linear-gradient(90deg,var(--g60),rgba(201,162,39,0))}
 .orn b{width:7px;height:7px;display:block;transform:rotate(45deg);background:var(--gold);
   box-shadow:0 0 0 3px #131E33, 0 0 0 4px var(--g48), 0 0 12px rgba(227,195,107,.45)}
 .foot{display:flex;justify-content:center;padding:4px var(--pad-x) 22px}
-.foot .l1{font-size:12px;color:#8E9CB0;text-align:center;line-height:1.5}
+.foot .l1{font-size:13px;color:#8E9CB0;text-align:center;line-height:1.5}
 .head{display:flex;align-items:flex-end;justify-content:space-between;padding:28px var(--pad-x) 0}
 .eyebrow{font-size:12px;letter-spacing:.22em;color:var(--gold);margin-bottom:9px}
 .eyebrow b{color:var(--gold-hi);font-weight:400;letter-spacing:.14em}
-.title{font-size:42px;color:var(--gold-hi);letter-spacing:.05em;line-height:1.25}
+.title{font-size:44px;color:var(--gold-hi);letter-spacing:.05em;line-height:1.25}
 .stamp{display:flex;flex-direction:column;align-items:flex-end;gap:5px;text-align:right;flex:0 0 auto}
 .stamp .when{font-size:12px;color:var(--gold);letter-spacing:.04em}
 .stamp .at{font-size:11px;color:#8E9CB0}
@@ -64,43 +64,71 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .chip.hot{box-shadow:inset 0 0 0 1px rgba(227,195,107,.45);color:var(--gold-hi)}
 .warn{margin:14px var(--pad-x) 0;padding:9px 12px;border-radius:9px;background:rgba(201,162,39,.10);
   box-shadow:inset 0 0 0 1px rgba(201,162,39,.24);font-size:12px;color:#E0B86A;line-height:1.5}
-.svline{display:flex;align-items:center;gap:14px;margin:16px var(--pad-x) 0}
-.svcls{width:58px;height:58px;object-fit:contain;flex:0 0 58px;filter:drop-shadow(0 0 8px rgba(201,162,39,.18))}
-.svname{font-size:27px;color:#F0F5FF;line-height:1.25;word-break:break-all}
-.svmeta{margin-top:3px;font-size:12.5px;color:#A9B6CC;line-height:1.45}
-.badge{display:inline-block;margin-left:7px;padding:1px 7px;border-radius:999px;font-size:10.5px;
-  color:#13233B;background:linear-gradient(180deg,#F8EDCB,#C9A227);vertical-align:middle}
-.region-note{margin:9px var(--pad-x) 0;font-size:11.5px;color:#8FA2BC;line-height:1.5}
-.sec{margin:22px var(--pad-x) 0}
-.sec-h{display:flex;align-items:center;gap:9px;margin-bottom:8px}
-.sec-h .bar{width:5px;height:19px;border-radius:2px;
+.hero{display:flex;align-items:center;gap:24px;margin:18px var(--pad-x) 0;padding:18px 20px;border-radius:16px;
+  background:linear-gradient(118deg,rgba(31,53,86,.78) 0%,rgba(19,35,57,.56) 48%,rgba(14,25,43,.20) 100%);
+  box-shadow:inset 0 0 0 1px rgba(201,162,39,.24), inset 0 1px 0 rgba(255,255,255,.06)}
+.facewrap{position:relative;flex:0 0 132px;width:132px;height:132px}
+.face{width:132px;height:132px;border-radius:50%;overflow:hidden;background:#0B1424;
+  box-shadow:0 0 0 3px rgba(227,195,107,.72), inset 0 0 0 1px rgba(255,255,255,.12), 0 10px 24px rgba(0,0,0,.36)}
+.face img{display:block;width:132px;height:132px;object-fit:cover}
+.face img.fallback{object-fit:contain;padding:20px}
+.clsbadge{position:absolute;right:-2px;bottom:-2px;width:46px;height:46px;border-radius:50%;
+  background:linear-gradient(180deg,#1C2E4B,#101B2E);box-shadow:0 0 0 2px #131E33, 0 0 0 3px rgba(201,162,39,.60);
+  display:flex;align-items:center;justify-content:center}
+.clsbadge img{display:block;width:36px;height:36px;object-fit:contain}
+.hero-tx{min-width:0;flex:1}
+.hero-top{display:flex;align-items:center;gap:11px;flex-wrap:wrap;font-size:13px;color:#A9B6CC;line-height:1.2}
+.hero-top .clsn{color:#E3C36B;letter-spacing:.12em}
+.hero-top .no{color:#B7C5DA;letter-spacing:.04em}
+.hero-top img{display:inline-block;height:23px;width:auto;vertical-align:middle}
+.hero-name{font-size:38px;color:#F5F8FF;line-height:1.22;letter-spacing:.04em;margin-top:5px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero-jp{font-size:13px;color:#8FA2BC;line-height:1.45;margin-top:3px;letter-spacing:.04em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.htags{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px}
+.tag{font-size:11.5px;line-height:1.35;padding:4px 10px;border-radius:999px;color:#BFD6F2;
+  background:rgba(11,22,39,.50);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)}
+.tag.hot{color:#1B2840;background:linear-gradient(180deg,#F8EDCB,#C9A227);box-shadow:none;font-weight:700}
+.tag.region{color:#A9B6CC}
+.sec{margin:24px var(--pad-x) 0}
+.sec-h{display:flex;align-items:center;gap:9px;margin-bottom:9px}
+.sec-h .bar{width:5px;height:20px;border-radius:2px;
   background:linear-gradient(180deg,#F8EDCB,#C9A227 52%,#8A6E1A);flex:0 0 5px}
-.sec-h .t{font-size:20px;color:var(--gold-hi);letter-spacing:.06em;white-space:nowrap}
+.sec-h .t{font-size:21px;color:var(--gold-hi);letter-spacing:.06em;white-space:nowrap}
 .sec-h .sub{font-size:11.5px;color:#8FA2BC;margin-left:1px;white-space:nowrap}
 .sec-h .line{flex:1;height:1px;background:linear-gradient(90deg,rgba(201,162,39,.38),rgba(201,162,39,0))}
-.stage{display:flex;align-items:flex-start;gap:8px;padding:6px 10px;margin-bottom:6px;border-radius:10px;
-  background:rgba(20,34,58,.46);box-shadow:inset 0 0 0 1px rgba(201,162,39,.12)}
-.stage.total{background:rgba(201,162,39,.075);box-shadow:inset 0 0 0 1px rgba(201,162,39,.24)}
-.slabel{flex:0 0 46px;font-size:13px;line-height:36px;color:#C9A227;white-space:nowrap;font-family:"DejaVu Sans","WenQuanYi Zen Hei",sans-serif}
-.stage.total .slabel{font-size:13.5px;color:var(--gold-hi)}
-.tiles{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:6px}
-.tile{display:flex;align-items:center;gap:7px;min-width:128px;max-width:230px;padding:4px 8px;border-radius:8px;
-  background:rgba(15,23,41,.72);box-shadow:inset 0 0 0 1px rgba(201,162,39,.13)}
-.tile.ok{background:rgba(22,62,48,.62);box-shadow:inset 0 0 0 1px rgba(111,225,153,.55)}
-.tile.bad{background:rgba(66,27,35,.60);box-shadow:inset 0 0 0 1px rgba(255,125,125,.52)}
-.ic{width:32px;height:32px;flex:0 0 32px;border-radius:6px;overflow:hidden;background:#0A1220;
+.stage-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stage{display:flex;align-items:center;gap:9px;padding:10px 11px;border-radius:12px;min-width:0;
+  background:linear-gradient(180deg,rgba(28,46,74,.72) 0%,rgba(17,30,51,.58) 100%);
+  box-shadow:inset 0 0 0 1px rgba(201,162,39,.14)}
+.stage.total{margin-top:8px;background:linear-gradient(180deg,rgba(73,58,26,.38) 0%,rgba(34,29,19,.34) 100%);
+  box-shadow:inset 0 0 0 1px rgba(227,195,107,.34)}
+.slabel{flex:0 0 46px;height:30px;line-height:30px;border-radius:8px;text-align:center;font-size:12px;
+  color:#1A2434;white-space:nowrap;font-weight:700;letter-spacing:0;
+  background:linear-gradient(180deg,#F8EDCB,#C9A227);
+  font-family:"DejaVu Sans","WenQuanYi Zen Hei",sans-serif}
+.stage.total .slabel{color:#F8EDCB;background:rgba(201,162,39,.10);
+  box-shadow:inset 0 0 0 1px rgba(201,162,39,.46);font-size:12.5px}
+.tiles{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:7px 9px;align-items:center}
+.tile{display:flex;align-items:flex-start;gap:7px;flex:0 0 132px;min-width:0;padding:3px 4px;border-radius:9px;
+  background:transparent;box-shadow:none}
+.tile.ok{background:rgba(22,62,48,.68);box-shadow:inset 0 0 0 1px rgba(111,225,153,.52)}
+.tile.bad{background:rgba(66,27,35,.64);box-shadow:inset 0 0 0 1px rgba(255,125,125,.50)}
+.ic{width:38px;height:38px;flex:0 0 38px;border-radius:8px;overflow:hidden;background:#0A1220;
   display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1px rgba(227,195,107,.20)}
-.ic img{display:block;width:32px;height:32px;object-fit:contain}
-.ic .no{font-size:15px;color:#8E9CB0}
-.tx{min-width:0;flex:1}
-.nm{font-size:11.5px;line-height:1.25;color:#D6E0EF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.num{font-size:13.5px;line-height:1.3;color:#FFE9AE;white-space:nowrap;font-family:"DejaVu Sans","WenQuanYi Zen Hei",sans-serif}
-.num .own{margin-left:5px;font-size:10.5px;font-family:"WenQuanYi Zen Hei",sans-serif}
+.ic img{display:block;width:38px;height:38px;object-fit:contain}
+.ic .no{font-size:17px;color:#8E9CB0}
+.tx{min-width:0;flex:1;padding-top:0}
+.nm{font-size:11.5px;line-height:1.3;color:#DCE6F4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.num{font-size:13.5px;line-height:1.35;color:#FFE9AE;white-space:nowrap;
+  font-family:"DejaVu Sans","WenQuanYi Zen Hei",sans-serif}
+.own{display:block;font-size:10.5px;line-height:1.35;margin-top:1px;white-space:nowrap;
+  font-family:"WenQuanYi Zen Hei",sans-serif}
 .own.ok{color:#7BE8A6}
 .own.bad{color:#FF9A9A}
-.empty{margin-top:6px;padding:12px 14px;border-radius:10px;background:rgba(20,34,58,.46);
+.empty{margin-top:6px;padding:13px 15px;border-radius:11px;background:rgba(20,34,58,.46);
   box-shadow:inset 0 0 0 1px rgba(201,162,39,.14);font-size:12px;color:#8FA2BC;line-height:1.5}
-.legend{margin:14px var(--pad-x) 0;font-size:11.5px;color:#8FA2BC;line-height:1.5}
+.legend{margin:15px var(--pad-x) 0;font-size:11.5px;color:#8FA2BC;line-height:1.5}
 .legend .dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin:0 4px 1px 10px}
 .legend .dot.g{background:#6FE199}.legend .dot.r{background:#FF8B8B}
 </style></head><body>
@@ -119,7 +147,6 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 {{OWNER_ROW}}
 {{WARNING}}
 {{SERVANT}}
-{{REGION_NOTE}}
 <div class="rule"></div>
 {{BODY}}
 {{LEGEND}}

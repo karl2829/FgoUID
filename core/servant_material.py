@@ -21,6 +21,7 @@ from .db import DB_PATH
 
 QP_ID = 1
 QP_NAME = "QP"
+FACE_URL = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 MSG_UNBOUND = "未绑定账号：以下仅展示公共素材需求。绑定并同步后可按你的持有道具标绿/红。"
 MSG_ITEMS_MISSING = ("道具数据未同步：以下仅展示公共素材需求。"
                      "发一次 fgo刷新 后可按你的持有道具标绿/红。")
@@ -407,6 +408,8 @@ def build(servant_id: str, *, row: dict | None = None, holdings: dict | None = N
         "class_name": class_names.class_cn(row.get("servant_class") or ""),
         "class_icon": class_icons.icon_name(row.get("servant_class"),
                                              row.get("rarity")),
+        "face": f"face_{servant_id}.png",
+        "face_url": FACE_URL.format(servant_id),
         "jp_only": bool(row.get("region") == "JP" and not row.get("cn_released")),
     }
     has_material = any(sec["rows"] or sec["total"] for sec in sections[:2] + sections[3:])

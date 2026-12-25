@@ -35,6 +35,22 @@ def test_public_card_has_four_sections_and_no_personal_marks():
     assert 'src="../assets/cls_saber.png"' in html
 
 
+def test_public_card_has_servant_face_and_two_column_stage_grid():
+    m = _public()
+    face = m["servant"]["face"]
+    html = servant_material_card.build_html(m, {face})
+    assert f'src="../assets/{face}"' in html
+    assert 'class="clsbadge"' in html
+    assert 'src="../assets/cls_saber.png"' in html
+    assert html.count('class="stage-grid"') == 3
+    assert html.count('class="stage total"') == 4
+    assert "hero-name" in html and "hero-jp" in html
+    # 未拿到头像时退化职阶图标，不破图
+    fallback = servant_material_card.build_html(m)
+    assert 'class="fallback"' in fallback
+    assert 'class="clsbadge"' not in fallback
+
+
 def test_public_card_material_icons_only_when_available():
     model = _public()
     tile = next(t for t in model["sections"][1]["rows"][0]["tiles"] if t["id"] == 6001)
