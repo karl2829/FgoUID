@@ -1199,6 +1199,33 @@ async def _bond_rank_impl(bot: Bot, ev: Event, arg: str = ""):
     # 空 = 默认展示前 15 组；数字 = 户口数量；职阶/EX1/EX2 可加数量
     cls_key, count, top, err = bond_rank.parse_query(arg)
     if err:
+        # 不是职阶/户口数查询时，按从者名/别名反查户口
+        rows = bond_rank.resolve_servant(arg)
+        if rows:
+            exact = [r for r in rows if str(r.get("name") or "") == arg]
+            if exact:
+                rows = exact
+            if len(rows) > 1:
+                lines = [f"「{arg}」命中 {len(rows)} 位从者，请写全名或用「职阶 + 名称」："]
+                for r in rows[:8]:
+                    klass = str(r.get("servant_class") or "").lower()
+                    lines.append(
+                        f"· {CLASS_CN.get(klass, klass)}　{int(r.get('rarity') or 0)}★"
+                        f"　{r.get('name') or ''}")
+                if len(rows) > 8:
+                    lines.append(f"……还有 {len(rows) - 8} 位")
+                lines.append(f"例：fgo羁绊户口 剑士 {rows[0].get('name') or arg}")
+                return await bot.send("\n".join(lines))
+            row = rows[0]
+            model = bond_rank.servant_model(int(row["id"]))
+            if not model.get("combos"):
+                return await bot.send(
+                    f"「{row.get('name') or arg}」没有命中任何羁绊加成礼装（0 户口）。")
+            if image_on(ev):
+                png = await bond_rank_card.get_png(model, quality_of(ev))
+                if png:
+                    return await bot.send(MessageSegment.image(png))
+            return await bot.send(bond_rank.servant_text(model))
         return await bot.send(err)
 
     model = bond_rank.rank_grouped(cls_key, top=top, count=count)

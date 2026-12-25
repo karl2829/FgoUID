@@ -210,3 +210,86 @@ def test_jekyll_hyde_special_forms():
     assert "异星之神" in labels["战斗形象「未知灵基11」"]
     assert "检查报告" in labels["灵基为〔杰基尔〕"]
     assert "来自ＮＦＦ的爱" in labels["战斗形象「小红帽＆大坏狼」"]
+
+
+def _srow(sid, name, key_sets):
+    union = {}
+    combos = []
+    for keys in key_sets:
+        ces = []
+        for k in keys:
+            c = {"ce_no": str(k), "ce_id": f"ce{k}", "name": f"礼装{k}",
+                 "cond": f"条件{k}", "server": "国服"}
+            ces.append(c)
+            union[str(k)] = c
+        combos.append({"ces": ces, "count": len(ces),
+                       "form_label": "", "forms": []})
+    return {"svt_id": sid, "name": name, "cls": "saber", "cls_cn": "剑士",
+            "rarity": 5, "jp": False, "count": len(union),
+            "ces": list(union.values()), "combos": combos}
+
+
+def test_servant_model_match_ranges_and_down_limit(monkeypatch):
+    rows = [
+        _srow(1, "目标", [[1, 2, 3]]),
+        _srow(2, "同户口", [[1, 2, 3]]),
+        _srow(3, "四户口", [[1, 2, 3, 4]]),
+        _srow(4, "五户口", [[1, 2, 3, 4, 5]]),
+        _srow(5, "子集12", [[1, 2]]),
+        _srow(6, "子集13", [[1, 3]]),
+        _srow(7, "子集23", [[2, 3]]),
+        _srow(8, "子集1", [[1]]),
+        _srow(9, "子集2", [[2]]),
+        _srow(10, "子集3", [[3]]),
+    ]
+    monkeypatch.setattr(bond_rank, "build", lambda: rows)
+    m = bond_rank.servant_model(1)
+    assert m["mode"] == "servant" and len(m["combos"]) == 1
+    sec = m["combos"][0]
+    # 展示按户口数从高到低
+    assert [g["count"] for g in sec["groups"]] == [5, 4, 3, 2, 2, 2, 1, 1]
+    assert [g["match"] for g in sec["groups"]] == [
+        "full", "full", "exact", "half", "half", "half", "half", "half"]
+    exact = [g for g in sec["groups"] if g["match"] == "exact"][0]
+    assert {s["name"] for s in exact["svts"]} == {"目标", "同户口"}
+    assert exact["match_label"] == "完全一致"
+    assert sec["full_groups"] == 3          # exact + 两个更高户口
+    assert sec["half_groups"] == 5          # 向下合计最多 5 行
+    assert sec["half_total"] == 6
+    assert all(g["count"] < 3 for g in sec["groups"] if g["match"] == "half")
+    assert all(g["count"] > 3 for g in sec["groups"] if g["match"] == "full")
+    txt = bond_rank.servant_text(m)
+    assert "【完全一致】" in txt
+    assert "【完全匹配】" in txt and "【半匹配】" in txt
+    assert "仅列前 5 / 共 6 组" in txt
+
+
+def test_servant_model_returns_each_target_combo():
+    m = bond_rank.servant_model(505300)      # 雨之魔女梣：3 户口 + 2 户口
+    assert [c["target"]["count"] for c in m["combos"]] == [3, 2]
+    sec2 = m["combos"][1]
+    assert any(g["count"] == 3 and g["match"] == "full"
+               for g in sec2["groups"])
+
+
+def test_servant_model_zero_bond_and_alias(monkeypatch):
+    monkeypatch.setattr(bond_rank, "build", lambda: [_srow(1, "无户口", [])])
+    m = bond_rank.servant_model(1)
+    assert m["combos"] == []
+    assert "0 户口" in bond_rank.servant_text(m)
+    assert [r["id"] for r in bond_rank.resolve_servant("青子")] == ["2501400"]
+
+
+def test_servant_model_aoko_real_data():
+    m = bond_rank.servant_model(2501400)     # 苍崎青子：3 户口
+    sec = m["combos"][0]
+    assert {c["ce_no"] for c in sec["target"]["ces"]} == {"2020", "2052", "2233"}
+    exact = [g for g in sec["groups"] if g["match"] == "exact"][0]
+    assert "苍崎青子" in {s["name"] for s in exact["svts"]}
+    assert any(s["name"] == "美游·艾德费尔特"
+               for g in sec["groups"] if g["match"] == "full"
+               for s in g["svts"])
+    half = [g for g in sec["groups"] if g["match"] == "half"]
+    assert 0 < len(half) <= bond_rank.SERVANT_DOWN_LIMIT
+    assert [g["count"] for g in half] == sorted(
+        (g["count"] for g in half), reverse=True)

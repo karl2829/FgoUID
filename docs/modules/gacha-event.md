@@ -2,7 +2,7 @@
 module: gacha-event
 title: 卡池与活动
 status: stable
-updated: 2026-12-24
+updated: 2026-12-25
 code: [core/gacha_card.py, core/calendar_card.py, core/db.py, core/poolname.py, core/news.py, core/official.py, commands/gacha_event.py, commands/runtime.py]
 tests: [tests/test_official.py, tests/test_calendar_card.py, tests/test_news.py, tests/test_year_pools.py, tests/test_pool_window.py]
 depends: [wiki-data]
@@ -114,6 +114,7 @@ fgo活动 / fgo日历 ← calendar_card；fgo卡池 ← gacha_card
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-25 | 共享 `commands/runtime.py` 新增羁绊户口从者反查分支，本模块行为未变 | 本次 |
 | 2026-12-23 | 共享 `commands/runtime.py`/卡池数据读取更新（特殊池可获得名单字段），本模块行为未变 | 本次 |
 | 2026-12-18 | 页脚亮度统一提亮（#8E9CB0） | 本次 |
 | 2026-12-18 | 活动日历/卡池时间轴页眉日期区间统一为 `YYYY-MM-DD — YYYY-MM-DD` | 本次 |

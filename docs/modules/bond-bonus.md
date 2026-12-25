@@ -2,7 +2,7 @@
 module: bond-bonus
 title: 礼装羁绊加成
 status: stable
-updated: 2026-12-24
+updated: 2026-12-25
 code: [core/class_icons.py, core/bond_rank.py, core/bond_rank_card.py, core/bond_card.py, core/db.py, tools/sync_bond_bonus.py, tools/sync_bond_bonus_svt.py, tools/verify_bond_bonus.py, tools/sync_ascension.py, commands/bond_bonus.py, commands/runtime.py]
 tests: [tests/test_class_icons.py, tests/test_bond_cond.py, tests/test_bond_card.py, tests/test_bond_card_pages.py, tests/test_parse_bond.py, tests/test_bond_rank_card.py, tests/test_servant_card.py]
 depends: [wiki-data]
@@ -28,6 +28,7 @@ depends: [wiki-data]
 | 2026-12-19 | 发布审计：仓库脱敏，数据源文件改相对路径/维护者账号信息外置；行为不变 | 本次 |
 | `fgo羁绊加成 <礼装>` | `bond_bonus` / `bond_bonus_svt` / `servant_entities` / `svt_forms` | 用户快照 |
 | `fgo羁绊户口 [职阶/分组] [户口数]` | 同上 + 逐战斗形象判定 | 用户快照、`meta.bonds` |
+| `fgo羁绊户口 <从者名/别名>` | 同上 + 目标从者各战斗形象的户口组合 + 全库同组合 | 用户快照、`meta.bonds` |
 
 `fgo我的羁绊` 读 `meta.bonds`，属于个人数据，不在本模块。
 
@@ -38,6 +39,7 @@ depends: [wiki-data]
   1. 一张礼装 → 列出所有达标从者（按职阶分组）。
   2. 一个从者 → 能吃多少张加成礼装（户口数）与具体组合。
   3. 多形态从者按战斗形象（第1/2/3阶段 + 灵衣）分别判定，不抹平差异。
+  4. 从者名/别名反查：列出同属当前户口的从者，并向上/向下拓展相关户口组合。
 - 非目标：计算羁绊点数收益；替玩家配队。
 
 ## 2. 前置知识
@@ -55,7 +57,7 @@ depends: [wiki-data]
 | 礼装条件 | `bond_bonus.cond` | 文本条件 + 星级/服务器 |
 | 达标名单 | `bond_bonus_svt` | wiki 名单（含灵衣追加特性）|
 | 从者特性 | `servant_entities.traits` + `svt_forms`/`svt_ascension` | 按战斗形象（阶段+灵衣） |
-| 指令 | 用户 | `fgo羁绊加成 迦勒底之人`、`fgo羁绊户口`、`fgo羁绊户口 5`、`fgo羁绊户口 术 5`、`fgo羁绊户口 ex1` |
+| 指令 | 用户 | `fgo羁绊加成 迦勒底之人`、`fgo羁绊户口`、`fgo羁绊户口 5`、`fgo羁绊户口 术 5`、`fgo羁绊户口 ex1`、`fgo羁绊户口 苍崎青子`（从者名/别名） |
 
 ## 4. 输出
 
@@ -63,6 +65,7 @@ depends: [wiki-data]
 |---|---|---|
 | 加成礼装卡 | PNG/文字 | 条件 + 达标从者（职阶分组，分页）|
 | 户口卡 | PNG/文字 | 每个从者的加成礼装数/组合；仅单个第1/2/3阶段用 ①/②/③，其余形态组合从④起且**一个组合只挂一个编号**，图例展开该组合全部形态（全形态命中不标）|
+| 从者户口拓展卡 | PNG/文字 | 按目标从者的每个户口组合分段；相关组合按户口数从高到低；标注完全一致/完全匹配/半匹配；完全一致行醒目高亮 |
 
 ## 5. 核心规则
 
@@ -80,6 +83,13 @@ depends: [wiki-data]
 4. **日服前瞻**：只统计 JP 独有从者（`cn_released=0`），卡片标「日」角标；国服从者按国服名单。
 5. **服务器/译名**：`verify_bond_bonus.py` 按 `data/ce_regions.json` 校正 `bond_bonus.server/name`（name_cn 优先）。
 6. **分页**：按职阶边界断开，每页最多 N 个头像。
+7. **从者反查**：`fgo羁绊户口 <从者名/别名>` 用统一 `find_servants`（内置/自定义别名、标点容错）解析；多候选列候选不猜；0 户口明确提示。按目标从者每个户口组合各出一段结果。
+8. **匹配口径**：候选组合与目标组合按礼装集合比较（不按户口数量或条件文本）：
+   - **完全一致**：礼装集合完全相同；该行醒目高亮。
+   - **完全匹配**：严格包含目标组合的全部礼装（更高户口，如 3→4）；向上取所有更高组合，不截断。
+   - **半匹配**：目标组合的非空真子集（更低户口，如 2/1）；向下取所有非空真子集，按合计最多 5 行截断，优先多户口（户口数高者优先，同户口数时从者多者优先）。
+   - 展示顺序仍按户口数从高到低。
+9. **多组合目标**：目标从者有多个户口组合（多战斗形象）时，每个组合各返回一段结果，不合并、不互相去重。
 
 ## 6. 实现方案
 
@@ -88,7 +98,9 @@ depends: [wiki-data]
 | 条件 | `core/db.py::cond_matches`、`normalize_traits`、`TERM_ALIAS` | 文本条件 → 布尔（含拥有/持有灵衣别名） |
 | 形态 | `core/db.py::svt_forms`、`svt_cond_form_label` | 逐战斗形象特性/标签；`svt_trait_set` 仅作并集/降级 |
 | 构建 | `core/bond_rank.py::build` | 启动一次性 + TTL 缓存；逐战斗形象匹配，组合按 CE 集合分组 |
+| 从者反查 | `core/bond_rank.py::servant_model/servant_text` | 按目标从者每个户口组合拆分全库组合；完全一致/完全匹配/半匹配；向下合计最多 5 行、优先多户口 |
 | 卡片 | `core/bond_rank_card.py` | 户口卡：礼装区宽按 `len(ces)` 动态计算，头像起点 `max(430, 72+len(ces)*78+12)`；5 户口及以上显示全部礼装并让每行头像数自适应；`core/bond_card.py` | 加成礼装卡 |
+| 从者卡片 | `core/bond_rank_card.py`（从者模式分支） | 每组合一段分段头；行内匹配徽章；完全一致行金色高亮 | 从者户口拓展卡 |
 | 同步 | `tools/sync_ascension.py`、`sync_bond_bonus.py`、`sync_bond_bonus_svt.py`、`verify_bond_bonus.py` | 形态/条件/名单/校正 |
 | 指令 | `commands/bond_bonus.py::fgo_bond_rank_cmd/fgo_bond_bonus` | 入口 |
 
@@ -111,6 +123,7 @@ bond_rank.build（条件 + 逐战斗形象特性）→ 卡片
 | 默认展示 | 15 组 | 无职阶/户口数时；不再按数字 top N |
 | 户口数筛选 | 数字 | `fgo羁绊户口 5`、`fgo羁绊户口 术 5` |
 | 数据进度 | 国服 | 日服前瞻角标 |
+| 从者向下拓展上限 | 5 组 | 半匹配行合计最多 5 行，优先多户口 |
 
 ## 8. 验证
 
@@ -118,6 +131,8 @@ bond_rank.build（条件 + 逐战斗形象特性）→ 卡片
 - 手工：
   - `fgo羁绊加成 迦勒底之人` → 混沌七骑士 + 所罗门
   - `fgo羁绊户口 术` → 该职阶的户口分组
+  - `fgo羁绊户口 苍崎青子` → 3 户口目标、完全一致高亮、4 户口完全匹配、2/1 户口半匹配（合计最多 5 行）
+- 自动：`tests/test_bond_cond.py` 覆盖从者反查、完全/半匹配、向下 5 行上限、多组合分段；`tests/test_bond_rank_card.py` 覆盖匹配徽章与完全一致高亮。
 
 ## 9. 已知限制与坑
 
@@ -130,6 +145,8 @@ bond_rank.build（条件 + 逐战斗形象特性）→ 卡片
 - 全形态都命中条件时不显示形态角标；部分形态命中时头像只挂**一个**编号：仅单个战斗形象第1/2/3阶段固定用 ①/②/③；其余任何组合（多阶段、灵衣、特殊形态等）从 ④ 起、**在整张卡片内跨户口组连续递增，不在下一组重新从 ④ 开始**，图例把这组支持条件的全部 `战斗形象「…」` 写全（`core/form_ui.py`）。
 - Jekyll/Hyde 是特殊形态（`灵基为〔杰基尔〕`/`战斗形象「未知灵基11」`），由上游生成脚本显式校准。
 - 日服从者只用于前瞻，不参与国服户口统计。
+- 从者反查按礼装集合匹配，不看职阶或条件文本是否相近；不同礼装组合即使条件文本相近也分开。
+- 向下只列非空真子集；目标 0 户口无拓展；完全一致行同时计入完全匹配展示。
 
 ## 9.1 边界
 
@@ -155,10 +172,18 @@ bond_rank.build（条件 + 逐战斗形象特性）→ 卡片
 - `fgo从者羁绊户口` / `fgo户口` 复用同一解析；`parse_class` 仍保留 `额外` 给
   `fgo我的羁绊`（`bond_list`），但 `羁绊户口` 的 `parse_query` 会拒绝。
 
+## 10.2 按从者名/别名查询与同户口拓展（2026-12-25 已实现）
+
+- `fgo羁绊户口 <从者名/别名>`（含 `fgo户口` / `fgo从者羁绊户口` 路由）按当前从者的每个户口组合分段输出；
+  名单解析复用 `find_servants`（内置别名 + 自定义别名 + 标点容错），多候选只列候选。
+- 与目标组合比较：完全一致（集合相同，高亮）/ 完全匹配（严格超集，所有更高户口组合）/ 半匹配（非空真子集，合计最多 5 行，优先多户口）。
+- 展示仍按户口数高→低；每行带匹配徽章，完全一致行金色面板 + 徽章强调。
+
 ## 10. 变更记录
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-25 | `fgo羁绊户口 <从者名/别名>`：按目标从者每个户口组合输出完全一致/完全匹配（所有更高户口）/半匹配（更低户口，合计最多 5 行、优先多户口）；多组合分段；完全一致行高亮 | 本次 |
 | 2026-12-24 | 修 `fgo羁绊加成 … ex` 漏职阶：解析与卡片筛选改用 `bond_bonus_svt.cls` 实际中文标签（月之癌/他人格/伪装者/兽），补回 MoonCancer/Alterego/Pretender/Beast 达标从者；补回归测试 | 本次 |
 | 2026-12-23 | 共享 `commands/runtime.py`/卡池数据读取更新（特殊池可获得名单字段），本模块行为未变 | 本次 |
 | 2026-12-22 | 职阶图标统一：羁绊加成卡分节图标改用 `core/class_icons.py` 官方菱形徽章，不再读 `card/assets`；随包 `card/assets` 职阶副本移除 | 本次 |
