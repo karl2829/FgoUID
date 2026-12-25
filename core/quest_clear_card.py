@@ -41,7 +41,7 @@ def _body(model: dict) -> str:
             rk = f'<div class="rk"><img src="../assets/rank_{rank}.png"></div>'
         else:
             rk = f'<div class="rk">{rank}</div>'
-        sub = str(r.get("war") or r.get("detail") or "").strip()
+        sub = str(r.get("war") or "").strip()
         war_html = f'<div class="l2">{_esc(sub)}</div>' if sub else ""
         out.append(
             '<div class="q">'

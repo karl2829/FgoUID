@@ -87,71 +87,35 @@ def test_sync_extra_meta_writes_quest_clear():
     assert 'meta["quest_clear"] = extract_quest_clear(rep)' in src
 
 
-def test_build_merges_crown_and_raid_into_ranking(monkeypatch):
+def test_build_labels_crown_and_raid_individual_quests(monkeypatch):
     monkeypatch.setattr(quest_clear, "_load_quest_rows", lambda ids: {
-        10: {"name": "自由本A", "type": "free", "war": "冬木"}})
-    profile = {"battles": {"events": [
-        {"key": "crown", "title": "冠位戴冠战", "clears": 20, "classes": [
-            {"key": "saber", "name": "剑士", "short": "剑", "count": 10},
-            {"key": "caster", "name": "魔术师", "short": "术", "count": 0},
-        ]},
-        {"key": "raid", "title": "终章击退战", "clears": 5, "classes": [
-            {"key": "archer", "name": "弓兵", "short": "弓", "count": 5},
-        ]},
-        {"key": "test", "title": "零次数", "clears": 0, "classes": []},
-    ]}}
-    meta = {"quest_clear": {"total": 1, "top": [{"quest_id": 10, "n": 3}]}}
-    m = quest_clear.build(meta, profile=profile)
-    assert [r["n"] for r in m["rows"]] == [20, 5, 3]
-    assert [r["rank"] for r in m["rows"]] == [1, 2, 3]
-    crown, raid, free = m["rows"]
-    assert crown["type_label"] == "戴冠战" and crown["name"] == "冠位戴冠战"
-    assert crown["detail"] == "剑 10 · 术 0"          # 0 次职阶也保留
-    assert raid["type_label"] == "团体战" and raid["name"] == "终章团体战"
-    assert raid["detail"] == "弓 5"
-    assert free["type_label"] == "自由本"
-    assert "special" not in free                    # 普通副本不带特殊标记
+        10: {"name": "冠位钻研战〔剑士〕 Ⅶ", "type": "event",
+             "war": "冠位戴冠战\n剑士"},
+        20: {"name": "大蛇·冻土 追忆战α", "type": "event", "war": "终章"},
+        30: {"name": "活动周回", "type": "event", "war": "某活动"},
+    })
+    meta = {"quest_clear": {"total": 3, "top": [
+        {"quest_id": 10, "n": 20}, {"quest_id": 20, "n": 5},
+        {"quest_id": 30, "n": 3}]}}
+    m = quest_clear.build(meta)
+    rows = m["rows"]
+    assert [r["name"] for r in rows] == [
+        "冠位钻研战〔剑士〕 Ⅶ", "大蛇·冻土 追忆战α", "活动周回"]
+    assert [r["type_label"] for r in rows] == ["戴冠战", "团体战", "活动"]
+    assert rows[0]["war"] == "冠位戴冠战 · 剑士"
+    assert rows[1]["war"] == "终章"
+    assert "events" not in m and len(rows) == 3       # 不聚合、不额外插入
     txt = quest_clear.text(m)
-    assert "1. [戴冠战] 冠位戴冠战　剑 10 · 术 0　20 次" in txt
-    assert "2. [团体战] 终章团体战　弓 5　5 次" in txt
-    assert "3. [自由本] 自由本A　冬木　3 次" in txt
+    assert "1. [戴冠战] 冠位钻研战〔剑士〕 Ⅶ　冠位戴冠战 · 剑士　20 次" in txt
+    assert "2. [团体战] 大蛇·冻土 追忆战α　终章　5 次" in txt
+    assert "3. [活动] 活动周回　某活动　3 次" in txt
 
 
-def test_build_special_entries_compete_for_top20(monkeypatch):
+def test_build_does_not_aggregate_or_guarantee_special_rows(monkeypatch):
     monkeypatch.setattr(quest_clear, "_load_quest_rows",
-                        lambda ids: {qid: {"name": f"副本{qid}", "type": "free", "war": ""}
-                                     for qid in ids})
-    top = [{"quest_id": qid, "n": 100 - i}
-           for i, qid in enumerate(range(1, 21))]
-    profile = {"battles": {"events": [
-        {"key": "crown", "title": "冠位戴冠战", "clears": 200,
-         "classes": [{"key": "saber", "short": "剑", "count": 200}]},
-        {"key": "raid", "title": "终章击退战", "clears": 150,
-         "classes": [{"key": "archer", "short": "弓", "count": 150}]},
-    ]}}
-    m = quest_clear.build({"quest_clear": {"total": 50, "top": top}},
-                          profile=profile)
-    assert len(m["rows"]) == 20
-    assert [r["name"] for r in m["rows"][:2]] == ["冠位戴冠战", "终章团体战"]
-    assert [r["n"] for r in m["rows"][:3]] == [200, 150, 100]
-    assert m["rows"][-1]["n"] == 83                 # 最后两个普通副本被挤出前20
-    assert m["shown"] == 20 and m["total"] == 50
-
-def test_special_entries_are_guaranteed_in_top20(monkeypatch):
-    monkeypatch.setattr(quest_clear, "_load_quest_rows",
-                        lambda ids: {qid: {"name": f"副本{qid}", "type": "free", "war": ""}
-                                     for qid in ids})
-    top = [{"quest_id": qid, "n": 100 - i}
-           for i, qid in enumerate(range(1, 21))]
-    profile = {"battles": {"events": [
-        {"key": "crown", "title": "冠位戴冠战", "clears": 200,
-         "classes": [{"key": "saber", "short": "剑", "count": 200}]},
-        {"key": "raid", "title": "终章击退战", "clears": 1,
-         "classes": [{"key": "archer", "short": "弓", "count": 1}]},
-    ]}}
-    m = quest_clear.build({"quest_clear": {"total": 50, "top": top}},
-                          profile=profile)
-    assert len(m["rows"]) == 20
-    assert m["rows"][0]["name"] == "冠位戴冠战"
-    assert m["rows"][-1]["name"] == "终章团体战" and m["rows"][-1]["n"] == 1
-    assert [r["n"] for r in m["rows"][1:-1]] == list(range(100, 82, -1))
+                        lambda ids: {10: {"name": "自由本A", "type": "free", "war": "冬木"}})
+    m = quest_clear.build({"quest_clear": {"total": 1,
+                                            "top": [{"quest_id": 10, "n": 3}]}})
+    assert len(m["rows"]) == 1
+    assert m["rows"][0]["type_label"] == "自由本"
+    assert "events" not in m
