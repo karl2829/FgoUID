@@ -191,3 +191,10 @@ def test_refresh_sources_special_pool_uses_available_list():
         202000: "up", 100100: "off"}
     assert model["year_stat"]["up"] == 1 and model["year_stat"]["off"] == 1
     assert model["year_stat"]["rate"] == 50.0
+
+
+def test_card_model_no_longer_builds_quest_top():
+    """通关一览已迁移到「我的通关」独立指令，档案模型不再计算 quest_top。"""
+    m = card_model(_rep(userQuest=[{"questId": 93000001, "clearNum": 11}]),
+                   {}, "year")
+    assert "quest_top" not in m

@@ -30,6 +30,7 @@ LITERAL = {
     "templates/journey_card.html": "{{SOURCES}}",
     "templates/mystic_card.html": "fgo-wiki・Atlas Academy API",
     "templates/profile_card.html": "游戏登录快照・fgo-wiki・Atlas Academy API",
+    "templates/quest_clear_card.html": "游戏登录快照・fgo-wiki",
     "templates/quest_config_card.html": "fgo-wiki・Atlas Academy API",
     "templates/material_drop_card.html": "fgo-wiki・Atlas Academy API",
     "templates/recent_record_card.html": "游戏登录快照・fgo-wiki・Atlas Academy API",
