@@ -7,7 +7,7 @@ import hashlib
 import html as _html
 from pathlib import Path
 
-from . import card_time, player_identity, render, store
+from . import card_time, player_identity, render, stars as _stars, store
 from .servant_material import fmt_qp
 
 PKG = Path(__file__).resolve().parent.parent
@@ -57,7 +57,8 @@ def _tile_html(tile: dict, available: set[str]) -> str:
         f'<div class="ic">{pic}</div>'
         '<div class="tx">'
         f'<div class="nm">{_esc(tile.get("name"))}</div>'
-        f'<div class="num">{_esc(num)}{own}</div>'
+        f'<div class="num">{_esc(num)}</div>'
+        f'{own}'
         '</div></div>'
     )
 
@@ -79,11 +80,15 @@ def _section_html(section: dict, available: set[str]) -> str:
         + (f'<div class="sub">{_esc(sub)}</div>' if sub else "")
         + '<div class="line"></div></div>'
     ]
-    for row in section.get("rows") or []:
-        parts.append(_row_html(row, available))
+    rows = section.get("rows") or []
+    if rows:
+        parts.append('<div class="stage-grid">')
+        for row in rows:
+            parts.append(_row_html(row, available))
+        parts.append("</div>")
     if section.get("total"):
         parts.append(_row_html(section["total"], available, total=True))
-    if not section.get("rows") and not section.get("total"):
+    if not rows and not section.get("total"):
         parts.append(f'<div class="empty">{_esc(section.get("empty") or "暂无素材需求数据")}</div>')
     parts.append("</div>")
     return "".join(parts)
@@ -127,27 +132,40 @@ def _stamp(model: dict) -> str:
     )
 
 
-def _servant_html(servant: dict) -> str:
+def _servant_html(servant: dict, available: set[str]) -> str:
     cls_icon = str(servant.get("class_icon") or "cls_unknown.png")
-    bits = []
-    if servant.get("cno") is not None:
-        bits.append(f"No.{int(servant['cno'])}")
-    if servant.get("rarity"):
-        bits.append(f"{int(servant['rarity'])}★")
+    face = str(servant.get("face") or "")
+    face_ok = bool(face and face in available)
+    if face_ok:
+        face_img = f'<img src="../assets/{_esc(face)}">'
+        badge = f'<div class="clsbadge"><img src="../assets/{_esc(cls_icon)}"></div>'
+    else:
+        face_img = f'<img class="fallback" src="../assets/{_esc(cls_icon)}">'
+        badge = ""
+    top = []
     if servant.get("class_name"):
-        bits.append(str(servant["class_name"]))
-    if servant.get("name_jp"):
-        bits.append(str(servant["name_jp"]))
-    badge = '<span class="badge">日服先行</span>' if servant.get("jp_only") else ""
+        top.append(f'<span class="clsn">{_esc(servant.get("class_name"))}</span>')
+    if servant.get("cno") is not None:
+        top.append(f'<span class="no">No.{int(servant["cno"])}</span>')
+    if servant.get("rarity"):
+        top.append(_stars.span(servant.get("rarity"), "font-size:23px"))
+    tags = []
+    if servant.get("jp_only"):
+        tags.append('<span class="tag hot">日服先行</span>')
+    if servant.get("region_note"):
+        tags.append(f'<span class="tag region">{_esc(servant["region_note"])}</span>')
+    tags_html = f'<div class="htags">{"".join(tags)}</div>' if tags else ""
+    jp = (f'<div class="hero-jp">{_esc(servant.get("name_jp"))}</div>'
+          if servant.get("name_jp") else "")
     return (
-        '<div class="svline">'
-        f'<img class="svcls" src="../assets/{_esc(cls_icon)}">'
-        '<div>'
-        f'<div class="svname">{_esc(servant.get("name"))}{badge}</div>'
-        f'<div class="svmeta">{_esc(" · ".join(bits))}</div>'
+        '<div class="hero">'
+        f'<div class="facewrap"><div class="face">{face_img}</div>{badge}</div>'
+        '<div class="hero-tx">'
+        f'<div class="hero-top">{"".join(top)}</div>'
+        f'<div class="hero-name">{_esc(servant.get("name"))}</div>'
+        f'{jp}{tags_html}'
         '</div></div>'
     )
-
 
 def build_html(model: dict, available: set[str] | None = None) -> str:
     available = set(available or ())
@@ -166,9 +184,9 @@ def build_html(model: dict, available: set[str] | None = None) -> str:
         "OWNER_ROW": _owner_row(model, available) if ready else "",
         "WARNING": (f'<div class="warn">{_esc(model.get("warning"))}</div>'
                     if model.get("warning") else ""),
-        "SERVANT": _servant_html(model.get("servant") or {}),
-        "REGION_NOTE": (f'<div class="region-note">{_esc(model.get("region_note"))}</div>'
-                        if model.get("region_note") else ""),
+        "SERVANT": _servant_html(
+            {**(model.get("servant") or {}),
+             "region_note": model.get("region_note") or ""}, available),
         "BODY": body,
         "LEGEND": ((
             '<div class="legend">个人持有按当前格需求比较：'
@@ -200,6 +218,10 @@ async def get_png(model: dict, quality: str = "std") -> bytes | None:
                 asset, url = _icon_asset(tile), str(tile.get("icon") or "")
                 if asset and url and asset not in mapping:
                     mapping[asset] = url
+    servant = model.get("servant") or {}
+    sface, sface_url = str(servant.get("face") or ""), str(servant.get("face_url") or "")
+    if sface and sface_url and sface not in mapping:
+        mapping[sface] = sface_url
     owner = model.get("owner") or {}
     face, face_url = str(owner.get("face") or ""), str(owner.get("face_url") or "")
     if face and face_url and face not in mapping:
