@@ -5,7 +5,7 @@ title: 检索与指令路由
 status: stable
 updated: 2026-12-25
 code: [commands/search_routing.py, core/search.py, core/parsing.py, core/db.py, commands/runtime.py]
-tests: [tests/test_search_resolve.py, tests/test_command_merge.py, tests/test_query_rules.py]
+tests: [tests/test_search_resolve.py, tests/test_command_merge.py, tests/test_query_rules.py, tests/test_servant_material.py, tests/test_servant_material_card.py, tests/test_servant_material_plan.py]
 depends: [alias, wiki-data]
 ---
 
@@ -82,6 +82,9 @@ depends: [alias, wiki-data]
 
 **从者资料细分卡（2026-12-10）**：`fgo从者技能/宝具/追加技能` 是 `fgo从者` 的子路由，
 在通用「末尾数字 = 套号」之前先拆：
+
+**从者素材（2026-12-25）**：`fgo从者素材` / `fgo从者素材规划` 仍是 `fgo从者` 子路由；`fgo<从者>素材` / `fgo<从者>素材规划` 走 `fgo_any` 后缀（只认名称/别名，`素材规划` 先于 `素材`）；`素材` 已在 `KNOWN_SUBCOMMANDS`，既有 `fgo素材` 掉落查询不受影响。公共构建在 `wiki-data`，个人分支交给 `profile`；路由层不读快照、不生成内容。
+
 **从者立绘（2026-12-15）**：`fgo立绘 <名/别名/编号>` 是显式命令；`fgo<名>立绘` 走 `fgo_any` 后缀（只认名称/别名）；`fgo从者 <名> 立绘` 走从者命令尾部；`立绘` 已加入 `KNOWN_SUBCOMMANDS`，避免 `fgo_any` 二次回复。
 
 - `fgo从者技能2` / `fgo从者技能 2` / `fgo从者技能 No.2` → 图鉴编号；
@@ -120,7 +123,8 @@ depends: [alias, wiki-data]
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
 | 注册 | `commands/<模块>.py` 各 `@sv.on_command`；`commands/runtime.py::_HANDLER_ORDER/_DeferredSV` | 根入口 import 后按原始顺序统一 flush，spec 模块按 `docs/modules` 归属 |
-| 自由查询 | `commands/search_routing.py::fgo_any` | `on_prefix("")`；套号/进度/别名/静默；`fgo<名>技能` 后缀分流 |
+| 自由查询 | `commands/search_routing.py::fgo_any` | `on_prefix("")`；套号/进度/别名/静默；`fgo<名>技能`、`fgo<名>素材[规划]` 等后缀分流 |
+| 从者素材 | `commands/wiki_data.py::fgo_servant`、`commands/search_routing.py::fgo_any` | `fgo从者素材[规划]` 子路由与 `fgo<名>素材[规划]` 后缀；`素材规划` 先于 `素材`；公共 `_servant_material_public` / 个人 `_servant_material_plan` |
 | 资料细分 | `commands/wiki_data.py::fgo_servant`、`commands/runtime.py::_send_detail_arg`、`core/servant_detail.py::parse_query` | 精确式编号/套号；无空格名字不响应 |
 | 跨类型检索 | `core/search.py::resolve` | 自定义别名 → 内置别名 → 三类检索；`allow_cno` |
 | 名称/编号 | `core/db.py::find_servants/find_ces` | 编号/名称/别名顺序 |
@@ -165,6 +169,7 @@ depends: [alias, wiki-data]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-25 | 新增 `fgo从者素材[规划]` 子路由与 `fgo<名>素材[规划]` 后缀；`素材规划` 先于 `素材`；`素材` 继续跳过自由查询，`fgo素材` 掉落查询不受影响 | 本次 |
 | 2026-12-25 | 共享 `commands/runtime.py` 新增羁绊户口从者反查分支，本模块行为未变 | 本次 |
 | 2026-12-23 | 共享 `commands/runtime.py`/卡池数据读取更新（特殊池可获得名单字段），本模块行为未变 | 本次 |
 | 2026-12-08 | 编号只允许显式指令；别名查询不查编号 | 95eab31 / 4d7e279 |

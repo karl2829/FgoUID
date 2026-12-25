@@ -40,6 +40,14 @@
   - 试译范围：从者名、持有技能、宝具、追加技能、职阶技能与函数标签；资料/语音、羁绊礼装文本、`traits.json`/`tokou.json` 中的 JP-only 名称仍未纳入首期试译（保持原文/人工补）；
   - 详细契约见 [`modules/wiki-data.md`](modules/wiki-data.md) §6.10 与 fgo-wiki `SCHEMA.md` / `rules/jp_translation.md`。
 
+### 0.3 从者素材需求与个人持有对比（2026-12-25）
+
+- 素材需求是公共 wiki 数据（`data/fgo.db.servant_materials`，来源 fgo-wiki `data/servant_materials.json`）：`ascensionMaterials` / `skillMaterials` / `appendSkillMaterials` 逐字段 CN 优先、缺项回退 JP；每阶段保留 raw `qp` 与 `items`。
+- **口径**：`灵基再临` 为 4 阶段；`技能强化` 是**单个技能**；`再临与技能总计` = 灵基再临合计 + `skill_count` × 单技能合计（不含追加）；`追加技能强化` 是**单个追加技能**，不乘 `append_skill_count`。`skill_count` / `append_skill_count` 只作汇总/提示。
+- 个人版只读当前绑定账号的 `meta.items_raw` + `model.base.qp`（QP 覆盖同 id 虚拟值）；`meta.items_raw` 缺失（旧档）或未绑定 → 回退公共版并提示，不猜持有量；`{ }` 是已同步且无正数持有道具。
+- **标色**：逐格比较 `持有 >= 该格需求` → 绿，否则红；`总计` 行按该表合计需求比较。不扣减其他格消耗，不推演「还能剩多少」，不代表能完成整只从者。
+- 只做展示，不写快照、不自动 `fgo刷新`；公共版 `fgo从者素材` 不得读登录快照。
+
 ## 一、游戏接口的三个数据表
 
 | 表 | 语义 | 关键字段 |
