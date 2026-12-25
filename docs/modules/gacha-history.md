@@ -2,7 +2,7 @@
 module: gacha-history
 title: 抽卡记录
 status: stable
-updated: 2026-12-25
+updated: 2026-12-26
 code: [core/class_icons.py, core/login.py, core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/gacha_featured.py, core/gacha_types.py, core/rating.py, core/poolname.py, core/account_card.py, commands/gacha_history.py, commands/runtime.py]
 tests: [tests/test_master_avatar_fallback.py, tests/test_class_icons.py, tests/test_hist_store.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_pool_window.py, tests/test_gacha_types.py]
 depends: [login-import, gacha-event]
@@ -170,7 +170,7 @@ depends: [login-import, gacha-event]
 - **旧缺口标记作废**：旧版断档判定未排除友情点，`hist_gap_ver < 2` 的 `hist_gaps` / `hist_incomplete` 不可信，读取时不再显示；下次同步清零并按新规则重写 `hist_gap_ver=2`。
 - **逐抽响应可能混入同系列其它日期池**：`第2部 终章 开幕！从者全骑推荐召唤` 这类每日轮换池，`gachadrawhistory` 按 `gachaId` 请求仍会返回同系列多天/多个 `gachaId` 的历史行；**部分响应行没有 `gachaId`（或同一批行会被各轮换池重复返回）**，只按 `gachaId` 过滤不够。`core/login.py::filter_hist_rows` 需先按请求 `gachaId`（行内存在时），再按该池开放窗口 `started_at..ended_at`（`gacha_names`，缺失时用 `userGacha.createdAt/updatedAt` 兜底）过滤后，才能进缓存/合并；探测池也按同样规则。否则一个池会拿到 28 条卡行、`userGacha.num=2`，抽卡明细误判「记录有缺口」并把已抽数据标未统计。
   - 旧同步已落盘的混池由 `pools_needing_repair` 识别（卡行数 > `userGacha.num` 或基线 cards > num），下次登录/`fgo刷新` 强制重拉并按上述窗口过滤后调用 `apply_repairs` 替换，同时重建 `hist_base`；`500139` 这类早于记录起点的 partial 池不当作污染。
-- **旧污染记录自动修复**：若旧档 `hist` 的卡行数 > `sync.nums[pid]`，或 `hist_base[pid].cards > hist_base[pid].num`，下次同步用 `hist_store.pools_needing_repair` 识别并强制重拉该池；成功拿到过滤后的新行时**替换该池旧历史并重置该池基线**（不合并脏行，不动其它池）。拿不到新行则保留旧数据并下次再试，不丢其它池记录。
+- **旧污染记录自动修复**：若旧档 `hist` 的卡行数 > `sync.nums[pid]`，或 `hist_base[pid].cards > hist_base[pid].num`，下次同步用 `hist_store.pools_needing_repair` 识别并强制重拉该池；成功拿到过滤后的新行时**替换该池旧历史并重置该池基线**（不合并脏行，不动其它池）。拿不到新行则保留旧数据并下次再试，不丢其它池记录。`runtime` 传入的是 int 键的当前 `live`，而同步档 `nums` 是 str 键；`pools_needing_repair` 统一归一为 str 键，避免再把 `limit` 当 0 跳过全部脏池。
 - **不再整段作废**（本轮 B 方案）：
   - 旧记录永久保留；新数据按池**并集去重**合并（同池按 `(giftType, objectId, createdAt)` 做多重集合取最大值，顺带修掉历史重复行）。
   - 缺口只写标记：`meta.sync.hist_gaps` 追加 `{from, to, days, missing, pools}`，并置 `hist_incomplete=True`。
@@ -292,7 +292,7 @@ depends: [login-import, gacha-event]
 ## 8. 验证
 
 - 测试：`tests/test_year_pools.py`、`tests/test_pool_window.py`、`tests/test_timeline.py`、`tests/test_hist_store.py`、`tests/test_recent_record.py`、`tests/test_draw_ledger.py`、`tests/test_gacha_rank.py`、`tests/test_gacha_types.py`
-  - 逐抽混池：`tests/test_hist_store.py` 覆盖 `filter_hist_rows` 按行内 `gachaId` + 卡池开放窗口拆分无 `gachaId` 的轮换系列、`_hist_windows` 读库/`userGacha` 兜底、`fetch_histories` 落盘前按窗口过滤、`pools_needing_repair` / `apply_repairs` 重拉替换旧脏池。
+  - 逐抽混池：`tests/test_hist_store.py` 覆盖 `filter_hist_rows` 按行内 `gachaId` + 卡池开放窗口拆分无 `gachaId` 的轮换系列、`_hist_windows` 读库/`userGacha` 兜底、`fetch_histories` 落盘前按窗口过滤、`pools_needing_repair` / `apply_repairs` 重拉替换旧脏池；含 int 键 `live` 的回归用例。
 - 手工：`fgo抽卡记录`、`fgo抽卡明细`、`fgo年抽卡记录` / `fgo2026抽卡记录`、`fgo全部抽卡记录`、`fgo时间轴`、`fgo抽卡排行` / `fgo抽卡排行非`；与 Chaldea 对账（DATA-RULES 第五节）。
 
 ## 8.1 边界与命令路线
@@ -360,7 +360,7 @@ depends: [login-import, gacha-event]
   - **未统计**：标明原因（早于有效统计起点 / 未覆盖开池首日 / 记录有缺口 /
     开池时间未知 / 暂无有效统计起点）。
 - 排序：有逐抽记录的按最后一条记录时间倒序；无记录的按卡池开池时间近似排序。
-  默认显示最近 **50** 个池（`DEFAULT_LIMIT`，上限 200）。
+  默认显示最近 **30** 个池（`DEFAULT_LIMIT=30`，上限 200，不分页）。
 - 日期占位：Atlas 对常驻/剧情池可能给 `2030-07-30`（开=关）占位，导入时清零，
   不参与排序；远期结束时间（如 2038）显示为「长期」。
 - 文件：`core/draw_ledger.py`（数据）、`core/draw_ledger_card.py` + `templates/draw_ledger_card.html`（渲染）。
@@ -467,6 +467,7 @@ depends: [login-import, gacha-event]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-26 | 修复旧脏历史自动修复失效：`pools_needing_repair` 兼容同步流程传入的 int 键 `live`（此前用 str 键查不到 num，`repair_ids` 恒空、旧混池永不重拉）；抽卡明细默认最近 30 个按现行实现收口（修正残留的 50 说明），补 int 键回归测试 | 本次 |
 | 2026-12-25 | 修逐抽混池二次修复：`filter_hist_rows` 增加按卡池开放窗口过滤（`gacha_names.started_at..ended_at`，缺失用 `userGacha` 兜底），覆盖无 `gachaId` 的轮换系列；旧混池下次刷新自动重拉替换并重建基线；补窗口过滤测试 | 本次 |
 | 2026-12-25 | 年终总结 V5 定版：跨模块收口 `pool_five` 多池五星归属、`TIER_STYLE` 统一评级/出货率色、玩法标签/XP 画像与 10 套结尾文案；本模块抽卡口径不变 | 本次 |
 | 2026-12-24 | 年度模型 `card_model` 新增 `pool_five`：复刻/多 UP 池的年度 5★ 归属按逐抽证据 + 首次池/各 UP 池保底拆分（年度卡读取；`grid_year` 口径不变），详见 `DATA-RULES.md` §2.7 | 本次 |
