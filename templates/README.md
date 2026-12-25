@@ -49,6 +49,7 @@
 | `help_card.html` | 帮助卡（`fgo帮助`）|
 | `alias_card.html` | 别名库（`fgo别名`）|
 | `profile_card.html` | 御主档案（`fgo档案`）|
+| `quest_clear_card.html` | 我的通关（`fgo我的通关` / `我的副本` / `我的free本`）|
 | `account_card.html` | 召唤记录（`fgo抽卡记录` / `fgo全部抽卡记录` / `fgo年抽卡记录`）|
 | `recent_record_card.html` | 最近抽卡记录 / 单池记录 |
 | `draw_ledger_card.html` | 抽卡明细（默认最近 30 池，不分页）|
