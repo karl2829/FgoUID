@@ -2,7 +2,7 @@
 module: profile
 title: 个人数据
 status: stable
-updated: 2026-12-25
+updated: 2026-12-26
 code: [core/class_icons.py, core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/item_list.py, core/item_list_card.py, core/quest_clear.py, core/quest_clear_card.py, core/servant_material.py, core/servant_material_card.py, templates/servant_material_card.html, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/usv.py, core/nickname.py, commands/profile.py, commands/runtime.py]
 tests: [tests/test_master_avatar_fallback.py, tests/test_class_icons.py, tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_item_list.py, tests/test_item_list_card.py, tests/test_quest_clear.py, tests/test_quest_clear_card.py, tests/test_servant_material_plan.py, tests/test_usv_raw.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py, tests/test_daily.py]
 depends: [login-import, wiki-data]
@@ -419,8 +419,9 @@ depends: [login-import, wiki-data]
 **输出**
 
 - 与公共版同四段（灵基再临 / 技能强化 / 再临与技能总计 / 追加技能强化）；追加只按单个追加技能展示，追加可用数仅提示。
-- 与公共版共用从者信息区（128px 圆形从者头像 + 顶部职阶图标替代职阶文字）与正文两列阶段网格（2–5 项单行/自适应图标）；个人版每个素材格额外显示一行 `持 N ✓/✗`。
-- 总计面板与公共版统一采用主题深蓝底 + 金色顶线/徽标；个人版总计格的绿/红底覆盖公共版深色槽位。
+- 与公共版共用从者信息区（128px 圆形从者头像 + 顶部职阶图标替代职阶文字）与正文两列阶段网格；QP 为阶段右侧固定槽，素材格最多 4 种且单行；个人版每个素材格多一行 `持 N ✓/✗`。
+- **个人版素材图标随三行文字同步变高（约 42px），匹配「名称+需求数量+持有数量」三行；公共版为两行高（约 30px）**；图标不按素材种类缩放。
+- 总计面板与公共版统一采用主题深蓝底 + 金色顶线/徽标；个人版总计格的绿/红底覆盖公共版深色槽位，QP 槽也按 QP 是否足够绿/红。
 - 个人版卡片顶部：御主身份条（`player_identity.block`，不显示中意从者名）+ 个人道具数据时间；公共版不出现这些，也不读取个人数据。
 - 图/文字双输出；图片开关关闭、渲染失败或超时回落文字；缓存按 HTML 哈希（包含持有数量/绿红状态）。
 
@@ -507,6 +508,7 @@ depends: [login-import, wiki-data]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-26 | 素材规划卡改版：QP 独立固定槽（绿/红跟随 QP 持有）；个人素材图标高度提升至三行文字高度（约 42px），不再按素材数量缩放；总计格同步 | 本次 |
 | 2026-12-25 | 实机反馈修正：职阶图标移至顶部替代文字；阶段网格间距/2–5 项单行自适应图标；总计面板与公共版统一为主题深蓝 + 独立槽位，绿/红格覆盖槽位背景 | 本次 |
 | 2026-12-25 | 从者素材规划卡视觉跟随公共版改版：128px 从者头像、两列阶段网格、独立持有行与整行总计；同步测试/文档/预览 | 本次 |
 | 2026-12-25 | 新增 `fgo从者素材规划` / `fgo<从者>素材规划`：公共素材需求 + 本人 `items_raw`/`base.qp`；逐格绿/红、QP、身份条/数据时间；未绑定或旧档缺 `items_raw` 回退公共版并提示；补模型/卡片/路由/测试 | 本次 |

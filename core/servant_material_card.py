@@ -64,15 +64,26 @@ def _tile_html(tile: dict, available: set[str]) -> str:
 
 
 def _row_html(row: dict, available: set[str], total: bool = False) -> str:
-    tile_list = row.get("tiles") or []
-    tiles = "".join(_tile_html(t, available) for t in tile_list)
+    tile_list = list(row.get("tiles") or [])
     if total:
-        cls = "stage total"
-    else:
-        cls = f"stage n{max(1, min(5, len(tile_list)))}"
+        tiles = "".join(_tile_html(t, available) for t in tile_list)
+        return (
+            '<div class="stage total">'
+            f'<div class="slabel">{_esc(row.get("label"))}</div>'
+            f'<div class="tiles">{tiles}</div></div>'
+        )
+    qp = next((t for t in tile_list if t.get("is_qp")), None)
+    mats = [t for t in tile_list if not t.get("is_qp")]
+    mats_html = "".join(_tile_html(t, available) for t in mats)
+    qp_cls = ""
+    if qp and qp.get("owned") is not None:
+        qp_cls = " ok" if qp.get("enough") else " bad"
+    qp_html = (f'<div class="qpcell{qp_cls}">{_tile_html(qp, available)}</div>'
+               if qp else "")
     return (
-        f'<div class="{cls}"><div class="slabel">{_esc(row.get("label"))}</div>'
-        f'<div class="tiles">{tiles}</div></div>'
+        '<div class="stage">'
+        f'<div class="slabel">{_esc(row.get("label"))}</div>'
+        f'<div class="tiles">{mats_html}</div>{qp_html}</div>'
     )
 
 
