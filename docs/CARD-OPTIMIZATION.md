@@ -1,6 +1,6 @@
 # 卡片视觉优化历程与后续指南
 
-> 最后更新：2026-12-18　｜　范围：所有 1080 宽暗蓝金出图卡片（HTML/CSS → pytakumi/Skia）
+> 最后更新：2026-12-26　｜　范围：所有 1080 宽暗蓝金出图卡片（HTML/CSS → pytakumi/Skia）
 > 配套规范：[`CARD-STYLE.md`](CARD-STYLE.md)（视觉/组件/主题层）、[`RENDERING.md`](RENDERING.md)（渲染/缓存/主题注入）
 > 视觉评分与费用证据（开发工作区，未入库）：`preview/score_round1/review.md`、`preview/theme_round_report.md`、`preview/opus55_review.md`
 
@@ -165,3 +165,15 @@ Opus 6 张代表卡（帮助/从者/个人档案/抽卡记录/礼装/从者特�
 - **方案**：采用 ADR [`0008`](adr/0008-class-icon-unification.md)。根 `assets/cls_<class>{,_silver,_bronze}.png` 统一为官方菱形徽章（176×176，`tools/make_class_icons.py` **映射解包 `DownloadClassIconsAtlas` 的 15 职阶 × 金/银/铜切片**生成；fgo-wiki 转绘特殊职阶图有掉色/镂空，弃用），新增 `assets/cls_unknown.png`（问号占位，待补充解包 unknown 切片）；`core/class_icons.py` 集中处理 `Beast*→beast`、`loreGrandCaster→caster`、`U-OlgaMarie*/UnBeast→unknown` 及存在性兜底；所有卡片调用 `icon_name()`。素材规则：优先解包，缺解包切片列清单提醒维护者补充。
 - **清理**：移除 `card/assets` 职阶图标副本、`card/fetch.py` 职阶别名、旧 `cls_1~7`/`cls_13`、`overrides/class_icons.json`；`account_card` 不再下载 jsDelivr 普通职阶图；冠位 Atlas 冠位图标保留为例外。
 - **验证**：`tests/test_class_icons.py`（别名/全 DB 职阶×星级文件存在/模板路径/旧副本删除）+ 我的从者 Eresh 回归；测试与文档门禁通过后复出相关卡片。
+
+
+## 15. 从者素材需求 / 规划卡（2026-12-25 ~ 12-26）
+
+- **数据**：fgo-wiki `data/servant_materials.json`（489 位从者，CN 优先/JP 回退；`skill_count` / `append_skill_count`）；FGOUID `servant_materials` 表 + `item_names`。命名规则：技能/追加按单个技能展示，再临与技能总计=灵基再临 + `skill_count` 个技能。
+- **迭代**：
+  1. 初版四段卡 + 个人持有逐格绿/红；随后按实机反馈加入 128px 从者头像、两列阶段网格。
+  2. 去除头像右下角圆底职阶徽标与职阶文字重复：职阶图标移至顶部信息行替代文字；阶段网格间距 16px；总计从金色棕底改为主题深蓝面板 + 金色顶线/独立槽位。
+  3. 取消按素材数量缩放格子（4/5 项图标缩得过小）：QP 独立为阶段右侧固定槽；素材最多 4 种单行，公共版图标 30px（名称+数量两行高），个人版 42px（名称+需求+持有三行高）。
+  4. 个人版首屏去掉上方独立御主行，御主信息移入从者信息区右侧（68px 头像/名称/UID/区服/标签 + 金色竖分隔）；从者名按剩余宽度自适应字号。
+- **验收**：`fgo从者素材 领主洛格雷斯` / `fgo领主洛格雷斯素材` / `fgo从者素材规划 …` / `fgo领主洛格雷斯素材规划`；覆盖 106500（剑阶 4 项）、900100（裁定者 5 项）、204200（长从者名）及 103000（7 字素材名）。测试：`tests/test_servant_material.py`、`tests/test_servant_material_card.py`、`tests/test_servant_material_plan.py`。
+- **文件**：`core/servant_material.py`、`core/servant_material_card.py`、`templates/servant_material_card.html`、`tools/sync_servant_materials.py`；视觉规范见 `CARD-STYLE.md` E·补。

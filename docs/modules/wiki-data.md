@@ -581,7 +581,7 @@ fgo从者特攻对象 <从者> [类别]   → find_servants + tokou.combo_groups
 
 - **数据流**：`fgo从者素材 领主洛格雷斯` → `fgo从者` 子路由解析 `素材` + 名称 → `find_servants` 命中 `106500` → `servant_material.build` 读 `servant_materials` → 卡片/文字；`fgo领主洛格雷斯素材` 走 `fgo_any` 后缀 → 同一构建与渲染。
 - **服务端字段**：`data` 为 wiki 条目 JSON（`ascension`/`skill`/`append_skill` 各含 `region` 与 `stages`）；`skill_count`/`append_skill_count` 单独列便于汇总。
-- **输出校验**：`core/servant_material.py::text` 与卡片同源；`tests/test_servant_material.py` 覆盖阶段/总计、QP、排序、缺数据、区域提示、名称回退、公共版不出现持股字段；`tests/test_servant_material_card.py` 覆盖四段标题、数值、页脚、模板占位符与图标占位。
+- **输出校验**：`core/servant_material.py::text` 与卡片同源；`tests/test_servant_material.py` 覆盖阶段/总计、QP、排序、缺数据、区域提示、名称回退、公共版不出现持股字段；`tests/test_servant_material_card.py` 覆盖四段标题、数值、页脚、模板占位符与图标占位、职阶图标替代文字、QP 独立槽/绿红、素材图标 30/42px 高度、个人版御主右侧布局与长从者名自适应。
 - **手工**：先同步 DB，再清 `data/FGOUID/cards/*.img`，跑 `fgo从者素材 领主洛格雷斯` / `fgo领主洛格雷斯素材` 核对四段、QP 与 Mooncell；跑 `fgo素材 龙之牙` 确认旧掉落查询未受影响。
 
 ## 7. 配置与开关
