@@ -195,7 +195,7 @@ ended_at >= since  OR  (ended_at = 0 AND started_at >= since)
 
 - **旅程年份**：国服 2016 开服算第 1 年，`年份 − 2016 + 1`；2026 = 第 11 年（不是周年差）。
 - **全勤登录天数**：只在本年度全勤时显示。按快照 `saved_at` 的本地日期计算「当年 1 月 1 日 ~ 数据日期（超过年末按 12-31 截断）」的日历天数 `elapsed`；`userLogin.seqLoginCount >= elapsed` 才算全勤，显示 `elapsed` 天；否则整项隐藏，不估算。无 `saved_at` 的旧档不显示。
-- **冠位戴冠战/终章击退战**：按 `overrides/summary_battles.json` 的年度配置汇总 `userQuest.clearNum`；冠位只计 `quest_names.name` 含「冠位钻研战」的九组（七骑 + 额外Ⅰ/Ⅱ），不计一次性冠位解放战/认定战和额外职阶单次解放；终章击退战按 `event_schedule.json` 对应活动 `variants` 的 8 个关卡 ID 汇总。次数为活动期间累计（两活动均在 2026），AP = 次数 × 40（标称值，不含风暴罐/减半/失败/体力药）。
+- **冠位戴冠战/终章击退战**：按 `overrides/summary_battles.json` 的年度配置汇总 `userQuest.clearNum`；冠位只计 `quest_names.name` 含「冠位钻研战」的九组（七骑 + 额外Ⅰ/Ⅱ），不计一次性冠位解放战/认定战和额外职阶单次解放；**同一章节下同名副本会有多个内部 questId（如冠位钻研战〔魔术师〕Ⅶ 有 3 个 ID），这些是同一副本的不同版本记录，按 `(war, name)` 取最大 `clearNum`，不累加**，再按职阶合计各唯一副本；终章击退战按 `event_schedule.json` 对应活动 `variants` 的 8 个关卡 ID 汇总。次数为活动期间累计（两活动均在 2026），AP = 次数 × 40（标称值，不含风暴罐/减半/失败/体力药）。
 - **黄金果实等价数** = `ceil(总 AP ÷ 当前 AP 上限)`；当前 AP 上限取快照 `userGame.actMax`（模型 `base.act`），AP 上限缺失或为 0 时不显示等价数；这是 100% 回复的等效估算，不是实际消耗的苹果库存。
 - **年度 5★ 卡池归属（`model.pool_five`）**：卡池展示的五星数不再简单等同于 `grid_year.pool_id`（同一从者多池复刻时，`grid_year` 只有首次获得池，会把第二次 265 抽 1 个显示成 0）。同步时用当前年度逐抽 `hist` 里的五星卡行按 `gachaId` 精确计数；对 60 天外的未知副本，以首次获得池为基准，对其余本年开过且有抽数的 UP 池各保底 1 只、剩余归首次池（只影响年度卡池展示，不改 `grid_year`/总五星）。旧模型没有 `pool_five` 时，年终卡按相同规则用 `grid_year` + `year_pool_draws` + `featured` 现场兜底。该拆分是快照可见证据下的近似，不伪造不存在的逐抽记录。
 - **卡池 XP 画像（玩家类型）**：按年度窗口内 `year_pool_draws` 的非福袋/非常驻池抽数累计到该池 `gacha_names.featured` 的五星 UP 从者，按投入权重归类为玩家画像，不再展示职阶/神性/龙等从者特性：
