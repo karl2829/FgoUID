@@ -223,3 +223,8 @@ def test_team_lookup_network_calls_use_to_thread():
 def test_notice_test_requires_admin():
     src = _src()
     assert '@sv.on_fullmatch(("公告测试", "推送测试"), block=True)\n@admin_only' in src
+
+def test_profile_accepts_my_archive_alias():
+    src = _src()
+    assert '("档案", "我的", "我的档案", "御主档案")' in src
+    assert '"我的档案": "fgo_profile"' in src
