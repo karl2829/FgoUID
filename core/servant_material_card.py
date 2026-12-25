@@ -121,20 +121,6 @@ def _owner_for_render(owner: dict | None, available: set[str]) -> dict:
     return out
 
 
-def _owner_row(model: dict, available: set[str]) -> str:
-    owner = model.get("owner") or {}
-    if not owner:
-        return ""
-    owner = _owner_for_render(owner, available)
-    return (
-        '<div class="owner-row">'
-        f'{player_identity.block(owner, show_push=False)}'
-        '<div class="chips"><span class="chip hot">我的持有</span>'
-        '<span class="chip">逐格比较</span></div>'
-        '</div>'
-    )
-
-
 def _stamp(model: dict) -> str:
     if not model.get("personal_ready"):
         return ""
@@ -147,7 +133,15 @@ def _stamp(model: dict) -> str:
     )
 
 
-def _servant_html(servant: dict, available: set[str]) -> str:
+def _hero_name_size(name: str, compact: bool) -> int:
+    n = len(name or "")
+    if not n:
+        return 38
+    return max(22, min(38, int((450 if compact else 780) / n)))
+
+
+def _servant_html(servant: dict, available: set[str],
+                  owner: dict | None = None) -> str:
     cls_icon = str(servant.get("class_icon") or "cls_unknown.png")
     face = str(servant.get("face") or "")
     face_ok = bool(face and face in available)
@@ -169,14 +163,30 @@ def _servant_html(servant: dict, available: set[str]) -> str:
     tags_html = f'<div class="htags">{"".join(tags)}</div>' if tags else ""
     jp = (f'<div class="hero-jp">{_esc(servant.get("name_jp"))}</div>'
           if servant.get("name_jp") else "")
+    name = str(servant.get("name") or "")
+    name_size = _hero_name_size(name, compact=bool(owner))
+    master = ""
+    if owner:
+        master = (
+            '<div class="hero-master">'
+            '<div class="master-kicker">御主</div>'
+            f'{player_identity.block(owner, show_push=False)}'
+            '<div class="chips"><span class="chip hot">我的持有</span>'
+            '<span class="chip">逐格比较</span></div>'
+            '</div>'
+        )
     return (
         '<div class="hero">'
+        '<div class="hero-servant">'
         f'<div class="facewrap"><div class="face">{face_img}</div></div>'
         '<div class="hero-tx">'
         f'<div class="hero-top">{"".join(top)}</div>'
-        f'<div class="hero-name">{_esc(servant.get("name"))}</div>'
+        f'<div class="hero-name" style="font-size:{name_size}px">{_esc(name)}</div>'
         f'{jp}{tags_html}'
-        '</div></div>'
+        '</div>'
+        '</div>'
+        f'{master}'
+        '</div>'
     )
 
 def build_html(model: dict, available: set[str] | None = None) -> str:
@@ -187,18 +197,20 @@ def build_html(model: dict, available: set[str] | None = None) -> str:
     body = "".join(_section_html(sec, available) for sec in model.get("sections") or [])
     if not model.get("has_material"):
         body += '<div class="empty">该从者暂无素材需求数据。</div>'
+    owner = None
+    if ready and model.get("owner"):
+        owner = _owner_for_render(model["owner"], available)
     repl = {
         "EYEBROW": ("F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>从者素材 · 个人规划</b>"
                     if personal else
                     "F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>从者素材</b>"),
         "TITLE": "从者素材规划" if personal else "从者素材需求",
         "STAMP": _stamp(model),
-        "OWNER_ROW": _owner_row(model, available) if ready else "",
         "WARNING": (f'<div class="warn">{_esc(model.get("warning"))}</div>'
                     if model.get("warning") else ""),
         "SERVANT": _servant_html(
             {**(model.get("servant") or {}),
-             "region_note": model.get("region_note") or ""}, available),
+             "region_note": model.get("region_note") or ""}, available, owner),
         "BODY": body,
         "LEGEND": ((
             '<div class="legend">个人持有按当前格需求比较：'
