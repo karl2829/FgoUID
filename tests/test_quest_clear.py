@@ -85,3 +85,27 @@ def test_sync_extra_meta_writes_quest_clear():
     src = (root / "commands" / "runtime.py").read_text(encoding="utf-8")
     assert "from ..core.quest_clear import extract_quest_clear" in src
     assert 'meta["quest_clear"] = extract_quest_clear(rep)' in src
+
+
+def test_build_includes_crown_and_raid_battle_panels(monkeypatch):
+    monkeypatch.setattr(quest_clear, "_load_quest_rows", lambda ids: {
+        10: {"name": "自由本A", "type": "free", "war": "冬木"}})
+    profile = {"battles": {"events": [
+        {"key": "crown", "title": "冠位戴冠战", "clears": 20, "classes": [
+            {"key": "saber", "name": "剑士", "short": "剑", "count": 10},
+            {"key": "caster", "name": "魔术师", "short": "术", "count": 0},
+        ]},
+        {"key": "raid", "title": "终章击退战", "clears": 5, "classes": [
+            {"key": "archer", "name": "弓兵", "short": "弓", "count": 5},
+        ]},
+    ]}}
+    meta = {"quest_clear": {"total": 1, "top": [{"quest_id": 10, "n": 3}]}}
+    m = quest_clear.build(meta, profile=profile)
+    assert [e["title"] for e in m["events"]] == ["冠位戴冠战", "终章击退战"]
+    assert m["events"][0]["classes"][1]["count"] == 0     # 0 次职阶也保留
+    assert m["events"][0]["clears"] == 20
+    # 特殊战历不占 top20：rows 仍只有 1 条
+    assert len(m["rows"]) == 1
+    txt = quest_clear.text(m)
+    assert "冠位戴冠战：合计 20 次（剑 10、术 0）" in txt
+    assert "终章击退战：合计 5 次（弓 5）" in txt

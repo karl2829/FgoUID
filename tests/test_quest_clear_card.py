@@ -70,3 +70,23 @@ def test_card_stale_time_mark():
     html = quest_clear_card.card_html(m)
     assert 'class="at warn"' in html
     assert "上次同步" in html
+
+
+def test_card_renders_crown_and_raid_battle_panels():
+    m = _model()
+    m["events"] = [
+        {"key": "crown", "title": "冠位戴冠战", "clears": 20, "classes": [
+            {"key": "saber", "name": "剑士", "short": "剑", "count": 10},
+            {"key": "caster", "name": "魔术师", "short": "术", "count": 0},
+        ]},
+        {"key": "raid", "title": "终章击退战", "clears": 5, "classes": [
+            {"key": "archer", "name": "弓兵", "short": "弓", "count": 5},
+        ]},
+    ]
+    html = quest_clear_card.card_html(m)
+    assert "冠位戴冠战" in html and "终章击退战" in html
+    assert "合计 20 次" in html and "合计 5 次" in html
+    assert '<div class="ec-n">剑</div>' in html
+    assert '<div class="ec-v">0</div>' in html
+    assert 'class="events"' in html
+    assert "{{" not in html
