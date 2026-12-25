@@ -13,6 +13,11 @@ from .db import DB_PATH
 
 MAX_ROWS = 20
 
+SPECIAL_LABELS = {
+    "crown": ("戴冠战", "冠位戴冠战"),
+    "raid": ("团体战", "终章团体战"),
+}
+
 QUEST_TYPE_CN = {
     "main": "主线",
     "free": "自由本",
@@ -78,7 +83,7 @@ def _war_text(war: str) -> str:
 
 
 def _battle_events(profile: dict | None) -> list[dict]:
-    """从 model.battles 取戴冠战/终章击退战（与年终总结同一份汇总）。"""
+    """从 model.battles 取戴冠战/团体战（与年终总结同一份汇总）。"""
     battles = (profile or {}).get("battles")
     if not isinstance(battles, dict):
         return []
@@ -113,6 +118,27 @@ def _battle_events(profile: dict | None) -> list[dict]:
     return out
 
 
+def _special_entry(ev: dict) -> dict:
+    """把 model.battles 的事件转成榜单条目（与普通副本一起排序）。"""
+    key = str(ev.get("key") or "")
+    type_label, name = SPECIAL_LABELS.get(key, (str(ev.get("title") or key or ""), str(ev.get("title") or key or "")))
+    classes = ev.get("classes") or []
+    detail = " · ".join(
+        f"{c.get('short') or c.get('name') or c.get('key')} {int(c.get('count') or 0):,}"
+        for c in classes)
+    return {
+        "quest_id": 0,
+        "n": int(ev.get("clears") or 0),
+        "name": name,
+        "type": key,
+        "type_label": type_label,
+        "war": "",
+        "detail": detail,
+        "known": True,
+        "special": True,
+    }
+
+
 def build(meta: dict | None, saved_at: int = 0, owner: dict | None = None,
           limit: int = MAX_ROWS, profile: dict | None = None) -> dict:
     """构造我的通关模型；旧档没有 ``meta.quest_clear`` 返回 ``missing``。"""
@@ -121,8 +147,7 @@ def build(meta: dict | None, saved_at: int = 0, owner: dict | None = None,
     raw = meta.get("quest_clear")
     if not isinstance(raw, dict):
         return {"missing": True, "rows": [], "total": 0, "shown": 0,
-                "max_n": 0, "saved_at": int(saved_at or 0), "owner": owner or {},
-                "events": events}
+                "max_n": 0, "saved_at": int(saved_at or 0), "owner": owner or {}}
     top = raw.get("top")
     top = top if isinstance(top, list) else []
     parsed = []
@@ -136,22 +161,47 @@ def build(meta: dict | None, saved_at: int = 0, owner: dict | None = None,
             continue
         if qid > 0 and n > 0:
             parsed.append((qid, n))
-    parsed = parsed[:max(0, int(limit))]
     names = _load_quest_rows([qid for qid, _ in parsed])
-    rows = []
-    for i, (qid, n) in enumerate(parsed, 1):
+    candidates = []
+    for qid, n in parsed:
         meta_row = names.get(qid) or {}
         typ = str(meta_row.get("type") or "")
-        rows.append({
-            "rank": i,
+        candidates.append(({
+            "rank": 0,
             "quest_id": qid,
             "n": n,
             "name": str(meta_row.get("name") or f"未知副本 #{qid}"),
             "type": typ,
             "type_label": QUEST_TYPE_CN.get(typ, typ or "副本"),
             "war": _war_text(meta_row.get("war") or ""),
+            "detail": "",
             "known": bool(meta_row.get("name")),
-        })
+        }, (0, qid)))
+    for idx, ev in enumerate(events):
+        n = int(ev.get("clears") or 0)
+        if n <= 0:
+            continue
+        candidates.append((_special_entry(ev), (1, idx)))
+    candidates.sort(key=lambda item: (-item[0]["n"], item[1]))
+    cap = max(0, int(limit))
+    picked = candidates[:cap]
+    # 戴冠战/团体战只要有次数就保底进榜：不在前20时替换最低的普通条目（仍展示20行）
+    have_special = {row.get("type") for row, _ in picked if row.get("special")}
+    if cap:
+        for item in candidates:
+            row, _order = item
+            if not row.get("special") or row.get("type") in have_special:
+                continue
+            for i in range(len(picked) - 1, -1, -1):
+                if not picked[i][0].get("special"):
+                    picked[i] = item
+                    have_special.add(row.get("type"))
+                    break
+        picked.sort(key=lambda item: (-item[0]["n"], item[1]))
+    rows = []
+    for rank, (row, _order) in enumerate(picked, 1):
+        row["rank"] = rank
+        rows.append(row)
     try:
         total = int(raw.get("total") or 0)
     except (TypeError, ValueError):
@@ -166,9 +216,7 @@ def build(meta: dict | None, saved_at: int = 0, owner: dict | None = None,
         "limit": limit,
         "saved_at": int(saved_at or 0),
         "owner": owner or {},
-        "events": events,
     }
-
 
 def text(model: dict) -> str:
     if model.get("missing"):
@@ -183,16 +231,8 @@ def text(model: dict) -> str:
     lines = [f"【我的通关】{name}　UID {uid}",
              f"按通关次数从高到低 · 展示 {model.get('shown', 0)} / 共 {model.get('total', 0)} 个"]
     for r in rows:
-        tail = f"{r['name']}　{r['war']}" if r.get("war") else r["name"]
+        sub = r.get("war") or r.get("detail") or ""
+        tail = f"{r['name']}　{sub}" if sub else r["name"]
         lines.append(
             f"{r['rank']}. [{r.get('type_label') or '副本'}] {tail}　{r['n']:,} 次")
-    for ev in model.get("events") or []:
-        classes = ev.get("classes") or []
-        detail = "、".join(
-            f"{c.get('short') or c.get('name') or c.get('key')} {int(c.get('count') or 0):,}"
-            for c in classes)
-        title = ev.get("title") or ev.get("key") or "特殊战历"
-        lines.append(
-            f"{title}：合计 {int(ev.get('clears') or 0):,} 次"
-            + (f"（{detail}）" if detail else ""))
     return "\n".join(lines)
