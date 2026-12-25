@@ -3,8 +3,8 @@ module: wiki-data
 title: wiki 数据与卡片
 status: stable
 updated: 2026-12-25
-code: [tools/make_class_icons.py, core/class_icons.py, tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, tools/sync_material_drops.py, data/manual_servant_cards.json, core/card.py, card/build.py, card/templates/servant_card_data.html, templates/servant_detail_card.html, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py, commands/wiki_data.py, commands/runtime.py]
-tests: [tests/test_class_icons.py, tests/test_sync_all.py, tests/test_material_drop.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py, tests/test_jp_translation.py]
+code: [tools/make_class_icons.py, core/class_icons.py, tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_servant_materials.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, tools/sync_material_drops.py, data/manual_servant_cards.json, core/card.py, card/build.py, card/templates/servant_card_data.html, templates/servant_detail_card.html, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/servant_material.py, core/servant_material_card.py, templates/servant_material_card.html, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py, commands/wiki_data.py, commands/runtime.py]
+tests: [tests/test_class_icons.py, tests/test_sync_all.py, tests/test_material_drop.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_servant_material.py, tests/test_servant_material_card.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py, tests/test_jp_translation.py]
 depends: []
 ---
 
@@ -19,8 +19,9 @@ depends: []
   2026-12-15 新增特性/特攻查询（`fgo特性`、`fgo从者特性 <特性>` / `fgo<特性>特性从者`、`fgo特攻`、`fgo从者特攻 <从者>`）；从者相关输出统一头像墙，见 6.9。
   2026-12-16 特性索引隐藏 16 个常用/可另查项并标注未展示数；`兽科` 作为 `魔兽型从者` 的别名；从者列表最多展示 100 位，支持按职阶/EX 分组筛选并在顶部提示未展示完全，见 6.9。
   2026-12-16 JP-only 从者中文试译投影 `CN_TL`：默认查询用中文试译并在卡片/资料显示「日服试译 · 非官方」，日服/最新区域仍查看 JP 原文；不改变 `cn_released`，见 6.10。
+  2026-12-25 新增公共从者素材需求：`fgo从者素材 <从者>` / `fgo<从者>素材`，输出四段素材表，不读登录快照，见 6.11。
 - 关键文件：`tools/sync_all.py`（编排）、`tools/sync_from_wiki.py`（从者/礼装/活动/卡池/别名）、
-  `tools/sync_cards_all.py`（从者卡模型）、`tools/sync_ce.py`（礼装详情）、`tools/daily_sync.py`（每日自动同步）。
+  `tools/sync_cards_all.py`（从者卡模型）、`tools/sync_servant_materials.py`（从者素材需求）、`tools/sync_ce.py`（礼装详情）、`tools/daily_sync.py`（每日自动同步）。
 - 素材掉落查询已拆为独立模块 [`material-drop.md`](material-drop.md)：`fgo素材 <素材名> [常驻|活动|全部]` 读 `material_drop_quests`/`item_names`，不读登录快照；默认常驻，`活动` 含日服最近一年（含当前/未来）活动本；`item_names` 改由同一契约同步。
 - **不要做**：运行期写 `data/fgo.db`；构建期直连 Atlas/Mooncell；让 CN/JP 目录复活。
   活动/卡池只用官网公告，不用 Atlas/Mooncell 的预估数据。
@@ -44,6 +45,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | `fgo从者宝具 <名/编号> [套号]` / `fgo<名>宝具 [套号]` | — | 只出 1 个宝具详情（多宝具可查第 N 套）| 同上 |
 | `fgo从者追加技能 <名/编号>` / `fgo<名>追加技能` | — | 只出 5 个追加技能 | 同上 |
 | `fgo从者职阶技能 <名/编号>` / `fgo<名>职阶技能` / `fgo<名> 职阶技能` | — | 出全部职阶技能（数量不固定、无等级）| 同上 |
+| `fgo从者素材 <从者>` / `fgo<从者>素材` | — | 从者素材需求四段表（灵基/技能/再临与技能总计/追加；公共版，不读快照）| `core/servant_material.py`、`core/servant_material_card.py`（见 6.11）|
 | `fgo立绘 <名/别名/编号>` / `fgo<名>立绘` / `fgo从者 <名> 立绘` | — | 从者 4 张原始立绘 2×2 卡（见 6.8）| `core/servant_art.py`、`core/servant_art_card.py` |
 | `fgo礼装 <名/编号>` | — | 概念礼装卡 | `core/ce_card.py` |
 | `fgo御主衣服 <名>` | — | 御主礼装卡 | `core/mystic_card.py` |
@@ -79,6 +81,11 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
   3. 数据与判定全部以 fgo-wiki 为准：特性用反向索引，特攻从技能（含职阶技能）/宝具功能判定；FGOUID 不自行推断、不解析展示文本。
   4. 从者条目统一用头像墙展示（参考 `fgo羁绊加成 迦勒底之人`），仍按职阶排序；查不到或非从者常驻特性显示未知/特殊说明，不编造。
 - 非目标：在 FGOUID 里解析 MD/爬 Mooncell（都在 wiki 仓完成）。
+- **2026-12-25 新需求（从者素材需求，公共版）**：
+  1. 玩家规划从者时，需要像 Mooncell 一样按灵基再临、技能强化、再临与技能总计、追加技能强化看到素材和 QP。
+  2. 公共版只读 fgo-wiki 契约，不读登录快照、不显示个人持有；个人版（`fgo从者素材规划`，见 `profile.md`）在此之上标个人持有。
+  3. 素材表按单个技能/单个追加技能展示；`再临与技能总计` 按灵基再临 + 当前技能数汇总；总数不猜、不补造。
+  4. 输入支持精确式 `fgo从者素材 <从者>` 与后缀式 `fgo<从者>素材`；不破坏既有 `fgo素材 <素材名>` 掉落查询。
 
 ## 2. 前置知识
 
@@ -105,6 +112,8 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | 特性/特攻指令 | 用户 | `fgo特性`；`fgo从者特性 兽科 常规七骑` / `fgo兽科特性从者 常规七骑`；`fgo特攻`；`fgo从者特攻 魔性 [职阶]`；`fgo从者特攻对象 阿尔托莉雅·卡斯特 混沌`；类别名/特性别名精确匹配（如 `兽科`=魔兽型从者）；从者按 `find_servants`（编号优先，标点容错）；末尾可加职阶筛选 |
 | 数据 | `fgo.db` | `servant_card_entities`（技能/宝具/形态/追加技能/职阶技能）；数据来源见 6.6/6.7；素材掉落见 material-drop |
 | 素材掉落契约 | `<wiki>/data/material_drops.json` | CN 物品名优先/JP 兜底；JP 常驻自由本/白纸化/常驻戴冠战/近一年（含当前/未来）活动本掉落样本；含 `spot_cn`/`recommend_lv`/event 字段/道具排序元数据；`schema_version=1` |
+| 从者素材需求契约 | `<wiki>/data/servant_materials.json` | 灵基再临/技能强化/追加技能强化的阶段 QP + 道具；逐字段 CN 优先/JP 回退；`schema_version=1`（见 fgo-wiki `rules/servant_materials.md`）|
+| 从者素材需求表 | `fgo.db.servant_materials` | `sync_servant_materials.py` 落库；服务运行期只读 |
 | canonical MD | `<wiki>/entities/{servants,craft-essences,events,gacha}/*.md` | 人类可读 + 机器解析 |
 | 机器契约 JSON | `<wiki>/data/*.json` | 优先于 MD 解析（schema_version 校验）|
 | 特性/特攻契约 | `<wiki>/data/traits.json`、`data/tokou.json` | 特性索引与特攻清单；schema_version=1；FGOUID 只读契约 |
@@ -126,6 +135,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | 活动/卡池（旧）| `events` / `gacha` / `gacha_names` | 保留给抽卡记录/历史归属，**不再用于活动/卡池展示** |
 | 别名/派生 | `aliases`（仅真实别名，一别名一条目）、`servant_cno`、`bond_ce`、`bond_bonus*`、`svt_ascension` / `svt_forms`、`svt_strengthening`、`quest_names`、`shop_names`、`mystic_codes`、`craft_essences`… | 由各 sync 脚本写入 |
 | 素材掉落索引 | `item_names`（CN 名优先/JP 兜底、type/icon/background/drop_priority/priority/farmable、道具起止时间 `started_at`/`ended_at`）、`material_drop_quests`（素材→常驻自由本/白纸化/常驻戴冠战/近一年活动 Top N 源数据，含 category/enemies/spot_cn/recommend_lv/event 字段）| `tools/sync_material_drops.py`；见 [`material-drop.md`](material-drop.md) |
+| 从者素材需求表 | `servant_materials`（每从者一行：素材阶段/QP/技能数）| `tools/sync_servant_materials.py`；素材需求公共卡见 6.11 |
 | 特性卡 | PNG 1080 宽；`data/FGOUID/cards/trait_*.img` | 特性索引（列表+人数）或持有某特性的从者（按职阶）；失败降级文字 |
 | 特攻卡 | PNG 1080 宽；`data/FGOUID/cards/tokou_*.img` | 特攻索引（89 类 + 万物组）、某类特攻从者（按职阶，万物/多重/日服标签）或某从者的特攻组合对象（精确分桶、单重省略）；失败降级文字 |
 
@@ -183,6 +193,24 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 33. **缓存与重卡**：按 HTML 哈希缓存；改模板/样式清 `cards/*.img`。展示条数（头像格/列表项）超过 80 时预估直接按 `std` 渲染，避免先渲染 HD 再超限重渲染；仍保留超 3600px / 2MB 的 `std` 兜底，不设 60s 强制超时避免长卡误降级文字。当前最多展示 100 位、不分页；后续若嫌长只加筛选，不加分页。
 34. **从者展示规则**：所有从者条目统一用头像墙（参考 `fgo羁绊加成 迦勒底之人`）：按职阶排序，职阶图标 + 中文职阶 + 数量占一行；段内 100×100 头像 + 底部名字覆盖层；日服/部/补用角标；不再用纯文字三列名单。头像走 Atlas Faces，与羁绊加成卡共用缓存。
 35. **列表上限与职阶筛选**：特性/特攻从者列表按职阶顺序最多展示 100 位；超出时卡片顶部显示 `⚠ 未展示完全：…另有 X 位未展示` 与筛选提示。筛选词追加在命令末尾：`常规七骑`/`常规`/`七骑`/`7骑`；单职阶 `剑/弓/枪/骑/术/杀/狂`（含全称、英文、日文别名）；`盾/尺/裁/仇/月癌/丑/伪/外/兽`；`ex`（全部特殊职阶）、`ex1`（盾/尺/仇/月癌）、`ex2`（丑/伪/外/兽，含各 Beast 变体）。`fgo特攻` 索引不带职阶；`fgo从者特攻 <类别>` 支持职阶筛选和特性别名（如 `兽科`）。`fgo从者特攻对象 <从者>` 按精确组合分桶，整卡默认最多 100 位且只省略单重组合头像（二重/三重完整保留，省略处末尾追加 `… 等 N 位`）；带 `<类别>` 时显示该类别全部对象不截断；从者名支持内置与用户自定义别名。实现复用 `core/parsing.py`。
+
+### 5.3 从者素材需求（公共版，2026-12-25）
+
+1. **数据源与边界**：只读 `fgo.db.servant_materials`（来源 fgo-wiki `data/servant_materials.json`）与 `item_names`；不读登录快照、不读个人道具数量。公共版永远不会出现「持有」、绿/红标色或个人数据时间。
+2. **指令**：精确式 `fgo从者素材 <从者>`（`fgo从者` 子路由；名称/别名/编号按 `find_servants`）；后缀式 `fgo<从者>素材`（`fgo_any` 路由；只认名称/别名，不认编号）。多候选列候选；未找到给用法，不猜。
+3. **四段输出**：`灵基再临（从者进化）`、`技能强化`、`再临与技能总计`、`追加技能强化`。前三段/后一段按素材表展示：
+   - `灵基再临`：raw 阶段 `0→1` … `3→4` + 该段总计；
+   - `技能强化`：**单个技能**的阶段 `1→2` … `9→10` + 单技能总计，不乘技能数；
+   - `再临与技能总计`：灵基再临合计 + `skill_count` × 单技能合计；不并入追加技能；
+   - `追加技能强化`：**单个追加技能**的阶段 `1→2` … `9→10` + 单追加技能总计，不乘 `append_skill_count`。
+4. **QP**：每阶段展示 raw `qp`；各表总计为阶段 QP 之和；`再临与技能总计` 的 QP 按同一公式汇总。QP 用 `万/亿` 简写（如 `5440万` / `1.676亿`），原始整数同时保留在模型里。
+5. **素材汇总**：每表总计按 item id 合并数量；阶段行保持 raw 道具顺序，总计行按 `item_names` 类型（`tdLvUp` 棋子/像优先 → `skillLvUp`）+ `priority` 升序 + id 排序，QP 放最后。与 Mooncell 截图的顺序口径一致。
+6. **名称/图标**：主名称读 `item_names.name`（CN 优先、JP 兜底），再回退契约 raw `name`，最后 `未收录道具 #ID`；图标读 `item_names.icon` 按需拉取并缓存；缺失显示占位，不编造。
+7. **区域提示**：契约逐字段 CN 优先/JP 回退；若当前从者字段来自 JP（国服未实装/缺项），卡片用简短说明标注「素材数据：日服（国服未收录/缺项）」，不改变从者持有/图鉴状态。
+8. **缺失**：整个从者无素材数据 / 小节无数据 → 明确「暂无素材需求数据」；`再临与技能总计` 缺少灵基或技能任一侧时不硬凑总数，显示「数据不完整」。
+9. **展示**：1080 暗金卡；公共卡无「数据截至」个人时间。文字降级与图片同源，逐阶段输出事件清单（QP、名称 ×数量、`再临与技能总计`），不省略数据。出图关闭、渲染失败或超时回落文字。
+10. **路由与兼容**：`fgo素材 <素材名>` 掉落查询保持原行为；`fgo从者素材` 在 `fgo从者` 处理器内先于普通从者查询分流；后缀式在 `fgo_any` 的别名/从者检索前识别，`素材规划` 长于 `素材` 先判断。帮助卡加入两条公共入口。
+11. **缓存**：图片按 HTML 哈希缓存；清 `data/FGOUID/cards/*.img` 后用 `fgo从者素材`/`fgo<名>素材` 复核。
 
 ## 6. 实现方案
 
@@ -539,6 +567,22 @@ fgo从者特攻对象 <从者> [类别]   → find_servants + tokou.combo_groups
 - **限制**：试译为日服先行版本的 AI/记忆库译文，不替代官方 CN；canonical 的资料/语音只保留 `### 日文` 原文段（不标中文），
   卡片羁绊礼装文本、`traits.json`/`tokou.json` 中的 JP-only 名称仍保持原文/人工补，后续可按需接入同一翻译解析器。
 
+### 6.11 从者素材需求（公共版，2026-12-25）
+
+| 层 | 文件 / 函数 | 说明 |
+|---|---|---|
+| wiki 契约 | `<wiki>/data/servant_materials.json`、`scripts/gen_servant_materials.py` | 三组 raw 素材阶段 + QP；逐字段 CN 优先/JP 回退；`schema_version=1`；示例 `106500` 灵基 QP 440 万、单技能 5440 万、`skill_count=3`、`append_skill_count=5` |
+| 同步 | `tools/sync_servant_materials.py` | 校验 schema 后重建 `servant_materials(servant_id, skill_count, append_skill_count, data, synced_at)`；挂到 `sync_all.STEPS` |
+| 模型 | `core/servant_material.py::build` | 读 `servant_materials` + `servant_entities`/`servant_cno` + `item_names`；生成四段、阶段/总计、QP、名称/图标/排序；可选 `holdings` 参数供个人版复用；公共版不传 |
+| 卡片 | `core/servant_material_card.py`、`templates/servant_material_card.html` | 1080 暗金卡；四段；服务端 HTML 哈希缓存；文字降级 `format_text` |
+| 入口 | `commands/wiki_data.py::fgo_servant`（`素材` 子路由）与 `commands/search_routing.py::fgo_any`（`素材` 后缀）| 精确式 `fgo从者素材 <从者>` 与后缀式 `fgo<从者>素材`；`fgo素材` 掉落查询不受影响 |
+| 帮助 | `commands/runtime.py::HELP_TEXT`、`core/help_card.py` | 帮助卡加入公共素材入口（个人规划入口同时加入）|
+
+- **数据流**：`fgo从者素材 领主洛格雷斯` → `fgo从者` 子路由解析 `素材` + 名称 → `find_servants` 命中 `106500` → `servant_material.build` 读 `servant_materials` → 卡片/文字；`fgo领主洛格雷斯素材` 走 `fgo_any` 后缀 → 同一构建与渲染。
+- **服务端字段**：`data` 为 wiki 条目 JSON（`ascension`/`skill`/`append_skill` 各含 `region` 与 `stages`）；`skill_count`/`append_skill_count` 单独列便于汇总。
+- **输出校验**：`core/servant_material.py::text` 与卡片同源；`tests/test_servant_material.py` 覆盖阶段/总计、QP、排序、缺数据、区域提示、名称回退、公共版不出现持股字段；`tests/test_servant_material_card.py` 覆盖四段标题、数值、页脚、模板占位符与图标占位。
+- **手工**：先同步 DB，再清 `data/FGOUID/cards/*.img`，跑 `fgo从者素材 领主洛格雷斯` / `fgo领主洛格雷斯素材` 核对四段、QP 与 Mooncell；跑 `fgo素材 龙之牙` 确认旧掉落查询未受影响。
+
 ## 7. 配置与开关
 
 | 配置 | 默认 | 影响 |
@@ -602,6 +646,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 - [ ] 页脚只显示「数据来源…｜版权所有…」，没有提示行/套数/指令。
 - [ ] 超高卡（>3600px 或 hd PNG >2MB）自动降 `std` WebP。
 - [ ] `bash tools/test.sh` 全绿；`python3 tools/check_docs.py` 通过；改模板后已清 `cards/*.img` 并实际出图核对。
+- [ ] 从者素材公共版：`fgo从者素材 领主洛格雷斯` / `fgo领主洛格雷斯素材` 四段一致；`106500` 灵基 QP 440 万、技能 5440 万、总计 1.676 亿；`fgo素材 龙之牙` 旧掉落查询不受影响。
 
 ## 9. 已知限制与坑
 
@@ -626,11 +671,13 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 - **特攻不代表必定生效**：状态特攻（魅惑/爱炎/灼伤等）要求敌人处于对应状态；就业内约定归入 `万物特攻` 的特殊分类只认 `overrides/tokou_universal.json`，不要按「状态特攻」自动推断。
 - **目标集合边界**：`state`/`unknown`/活动场地类目标无固定从者名单，卡片显示说明；`servants=[]` 不当成「全是从者」。
 - **长列表**：从者条目改为头像墙后高度更大；当前最多展示 100 位并支持职阶筛选（`常规七骑`/单职阶/`ex`/`ex1`/`ex2`），>80 位预估直接 `std`；实测示例 `从者特性·龙` 2192×4929 WebP；不分页，后续若嫌过长只加筛选，不加分页。
+- **从者素材需求**：`skill` / `append_skill` 是单技能口径，不乘数量；`再临与技能总计` 按契约 `skill_count` 汇总但不含追加技能；追加数只展示提示，不参与总计。部分 NPC/玛修 raw 缺灵基素材，相关小节显示无数据，不补造。公共版不读登录快照，个人持有只在 `fgo从者素材规划` 中由 profile 模块叠加。
 
 ## 10. 变更记录
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-25 | 新增从者素材需求公共版：`fgo从者素材` / `fgo<从者>素材`；读 wiki `servant_materials.json`，四段（灵基再临/技能强化/再临与技能总计/追加技能强化）；单技能与总计口径、QP、排序、无数据和文字降级；见 5.3/6.11 | 本次 |
 | 2026-12-25 | 共享 `commands/runtime.py` 新增羁绊户口从者反查分支，本模块行为未变 | 本次 |
 | 2026-12-22 | 职阶图标统一：根 `assets/cls_*` 改用官方菱形徽章（**优先解包**：`tools/make_class_icons.py` 映射 `DownloadClassIconsAtlas` 的 15 职阶 × 金/银/铜切片生成 176px；fgo-wiki 转绘图特殊职阶掉色/镂空弃用）；`core/class_icons.py` 统一映射 `Beast*`/`BeastEresh`、`loreGrandCaster`、`U-OlgaMarie*`/UnBeast，全卡改用 helper；`card/assets` 第二套职阶图标与 `card/fetch` 别名移除；`cls_13` 不再冒充未知，未定位改独立问号占位 `cls_unknown.png`（解包暂无 unknown 切片，缺素材提醒补充） | 本次 |
 | 2026-12-18 | 特殊从者展示修复：NP 标题只保留短标签（所长共用宝具不标阶段；长「战斗形象「…」」不再挤压折行），新增全宽 `.setbar` 套装/形态切换条替代旧 sethint，套号提示命令优先人工短别名（`fgo所长 2`）；`_form_label` 改短阶段标签；测试/文档同步 | 本次 |

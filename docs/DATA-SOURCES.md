@@ -130,6 +130,13 @@ fgo<功能>
 | 掉落口径 | `expected_per_run = dropExpected × num`；`AP/个 = consume / expected_per_run`；白纸化/常驻冠位戴冠战另耗风暴罐×1（`consume_type=apAndItem`，卡片显示）；只按样本 `runs` 参考，非官方概率；只查询 `farmable=1` 的素材，圣晶石/圣杯/传承结晶等拒绝查询；`活动`查日服最近一年（含当前/未来）限时活动（按生成时刻 365 天滚动，不收录更早历史活动），`全部`常驻+活动；活动卡显示活动名与 JP 起止日期并标注「日服近一年活动参考 · 国服未来一年参考 · 非国服当前活动」 |
 | 卡片简略信息 | 面板化排版：大号副本名+类别（自由本/白纸化/常驻戴冠战/活动）+ 推荐等级徽标（`recommend_lv`）+ 章节/`spot_cn` 地图地点 + 活动名/JP 起止日期 + AP/个；敌人独立区块逐面显示 `第N面`（左侧 `敌人配置` 标签），每个敌人单独显示名称+HP（JP 原文，不合并 ×N、不写面数/怪数汇总）；其他掉落独立一行，带素材小图标+CN 名（图标取 `item_names.icon`，skillLvUp/tdLvUp，排除 QP，最多 6 种；**排序与 `fgo阵容配置` 相同：特殊道具→金/银/铜材料→秘石/魔石/辉石→金/银棋子→狗粮→其他→量子，同类按 dropPriority/priority 降序**；拉取失败自动无图标降级）|
 
+### 3.7C 从者素材需求（公共 wiki；个人版另读登录快照）
+| 数据 | 来源 |
+|---|---|
+| 灵基再临/技能强化/追加技能强化阶段、QP、单技能/追加数 | fgo-wiki `data/servant_materials.json`（raw `ascensionMaterials` / `skillMaterials` / `appendSkillMaterials` 逐字段 CN 优先、缺项 JP 回退）→ `servant_materials`（`tools/sync_servant_materials.py`）|
+| 素材名称/图标/排序 | `item_names`（CN 名优先、JP 兜底；优先级 `priority`；QP 用 id 1）→ `core/servant_material.py` 模型 |
+| 个人持有（仅 `fgo从者素材规划`）| 登录快照 `meta.items_raw` + `model.base.qp`；未绑定或旧档缺 `items_raw` 回退公共版并提示（`profile` 模块）|
+
 ### 3.8 阵容 / 关卡配置 / 操作（Chaldea + Atlas + fgo-wiki，不读个人快照）
 | 数据 | 来源 |
 |---|---|
@@ -240,6 +247,7 @@ fgo<功能>
 | `aliases` | wiki alias_map + 例外表 + 自定义 | `fix_default_aliases` / `aliases.py` |
 | `item_names` | **wiki `data/material_drops.json`**（CN 物品名优先，JP 兜底；含 type/icon/background/priority/farmable 与起止时间 `started_at`/`ended_at`）| `tools/sync_material_drops.py` |
 | `material_drop_quests` | **wiki `data/material_drops.json`**（JP 常驻自由本/白纸化/常驻戴冠战掉落样本；含 category/enemies）| `tools/sync_material_drops.py` |
+| `servant_materials` | **wiki `data/servant_materials.json`**（从者三组素材阶段 + QP；逐字段 CN 优先/JP 回退；`schema_version=1`）| `tools/sync_servant_materials.py` |
 | `weekly_sets` | 历史脚本（当前流水线未更新）| — |
 
 ## 六、请求与缓存策略
