@@ -72,21 +72,20 @@ def test_card_stale_time_mark():
     assert "上次同步" in html
 
 
-def test_card_renders_crown_and_raid_battle_panels():
+def test_card_renders_special_rows_like_other_types():
     m = _model()
-    m["events"] = [
-        {"key": "crown", "title": "冠位戴冠战", "clears": 20, "classes": [
-            {"key": "saber", "name": "剑士", "short": "剑", "count": 10},
-            {"key": "caster", "name": "魔术师", "short": "术", "count": 0},
-        ]},
-        {"key": "raid", "title": "终章击退战", "clears": 5, "classes": [
-            {"key": "archer", "name": "弓兵", "short": "弓", "count": 5},
-        ]},
+    m["rows"] = [
+        {"rank": 1, "quest_id": 0, "n": 20, "name": "冠位戴冠战",
+         "type": "crown", "type_label": "戴冠战", "war": "",
+         "detail": "剑 10 · 术 0", "special": True},
+        {"rank": 2, "quest_id": 0, "n": 5, "name": "终章团体战",
+         "type": "raid", "type_label": "团体战", "war": "",
+         "detail": "弓 5", "special": True},
     ]
     html = quest_clear_card.card_html(m)
-    assert "冠位戴冠战" in html and "终章击退战" in html
-    assert "合计 20 次" in html and "合计 5 次" in html
-    assert '<div class="ec-n">剑</div>' in html
-    assert '<div class="ec-v">0</div>' in html
-    assert 'class="events"' in html
+    assert '<span class="ty">戴冠战</span>' in html
+    assert '<span class="ty">团体战</span>' in html
+    assert "冠位戴冠战" in html and "终章团体战" in html
+    assert "剑 10 · 术 0" in html and "弓 5" in html
+    assert 'class="events"' not in html
     assert "{{" not in html
