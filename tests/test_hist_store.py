@@ -283,6 +283,20 @@ def test_pools_needing_repair_detects_cards_over_num_and_bad_base():
     assert pools_needing_repair({"5004266": [[1, 300, 1]]}, nums, base2) == {"5004266"}
 
 
+def test_pools_needing_repair_accepts_int_keyed_live_nums():
+    """runtime 传的 live 是 int 键，不能因与 sync.nums 键类型不同而跳过脏池。"""
+    rows = [[1, 100, t] for t in range(8)]
+    assert pools_needing_repair({"5004288": rows}, {5004288: 3}, {}) == {"5004288"}
+    # 基线也是 int 键时同样要能识别
+    hist = {"5004266": [[1, 300, 1]]}
+    base = {5004266: {"num": 2, "cards": 7}}
+    assert pools_needing_repair(hist, {5004266: 2}, base) == {"5004266"}
+    # 抽数正常、无越界基线时不误报
+    assert pools_needing_repair(
+        {"5004288": rows[:3]}, {5004288: 3},
+        {5004288: {"num": 3, "cards": 3}}) == set()
+
+
 def test_apply_repairs_replaces_only_repaired_pool():
     merged = {"1": [[1, 100, 1]], "2": [[1, 200, 2]]}
     fresh = {"1": [[1, 300, 3]], "2": [[1, 400, 4]]}
