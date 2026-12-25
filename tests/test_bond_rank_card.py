@@ -72,3 +72,45 @@ def test_nonstage_markers_continue_across_groups():
     assert '<span class="fm">⑤</span>' in html
     assert html.count('<span class="fm">④</span>') == 1
     assert html.count('<span class="fm">⑤</span>') == 1
+
+
+def test_match_badges_and_exact_highlight():
+    g = _g(3, 1)
+    g["match"] = "exact"
+    g["match_label"] = "完全一致"
+    html, _ = bond_rank_card._group_html(g, 0)
+    assert 'class="panel exact"' in html
+    assert '<span class="mt exact">完全一致</span>' in html
+    g["match"] = "full"
+    g["match_label"] = "完全匹配"
+    html, _ = bond_rank_card._group_html(g, 0)
+    assert 'class="panel exact"' not in html
+    assert '<span class="mt full">完全匹配</span>' in html
+
+
+def test_servant_model_html_sections_and_faces():
+    g_exact = _g(2, 1)
+    g_exact["match"] = "exact"
+    g_exact["match_label"] = "完全一致"
+    g_half = _g(1, 1)
+    g_half["match"] = "half"
+    g_half["match_label"] = "半匹配"
+    model = {
+        "mode": "servant",
+        "svt": {"svt_id": 1, "name": "测试从者"},
+        "combos": [{
+            "target": {"count": 2, "ces": g_exact["ces"]},
+            "groups": [g_exact, g_half],
+            "full_groups": 1, "half_groups": 1, "half_total": 4,
+        }],
+        "full_groups": 1, "half_groups": 1, "half_total": 4, "jp_total": 0,
+    }
+    html = bond_rank_card.build_html(model)
+    assert "{{" not in html
+    assert 'class="qhead"' in html
+    assert "测试从者 · 2 户口" in html
+    assert "完全匹配 1 组 · 半匹配 1 组" in html
+    assert "半匹配仅列前 1 / 共 4 组" in html
+    assert '<span class="mt half">半匹配</span>' in html
+    faces = bond_rank_card.face_map(model)
+    assert "ce_c0.png" in faces and "face_0.png" in faces

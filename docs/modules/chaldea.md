@@ -2,7 +2,7 @@
 module: chaldea
 title: Chaldea 阵容
 status: stable
-updated: 2026-12-24
+updated: 2026-12-25
 code: [core/class_icons.py, core/chaldea.py, core/teams_ui.py, core/teams_action.py, core/quest_config_card.py, commands/chaldea.py, commands/runtime.py]
 tests: [tests/test_class_icons.py, tests/test_chaldea_pure.py, tests/test_teams_action.py, tests/test_teams_ui.py, tests/test_quest_config_card.py, tests/test_card_common_frame.py, tests/test_command_merge.py]
 depends: []
@@ -165,6 +165,7 @@ depends: []
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-25 | 共享 `commands/runtime.py` 新增羁绊户口从者反查分支，本模块行为未变 | 本次 |
 | 2026-12-23 | 共享 `commands/runtime.py`/卡池数据读取更新（特殊池可获得名单字段），本模块行为未变 | 本次 |
 | 2026-12-22 | 职阶图标统一：阵容/阵容操作/关卡配置的职阶图标改从根 `assets/cls_*` 读取并走 `core/class_icons.py`；不再依赖 `card/assets/{class}_*.png` | 本次 |
 | 2026-12-18 | 文档同步：公共骨架不再引用 `base_card.html`；标题统一 44px（原 30px 描述已旧） | 本次 |
