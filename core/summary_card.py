@@ -398,11 +398,11 @@ def _annual_title(model: dict) -> str:
     if not b.get("events"):
         return "迦勒底年度御主"
     n = int(b.get("total_clears") or 0)
-    if n >= 1000:
+    if n >= 500:
         return "人理肝帝"
-    if n >= 300:
+    if n >= 150:
         return "迦勒底常驻"
-    if n >= 50:
+    if n >= 25:
         return "星之开拓者"
     return "迦勒底新星"
 

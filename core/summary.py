@@ -593,12 +593,12 @@ def build_xp(model: dict, *, featured_map: dict | None = None,
 
 # ---------------- 玩法标签（结尾文案按标签生成） ----------------
 
-STYLE_GRIND_CLEARS = 3000
+STYLE_GRIND_CLEARS = 1500           # 去重后战历口径（2026-12-25 校准）
 STYLE_WHALE_DRAWS = 4000
 STYLE_SIGNIN_LOGIN_DAYS = 300        # strictly >
-STYLE_SIGNIN_CLEARS = 300            # unchanged <
+STYLE_SIGNIN_CLEARS = 150            # unchanged <
 STYLE_SIGNIN_DRAWS = 1000            # <
-STYLE_CASUAL_CLEARS = 400            # <
+STYLE_CASUAL_CLEARS = 200            # <
 STYLE_CASUAL_DRAWS = 500             # <
 
 
