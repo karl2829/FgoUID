@@ -82,18 +82,36 @@ def merge_rows(old: list, fresh: list) -> list:
     return out
 
 
+def _pool_index(mapping: dict | None) -> dict[str, object]:
+    """卡池映射按数字池 ID 归一为字符串键。
+
+    同步流程里的 ``live`` 用 int 键，落盘 ``sync.nums`` / ``hist_base`` 用 str 键；
+    两种键都必须能查到，否则修复判定会静默跳过全部脏池。
+    """
+    out: dict[str, object] = {}
+    for pid, value in (mapping or {}).items():
+        try:
+            out[str(int(pid))] = value
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
 def pools_needing_repair(hist: dict | None, nums: dict | None,
                          base: dict | None = None) -> set[str]:
     """旧污染历史的池：卡行数 > userGacha.num，或首抓基线本身 cards > num。
 
     正常池不可能出现卡行比抽数还多；这种池是接口混池或旧同步写入的脏数据，
     下次同步应强制重拉并替换（见 ``apply_repairs``）。只读判断，不改输入。
+    ``nums`` / ``base`` 的键兼容 int 与 str（统一按池 ID 字符串查）。
     """
     out: set[str] = set()
+    limits = _pool_index(nums)
+    bases = _pool_index(base)
     for pid, rows in (hist or {}).items():
         key = str(pid)
         try:
-            limit = int((nums or {}).get(key) or 0)
+            limit = int(limits.get(key) or 0)
         except (TypeError, ValueError):
             limit = 0
         if limit <= 0:
@@ -102,7 +120,7 @@ def pools_needing_repair(hist: dict | None, nums: dict | None,
         if cards > limit:
             out.add(key)
             continue
-        b = (base or {}).get(key) or {}
+        b = bases.get(key) or {}
         try:
             if int(b.get("num") or 0) > 0 and int(b.get("cards") or 0) > int(b.get("num") or 0):
                 out.add(key)
