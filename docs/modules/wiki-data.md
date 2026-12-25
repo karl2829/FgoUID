@@ -209,14 +209,14 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 7. **区域提示**：契约逐字段 CN 优先/JP 回退；若当前从者字段来自 JP（国服未实装/缺项），卡片用简短说明标注「素材数据：日服（国服未收录/缺项）」，不改变从者持有/图鉴状态。
 8. **缺失**：整个从者无素材数据 / 小节无数据 → 明确「暂无素材需求数据」；`再临与技能总计` 缺少灵基或技能任一侧时不硬凑总数，显示「数据不完整」。
 9. **展示**：1080 暗金卡；公共卡无「数据截至」个人时间。文字降级与图片同源，逐阶段输出事件清单（QP、名称 ×数量、`再临与技能总计`），不省略数据。出图关闭、渲染失败或超时回落文字。
-10. **路由与兼容**：`fgo素材 <素材名>` 掉落查询保持原行为；`fgo从者素材` 在 `fgo从者` 处理器内先于普通从者查询分流；后缀式在 `fgo_any` 的别名/从者检索前识别，`素材规划` 长于 `素材` 先判断。帮助卡加入两条公共入口。
+10. **路由与兼容**：`fgo素材 <素材名>` 掉落查询保持原行为；`fgo从者素材` 在 `fgo从者` 处理器内先于普通从者查询分流；后缀式在 `fgo_any` 的别名/从者检索前识别，`素材规划` 长于 `素材` 先判断。帮助卡加入素材需求与素材规划入口。
 11. **缓存**：图片按 HTML 哈希缓存；清 `data/FGOUID/cards/*.img` 后用 `fgo从者素材`/`fgo<名>素材` 复核。
 
 ## 6. 实现方案
 
 ### 6.1 编排 `tools/sync_all.py`
 
-`STEPS` 顺序（22 步，2026-12）：
+`STEPS` 顺序（23 步，2026-12）：
 
 | # | 脚本 | 写入表 |
 |---|---|---|
@@ -242,6 +242,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | 20 | `sync_bond_bonus_svt.py` | `bond_bonus_svt` |
 | 21 | `verify_bond_bonus.py` | 校正 `bond_bonus` 服务器/译名 |
 | 22 | `sync_material_drops.py` | `material_drop_quests`、`item_names`（素材掉落契约）|
+| 23 | `sync_servant_materials.py` | `servant_materials`（从者素材需求契约）|
 
 - `--check` 只读库对比条数；传关键词只跑匹配步骤。
 - 每步统计前后行数，失败汇总但不静默。
@@ -480,7 +481,7 @@ fgo-wiki raw/servants/{CN,JP}/{id}.json
 |---|---|---|
 | 同步 | `tools/sync_traits.py` → `trait_entities(key, ord, name, aliases, kind, count, jp_only, data, built_at)` + `trait_meta(key, value)` | 读 `data/traits.json`，校验 `schema_version`；`data` 存完整 JSON（含 servants）；`trait_meta` 存 counts/generated_at |
 | 同步 | `tools/sync_tokou.py` → `tokou_entities(id, collection_no, name, class, data, built_at)`、`tokou_targets(key, name, kind, count, data, built_at)` | 读 `data/tokou.json`，校验 `schema_version`；全量重建 |
-| 编排 | `tools/sync_all.py::STEPS` | 在末尾加入素材掉落步骤（共 22 步）；`test_data_contract.py` 同步登记契约与 `schema_version` 检查 |
+| 编排 | `tools/sync_all.py::STEPS` | 在末尾加入素材掉落与从者素材需求步骤（共 23 步）；`test_data_contract.py` 同步登记契约与 `schema_version` 检查 |
 | 模型 | `core/trait.py` | `index(include_hidden=False)`（73 个可见）、`hidden_count()`/`total_traits()`、`total_servants()`、`find(name_or_alias)`（`兽科`→魔兽型从者）、`parse_query`（返回 `(特性, 筛选键, 标签)`）、`format_index`、`format_members`；只读 DB |
 | 模型 | `core/tokou.py` | `list_servants()`、`for_servant(sid)`、`categories()`、`find_category()`、`index_groups()`、`combo_groups()`、`format_index()`、`format_category_list()`、`format_targets()`、`group_sources`；只读 DB |
 | 解析 | `core/parsing.py` | `parse_class_filter`、`class_filter_matches`、`split_class_filter`、`select_servants`；EX1/EX2/常规七骑与 100 位上限 |

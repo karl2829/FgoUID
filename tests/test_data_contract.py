@@ -34,6 +34,7 @@ def test_sync_tools_read_wiki_artifacts():
         "sync_tokou.py": "tokou.json",
         "sync_strengthenings.py": "strengthenings.json",
         "sync_material_drops.py": "material_drops.json",
+        "sync_servant_materials.py": "servant_materials.json",
     }
     for name, artifact in expected.items():
         src = (TOOLS / name).read_text(encoding="utf-8")
@@ -233,5 +234,34 @@ def test_material_drop_tables_loaded():
         spot = con.execute(
             "SELECT spot_cn FROM material_drop_quests WHERE quest_id=94100501 LIMIT 1").fetchone()
         assert spot and spot[0] == "大洋洲南部区域"
+    finally:
+        con.close()
+
+
+def test_servant_materials_table_loaded():
+    """从者素材需求契约已同步；106500 阶段/QP/技能数与 wiki 一致。"""
+    import json
+    import sqlite3
+
+    from core.db import DB_PATH
+
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+    try:
+        cols = {r[1] for r in con.execute("PRAGMA table_info(servant_materials)")}
+        assert {"servant_id", "skill_count", "append_skill_count", "data", "synced_at"} <= cols
+        n = con.execute("SELECT COUNT(*) FROM servant_materials").fetchone()[0]
+        assert n >= 480, f"servant_materials 条数异常：{n}"
+        row = con.execute(
+            "SELECT skill_count,append_skill_count,data FROM servant_materials"
+            " WHERE servant_id='106500'").fetchone()
+        assert row and row[0] == 3 and row[1] == 5
+        data = json.loads(row[2])
+        assert set(data) == {"ascension", "skill", "append_skill"}
+        assert sum(s["qp"] for s in data["ascension"]["stages"]) == 4_400_000
+        assert sum(s["qp"] for s in data["skill"]["stages"]) == 54_400_000
+        assert sum(s["qp"] for s in data["append_skill"]["stages"]) == 54_400_000
+        assert data["ascension"]["region"] == "JP"
+        item_cols = {r[1] for r in con.execute("PRAGMA table_info(item_names)")}
+        assert {"name", "icon", "priority"} <= item_cols
     finally:
         con.close()

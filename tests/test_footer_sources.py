@@ -6,8 +6,8 @@ import re
 from pathlib import Path
 
 from core import (calendar_card, ce_card, gacha_card, help_card, journey_card,
-                  news_card, servant_art, servant_detail_card, tokou_card,
-                  trait_card)
+                  news_card, servant_art, servant_detail_card, servant_material_card,
+                  tokou_card, trait_card)
 
 ROOT = Path(__file__).resolve().parent.parent
 TPL = ROOT / "templates"
@@ -54,6 +54,10 @@ MODULE = {
     "news_card.SOURCE": (news_card.SOURCE, "游戏官网"),
     "servant_art.FOOT": (servant_art.FOOT, "fgo-wiki・Atlas Academy API"),
     "servant_detail_card.FOOT": (servant_detail_card.FOOT, "fgo-wiki・Atlas Academy API"),
+    "servant_material_card.PUBLIC_FOOT": (servant_material_card.PUBLIC_FOOT,
+                                          "fgo-wiki・Atlas Academy API"),
+    "servant_material_card.PERSONAL_FOOT": (servant_material_card.PERSONAL_FOOT,
+                                            "游戏登录快照・fgo-wiki・Atlas Academy API"),
     "trait_card.FOOT": (trait_card.FOOT, "fgo-wiki"),
     "tokou_card.FOOT": (tokou_card.FOOT, "fgo-wiki"),
 }
@@ -102,6 +106,7 @@ def test_placeholder_templates_and_settings():
         "help_card.html": "{{FOOT_L1}}",
         "news_card.html": "{{SOURCE}}",
         "servant_detail_card.html": "{{FOOT}}",
+        "servant_material_card.html": "{{FOOT}}",
         "trait_card.html": "{{FOOT}}",
         "tokou_card.html": "{{FOOT}}",
     }

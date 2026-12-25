@@ -71,6 +71,8 @@ STEPS = [
      ("bond_bonus", "SELECT COUNT(*) FROM bond_bonus WHERE server = '国服'")),
     ("sync_material_drops.py", "素材掉落索引（wiki 机器契约）",
      ("material_drop_quests", "SELECT COUNT(*) FROM material_drop_quests")),
+    ("sync_servant_materials.py", "从者素材需求（wiki 机器契约）",
+     ("servant_materials", "SELECT COUNT(*) FROM servant_materials")),
 ]
 
 
