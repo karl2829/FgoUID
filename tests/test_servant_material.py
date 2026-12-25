@@ -224,4 +224,6 @@ def test_real_sample_106500():
     gem = next(t for t in comb["total"]["tiles"] if t["id"] == 6001)
     assert gem["amount"] == 51
     assert m["servant"]["cno"] == 461
+    assert m["servant"]["face"] == "face_106500.png"
+    assert m["servant"]["face_url"] == "https://static.atlasacademy.io/JP/Faces/f_1065000.png"
     assert "日服" in m["region_note"]
