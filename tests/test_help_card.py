@@ -52,7 +52,7 @@ def test_still_lists_key_commands_by_module():
         "fgo阵容", "fgo阵容配置", "fgo阵容敌方配置", "fgo阵容 狂冠/ex1冠", "fgo阵容 N操作",
         # profile
         "fgo档案", "fgo周常", "fgo我的图鉴", "fgo我的羁绊",
-        "fgo我的从者", "fgo我的百级从者", "fgo我的硬币", "fgo我的道具",
+        "fgo我的从者", "fgo我的百级从者", "fgo我的硬币", "fgo我的道具", "fgo我的通关",
         # gacha-history
         "fgo抽卡记录", "fgo抽卡明细", "fgo全部抽卡记录", "fgo抽卡时间轴", "fgo抽卡排行",
         # summary / fun

@@ -66,6 +66,7 @@ depends: []
 | 原始快照数组 | 同文件 `meta.usv_raw` / `coll_raw` / `gacha_raw` | 登录时解析出的原始行 |
 | 详细抽卡记录 | 同文件 `meta.sync.hist` | 累积保留，最多 730 天 / 20 万行；关“保留抽卡记录”则不存 |
 | 羁绊/日常/硬币/快照 | 同文件 `meta.bonds/daily/coins/snapshots` | 账号数据 |
+| 通关排行 | 同文件 `meta.quest_clear` | 同步/导入从 `userQuest` 提取的总数 + 前 20（只存 id/次数）；旧档需 `fgo刷新` |
 | 上一年模型 | 同文件 `meta.prev_model` | 年终总结跨年 |
 | 订阅推送状态 | `data/FGOUID/fgouid.db` | 机器人状态，不是账号数据 |
 | 公共数据 | `data/fgo.db` | 只读，不含任何用户数据 |
@@ -216,6 +217,7 @@ python tools/self_login.py forget --qq <QQ>     # 只删这个人的凭据（不
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-25 | 共享 `_extra_meta` 新增 `meta.quest_clear`（`userQuest` 前 20，供 `fgo我的通关` 使用）；同步/导入共用提取，本模块登录/导入流程未变 | 本次 |
 | 2026-12-25 | 逐抽抓取：`filter_hist_rows` 先按行内 `gachaId`、再按卡池开放窗口（`gacha_names.started_at..ended_at`，缺失用 `userGacha` 兜底）过滤；修复轮换池整系列行混入导致的抽卡明细假缺口，旧脏池由刷新重拉替换 | 本次 |
 | 2026-12-24 | 登录/刷新/导入把 `userGame.genderType`（1 男/2 女）归一化写入 `model.gender`；旧档缺该字段需刷新/重登/导入，卡面在缺性别时默认男主头像 | 本次 |
 | 2026-12-23 | 共享 `commands/runtime.py`/卡池数据读取更新（特殊池可获得名单字段），本模块行为未变 | 本次 |
