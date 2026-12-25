@@ -2,7 +2,7 @@
 module: wiki-data
 title: wiki 数据与卡片
 status: stable
-updated: 2026-12-24
+updated: 2026-12-25
 code: [tools/make_class_icons.py, core/class_icons.py, tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, tools/sync_material_drops.py, data/manual_servant_cards.json, core/card.py, card/build.py, card/templates/servant_card_data.html, templates/servant_detail_card.html, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py, commands/wiki_data.py, commands/runtime.py]
 tests: [tests/test_class_icons.py, tests/test_sync_all.py, tests/test_material_drop.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py, tests/test_jp_translation.py]
 depends: []
@@ -631,6 +631,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-25 | 共享 `commands/runtime.py` 新增羁绊户口从者反查分支，本模块行为未变 | 本次 |
 | 2026-12-22 | 职阶图标统一：根 `assets/cls_*` 改用官方菱形徽章（**优先解包**：`tools/make_class_icons.py` 映射 `DownloadClassIconsAtlas` 的 15 职阶 × 金/银/铜切片生成 176px；fgo-wiki 转绘图特殊职阶掉色/镂空弃用）；`core/class_icons.py` 统一映射 `Beast*`/`BeastEresh`、`loreGrandCaster`、`U-OlgaMarie*`/UnBeast，全卡改用 helper；`card/assets` 第二套职阶图标与 `card/fetch` 别名移除；`cls_13` 不再冒充未知，未定位改独立问号占位 `cls_unknown.png`（解包暂无 unknown 切片，缺素材提醒补充） | 本次 |
 | 2026-12-18 | 特殊从者展示修复：NP 标题只保留短标签（所长共用宝具不标阶段；长「战斗形象「…」」不再挤压折行），新增全宽 `.setbar` 套装/形态切换条替代旧 sethint，套号提示命令优先人工短别名（`fgo所长 2`）；`_form_label` 改短阶段标签；测试/文档同步 | 本次 |
 | 2026-12-18 | 文档同步：资料卡模板行改「公共骨架（不引用 base_card.html）」 | 本次 |

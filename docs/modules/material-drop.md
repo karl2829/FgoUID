@@ -2,7 +2,7 @@
 module: material-drop
 title: 素材掉落与刷本推荐
 status: stable
-updated: 2026-12-24
+updated: 2026-12-25
 code: [commands/material_drop.py, core/material_drop.py, core/material_drop_card.py, templates/material_drop_card.html, tools/sync_material_drops.py, core/help_card.py, commands/runtime.py]
 tests: [tests/test_material_drop.py, tests/test_material_drop_card.py, tests/test_sync_all.py, tests/test_data_contract.py, tests/test_footer_sources.py, tests/test_help_card.py]
 depends: [wiki-data]
@@ -226,6 +226,7 @@ fgo素材 龙之牙 活动
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-25 | 共享 `commands/runtime.py` 新增羁绊户口从者反查分支，本模块行为未变 | 本次 |
 | 2026-12-23 | 共享 `commands/runtime.py`/卡池数据读取更新（特殊池可获得名单字段），本模块行为未变 | 本次 |
 | 2026-12-19 | 排名徽章：TOP5 前 3 名改用 `assets/rank_1~3.png`（40px 金/银/铜月桂+数字，修复旧 `.rk.r1~r3` 同金色）；4/5 名改灰底数字；测试同步 | 本次 |
 | 2026-12-19 | 首版：JP 常驻自由本素材掉落 Top 5、CN 素材名优先、样本≥100、卡片/文字降级与契约同步 | 本次 |

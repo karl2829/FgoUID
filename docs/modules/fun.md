@@ -2,7 +2,7 @@
 module: fun
 title: 趣味模块
 status: stable
-updated: 2026-12-24
+updated: 2026-12-25
 code: [core/class_icons.py, core/fun.py, core/waifu_card.py, commands/fun.py, commands/runtime.py]
 tests: [tests/test_class_icons.py, tests/test_fun_waifu.py]
 depends: [login-import, wiki-data]
@@ -80,6 +80,7 @@ depends: [login-import, wiki-data]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-25 | 共享 `commands/runtime.py` 新增羁绊户口从者反查分支，本模块行为未变 | 本次 |
 | 2026-12-23 | 共享 `commands/runtime.py`/卡池数据读取更新（特殊池可获得名单字段），本模块行为未变 | 本次 |
 | 2026-12-22 | 职阶图标统一：今日老婆卡职阶图标改用 `core/class_icons.py`（兽阶归 `beast`，未知 `cls_unknown.png`） | 本次 |
 | 2026-12-18 | 今日老婆卡标题 44px（原 54px）、内边距 40、bleed 40；页脚补版权（同批） | 本次 |
