@@ -60,16 +60,50 @@ def test_class_icon_replaces_ruler_text_without_duplicate():
     assert 'cls_ruler.png' in html
 
 
-def test_four_and_five_item_stages_stay_one_line():
-    assert 'class="stage n4"' in servant_material_card.build_html(_public())
-    html = servant_material_card.build_html(servant_material.build("900100"))
-    assert 'class="stage n5"' in html
+def test_qp_is_independent_slot_and_materials_stay_one_line():
+    html = servant_material_card.build_html(_public())
+    assert 'class="qpcell"' in html
+    assert 'class="qpcell ok"' not in html and 'class="qpcell bad"' not in html
+    rows = [r for sec in _public()["sections"] for r in sec["rows"]]
+    row4 = next(r for r in rows if len([t for t in r["tiles"] if not t.get("is_qp")]) == 3)
+    h4 = servant_material_card._row_html(row4, set())
+    before_qp = h4.split('<div class="qpcell')[0]
+    assert before_qp.count('<div class="tile"') == 3
+    assert h4.count('<div class="tile"') == 4       # 3 素材 + 1 QP
+    assert 'class="qpcell"' in h4
+    ruler = servant_material.build("900100")
+    rows5 = [r for sec in ruler["sections"] for r in sec["rows"]]
+    row5 = next(r for r in rows5 if len([t for t in r["tiles"] if not t.get("is_qp")]) == 4)
+    h5 = servant_material_card._row_html(row5, set())
+    assert h5.split('<div class="qpcell')[0].count('<div class="tile"') == 4
+    assert h5.count('<div class="tile"') == 5
+    assert "骑阶银棋" in h5 and "QP" in h5
     tpl = servant_material_card.TEMPLATE.read_text(encoding="utf-8")
-    assert ".stage .tiles{flex-wrap:nowrap}" in tpl
-    assert ".stage-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}" in tpl
-    for n, size in ((2, 40), (3, 36), (4, 24), (5, 22)):
-        assert f".stage.n{n} .ic{{width:{size}px;height:{size}px;flex:0 0 {size}px}}" in tpl
-    # 总计统一主题深蓝底 + 独立深色格；个人版绿/红覆盖仍在
+    assert ".stage.n2" not in tpl and ".stage.n4" not in tpl and ".stage.n5" not in tpl
+    assert ".stage-grid .stage .tiles{flex-wrap:nowrap;gap:4px 4px}" in tpl
+    assert ".stage-grid .stage .tiles .tile{flex:1 1 0;padding:3px 1px;gap:2px}" in tpl
+    assert ".qpcell{flex:0 0 52px" in tpl
+    assert ".qpcell .nm{display:none}" in tpl
+
+
+def test_icon_height_matches_public_two_lines_and_personal_three_lines():
+    tpl = servant_material_card.TEMPLATE.read_text(encoding="utf-8")
+    # 公共版：30px 图标 = 名称+数量两行；个人版：42px = 名称+需求+持有三行
+    assert ".ic{width:30px;height:30px;flex:0 0 30px" in tpl
+    for sel in (
+        ".stage-grid .stage .tiles .tile.ok .ic",
+        ".stage-grid .stage .tiles .tile.bad .ic",
+        ".stage.total .tiles .tile.ok .ic",
+        ".stage.total .tiles .tile.bad .ic",
+    ):
+        assert sel in tpl
+    assert "width:42px;height:42px;flex:0 0 42px" in tpl
+    assert ".stage-grid .stage .tiles .tile.ok .ic img" in tpl
+    assert "width:42px;height:42px" in tpl
+    assert ".nm{font-size:10px" in tpl
+    assert ".num{font-size:12.5px" in tpl
+    assert ".own{display:block;font-size:9px" in tpl
+    # 总计统一主题深蓝底 + 独立深色格
     assert ".stage.total .tile{flex:0 0 136px" in tpl
     assert "rgba(23,39,64,.94)" in tpl
     assert ".stage.total .tile.ok" in tpl and ".stage.total .tile.bad" in tpl
@@ -94,8 +128,15 @@ def test_personal_card_colors_and_identity():
     assert "个人道具截至" in html
     assert '<div class="owner-row">' in html and "测试御主" in html and "UID 123" in html
     assert "个人持有按当前格需求比较" in html
+    assert 'class="qpcell ok"' in html
     assert "数据来源　游戏登录快照・fgo-wiki・Atlas Academy API" in html
     assert "{{" not in html
+
+
+def test_personal_qp_slot_uses_qp_holding_color():
+    assert 'class="qpcell bad"' in servant_material_card.build_html(_personal({1: 0}))
+    assert 'class="qpcell ok"' in servant_material_card.build_html(
+        _personal({1: 167_600_000}))
 
 
 def test_personal_fallback_public_with_warning():
