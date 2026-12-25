@@ -66,7 +66,7 @@ depends: []
 | 原始快照数组 | 同文件 `meta.usv_raw` / `coll_raw` / `gacha_raw` | 登录时解析出的原始行 |
 | 详细抽卡记录 | 同文件 `meta.sync.hist` | 累积保留，最多 730 天 / 20 万行；关“保留抽卡记录”则不存 |
 | 羁绊/日常/硬币/快照 | 同文件 `meta.bonds/daily/coins/snapshots` | 账号数据 |
-| 通关排行 | 同文件 `meta.quest_clear` | 同步/导入从 `userQuest` 提取的总数 + 前 20（只存 id/次数）；特殊战历（戴冠战/终章击退战）读 `model.battles`；旧档需 `fgo刷新` |
+| 通关排行 | 同文件 `meta.quest_clear` | 同步/导入从 `userQuest` 提取的总数 + 前 20（只存 id/次数）；特殊战历（戴冠战/团体战）读 `model.battles`；旧档需 `fgo刷新` |
 | 上一年模型 | 同文件 `meta.prev_model` | 年终总结跨年 |
 | 订阅推送状态 | `data/FGOUID/fgouid.db` | 机器人状态，不是账号数据 |
 | 公共数据 | `data/fgo.db` | 只读，不含任何用户数据 |

@@ -44,7 +44,7 @@ depends: [login-import, wiki-data]
 | `fgo我的羁绊` | `meta.bonds` + `meta.bonds_exceed`（`friendshipExceedCount`） | `bond_bonus` / `bond_bonus_svt` |
 | `fgo我的从者` / `fgo我的百级从者`（V1）| `meta.usv_raw` 的 `lv` + `servant_entities` | Chaldea / `bond_bonus` / 灵基保管室 |
 | `fgo我的道具`（V1）| `meta.items_raw` + `item_names`（名称/类型/图标）+ `model.base` 的 `userGame` 货币字段 | Chaldea / `userSvtCoin` / 礼物箱 |
-| `fgo我的通关` / `fgo我的副本` / `fgo我的free本` | `meta.quest_clear`（同步时从 `rep.userQuest` 提取前 20）+ `quest_names`；戴冠战/终章击退战另取 `model.battles`（`summary_battles` 同口径） | Chaldea / 实时游戏接口 |
+| `fgo我的通关` / `fgo我的副本` / `fgo我的free本` | `meta.quest_clear`（同步时从 `rep.userQuest` 提取前 20）+ `quest_names`；戴冠战/团体战另取 `model.battles`（`summary_battles` 同口径） | Chaldea / 实时游戏接口 |
 
 ## 1. 需求背景与目标
 
@@ -361,7 +361,7 @@ depends: [login-import, wiki-data]
 - **戴冠战 / 团体战**：复用 `model["battles"]`（与年终总结同一份 `summary_battles` 口径），聚合成榜单条目直接参与 top20 排名：
   - `crown` → 类型标签 `戴冠战`、名称 `冠位戴冠战`、次数 = 9 职阶合计，副行显示 9 职阶明细（含 0 次）；
   - `raid` → 类型标签 `团体战`（游戏正式名称，不再写「击退战」）、名称 `终章团体战`、次数 = 8 职阶合计，副行显示 8 职阶明细（含 0 次）；
-  - 合计为 0 的模式不生成条目；条目与普通副本一起按次数从高到低排序，参与前 20 截断，不再单独放在卡片下方。
+  - 合计为 0 的模式不生成条目；条目与普通副本一起按次数从高到低排序，参与前 20 截断；**有次数时保底进榜**（不在前 20 时替换最低的普通条目，仍展示 20 行），不再单独放在卡片下方。
 
 **卡片**
 
@@ -380,7 +380,7 @@ depends: [login-import, wiki-data]
 3. 只统计 `clearNum > 0` 的通关记录；同次数按 `questId` 升序；最多前 20。
 4. 类型包括主线/自由本/活动/羁绊/战线等全部 `userQuest` 类型，不按 free 本过滤（`我的free本` 只是别名）。
 5. 名称查不到时保留行并显示 `未知副本 #ID`。
-6. 戴冠战/团体战使用 `model.battles` 的汇总，不是 `meta.quest_clear` 的单条副本；旧档缺 `battles` 时该类条目不显示（下次同步/刷新补）。聚合条目合计为 0 时不显示。
+6. 戴冠战/团体战使用 `model.battles` 的汇总，不是 `meta.quest_clear` 的单条副本；旧档缺 `battles` 时该类条目不显示（下次同步/刷新补）。聚合条目合计为 0 时不显示；有次数时保底进入前 20。
 
 ## 6. 实现方案
 
