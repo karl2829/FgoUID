@@ -226,5 +226,6 @@ def test_notice_test_requires_admin():
 
 def test_profile_accepts_my_archive_alias():
     src = _src()
-    assert '("档案", "我的", "我的档案", "御主档案")' in src
+    assert '("档案", "我的档案", "御主档案")' in src
     assert '"我的档案": "fgo_profile"' in src
+    assert '"我的": "fgo_profile"' not in src
