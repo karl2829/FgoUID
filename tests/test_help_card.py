@@ -47,12 +47,14 @@ def test_still_lists_key_commands_by_module():
         # wiki-data / alias / bond-bonus / gacha-event
         "fgo从者", "fgo礼装", "fgo御主衣服", "fgo从者技能", "fgo待强化", "fgo强化",
         "fgo立绘", "fgo特性", "fgo特攻", "fgo从者特攻对象", "fgo素材",
+        "fgo从者素材",
         "fgo羁绊加成", "fgo羁绊户口", "fgo别名", "fgo活动", "fgo日历", "fgo卡池",
         # Chaldea
         "fgo阵容", "fgo阵容配置", "fgo阵容敌方配置", "fgo阵容 狂冠/ex1冠", "fgo阵容 N操作",
         # profile
         "fgo档案", "fgo我的档案", "fgo周常", "fgo我的图鉴", "fgo我的羁绊",
         "fgo我的从者", "fgo我的百级从者", "fgo我的硬币", "fgo我的道具", "fgo我的通关",
+        "fgo从者素材规划",
         # gacha-history
         "fgo抽卡记录", "fgo抽卡明细", "fgo全部抽卡记录", "fgo抽卡时间轴", "fgo抽卡排行",
         # summary / fun
