@@ -121,7 +121,7 @@ async def fgo_coins(bot: Bot, ev: Event):
         return
     return await _coins_impl(bot, ev, None)
 
-@sv.on_fullmatch(("档案", "我的", "我的档案", "御主档案"), block=True)
+@sv.on_fullmatch(("档案", "我的档案", "御主档案"), block=True)
 async def fgo_profile(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
         return
