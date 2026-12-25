@@ -1,0 +1,234 @@
+# -*- coding: utf-8 -*-
+"""从者素材需求/规划卡：四段素材 +（可选）个人持有对比。"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import html as _html
+from pathlib import Path
+
+from . import card_time, player_identity, render, store
+from .servant_material import fmt_qp
+
+PKG = Path(__file__).resolve().parent.parent
+TEMPLATE = PKG / "templates" / "servant_material_card.html"
+WIDTH, BLEED, MARGIN = 1080, 40, 8
+PUBLIC_FOOT = "数据来源　fgo-wiki・Atlas Academy API　｜　版权所有　TYPE-MOON / FGO PROJECT"
+PERSONAL_FOOT = ("数据来源　游戏登录快照・fgo-wiki・Atlas Academy API"
+                 "　｜　版权所有　TYPE-MOON / FGO PROJECT")
+
+
+def _esc(value) -> str:
+    return _html.escape(str(value or ""), quote=True)
+
+
+def _icon_asset(tile: dict) -> str:
+    url = str(tile.get("icon") or "")
+    if not url:
+        return ""
+    try:
+        iid = int(tile.get("id") or 0)
+    except (TypeError, ValueError):
+        iid = 0
+    return f"matitem_{iid}_{hashlib.sha1(url.encode()).hexdigest()[:6]}.png"
+
+
+def _tile_html(tile: dict, available: set[str]) -> str:
+    asset = _icon_asset(tile)
+    if asset and asset in available:
+        pic = f'<img src="../assets/{_esc(asset)}">'
+    else:
+        pic = '<div class="no">?</div>'
+    if tile.get("is_qp"):
+        num = fmt_qp(tile.get("amount"))
+    else:
+        num = f"×{int(tile.get('amount') or 0):,}"
+    own = ""
+    cls = ""
+    if tile.get("owned") is not None:
+        owned = int(tile.get("owned") or 0)
+        ok = bool(tile.get("enough"))
+        cls = " ok" if ok else " bad"
+        mark = "✓" if ok else "✗"
+        shown = fmt_qp(owned) if tile.get("is_qp") else f"{owned:,}"
+        own = f'<span class="own {cls[1:]}">持 {shown} {mark}</span>'
+    return (
+        f'<div class="tile{cls}">'
+        f'<div class="ic">{pic}</div>'
+        '<div class="tx">'
+        f'<div class="nm">{_esc(tile.get("name"))}</div>'
+        f'<div class="num">{_esc(num)}{own}</div>'
+        '</div></div>'
+    )
+
+
+def _row_html(row: dict, available: set[str], total: bool = False) -> str:
+    tiles = "".join(_tile_html(t, available) for t in row.get("tiles") or [])
+    cls = "stage total" if total else "stage"
+    return (
+        f'<div class="{cls}"><div class="slabel">{_esc(row.get("label"))}</div>'
+        f'<div class="tiles">{tiles}</div></div>'
+    )
+
+
+def _section_html(section: dict, available: set[str]) -> str:
+    sub = str(section.get("sub") or "")
+    parts = [
+        '<div class="sec"><div class="sec-h"><div class="bar"></div>'
+        f'<div class="t">{_esc(section.get("title"))}</div>'
+        + (f'<div class="sub">{_esc(sub)}</div>' if sub else "")
+        + '<div class="line"></div></div>'
+    ]
+    for row in section.get("rows") or []:
+        parts.append(_row_html(row, available))
+    if section.get("total"):
+        parts.append(_row_html(section["total"], available, total=True))
+    if not section.get("rows") and not section.get("total"):
+        parts.append(f'<div class="empty">{_esc(section.get("empty") or "暂无素材需求数据")}</div>')
+    parts.append("</div>")
+    return "".join(parts)
+
+
+def _owner_for_render(owner: dict | None, available: set[str]) -> dict:
+    out = dict(owner or {})
+    face = str(out.get("face") or "")
+    face_url = str(out.get("face_url") or "")
+    if face_url and face:
+        local = (PKG / "assets" / face).is_file()
+        if face not in available and not local:
+            out["face"] = str(out.get("master_face") or "")
+            out["face_url"] = ""
+    return out
+
+
+def _owner_row(model: dict, available: set[str]) -> str:
+    owner = model.get("owner") or {}
+    if not owner:
+        return ""
+    owner = _owner_for_render(owner, available)
+    return (
+        '<div class="owner-row">'
+        f'{player_identity.block(owner, show_push=False)}'
+        '<div class="chips"><span class="chip hot">我的持有</span>'
+        '<span class="chip">逐格比较</span></div>'
+        '</div>'
+    )
+
+
+def _stamp(model: dict) -> str:
+    if not model.get("personal_ready"):
+        return ""
+    today, data_at, stale = card_time.labels(model.get("saved_at"))
+    return (
+        '<div class="stamp">'
+        f'<div class="when">{_esc(today)}</div>'
+        f'<div class="at{" warn" if stale else ""}">个人道具截至 {_esc(data_at)}</div>'
+        '</div>'
+    )
+
+
+def _servant_html(servant: dict) -> str:
+    cls_icon = str(servant.get("class_icon") or "cls_unknown.png")
+    bits = []
+    if servant.get("cno") is not None:
+        bits.append(f"No.{int(servant['cno'])}")
+    if servant.get("rarity"):
+        bits.append(f"{int(servant['rarity'])}★")
+    if servant.get("class_name"):
+        bits.append(str(servant["class_name"]))
+    if servant.get("name_jp"):
+        bits.append(str(servant["name_jp"]))
+    badge = '<span class="badge">日服先行</span>' if servant.get("jp_only") else ""
+    return (
+        '<div class="svline">'
+        f'<img class="svcls" src="../assets/{_esc(cls_icon)}">'
+        '<div>'
+        f'<div class="svname">{_esc(servant.get("name"))}{badge}</div>'
+        f'<div class="svmeta">{_esc(" · ".join(bits))}</div>'
+        '</div></div>'
+    )
+
+
+def build_html(model: dict, available: set[str] | None = None) -> str:
+    available = set(available or ())
+    tpl = TEMPLATE.read_text(encoding="utf-8")
+    personal = bool(model.get("personal"))
+    ready = bool(model.get("personal_ready"))
+    body = "".join(_section_html(sec, available) for sec in model.get("sections") or [])
+    if not model.get("has_material"):
+        body += '<div class="empty">该从者暂无素材需求数据。</div>'
+    repl = {
+        "EYEBROW": ("F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>从者素材 · 个人规划</b>"
+                    if personal else
+                    "F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>从者素材</b>"),
+        "TITLE": "从者素材规划" if personal else "从者素材需求",
+        "STAMP": _stamp(model),
+        "OWNER_ROW": _owner_row(model, available) if ready else "",
+        "WARNING": (f'<div class="warn">{_esc(model.get("warning"))}</div>'
+                    if model.get("warning") else ""),
+        "SERVANT": _servant_html(model.get("servant") or {}),
+        "REGION_NOTE": (f'<div class="region-note">{_esc(model.get("region_note"))}</div>'
+                        if model.get("region_note") else ""),
+        "BODY": body,
+        "LEGEND": ((
+            '<div class="legend">个人持有按当前格需求比较：'
+            '<span class="dot g"></span>足够<span class="dot r"></span>不足；'
+            '总计行按该表合计比较，不扣减其他格消耗。</div>'
+        ) if ready else ""),
+        "FOOT": PERSONAL_FOOT if ready else PUBLIC_FOOT,
+    }
+    for key, value in repl.items():
+        tpl = tpl.replace("{{%s}}" % key, value)
+    left = [m for m in tpl.split("{{") if "}}" in m and m.split("}}")[0].isupper()]
+    if left:
+        raise ValueError(f"从者素材卡模板还有未填充占位符：{left[:3]}")
+    return tpl
+
+
+async def get_png(model: dict, quality: str = "std") -> bytes | None:
+    if not model or model.get("missing"):
+        return None
+    if not render.available():
+        return None
+    mapping: dict[str, str] = {}
+    for sec in model.get("sections") or []:
+        rows = list(sec.get("rows") or [])
+        if sec.get("total"):
+            rows.append(sec["total"])
+        for row in rows:
+            for tile in row.get("tiles") or []:
+                asset, url = _icon_asset(tile), str(tile.get("icon") or "")
+                if asset and url and asset not in mapping:
+                    mapping[asset] = url
+    owner = model.get("owner") or {}
+    face, face_url = str(owner.get("face") or ""), str(owner.get("face_url") or "")
+    if face and face_url and face not in mapping:
+        mapping[face] = face_url
+
+    try:
+        from ..card import fetch as card_fetch
+    except ImportError:
+        from card import fetch as card_fetch
+    images = {}
+    if mapping:
+        try:
+            images = await asyncio.to_thread(card_fetch.remote_images, mapping, 4)
+        except Exception:  # noqa: BLE001
+            images = {}
+    available = {name for name in mapping if f"../assets/{name}" in images}
+    html = build_html(model, available)
+    key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]
+    folder = store.file("cards")
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"servant_material_{key}.img"
+    if path.is_file():
+        return path.read_bytes()
+    png = await render.render_png(html, TEMPLATE.parent, quality=quality,
+                                  extra_images=images or None, width=WIDTH,
+                                  bleed=BLEED, margin=MARGIN)
+    try:
+        path.write_bytes(png)
+        store.keep_recent(folder, "servant_material_*.img", 20)
+    except Exception:
+        pass
+    return png

@@ -81,6 +81,7 @@ git config core.hooksPath .githooks         # 安装本地 pre-commit 钩子（�
 | `sync_ascension.py` | **按灵基同步从者阵营/副属性/特性**（fgo-wiki 只有基础灵基，梣/有珠/所长这类靠它）|
 | `make_pool_short.py` | 生成卡池短名表 `overrides/gacha_short.json`（卡片上的一行池名）|
 | `sync_servant_cno.py` | 补全 servant_cno（图鉴编号 ↔ 内部 svtId） |
+| `sync_servant_materials.py` | 从 fgo-wiki `data/servant_materials.json` 同步灵基/技能/追加技能素材需求到 `servant_materials` |
 | `sync_shops.py` | 把 Atlas 的商店表写进 fgo.db（shop_names），用于识别每月兑换项 |
 | `sync_voice.py` | 把从者的「召唤台词」文本抽进 fgo.db（只取文字，不碰音频） |
 | `update_ce.sh` | 礼装一条龙：拉 Atlas 导出 → wiki 重生成 → 刷 fgo.db |

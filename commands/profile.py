@@ -8,9 +8,13 @@ from .runtime import (
     _coins_impl,
     _load_session,
     _rate_limited,
+    _send_servant_material_card,
     asyncio,
+    candidate_text,
+    find_servants,
     image_on,
     logger,
+    parse_servant_query,
     quality_of,
     sv,
     time,
@@ -292,6 +296,46 @@ async def fgo_my_items(bot: Bot, ev: Event):
         except Exception as e:
             logger.warning(f"[FGOUID] 道具卡渲染失败，降级文字：{e}")
     await bot.send(item_list.text(model))
+
+async def _send_servant_material_plan(bot: Bot, ev: Event, arg: str, *,
+                                     allow_cno: bool = True,
+                                     silent: bool = False) -> None:
+    """个人素材规划：公共素材需求 + 当前绑定账号的持有道具/QP。"""
+    from ..core import player_identity, profile_store, servant_material, userprofile
+
+    if not arg:
+        return await bot.send(
+            "用法：fgo从者素材规划 <从者名/编号> ／ fgo<从者名>素材规划\n"
+            "例如：fgo从者素材规划 领主洛格雷斯 / fgo领主洛格雷斯素材规划")
+    rows = find_servants(arg, allow_cno=allow_cno)
+    if not rows:
+        if silent:
+            return
+        return await bot.send(f"未找到从者：{arg}")
+    if len(rows) > 1:
+        shown = parse_servant_query(arg)[0] or arg
+        return await bot.send(candidate_text(rows, shown))
+
+    holdings = None
+    owner: dict = {}
+    saved_at = 0
+    warning = ""
+    uid = profile_store.uid_of(ev.user_id)
+    if not uid:
+        warning = servant_material.MSG_UNBOUND
+    else:
+        meta = userprofile.load_meta(uid) or {}
+        prof = userprofile.load(uid) or {}
+        holdings = servant_material.holdings_from_snapshot(meta, prof)
+        if holdings is None:
+            warning = servant_material.MSG_ITEMS_MISSING
+        else:
+            saved_at = int((userprofile.info(uid) or {}).get("saved_at") or 0)
+            owner = player_identity.build(prof, uid)
+    await _send_servant_material_card(
+        bot, ev, rows[0], holdings=holdings, owner=owner, saved_at=saved_at,
+        personal=True, warning=warning)
+
 
 @sv.on_command(("我的通关", "我的副本", "我的free本"), block=True)
 async def fgo_my_quests(bot: Bot, ev: Event):

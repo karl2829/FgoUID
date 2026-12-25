@@ -256,11 +256,12 @@ HELP_TEXT = (
     "【FGOUID 指令】\n"
     "— WIKI 查询 —\n"
     "fgo<名称> / fgo从者 / fgo礼装 / fgo御主衣服\n"
-    "fgo特性 / fgo特攻 / fgo立绘 / fgo素材 [常驻/活动/全部] / fgo待强化 / fgo强化\n"
+    "fgo特性 / fgo特攻 / fgo立绘 / fgo素材 [常驻/活动/全部] / fgo从者素材 / fgo待强化 / fgo强化\n"
     "fgo羁绊加成 / fgo羁绊户口 / fgo别名\n"
     "— 阵容 / 个人 / 抽卡 —\n"
     "fgo阵容 [活动/关卡] [N] / fgo阵容配置 / fgo阵容 N操作\n"
     "fgo档案 / fgo周常 / fgo我的图鉴 / fgo我的羁绊 / fgo我的从者 / fgo我的百级从者 / fgo我的硬币 / fgo我的道具\n"
+    "fgo从者素材规划 / fgo<从者>素材规划\n"
     "fgo抽卡记录 / fgo抽卡明细 / fgo全部抽卡记录 / fgo抽卡时间轴 / fgo抽卡排行\n"
     "fgo旅程记录 / fgo年终总结 / fgo今日老婆\n"
     "— 登录 / 设置 —\n"
@@ -344,6 +345,34 @@ async def _send_servant_art(bot: Bot, ev: Event, row, region: str | None = None)
         if png:
             return await bot.send(MessageSegment.image(png))
     await bot.send(servant_art.format_text(built))
+
+
+async def _send_servant_material_card(bot: Bot, ev: Event, row, *,
+                                      holdings: dict | None = None,
+                                      owner: dict | None = None,
+                                      saved_at: int = 0,
+                                      personal: bool = False,
+                                      warning: str = "") -> None:
+    """发从者素材需求/规划卡；出图关闭/失败降级文字。不读快照，持有由调用方传入。"""
+    from ..core import servant_material, servant_material_card
+
+    try:
+        model = servant_material.build(
+            str(row["id"]), row=row, holdings=holdings, owner=owner,
+            saved_at=saved_at, personal=personal, warning=warning)
+    except servant_material.ServantMaterialError as e:
+        return await bot.send(f"从者素材数据暂不可用：{e}")
+    if model.get("missing"):
+        return await bot.send("未找到该从者的素材需求数据。")
+    if image_on(ev):
+        try:
+            png = await asyncio.wait_for(
+                servant_material_card.get_png(model, quality_of(ev)), timeout=120)
+            if png:
+                return await bot.send(MessageSegment.image(png))
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"[FGOUID] 从者素材卡渲染失败，降级文字：{e}")
+    await bot.send(servant_material.format_text(model))
 
 async def _send_art_arg(bot: Bot, ev: Event, arg: str,
                         region: str | None = None) -> None:
