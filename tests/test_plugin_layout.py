@@ -43,7 +43,7 @@ def test_deferred_registration_preserves_original_handler_order():
             isinstance(t, ast.Name) and t.id == "_HANDLER_ORDER" for t in node.targets
         ):
             order = ast.literal_eval(node.value)
-    assert isinstance(order, list) and len(order) == 60
+    assert isinstance(order, list) and len(order) == 61
     assert order[0] == "fgo_ping" and "fgo_any" in order and "fgo_space_dispatch" in order
     assert "class _DeferredSV" in src and "def flush_registrations()" in src
 
@@ -63,7 +63,7 @@ EXPECTED_MODULE_HANDLERS = {
     "gacha_history": {"fgo_summon_record", "fgo_draw_ledger", "fgo_recent_record",
                       "fgo_year_record", "fgo_timeline", "fgo_gacha_rank", "fgo_summon_record_all"},
     "profile": {"fgo_daily", "fgo_collection", "fgo_profile", "fgo_coins",
-                "fgo_bond_level_list", "fgo_my_servants", "fgo_my_items"},
+                "fgo_bond_level_list", "fgo_my_servants", "fgo_my_items", "fgo_my_quests"},
     "fun": {"fgo_husband", "fgo_waifu"},
     "summary": {"fgo_journey", "fgo_year_summary"},
     "settings": {"fgo_settings", "fgo_set_hist", "fgo_notice_test"},

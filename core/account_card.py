@@ -1419,36 +1419,6 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
     grand = grand_view.normalize_slots(grand)
     grand.sort(key=lambda d: GRAND_SLOTS.index(d["slot"]) if d.get("slot") in GRAND_SLOTS else 99)
 
-    # ===== 通关一览：刷取次数 TOP5 =====
-    quest_top = []
-    try:
-        cleared = sorted(
-            ((int(r.get("questId") or 0), int(r.get("clearNum") or 0))
-             for r in (rep.get("userQuest") or [])),
-            key=lambda x: -x[1])[:30]
-        names = {}
-        try:
-            import sqlite3 as _sq
-            with _sq.connect(f"file:{DB_PATH}?mode=ro", uri=True) as c2:
-                ids = [q for q, n in cleared if n >= 5]
-                if ids:
-                    marks = ",".join("?" * len(ids))
-                    names = {int(a): (b or "", c or "", d or "")
-                             for a, b, c, d in c2.execute(
-                                 f"SELECT id, name, type, war FROM quest_names WHERE id IN ({marks})", ids)}
-        except Exception:
-            names = {}
-        for qid, n in cleared:
-            if n < 5:
-                continue
-            nm, typ, war = names.get(qid, ("", "", ""))
-            if not nm:
-                continue
-            quest_top.append({"name": nm, "type": typ, "war": war.replace("\n", " "), "n": n})
-            if len(quest_top) >= 5:
-                break
-    except (TypeError, ValueError):
-        quest_top = []
 
     # 持有五星的职阶分布：跟 grid 同源，保证各职阶之和 == ALL
     class_cnt = Counter()
@@ -1631,7 +1601,6 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         "bond_equip": bond_equip,
         "equip_sample": equip_sample,
         "equip_keys": sorted(equip_keys),
-        "quest_top": quest_top,
         "base": base,
         "class_cnt": _class_rows(class_cnt, class_total),
         "deck": deck,
@@ -2249,7 +2218,7 @@ PROFILE_TEMPLATE = TEMPLATE.parent / "profile_card.html"
 
 
 def profile_html(model: dict) -> str:
-    """御主档案卡：御主 / 资源 / 图鉴 / 冠位助战 / 通关一览。"""
+    """御主档案卡：御主 / 资源 / 图鉴 / 冠位助战（通关一览已迁到独立指令）。"""
     esc = _html.escape
     base = model.get("base") or {}
     res_pct = model.get("res_pct") or {}
@@ -2307,15 +2276,6 @@ def profile_html(model: dict) -> str:
 
     grand = grand_view.cards_html_board(model.get("grand"))
 
-    quests = "".join(
-        '<div class="q">'
-        + (f'<div class="rk"><img src="../assets/rank_{i}.png"></div>'
-           if i <= 3 else f'<div class="rk">{i}</div>')
-        + f'<div class="nm">{esc(q["name"][:22])}</div>'
-        f'<div class="war">{esc(q.get("war", "")[:16])}</div>'
-        f'<div class="n">{q["n"]:,} 次</div></div>'
-        for i, q in enumerate(model.get("quest_top") or [], 1))
-
     push_face, _push_url = player_identity.push_face(model)
     html = PROFILE_TEMPLATE.read_text(encoding="utf-8")
     for key, val in {
@@ -2351,7 +2311,6 @@ def profile_html(model: dict) -> str:
         "FIVE_ALL": str(model.get("five", 0)),
         "CLASS_ROWS": class_rows or '<div class="hint">暂无职阶数据</div>',
         "GRAND": grand,
-        "QUESTS": quests or '<div class="hint">暂无通关数据</div>',
     }.items():
         html = html.replace("{{%s}}" % key, val)
     left = [m for m in html.split("{{") if "}}" in m and m.split("}}")[0].isupper()]

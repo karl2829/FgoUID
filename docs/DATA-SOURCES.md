@@ -9,7 +9,7 @@
 
 | 模块 | 对应功能 | 数据来源 |
 |---|---|---|
-| 个人数据 `profile` | `fgo档案`（`fgo我的`）、`fgo周常`（`fgo日常`）、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊` | 登录快照 + `fgo.db` 索引 |
+| 个人数据 `profile` | `fgo档案`（`fgo我的`）、`fgo周常`（`fgo日常`）、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊`、`fgo我的通关`（`我的副本`/`我的free本`） | 登录快照 + `fgo.db` 索引 |
 | 抽卡记录 `gacha-history` | `fgo抽卡记录`、`fgo全部抽卡记录`、`fgo时间轴`（`fgo抽卡时间轴`） | 登录快照 + 逐抽历史 + 卡池表 |
 | 数据汇总 `summary` | `fgo旅程记录`、`fgo年终总结` | 登录快照 + 抽卡记录 + 个人数据 |
 | 礼装羁绊加成 `bond-bonus` | `fgo羁绊加成`、`fgo羁绊户口` | **公共 wiki**，不读快照 |
@@ -80,7 +80,7 @@ fgo<功能>
 | 头像 | Atlas CDN `Faces/f_{id}0.png` |
 | 身份条 | `model.name` / `userGame.userId` / `model.push`（中意从者头像；无则 `model.gender` 主角头像兜底）|
 
-### 3.5 个人数据：档案 / 周常 / 硬币 `fgo档案` / `fgo周常` / `fgo我的硬币`
+### 3.5 个人数据：档案 / 周常 / 硬币 / 通关 `fgo档案` / `fgo周常` / `fgo我的硬币` / `fgo我的通关`
 | 数据 | 来源 |
 |---|---|
 | 御主名/等级/ID/连续登录/御主礼装 | 游戏快照（`model` 基础字段）|
@@ -88,6 +88,7 @@ fgo<功能>
 | 五星图鉴分母 | `servant_entities`（口径见 FEATURES 第 8 节）|
 | 周常/月常/礼物箱/圣杯铸造/职阶星图 | 游戏快照 `meta.daily`（`fgo周常`）|
 | 从者币 | 游戏快照硬币字段（`fgo我的硬币`）|
+| 我的通关（前 20）| 登录快照 `userQuest` 同步落 `meta.quest_clear`（只存 id/次数）+ `quest_names`（名称/类型/章节）|
 | 身份条 | `model.name` / `userGame.userId` / `model.push`（中意从者头像；无则 `model.gender` 主角头像兜底）|
 
 ### 3.6 抽卡记录（当年 / 全部 / 时间轴）

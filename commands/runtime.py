@@ -166,6 +166,7 @@ _HANDLER_ORDER = [
     'fgo_bond_level_list',
     'fgo_my_servants',
     'fgo_my_items',
+    'fgo_my_quests',
     'fgo_space_dispatch',
 ]
 
@@ -1657,6 +1658,13 @@ def _extra_meta(rep: dict, pools: int = 0) -> dict:
         meta["items_raw"] = extract_items_raw(rep)
     except Exception:
         pass
+    # 通关次数排行（只存总数 + 前 20 条 id/次数）：fgo我的通关用；旧档缺字段需 fgo刷新/重新登录/导入
+    try:
+        from ..core.quest_clear import extract_quest_clear
+
+        meta["quest_clear"] = extract_quest_clear(rep)
+    except Exception:
+        pass
     # 持有从者（userSvt）的原始时间字段留档：这个表的 updatedAt 会变
     # （孔明就是 createdAt 2016-10-15 / updatedAt 2017-06-10），
     # 用来判断「某只在某个时间点是不是又被抽到过」
@@ -2658,6 +2666,8 @@ _SPACE_CMD = {
     "我的从者": "fgo_my_servants", "我的百级从者": "fgo_my_servants",
     "我的硬币": "fgo_coins", "我的图鉴": "fgo_collection",
     "我的道具": "fgo_my_items",
+    "我的通关": "fgo_my_quests", "我的副本": "fgo_my_quests",
+    "我的free本": "fgo_my_quests",
     "拉黑": "fgo_block", "屏蔽": "fgo_block",
     "解黑": "fgo_unblock", "解除屏蔽": "fgo_unblock",
     "黑名单": "fgo_block_list", "拉黑列表": "fgo_block_list",

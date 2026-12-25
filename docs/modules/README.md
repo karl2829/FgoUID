@@ -12,7 +12,7 @@
 
 | 数据模块 | 对应功能 | 数据来源 |
 |---|---|---|
-| **个人数据** [profile.md](profile.md) | `fgo档案`（别名 `fgo我的`/`fgo御主档案`）、`fgo周常`（别名 日常/状态/待办/月常）、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊`、`fgo我的从者`/`fgo我的百级从者`| 登录快照（`users/<region>/<uid>.json.gz`）|
+| **个人数据** [profile.md](profile.md) | `fgo档案`（别名 `fgo我的`/`fgo御主档案`）、`fgo周常`（别名 日常/状态/待办/月常）、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊`、`fgo我的从者`/`fgo我的百级从者`、`fgo我的道具`、`fgo我的通关`（别名 `我的副本`/`我的free本`）| 登录快照（`users/<region>/<uid>.json.gz`）|
 | **抽卡记录** [gacha-history.md](gacha-history.md) | `fgo抽卡记录`、`fgo抽卡明细`、`fgo全部抽卡记录`、`fgo时间轴`（别名 `fgo抽卡时间轴`/`fgo抽卡曲线`）、`fgo抽卡排行`（欧/非，别名 `fgo抽卡群排行`） | 登录快照 + 逐抽历史 |
 | **数据汇总** [summary.md](summary.md) | `fgo旅程记录`（别名 `fgo旅程`）、`fgo年终总结` | 登录快照 + 抽卡记录 + 个人数据 |
 
@@ -38,7 +38,7 @@
 | 业务 | Chaldea 阵容 | [chaldea.md](chaldea.md) | `core/chaldea.py`、`core/teams_ui.py`、`core/teams_action.py`、`core/quest_config_card.py` | `test_chaldea_pure.py`、`test_teams_action.py`、`test_teams_ui.py`、`test_quest_config_card.py`、`test_card_common_frame.py` | — | **stable** |
 | 业务 | 登录 / 导入 | [login-import.md](login-import.md) | `core/login.py`、`core/import_json.py`、`core/import_stage.py`、`core/import_meta.py`、`core/journey.py`、`core/snapshot.py`、`core/userprofile.py` | `test_snapshot.py`、`test_userprofile_archive.py`、`test_import_stage.py` | — | **stable** |
 | 业务 | 抽卡记录 | [gacha-history.md](gacha-history.md) | `core/timeline.py`、`core/timeline_card.py`、`core/hist_store.py`、`core/gacha_rank.py`、`core/gacha_rank_card.py` | `test_hist_store.py`、`test_timeline.py`、`test_gacha_rank.py` | login-import、gacha-event | **stable** |
-| 业务 | 个人数据 | [profile.md](profile.md) | `core/account_card.py`、`core/collection_card.py`、`core/bond_list.py`、`core/servant_levels.py`、`core/servant_levels_card.py`、`core/player_identity.py`、`core/coins_card.py`、`core/daily.py`、`core/grand_view.py`、`core/nickname.py` | `test_account_model.py`、`test_bond_list.py`、`test_servant_levels.py`、`test_servant_levels_card.py`、`test_personal_identity_cards.py`、`test_grand_view.py`、`test_nickname.py` | login-import、wiki-data | **stable** |
+| 业务 | 个人数据 | [profile.md](profile.md) | `core/account_card.py`、`core/collection_card.py`、`core/bond_list.py`、`core/servant_levels.py`、`core/servant_levels_card.py`、`core/item_list.py`、`core/item_list_card.py`、`core/quest_clear.py`、`core/quest_clear_card.py`、`core/player_identity.py`、`core/coins_card.py`、`core/daily.py`、`core/grand_view.py`、`core/nickname.py` | `test_account_model.py`、`test_bond_list.py`、`test_servant_levels.py`、`test_servant_levels_card.py`、`test_item_list.py`、`test_item_list_card.py`、`test_quest_clear.py`、`test_quest_clear_card.py`、`test_personal_identity_cards.py`、`test_grand_view.py`、`test_nickname.py` | login-import、wiki-data | **stable** |
 | 业务 | 趣味模块 | [fun.md](fun.md) | `core/fun.py`、`core/waifu_card.py` | `test_fun_waifu.py` | login-import | **stable** |
 | 业务 | 数据汇总 | [summary.md](summary.md) | `core/summary.py`、`core/summary_card.py`、`core/journey.py`、`core/journey_card.py`、`core/grand_view.py`、`core/nickname.py` | `test_summary.py`、`test_journey.py`、`test_grand_view.py`、`test_nickname.py` | login-import、gacha-history、profile、wiki-data | **stable** |
 | 业务 | 设置相关 | [settings.md](settings.md) | `core/settings.py`、`core/settings_card.py`、`core/news.py` | `test_settings.py`、`test_news.py` | — | **stable** |
@@ -56,7 +56,7 @@
 - **Chaldea 阵容**：只读 Chaldea 社区接口，不读登录快照；不要把 `fgo阵容` 当个人数据。
 - **登录/导入**：把抓包变成用户目录，不查 wiki 数据；私聊 `.txt`/`.json`/`.php` 文件只暂存，收到 `fgo导入` 才解析建档；群聊文件不支持；`fgo导入帮助` 只回步骤；导入成功默认发全部抽卡记录卡。
 - **个人数据 / 抽卡记录 / 数据汇总**：只有这 3 个模块读登录快照，产出模型，不写库；
-  个人数据=快照直读（档案/周常/硬币/图鉴/我的羁绊），抽卡记录=抽卡相关汇总，汇总=跨维度汇总。
+  个人数据=快照直读（档案/周常/硬币/图鉴/我的羁绊/我的道具/我的通关），抽卡记录=抽卡相关汇总，汇总=跨维度汇总。
 - **设置**：只管偏好开关（含公告测试）；帮助/诊断/反馈/黑名单在 **运维**。
 - **运维**：帮助、测试、诊断、反馈、黑名单；只读或写独立文件，不碰业务数据。
 - **检索路由（横切）**：只负责“这句话指向哪个实体/哪张卡”，不实现卡片内容。

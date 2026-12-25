@@ -292,3 +292,38 @@ async def fgo_my_items(bot: Bot, ev: Event):
         except Exception as e:
             logger.warning(f"[FGOUID] 道具卡渲染失败，降级文字：{e}")
     await bot.send(item_list.text(model))
+
+@sv.on_command(("我的通关", "我的副本", "我的free本"), block=True)
+async def fgo_my_quests(bot: Bot, ev: Event):
+    """我的通关：按通关次数从高到低展示前 20 个副本。"""
+    if _rate_limited(bot, ev):
+        return
+    from ..core import quest_clear, quest_clear_card, player_identity, profile_store, userprofile
+
+    uid = profile_store.uid_of(ev.user_id)
+    if not uid:
+        return await bot.send(
+            "还没有你的账号数据。\n"
+            "使用 fgo登录 扫码授权后即可查看通关记录。")
+    if (ev.text or "").strip():
+        return await bot.send(
+            "用法：fgo我的通关 ／ fgo我的副本 ／ fgo我的free本\n"
+            "按通关次数从高到低展示前 20 个副本。")
+    meta = userprofile.load_meta(uid) or {}
+    saved_at = int((userprofile.info(uid) or {}).get("saved_at") or 0)
+    prof = userprofile.load(uid) or {}
+    owner = player_identity.build(prof, uid)
+    model = quest_clear.build(meta, saved_at=saved_at, owner=owner)
+    if model.get("missing"):
+        return await bot.send(quest_clear.text(model))
+    if not model.get("rows"):
+        return await bot.send("还没有通关记录。")
+    if image_on(ev):
+        try:
+            png = await asyncio.wait_for(
+                quest_clear_card.get_png(model, quality_of(ev)), timeout=60)
+            if png:
+                return await bot.send(MessageSegment.image(png))
+        except Exception as e:
+            logger.warning(f"[FGOUID] 我的通关卡渲染失败，降级文字：{e}")
+    await bot.send(quest_clear.text(model))

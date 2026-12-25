@@ -10,7 +10,7 @@
 
 | 模块 | 指令 |
 |---|---|
-| 个人数据 | `fgo档案`（`fgo我的`）、`fgo周常`（`fgo日常`）、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊` |
+| 个人数据 | `fgo档案`（`fgo我的`）、`fgo周常`（`fgo日常`）、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊`、`fgo我的通关`（`我的副本`/`我的free本`） |
 | 抽卡记录 | `fgo抽卡记录`、`fgo抽卡明细`、`fgo全部抽卡记录`、`fgo时间轴`（`fgo抽卡时间轴`）、`fgo抽卡排行`（欧/非） |
 | 数据汇总 | `fgo旅程记录`、`fgo年终总结` |
 
@@ -28,7 +28,7 @@
 | Chaldea 阵容 | [modules/chaldea.md](modules/chaldea.md) | `fgo阵容/配队/队伍`、`fgo阵容配置`、`fgo阵容敌方配置`、`N操作` |
 | 登录 / 导入 | [modules/login-import.md](modules/login-import.md) | `fgo登录/确认/刷新/导入/导入帮助/登出` |
 | 抽卡记录 | [modules/gacha-history.md](modules/gacha-history.md) | `fgo抽卡记录`、`fgo抽卡明细`、`fgo全部抽卡记录`、`fgo时间轴`（`fgo抽卡时间轴`）、`fgo抽卡排行`（`fgo抽卡群排行`） |
-| 个人数据 | [modules/profile.md](modules/profile.md) | `fgo档案`（`fgo我的`）、`fgo周常`（`fgo日常`）、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊` |
+| 个人数据 | [modules/profile.md](modules/profile.md) | `fgo档案`（`fgo我的`）、`fgo周常`（`fgo日常`）、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊`、`fgo我的通关`（`我的副本`/`我的free本`） |
 | 趣味模块 | [modules/fun.md](modules/fun.md) | `fgo今日老婆/老公` |
 | 数据汇总 | [modules/summary.md](modules/summary.md) | `fgo年终总结`、`fgo旅程记录`（以后跨维度汇总指令放这里）|
 | 设置相关 | [modules/settings.md](modules/settings.md) | `fgo设置`、`fgo设置抽卡记录`、`fgo公告测试` |
@@ -57,6 +57,7 @@
 | `fgo我的羁绊` | 羁绊一览/羁绊查询 | profile |
 | `fgo我的从者` / `fgo我的百级从者` | —（两条同输出）| profile |
 | `fgo我的硬币 [从者]` | 硬币/币/金币 | profile |
+| `fgo我的通关` | 我的副本/我的free本（三条同输出） | profile |
 | `fgo羁绊户口 [职阶/EX1/EX2/户口数/从者名或别名]` | 户口 | bond-bonus |
 | `fgo羁绊加成 <礼装>` | 羁绊加成礼装 | bond-bonus |
 | `fgo羁绊礼装` | 羁绊礼装从者 | wiki-data |

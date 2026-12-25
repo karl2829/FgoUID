@@ -140,6 +140,8 @@ def test_space_dispatch_covers_lineup():
     assert '"阵容": "fgo_teams"' in block
     assert '"从者": "fgo_servant"' in block
     assert '"我的羁绊": "fgo_bond_level_list"' in block
+    assert '"我的通关": "fgo_my_quests"' in block
+    assert '"我的free本": "fgo_my_quests"' in block
     assert '@sv.on_command(" ", block=False)' in src
 
 
