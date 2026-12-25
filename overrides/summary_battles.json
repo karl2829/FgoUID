@@ -1,5 +1,5 @@
 {
-  "_说明": "年终总结「战历」活动配置：按年份登记冠位戴冠战/终章击退战，职阶→war/变体/图标；AP 为标称值（不含风暴罐），终章击退战关卡 ID 复用 event_schedule.json 的 variants。",
+  "_说明": "年终总结「战历」活动配置：按年份登记冠位戴冠战/终章击退战，职阶→war/变体/图标；AP 为标称值（不含风暴罐）；冠位戴冠战同 war 同名副本的多个内部 questId 取最大 clearNum，不累加；终章击退战关卡 ID 复用 event_schedule.json 的 variants。",
   "years": {
     "2026": {
       "crown": {

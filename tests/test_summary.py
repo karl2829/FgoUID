@@ -220,6 +220,25 @@ def test_battles_grouped_by_class_with_ap_and_energy():
     assert "≈5" in html
 
 
+def test_crown_duplicate_quest_ids_take_max_per_quest_name():
+    """同名副本多个内部 questId（不同版本）取最大次数，不重复累加。"""
+    rep = {"userQuest": [
+        {"questId": 94146507, "clearNum": 339},   # 狂战士Ⅶ 版本1
+        {"questId": 94146537, "clearNum": 339},   # 狂战士Ⅶ 版本2
+        {"questId": 94146501, "clearNum": 1},     # 狂战士Ⅰ 版本1
+        {"questId": 94146531, "clearNum": 1},     # 狂战士Ⅰ 版本2
+        {"questId": 94151207, "clearNum": 252},   # 魔术师Ⅶ 版本1
+        {"questId": 94151217, "clearNum": 252},   # 魔术师Ⅶ 版本2
+        {"questId": 94151247, "clearNum": 252},   # 魔术师Ⅶ 版本3
+    ]}
+    b = build_battles(rep, 2026)
+    crown = next(e for e in b["events"] if e["key"] == "crown")
+    by = {c["name"]: c for c in crown["classes"]}
+    assert by["狂战士"]["count"] == 340 and by["狂战士"]["ap"] == 13600
+    assert by["魔术师"]["count"] == 252 and by["魔术师"]["ap"] == 10080
+    assert crown["clears"] == 592 and crown["ap"] == 23680
+
+
 def test_battle_counts_exclude_one_time_liberation_and_validation_quests():
     rep = {"userQuest": [
         {"questId": 94145400, "clearNum": 9},      # 冠位解放战
