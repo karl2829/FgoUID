@@ -83,7 +83,7 @@ SECTION_ACCOUNT = {
     "kind": "grid",
     "cols": 3,
     "items": [
-        {"t": "御主档案", "k": "fgo档案", "i": "id-card", "on": True},
+        {"t": "御主档案", "k": "fgo档案 / fgo我的档案", "i": "id-card", "on": True},
         {"t": "周常进度", "k": "fgo周常", "i": "calendar-check", "on": True},
         {"t": "从者图鉴", "k": "fgo我的图鉴 [职阶]", "i": "book-open", "on": True},
         {"t": "我的羁绊", "k": "fgo我的羁绊 [职阶] [全部]", "i": "link", "on": True},

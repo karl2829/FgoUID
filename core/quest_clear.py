@@ -77,14 +77,52 @@ def _war_text(war: str) -> str:
                       if part.strip())
 
 
+def _battle_events(profile: dict | None) -> list[dict]:
+    """从 model.battles 取戴冠战/终章击退战（与年终总结同一份汇总）。"""
+    battles = (profile or {}).get("battles")
+    if not isinstance(battles, dict):
+        return []
+    out = []
+    for ev in battles.get("events") or []:
+        if not isinstance(ev, dict):
+            continue
+        classes = []
+        for c in ev.get("classes") or []:
+            if not isinstance(c, dict):
+                continue
+            try:
+                count = int(c.get("count") or 0)
+            except (TypeError, ValueError):
+                count = 0
+            classes.append({
+                "key": str(c.get("key") or ""),
+                "name": str(c.get("name") or ""),
+                "short": str(c.get("short") or ""),
+                "count": count,
+            })
+        try:
+            clears = int(ev.get("clears") or 0)
+        except (TypeError, ValueError):
+            clears = 0
+        out.append({
+            "key": str(ev.get("key") or ""),
+            "title": str(ev.get("title") or ""),
+            "clears": clears,
+            "classes": classes,
+        })
+    return out
+
+
 def build(meta: dict | None, saved_at: int = 0, owner: dict | None = None,
-          limit: int = MAX_ROWS) -> dict:
+          limit: int = MAX_ROWS, profile: dict | None = None) -> dict:
     """构造我的通关模型；旧档没有 ``meta.quest_clear`` 返回 ``missing``。"""
     meta = meta or {}
+    events = _battle_events(profile)
     raw = meta.get("quest_clear")
     if not isinstance(raw, dict):
         return {"missing": True, "rows": [], "total": 0, "shown": 0,
-                "max_n": 0, "saved_at": int(saved_at or 0), "owner": owner or {}}
+                "max_n": 0, "saved_at": int(saved_at or 0), "owner": owner or {},
+                "events": events}
     top = raw.get("top")
     top = top if isinstance(top, list) else []
     parsed = []
@@ -128,6 +166,7 @@ def build(meta: dict | None, saved_at: int = 0, owner: dict | None = None,
         "limit": limit,
         "saved_at": int(saved_at or 0),
         "owner": owner or {},
+        "events": events,
     }
 
 
@@ -147,4 +186,13 @@ def text(model: dict) -> str:
         tail = f"{r['name']}　{r['war']}" if r.get("war") else r["name"]
         lines.append(
             f"{r['rank']}. [{r.get('type_label') or '副本'}] {tail}　{r['n']:,} 次")
+    for ev in model.get("events") or []:
+        classes = ev.get("classes") or []
+        detail = "、".join(
+            f"{c.get('short') or c.get('name') or c.get('key')} {int(c.get('count') or 0):,}"
+            for c in classes)
+        title = ev.get("title") or ev.get("key") or "特殊战历"
+        lines.append(
+            f"{title}：合计 {int(ev.get('clears') or 0):,} 次"
+            + (f"（{detail}）" if detail else ""))
     return "\n".join(lines)
