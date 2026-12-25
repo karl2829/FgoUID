@@ -37,7 +37,7 @@ def test_card_html_has_identity_rows_rank_badges_and_footer():
     assert "通关副本 <b>30</b> 个" in html
     assert "本次展示 <b>4</b> 个" in html
     assert "最高 <b>1,234</b> 次" in html
-    assert "按通关次数从高到低 · 前 20 个通关副本 + 戴冠战/团体战各职阶" in html
+    assert "按通关次数从高到低 · 最多展示前 20 个通关副本" in html
     assert 'src="../assets/rank_1.png"' in html
     assert 'src="../assets/rank_2.png"' in html
     assert 'src="../assets/rank_3.png"' in html
@@ -75,15 +75,16 @@ def test_card_stale_time_mark():
 def test_card_renders_crown_and_raid_labels_like_other_types():
     m = _model()
     m["rows"] = [
-        {"rank": 1, "quest_id": 0, "n": 20, "name": "魔术师",
-         "type": "crown", "type_label": "戴冠战", "war": "冠位戴冠战"},
-        {"rank": 2, "quest_id": 0, "n": 5, "name": "弓兵",
-         "type": "raid", "type_label": "团体战", "war": "终章团体战"},
+        {"rank": 1, "quest_id": 10, "n": 20, "name": "冠位钻研战〔剑士〕 Ⅶ",
+         "type": "event", "type_label": "戴冠战", "war": "冠位戴冠战 · 剑士"},
+        {"rank": 2, "quest_id": 20, "n": 5, "name": "大蛇·冻土 追忆战α",
+         "type": "event", "type_label": "团体战", "war": "终章"},
     ]
     html = quest_clear_card.card_html(m)
     assert '<span class="ty">戴冠战</span>' in html
     assert '<span class="ty">团体战</span>' in html
-    assert "魔术师" in html and "弓兵" in html
-    assert "冠位戴冠战" in html and "终章团体战" in html
+    assert "冠位钻研战〔剑士〕 Ⅶ" in html
+    assert "大蛇·冻土 追忆战α" in html
+    assert "冠位戴冠战 · 剑士" in html and "终章" in html
     assert 'class="events"' not in html
     assert "{{" not in html
