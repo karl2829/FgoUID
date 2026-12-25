@@ -20,7 +20,7 @@
 
 | 模块 | 文档 | 覆盖的指令 |
 |---|---|---|
-| wiki 数据与卡片 | [modules/wiki-data.md](modules/wiki-data.md) | `fgo从者`、`fgo立绘`、`fgo礼装`、`fgo御主衣服`、`fgo待强化`、`fgo强化`、`fgo羁绊礼装` |
+| wiki 数据与卡片 | [modules/wiki-data.md](modules/wiki-data.md) | `fgo从者`、`fgo立绘`、`fgo礼装`、`fgo御主衣服`、`fgo从者素材`、`fgo待强化`、`fgo强化`、`fgo羁绊礼装` |
 | 别名系统 | [modules/alias.md](modules/alias.md) | `fgo别名`、自由查询的别名部分 |
 | 素材掉落 | [modules/material-drop.md](modules/material-drop.md) | `fgo素材 <素材名> [常驻|活动|全部]`（`fgo刷素材`）；默认常驻，活动含日服最近一年（含当前/未来）限时活动（国服未来一年参考）；显示推荐等级、其他掉落图标与敌人配置；只查可刷取素材 |
 | 礼装羁绊加成 | [modules/bond-bonus.md](modules/bond-bonus.md) | `fgo羁绊户口`、`fgo羁绊加成` |
@@ -48,6 +48,8 @@
 | `fgo立绘 <名/编号>` / `fgo<名>立绘` | — | wiki-data（从者 4 张原立绘 2×2 卡）|
 | `fgo礼装 <名/编号>` | — | wiki-data（礼装卡；检索见 search-routing）|
 | `fgo素材 <素材名> [常驻|活动|全部]` | `fgo刷素材 <素材名>` | material-drop（默认常驻自由本/白纸化/常驻戴冠战；`活动`日服近一年（含当前/未来）活动；`全部`两者；只查可刷取；显示推荐等级、活动名/日期、逐面敌人、带图标其他掉落；其他掉落与阵容配置同序）|
+| `fgo从者素材 <从者>` / `fgo<从者>素材` | — | wiki-data（灵基再临/技能强化/再临与技能总计/追加技能强化四段；单个技能与追加；不读登录快照）|
+| `fgo从者素材规划 <从者>` / `fgo<从者>素材规划` | — | profile（公共素材 + 本人 items_raw/base.qp；逐格绿/红；未绑定/缺道具数据回退并提示）|
 | `fgo御主衣服 <名>` | — | wiki-data（御主衣服卡；检索见 search-routing）|
 | `fgo活动` / `fgo卡池` / `fgo日历` | 活动日历 | gacha-event |
 | `fgo阵容 <关卡> [N]` | 配队/队伍 | chaldea |

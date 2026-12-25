@@ -11,6 +11,7 @@ from .runtime import (
     _coins_impl,
     _rate_limited,
     _send_art_arg,
+    _send_servant_material_card,
     _send_detail_arg,
     _send_tokou_category_arg,
     _send_tokou_index_card,
@@ -41,6 +42,12 @@ async def fgo_servant(bot: Bot, ev: Event):
         return
     name = (ev.text or "").strip()
     name, region = _split_region(name)
+    if name.startswith("素材规划"):
+        from .profile import _send_servant_material_plan
+
+        return await _send_servant_material_plan(bot, ev, name[len("素材规划"):].strip())
+    if name.startswith("素材"):
+        return await _send_servant_material_public(bot, ev, name[len("素材"):].strip())
     # fgo从者特性 / fgo从者特攻 / fgo从者特攻对象：由既有「从者」指令承接
     if name.startswith("特性"):
         return await _send_trait_arg(bot, ev, name[len("特性"):])
@@ -84,6 +91,25 @@ async def fgo_servant(bot: Bot, ev: Event):
         shown = parse_servant_query(name)[0] or name
         return await bot.send(candidate_text(rows, shown))
     await send_servant_card(bot, ev, rows[0], set_no=set_no, region=region)
+
+async def _send_servant_material_public(bot: Bot, ev: Event, arg: str, *,
+                                        allow_cno: bool = True,
+                                        silent: bool = False) -> None:
+    """公共从者素材需求；不读登录快照。后缀式只认名称/别名（allow_cno=False）。"""
+    if not arg:
+        return await bot.send(
+            "用法：fgo从者素材 <从者名/编号> ／ fgo<从者名>素材\n"
+            "例如：fgo从者素材 领主洛格雷斯 / fgo领主洛格雷斯素材")
+    rows = find_servants(arg, allow_cno=allow_cno)
+    if not rows:
+        if silent:
+            return
+        return await bot.send(f"未找到从者：{arg}")
+    if len(rows) > 1:
+        shown = parse_servant_query(arg)[0] or arg
+        return await bot.send(candidate_text(rows, shown))
+    await _send_servant_material_card(bot, ev, rows[0], personal=False)
+
 
 @sv.on_command("立绘", block=True)
 async def fgo_art(bot: Bot, ev: Event):

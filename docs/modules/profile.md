@@ -3,8 +3,8 @@ module: profile
 title: 个人数据
 status: stable
 updated: 2026-12-25
-code: [core/class_icons.py, core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/item_list.py, core/item_list_card.py, core/quest_clear.py, core/quest_clear_card.py, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/usv.py, core/nickname.py, commands/profile.py, commands/runtime.py]
-tests: [tests/test_master_avatar_fallback.py, tests/test_class_icons.py, tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_item_list.py, tests/test_item_list_card.py, tests/test_quest_clear.py, tests/test_quest_clear_card.py, tests/test_usv_raw.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py, tests/test_daily.py]
+code: [core/class_icons.py, core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/item_list.py, core/item_list_card.py, core/quest_clear.py, core/quest_clear_card.py, core/servant_material.py, core/servant_material_card.py, templates/servant_material_card.html, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/usv.py, core/nickname.py, commands/profile.py, commands/runtime.py]
+tests: [tests/test_master_avatar_fallback.py, tests/test_class_icons.py, tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_item_list.py, tests/test_item_list_card.py, tests/test_quest_clear.py, tests/test_quest_clear_card.py, tests/test_servant_material_plan.py, tests/test_usv_raw.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py, tests/test_daily.py]
 depends: [login-import, wiki-data]
 ---
 
@@ -21,10 +21,12 @@ depends: [login-import, wiki-data]
   - `fgo我的羁绊`
   - `fgo我的通关`（别名 `fgo我的副本` / `fgo我的free本`）
 - V1：`fgo我的从者` / `fgo我的百级从者`（见 5.7）；`fgo我的道具`（见 5.8）；`fgo我的通关`（见 5.9）。
+- 从者素材规划：`fgo从者素材规划 <从者>` / `fgo<从者>素材规划`（见 5.10；公共版在 `wiki-data`）。
 - 关键文件：`core/account_card.py`（档案）、`core/daily.py` + `daily_card.py`（周常）、
   `core/coins_card.py`（硬币）、`core/collection_card.py`（图鉴）、
   `core/bond_list.py` + `bond_list_card.py`（我的羁绊）；
-  `core/quest_clear.py` + `quest_clear_card.py`（我的通关）。
+  `core/quest_clear.py` + `quest_clear_card.py`（我的通关）；
+  `core/servant_material.py` + `servant_material_card.py`（素材规划）。
 - **不要做**：把「我的羁绊等级」和「羁绊加成礼装」混在一起（后者是 bond-bonus 模块）；
   把 `fgo羁绊户口`、`fgo待强化`、`fgo阵容` 算进本模块（前两个是公共 wiki，最后一个是 Chaldea）。
 
@@ -45,12 +47,14 @@ depends: [login-import, wiki-data]
 | `fgo我的从者` / `fgo我的百级从者`（V1）| `meta.usv_raw` 的 `lv` + `servant_entities` | Chaldea / `bond_bonus` / 灵基保管室 |
 | `fgo我的道具`（V1）| `meta.items_raw` + `item_names`（名称/类型/图标）+ `model.base` 的 `userGame` 货币字段 | Chaldea / `userSvtCoin` / 礼物箱 |
 | `fgo我的通关` / `fgo我的副本` / `fgo我的free本` | `meta.quest_clear`（同步时从 `rep.userQuest` 提取前 20）+ `quest_names` | Chaldea / 实时游戏接口 |
+| `fgo从者素材规划` / `fgo<从者>素材规划`（2026-12-25）| `meta.items_raw` + `model.base.qp` + `fgo.db.servant_materials` / `item_names`（公共：wiki-data）| 不自动刷新、不写快照；未绑定/旧档缺道具数据回退公共版 |
 
 ## 1. 需求背景与目标
 
 - 问题：玩家想快速看账号进度、图鉴缺口、羁绊等级、硬币排行。
 - 目标：所有分母/分子口径可追溯，和游戏内显示/Chaldea 对得上。
 - 新增需求（2026-12-25）：档案卡移除「通关一览」，独立卡片展示用户通关次数前 20 的副本（从高到低）。
+- 新增需求（2026-12-25）：从者素材规划——在公共素材需求上叠加本人持有道具与 QP，按当前格子所需标绿/红；未绑定或旧档缺道具数据时回退公共版并提示。只比较，不模拟消耗、不写快照。
 - 非目标：替代游戏内图鉴；记录每一只副本（见 DATA-RULES）。
 
 ## 2. 前置知识
@@ -71,6 +75,7 @@ depends: [login-import, wiki-data]
 | 货币/资源 | `model["base"]` | `userGame` 的 `freeStone`/`chargeStone`/`qp`/`mana`/`rarePri`，作为虚拟道具并入 |
 | 道具主数据 | `item_names` | 道具名称（CN 优先/JP 兜底）、`type` 分类、`icon` 图标 URL |
 | 通关副本 | `meta["quest_clear"]` + `quest_names` | 同步/导入时存前 20（questId/clearNum）；查询时补名称/类型/章节 |
+| 从者素材需求 | `fgo.db.servant_materials` + `item_names` | 公共 wiki 的灵基/技能/追加技能阶段与 QP；由 `wiki-data` 同步 |
 | 设置 | 数据进度 / 画质 / 图片开关 | 分母、图片质量与文字降级 |
 
 ## 4. 输出
@@ -85,6 +90,7 @@ depends: [login-import, wiki-data]
 | 硬币卡 | PNG/文字 | 从者币排行或单个从者 |
 | 周常卡 | PNG/文字 | 通用 1080 卡骨架；御主 7 格 + 本周任务逐条完成状态 + 本月 3 格 |
 | 我的通关卡 | PNG/文字 | 按通关次数从高到低展示前 20 个副本；类型标签/章节/次数；前 3 名排名徽章 |
+| 从者素材规划卡 | PNG/文字 | 公共版四段素材表 + 本人持有（按当前格需求绿/红）；顶部身份条与个人道具数据时间；未绑定/旧档缺道具数据回退公共版并提示 |
 
 ## 5. 核心规则
 
@@ -382,6 +388,40 @@ depends: [login-import, wiki-data]
 5. 名称查不到时保留行并显示 `未知副本 #ID`。
 6. 戴冠战/团体战只是类型标签，不汇总 `model.battles`、不按职阶聚合、不保底；用单个 questId 的 `clearNum` 参与统一前 20 截断，未进前 20 就不显示。
 
+### 5.10 从者素材规划（2026-12-25）
+
+**指令**
+
+- `fgo从者素材规划 <从者>`（`fgo从者` 子路由；名称/别名/编号按 `find_servants`）。
+- `fgo<从者>素材规划`（`fgo_any` 后缀；只认名称/别名，不认编号）；与公共版 `fgo<从者>素材` 共享同一模型和卡片。
+- 空参数给用法；多候选列候选，未找到给提示；不猜、不自动补充别的东西。
+
+**个人数据读取**
+
+- 只读当前 QQ 绑定账号：`profile_store.uid_of` → `userprofile.load_meta/uid`。
+- 持有道具：`meta["items_raw"]`（同步时存 `{itemId: num}`、只留 >0；缺失表示旧档未同步）；QP 取 `model["base"]["qp"]`，覆盖同 id 的虚拟值。
+- 不读 Chaldea、不读 `userSvt` 等级/羁绊、不联网、不写快照或数据库、不发刷新请求；不发 `fgo刷新`。
+- 个人道具数据时间取该快照 `saved_at`，卡片显示「数据截至 YYYY-MM-DD HH:MM」，超 24h 用琥珀提示（`card_time.labels`）。
+
+**回退**
+
+- 未绑定账号，或旧档缺少 `meta["items_raw"]`：**回退公共版**——仍出四段素材表，顶部提示「未绑定账号」或「道具数据未同步，发一次 fgo刷新」；不标个人数量、不画绿/红、不显示个人数据时间。
+- `meta["items_raw"] == {}` 是已同步且没有正数道具，按个人数据可用处理（持有量按 0，全部不满足）；不能当成旧档缺失。
+- 回退是正常输出，不是错误；不因缺个人数据拒绝出图。
+
+**标色与数量**
+
+- 每个阶段格按该格需求量比较：`持有 >= 需求` 标绿，`持有 < 需求` 标红；每个 `总计` 行按该表总计需求量比较。**不同格子不共用同一颜色**（同一种素材在不同阶段可能一绿一红）。
+- 每个素材格展示需求数量 + `持 N`；QP 同样展示 `持 N`；不显示缺口/剩余（不把持有量扣减模拟消耗）。
+- 文本降级同样输出 `持 N ✓` / `持 N ✗`，不靠颜色才能读。
+- 不把「满足单格」解释为「可完成整只从者」；总计行给出该表整体是否足够。
+
+**输出**
+
+- 与公共版同四段（灵基再临 / 技能强化 / 再临与技能总计 / 追加技能强化）；追加只按单个追加技能展示，追加可用数仅提示。
+- 个人版卡片顶部：御主身份条（`player_identity.block`，不显示中意从者名）+ 个人道具数据时间；公共版不出现这些，也不读取个人数据。
+- 图/文字双输出；图片开关关闭、渲染失败或超时回落文字；缓存按 HTML 哈希（包含持有数量/绿红状态）。
+
 ## 6. 实现方案
 
 | 层 | 文件 / 函数 | 说明 |
@@ -402,6 +442,8 @@ depends: [login-import, wiki-data]
 | 我的道具 | `core/item_list.py::build/extract_items_raw/text/_material_sort_key` + `core/item_list_card.py` + `templates/item_list_card.html` + `commands/profile.py::fgo_my_items` | 快照 `items_raw` + `userGame` 货币 + `item_names`（含起止时间/排序）；过期过滤、同名合并、四分组排序展示 |
 | 道具原始行 | `commands/runtime.py::_extra_meta`（同步/导入共用）| 落 `meta["items_raw"]`（只存 `num>0`） |
 | 我的通关 | `core/quest_clear.py::extract_quest_clear/build/text` + `core/quest_clear_card.py` + `templates/quest_clear_card.html` + `commands/profile.py::fgo_my_quests` | `userQuest` 单个副本统一排序取前 20；戴冠战/团体战仅改类型标签；个人卡/文字降级 |
+| 从者素材规划 | `core/servant_material.py::build`（传 `holdings`）+ `core/servant_material_card.py` + `templates/servant_material_card.html` + `commands/profile.py::_servant_material_plan` | `meta.items_raw` + `base.qp` + 公共 `servant_materials`；逐格绿/红、QP；未绑定/缺 `items_raw` 回退公共版并加提示 |
+| 素材规划入口 | `commands/wiki_data.py::fgo_servant`（`素材规划` 子路由）+ `commands/search_routing.py::fgo_any`（`素材规划` 后缀）| 只做路由，实际构建/个人数据读取在 profile；`素材规划` 先于 `素材` 判断 |
 | 通关原始行 | `commands/runtime.py::_extra_meta`（同步/导入共用）| 落 `meta["quest_clear"]`（`total` + 前 20 条 id/次数） |
 
 ## 7. 配置与开关
@@ -417,6 +459,8 @@ depends: [login-import, wiki-data]
 | 我的道具过滤 | 隐藏从者硬币/活动与道具/未收录/未映射 type/`rpAdd`；按 `ended_at` 过滤过期 | 只展示数量 > 0；同名有效版本合并；显示分组固定为货币与资源/消耗品/兑换与选择券/强化素材 |
 | 我的道具分页 | 不分页（V1 单张长图） | 道具过多时再确认是否加分页 |
 | 我的通关上限 | 20 | 按 `clearNum` 降序取前 20；总数超过时只展示前 20 |
+| 从者素材规划标色 | 逐格比较；`持有 >= 需求` 绿、否则红 | 不扣减模拟消耗；总计行按该表总需比较 |
+| 从者素材规划回退 | 未绑定/缺 `meta.items_raw` 回退公共版 | 顶部提示，不标个人数量/颜色 |
 
 ## 8. 验证
 
@@ -435,6 +479,7 @@ depends: [login-import, wiki-data]
 - 手工：`fgo我的从者`、`fgo我的百级从者`；核对 120 / 101–119 / 100 分节与同等级职阶顺序。
 - 我的道具：`tests/test_item_list.py`、`tests/test_item_list_card.py` 覆盖 `items_raw` 提取过滤/去重、5 个货币字段合并与覆盖、隐藏分组/未知 type、四分组顺序与重要度排序、文字/图片降级、图标占位、身份条/页脚/旧档提示；`tests/test_help_card.py` 覆盖帮助入口；手工对照游戏持有道具一览。
 - 我的通关：`tests/test_quest_clear.py` 覆盖 `userQuest` 提取（只留 >0、同 id 取最大、按次数降序/同次数按 id、取前 20、总数）、旧档缺字段/空数据/名称缺失回退、戴冠战/团体战单个 questId 标签（war=冠位戴冠战→戴冠战；war=终章+追忆战→团体战；普通活动仍为活动）、不汇总/不保底/不追加、最多 20 行、文字版；`tests/test_quest_clear_card.py` 覆盖卡片标题/身份条/排名徽章/类型标签/章节/次数/页脚/旧数据时间，以及戴冠战/团体战普通行渲染；`tests/test_personal_identity_cards.py` 验证档案卡不再渲染通关；`tests/test_footer_sources.py` 验证新模板页脚；`tests/test_command_merge.py` 验证 `fgo我的档案` 别名与移除裸 `fgo我的`。
+- 从者素材规划：`tests/test_servant_material_plan.py` 覆盖绑定账号正常出图、`items_raw` 缺字段回退公共版、空 `{}` 按 0 处理、QP 从 `base.qp` 覆盖、逐格绿/红（阶段/总计分别比较）、未绑定回退、文本降级 `✓/✗`、不读快照的公共命令边界、`fgo从者素材规划` 与 `fgo<从者>素材规划` 同结果；`tests/test_servant_material.py` 覆盖公共模型与同源数据。
 
 ## 9. 已知限制与坑
 
@@ -454,11 +499,13 @@ depends: [login-import, wiki-data]
 - 身份条 UID 用登录快照的 `userGame.userId`，不是好友码；中意从者为空时按 `userGame.genderType`（1 男/2 女，落 `model.gender`）取主角头像兜底，缺失默认男主；完全无账号数据时仍显示 `?`。
 - **我的道具 V1**：只覆盖 `userItem` + 5 个 `userGame` 货币字段；不并入 `userSvtCoin`/礼物箱/AP 等；旧档缺 `meta.items_raw` 需 `fgo刷新` / 重新登录 / `fgo导入`；展示四分组（货币与资源/消耗品/兑换与选择券/强化素材），隐藏从者硬币/活动与道具/未收录/未知 type/`rpAdd`；按 `ended_at` 去掉过期并合并同名有效版本；强化素材按种类+金银铜/职阶/沙漏/杂项排序；单张长图不分页。测试/预览依赖同步后的 `item_names.started_at/ended_at`（wiki `material_drops.json`）。
 - **我的通关**：旧档缺 `meta.quest_clear` 需 `fgo刷新` / 重新登录 / `fgo导入`；查询只读本地 `quest_names`，查不到名称保留为 `未知副本 #ID`；`我的free本` 只是别名，不按 free 类型过滤。
+- **从者素材规划**：只读当前绑定快照；旧档缺 `meta.items_raw` 或未绑定时回退公共版并提示，不猜持有量。持有数据不随查询刷新，需用户自己发 `fgo刷新`；素材需求数据依赖 wiki `servant_materials.json` 已同步。标色只表示当前格/总计是否足够，不表示已扣除其他格消耗或能完成整只从者。`meta.items_raw` 为空对象表示已同步且无持有道具，不能当旧档。公共命令 `fgo从者素材` 不得调用本模块的登录快照读取。
 
 ## 10. 变更记录
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-25 | 新增 `fgo从者素材规划` / `fgo<从者>素材规划`：公共素材需求 + 本人 `items_raw`/`base.qp`；逐格绿/红、QP、身份条/数据时间；未绑定或旧档缺 `items_raw` 回退公共版并提示；补模型/卡片/路由/测试 | 本次 |
 | 2026-12-25 | 修正口径：`我的通关` 恢复严格按 `userQuest` 单个 questId 的 `clearNum` 排序取前 20；移除 `model.battles` 职阶汇总/保底/超 20 行；戴冠战/团体战只保留类型标签（`戴冠战`/`团体战`）；次数以单个副本为准（如冠位钻研战〔魔术师〕Ⅶ=252、〔狂战士〕Ⅶ=339） | 本次 |
 | 2026-12-25 | 修复戴冠战/团体战不可见：`userQuest` 单关次数都低于 top20 截断线；改为按职阶逐条（复用 `model.battles`）：冠位 9 职阶标 `戴冠战`、终章 8 职阶标 `团体战`，名称用职阶名（如 `魔术师`→`[戴冠战] 魔术师`，774 次可见）；0 次跳过；同类单关不重复列；普通前 20 + 有次数职阶全部保留合并排序（可超 20 行），不按模式合并/无面板 | 本次 |
 | 2026-12-25 | `我的通关` 戴冠战/团体战改回逐副本展示：不聚合、不保底、不单独出面板；`userQuest` 单条正常参与排行，仅类型标签分别标 `戴冠战`（war=冠位戴冠战）/`团体战`（war=终章+追忆战） | 本次 |

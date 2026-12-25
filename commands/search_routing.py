@@ -80,6 +80,21 @@ async def fgo_any(bot: Bot, ev: Event):
     query = text.strip(" 　·・,，。")
     if not query:
         return
+    # fgo<从者>素材 / fgo<从者>素材规划：公共素材需求与个人规划
+    for suffix in ("素材规划", "素材"):
+        if query.endswith(suffix) and len(query) > len(suffix):
+            base = query[:-len(suffix)].strip(" 　·・,，。")
+            if not base:
+                continue
+            if suffix == "素材规划":
+                from .profile import _send_servant_material_plan
+
+                return await _send_servant_material_plan(
+                    bot, ev, base, allow_cno=False, silent=True)
+            from .wiki_data import _send_servant_material_public
+
+            return await _send_servant_material_public(
+                bot, ev, base, allow_cno=False, silent=True)
     # 特性反查：fgo<特性>特性从者（固定指令已在上面跳过）
     from ..core import trait
 
