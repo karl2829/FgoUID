@@ -77,7 +77,9 @@ def test_top10_plus_me(monkeypatch):
     assert "共 12 位达标" in h and "距前 10 还差 <b>2</b> 名" in h
     assert '<div class="mine mine-rank">' in h and 'class="mine-stats"' in h
     assert "100" in h and "抽/五星" in h
-    assert "podium" in h and "pcard p1" in h and "pcard p2" in h and "pcard p3" in h
+    assert h.count('<div class="row-in">') == 10
+    assert "podium" not in h and "pcard" not in h
+    assert "本群排行" in h and "本群欧皇榜" not in h and "本群非酋榜" not in h
 
 
 def test_html_renders(monkeypatch):
@@ -249,15 +251,16 @@ def test_mode_hero_backgrounds():
         assert p.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
 
 
-def test_podium_order_and_old_selfbar_removed(monkeypatch):
+def test_rows_gold_frame_and_no_podium(monkeypatch):
     members = _patch(monkeypatch, {"1": 1, "2": 1, "3": 1},
                      {"u1": _model(9000, 1.50, name="甲"),
                       "u2": _model(8000, 1.40, name="乙"),
                       "u3": _model(7000, 1.30, name="丙")})
     d = _build(members, me_uid="u2")
     h = gacha_rank_card.html(d, set())
-    # 3 人领奖台 2-1-3 排列
-    i2, i1, i3 = h.index("pcard p2"), h.index("pcard p1"), h.index("pcard p3")
-    assert i2 < i1 < i3
-    assert "selfbar" not in h and 'class="pcard p2 me"' in h
-    assert h.count('class="row') == 0
+    assert "podium" not in h and "pcard" not in h
+    assert h.count('<div class="row-in">') == 3
+    assert 'class="row me"' in h
+    assert 'src="../assets/rank_1.png"' in h and 'src="../assets/rank_3.png"' in h
+    assert "selfbar" not in h
+    assert "本群排行" in h and "本群欧皇榜" not in h and "本群非酋榜" not in h
