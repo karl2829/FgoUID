@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """抽卡排行卡：群头像横幅 + 榜单 + 你的排名。
 
-云图：群头像 ``p.qlogo.cn/gh/<gid>/<gid>/640``、QQ 头像 ``q1.qlogo.cn``；
-两者都走 ``card_fetch`` 的 ``art/`` 缓存，下载失败用占位符，不阻塞出图。
+云图：群头像动态取 ``p.qlogo.cn/gh/<gid>/<gid>/640``（按 gid 独立缓存，失败回退 100），
+QQ 头像 ``q1.qlogo.cn``；两者都走 ``card_fetch`` 的 ``art/`` 缓存，下载失败不阻塞出图。
+群头像没有时用本地迦勒底纹章 ``assets/emblem.png`` 兜底，不再显示单调「群」字占位。
 显示名用 QQ 昵称；前 3 名用本地游戏风素材 ``assets/rank_[123].png``。
 """
 from __future__ import annotations
@@ -18,7 +19,14 @@ from .gacha_rank import MIN_DRAWS, TOP_N
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "templates" / "gacha_rank_card.html"
 GROUP_AVATAR = "https://p.qlogo.cn/gh/{gid}/{gid}/640"
+GROUP_AVATAR_100 = "https://p.qlogo.cn/gh/{gid}/{gid}/100"
 QQ_AVATAR = "https://q1.qlogo.cn/g?b=qq&nk={qq}&s=100"
+
+
+def _group_asset_name(gid: str) -> str:
+    """群头像缓存名按群号隔离，避免多个群共用 art/group.png 串头像。"""
+    gid = str(gid or "")
+    return f"group_{gid}.png" if gid.isdigit() else "group.png"
 
 
 def avatar_map(data: dict) -> dict[str, str]:
@@ -26,7 +34,7 @@ def avatar_map(data: dict) -> dict[str, str]:
     out: dict[str, str] = {}
     gid = str(data.get("gid") or "")
     if gid.isdigit():
-        out["group.png"] = GROUP_AVATAR.format(gid=gid)
+        out[_group_asset_name(gid)] = GROUP_AVATAR.format(gid=gid)
     qqs = set()
     for r in data.get("rows") or []:
         qqs.add(str(r.get("qq") or ""))
@@ -41,10 +49,12 @@ def _avail(images: dict) -> set[str]:
     return {k.rsplit("/", 1)[-1] for k in images}
 
 
-def _group_html(avail: set[str]) -> str:
-    if "group.png" in avail:
-        return '<div class="gav"><img src="../assets/group.png"></div>'
-    return '<div class="gav noimg">群</div>'
+def _group_html(data: dict, avail: set[str]) -> str:
+    gid = str(data.get("gid") or "")
+    name = _group_asset_name(gid)
+    if name in avail:
+        return f'<div class="gav"><img src="../assets/{name}"></div>'
+    return '<div class="gav fallback"><img class="emblem" src="../assets/emblem.png"></div>'
 
 
 def _avatar(qq: str, avail: set[str], cls: str, name: str) -> str:
@@ -213,7 +223,7 @@ def html(data: dict, avail: set[str] | None = None) -> str:
         more += ('<div class="more hint">群友在本群发送任意 fgo 指令即可加入排行</div>')
     mode = str(data.get("mode") or "欧")
     repl = {
-        "GROUP_AV": _group_html(avail),
+        "GROUP_AV": _group_html(data, avail),
         "MODE": esc(mode),
         "MODE_CLS": "fei" if mode == "非" else "ou",
         "HERO_IMG": "gacha_rank_bg_fei.png" if mode == "非" else "gacha_rank_bg_ou.png",
@@ -244,6 +254,16 @@ async def get_png(data: dict, quality: str = "hd") -> bytes | None:
         from ..card import fetch as card_fetch
 
         images = await asyncio.to_thread(card_fetch.remote_images, mapping, 10)
+        gid = str(data.get("gid") or "")
+        if gid.isdigit():
+            name = _group_asset_name(gid)
+            key = f"../assets/{name}"
+            if key not in images:
+                blob = await asyncio.to_thread(
+                    card_fetch.ensure_remote, name,
+                    GROUP_AVATAR_100.format(gid=gid))
+                if blob:
+                    images[key] = blob
     h = html(data, _avail(images))
     key = hashlib.sha1((h + quality).encode("utf-8")).hexdigest()[:12]
     folder = store.file("cards")

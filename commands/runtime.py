@@ -263,7 +263,7 @@ HELP_TEXT = (
     "fgo阵容 [活动/关卡] [N] / fgo阵容配置 / fgo阵容 N操作\n"
     "fgo档案 / fgo周常 / fgo我的图鉴 / fgo我的羁绊 / fgo我的从者 / fgo我的百级从者 / fgo我的硬币 / fgo我的道具\n"
     "fgo从者素材规划 / fgo<从者>素材规划\n"
-    "fgo抽卡记录 / fgo抽卡明细 / fgo全部抽卡记录 / fgo抽卡时间轴 / fgo抽卡排行\n"
+    "fgo抽卡记录 / fgo抽卡明细 / fgo全部抽卡记录 / fgo抽卡时间轴 / fgo抽卡排行（别名 fgo抽卡群排行）\n"
     "fgo旅程记录 / fgo年终总结 / fgo今日老婆\n"
     "— 登录 / 设置 —\n"
     "fgo导入 / fgo导入帮助 / fgo登录 → fgo确认 / fgo刷新 / fgo登出\n"
@@ -1359,6 +1359,7 @@ KNOWN_SUBCOMMANDS = (
     "最近抽卡记录", "最近召唤记录", "抽卡明细", "召唤明细",
     "年抽卡记录", "年度抽卡记录", "当年抽卡记录",
     "我的羁绊", "羁绊户口", "我的从者", "我的百级从者", "我的硬币", "我的图鉴",
+    "抽卡排行", "抽卡群排行",
 )
 
 def _entity_rows(etype: str, rows) -> str:
@@ -2689,6 +2690,7 @@ _SPACE_CMD = {
     "当年抽卡记录": "fgo_year_record",
     "诊断": "fgo_diag", "自检": "fgo_diag",
     "抽卡时间轴": "fgo_timeline", "时间轴": "fgo_timeline", "抽卡曲线": "fgo_timeline",
+    "抽卡排行": "fgo_gacha_rank", "抽卡群排行": "fgo_gacha_rank",
     "全部抽卡记录": "fgo_summon_record_all", "全部召唤记录": "fgo_summon_record_all",
     "年终总结": "fgo_year_summary", "年度总结": "fgo_year_summary",
     "旅程记录": "fgo_journey", "旅程": "fgo_journey",
