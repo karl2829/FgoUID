@@ -454,11 +454,15 @@ def _xp_pool_list(model: dict) -> list[tuple[int, int]]:
     return out
 
 
+XP_NONHUMAN_TRAITS = {"神性", "魔性", "龙", "妖精", "魔兽型从者", "猛兽"}
+
+
 def _xp_personas(invest: dict[int, int], svt_info: dict[int, dict],
                  strong_ids: set[int]) -> tuple[list[tuple[str, float]], dict[int, list[str]]]:
-    """按 5★ UP 抽数权重判断玩家类型（强度/熟女/萝莉/帅哥/兽/专一）。"""
+    """按 5★ UP 抽数权重判断玩家类型（强度/性别/特性/兽/专一 等）。"""
     total = sum(invest.values()) or 1
     female = adult_female = child_female = male = beast = strong = 0
+    royal = divine = dragon = fairy = nonhuman = 0
     for sid, w in invest.items():
         info = svt_info.get(sid) or {}
         gender = str(info.get("gender") or "").strip()
@@ -475,8 +479,19 @@ def _xp_personas(invest: dict[int, int], svt_info: dict[int, dict],
                 adult_female += w
         elif is_male:
             male += w
-        if cls.startswith("beast") or (traits & {"兽", "兽科从者", "魔兽型从者", "猛兽"}):
+        is_beast = cls.startswith("beast") or bool(traits & {"兽", "兽科从者", "魔兽型从者", "猛兽"})
+        if is_beast:
             beast += w
+        if "王" in traits:
+            royal += w
+        if "神性" in traits:
+            divine += w
+        if "龙" in traits:
+            dragon += w
+        if "妖精" in traits:
+            fairy += w
+        if is_beast or bool(traits & XP_NONHUMAN_TRAITS):
+            nonhuman += w
         if sid in strong_ids:
             strong += w
     scores: list[tuple[str, float]] = []
@@ -491,6 +506,13 @@ def _xp_personas(invest: dict[int, int], svt_info: dict[int, dict],
     if female / total >= 0.50 and adult_female / total < 0.40 and child_female / total < 0.25:
         scores.append(("美少女党", female / total))
     add("兽控", beast, 0.30)
+    add("王厨", royal, 0.30)
+    add("神性控", divine, 0.30)
+    add("龙控", dragon, 0.30)
+    add("妖精控", fairy, 0.30)
+    add("人外控", nonhuman, 0.40)
+    if male / total >= 0.30 and female / total >= 0.30:
+        scores.append(("全都要", min(male, female) / total))
     if invest:
         top_share = max(invest.values()) / total
         if top_share >= 0.50:
@@ -498,7 +520,6 @@ def _xp_personas(invest: dict[int, int], svt_info: dict[int, dict],
     scores.sort(key=lambda x: (-x[1], x[0]))
     if not scores:
         scores.append(("随缘党", 1.0))
-    labels = [x[0] for x in scores[:3]]
     # 每个 TOP 从者自己的小标签：只作投入列表里的味道，不是主画像
     per: dict[int, list[str]] = {}
     for sid in invest:
@@ -523,6 +544,14 @@ def _xp_verdict(labels: list[str]) -> str:
     has = set(labels)
     if "强度党" in has and "熟女党" in has:
         return "又要强度，又要成熟大姐姐。石头交得很果断，钱包走得很安详。"
+    if "强度党" in has and "萝莉控" in has:
+        return "又要强度，又要萝莉。石头在两种心跳之间被按光了。"
+    if "强度党" in has and "帅哥控" in has:
+        return "强度与男模双修，抽卡像在给队伍和审美同时交作业。"
+    if "强度党" in has and "专一党" in has:
+        return "既看强度又只认一个，石头流向异常集中。"
+    if "熟女党" in has and "专一党" in has:
+        return "成熟大姐姐加专一，钱包只对一个人打开。"
     if "萝莉控" in has:
         return "萝莉一出手，石头就不归你管了。"
     if "熟女党" in has:
@@ -531,8 +560,26 @@ def _xp_verdict(labels: list[str]) -> str:
         return "抽卡先看强度，感情可以之后慢慢培养。"
     if "帅哥控" in has:
         return "今年你的迦勒底，男模含量明显偏高。"
+    if "王厨" in has and "神性控" in has:
+        return "王与神都在你的卡池里，石头只能依次献上。"
+    if "王厨" in has:
+        return "王旗一面，石头千军。你的迦勒底很讲血统。"
+    if "龙控" in has:
+        return "今年你的石头，有一大半拿去喂龙了。"
+    if "妖精控" in has:
+        return "被妖精拐走的石头，不叫损失，叫自愿。"
+    if "神性控" in has:
+        return "今年你的收卡方向很有神性，抽卡像在办祭祀。"
     if "兽控" in has:
         return "人类的 XP 已经跟不上你了。"
+    if "人外控" in has:
+        return "人类的 XP 已经不够用了，今年是异种族交流年。"
+    if "全都要" in has:
+        return "男女通吃，XP 没有边界，石头也没有。"
+    if "专一党" in has:
+        return "今年你的石头几乎都往同一个方向流，专一得可怕。"
+    if "美少女党" in has:
+        return "今年你的卡池几乎被美少女包围，审美非常稳定。"
     return "今年你的石头散得比较均匀，口味很难被一句话概括。"
 
 
@@ -592,7 +639,7 @@ def build_xp(model: dict, *, featured_map: dict | None = None,
         persona_weights[fav_sid] = persona_weights.get(fav_sid, 0) + fav_bonus
     strong = set(XP_STRONG_IDS if strong_ids is None else strong_ids)
     scores, per = _xp_personas(persona_weights, svt_info, strong)
-    labels = [x[0] for x in scores[:3]]
+    labels = [x[0] for x in scores[:4]]
     total_invest = sum(persona_weights.values()) or 1
     ranked = sorted(invest.items(), key=lambda kv: (-kv[1], kv[0]))[:5]
     base_total = up_total or 1
@@ -639,7 +686,7 @@ def build_xp(model: dict, *, featured_map: dict | None = None,
         "top": top,
         "tags": labels,
         "quote_tags": labels[:2],
-        "personas": [{"label": lab, "share": round(score * 100, 1)} for lab, score in scores[:3]],
+        "personas": [{"label": lab, "share": round(score * 100, 1)} for lab, score in scores[:4]],
         "verdict": _xp_verdict(labels),
         "favorite": favorite,
         "pools_count": len(pools),

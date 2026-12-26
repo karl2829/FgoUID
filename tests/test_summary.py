@@ -297,11 +297,12 @@ def test_xp_attributes_up_investment_to_featured_five_stars():
         (100100, 300), (604200, 200), (300800, 100), (504500, 50)]
     # 4★ 不进入 5★ UP 投入
     assert all(x["svt_id"] != 100200 for x in top)
-    assert xp["tags"][0] == "熟女党"
-    assert "强度党" in xp["tags"] and "兽控" in xp["tags"]
+    # 新增特性维度后会占满前 4 个标签；熟女/特性类都保留在展示中
+    assert xp["tags"][0] == "人外控" and len(xp["tags"]) == 4
+    assert "熟女党" in xp["tags"] and "龙控" in xp["tags"]
     assert xp["quote_tags"] == xp["tags"][:2]
-    assert "成熟" in xp["verdict"] and "强度" in xp["verdict"]
-    assert xp["personas"][0]["label"] == "熟女党"
+    assert "成熟" in xp["verdict"] or "强度" in xp["verdict"]
+    assert xp["personas"][0]["label"] == "人外控"
     assert xp["personas"][0]["share"] > 50
     # 福袋不参与 XP 投入
     assert xp["draws_considered"] == 650
@@ -315,6 +316,33 @@ def test_xp_loli_archetype():
     assert xp["available"] is True
     assert "萝莉控" in xp["tags"]
     assert xp["top"][0]["svt_id"] == 100300
+
+
+def test_xp_extended_traits_and_gender_labels():
+    info = {
+        900001: {"name": "王与龙", "servant_class": "saber", "gender": "女性",
+                 "traits": "王、龙、人型"},
+        900002: {"name": "神性与妖精", "servant_class": "caster", "gender": "女性",
+                 "traits": "神性、妖精、人型"},
+        900003: {"name": "兽与魔性", "servant_class": "berserker", "gender": "男性",
+                 "traits": "兽、魔性、人型"},
+        900004: {"name": "人类", "servant_class": "archer", "gender": "男性",
+                 "traits": "人型"},
+    }
+    # 权重：女性 60、男性 40；王/龙 30%，神性/妖精 30%，人外 85%
+    scores, _ = summary._xp_personas({900001: 30, 900002: 30,
+                                      900003: 25, 900004: 15}, info, set())
+    labels = [x[0] for x in scores]
+    for label in ("王厨", "龙控", "神性控", "妖精控", "人外控", "全都要"):
+        assert label in labels
+    # 每个新标签都有可用评语；不会落到泛化的均匀评语
+    assert "喂龙" in summary._xp_verdict(["龙控"])
+    assert "妖精" in summary._xp_verdict(["妖精控"])
+    assert "王" in summary._xp_verdict(["王厨"])
+    assert "异种族" in summary._xp_verdict(["人外控"])
+    assert "通吃" in summary._xp_verdict(["全都要"])
+    assert "男模" in summary._xp_verdict(["帅哥控"])
+    assert "同一个方向" in summary._xp_verdict(["专一党"])
 
 
 def test_xp_unavailable_when_only_four_star_featured():
