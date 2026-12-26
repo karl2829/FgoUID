@@ -96,7 +96,8 @@ def test_html_renders(monkeypatch):
     assert "群友在本群发送任意 fgo 指令即可加入排行" in h   # 冷启动提示
 
     h2 = gacha_rank_card.html(_build(members, "非"), set())
-    assert "#抽卡群排行" in h2 and "非" in h2 and 'class="gav noimg"' in h2
+    assert "#抽卡群排行" in h2 and "非" in h2 and 'class="gav fallback"' in h2
+    assert 'src="../assets/emblem.png"' in h2
     assert 'class="fei"' in h2
 
 
@@ -120,9 +121,13 @@ def test_avatar_map():
     d = {"gid": "133819066",
          "rows": [{"qq": "1000000000"}, {"qq": "123"}]}
     m = gacha_rank_card.avatar_map(d)
-    assert m["group.png"] == "https://p.qlogo.cn/gh/133819066/133819066/640"
+    assert m["group_133819066.png"] == "https://p.qlogo.cn/gh/133819066/133819066/640"
+    assert "group.png" not in m
     assert m["qq_1000000000.png"].endswith("nk=1000000000&s=100")
     assert not gacha_rank_card.avatar_map({"gid": "abc"})
+    # 不同群缓存名不同，不会串头像
+    m2 = gacha_rank_card.avatar_map({"gid": "123456"})
+    assert m2 == {"group_123456.png": "https://p.qlogo.cn/gh/123456/123456/640"}
 
     h = gacha_rank_card.html({"gid": "1", "mode": "欧", "members": 0,
                               "rows": [], "generated_at": 0}, {"group.png"})
@@ -266,3 +271,13 @@ def test_rows_gold_frame_and_no_podium(monkeypatch):
     assert 'src="../assets/rank_1.png"' in h and 'src="../assets/rank_3.png"' in h
     assert "selfbar" not in h
     assert "本群排行" in h and "本群欧皇榜" not in h and "本群非酋榜" not in h
+
+
+def test_group_avatar_uses_per_gid_asset():
+    """有群头像时用群号独立素材；没有时回退迦勒底纹章，不再显示「群」字占位。"""
+    d = {"gid": "133819066", "mode": "欧", "members": 0, "rows": [], "generated_at": 0}
+    h = gacha_rank_card.html(d, {"group_133819066.png"})
+    assert 'src="../assets/group_133819066.png"' in h
+    h2 = gacha_rank_card.html(d, {"group.png"})
+    assert 'src="../assets/group_133819066.png"' not in h2
+    assert 'class="gav fallback"' in h2 and 'src="../assets/emblem.png"' in h2

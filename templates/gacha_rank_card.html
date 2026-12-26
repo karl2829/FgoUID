@@ -18,9 +18,14 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .gav{width:112px;height:112px;border-radius:50%;padding:3px;flex:0 0 112px;overflow:hidden;
   background:linear-gradient(135deg,#F8EDCB,#C9A227 45%,#8A6E1A 70%,#E8C877);
   box-shadow:0 8px 24px rgba(0,0,0,.45)}
-.gav img{display:block;width:106px;height:106px;border-radius:50%}
+.gav img{display:block;width:106px;height:106px;border-radius:50%;object-fit:cover}
 .gav.noimg{display:flex;align-items:center;justify-content:center;background:#1B2A45;
   font-size:40px;color:#E3C36B;box-shadow:inset 0 0 0 3px rgba(201,162,39,.55)}
+.gav.fallback{display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 50% 36%,#233853,#0C1828 74%);
+  box-shadow:inset 0 0 0 3px rgba(201,162,39,.55),0 8px 24px rgba(0,0,0,.45)}
+.gav.fallback .emblem{width:74px;height:74px;border-radius:0;opacity:.92}
+.gav.fallback img{box-shadow:none}
 .htx .tt{font-size:44px;color:#FBF3DF;letter-spacing:.04em;line-height:1.08;
   text-shadow:0 2px 12px rgba(0,0,0,.45)}
 .htx .tt b{color:#FFE9AE;font-weight:400}
