@@ -141,16 +141,16 @@ async def fgo_annual_servant(bot: Bot, ev: Event):
     arg = (ev.text or "").strip()
     usage = ("用法：fgo年度从者 <从者名/编号> — 指定今年年终总结的年度从者\n"
              "　　　fgo年度从者 — 查看当前指定\n"
-             "　　　fgo年度从者 自动 — 清除指定，按年度 UP 投入自动选择\n"
+             "　　　fgo年度从者 自动 — 清除指定，按综合评分（卡池出货率/等级/今年获得/中意）自动选择\n"
              "只能从今年获得的五星从者里选；同步会保留这个设置。")
     if not arg:
         if isinstance(current, dict) and int(current.get("year") or 0) == year:
             name = str(current.get("name") or current.get("svt_id") or "")
             return await bot.send(f"{year} 年度从者已指定：{name}\n{usage}")
-        return await bot.send(f"{year} 年度从者未指定（自动按年度 5★ UP 投入选择）。\n{usage}")
+        return await bot.send(f"{year} 年度从者未指定（自动按综合评分选择）。\n{usage}")
     if arg.lower() in ("自动", "默认", "清除", "取消", "auto", "reset"):
         userprofile.update_meta(uid, {"annual_servant": None})
-        return await bot.send(f"已清除 {year} 年度从者指定，将按年度 5★ UP 投入自动选择。")
+        return await bot.send(f"已清除 {year} 年度从者指定，将按综合评分自动选择。")
     rows = find_servants(arg, allow_cno=False)
     if not rows:
         return await bot.send(f"未找到从者：{arg}")

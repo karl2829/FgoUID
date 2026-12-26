@@ -412,17 +412,19 @@ def test_template_placeholders_all_filled_and_v7_layout():
         assert label in html
     for key in ("master_figure_equip00001.png", "master_face_equip00001.png",
                 "item_100.png", "xpwrap", "annual", "ownerbar", "bgrid",
-                "bevent", "an-art", "an-info", "xpfeat", "xpminis",
-                "xpghostrank", "anstats", "anstat"):
+                "bevent", "an-art", "an-info", "xptopbar", "xptop",
+                "anstats", "anstat"):
         assert key in html
     for gone in ('class="poolstrip"', 'class="final"', 'class="kwgrid"',
-                 'class="poolbody"', 'class="poolfig"', 'class="kw"'):
+                 'class="poolbody"', 'class="poolfig"', 'class="kw"',
+                 'class="xpfeat"', 'class="xpminis"', 'class="xpghostrank"'):
         assert gone not in html
-    assert ".ownerbar{" in html and ".bgrid{" in html and ".xpfeat{" in html
+    assert ".ownerbar{" in html and ".bgrid{" in html and ".xptop{" in html
     assert ".poolstrip{" not in html and ".kwgrid{" not in html and ".final{" not in html
     assert ".annual{position:relative;display:flex;align-items:stretch;margin-top:14px;min-height:396px" in html
     assert ".anstats{display:flex;gap:8px;margin-top:24px;max-width:none}" in html
-    assert ".xpminis .xpsvt{flex:0 0 calc(50% - 5px)" in html
+    assert ".xpsvt{flex:1 1 0;min-width:0;padding:9px 8px 11px" in html
+    assert ".xpsart{width:148px;height:220px" in html
     assert 'class="card"' in html and 'class="eclipse"' in html
     assert "通关副本" not in html
     assert "2026-04-10" in html
@@ -479,11 +481,11 @@ def test_xp_top_five_and_rendered_rows():
     assert 'class="xprow"' not in html and 'class="xpbar"' not in html
     assert "art_100100_n.png" in html
     assert 'class="xpsub xplist"' in html
-    assert 'class="xptopbar"' in html and 'class="xpsvt top xpfeat"' in html
-    assert 'class="xpminis"' in html and 'class="xpghostrank"' in html
+    assert 'class="xptopbar"' in html and 'class="xpsvt top"' in html
+    assert 'class="xpminis"' not in html and 'class="xpsvt top xpfeat"' not in html
     assert ".xptopbar{display:flex" in html
     assert ".apcircle .apple{width:28px;height:28px" in html
-    assert ".xpminis .xpsvt{flex:0 0 calc(50% - 5px)" in html
+    assert ".xpsvt{flex:1 1 0;min-width:0;padding:9px 8px 11px" in html
 
 def test_favorite_weighted_but_not_duplicated_as_xp_portrait():
     m = _battle_model()
@@ -564,6 +566,29 @@ def test_annual_title_thresholds_follow_deduped_totals():
     assert _annual_title({"battles": {}}) == "迦勒底年度御主"
 
 
+def test_owner_title_diverse_pool_behaviors_and_dedupes_style_tag():
+    def title(**m):
+        base = {"battles": {"events": [{}], "total_clears": 0},
+                "style": {"tags": ["均衡党"]}}
+        base.update(m)
+        return summary_card._owner_title(base)
+
+    assert title(pools=2) == "池少情深"
+    assert title(pools=3) == "池少情深"
+    assert title(pools=4) != "池少情深"
+    assert title(pools=25, style={"tags": ["肝帝"]},
+                 battles={"events": [{}], "total_clears": 1000}) == "池池不落"
+    assert title(pools=6, draw_months=12) == "全勤抽卡"
+    assert title(pools=4, draws=1000, top_pool_draws=600) == "一池到底"
+    assert title(pools=5, bag_times=3, bag_five=3) == "福袋锦鲤"
+    assert title(pools=5, bag_times=5, bag_five=1) == "福袋常客"
+    assert title(pools=5, attendance={"full": True}) == "全勤御主"
+    # 战历称号“人理肝帝”与玩法标签“肝帝”撞名时，换成不重复的下一档
+    assert title(pools=5, style={"tags": ["肝帝"]},
+                 battles={"events": [{}], "total_clears": 1000}) == "迦勒底常驻"
+    assert title(pools=5, battles={"events": [{}], "total_clears": 10}) == "迦勒底新星"
+
+
 def test_legacy_summary_keywords_removed_and_badges_in_hero():
     m = _battle_model()
     m["seq_days"] = 100
@@ -575,7 +600,7 @@ def test_legacy_summary_keywords_removed_and_badges_in_hero():
     # 8 项年度关键词里 6 项是正文数据的复读，整块删除；只保留未出现过的两项，挪到主视觉身份带
     assert "年度总结" not in html and "YEAR IN KEYWORDS" not in html
     assert 'class="kwgrid"' not in html and 'class="kw"' not in html
-    assert "年度称号" in html and summary_card._annual_title(data) in html
+    assert "年度称号" in html and summary_card._owner_title(data) in html
     assert "玩法标签" in html and _esc_tag(data) in html
     assert 'class="ownerbar"' in html
     for gone in ("欧非评级", "最高出货", "最低出货", "2027", "年度回望",
@@ -643,14 +668,14 @@ def test_annual_servant_auto_and_manual_override():
     meta = {"usv_raw": {
         "100": {"lv": "90", "treasureDeviceLv1": "2"},
         "200": {"lv": "120", "treasureDeviceLv1": "5"},
-    }}
+    }, "bonds": {"100": 9, "200": 11}}
     xp = {"draws_by_svt": {100: 300, 200: 50}, "top": [], "personas": []}
     auto = summary.build_annual_servant(base, xp, meta=meta)
-    # 100 的 UP 投入更高，但新规则按 出货率/等级/宝具/中意 综合评分：
-    # 200 等级 120、宝具 5 -> 综合分更高
+    # 100 的 UP 投入更高，但新规则按 出货率/等级/今年获得/中意 综合评分：
+    # 200 等级 120、今年获得 ×5 -> 综合分更高
     assert auto["svt_id"] == 200 and auto["pinned"] is False
     assert auto["count"] == 5 and auto["draws"] == 50
-    assert auto["lv"] == 120 and auto["np"] == 5
+    assert auto["lv"] == 120 and auto["obtain"] == 5 and auto["bond"] == 11
     assert auto["pool_rate"] == 1.0
     assert auto["first_date"] == "2026-08-08"
     assert auto["art"] == "art_200_3.png"
@@ -745,10 +770,10 @@ def test_xp_top_uses_half_body_and_draw_highlight():
     }
     html = summary_card._xp_zone({"xp": xp})
     assert html.count('class="xpsvt') == 2
-    assert 'class="xpsvt top xpfeat"' in html
+    assert 'class="xpsvt top"' in html
     assert "art_4000100_n.png" in html and "art_301300_n.png" in html
     assert "xpfig" not in html and "xpbar" not in html
-    assert 'class="xpghostrank">02</div>' in html
+    assert "xpfeat" not in html and "xpminis" not in html and "xpghostrank" not in html
     styles = [chunk.split('"', 1)[0]
               for chunk in html.split('class="xpart" style="')[1:]]
     # 第一张（375 抽）高亮/更不透明；第二张（50 抽）更暗
@@ -777,7 +802,7 @@ def test_annual_scoring_combines_rate_level_np_and_favorite():
         grid_year=[
             {"svt_id": 100, "name": "从者A", "count": 1, "pool_id": 501,
              "ts": _ts(2026, 8, 8)},
-            {"svt_id": 200, "name": "从者B", "count": 1, "pool_id": 502,
+            {"svt_id": 200, "name": "从者B", "count": 5, "pool_id": 502,
              "ts": _ts(2026, 7, 7)},
             {"svt_id": 300, "name": "从者C", "count": 1, "pool_id": 503,
              "ts": _ts(2026, 6, 6)},
@@ -793,12 +818,13 @@ def test_annual_scoring_combines_rate_level_np_and_favorite():
         "100": {"lv": "90", "treasureDeviceLv1": "1"},
         "200": {"lv": "120", "treasureDeviceLv1": "5"},
         "300": {"lv": "100", "treasureDeviceLv1": "2"},
-    }}
+    }, "bonds": {"100": 3, "200": 11, "300": 7}}
     data = summary.build(model, saved_at=_ts(2026, 12, 26), region="安卓",
                          meta=meta)
     a = data["annual_servant"]
-    # A 出货率最高但等级 90/宝具 1；B 等级 120/宝具 5 -> B 综合分胜出
-    assert a["svt_id"] == 200 and a["lv"] == 120 and a["np"] == 5
+    # A 出货率最高但等级 90/今年获得 1；B 等级 120/今年获得 5 -> B 综合分胜出
+    assert a["svt_id"] == 200 and a["lv"] == 120 and a["obtain"] == 5
+    assert a["bond"] == 11
     assert a["pool_rate"] == 1.0 and a["score"] == pytest.approx(0.5)
     # 中意从者 10%：A 变中意后与 B 同为 0.5，按首次获得更晚（A）胜出
     model["push"] = {"svt_id": 100, "name": "从者A"}
@@ -813,5 +839,7 @@ def test_annual_scoring_combines_rate_level_np_and_favorite():
     assert data3["annual_servant"]["pinned"] is True
     html = summary_html(data3)
     assert "<span>等级</span><b>Lv.100</b>" in html
-    assert "<span>宝具</span><b>2</b>" in html
+    assert "<span>羁绊等级</span><b>Lv.7</b>" in html
+    assert "<span>今年获得</span><b>×1</b>" in html
     assert "<span>卡池出货率</span><b>1.00%</b>" in html
+    assert "宝具" not in html

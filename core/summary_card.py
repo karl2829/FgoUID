@@ -240,7 +240,8 @@ def _xp_zone(model: dict) -> str:
     gallery = '<div class="xp-empty">今年没有可归属的 5★ UP 投入记录。</div>'
     if top:
         mx = max([int(x.get("draws") or 0) for x in top] or [1]) or 1
-        def _card(x: dict, i: int) -> str:
+        rows = []
+        for i, x in enumerate(top[:5]):
             draws = int(x.get("draws") or 0)
             k = max(0.0, min(1.0, draws / mx))
             op = 0.55 + 0.45 * k
@@ -253,18 +254,13 @@ def _xp_zone(model: dict) -> str:
                    f'box-shadow:0 0 {glow_px:.0f}px rgba(255,232,170,{glow:.2f})">'
                    f'<img src="../assets/{_esc(x.get("half") or x.get("face") or "face_0.png")}" alt="">'
                    f'</div>')
-            ghost = (f'<div class="xpghostrank">{i + 1:02d}</div>' if i > 0 else "")
-            return (f'<div class="xpsvt{" top" if i == 0 else ""}">{ghost}'
-                    f'<div class="xpsrank">{i + 1:02d}</div>'
-                    f'<div class="xpsart">{art}</div>'
-                    f'<div class="xpinfo">'
-                    f'<div class="xpsname">{_esc(x.get("name") or "")}</div>'
-                    f'<div class="xpsmeta">{meta}</div></div></div>')
-        first = _card(top[0], 0)
-        first = first.replace('class="xpsvt top"', 'class="xpsvt top xpfeat"', 1)
-        minis = "".join(_card(x, i) for i, x in enumerate(top[1:5], 1))
-        gallery = (f'<div class="xptop">{first}'
-                   f'<div class="xpminis">{minis}</div></div>')
+            rows.append(
+                f'<div class="xpsvt{" top" if i == 0 else ""}">'
+                f'<div class="xpsrank">{i + 1:02d}</div>'
+                f'<div class="xpsart">{art}</div>'
+                f'<div class="xpinfo"><div class="xpsname">{_esc(x.get("name") or "")}</div>'
+                f'<div class="xpsmeta">{meta}</div></div></div>')
+        gallery = f'<div class="xptop">{"".join(rows)}</div>'
     return (
         f'<div class="xpghost">XP</div>'
         f'<div class="xptopbar">'
@@ -295,11 +291,11 @@ def _annual_zone(model: dict) -> str:
         meta_parts.append(f'<span>首次获得 <b>{_esc(a.get("first_date"))}</b></span>')
     meta_html = '<span class="ansep">·</span>'.join(meta_parts)
     lv = int(a.get("lv") or 0)
-    np = int(a.get("np") or 0)
+    bond = int(a.get("bond") or 0)
     rate = a.get("pool_rate")
     stats = [
         ("等级", f"Lv.{lv}" if lv > 0 else "—"),
-        ("宝具", str(np) if np > 0 else "—"),
+        ("羁绊等级", f"Lv.{bond}" if bond > 0 else "—"),
         ("今年获得", f"×{int(a.get('count') or 0)}"),
         ("卡池出货率", f"{float(rate):.2f}%" if rate is not None else "—"),
     ]
@@ -330,6 +326,47 @@ def _annual_title(model: dict) -> str:
     if n >= 25:
         return "星之开拓者"
     return "迦勒底新星"
+
+
+def _owner_title(model: dict) -> str:
+    """身份带年度称号：抽卡/卡池行为优先，战历称号兜底；避开与玩法标签重复。"""
+    style_tags = [str(x) for x in ((model.get("style") or {}).get("tags") or [])
+                  if str(x).strip()]
+    pools = int(model.get("pools") or 0)
+    draws = int(model.get("draws") or 0)
+    top_pool = int(model.get("top_pool_draws") or 0)
+    bag_times = int(model.get("bag_times") or 0)
+    bag_five = int(model.get("bag_five") or 0)
+    months = int(model.get("draw_months") or 0)
+    att = model.get("attendance") or {}
+    cands: list[str] = []
+    if 1 <= pools <= 3:
+        cands.append("池少情深")
+    if pools >= 20:
+        cands.append("池池不落")
+    if months >= 12:
+        cands.append("全勤抽卡")
+    if pools >= 2 and draws > 0 and top_pool / draws >= 0.5:
+        cands.append("一池到底")
+    if bag_times >= 3 and bag_five * 5 >= bag_times * 4:
+        cands.append("福袋锦鲤")
+    if bag_times >= 5:
+        cands.append("福袋常客")
+    if att.get("full"):
+        cands.append("全勤御主")
+    cands.append(_annual_title(model))
+    cands.extend(["迦勒底常驻", "星之开拓者", "迦勒底新星", "迦勒底年度御主"])
+
+    def _overlaps(name: str) -> bool:
+        for tag in style_tags:
+            if tag and (name == tag or tag in name or name in tag):
+                return True
+        return False
+
+    for name in dict.fromkeys(cands):
+        if not _overlaps(name):
+            return name
+    return "迦勒底年度御主"
 
 
 def summary_html(model: dict) -> str:
@@ -418,7 +455,7 @@ def summary_html(model: dict) -> str:
         "WALL_NOTE": esc(wall_note),
         "WALL": wall,
         "XP_ZONE": _xp_zone(model),
-        "ANNUAL_TITLE": esc(_annual_title(model)),
+        "ANNUAL_TITLE": esc(_owner_title(model)),
         "STYLE_TAGS": esc(" / ".join(str(x) for x in ((model.get("style") or {}).get("tags") or []) if str(x).strip()) or "—"),
         "TOTAL_CLEARS": total_clears,
         "TOTAL_AP": total_ap,

@@ -511,32 +511,22 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .xplist{margin-top:11px;font-size:8.5px;letter-spacing:.05em;color:var(--gold);display:flex;align-items:center;gap:8px}
 .xplist::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(226,189,109,.28),transparent)}
 .xptop{display:flex;gap:10px;margin-top:10px;align-items:stretch;position:relative;z-index:2}
-.xpfeat{flex:0 0 238px;min-width:0;padding:10px 12px 12px;display:flex;flex-direction:column;align-items:center;position:relative;
+.xpsvt{flex:1 1 0;min-width:0;padding:9px 8px 11px;display:flex;flex-direction:column;align-items:center;text-align:center;position:relative;
+ background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.012));
+ border-top:1px solid rgba(226,189,109,.22);border-bottom:1px solid rgba(255,255,255,.055);
+ box-shadow:inset 0 0 0 1px rgba(255,255,255,.022)}
+.xpsvt.top{border-top:2px solid rgba(255,240,200,.8);
  background:linear-gradient(180deg,rgba(226,189,109,.12),rgba(255,255,255,.014));
- border-top:2px solid rgba(255,240,200,.78);border-bottom:1px solid rgba(255,255,255,.06);
- box-shadow:inset 0 0 0 1px rgba(255,255,255,.03)}
-.xpfeat .xpsrank{font-family:var(--serif);font-size:12px;color:#FFF2C7;align-self:flex-start;line-height:1;letter-spacing:.06em}
-.xpfeat .xpsart{width:196px;height:252px;margin:6px auto 0;border-radius:5px;overflow:hidden;background:#140b22}
-.xpfeat .xpinfo{text-align:center;margin-top:9px;width:100%}
-.xpfeat .xpsname{font-size:14px;margin-top:0}
-.xpfeat .xpsmeta{font-size:9px;margin-top:4px;color:var(--txt2)}
+ box-shadow:inset 0 0 0 1px rgba(226,189,109,.17)}
+.xpsrank{font-family:var(--serif);font-size:11px;color:var(--gold);align-self:flex-start;line-height:1;padding-left:2px}
+.xpsvt.top .xpsrank{color:#FFF2C7}
+.xpsart{width:148px;height:220px;margin:6px auto 0;border-radius:5px;overflow:hidden;background:#140b22}
 .xpsart .xpart{width:100%;height:100%;border-radius:5px;overflow:hidden;background:#140b22}
-.xpart img{width:100%;height:100%;object-fit:cover;object-position:center 20%;display:block}
-.xpsname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#EEF3FB}
-.xpsmeta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt3)}
-.xpsmeta b{font-family:var(--serif);font-size:15px;color:var(--num);font-weight:400;letter-spacing:.01em}
-.xpminis{flex:1 1 0;min-width:0;display:flex;flex-wrap:wrap;gap:10px}
-.xpminis .xpsvt{flex:0 0 calc(50% - 5px);min-width:0;height:162px;padding:9px;display:flex;align-items:center;gap:11px;
- position:relative;text-align:left;background:linear-gradient(160deg,rgba(255,255,255,.045),rgba(255,255,255,.01));
- border-top:1px solid rgba(226,189,109,.24);border-bottom:1px solid rgba(255,255,255,.05);
- box-shadow:inset 0 0 0 1px rgba(255,255,255,.025)}
-.xpminis .xpsart{flex:0 0 90px;width:90px;height:144px;margin:0;border-radius:4px;overflow:hidden;background:#140b22}
-.xpminis .xpsrank{position:absolute;left:9px;top:9px;z-index:3;font-family:var(--serif);font-size:9px;color:var(--gold);
- padding:2px 5px;background:rgba(4,9,19,.68);border-radius:2px;line-height:1}
-.xpminis .xpinfo{flex:1 1 auto;min-width:0}
-.xpminis .xpsname{font-size:12px}
-.xpminis .xpsmeta{font-size:8.5px;margin-top:5px;color:var(--txt2)}
-.xpminis .xpsmeta b{font-size:20px}
+.xpart img{width:100%;height:100%;object-fit:cover;object-position:center 18%;display:block}
+.xpinfo{width:100%;min-width:0;margin-top:9px}
+.xpsname{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#EEF3FB}
+.xpsmeta{font-size:8.5px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt2)}
+.xpsmeta b{font-family:var(--serif);font-size:18px;color:var(--num);font-weight:400;letter-spacing:.01em}
 .xp-empty{margin-top:12px;font-size:10px;color:var(--txt3)}
 
 /* footer */
@@ -545,8 +535,6 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .foot .fr{color:var(--gold);letter-spacing:.18em;font-size:8.5px}
 
 .xpquote b{font-weight:400;color:var(--gold-hi)}
-.xpminis .xpinfo,.xpminis .xpsart{position:relative;z-index:2}
-.xpghostrank{position:absolute;right:10px;bottom:-2px;z-index:0;font-family:var(--serif);font-size:108px;line-height:.8;letter-spacing:-5px;color:rgba(226,189,109,.055);pointer-events:none}
 </style></head><body>
 <div class="card"><div class="inner">
   <div class="grain"></div>
