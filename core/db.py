@@ -29,6 +29,15 @@ def _resolve(query: str) -> str:
     return _overrides().get(q, q)
 
 
+def is_override_alias(word: str) -> bool:
+    """是否 overrides/aliases.json 里的手工别名（宝石翁/黑杯…）。
+
+    这些别名由 ``_resolve`` 映射到正式名再查库，调用方据此决定是否豁免
+    「名称完全一致/前缀」过滤。
+    """
+    return (word or "").strip() in _overrides()
+
+
 def _conn() -> sqlite3.Connection:
     con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
@@ -140,6 +149,61 @@ def _entity_rows(con, sql, params):
     return out
 
 
+def _sort_default_rows(con, etype: str, rows) -> list:
+    """默认命中排序：从者/礼装按图鉴编号 NO 升序，御主衣服按数字 ID 升序。
+
+    「本体」口径：同角色多个形态/同名多职阶时，图鉴编号小的是本体
+    （与 alias 清理规则的「图鉴编号最小」一致）。未知编号排最后，再按 id 定序。
+    """
+    rows = list(rows or [])
+    if len(rows) <= 1:
+        return rows
+    ids = []
+    for r in rows:
+        try:
+            rid = str(r["id"])
+        except Exception:
+            rid = ""
+        if rid:
+            ids.append(rid)
+    order: dict[str, int] = {}
+    if ids and etype in ("servant", "ce"):
+        marks = ",".join("?" * len(ids))
+        if etype == "servant":
+            sql = f"SELECT id, cno FROM servant_cno WHERE id IN ({marks})"
+        else:
+            sql = f"SELECT id, collection_no FROM ce_details WHERE id IN ({marks})"
+        for r in con.execute(sql, ids):
+            try:
+                val = r[1]
+                if val is not None:
+                    order[str(r[0])] = int(val)
+            except (TypeError, ValueError):
+                pass
+
+    def _key(r):
+        try:
+            rid = str(r["id"])
+        except Exception:
+            rid = ""
+        if etype == "mystic":
+            num = int(rid) if rid.isdigit() else 10**9
+            return (num, rid)
+        cno = order.get(rid)
+        return (cno if cno is not None else 10**9, rid)
+
+    return sorted(rows, key=_key)
+
+
+def sort_default(etype: str, rows) -> list:
+    """公开入口：按统一「本体」规则排序任意行列表（不修改原列表）。"""
+    con = _conn()
+    try:
+        return _sort_default_rows(con, etype, rows)
+    finally:
+        con.close()
+
+
 def _search_rows(con, query: str, limit: int = 12, allow_cno: bool = True):
     """查询顺序：图鉴编号 → 名称完全一致 → 别名 → 前缀/包含。
 
@@ -162,23 +226,27 @@ def _search_rows(con, query: str, limit: int = 12, allow_cno: bool = True):
                 return rows
     rows = _entity_rows(
         con,
-        "SELECT * FROM servant_entities WHERE name_cn = ? OR name_jp = ?"
-        " ORDER BY cn_released DESC LIMIT ?",
+        "SELECT s.* FROM servant_entities s LEFT JOIN servant_cno c ON c.id = s.id"
+        " WHERE s.name_cn = ? OR s.name_jp = ?"
+        " ORDER BY COALESCE(c.cno, 999999), s.id LIMIT ?",
         (q, q, limit))
     if rows:
         return rows
     rows = _entity_rows(
         con,
-        "SELECT * FROM servant_entities WHERE id IN"
-        " (SELECT entity_id FROM aliases WHERE alias = ? AND entity_type = 'servant')",
+        "SELECT s.* FROM servant_entities s LEFT JOIN servant_cno c ON c.id = s.id"
+        " WHERE s.id IN"
+        " (SELECT entity_id FROM aliases WHERE alias = ? AND entity_type = 'servant')"
+        " ORDER BY COALESCE(c.cno, 999999), s.id",
         (q,))
     if rows:
         return rows
     for pattern in (f"{q}%", f"%{q}%"):
         rows = _entity_rows(
             con,
-            "SELECT * FROM servant_entities WHERE name_cn LIKE ? OR name_jp LIKE ?"
-            " ORDER BY cn_released DESC LIMIT ?",
+            "SELECT s.* FROM servant_entities s LEFT JOIN servant_cno c ON c.id = s.id"
+            " WHERE s.name_cn LIKE ? OR s.name_jp LIKE ?"
+            " ORDER BY COALESCE(c.cno, 999999), s.id LIMIT ?",
             (pattern, pattern, limit))
         if rows:
             return rows
@@ -189,7 +257,9 @@ def _search_rows(con, query: str, limit: int = 12, allow_cno: bool = True):
     nq = _norm_name(q)
     if nq:
         all_rows = _entity_rows(
-            con, "SELECT * FROM servant_entities ORDER BY cn_released DESC, id", ())
+            con,
+            "SELECT s.* FROM servant_entities s LEFT JOIN servant_cno c ON c.id = s.id"
+            " ORDER BY COALESCE(c.cno, 999999), s.id", ())
         exact = [r for r in all_rows
                  if nq in (_norm_name(r.get("name_cn")), _norm_name(r.get("name_jp")))]
         if exact:
@@ -232,14 +302,17 @@ def _custom_alias_servant_rows(con, q: str) -> list:
 
 
 def find_servants(query: str, allow_cno: bool = True) -> list:
-    """从者查询：支持「职阶 + 名称」「名称 + 星级」，返回全部候选（重名不吃掉）。"""
+    """从者查询：支持「职阶 + 名称」「名称 + 星级」，返回全部候选（重名不吃掉）。
+
+    返回顺序按默认口径：图鉴编号小的（本体）在前，调用方直接取 rows[0] 即默认。
+    """
     q = _resolve(query)
     con = _conn()
     try:
         rows = _dedupe(_custom_alias_servant_rows(con, q)
                        or _search_rows(con, q, allow_cno=allow_cno))
         if rows:
-            return rows
+            return _sort_default_rows(con, "servant", rows)
         name, cls, star = _parse_servant_query(q)
         if not name or (cls is None and star is None):
             return []
@@ -249,7 +322,7 @@ def find_servants(query: str, allow_cno: bool = True) -> list:
             rows = [r for r in rows if (r["servant_class"] or "").lower() == cls]
         if star:
             rows = [r for r in rows if int(r["rarity"] or 0) == star]
-        return rows
+        return _sort_default_rows(con, "servant", rows)
     finally:
         con.close()
 
@@ -711,36 +784,39 @@ def find_ces(query: str, limit: int = 12, allow_cno: bool = True) -> list:
                      ORDER BY c.cn_released DESC, c.name LIMIT ?""",
                     (cno, limit)).fetchall()
                 if rows:
-                    return _dedupe(rows)
+                    return _sort_default_rows(con, "ce", _dedupe(rows))
         rows = con.execute(
-            """SELECT * FROM craft_essences WHERE name = ? OR name_jp = ?
-             ORDER BY cn_released DESC, name LIMIT ?""",
+            """SELECT c.* FROM craft_essences c
+                 LEFT JOIN ce_details d ON d.id = c.id
+                WHERE c.name = ? OR c.name_jp = ?
+             ORDER BY COALESCE(d.collection_no, 999999), c.id LIMIT ?""",
             (q, q, limit)).fetchall()
         if rows:
-            return _dedupe(rows)
+            return _sort_default_rows(con, "ce", _dedupe(rows))
         seen, out = set(), []
         for pattern in (f"{q}%", f"%{q}%"):
             rows = con.execute(
-                """SELECT * FROM craft_essences WHERE name LIKE ? OR name_jp LIKE ?
-                 ORDER BY cn_released DESC, name LIMIT ?""",
-                (pattern, pattern, limit),
+                """SELECT c.* FROM craft_essences c
+                     LEFT JOIN ce_details d ON d.id = c.id
+                    WHERE c.name LIKE ? OR c.name_jp LIKE ?
+                 ORDER BY COALESCE(d.collection_no, 999999), c.id""",
+                (pattern, pattern),
             ).fetchall()
             for r in _dedupe(rows):
                 if r["id"] in seen:
                     continue
                 seen.add(r["id"])
                 out.append(r)
-            if len(out) >= limit:
-                break
         if out:
-            return out[:limit]
+            return _sort_default_rows(con, "ce", out)[:limit]
         rows = con.execute(
             """SELECT DISTINCT t.* FROM craft_essences t
+                 LEFT JOIN ce_details d ON d.id = t.id
                 WHERE t.id IN (SELECT entity_id FROM aliases
                                 WHERE alias = ? AND entity_type = 'ce')
-             ORDER BY t.cn_released DESC, t.name LIMIT ?""",
+             ORDER BY COALESCE(d.collection_no, 999999), t.id LIMIT ?""",
             (q, limit)).fetchall()
-        return _dedupe(rows)[:limit]
+        return _sort_default_rows(con, "ce", _dedupe(rows)[:limit])
     finally:
         con.close()
 
@@ -760,24 +836,23 @@ def find_mystic_codes(query: str, limit: int = 12) -> list:
             (q,),
         ).fetchall()
         if rows:
-            return list(rows)
-        # 名称大多以「魔术礼装·」开头，只按前缀会漏掉一多半 → 前缀 + 包含合并
+            return _sort_default_rows(con, "mystic", list(rows))
+        # 名称大多以「魔术礼装·」开头，只按前缀会漏掉一多半 → 前缀 + 包含合并；
+        # 合并后按数字 ID 升序（本体优先）。
         seen, out = set(), []
         for pattern in (q, f"{q}%", f"%{q}%"):
             rows = con.execute(
                 """SELECT * FROM mystic_codes
                     WHERE name LIKE ? OR name_jp LIKE ?
-                 ORDER BY CAST(id AS INTEGER) LIMIT ?""",
-                (pattern, pattern, limit),
+                 ORDER BY CAST(id AS INTEGER)""",
+                (pattern, pattern),
             ).fetchall()
             for r in rows:
                 if r["id"] in seen:
                     continue
                 seen.add(r["id"])
                 out.append(r)
-            if len(out) >= limit:
-                break
-        return out[:limit]
+        return _sort_default_rows(con, "mystic", out)[:limit]
     finally:
         con.close()
 

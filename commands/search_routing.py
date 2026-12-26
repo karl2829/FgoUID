@@ -16,7 +16,6 @@ from .runtime import (
     _send_trait_members_arg,
     _split_region,
     alias_store,
-    candidate_text,
     logger,
     parse_servant_query,
     re,
@@ -137,7 +136,7 @@ async def fgo_any(bot: Bot, ev: Event):
     # 自由查询 fgo<词>：只认名称/别名，数字不当图鉴编号（fgo215 不查 No.215）
     matches = searcher.resolve(query, scope, allow_cno=False)
     # 「名字 + 职阶」的职阶过滤要在别名捷径之前做，否则 fgo玉藻前 术
-    # 会被别名捷径直接放行成两条候选
+    # 会绕开职阶过滤、直接按默认项出卡
     if cls_filter:
         matches = [(et, [r for r in rows
                          if str(r["servant_class"]).lower() == cls_filter]
@@ -149,22 +148,18 @@ async def fgo_any(bot: Bot, ev: Event):
         if not matches:
             return
         rows = matches[0][1]
-        if len(rows) > 1:
-            return await bot.send(candidate_text(rows, parse_servant_query(query)[0] or query))
         return await _send_servant_detail(bot, ev, rows[0], detail_mode, set_no, region)
     if art_mode:
         matches = [(et, rows) for et, rows in matches if et == "servant"]
         if not matches:
             return
         rows = matches[0][1]
-        if len(rows) > 1:
-            return await bot.send(candidate_text(rows, parse_servant_query(query)[0] or query))
         return await _send_servant_art(bot, ev, rows[0], region)
     # 别名命中（「C呆」→ 阿尔托莉雅·卡斯特、「黑杯」→ 黑之圣杯）直接放行，
     # 自定义别名和内置别名表都算
-    from ..core.db import alias_targets
+    from ..core.db import alias_targets, is_override_alias
 
-    if alias_store.find(scope, query) or alias_targets(query):
+    if alias_store.find(scope, query) or alias_targets(query) or is_override_alias(query):
         # 套号要一起带过去，否则 fgo玛修 2 / fgo托勒密 2 永远出第 1 套
         return await _reply_matches(bot, ev, query, matches, set_no=set_no,
                                     region=region)

@@ -6,12 +6,10 @@ from .runtime import (
     MessageSegment,
     _rate_limited,
     asyncio,
-    candidate_text,
     datetime,
     find_servants,
     image_on,
     logger,
-    parse_servant_query,
     quality_of,
     sv,
     userprofile_load,
@@ -154,16 +152,16 @@ async def fgo_annual_servant(bot: Bot, ev: Event):
     rows = find_servants(arg, allow_cno=False)
     if not rows:
         return await bot.send(f"未找到从者：{arg}")
-    if len(rows) > 1:
-        shown = parse_servant_query(arg)[0] or arg
-        return await bot.send(candidate_text(rows, shown))
-    row = rows[0]
+    year_ids = {int(g.get("svt_id") or 0)
+                for g in (profile.get("grid_year") or []) if isinstance(g, dict)}
+    # 同名多形态时优先今年已获得的那一位，再按默认（图鉴编号最小）取；
+    # 都不满足时用默认项给出失败提示。
+    eligible = [r for r in rows if int(r.get("id") or 0) in year_ids]
+    row = (eligible or rows)[0]
     try:
         sid = int(row.get("id") or 0)
     except (TypeError, ValueError):
         sid = 0
-    year_ids = {int(g.get("svt_id") or 0)
-                for g in (profile.get("grid_year") or []) if isinstance(g, dict)}
     if sid not in year_ids:
         return await bot.send(
             f"{row.get('name_cn') or row.get('name_jp') or arg} 不是今年获得的五星从者。\n"

@@ -38,5 +38,6 @@
 | 0007 | 从者卡 HP/ATK 排名 | [0007-servant-stat-rank.md](0007-servant-stat-rank.md) |
 | 0008 | 职阶图标统一为官方菱形徽章 | [0008-class-icon-unification.md](0008-class-icon-unification.md) |
 | 0009 | 无中意从者时的御主头像兜底 | [0009-master-avatar-fallback.md](0009-master-avatar-fallback.md) |
+| 0010 | 多命中不再列候选，统一取默认项 | [0010-default-entity-pick.md](0010-default-entity-pick.md) |
 
 > 新决策继续按 `NNNN-短横线标题.md` 增加，并更新本表。

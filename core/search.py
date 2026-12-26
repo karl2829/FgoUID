@@ -2,7 +2,8 @@
 """统一检索：一条查询词同时试「从者（含自定义别名）/ 礼装 / 御主衣服」三个维度。
 
 给 ``fgo<任意词>`` 用：先查用户自定义别名（精确命中，优先级最高），
-再按内置数据查三类；跨类型命中时返回多组，由调用方列候选让用户收窄。
+再按内置数据查三类；跨类型命中时由调用方用 ``pick_default`` 取默认项。
+默认口径：从者 → 礼装 → 御主衣服；同类型内图鉴编号小的（本体）优先。
 
 优先级别搞混：别名是「用户说了算」的，所以放在最前面；
 内置数据内部保持 从者 → 礼装 → 御主衣服 的顺序。
@@ -17,9 +18,11 @@ from .db import (
     find_mystic_codes,
     find_servants,
     load_entity,
+    sort_default,
 )
 
 TYPE_CN = {"servant": "从者", "ce": "礼装", "mystic": "御主衣服"}
+TYPE_ORDER = ("servant", "ce", "mystic")
 
 _SEARCHERS = (
     ("servant", find_servants),
@@ -70,12 +73,41 @@ def resolve(query: str, scope: str, allow_cno: bool = True) -> list[tuple[str, l
         if rows:
             out.append((etype, rows))
 
-    # 名称完全一致的优先（避免从者「摩根」被礼装「摩根尼亚物语」拖进模糊匹配）
-    exact = [(t, [r for r in rows if _get(r, "name") == q]) for t, rows in out]
-    exact = [(t, rs) for t, rs in exact if rs]
-    if exact:
-        return exact
+    # 不在这里做跨类型 exact 过滤：类型优先级统一由 pick_default 决定
+    # （从者 > 礼装 > 御主衣服；同类型内图鉴编号小的是本体）。
     return out
+
+
+def pick_default_row(etype: str, rows):
+    """同类型内取默认行：按图鉴编号/数字 ID 升序的第一个；空返回 None。"""
+    ordered = sort_default(etype, rows)
+    return ordered[0] if ordered else None
+
+
+def pick_default(matches):
+    """从 resolve() 的多类型结果里取默认项，返回 (etype, row) 或 None。
+
+    类型优先：从者 → 礼装 → 御主衣服；同类型内按 sort_default（本体优先）。
+    """
+    groups: dict[str, list] = {}
+    for etype, rows in matches or []:
+        if rows:
+            groups.setdefault(etype, []).extend(rows)
+    for etype in TYPE_ORDER:
+        rows = groups.get(etype)
+        if rows:
+            row = pick_default_row(etype, rows)
+            if row is not None:
+                return etype, row
+    for etype, rows in matches or []:
+        if rows:
+            return etype, rows[0]
+    return None
+
+
+def resolve_default(query: str, scope: str, allow_cno: bool = False):
+    """resolve + pick_default 的便捷入口；无命中返回 None。"""
+    return pick_default(resolve(query, scope, allow_cno=allow_cno))
 
 
 def _get(row, key, default=""):

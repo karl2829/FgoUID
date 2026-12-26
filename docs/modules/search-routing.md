@@ -16,7 +16,7 @@ depends: [alias, wiki-data]
 
 ## 0. 30 秒摘要
 
-- 是什么：决定「用户这句话走哪条指令 / 指向哪个实体」，以及候选列表、静默、编号/别名规则。
+- 是什么：决定「用户这句话走哪条指令 / 指向哪个实体」，以及多命中默认项、静默、编号/别名规则。
 - 给谁用：所有指令入口；用户感知最强的一层。
 - 关键文件：`commands/search_routing.py`（`fgo_any` 自由查询/空格分发）、`commands/runtime.py`（SV 初始化与延迟注册顺序表）、`core/search.py`（跨类型检索）、
   `core/parsing.py`（参数解析）、`core/db.py`（名称/编号/别名查询）。
@@ -28,7 +28,7 @@ depends: [alias, wiki-data]
 - 目标：
   1. 显式指令优先，内置指令不被自由查询重复回复。
   2. 自由查询只在名称/别名命中时出卡；不命中静默。
-  3. 多候选给收窄方式，不替用户猜。
+  3. 多候选不再列候选：自动出默认项（类型优先 从者 → 礼装 → 御主衣服；同类型图鉴编号最小/本体）；仍可用职阶/星级/类型前缀显式收窄。
 - 非目标：模糊纠错（“你抽到摩根了吗”不响应）。
 
 ## 2. 前置知识
@@ -58,7 +58,7 @@ depends: [alias, wiki-data]
 | 输出 | 形式 | 说明 |
 |---|---|---|
 | 卡片 | PNG | 从者/礼装/御主衣服卡 |
-| 候选列表 | 文字 | 多命中：`· 类型｜职阶 ★N｜名字 → 收窄提示` |
+| 默认项出卡 | PNG | 多命中不列候选，自动选默认项（从者 > 礼装 > 御主衣服；同类型图鉴编号/数字 ID 最小）|
 | 静默 | 无回复 | 自由查询未命中 |
 | 用法/错误 | 文字 | 显式指令参数缺失时 |
 
@@ -71,7 +71,7 @@ depends: [alias, wiki-data]
 3. 抽卡记录类词序（含“抽卡/召唤”+“记录”）统一走记录卡。
 4. 解析套号（末尾 1–2 位数字）→ 解析进度后缀 → 去标点。
 5. `fgo<名称>别名` → 别名卡；否则 `search.resolve(..., allow_cno=False)`。
-6. 别名精确命中直接出卡；否则只保留「名称完全一致 / 以查询词开头」的结果；仍无 → 静默。
+6. 别名精确命中直接出卡；否则只保留「名称完全一致 / 以查询词开头」的结果；仍无 → 静默；多类型或多条目命中按默认项出卡（从者 > 礼装 > 御主衣服，同类型本体优先）。
 
 **个人数据长指令（2026-12-11）**：`我的硬币` / `我的图鉴` / `我的从者` / `我的百级从者` 注册为精确命令；**裸 `fgo我的` 不再是档案别名**（2026-12-25 移除，`我的…` 指令太多，统一用完整词），因此不再需要靠长命令优先级抢。空格式 `fgo 我的硬币` 等由 `_SPACE_CMD` 兜底。旧 `硬币`/`图鉴` 保留为兼容别名。
 
@@ -106,8 +106,11 @@ depends: [alias, wiki-data]
 
 - 显式指令未命中 → 提示“未找到 + 用法/收窄建议”。
 - 自由查询未命中 → **静默**（日志 debug）。
-- 多候选：从者用 `candidate_text`（带职阶/星级/图鉴号），跨类型用 `_entity_rows`。
-- 从者同名多形态提示：`fgo从者 <职阶中文> <星级>星 <名>`。
+- 多命中不再列候选：`core/search.py::pick_default()` 取默认项；
+  类型优先 从者 → 礼装 → 御主衣服；同类型由 `core/db.py::sort_default()` 按图鉴编号/数字 ID 升序（本体最小）。
+  自由查询 `fgo_any` 仍先按「完全一致/前缀」过滤，再取默认；别名精确命中优先。
+- `find_servants` / `find_ces` / `find_mystic_codes` 的返回序列已按本体优先排序，调用方直接取 `[0]`。
+- 显式收窄仍有效：`fgo从者 <职阶中文> <星级>星 <名>`、`fgo礼装 <名>`、`fgo御主衣服 <名>`、`fgo别名 添加 礼装 ...`。
 
 ### 5.4 参数约定
 
@@ -126,10 +129,11 @@ depends: [alias, wiki-data]
 | 自由查询 | `commands/search_routing.py::fgo_any` | `on_prefix("")`；套号/进度/别名/静默；`fgo<名>技能`、`fgo<名>素材[规划]` 等后缀分流 |
 | 从者素材 | `commands/wiki_data.py::fgo_servant`、`commands/search_routing.py::fgo_any` | `fgo从者素材[规划]` 子路由与 `fgo<名>素材[规划]` 后缀；`素材规划` 先于 `素材`；公共 `_servant_material_public` / 个人 `_servant_material_plan` |
 | 资料细分 | `commands/wiki_data.py::fgo_servant`、`commands/runtime.py::_send_detail_arg`、`core/servant_detail.py::parse_query` | 精确式编号/套号；无空格名字不响应 |
-| 跨类型检索 | `core/search.py::resolve` | 自定义别名 → 内置别名 → 三类检索；`allow_cno` |
-| 名称/编号 | `core/db.py::find_servants/find_ces` | 编号/名称/别名顺序 |
+| 跨类型检索 | `core/search.py::resolve` | 自定义别名 → 内置别名 → 三类检索；返回全类型命中；`allow_cno` |
+| 默认项 | `core/search.py::pick_default/pick_default_row`、`core/db.py::sort_default` | 类型优先 从者→礼装→御主衣服；同类型按图鉴编号/数字 ID 最小（本体） |
+| 名称/编号 | `core/db.py::find_servants/find_ces/find_mystic_codes` | 编号/名称/别名顺序；返回值按本体排序 |
 | 查询解析 | `core/db.py::parse_servant_query`、`parse_cno` | 名字/职阶/星级；`No.2` 等格式 |
-| 候选文案 | `commands/runtime.py::candidate_text/_reply_matches` | 候选与收窄 |
+| 默认出卡 | `commands/runtime.py::_reply_matches`、`core/search.py::pick_default` | 多命中直接按默认项出对应类型卡（不再列候选）|
 | 空格兼容 | `commands/search_routing.py::fgo_space_dispatch` | `fgo 从者 xxx` |
 
 数据流：
@@ -137,7 +141,7 @@ depends: [alias, wiki-data]
 ```text
 消息 → 指令匹配 → fgo_any（自由查询）
      → resolve(allow_cno=False) → 名称/别名命中 → 出卡
-     → 多候选 → 文字列表（静默条件：无命中）
+     → 多命中 → pick_default（类型优先+本体优先）→ 出默认卡（静默条件：无命中）
 ```
 
 ## 7. 配置与开关
@@ -161,7 +165,7 @@ depends: [alias, wiki-data]
 ## 9. 已知限制与坑
 
 - `on_prefix("")` 会收到所有 `fgo` 开头消息，必须用 `KNOWN_SUBCOMMANDS` 跳过内置指令，否则双回复。
-- 自由查询的“名称完全一致/前缀”过滤在别名捷径之后；改顺序会影响 `fgo玉藻前 术` 这类带职阶写法。
+- 自由查询的“名称完全一致/前缀”过滤在别名捷径之后；改顺序会影响 `fgo玉藻前 术` 这类带职阶写法。多命中一律取默认项，不再给候选列表；需要其他形态用职阶/星级/完整名显式指定。
 - 套号解析在自由查询里只对从者有意义；`fgo卡池 2` 不会被误当套号（显式指令独立）。
 - 静默是产品规则：不要为了“友好”给自由查询加未找到提示。
 
@@ -169,7 +173,7 @@ depends: [alias, wiki-data]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
-| 2026-12-26 | 抽卡排行/抽卡群排行补入 `KNOWN_SUBCOMMANDS` 与 `_SPACE_CMD` 空格分发；帮助文案补 `抽卡群排行` 别名 | 本次 |
+| 2026-12-26 | 多候选不再列候选：统一默认项（类型优先 从者→礼装→御主衣服；同类型图鉴编号/数字 ID 最小/本体）；`resolve` 返回全类型命中、`pick_default` 选默认；`find_*` 返回值按本体排序；所有实体名称/别名查询（含别名添加、特攻对象、资料/立绘/素材、硬币、年度从者、阵容、羁绊户口/礼装）改用默认；`fgo宝石翁` 等 overrides 别名豁免前缀过滤 | 本次 |
 | 2026-12-25 | 新增 `fgo从者素材[规划]` 子路由与 `fgo<名>素材[规划]` 后缀；`素材规划` 先于 `素材`；`素材` 继续跳过自由查询，`fgo素材` 掉落查询不受影响 | 本次 |
 | 2026-12-25 | 共享 `commands/runtime.py` 新增羁绊户口从者反查分支，本模块行为未变 | 本次 |
 | 2026-12-23 | 共享 `commands/runtime.py`/卡池数据读取更新（特殊池可获得名单字段），本模块行为未变 | 本次 |

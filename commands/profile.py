@@ -10,11 +10,9 @@ from .runtime import (
     _rate_limited,
     _send_servant_material_card,
     asyncio,
-    candidate_text,
     find_servants,
     image_on,
     logger,
-    parse_servant_query,
     quality_of,
     sv,
     time,
@@ -312,9 +310,6 @@ async def _send_servant_material_plan(bot: Bot, ev: Event, arg: str, *,
         if silent:
             return
         return await bot.send(f"未找到从者：{arg}")
-    if len(rows) > 1:
-        shown = parse_servant_query(arg)[0] or arg
-        return await bot.send(candidate_text(rows, shown))
 
     holdings = None
     owner: dict = {}
