@@ -51,7 +51,7 @@ FGO_OPEN_DATES = {
     "android": date(2016, 10, 13),
 }
 FGO_OPEN_DEFAULT = FGO_OPEN_DATES["ios"]
-# 年度从者全身立绘（最终再临）与 XP 半身像（窄立绘）；与 grand_view 共用缓存名
+# 年度从者全身立绘（三破 b@1）与半身像（NarrowFigure）；与 grand_view 共用缓存名
 FULL_ART_URL = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}b@1.png"
 NARROW_ART_URL = "https://static.atlasacademy.io/JP/NarrowFigure/{0}/{0}@0.png"
 
@@ -617,8 +617,8 @@ def build_xp(model: dict, *, featured_map: dict | None = None,
             "tagline": tagline,
             "face": f"face_{sid}.png",
             "face_url": FACE.format(sid),
-            "art": f"art_{sid}_3.png",
-            "art_url": FULL_ART_URL.format(sid),
+            "half": f"art_{sid}_n.png",
+            "half_url": NARROW_ART_URL.format(sid),
         })
     favorite = None
     if fav_info:
@@ -810,45 +810,6 @@ def build_annual_servant(model: dict, xp: dict | None = None,
     }
 
 
-def build_xp_portrait(xp: dict | None) -> dict | None:
-    """XP 半身像：优先中意从者，其次 UP 榜首；背光强度绑定首要 XP 百分比。"""
-    xp = xp or {}
-    fav = xp.get("favorite") or {}
-    top_list = xp.get("top") or []
-    top = top_list[0] if top_list else {}
-    src = fav if fav.get("svt_id") else (top if top.get("svt_id") else None)
-    if not src:
-        return None
-    try:
-        sid = int(src.get("svt_id") or 0)
-    except (TypeError, ValueError):
-        return None
-    if not sid:
-        return None
-    personas = xp.get("personas") or []
-    persona = personas[0] if personas else {}
-    try:
-        share = float(persona.get("share") or 0)
-    except (TypeError, ValueError):
-        share = 0.0
-    if share <= 0 and top:
-        try:
-            share = float(top.get("share") or 0)
-        except (TypeError, ValueError):
-            share = 0.0
-    role = "favorite" if fav.get("svt_id") else "top"
-    return {
-        "svt_id": sid,
-        "name": str(src.get("name") or ""),
-        "class_cn": str(src.get("class_cn") or ""),
-        "role": role,
-        "art": f"art_{sid}_n.png",
-        "art_url": NARROW_ART_URL.format(sid),
-        "share": round(max(0.0, min(100.0, share)), 1),
-        "persona": str(persona.get("label") or ""),
-    }
-
-
 # ---------------- 玩法标签（年度总结关键词） ----------------
 
 STYLE_GRIND_CLEARS = 1500           # 去重后战历口径（2026-12-25 校准）
@@ -908,7 +869,7 @@ def build_style(model: dict, *, draws: int | None = None,
 def pool_portrait(pool: dict | None, model: dict, *,
                   featured_map: dict | None = None,
                   svt_info: dict | None = None) -> dict | None:
-    """最欧/最非池的从者半身像：优先该池今年首次获得的 5★，否则 featured 5★。"""
+    """最高/最低出货池的从者半身像：优先该池今年首次获得的 5★，否则 featured 5★。"""
     if not isinstance(pool, dict):
         return None
     gids = {int(g) for g in (pool.get("gids") or []) if int(g or 0)}
@@ -1023,12 +984,23 @@ def build(model: dict, saved_at: int | None = None,
     worst = min(pool_cmp, key=lambda p: (p["rate"], -p["draws"])) if pool_cmp else None
     if best is not None and worst is not None and best is worst:
         worst = None
-    if best is not None:
-        best = dict(best)
-        best["portrait"] = pool_portrait(best, model)
-    if worst is not None:
-        worst = dict(worst)
-        worst["portrait"] = pool_portrait(worst, model)
+    def _pool_meta(pool: dict | None) -> dict | None:
+        if pool is None:
+            return None
+        out = dict(pool)
+        out["portrait"] = pool_portrait(out, model)
+        try:
+            pr = float(out.get("rate") or 0)
+        except (TypeError, ValueError):
+            pr = 0.0
+        tier, desc, color = _rating(pr)
+        out["tier"] = tier
+        out["tier_desc"] = desc
+        out["tier_color"] = color
+        out["tier_style"] = _rating_style(pr)
+        return out
+    best = _pool_meta(best)
+    worst = _pool_meta(worst)
 
     # 五星墙：重复多的、早获得的排前面；头像名/地址在这里定死，不依赖记录卡的字段
     wall = []
@@ -1095,7 +1067,6 @@ def build(model: dict, saved_at: int | None = None,
 
     style = build_style(model, draws=draws, battles=battles)
     xp = build_xp(model)
-    xp["portrait"] = build_xp_portrait(xp)
     annual_servant = build_annual_servant(model, xp, annual_svt_id, meta=meta)
     ident = player_identity.build(model, "")
     push = model.get("push") or {}
@@ -1214,10 +1185,12 @@ def text(model: dict) -> str:
         lines.append("玩法标签：" + " / ".join(str(x) for x in st["tags"]))
     lines.append(f"今年抽卡 {model['draws']:,} 抽，五星 {model['five']} 个"
                  f"（不重复 {model['unique']} 位），出货率 {model['rate']:.2f}%")
-    for p, label in ((model.get("best_pool"), "最欧"), (model.get("worst_pool"), "最非")):
+    for p, label in ((model.get("best_pool"), "最高出货池"),
+                     (model.get("worst_pool"), "最低出货池")):
         if p:
+            tier = f' · {p["tier"]}' if p.get("tier") else ""
             lines.append(f'{label}：{p["name"]}（{p["draws"]:,} 抽 {p["five"]} 个五星 '
-                         f'{p["rate"]:.2f}%）')
+                         f'{p["rate"]:.2f}%{tier}）')
     tail = f'福袋 {model["bag_times"]} 次（命中 {model["bag_five"]} 个'
     if model.get("unknown_n"):
         tail += f'，{model["unknown_n"]} 个未定位'

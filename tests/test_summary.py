@@ -159,7 +159,7 @@ def test_build_empty_without_data():
 
 def test_text_fallback():
     txt = summary.text(summary.build(_model()))
-    assert "2026" in txt and "700" in txt and "最欧" in txt
+    assert "2026" in txt and "700" in txt and "最高出货池" in txt
     assert "第 11 年" in txt
 
 
@@ -425,7 +425,6 @@ def test_template_placeholders_all_filled_and_v6_layout():
     assert 'stroke-dasharray="' in html
     assert "年度从者" in html and "SERVANT OF THE YEAR" in html
     assert data["annual_servant"] is not None
-    assert "正月卡池" in html
     assert "战历" in html and "终章击退战" in html
     assert 'src=""' not in html
     for key in ("年度回望", "2027", "下一站", "TO BE CONTINUED", "DATA NOTES",
@@ -434,7 +433,7 @@ def test_template_placeholders_all_filled_and_v6_layout():
         assert key not in html
     assert "年度总结" in html and "YEAR IN KEYWORDS" in html
     for label in ("年度称号", "玩法标签", "欧非评级", "年度从者",
-                  "年度 XP", "年度 UP", "最欧池", "最非池"):
+                  "年度 XP", "年度 UP", "最高出货", "最低出货"):
         assert label in html
     for key in ("master_figure_equip00001.png", "master_face_equip00001.png",
                 "item_100.png", "battle-zone", "xpwrap", "annual", "kwgrid"):
@@ -483,30 +482,29 @@ def test_xp_top_five_and_rendered_rows():
                           strong_ids=set())
     assert xp["available"] is True and len(xp["top"]) == 5
     assert {x["svt_id"] for x in xp["top"]} == {100100, 300800, 604200, 504500, 100300}
+    assert all(x.get("half", "").endswith("_n.png") for x in xp["top"])
     bm = _battle_model()
     bm["seq_days"] = 100
     bm["saved_at"] = _ts(2026, 4, 10)
     data = summary.build(bm, saved_at=bm["saved_at"], region="安卓", uid="000000001")
     data["xp"] = xp
     html = summary_html(data)
-    assert html.count('class="xpsvt"') == 5
+    assert html.count('class="xpsvt') == 5
     assert 'class="xptop"' in html
     assert 'class="xprow"' not in html and 'class="xpbar"' not in html
-    assert all(x.get("art", "").endswith("_3.png") for x in xp["top"])
+    assert "art_100100_n.png" in html
     assert 'class="xpsub xplist"' in html
     assert ".ometa{font-size:12.5px" in html
     assert ".apcircle .apple{width:36px" in html
     assert ".xplist{font-size:9px;color:var(--txt3);margin-top:15px" in html
 
-
-def test_favorite_used_for_xp_portrait_but_no_favorite_card():
+def test_favorite_weighted_but_not_duplicated_as_xp_portrait():
     m = _battle_model()
     m["seq_days"] = 100
     m["saved_at"] = _ts(2026, 4, 10)
     m["push"] = {"name": "中意萝莉", "svt_id": 100300,
                  "face": "face_100300.png", "face_url": "https://example.invalid/100300.png"}
     data = summary.build(m, saved_at=m["saved_at"], region="安卓", uid="000000001")
-    # 中意从者仍参与 XP 画像权重；V6 用半身像呈现，不再放旧的中意从者卡/成分条
     assert data["owner"]["push_name"] == "中意萝莉"
     data["xp"] = {
         "available": True, "tags": ["熟女党", "强度党", "兽控"],
@@ -518,20 +516,16 @@ def test_favorite_used_for_xp_portrait_but_no_favorite_card():
         "favorite": {"svt_id": 100300, "name": "中意萝莉", "class_cn": "弓兵",
                      "tags": ["萝莉控"], "face": "face_100300.png",
                      "face_url": "https://example.invalid/100300.png"},
-        "portrait": {"svt_id": 100300, "name": "中意萝莉", "class_cn": "弓兵",
-                     "role": "favorite", "art": "art_100300_n.png",
-                     "art_url": "https://example.invalid/n.png",
-                     "share": 66.7, "persona": "熟女党"},
     }
     html = summary_html(data)
     assert "测试诊断" in html
-    for gone in ("偏好成分", "<div class=\"push", "<div class=\"xpfav", "xpbars"):
+    for gone in ("偏好成分", "<div class=\"push", "<div class=\"xpfav",
+                 "xpbars", "xpfigframe", "xpfigwrap", "xpright"):
         assert gone not in html
-    assert 'class="xpfigframe"' in html and 'art_100300_n.png' in html
-    assert 'class="xpright"' not in html
     assert 'class="xpdiag"' in html
-    # 半身像亮度/背光随首要 XP 百分比变化
-    assert "opacity:0.72" in html  # 0.16 + 0.84 * 0.667
+    assert "中意从者" not in html
+    # 前 5 UP 为空时不渲染半身像卡片，也不凭空补一个中意从者
+    assert 'class="xptop"' not in html
 
 def test_xp_unavailable_renders_clean_right_column():
     m = _battle_model()
@@ -593,7 +587,7 @@ def test_keywords_replace_final_prose():
     html = summary_html(data)
     assert "年度总结" in html and "YEAR IN KEYWORDS" in html
     for label in ("年度称号", "玩法标签", "欧非评级", "年度从者",
-                  "年度 XP", "年度 UP", "最欧池", "最非池"):
+                  "年度 XP", "年度 UP", "最高出货", "最低出货"):
         assert label in html
     for bad in ("2027", "年度回望", "下一站", "TO BE CONTINUED",
                 "FINAL_COPY_SETS", "final_copy_index", "YEAR_COPY", "NEXT_COPY"):
@@ -641,32 +635,43 @@ def test_login_share_ring_rendered_from_percentage():
 
 
 def test_annual_servant_auto_and_manual_override():
-    base = _model(grid_year=[
-        {"svt_id": 100, "name": "阿尔托莉雅", "count": 2,
-         "pool_id": 1, "ts": _ts(2026, 1, 5)},
-        {"svt_id": 200, "name": "摩根", "count": 5,
-         "pool_id": 2, "ts": _ts(2026, 8, 8)},
-    ])
+    base = _model(
+        grid_year=[
+            {"svt_id": 100, "name": "阿尔托莉雅", "count": 2,
+             "pool_id": 1, "ts": _ts(2026, 1, 5)},
+            {"svt_id": 200, "name": "摩根", "count": 5,
+             "pool_id": 2, "ts": _ts(2026, 8, 8)},
+        ],
+        year_pool_draws=[
+            {"gid": 1, "name": "福袋", "kind": "福袋", "draws": 11, "ts": 0},
+            {"gid": 2, "name": "摩根池", "kind": "限定", "draws": 100, "ts": 0},
+        ],
+        pool_five={"1": 1, "2": 1},
+    )
+    meta = {"usv_raw": {
+        "100": {"lv": "90", "treasureDeviceLv1": "2"},
+        "200": {"lv": "120", "treasureDeviceLv1": "5"},
+    }}
     xp = {"draws_by_svt": {100: 300, 200: 50}, "top": [], "personas": []}
-    auto = summary.build_annual_servant(base, xp)
-    # 自动优先「年度 UP 投入抽数」，其次获得次数
-    assert auto["svt_id"] == 100 and auto["pinned"] is False
-    assert auto["count"] == 2 and auto["draws"] == 300
-    assert auto["first_date"] == "2026-01-05"
-    assert auto["art"] == "art_100_3.png"
-    assert auto["art_url"].endswith("/CharaGraph/100/100b@1.png")
-    pinned = summary.build_annual_servant(base, xp, annual_svt_id=200)
-    assert pinned["svt_id"] == 200 and pinned["pinned"] is True
-    assert pinned["draws"] == 50 and pinned["art"] == "art_200_3.png"
-    # 指定了非今年五星：回退自动选择，不写错图
-    fallback = summary.build_annual_servant(base, xp, annual_svt_id=999)
-    assert fallback["svt_id"] == 100 and fallback["pinned"] is False
-    # 没有今年五星：返回 None，卡片显示占位而非编造
+    auto = summary.build_annual_servant(base, xp, meta=meta)
+    # 100 的 UP 投入更高，但新规则按 出货率/等级/宝具/中意 综合评分：
+    # 200 等级 120、宝具 5 -> 综合分更高
+    assert auto["svt_id"] == 200 and auto["pinned"] is False
+    assert auto["count"] == 5 and auto["draws"] == 50
+    assert auto["lv"] == 120 and auto["np"] == 5
+    assert auto["pool_rate"] == 1.0
+    assert auto["first_date"] == "2026-08-08"
+    assert auto["art"] == "art_200_3.png"
+    assert auto["art_url"].endswith("/CharaGraph/200/200b@1.png")
+    pinned = summary.build_annual_servant(base, xp, annual_svt_id=100, meta=meta)
+    assert pinned["svt_id"] == 100 and pinned["pinned"] is True
+    assert pinned["draws"] == 300 and pinned["art"] == "art_100_3.png"
+    fallback = summary.build_annual_servant(base, xp, annual_svt_id=999, meta=meta)
+    assert fallback["svt_id"] == 200 and fallback["pinned"] is False
     assert summary.build_annual_servant(_model(grid_year=[]), xp) is None
     html = summary_html(summary.build(_model(grid_year=[]),
                                       saved_at=_ts(2026, 4, 10), region="安卓"))
     assert "年度从者待定" in html
-
 
 def test_annual_servant_renders_full_body_art_and_traits():
     m = _battle_model()
@@ -686,40 +691,29 @@ def test_annual_servant_renders_full_body_art_and_traits():
     assert data2["annual_servant"]["pinned"] is False
 
 
-def test_xp_portrait_prefers_favorite_and_glow_scales():
+def test_xp_top_uses_half_body_and_draw_highlight():
     xp = {
-        "favorite": {"svt_id": 301300, "name": "斯卡哈", "class_cn": "枪兵"},
-        "top": [{"svt_id": 4000100, "name": "U-奥尔加玛丽", "class_cn": "兽",
-                 "share": 34.2}],
-        "personas": [{"label": "熟女党", "share": 96.5},
-                     {"label": "专一党", "share": 53.4}],
+        "tags": ["熟女党"], "personas": [{"label": "熟女党", "share": 96.5}],
+        "top": [
+            {"svt_id": 4000100, "name": "U-奥尔加玛丽", "class_cn": "兽",
+             "draws": 375, "half": "art_4000100_n.png",
+             "half_url": "https://example.invalid/4000100.png"},
+            {"svt_id": 301300, "name": "斯卡哈", "class_cn": "枪兵",
+             "draws": 50, "half": "art_301300_n.png",
+             "half_url": "https://example.invalid/301300.png"},
+        ],
+        "verdict": "测试诊断",
     }
-    p = summary.build_xp_portrait(xp)
-    assert p["role"] == "favorite" and p["svt_id"] == 301300
-    assert p["art"] == "art_301300_n.png"
-    assert p["art_url"].endswith("/NarrowFigure/301300/301300@0.png")
-    assert p["share"] == 96.5 and p["persona"] == "熟女党"
-    xp2 = dict(xp, favorite=None)
-    p2 = summary.build_xp_portrait(xp2)
-    assert p2["role"] == "top" and p2["svt_id"] == 4000100
-    # 百分比越高，背光和提亮越强
-    low = {"favorite": {"svt_id": 300, "name": "测试", "class_cn": "枪兵"},
-           "top": [], "personas": [{"label": "均衡", "share": 20.0}]}
-    p_low = summary.build_xp_portrait(low)
-    assert p_low["share"] == 20.0
-    model_hi = {"xp": {"personas": [{"label": "熟女党", "share": 96.5}],
-                       "portrait": p, "top": [], "verdict": "x"}}
-    model_lo = {"xp": {"personas": [{"label": "均衡", "share": 20.0}],
-                       "portrait": p_low, "top": [], "verdict": "x"}}
-    hi_html = summary_card._xp_zone(model_hi)
-    lo_html = summary_card._xp_zone(model_lo)
-    hi_glow = float(hi_html.split('class="xpfigglow" style="opacity:', 1)[1].split('"', 1)[0])
-    lo_glow = float(lo_html.split('class="xpfigglow" style="opacity:', 1)[1].split('"', 1)[0])
-    assert hi_glow > lo_glow and hi_glow > 0.9 and lo_glow < 0.5
-    assert "熟女党" in hi_html and "96.5%" in hi_html
-    assert "xpfigveil" in hi_html and "xpfigframe" in hi_html
-    assert summary.build_xp_portrait({"favorite": None, "top": [], "personas": []}) is None
-
+    html = summary_card._xp_zone({"xp": xp})
+    assert html.count('class="xpsvt') == 2
+    assert 'class="xpsvt top"' in html
+    assert "art_4000100_n.png" in html and "art_301300_n.png" in html
+    assert "xpfig" not in html and "xpbar" not in html
+    styles = [chunk.split('style="', 1)[1].split('"', 1)[0]
+              for chunk in html.split('class="xpsart"')[1:]]
+    # 第一张（375 抽）高亮/更不透明；第二张（50 抽）更暗
+    assert "opacity:1.00" in styles[0] and "opacity:0.58" in styles[1]
+    assert "box-shadow:0 0 34px" in styles[0]
 
 def test_wall_avatars_enlarged_and_limit_kept():
     assert summary_card.WALL_SHOW == 12
@@ -782,7 +776,7 @@ def test_annual_scoring_combines_rate_level_np_and_favorite():
     assert "首次池出货率 <b>1.00%</b>" in html
 
 
-def test_pool_comparison_only_uses_known_year_five_pools_and_shows_portrait():
+def test_pool_comparison_only_uses_known_year_five_pools_and_shows_rating():
     bad = _model(
         grid_year=[],
         year_pool_draws=[
@@ -792,9 +786,11 @@ def test_pool_comparison_only_uses_known_year_five_pools_and_shows_portrait():
         pool_five={},
     )
     d_bad = summary.build(bad, saved_at=_ts(2026, 4, 10), region="安卓")
-    # 没有今年新获五星归属的池不参与比较，不再显示 330 抽 0 五星的「最非池」
+    # 没有今年新获五星归属的池不参与比较，不再显示 330 抽 0 五星的最低出货池
     assert d_bad["best_pool"] is None and d_bad["worst_pool"] is None
-    assert "最非的池 · 暂无" in summary_html(d_bad)
+    html_bad = summary_html(d_bad)
+    assert "出货率最高" in html_bad and "出货率最低" in html_bad
+    assert "330抽无记录池" not in html_bad
 
     model = _model(
         grid_year=[
@@ -814,9 +810,34 @@ def test_pool_comparison_only_uses_known_year_five_pools_and_shows_portrait():
     d = summary.build(model, saved_at=_ts(2026, 4, 10), region="安卓")
     assert d["best_pool"]["name"] == "好池"
     assert d["worst_pool"]["name"] == "非池"
+    assert d["best_pool"]["tier"] == "人理守护者"
+    assert d["worst_pool"]["tier"] == "终局非酋"
     assert d["best_pool"]["portrait"]["art"] == "art_100_n.png"
     assert d["worst_pool"]["portrait"]["art"] == "art_200_n.png"
     html = summary_html(d)
     assert 'class="poolfig"' in html and "art_100_n.png" in html
     assert "art_200_n.png" in html and "旧5星330池" not in html
+    assert "好池" not in html and "非池" not in html  # 卡片不再写池名
     assert "仅比较有今年新获五星归属" in html
+    assert "人理守护者" in html and "终局非酋" in html
+
+
+def test_pool_rating_uses_official_1_percent_baseline():
+    model = _model(
+        grid_year=[{"svt_id": 100, "name": "从者A", "count": 1,
+                    "pool_id": 701, "ts": _ts(2026, 2, 2)}],
+        year_pool_draws=[{"gid": 701, "name": "1.33池", "kind": "限定",
+                          "draws": 375, "ts": 0}],
+        pool_five={"701": 5},
+    )
+    d = summary.build(model, saved_at=_ts(2026, 4, 10), region="安卓")
+    assert d["worst_pool"] is None
+    p = d["best_pool"]
+    assert p["rate"] == pytest.approx(5 / 375 * 100)
+    # 1.33% 高于官方 1% 基准：应判为欧皇档，而不是「非」
+    assert p["tier"] == "异闻带欧皇" and "非" not in p["tier"]
+    html = summary_html(d)
+    assert "异闻带欧皇" in html
+    assert "最高出货" in html and "1.33%" in html
+    assert "375" in html and "5" in html
+    assert "1.33池" not in html  # 移除卡池长名
