@@ -29,6 +29,8 @@ from . import player_identity
 
 # 要比较「最欧 / 最非」的池，至少抽这么多才参与
 MIN_POOL_DRAWS = 30
+# 年度从者综合评分权重（各项在候选间 min-max 归一化后加权，合计 1.0）
+ANNUAL_WEIGHTS = {"rate": 0.40, "lv": 0.25, "np": 0.25, "favorite": 0.10}
 
 # 年终总结开放日：默认 12-27 ~ 次年 1-15。
 # 2026 年按维护者安排提前到 12-24 开放用于实机验证（仅该年，其他年份仍 12-27）。
@@ -241,7 +243,7 @@ def _pool_rows(model: dict) -> list[dict]:
         ent["gids"].add(int(p.get("gid") or 0))
     out = []
     for ent in merged.values():
-        ent.pop("gids", None)
+        ent["gids"] = sorted(int(g) for g in ent.get("gids", set()) if int(g or 0))
         if ent["draws"] <= 0:
             continue
         ent["rate"] = ent["five"] / ent["draws"] * 100
@@ -615,6 +617,8 @@ def build_xp(model: dict, *, featured_map: dict | None = None,
             "tagline": tagline,
             "face": f"face_{sid}.png",
             "face_url": FACE.format(sid),
+            "art": f"art_{sid}_3.png",
+            "art_url": FULL_ART_URL.format(sid),
         })
     favorite = None
     if fav_info:
@@ -648,7 +652,7 @@ def build_xp(model: dict, *, featured_map: dict | None = None,
 
 
 def _year_five_map(grid_year: list[dict]) -> dict[int, dict]:
-    """年度五星按 svt_id 聚合：获得次数、最早获得时间、名称。"""
+    """年度五星按 svt_id 聚合：获得次数、最早获得时间、名称、首次获得池。"""
     out: dict[int, dict] = {}
     for g in grid_year or []:
         if not isinstance(g, dict):
@@ -657,29 +661,112 @@ def _year_five_map(grid_year: list[dict]) -> dict[int, dict]:
             sid = int(g.get("svt_id") or 0)
             count = int(g.get("count") or 1)
             ts = int(g.get("ts") or 0)
+            pool_id = int(g.get("pool_id") or 0)
         except (TypeError, ValueError):
             continue
         if not sid or count <= 0:
             continue
         ent = out.setdefault(sid, {"svt_id": sid, "name": "", "count": 0,
-                                   "first_ts": 0})
+                                   "first_ts": 0, "pool_id": 0})
         if not ent["name"] and str(g.get("name") or ""):
             ent["name"] = str(g.get("name") or "")
         ent["count"] += count
         if ts > 0 and (ent["first_ts"] <= 0 or ts < ent["first_ts"]):
             ent["first_ts"] = ts
+            ent["pool_id"] = pool_id
+        elif not ent["pool_id"] and pool_id:
+            ent["pool_id"] = pool_id
     return out
 
 
+def _gid_pool_map(model: dict) -> dict[int, dict]:
+    """单个 gid 的抽数/五星/出货率（不合并同名池；用于年度从者首次池）。"""
+    out: dict[int, dict] = {}
+    for p in model.get("year_pool_draws") or []:
+        if not isinstance(p, dict):
+            continue
+        try:
+            gid = int(p.get("gid") or 0)
+            draws = int(p.get("draws") or 0)
+        except (TypeError, ValueError):
+            continue
+        if not gid:
+            continue
+        ent = out.setdefault(gid, {"gid": gid, "name": "", "kind": "",
+                                   "draws": 0, "five": 0, "rate": 0.0})
+        ent["draws"] += max(0, draws)
+        if str(p.get("name") or ""):
+            ent["name"] = str(p.get("name") or "")
+        if str(p.get("kind") or ""):
+            ent["kind"] = str(p.get("kind") or "")
+    five = _pool_five_map(model, list(out))
+    for gid, ent in out.items():
+        ent["five"] = int(five.get(gid, 0) or 0)
+        ent["rate"] = (ent["five"] / ent["draws"] * 100) if ent["draws"] > 0 else 0.0
+    return out
+
+
+def _minmax(values: list[float]) -> list[float]:
+    if not values:
+        return []
+    lo, hi = min(values), max(values)
+    if hi <= lo:
+        return [0.0] * len(values)
+    return [(v - lo) / (hi - lo) for v in values]
+
+
 def build_annual_servant(model: dict, xp: dict | None = None,
-                         annual_svt_id: int | None = None) -> dict | None:
-    """年度从者：今年已获得的五星；手动指定优先，否则按 UP 投入选。"""
+                         annual_svt_id: int | None = None,
+                         meta: dict | None = None) -> dict | None:
+    """年度从者：今年已获得的五星；手动指定优先，否则按综合评分选。
+
+    综合评分（候选间 min-max 归一化后加权）：首次获得池出货率 40%、
+    当前等级 25%、宝具等级 25%、中意从者 10%。
+    """
     model = model or {}
     by = _year_five_map(model.get("grid_year") or [])
     if not by:
         return None
     xp = xp or {}
-    invest = xp.get("draws_by_svt") or {}
+    meta = meta or {}
+    usv = meta.get("usv_raw") if isinstance(meta.get("usv_raw"), dict) else {}
+    push = model.get("push") or {}
+    try:
+        favorite_id = int(push.get("svt_id") or 0)
+    except (TypeError, ValueError):
+        favorite_id = 0
+    gid_map = _gid_pool_map(model)
+    entries = sorted(by.values(), key=lambda e: int(e["svt_id"]))
+    rows = []
+    for ent in entries:
+        sid = int(ent["svt_id"])
+        u = usv.get(str(sid)) or usv.get(sid) or {}
+        try:
+            lv = int(u.get("lv") or 0)
+        except (TypeError, ValueError):
+            lv = 0
+        try:
+            np_lv = int(u.get("treasureDeviceLv1") or 0)
+        except (TypeError, ValueError):
+            np_lv = 0
+        if np_lv <= 0:
+            np_lv = int(ent.get("count") or 0)
+        gid = int(ent.get("pool_id") or 0)
+        pool = gid_map.get(gid) or {}
+        rate = (float(pool.get("rate") or 0.0)
+                if int(pool.get("draws") or 0) > 0 else None)
+        rows.append({
+            "ent": ent, "svt_id": sid, "lv": lv, "np": np_lv,
+            "pool_id": gid, "rate": rate,
+            "favorite": 1.0 if favorite_id and sid == favorite_id else 0.0,
+        })
+    rate_n = _minmax([float(r["rate"] or 0.0) for r in rows])
+    lv_n = _minmax([float(r["lv"] or 0) for r in rows])
+    np_n = _minmax([float(r["np"] or 0) for r in rows])
+    w = ANNUAL_WEIGHTS
+    for i, r in enumerate(rows):
+        r["score"] = (w["rate"] * rate_n[i] + w["lv"] * lv_n[i]
+                      + w["np"] * np_n[i] + w["favorite"] * r["favorite"])
     chosen = None
     pinned = False
     if annual_svt_id is not None:
@@ -687,28 +774,33 @@ def build_annual_servant(model: dict, xp: dict | None = None,
             sid = int(annual_svt_id)
         except (TypeError, ValueError):
             sid = 0
-        if sid and sid in by:
-            chosen = by[sid]
-            pinned = True
+        if sid:
+            chosen = next((r for r in rows if r["svt_id"] == sid), None)
+            pinned = chosen is not None
     if chosen is None:
-        def _key(ent: dict) -> tuple:
-            return (-int(invest.get(ent["svt_id"], 0) or 0),
-                    -int(ent.get("count") or 0),
-                    int(ent.get("first_ts") or 0), int(ent["svt_id"]))
-        chosen = sorted(by.values(), key=_key)[0]
+        chosen = max(rows, key=lambda r: (
+            r["score"], int(r["ent"].get("first_ts") or 0),
+            int(r["ent"].get("count") or 0), int(r["svt_id"])))
+    ent = chosen["ent"]
     sid = int(chosen["svt_id"])
     info = _load_svt_info([sid]).get(sid) or {}
     cls = str(info.get("servant_class") or "").strip().lower()
     if cls.startswith("beast"):
         cls = "beast"
     class_cn = XP_CLASS_CN.get(cls, "")
-    first_ts = int(chosen.get("first_ts") or 0)
+    first_ts = int(ent.get("first_ts") or 0)
+    rate = chosen.get("rate")
     return {
         "svt_id": sid,
-        "name": str(chosen.get("name") or info.get("name") or ""),
-        "count": int(chosen.get("count") or 0),
-        "draws": int(invest.get(sid, 0) or 0),
+        "name": str(ent.get("name") or info.get("name") or ""),
+        "count": int(ent.get("count") or 0),
+        "draws": int((xp.get("draws_by_svt") or {}).get(sid, 0) or 0),
         "class_cn": class_cn,
+        "lv": int(chosen.get("lv") or 0),
+        "np": int(chosen.get("np") or 0),
+        "pool_id": int(chosen.get("pool_id") or 0),
+        "pool_rate": (round(float(rate), 2) if rate is not None else None),
+        "score": round(float(chosen.get("score") or 0.0), 4),
         "first_ts": first_ts,
         "first_date": (datetime.fromtimestamp(first_ts).strftime("%Y-%m-%d")
                        if first_ts > 0 else ""),
@@ -813,11 +905,54 @@ def build_style(model: dict, *, draws: int | None = None,
     return {"key": key, "tags": tags}
 
 
+def pool_portrait(pool: dict | None, model: dict, *,
+                  featured_map: dict | None = None,
+                  svt_info: dict | None = None) -> dict | None:
+    """最欧/最非池的从者半身像：优先该池今年首次获得的 5★，否则 featured 5★。"""
+    if not isinstance(pool, dict):
+        return None
+    gids = {int(g) for g in (pool.get("gids") or []) if int(g or 0)}
+    if not gids:
+        return None
+    by = _year_five_map((model or {}).get("grid_year") or [])
+    hits = [e for e in by.values() if int(e.get("pool_id") or 0) in gids]
+    sid, name = 0, ""
+    if hits:
+        hit = sorted(hits, key=lambda e: (-int(e.get("count") or 0),
+                                          -int(e.get("first_ts") or 0),
+                                          int(e["svt_id"])))[0]
+        sid, name = int(hit["svt_id"]), str(hit.get("name") or "")
+    if not sid:
+        if featured_map is None:
+            featured_map = _load_featured(sorted(gids))
+        ids: list[int] = []
+        for gid in sorted(gids):
+            ids.extend(int(x) for x in ((featured_map or {}).get(gid) or []))
+        if ids:
+            if svt_info is None:
+                svt_info = _load_svt_info(ids)
+            for fid in ids:
+                info = (svt_info or {}).get(fid) or {}
+                if (int(info.get("rarity") or 0) == 5
+                        and str(info.get("gacha") or "") != "enemyCollectionDetail"):
+                    sid, name = fid, str(info.get("name") or "")
+                    break
+    if not sid:
+        return None
+    if not name:
+        info = (svt_info or _load_svt_info([sid])).get(sid) or {}
+        name = str(info.get("name") or "")
+    return {"svt_id": sid, "name": name,
+            "art": f"art_{sid}_n.png",
+            "art_url": NARROW_ART_URL.format(sid)}
+
+
 # ---------------- 年度模型 ----------------
 
 def build(model: dict, saved_at: int | None = None,
           region: str = "", uid: str = "",
-          annual_svt_id: int | None = None) -> dict:
+          annual_svt_id: int | None = None,
+          meta: dict | None = None) -> dict:
     """年度记录模型 → 年终总结模型；数据不够时返回空 dict。"""
     model = model or {}
     year = int(model.get("year") or 0)
@@ -872,13 +1007,28 @@ def build(model: dict, saved_at: int | None = None,
     tier, tier_desc, tier_color = _rating(rate)
     tier_style = _rating_style(rate)
 
-    # 最欧 / 最非：不比较福袋（出率机制不同），≥ MIN_POOL_DRAWS 抽才参与
-    pool_cmp = [p for p in pool_rows
-                if p["kind"] not in ("福袋", "常驻") and p["draws"] >= MIN_POOL_DRAWS]
+    # 最欧 / 最非：只比较「有今年新获 5★ 可归属」的准确数据池。
+    # 旧从者/重复获得没有逐抽明细，0 五星可能只是统计缺口（且 330 抽保底
+    # 单池内不可能 0 五星），因此 pool_five 全 0 的池不参与比较。
+    pool_ids = [int(p.get("gid") or 0) for p in (model.get("year_pool_draws") or [])
+                if isinstance(p, dict)]
+    five_by_gid = _pool_five_map(model, pool_ids)
+    known_gids = {gid for gid, five in five_by_gid.items() if int(five or 0) > 0}
+    pool_cmp = [
+        p for p in pool_rows
+        if p["kind"] not in ("福袋", "常驻") and p["draws"] >= MIN_POOL_DRAWS
+        and any(int(g) in known_gids for g in (p.get("gids") or []))
+    ]
     best = max(pool_cmp, key=lambda p: (p["rate"], p["five"])) if pool_cmp else None
     worst = min(pool_cmp, key=lambda p: (p["rate"], -p["draws"])) if pool_cmp else None
     if best is not None and worst is not None and best is worst:
         worst = None
+    if best is not None:
+        best = dict(best)
+        best["portrait"] = pool_portrait(best, model)
+    if worst is not None:
+        worst = dict(worst)
+        worst["portrait"] = pool_portrait(worst, model)
 
     # 五星墙：重复多的、早获得的排前面；头像名/地址在这里定死，不依赖记录卡的字段
     wall = []
@@ -946,7 +1096,7 @@ def build(model: dict, saved_at: int | None = None,
     style = build_style(model, draws=draws, battles=battles)
     xp = build_xp(model)
     xp["portrait"] = build_xp_portrait(xp)
-    annual_servant = build_annual_servant(model, xp, annual_svt_id)
+    annual_servant = build_annual_servant(model, xp, annual_svt_id, meta=meta)
     ident = player_identity.build(model, "")
     push = model.get("push") or {}
     owner = {
@@ -1041,9 +1191,13 @@ def text(model: dict) -> str:
         extra = []
         if annual.get("class_cn"):
             extra.append(str(annual["class_cn"]))
+        if int(annual.get("lv") or 0):
+            extra.append(f'Lv.{int(annual["lv"])}')
+        if int(annual.get("np") or 0):
+            extra.append(f'宝具 {int(annual["np"])}')
         extra.append(f'今年获得 ×{int(annual.get("count") or 0)}')
-        if int(annual.get("draws") or 0):
-            extra.append(f'年度 UP 投入 {int(annual["draws"]):,} 抽')
+        if annual.get("pool_rate") is not None:
+            extra.append(f'首次池出货率 {float(annual["pool_rate"]):.2f}%')
         if annual.get("first_date"):
             extra.append(f'首次获得 {annual["first_date"]}')
         lines.append(f'年度从者：{annual.get("name") or "—"}（{" · ".join(extra)}）')

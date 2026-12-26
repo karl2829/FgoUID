@@ -171,16 +171,24 @@ def _pools(model: dict) -> str:
         sym = "欧" if hot else "非"
         k = "LUCKIEST POOL" if hot else "HARDEST POOL"
         label = "最欧的池" if hot else "最非的池"
+        portrait = (p or {}).get("portrait") or {}
+        fig = ""
+        if portrait.get("art"):
+            fig = (f'<div class="poolfig"><img src="../assets/'
+                   f'{_esc(portrait.get("art"))}" alt=""></div>')
         if not p:
-            return (f'<div class="{cls}"><div class="sym">{sym}</div><div>'
+            return (f'<div class="{cls}"><div class="sym">{sym}</div><div class="poolbody">'
                     f'<div class="k">{k}</div><div class="pn">{label} · 暂无</div>'
-                    f'<div class="pd">需至少 30 抽的限定池参与比较</div></div></div>')
-        return (f'<div class="{cls}"><div class="sym">{sym}</div><div>'
+                    f'<div class="pd">需至少 30 抽且有今年新获五星归属的限定池参与比较</div>'
+                    f'</div></div>')
+        return (f'<div class="{cls}"><div class="sym">{sym}</div><div class="poolbody">'
                 f'<div class="k">{k}</div><div class="pn">{_esc(p.get("name") or "")}</div>'
                 f'<div class="pd"><b>{int(p.get("draws") or 0):,}</b> 抽 · '
                 f'<b>{int(p.get("five") or 0)}</b> 个五星 · '
-                f'<b>{float(p.get("rate") or 0):.2f}%</b></div></div></div>')
-    return '<div class="poolstrip">' + box(model.get("best_pool"), True) + box(model.get("worst_pool"), False) + '</div>'
+                f'<b>{float(p.get("rate") or 0):.2f}%</b></div></div>{fig}</div>')
+    return ('<div class="poolstrip">' + box(model.get("best_pool"), True)
+            + box(model.get("worst_pool"), False) + '</div>'
+            '<div class="poolnote">仅比较有今年新获五星归属、≥30 抽的非福袋 / 非常驻池</div>')
 
 
 def _chips(model: dict) -> str:
@@ -251,17 +259,18 @@ def _xp_zone(model: dict) -> str:
     else:
         tag_html = '<span class="t3">暂无 UP 投入数据</span>'
     rows = []
-    mx = max([int(x.get("draws") or 0) for x in top] or [1])
     for i, x in enumerate(top):
-        w = max(5, round(int(x.get("draws") or 0) / mx * 100)) if mx else 5
+        meta = f'{int(x.get("draws") or 0):,} 抽'
+        if x.get("class_cn"):
+            meta += f' · {_esc(x.get("class_cn"))}'
         rows.append(
-            f'<div class="xprow"><div class="xpr">{i + 1:02d}</div>'
-            f'<div class="xpav"><img src="../assets/{_esc(x.get("face") or "face_0.png")}"></div>'
-            f'<div class="xpmain"><div class="xpline"><div class="xpnm">{_esc(x.get("name") or "")}</div>'
-            f'<div class="xpv">{int(x.get("draws") or 0):,}<s>抽</s></div></div>'
-            f'<div class="xpsub">{_esc(x.get("tagline") or "")}</div>'
-            f'<div class="xpbar"><i style="width:{w}%"></i></div></div></div>')
-    rows_html = "".join(rows)
+            f'<div class="xpsvt">'
+            f'<div class="xpsrank">{i + 1:02d}</div>'
+            f'<div class="xpsart"><img src="../assets/'
+            f'{_esc(x.get("art") or x.get("face") or "face_0.png")}" alt=""></div>'
+            f'<div class="xpsname">{_esc(x.get("name") or "")}</div>'
+            f'<div class="xpsmeta">{meta}</div></div>')
+    rows_html = ('<div class="xptop">' + "".join(rows) + '</div>') if rows else ""
     if not rows_html:
         rows_html = '<div class="xpsub">今年没有可归属的 5★ UP 投入记录。</div>'
     quote = str(xp.get("verdict") or "").strip()
@@ -320,9 +329,13 @@ def _annual_zone(model: dict) -> str:
     parts = []
     if a.get("class_cn"):
         parts.append(f'<span>{_esc(a.get("class_cn"))}</span>')
+    if int(a.get("lv") or 0) > 0:
+        parts.append(f'<span>Lv.<b>{int(a.get("lv") or 0)}</b></span>')
+    if int(a.get("np") or 0) > 0:
+        parts.append(f'<span>宝具 <b>{int(a.get("np") or 0)}</b></span>')
     parts.append(f'<span>今年获得 <b>×{int(a.get("count") or 0)}</b></span>')
-    if int(a.get("draws") or 0) > 0:
-        parts.append(f'<span>年度 UP 投入 <b>{int(a.get("draws") or 0):,} 抽</b></span>')
+    if a.get("pool_rate") is not None:
+        parts.append(f'<span>首次池出货率 <b>{float(a.get("pool_rate") or 0):.2f}%</b></span>')
     if a.get("first_date"):
         parts.append(f'<span>首次获得 <b>{_esc(a.get("first_date"))}</b></span>')
     meta_html = '<span class="ansep">·</span>'.join(parts)
@@ -533,6 +546,14 @@ async def get_summary_png(model: dict, quality: str = "std") -> bytes | None:
     annual = model.get("annual_servant") or {}
     if annual.get("art") and annual.get("art_url"):
         mapping[annual["art"]] = annual["art_url"]
+    for x in ((model.get("xp") or {}).get("top") or []):
+        if x.get("art") and x.get("art_url"):
+            mapping.setdefault(x["art"], x["art_url"])
+    for key in ("best_pool", "worst_pool"):
+        pool = model.get(key) or {}
+        portrait = pool.get("portrait") or {}
+        if portrait.get("art") and portrait.get("art_url"):
+            mapping.setdefault(portrait["art"], portrait["art_url"])
     portrait = (model.get("xp") or {}).get("portrait") or {}
     if portrait.get("art") and portrait.get("art_url"):
         mapping[portrait["art"]] = portrait["art_url"]
