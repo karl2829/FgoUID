@@ -678,7 +678,7 @@ def _year_five_map(grid_year: list[dict]) -> dict[int, dict]:
 
 
 def _gid_pool_map(model: dict) -> dict[int, dict]:
-    """单个 gid 的抽数/五星/出货率（不合并同名池；用于年度从者首次池）。"""
+    """单个 gid 的抽数/五星/出货率（不合并同名池；年度从者按 featured 汇总 UP 池用）。"""
     out: dict[int, dict] = {}
     for p in model.get("year_pool_draws") or []:
         if not isinstance(p, dict):
@@ -713,13 +713,36 @@ def _minmax(values: list[float]) -> list[float]:
     return [(v - lo) / (hi - lo) for v in values]
 
 
+def _annual_pool_rate(gid_map: dict[int, dict], feat_map: dict[int, list[int]],
+                      sid: int, first_gid: int) -> tuple[float | None, list[int]]:
+    """该从者 2026 年所有非福袋 UP 池（featured 命中）合计出货率。
+
+    同一从者多次 UP 时汇总所有 UP gid 的抽数与归属五星数；福袋不计入 UP 池。
+    没有任何命中 UP 池数据时（旧档/缺失 featured）回退首次获得池。
+    """
+    up: list[int] = []
+    for gid, p in gid_map.items():
+        if str(p.get("kind") or "") == "福袋":
+            continue
+        if sid in set(feat_map.get(gid) or ()):
+            if int(p.get("draws") or 0) > 0:
+                up.append(gid)
+    if not up and first_gid in gid_map and int(gid_map[first_gid].get("draws") or 0) > 0:
+        up = [first_gid]
+    if not up:
+        return None, []
+    draws = sum(int(gid_map[g].get("draws") or 0) for g in up)
+    five = sum(int(gid_map[g].get("five") or 0) for g in up)
+    return (five / draws * 100 if draws > 0 else None), sorted(up)
+
+
 def build_annual_servant(model: dict, xp: dict | None = None,
                          annual_svt_id: int | None = None,
                          meta: dict | None = None) -> dict | None:
     """年度从者：今年已获得的五星；手动指定优先，否则按综合评分选。
 
-    综合评分（候选间 min-max 归一化后加权）：首次获得池出货率 40%、
-    当前等级 25%、宝具等级 25%、中意从者 10%。
+    综合评分（候选间 min-max 归一化后加权）：卡池出货率 40%（该从者 2026 年
+    所有非福袋 UP 池合计）、当前等级 25%、宝具等级 25%、中意从者 10%。
     """
     model = model or {}
     by = _year_five_map(model.get("grid_year") or [])
@@ -734,6 +757,7 @@ def build_annual_servant(model: dict, xp: dict | None = None,
     except (TypeError, ValueError):
         favorite_id = 0
     gid_map = _gid_pool_map(model)
+    feat_map, _avail_map = _load_pool_lists(list(gid_map))
     entries = sorted(by.values(), key=lambda e: int(e["svt_id"]))
     rows = []
     for ent in entries:
@@ -750,12 +774,10 @@ def build_annual_servant(model: dict, xp: dict | None = None,
         if np_lv <= 0:
             np_lv = int(ent.get("count") or 0)
         gid = int(ent.get("pool_id") or 0)
-        pool = gid_map.get(gid) or {}
-        rate = (float(pool.get("rate") or 0.0)
-                if int(pool.get("draws") or 0) > 0 else None)
+        rate, pool_ids = _annual_pool_rate(gid_map, feat_map, sid, gid)
         rows.append({
             "ent": ent, "svt_id": sid, "lv": lv, "np": np_lv,
-            "pool_id": gid, "rate": rate,
+            "pool_id": gid, "pool_ids": pool_ids, "rate": rate,
             "favorite": 1.0 if favorite_id and sid == favorite_id else 0.0,
         })
     rate_n = _minmax([float(r["rate"] or 0.0) for r in rows])
@@ -797,6 +819,7 @@ def build_annual_servant(model: dict, xp: dict | None = None,
         "lv": int(chosen.get("lv") or 0),
         "np": int(chosen.get("np") or 0),
         "pool_id": int(chosen.get("pool_id") or 0),
+        "pool_ids": list(chosen.get("pool_ids") or []),
         "pool_rate": (round(float(rate), 2) if rate is not None else None),
         "score": round(float(chosen.get("score") or 0.0), 4),
         "first_ts": first_ts,
@@ -1090,7 +1113,7 @@ def text(model: dict) -> str:
             extra.append(f'宝具 {int(annual["np"])}')
         extra.append(f'今年获得 ×{int(annual.get("count") or 0)}')
         if annual.get("pool_rate") is not None:
-            extra.append(f'首次池出货率 {float(annual["pool_rate"]):.2f}%')
+            extra.append(f'卡池出货率 {float(annual["pool_rate"]):.2f}%')
         if annual.get("first_date"):
             extra.append(f'首次获得 {annual["first_date"]}')
         lines.append(f'年度从者：{annual.get("name") or "—"}（{" · ".join(extra)}）')
