@@ -83,7 +83,7 @@ def _row_html(r: dict, avail: set[str]) -> str:
         return f'<div class="v" style="{tier_style}">{text}{unit_html}</div>'
 
     return (
-        f'<div class="row{me}">'
+        f'<div class="row{me}"><div class="row-in">'
         + _rank_html(rank)
         + f'<div class="avw">{av}</div>'
         + f'<div class="who"><div class="nm">{esc(name)}{chip}</div>'
@@ -95,51 +95,8 @@ def _row_html(r: dict, avail: set[str]) -> str:
         + f'<div class="st avg">{_val(avg_txt, "抽/五星")}</div>'
         + f'<div class="st five">{_val(five_txt, "骑")}</div>'
         + f'<div class="st draws">{_val(draws_txt)}</div>'
-        + '</div>'
+        + '</div></div>'
     )
-
-
-def _podium_html(rows: list[dict], avail: set[str]) -> str:
-    """前 3 名领奖台卡片；3 人时按 2-1-3 排列突出第一名。"""
-    esc = _html.escape
-    by = {int(r.get("rank") or 0): r for r in rows
-          if 1 <= int(r.get("rank") or 0) <= 3}
-    order = [2, 1, 3] if len(by) == 3 else sorted(by)
-    cards = []
-    for rank in order:
-        r = by[rank]
-        qq = str(r.get("qq") or "")
-        name = str(r.get("name") or "群友")
-        av = _avatar(qq, avail, "av", name)
-        color = esc(str(r.get("color") or "#E3C36B"))
-        tier_style = esc(str(r.get("style") or f"color:{color}"))
-        rate_txt = f'{float(r.get("rate") or 0):.2f}'
-        avg_txt = f'{float(r.get("avg") or 0):.1f}'
-        five_txt = str(int(r.get("five") or 0))
-        draws_txt = f'{int(r.get("draws") or 0):,}'
-        tier_txt = esc(str(r.get("tier") or ""))
-        cards.append(
-            f'<div class="pcard p{rank}{" me" if r.get("me") else ""}">'
-            f'<div class="p-rank"><img class="rkimg" '
-            f'src="../assets/rank_{rank}.png"></div>'
-            + ('<div class="p-you">你</div>' if r.get("me") else "")
-            + f'<div class="p-avw">{av}</div>'
-            + f'<div class="p-name">{esc(name)}</div>'
-            + f'<div class="p-meta">UID {esc(str(r.get("code") or ""))}'
-            + '<span class="sep">·</span>'
-            + f'<span style="{tier_style}">{tier_txt}</span></div>'
-            + '<div class="p-rate"><div class="k">出货率</div>'
-            + f'<div class="v" style="{tier_style}">{rate_txt}<s>%</s></div></div>'
-            + '<div class="p-stats">'
-            + '<div><div class="k">平均</div>'
-            + f'<div class="v" style="{tier_style}">{avg_txt}<s>抽/五星</s></div></div>'
-            + '<div><div class="k">五星总数</div>'
-            + f'<div class="v" style="{tier_style}">{five_txt}<s>骑</s></div></div>'
-            + '<div><div class="k">总抽数</div>'
-            + f'<div class="v" style="{tier_style}">{draws_txt}</div></div>'
-            + '</div></div>'
-        )
-    return '<div class="podium">' + ''.join(cards) + '</div>'
 
 
 def _self_html(data: dict, avail: set[str]) -> str:
@@ -163,7 +120,7 @@ def _self_html(data: dict, avail: set[str]) -> str:
         draws = f'{int(s.get("draws") or 0):,}'
         tier = esc(str(s.get("tier") or ""))
         return (
-            '<div class="mine mine-rank">'
+            '<div class="mine mine-rank"><div class="mine-in">'
             '<div class="mine-hd"><div class="mine-kicker">你的排名</div>'
             f'<div class="mine-rank-text">第 {rank} 名'
             f'<span class="mine-total">/ 共 {total} 位达标</span></div></div>'
@@ -182,7 +139,7 @@ def _self_html(data: dict, avail: set[str]) -> str:
             '</div></div>'
             f'<div class="mine-ft"><span>前 {TOP_N} 名展示于上方榜单</span>'
             f'<span>距前 {TOP_N} 还差 <b>{gap}</b> 名</span></div>'
-            '</div>'
+            '</div></div>'
         )
     if kind == "unqualified":
         draws_n = int(s.get("draws") or 0)
@@ -190,7 +147,7 @@ def _self_html(data: dict, avail: set[str]) -> str:
         pct = max(0, min(100, int(round(draws_n * 100 / target)))) if target else 0
         remain = max(0, target - draws_n)
         return (
-            '<div class="mine mine-soft">'
+            '<div class="mine mine-soft"><div class="mine-in">'
             '<div class="mine-hd"><div class="mine-kicker">你的排名</div>'
             '<div class="mine-tag">未上榜</div></div>'
             '<div class="mine-body">'
@@ -201,7 +158,7 @@ def _self_html(data: dict, avail: set[str]) -> str:
             f'<div class="mp-top"><span>入榜进度</span><b>{draws_n:,} / {target:,} 抽</b></div>'
             f'<div class="mp-bar"><i style="width:{pct}%"></i></div>'
             f'<div class="mp-foot">还差 {remain:,} 抽即可上榜（需 &gt;{MIN_DRAWS} 抽）</div>'
-            '</div></div></div>'
+            '</div></div></div></div>'
         )
     if kind == "unbound":
         head, tail, tag, cta = ("未绑定 FGOUID 账号", "先 fgo登录 / fgo导入",
@@ -212,7 +169,7 @@ def _self_html(data: dict, avail: set[str]) -> str:
         head, tail, tag, cta = ("未进入本群排行", "在本群发送任意 fgo 指令即可加入排行",
                                 "未上榜", "发 fgo 指令")
     return (
-        '<div class="mine mine-soft">'
+        '<div class="mine mine-soft"><div class="mine-in">'
         '<div class="mine-hd"><div class="mine-kicker">你的状态</div>'
         f'<div class="mine-tag">{tag}</div></div>'
         '<div class="mine-body">'
@@ -220,7 +177,7 @@ def _self_html(data: dict, avail: set[str]) -> str:
         f'<div class="mine-id"><div class="mine-name">{head}</div>'
         f'<div class="mine-sub">{tail}</div></div>'
         f'<div class="mine-cta">{cta}</div>'
-        '</div></div>'
+        '</div></div></div>'
     )
 
 
@@ -234,17 +191,14 @@ def html(data: dict, avail: set[str] | None = None) -> str:
     date = time.strftime("%Y-%m-%d", time.localtime(ts))
     rows = list(data.get("rows") or [])
     if rows:
-        body = _podium_html(rows[:3], avail)
-        rest = rows[3:]
-        if rest:
-            body += ('<div class="rows-head">'
-                     '<div class="rk"></div><div class="avw"></div>'
-                     '<div class="who">玩家</div>'
-                     '<div class="st rate">出货率</div>'
-                     '<div class="st avg">平均</div>'
-                     '<div class="st five">五星总数</div>'
-                     '<div class="st draws">总抽数</div></div>')
-            body += "".join(_row_html(r, avail) for r in rest)
+        body = ('<div class="rows-head">'
+                '<div class="rk"></div><div class="avw"></div>'
+                '<div class="who">玩家</div>'
+                '<div class="st rate">出货率</div>'
+                '<div class="st avg">平均</div>'
+                '<div class="st five">五星总数</div>'
+                '<div class="st draws">总抽数</div></div>')
+        body += "".join(_row_html(r, avail) for r in rows)
     else:
         body = ('<div class="empty">'
                 '<div class="empty-t">本群暂无总抽数达标的玩家</div>'
@@ -267,7 +221,7 @@ def html(data: dict, avail: set[str] | None = None) -> str:
         "MEMBERS": str(members),
         "ELIGIBLE": str(eligible),
         "MIN_DRAWS": str(MIN_DRAWS),
-        "BOARD_TITLE": "本群非酋榜" if mode == "非" else "本群欧皇榜",
+        "BOARD_TITLE": "本群排行",
         "TOP_N": str(TOP_N),
         "BODY": body,
         "MORE": more,
