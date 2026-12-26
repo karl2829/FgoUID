@@ -59,20 +59,6 @@ from ..core.settings import (
     skill_of,
 )
 
-def candidate_text(rows, name: str, limit: int = 8) -> str:
-    """重名从者：列候选 + 教用户怎么用职阶/星级精确查。"""
-    lines = [f"「{name}」有 {len(rows)} 位，用「职阶 + 名称」区分："]
-    for r in rows[:limit]:
-        klass = (r["servant_class"] or "").lower()
-        cn = CLASS_CN.get(klass, klass)
-        stars = "★" * int(r["rarity"] or 0)
-        star_n = int(r["rarity"] or 0)
-        lines.append(f"· {klass.capitalize()}（{cn}）{stars} → fgo从者 {cn} {star_n}星 {r['name']}")
-    if len(rows) > limit:
-        lines.append(f"……还有 {len(rows) - limit} 位，加关键词再查")
-    lines.append("提示：职阶后面也能加星级，例如 fgo从者 剑 5星 阿尔托莉雅·潘德拉贡")
-    return "\n".join(lines)
-
 def lang_of(ev: Event) -> str:
     """当前会话的显示语言（zh / jp）。"""
     return str(all_of(scope_of(ev)).get("lang") or "zh")
@@ -94,7 +80,6 @@ from ..core.db import (
     find_mystic_codes,
     find_servants,
     format_mystic,
-    parse_servant_query,
     format_ce,
     format_gacha,
     format_servant,
@@ -382,9 +367,6 @@ async def _send_art_arg(bot: Bot, ev: Event, arg: str,
     rows = find_servants(arg)
     if not rows:
         return await bot.send(f"未找到从者：{arg}")
-    if len(rows) > 1:
-        shown = parse_servant_query(arg)[0] or arg
-        return await bot.send(candidate_text(rows, shown))
     await _send_servant_art(bot, ev, rows[0], region)
 
 async def _send_trait_index_card(bot: Bot, ev: Event) -> None:
@@ -540,7 +522,6 @@ async def _send_tokou_object_arg(bot: Bot, ev: Event, arg: str) -> None:
             "例如 fgo从者特攻对象 迦摩 / fgo从者特攻对象 阿尔托莉雅·卡斯特 混沌")
     rows = []
     category = None
-    name_query = raw
     tokens = raw.split()
     if len(tokens) >= 2:
         cat = tokou.find_category(tokens[-1])
@@ -549,19 +530,10 @@ async def _send_tokou_object_arg(bot: Bot, ev: Event, arg: str) -> None:
             rows = find_servants(rest)
             if rows:
                 category = cat
-                name_query = rest
     if not rows:
         rows = find_servants(raw)
     if not rows:
         return await bot.send(f"未找到从者：{raw}（可用「职阶 + 名称」区分重名）")
-    if len(rows) > 1:
-        # 同名候选全是万物特攻（如迦摩 Avenger/Assassin）时直接文字提示；
-        # 否则仍列候选让用户用职阶/编号区分。
-        models = [tokou.for_servant(str(r["id"])) or {} for r in rows]
-        if models and all((m.get("item") or {}).get("universal") for m in models):
-            return await bot.send(f"{name_query}是万物特攻从者")
-        shown = parse_servant_query(raw)[0] or raw
-        return await bot.send(candidate_text(rows, shown))
     await _send_tokou_object_card(bot, ev, rows[0], category)
 
 async def _send_detail_arg(bot: Bot, ev: Event, arg: str, mode: str,
@@ -576,8 +548,6 @@ async def _send_detail_arg(bot: Bot, ev: Event, arg: str, mode: str,
         if silent:
             return
         return await bot.send(f"未找到从者：{arg}（可用「职阶 + 名称」区分重名）")
-    if len(rows) > 1:
-        return await bot.send(candidate_text(rows, parse_servant_query(arg)[0] or arg))
     if mode == "class" and int(set_no or 1) != 1:
         return await bot.send("职阶技能没有套号。\n用法：fgo从者职阶技能 <从者名/编号>")
     await _send_servant_detail(bot, ev, rows[0], mode, set_no, region)
@@ -817,7 +787,8 @@ def _split_quest_servant(arg: str) -> tuple[str, tuple]:
     if len(names) == 1:
         head = " ".join(parts[:-1]).strip()
         if head:
-            return head, tuple(int(r["id"]) for r in svts)
+            pick = searcher.pick_default_row("servant", svts) or svts[0]
+            return head, (int(pick["id"]),)
     return arg, ()
 
 async def _teams_for(bot: Bot, ev: Event, qpart: str, svt_ids: tuple = (),
@@ -1236,18 +1207,7 @@ async def _bond_rank_impl(bot: Bot, ev: Event, arg: str = ""):
             exact = [r for r in rows if str(r.get("name") or "") == arg]
             if exact:
                 rows = exact
-            if len(rows) > 1:
-                lines = [f"「{arg}」命中 {len(rows)} 位从者，请写全名或用「职阶 + 名称」："]
-                for r in rows[:8]:
-                    klass = str(r.get("servant_class") or "").lower()
-                    lines.append(
-                        f"· {CLASS_CN.get(klass, klass)}　{int(r.get('rarity') or 0)}★"
-                        f"　{r.get('name') or ''}")
-                if len(rows) > 8:
-                    lines.append(f"……还有 {len(rows) - 8} 位")
-                lines.append(f"例：fgo羁绊户口 剑士 {rows[0].get('name') or arg}")
-                return await bot.send("\n".join(lines))
-            row = rows[0]
+            row = searcher.pick_default_row("servant", rows) or rows[0]
             model = bond_rank.servant_model(int(row["id"]))
             if not model.get("combos"):
                 return await bot.send(
@@ -1362,41 +1322,18 @@ KNOWN_SUBCOMMANDS = (
     "抽卡排行", "抽卡群排行",
 )
 
-def _entity_rows(etype: str, rows) -> str:
-    """跨类型/多候选时列候选。"""
-    lines = []
-    for etype_one, rows_one in rows:
-        for r in rows_one[:5]:
-            lines.append(f"· {searcher.describe_hit(etype_one, r)} → {searcher.hint_for(etype_one, r)}")
-        if len(rows_one) > 5:
-            lines.append(f"  （{searcher.TYPE_CN.get(etype_one, etype_one)}还有 {len(rows_one) - 5} 条，加关键词再查）")
-    return "\n".join(lines)
-
 async def _reply_matches(bot: Bot, ev: Event, query: str, matches,
                          set_no: int = 1, region: str | None = None) -> None:
-    if len(matches) == 1:
-        etype, rows = matches[0]
-        if etype == "servant":
-            if len(rows) > 1:
-                shown = parse_servant_query(query)[0] or query
-                return await bot.send(candidate_text(rows, shown))
-            return await send_servant_card(bot, ev, rows[0], set_no=set_no, region=region)
-        if etype == "ce":
-            if len(rows) > 1:
-                lines = [f"「{query}」有 {len(rows)} 张礼装："]
-                lines += [f"· {searcher.describe_hit('ce', r)} → {searcher.hint_for('ce', r)}" for r in rows[:8]]
-                return await bot.send("\n".join(lines))
-            return await send_ce_card(bot, ev, rows[0])
-        if len(rows) > 1:
-            lines = [f"「{query}」有 {len(rows)} 件御主衣服："]
-            lines += [f"· {searcher.describe_hit('mystic', r)} → {searcher.hint_for('mystic', r)}" for r in rows[:8]]
-            return await bot.send("\n".join(lines))
-        return await send_mystic_card(bot, ev, rows[0])
-
-    total = sum(len(r) for _, r in matches)
-    types = "、".join(searcher.TYPE_CN.get(t, t) for t, _ in matches)
-    head = f"「{query}」匹配到 {total} 条（{types}），用指令收窄："
-    await bot.send(head + "\n" + _entity_rows("", matches))
+    """多命中不再列候选：按类型优先 + 本体优先取默认，直接出对应卡。"""
+    picked = searcher.pick_default(matches)
+    if not picked:
+        return
+    etype, row = picked
+    if etype == "servant":
+        return await send_servant_card(bot, ev, row, set_no=set_no, region=region)
+    if etype == "ce":
+        return await send_ce_card(bot, ev, row)
+    return await send_mystic_card(bot, ev, row)
 
 async def _alias_query(bot: Bot, ev: Event, name: str):
     """某个条目有哪些叫法（卡片）。别名库全机器人共用。"""
@@ -1413,14 +1350,13 @@ async def _alias_query(bot: Bot, ev: Event, name: str):
             f"没找到「{name}」\n"
             "· 先确认名字对不对：fgo从者 <名称>\n"
             "· 加别名：fgo别名 添加 <名称> <叫法>")
-    total = sum(len(rows) for _, rows in matches)
-    if total > 1:
-        lines = [f"「{name}」有 {total} 个候选，写清楚一点再看别名："]
-        lines += [f"· {searcher.describe_hit(t, r)}" for t, rows in matches for r in rows[:5]]
-        return await bot.send("\n".join(lines))
-
-    etype, rows = matches[0]
-    row = rows[0]
+    picked = searcher.pick_default(matches)
+    if not picked:
+        return await bot.send(
+            f"没找到「{name}」\n"
+            "· 先确认名字对不对：fgo从者 <名称>\n"
+            "· 加别名：fgo别名 添加 <名称> <叫法>")
+    etype, row = picked
     items = alias_store.for_target(etype, row["id"])
     model = alias_card.model_for(etype, row, items)
 
@@ -2390,13 +2326,6 @@ async def _coins_impl(bot: Bot, ev: Event, arg: str | None):
             return await bot.send(
                 f"没有找到「{arg}」的从者币记录。\n"
                 "用法：fgo我的硬币 ／ fgo我的硬币 四星 ／ fgo从者币 <职阶> <从者名>")
-        if len(hit) > 1:
-            lines = [f"「{arg}」命中 {len(hit)} 位，加职阶或星级区分："]
-            for r in hit[:8]:
-                cn = CLASS_CN.get(r.get("cls", ""), r.get("cls", ""))
-                lines.append(f"· {cn} {r.get('rarity', 0)}★ {r['name']}　{r['num']:,} 枚"
-                             f"　→ fgo从者币 {cn} {r.get('rarity', 0)}星 {r['name']}")
-            return await bot.send("\n".join(lines))
         if not hit:
             return await bot.send(
                 f"「{arg}」没有从者币记录（可能还没获得，或数据未同步）。")

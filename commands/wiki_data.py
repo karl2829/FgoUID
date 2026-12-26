@@ -19,16 +19,13 @@ from .runtime import (
     _send_trait_arg,
     _send_trait_index_card,
     _split_region,
-    candidate_text,
     find_ces,
     find_mystic_codes,
     find_servants,
     image_on,
     logger,
-    parse_servant_query,
     quality_of,
     re,
-    searcher,
     send_ce_card,
     send_mystic_card,
     send_servant_card,
@@ -87,9 +84,6 @@ async def fgo_servant(bot: Bot, ev: Event):
     rows = find_servants(name)
     if not rows:
         return await bot.send(f"未找到从者：{name}（可用「职阶 + 名称」区分重名，如 fgo从者 剑 伊吹童子）")
-    if len(rows) > 1:
-        shown = parse_servant_query(name)[0] or name
-        return await bot.send(candidate_text(rows, shown))
     await send_servant_card(bot, ev, rows[0], set_no=set_no, region=region)
 
 async def _send_servant_material_public(bot: Bot, ev: Event, arg: str, *,
@@ -105,9 +99,6 @@ async def _send_servant_material_public(bot: Bot, ev: Event, arg: str, *,
         if silent:
             return
         return await bot.send(f"未找到从者：{arg}")
-    if len(rows) > 1:
-        shown = parse_servant_query(arg)[0] or arg
-        return await bot.send(candidate_text(rows, shown))
     await _send_servant_material_card(bot, ev, rows[0], personal=False)
 
 
@@ -147,11 +138,6 @@ async def fgo_ce(bot: Bot, ev: Event):
     rows = find_ces(name)
     if not rows:
         return await bot.send(f"未找到礼装：{name}")
-    if len(rows) > 1:
-        lines = [f"「{name}」有 {len(rows)} 张礼装："]
-        lines += [f"· {searcher.describe_hit('ce', r)}" for r in rows[:8]]
-        lines.append("加关键词再查，或者直接发 fgo<更完整的名称>")
-        return await bot.send("\n".join(lines))
     await send_ce_card(bot, ev, rows[0])
 
 @sv.on_command("御主衣服", block=True)
@@ -164,11 +150,6 @@ async def fgo_mystic(bot: Bot, ev: Event):
     rows = find_mystic_codes(name)
     if not rows:
         return await bot.send(f"未找到御主衣服：{name}")
-    if len(rows) > 1:
-        lines = [f"「{name}」有 {len(rows)} 件御主衣服："]
-        lines += [f"· {searcher.describe_hit('mystic', r)}" for r in rows[:8]]
-        lines.append("加关键词再查，或者直接发 fgo<更完整的名称>")
-        return await bot.send("\n".join(lines))
     await send_mystic_card(bot, ev, rows[0])
 
 @sv.on_command(("羁绊礼装从者", "羁绊礼装"), block=True)
@@ -184,19 +165,12 @@ async def fgo_bond_ce(bot: Bot, ev: Event):
             "· 查礼装 → 归属从者：fgo羁绊礼装从者 星之王冠\n"
             "· 查从者 → 羁绊礼装：fgo羁绊礼装从者 阿尔托莉雅")
 
-    # ① 先当从者：列他的羁绊礼装（同名不同职阶按职阶/编号区分）
+    # ① 先当从者：列他的羁绊礼装（同名/多职阶按默认口径取图鉴编号最小）
     svts = find_servants(arg)
     exact = [r for r in svts if str(r["name"]) == arg]   # 名字完全一致就先只用这几条
     if exact:
         svts = exact
     if svts:
-        names = {r["name"] for r in svts}
-        if len(names) > 1:
-            lines = [f"「{arg}」命中 {len(names)} 位从者，写全名或加职阶再试："]
-            for r in svts[:8]:
-                lines.append(f"· {r['name']}　{CLASS_CN.get(str(r['servant_class']).lower(), '')}"
-                             f" {r['rarity']}★")
-            return await bot.send("\n".join(lines))
         row = svts[0]
         ces = bond_ce_of(row["id"])
         if not ces:
@@ -286,8 +260,7 @@ async def fgo_strengthen_detail(bot: Bot, ev: Event):
         if len(hit) == 1:
             rows = [r for r in rows if str(r["id"]) == hit[0]]
         else:
-            shown = parse_servant_query(q)[0] or q
-            return await bot.send(candidate_text(rows, shown))
+            rows = [rows[0]]
     sid = str(rows[0]["id"])
     from ..core.db import _conn
 

@@ -13,6 +13,7 @@ from .runtime import (
     _teams_quest_config,
     _teams_turn,
     re,
+    searcher,
     sv,
 )
 
@@ -64,9 +65,10 @@ async def fgo_teams(bot: Bot, ev: Event):
         from ..core.db import find_servants as _fs
 
         svts = _fs(arg)
-        if svts and len({r["name"] for r in svts}) == 1:
+        if svts:
+            pick = searcher.pick_default_row("servant", svts) or svts[0]
             return await _teams_query(bot, ev, None, per_page=per_page,
-                                      svt_ids=tuple(int(r["id"]) for r in svts))
+                                      svt_ids=(int(pick["id"]),))
         return await bot.send(f"没找到关卡「{qpart}」，试试 fgo阵容 弓冠 或 fgo阵容 94150847")
 
     # ⑥ 先按从者名筛（从者在当前活动最高难度里出现过）
@@ -77,15 +79,9 @@ async def fgo_teams(bot: Bot, ev: Event):
     if exact:
         svts = exact
     if svts:
-        names = {r["name"] for r in svts}
-        if len(names) == 1:
-            return await _teams_query(bot, ev, None, per_page=per_page,
-                                      svt_ids=tuple(int(r["id"]) for r in svts))
-        lines = [f"「{arg}」命中 {len(svts)} 位从者，加职阶或星级再试："]
-        for r in svts[:8]:
-            lines.append(f"· {r['name']}　{r['servant_class']} {r['rarity']}★")
-        lines.append("例：fgo阵容 弓 5星 伊什塔尔")
-        return await bot.send("\n".join(lines))
+        pick = searcher.pick_default_row("servant", svts) or svts[0]
+        return await _teams_query(bot, ev, None, per_page=per_page,
+                                  svt_ids=(int(pick["id"]),))
 
     # ⑦ 关卡名 / 活动名（含国服还没有的，走日服前瞻）
     if await _teams_for(bot, ev, arg, per_page=per_page):

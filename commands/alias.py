@@ -66,14 +66,10 @@ async def fgo_alias(bot: Bot, ev: Event):
         matches = [(t, rows) for t, rows in matches if t == etype]
     if not matches:
         return await bot.send(f"没找到「{target}」，先在前面加上类型试试（从者/礼装/御主衣服）")
-    total = sum(len(rows) for _, rows in matches)
-    if total > 1:
-        lines = [f"「{target}」有 {total} 个候选，请写清楚是哪一个（可在前面加类型）："]
-        lines += [f"· {searcher.describe_hit(t, r)}" for t, rows in matches for r in rows[:5]]
-        return await bot.send("\n".join(lines))
-
-    etype_one, rows_one = matches[0]
-    row = rows_one[0]
+    picked = searcher.pick_default(matches)
+    if not picked:
+        return await bot.send(f"没找到「{target}」，先在前面加上类型试试（从者/礼装/御主衣服）")
+    etype_one, row = picked
     name = searcher.entity_name(etype_one, row)
     eid = str(row["id"])
 

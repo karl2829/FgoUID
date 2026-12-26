@@ -4,7 +4,6 @@ from . import runtime as _runtime
 from .runtime import (
     BOND_TTL,
     Bot,
-    CLASS_CN,
     Event,
     NORMAL7,
     _bond_ce_lookup,
@@ -75,12 +74,6 @@ async def fgo_bond_bonus(bot: Bot, ev: Event):
     if exact:
         svts = exact
     if svts:
-        names = {r["name"] for r in svts}
-        if len(names) > 1:
-            lines = [f"「{name or arg}」命中 {len(names)} 位从者，写全名再试："]
-            lines += [f"· {r['name']}　{CLASS_CN.get(str(r['servant_class']).lower(), '')}"
-                      f" {r['rarity']}★" for r in svts[:8]]
-            return await bot.send("\n".join(lines))
         row = svts[0]
         ces = bond_bonus_for_svt(row["id"])
         if not ces:

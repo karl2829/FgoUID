@@ -110,11 +110,29 @@ def test_teams_count_argument_range():
 def test_alias_shortcut_keeps_set_no():
     """fgo玛修 2 走别名捷径时必须把套号带过去（否则多形态/多宝具永远出第 1 套）。"""
     src = _src()
-    start = src.index("if alias_store.find(scope, query) or alias_targets(query):")
+    start = src.index("if alias_store.find(scope, query) or alias_targets(query)")
     chunk = src[start:start + 400]
     call = chunk[chunk.index("_reply_matches("):]
     call = call[:call.index(")") + 1]
     assert "set_no=set_no" in call, call
+
+
+def test_entity_queries_no_candidate_list():
+    """实体名称多命中不再列候选：统一走默认（从者>礼装>御主衣服、本体最低编号）。"""
+    src = _src()
+    for retired in (
+        "candidate_text",
+        "_entity_rows",
+        "个候选，请写清楚",
+        "匹配到 {total} 条",
+        "有 {len(rows)} 张礼装",
+        "有 {len(rows)} 件御主衣服",
+        "位从者，请写全名",
+    ):
+        assert retired not in src, retired
+    assert "searcher.pick_default" in src
+    assert "searcher.pick_default_row" in src
+    assert "is_override_alias" in src
 
 
 def test_servant_class_split_uses_real_parser():
