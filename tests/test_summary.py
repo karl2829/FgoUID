@@ -115,7 +115,12 @@ def test_rate_uses_chaldea_formula():
 
 
 def test_best_worst_pool_skips_bag_and_small_pools():
-    m = summary.build(_model())
+    model = _model()
+    model["pool_five"] = {"1": 1, "2": 2, "3": 1}
+    model["grid_year"].append(
+        {"svt_id": 300, "name": "夏日从者", "count": 1, "pool_id": 3,
+         "ts": _ts(2026, 8, 9)})
+    m = summary.build(model)
     assert m["best_pool"]["name"] == "正月卡池"
     assert m["best_pool"]["rate"] > m["worst_pool"]["rate"]
     assert m["worst_pool"]["name"] == "夏日池"
@@ -484,7 +489,10 @@ def test_xp_top_five_and_rendered_rows():
     data = summary.build(bm, saved_at=bm["saved_at"], region="安卓", uid="000000001")
     data["xp"] = xp
     html = summary_html(data)
-    assert html.count('class="xprow"') == 5
+    assert html.count('class="xpsvt"') == 5
+    assert 'class="xptop"' in html
+    assert 'class="xprow"' not in html and 'class="xpbar"' not in html
+    assert all(x.get("art", "").endswith("_3.png") for x in xp["top"])
     assert 'class="xpsub xplist"' in html
     assert ".ometa{font-size:12.5px" in html
     assert ".apcircle .apple{width:36px" in html
@@ -728,3 +736,87 @@ def test_wall_avatars_enlarged_and_limit_kept():
     wall_html, note = summary_card._wall(d)
     assert wall_html.count('class="wcell') == 12
     assert "展示前 12 位" in note
+
+
+def test_annual_scoring_combines_rate_level_np_and_favorite():
+    model = _model(
+        grid_year=[
+            {"svt_id": 100, "name": "从者A", "count": 1, "pool_id": 501,
+             "ts": _ts(2026, 8, 8)},
+            {"svt_id": 200, "name": "从者B", "count": 1, "pool_id": 502,
+             "ts": _ts(2026, 7, 7)},
+            {"svt_id": 300, "name": "从者C", "count": 1, "pool_id": 503,
+             "ts": _ts(2026, 6, 6)},
+        ],
+        year_pool_draws=[
+            {"gid": 501, "name": "池501", "kind": "限定", "draws": 100, "ts": 0},
+            {"gid": 502, "name": "池502", "kind": "限定", "draws": 100, "ts": 0},
+            {"gid": 503, "name": "池503", "kind": "限定", "draws": 100, "ts": 0},
+        ],
+        pool_five={"501": 3, "502": 1, "503": 1},
+    )
+    meta = {"usv_raw": {
+        "100": {"lv": "90", "treasureDeviceLv1": "1"},
+        "200": {"lv": "120", "treasureDeviceLv1": "5"},
+        "300": {"lv": "100", "treasureDeviceLv1": "2"},
+    }}
+    data = summary.build(model, saved_at=_ts(2026, 12, 26), region="安卓",
+                         meta=meta)
+    a = data["annual_servant"]
+    # A 出货率最高但等级 90/宝具 1；B 等级 120/宝具 5 -> B 综合分胜出
+    assert a["svt_id"] == 200 and a["lv"] == 120 and a["np"] == 5
+    assert a["pool_rate"] == 1.0 and a["score"] == pytest.approx(0.5)
+    # 中意从者 10%：A 变中意后与 B 同为 0.5，按首次获得更晚（A）胜出
+    model["push"] = {"svt_id": 100, "name": "从者A"}
+    data2 = summary.build(model, saved_at=_ts(2026, 12, 26), region="安卓",
+                          meta=meta)
+    assert data2["annual_servant"]["svt_id"] == 100
+    assert data2["annual_servant"]["score"] == pytest.approx(0.5)
+    # 手动指定优先
+    data3 = summary.build(model, saved_at=_ts(2026, 12, 26), region="安卓",
+                          annual_svt_id=300, meta=meta)
+    assert data3["annual_servant"]["svt_id"] == 300
+    assert data3["annual_servant"]["pinned"] is True
+    html = summary_html(data3)
+    assert "Lv.<b>100</b>" in html and "宝具 <b>2</b>" in html
+    assert "首次池出货率 <b>1.00%</b>" in html
+
+
+def test_pool_comparison_only_uses_known_year_five_pools_and_shows_portrait():
+    bad = _model(
+        grid_year=[],
+        year_pool_draws=[
+            {"gid": 600, "name": "330抽无记录池", "kind": "限定",
+             "draws": 330, "ts": 0},
+        ],
+        pool_five={},
+    )
+    d_bad = summary.build(bad, saved_at=_ts(2026, 4, 10), region="安卓")
+    # 没有今年新获五星归属的池不参与比较，不再显示 330 抽 0 五星的「最非池」
+    assert d_bad["best_pool"] is None and d_bad["worst_pool"] is None
+    assert "最非的池 · 暂无" in summary_html(d_bad)
+
+    model = _model(
+        grid_year=[
+            {"svt_id": 100, "name": "从者A", "count": 1, "pool_id": 601,
+             "ts": _ts(2026, 2, 2)},
+            {"svt_id": 200, "name": "从者B", "count": 1, "pool_id": 602,
+             "ts": _ts(2026, 3, 3)},
+        ],
+        year_pool_draws=[
+            {"gid": 601, "name": "好池", "kind": "限定", "draws": 100, "ts": 0},
+            {"gid": 602, "name": "非池", "kind": "限定", "draws": 200, "ts": 0},
+            {"gid": 603, "name": "旧5星330池", "kind": "限定",
+             "draws": 330, "ts": 0},
+        ],
+        pool_five={"601": 1, "602": 1},
+    )
+    d = summary.build(model, saved_at=_ts(2026, 4, 10), region="安卓")
+    assert d["best_pool"]["name"] == "好池"
+    assert d["worst_pool"]["name"] == "非池"
+    assert d["best_pool"]["portrait"]["art"] == "art_100_n.png"
+    assert d["worst_pool"]["portrait"]["art"] == "art_200_n.png"
+    html = summary_html(d)
+    assert 'class="poolfig"' in html and "art_100_n.png" in html
+    assert "art_200_n.png" in html and "旧5星330池" not in html
+    assert "仅比较有今年新获五星归属" in html

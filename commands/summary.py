@@ -103,7 +103,8 @@ async def fgo_year_summary(bot: Bot, ev: Event):
     except (TypeError, ValueError, AttributeError):
         annual_svt_id = None
     data = summary_mod.build(model, saved_at=saved_at, region=region_cn,
-                             uid=display_uid, annual_svt_id=annual_svt_id)
+                             uid=display_uid, annual_svt_id=annual_svt_id,
+                             meta=meta)
     if not data:
         return await bot.send(f"{year} 年没有可回顾的抽卡记录（或者这一年还没开始记录）。")
     data["_saved_at"] = saved_at

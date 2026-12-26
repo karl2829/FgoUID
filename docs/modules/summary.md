@@ -281,7 +281,7 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
     - 两骑 EX2 + 旧 ex1 空占位仍为 9 席单行、EX1/EX2 共享两席（`test_grand_tolerance.py`）；
     - `[g]` / 六位十六进制昵称颜色（`test_nickname.py`）；
     - 旧模型无 `journey` 时给出刷新提示（`test_journey_card_old_snapshot_has_refresh_hint_and_no_empty_src`）。
-- 2026-12-26 V6 测试：`tests/test_summary.py` 覆盖 V6 新增的开服登录占比（区服开服日/含首尾日/上限 clamp/无 saved_at 降级）、年度从者自动选择与手动指定/非法指定回退、XP 半身像与发亮强度、五星墙放大尺寸、年度关键词与旧文案/2027 移除；保留开放窗口、旧口径回归、全勤、`summary_battles`、XP 归因、玩法标签阈值、`TIER_STYLE` 等既有覆盖。`tests/test_master_avatar_fallback.py` / `test_nickname.py` 覆盖身份入口。
+- 2026-12-26 V6 测试：`tests/test_summary.py` 覆盖 V6 新增的开服登录占比（区服开服日/含首尾日/上限 clamp/无 saved_at 降级）、年度从者综合评分（首次池出货率/等级/宝具/中意从者）、手动指定与非法指定回退、最欧最非池的准确范围（排除无今年新获五星归属的 330 抽 0 五星池）与从者半身像、XP 半身像与发亮强度、XP 前 5 全身像卡片、五星墙放大尺寸、年度关键词与旧文案/2027 移除；保留开放窗口、旧口径回归、全勤、`summary_battles`、XP 归因、玩法标签阈值、`TIER_STYLE` 等既有覆盖。`tests/test_master_avatar_fallback.py` / `test_nickname.py` 覆盖身份入口。
 - 手工（截图账号 100000000001）：
   - 启程日 2016-10-15；累计登录/连续登录；Lv；
   - 五星 144、百级 31、十绊 84；持有实测 396（官方页 435，差 39 待确认）；
