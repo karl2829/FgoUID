@@ -168,24 +168,25 @@ def _chart(model: dict) -> tuple[str, str]:
 def _pools(model: dict) -> str:
     def box(p: dict | None, hot: bool) -> str:
         cls = "pool hot" if hot else "pool cold"
-        sym = "欧" if hot else "非"
-        k = "LUCKIEST POOL" if hot else "HARDEST POOL"
-        label = "最欧的池" if hot else "最非的池"
-        portrait = (p or {}).get("portrait") or {}
+        tag = "出货率最高" if hot else "出货率最低"
+        if not p:
+            return (f'<div class="{cls}"><div class="pooltag">{tag}</div>'
+                    f'<div class="poolover"><div class="poolrate">暂无</div>'
+                    f'<div class="poolstats">需至少 30 抽且有今年新获五星归属</div></div></div>')
+        portrait = p.get("portrait") or {}
         fig = ""
         if portrait.get("art"):
             fig = (f'<div class="poolfig"><img src="../assets/'
                    f'{_esc(portrait.get("art"))}" alt=""></div>')
-        if not p:
-            return (f'<div class="{cls}"><div class="sym">{sym}</div><div class="poolbody">'
-                    f'<div class="k">{k}</div><div class="pn">{label} · 暂无</div>'
-                    f'<div class="pd">需至少 30 抽且有今年新获五星归属的限定池参与比较</div>'
-                    f'</div></div>')
-        return (f'<div class="{cls}"><div class="sym">{sym}</div><div class="poolbody">'
-                f'<div class="k">{k}</div><div class="pn">{_esc(p.get("name") or "")}</div>'
-                f'<div class="pd"><b>{int(p.get("draws") or 0):,}</b> 抽 · '
-                f'<b>{int(p.get("five") or 0)}</b> 个五星 · '
-                f'<b>{float(p.get("rate") or 0):.2f}%</b></div></div>{fig}</div>')
+        tier_style = _esc(p.get("tier_style") or
+                          f'color:{p.get("tier_color") or "#E3C36B"}')
+        tier = _esc(p.get("tier") or "—")
+        return (f'<div class="{cls}"><div class="pooltag">{tag}</div>{fig}'
+                f'<div class="poolover"><div class="poolrate" style="{tier_style}">'
+                f'{tier}</div><div class="poolstats">'
+                f'<b>{int(p.get("draws") or 0):,}</b> 抽 · '
+                f'<b>{int(p.get("five") or 0)}</b> 五星 · '
+                f'<b>{float(p.get("rate") or 0):.2f}%</b></div></div></div>')
     return ('<div class="poolstrip">' + box(model.get("best_pool"), True)
             + box(model.get("worst_pool"), False) + '</div>'
             '<div class="poolnote">仅比较有今年新获五星归属、≥30 抽的非福袋 / 非常驻池</div>')
@@ -258,16 +259,25 @@ def _xp_zone(model: dict) -> str:
         tag_html = "".join(spans)
     else:
         tag_html = '<span class="t3">暂无 UP 投入数据</span>'
+    mx = max([int(x.get("draws") or 0) for x in top] or [1])
     rows = []
     for i, x in enumerate(top):
-        meta = f'{int(x.get("draws") or 0):,} 抽'
+        draws = int(x.get("draws") or 0)
+        k = max(0.0, min(1.0, draws / mx)) if mx else 0.0
+        opacity = 0.52 + 0.48 * k
+        glow = 0.12 + 0.55 * k
+        glow_px = 8 + 26 * k
+        cls = "xpsvt top" if i == 0 else "xpsvt"
+        meta = f'{draws:,} 抽'
         if x.get("class_cn"):
             meta += f' · {_esc(x.get("class_cn"))}'
         rows.append(
-            f'<div class="xpsvt">'
+            f'<div class="{cls}">'
             f'<div class="xpsrank">{i + 1:02d}</div>'
-            f'<div class="xpsart"><img src="../assets/'
-            f'{_esc(x.get("art") or x.get("face") or "face_0.png")}" alt=""></div>'
+            f'<div class="xpsart" style="opacity:{opacity:.2f};'
+            f'box-shadow:0 0 {glow_px:.0f}px rgba(255,232,170,{glow:.2f})">'
+            f'<img src="../assets/'
+            f'{_esc(x.get("half") or x.get("face") or "face_0.png")}" alt=""></div>'
             f'<div class="xpsname">{_esc(x.get("name") or "")}</div>'
             f'<div class="xpsmeta">{meta}</div></div>')
     rows_html = ('<div class="xptop">' + "".join(rows) + '</div>') if rows else ""
@@ -277,39 +287,11 @@ def _xp_zone(model: dict) -> str:
     if not quote:
         quote = ('今年最常让你按下召唤键的，是<b>' + _esc("、".join(tags[:2]))
                  + '</b>。石头去向很诚实。') if tags else '今年还没有可解码的 5★ UP 投入。'
-    fig = ""
-    portrait = xp.get("portrait") or {}
-    if portrait.get("art"):
-        try:
-            share = max(0.0, min(100.0, float(portrait.get("share") or 0)))
-        except (TypeError, ValueError):
-            share = 0.0
-        k = share / 100.0
-        glow_o = 0.16 + 0.84 * k
-        shadow = 0.22 + 0.62 * k
-        shadow_px = 16 + 30 * k
-        veil = 0.02 + 0.30 * k
-        role = "中意从者" if portrait.get("role") == "favorite" else "年度 UP"
-        persona = str(portrait.get("persona") or "")
-        name = str(portrait.get("name") or "")
-        cap = ""
-        if persona:
-            cap += f'<div class="xpfigpct">{_esc(persona)}&nbsp;<b>{_pct_text(share)}</b></div>'
-        cap += f'<div class="xpfigrole">{role} · {_esc(name)}</div>'
-        fig = (
-            f'<div class="xpfigwrap">'
-            f'<div class="xpfigglow" style="opacity:{glow_o:.2f}"></div>'
-            f'<div class="xpfigcap">{cap}</div>'
-            f'<div class="xpfigframe" style="box-shadow:0 0 {shadow_px:.0f}px '
-            f'rgba(255,232,170,{shadow:.2f})">'
-            f'<img class="xpfig" src="../assets/{_esc(portrait.get("art") or "")}">'
-            f'<div class="xpfigveil" style="opacity:{veil:.2f}"></div></div></div>')
     return (
         f'<div class="xpghost">XP</div><div class="xpcols">'
         f'<div class="xpleft"><div class="xphead"><span class="k">你 的 年 度 X P</span></div>'
         f'<div class="xptags">{tag_html}</div>'
-        f'<div class="xpsub xplist">今年最舍得交石头的 5★ UP</div>{rows_html}</div>'
-        f'{fig}</div>'
+        f'<div class="xpsub xplist">今年最舍得交石头的 5★ UP</div>{rows_html}</div></div>'
         f'<div class="xpdiag"><div class="k">PREFERENCE DECODED　·　X P 诊 断</div>'
         f'<div class="xpquote">{quote}</div>'
         f'<div class="xpsmall">按 5★ UP 投入估算</div></div>')
@@ -409,12 +391,16 @@ def _keywords(model: dict) -> str:
     def _pool_card(label: str, p: dict | None) -> str:
         if not p:
             return _kw_card(label, "—", "暂无符合条件卡池")
-        return _kw_card(label, _esc(_short(p.get("name"), 11)),
-                        f'{int(p.get("draws") or 0):,} 抽 · '
-                        f'{float(p.get("rate") or 0):.2f}%')
+        tier_style = _esc(p.get("tier_style") or
+                          f'color:{p.get("tier_color") or "#E3C36B"}')
+        return _kw_card(
+            label,
+            f'<span style="{tier_style}">{_esc(p.get("tier") or "—")}</span>',
+            f'{int(p.get("draws") or 0):,} 抽 · '
+            f'{float(p.get("rate") or 0):.2f}%')
 
-    cards.append(_pool_card("最欧池", model.get("best_pool")))
-    cards.append(_pool_card("最非池", model.get("worst_pool")))
+    cards.append(_pool_card("最高出货", model.get("best_pool")))
+    cards.append(_pool_card("最低出货", model.get("worst_pool")))
     rows = []
     for i in range(0, len(cards), 4):
         rows.append('<div class="kwrow">' + "".join(cards[i:i + 4]) + '</div>')
@@ -547,16 +533,13 @@ async def get_summary_png(model: dict, quality: str = "std") -> bytes | None:
     if annual.get("art") and annual.get("art_url"):
         mapping[annual["art"]] = annual["art_url"]
     for x in ((model.get("xp") or {}).get("top") or []):
-        if x.get("art") and x.get("art_url"):
-            mapping.setdefault(x["art"], x["art_url"])
+        if x.get("half") and x.get("half_url"):
+            mapping.setdefault(x["half"], x["half_url"])
     for key in ("best_pool", "worst_pool"):
         pool = model.get(key) or {}
         portrait = pool.get("portrait") or {}
         if portrait.get("art") and portrait.get("art_url"):
             mapping.setdefault(portrait["art"], portrait["art_url"])
-    portrait = (model.get("xp") or {}).get("portrait") or {}
-    if portrait.get("art") and portrait.get("art_url"):
-        mapping[portrait["art"]] = portrait["art_url"]
     images = await asyncio.to_thread(_fetch, mapping) if mapping else None
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
                                   extra_images=images, width=WIDTH,
