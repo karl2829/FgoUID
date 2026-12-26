@@ -436,8 +436,12 @@ def test_template_placeholders_all_filled_and_v6_layout():
                   "年度 XP", "年度 UP", "最高出货", "最低出货"):
         assert label in html
     for key in ("master_figure_equip00001.png", "master_face_equip00001.png",
-                "item_100.png", "battle-zone", "xpwrap", "annual", "kwgrid"):
+                "item_100.png", "battle-zone", "xpwrap", "annual", "kwgrid",
+                "anstats", "anstat", "poolbody", "poolfig"):
         assert key in html
+    assert ".annual{position:relative;display:flex;justify-content:space-between;align-items:stretch;margin-top:10px;min-height:392px" in html
+    assert ".anstats{display:flex;gap:8px;margin-top:22px;max-width:600px}" in html
+    assert ".poolbody{position:absolute;left:18px;right:158px;top:0;bottom:0" in html
     assert 'class="card"' in html and 'class="eclipse"' in html
     assert "通关副本" not in html
     assert "2026-04-10" in html
@@ -772,8 +776,9 @@ def test_annual_scoring_combines_rate_level_np_and_favorite():
     assert data3["annual_servant"]["svt_id"] == 300
     assert data3["annual_servant"]["pinned"] is True
     html = summary_html(data3)
-    assert "Lv.<b>100</b>" in html and "宝具 <b>2</b>" in html
-    assert "首次池出货率 <b>1.00%</b>" in html
+    assert "<span>等级</span><b>Lv.100</b>" in html
+    assert "<span>宝具</span><b>2</b>" in html
+    assert "<span>首次池出货率</span><b>1.00%</b>" in html
 
 
 def test_pool_comparison_only_uses_known_year_five_pools_and_shows_rating():

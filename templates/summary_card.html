@@ -279,21 +279,20 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .ax{flex:1 1 0;text-align:center;font-size:8px;color:#687995;letter-spacing:.05em}
 .ax.hot{color:var(--gold-hi)}
 .poolstrip{display:flex;gap:14px;margin-top:16px}
-.pool{flex:1 1 0;min-width:0;height:250px;position:relative;overflow:hidden;
- background:radial-gradient(60% 75% at 50% 38%,rgba(226,189,109,.16),rgba(226,189,109,0) 70%),
+.pool{flex:1 1 0;min-width:0;height:236px;position:relative;overflow:hidden;
+ background:radial-gradient(60% 80% at 78% 42%,rgba(226,189,109,.18),rgba(226,189,109,0) 72%),
  linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.012));
  border-top:1px solid rgba(226,189,109,.35);border-bottom:1px solid rgba(255,255,255,.08);
  box-shadow:inset 0 0 0 1px rgba(255,255,255,.022)}
-.pool.cold{background:radial-gradient(60% 75% at 50% 38%,rgba(129,217,255,.11),rgba(129,217,255,0) 70%),
+.pool.cold{background:radial-gradient(60% 80% at 78% 42%,rgba(129,217,255,.13),rgba(129,217,255,0) 72%),
  linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.01))}
-.poolfig{position:absolute;left:50%;margin-left:-100px;top:0;width:200px;height:250px;z-index:1;overflow:hidden}
-.poolfig img{width:100%;height:100%;object-fit:cover;object-position:center top;display:block}
-.pooltag{position:absolute;left:16px;top:12px;z-index:4;font-size:8px;letter-spacing:.18em;color:var(--txt3)}
-.poolover{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:24px 14px 12px;text-align:center;
- background:linear-gradient(180deg,rgba(4,9,19,0),rgba(4,9,19,.82) 42%,rgba(4,9,19,.97))}
-.poolrate{font-size:25px;line-height:1.12;letter-spacing:.06em;color:var(--gold-hi);display:inline-block}
-.poolstats{font-family:var(--serif);font-size:13px;color:var(--num);margin-top:7px;letter-spacing:.02em}
+.poolbody{position:absolute;left:18px;right:158px;top:0;bottom:0;z-index:3;display:flex;flex-direction:column;justify-content:center;padding-top:12px}
+.pooltag{position:absolute;left:18px;top:13px;z-index:4;font-size:8px;letter-spacing:.18em;color:var(--txt3)}
+.poolrate{font-size:32px;line-height:1.1;letter-spacing:.06em;color:var(--gold-hi);display:inline-block;white-space:nowrap}
+.poolstats{font-family:var(--serif);font-size:15px;color:var(--num);margin-top:9px;letter-spacing:.02em;white-space:nowrap}
 .poolstats b{font-weight:400}
+.poolfig{position:absolute;right:0;top:0;bottom:0;width:158px;z-index:1;overflow:hidden}
+.poolfig img{width:100%;height:100%;object-fit:cover;object-position:center 22%;display:block}
 .poolnote{font-size:7.5px;color:var(--txt3);letter-spacing:.03em;margin-top:7px}
 .chips{display:flex;align-items:center;flex-wrap:wrap;margin-top:11px;font-size:8.5px;color:var(--txt2)}
 .chipx{padding:0 10px;border-left:1px solid rgba(255,255,255,.14);white-space:nowrap}
@@ -399,23 +398,29 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .foot .fr{color:var(--gold);letter-spacing:.16em}
 
 /* V6 real-card additions */
-.annual{position:relative;display:flex;justify-content:space-between;align-items:stretch;margin-top:10px;min-height:448px;overflow:hidden;
+.annual{position:relative;display:flex;justify-content:space-between;align-items:stretch;margin-top:10px;min-height:392px;overflow:hidden;
  background:
   radial-gradient(52% 78% at 78% 46%,rgba(226,189,109,.16),rgba(226,189,109,0) 70%),
   linear-gradient(112deg,rgba(255,255,255,.034),rgba(255,255,255,.008));
  border-top:1px solid rgba(226,189,109,.28);border-bottom:1px solid rgba(255,255,255,.07)}
-.annual-l{flex:1 1 auto;min-width:0;padding:34px 20px 30px 26px;position:relative;z-index:2;display:flex;flex-direction:column;justify-content:center}
-.annual-r{position:relative;flex:0 0 350px;min-height:448px;display:flex;align-items:center;justify-content:center;padding:14px 18px 14px 0;box-sizing:border-box}
-.anhalo{position:absolute;left:26px;right:26px;top:28px;bottom:28px;border-radius:50%;
+.annual-l{flex:1 1 auto;min-width:0;padding:26px 20px 24px 26px;position:relative;z-index:2;display:flex;flex-direction:column;justify-content:center}
+.annual-r{position:relative;flex:0 0 330px;min-height:392px;display:flex;align-items:center;justify-content:center;padding:12px 16px 12px 0;box-sizing:border-box}
+.anhalo{position:absolute;left:24px;right:22px;top:24px;bottom:24px;border-radius:50%;
  background:radial-gradient(circle at 50% 52%,rgba(255,236,180,.22),rgba(226,189,109,.05) 46%,rgba(226,189,109,0) 72%)}
-.anart{position:relative;z-index:2;height:420px;width:auto;max-width:310px;object-fit:contain;border-radius:6px;
+.anart{position:relative;z-index:2;height:368px;width:auto;max-width:280px;object-fit:contain;border-radius:6px;
  box-shadow:0 16px 32px rgba(0,0,0,.62),0 0 0 1px rgba(226,189,109,.42),0 0 28px rgba(226,189,109,.12)}
 .ank{font-size:9px;letter-spacing:.24em;color:var(--gold)}
-.anname{font-family:var(--serif);font-size:44px;line-height:1.14;letter-spacing:.01em;margin-top:14px;
+.anname{font-family:var(--serif);font-size:46px;line-height:1.14;letter-spacing:.01em;margin-top:11px;
  background:linear-gradient(180deg,#FFFDEB,#F7E5A6 36%,#D5A346 74%,#B07D2E);-webkit-background-clip:text;background-clip:text;color:transparent}
-.anmeta{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-top:20px;font-size:10.5px;color:var(--txt2);letter-spacing:.03em}
+.anmeta{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-top:12px;font-size:11.5px;color:var(--txt2);letter-spacing:.03em}
 .anmeta b{font-weight:400;color:var(--num)}
 .anmeta .ansep{color:rgba(226,189,109,.55)}
+.anstats{display:flex;gap:8px;margin-top:22px;max-width:600px}
+.anstat{flex:1 1 0;min-width:0;padding:11px 10px 10px;
+ background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.01));
+ border-top:1px solid rgba(226,189,109,.32);border-bottom:1px solid rgba(255,255,255,.06)}
+.anstat span{display:block;font-size:7.5px;letter-spacing:.12em;color:var(--txt3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.anstat b{display:block;font-family:var(--serif);font-size:24px;line-height:1.05;font-weight:400;color:var(--num);margin-top:6px;white-space:nowrap}
 .kwgrid{margin-top:16px}
 .kwrow{display:flex;gap:12px;margin-top:12px}
 .kwrow:first-child{margin-top:0}
