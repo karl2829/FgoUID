@@ -28,7 +28,7 @@ from . import player_identity
 
 # 要比较「最欧 / 最非」的池，至少抽这么多才参与
 # 年度从者综合评分权重（各项在候选间 min-max 归一化后加权，合计 1.0）
-ANNUAL_WEIGHTS = {"rate": 0.40, "lv": 0.25, "np": 0.25, "favorite": 0.10}
+ANNUAL_WEIGHTS = {"rate": 0.40, "lv": 0.25, "obtain": 0.25, "favorite": 0.10}
 
 # 年终总结开放日：默认 12-27 ~ 次年 1-15。
 # 2026 年按维护者安排提前到 12-24 开放用于实机验证（仅该年，其他年份仍 12-27）。
@@ -748,7 +748,7 @@ def build_annual_servant(model: dict, xp: dict | None = None,
     """年度从者：今年已获得的五星；手动指定优先，否则按综合评分选。
 
     综合评分（候选间 min-max 归一化后加权）：卡池出货率 40%（该从者 2026 年
-    所有非福袋 UP 池合计）、当前等级 25%、宝具等级 25%、中意从者 10%。
+    所有非福袋 UP 池合计）、当前等级 25%、今年获得次数 25%、中意从者 10%。
     """
     model = model or {}
     by = _year_five_map(model.get("grid_year") or [])
@@ -757,6 +757,7 @@ def build_annual_servant(model: dict, xp: dict | None = None,
     xp = xp or {}
     meta = meta or {}
     usv = meta.get("usv_raw") if isinstance(meta.get("usv_raw"), dict) else {}
+    bonds = meta.get("bonds") if isinstance(meta.get("bonds"), dict) else {}
     push = model.get("push") or {}
     try:
         favorite_id = int(push.get("svt_id") or 0)
@@ -773,26 +774,25 @@ def build_annual_servant(model: dict, xp: dict | None = None,
             lv = int(u.get("lv") or 0)
         except (TypeError, ValueError):
             lv = 0
+        obtain = int(ent.get("count") or 0)
         try:
-            np_lv = int(u.get("treasureDeviceLv1") or 0)
+            bond = int(bonds.get(str(sid)) or bonds.get(sid) or 0)
         except (TypeError, ValueError):
-            np_lv = 0
-        if np_lv <= 0:
-            np_lv = int(ent.get("count") or 0)
+            bond = 0
         gid = int(ent.get("pool_id") or 0)
         rate, pool_ids = _annual_pool_rate(gid_map, feat_map, sid, gid)
         rows.append({
-            "ent": ent, "svt_id": sid, "lv": lv, "np": np_lv,
-            "pool_id": gid, "pool_ids": pool_ids, "rate": rate,
+            "ent": ent, "svt_id": sid, "lv": lv, "obtain": obtain,
+            "bond": bond, "pool_id": gid, "pool_ids": pool_ids, "rate": rate,
             "favorite": 1.0 if favorite_id and sid == favorite_id else 0.0,
         })
     rate_n = _minmax([float(r["rate"] or 0.0) for r in rows])
     lv_n = _minmax([float(r["lv"] or 0) for r in rows])
-    np_n = _minmax([float(r["np"] or 0) for r in rows])
+    ob_n = _minmax([float(r["obtain"] or 0) for r in rows])
     w = ANNUAL_WEIGHTS
     for i, r in enumerate(rows):
         r["score"] = (w["rate"] * rate_n[i] + w["lv"] * lv_n[i]
-                      + w["np"] * np_n[i] + w["favorite"] * r["favorite"])
+                      + w["obtain"] * ob_n[i] + w["favorite"] * r["favorite"])
     chosen = None
     pinned = False
     if annual_svt_id is not None:
@@ -823,7 +823,8 @@ def build_annual_servant(model: dict, xp: dict | None = None,
         "draws": int((xp.get("draws_by_svt") or {}).get(sid, 0) or 0),
         "class_cn": class_cn,
         "lv": int(chosen.get("lv") or 0),
-        "np": int(chosen.get("np") or 0),
+        "bond": int(chosen.get("bond") or 0),
+        "obtain": int(chosen.get("obtain") or 0),
         "pool_id": int(chosen.get("pool_id") or 0),
         "pool_ids": list(chosen.get("pool_ids") or []),
         "pool_rate": (round(float(rate), 2) if rate is not None else None),
@@ -1077,6 +1078,7 @@ def build(model: dict, saved_at: int | None = None,
         "avg_monthly": round(draws / len(draw_rows)) if draw_rows else 0,
         "best_draw_month": best_draw["label"] if best_draw else "",
         "best_draws": best_draw["draws"] if best_draw else 0,
+        "top_pool_draws": max([int(p.get("draws") or 0) for p in pool_rows] or [0]),
         "best_five_month": best_five["label"] if best_five["five"] else "",
         "best_five_n": best_five["five"],
         "pools": len(pool_rows),
@@ -1115,8 +1117,8 @@ def text(model: dict) -> str:
             extra.append(str(annual["class_cn"]))
         if int(annual.get("lv") or 0):
             extra.append(f'Lv.{int(annual["lv"])}')
-        if int(annual.get("np") or 0):
-            extra.append(f'宝具 {int(annual["np"])}')
+        if int(annual.get("bond") or 0):
+            extra.append(f'羁绊 Lv.{int(annual["bond"])}')
         extra.append(f'今年获得 ×{int(annual.get("count") or 0)}')
         if annual.get("pool_rate") is not None:
             extra.append(f'卡池出货率 {float(annual["pool_rate"]):.2f}%')
