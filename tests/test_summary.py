@@ -466,6 +466,7 @@ def test_template_placeholders_all_filled_and_v7_layout():
     # V8.4 封底卷尾 + 左下 CHALDEA 年份 + 右下 FGOUID 制作章；数据来源/版权是全卡最后一行
     assert '<div class="cfin"><span class="cln"></span><b>完</b><span class="cln"></span></div>' in html
     assert 'END OF VOL. 11' in html and '2027 再聚首' in html
+    assert data["next_year"] == 2027
     assert "FGOUID" in html and "御 主 档 案" in html and "制作标识 · 2026" in html
     assert "CHALDEA" not in html and '<div class="endbrand"' not in html
     assert ".fgseal{" in html and "border-radius:50%" in html
@@ -633,6 +634,16 @@ def test_annual_title_thresholds_follow_deduped_totals():
     assert t(25) == "星之开拓者"
     assert t(24) == "迦勒底新星"
     assert _annual_title({"battles": {}}) == "迦勒底年度御主"
+
+
+def test_closing_text_uses_next_year_dynamically():
+    m = _model(year=2027)
+    data = summary.build(m, saved_at=_ts(2027, 4, 10), region="安卓",
+                         uid="000000001")
+    assert data["next_year"] == 2028
+    html = summary_html(data)
+    assert "2028 再聚首" in html and "2027 再聚首" not in html
+    assert "END OF VOL. 12" in html
 
 
 def test_owner_title_diverse_pool_behaviors_and_dedupes_style_tag():
