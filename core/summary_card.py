@@ -60,7 +60,6 @@ def _class_cols(classes: list[dict], *, live: bool) -> str:
     mx = max(counts or [0])
     for c in classes:
         n = int(c.get("count") or 0)
-        ap = int(c.get("ap") or 0)
         h = max(4, round(80 * n / mx)) if mx > 0 else 4
         peak = " peak" if mx > 0 and n == mx else ""
         icon = _esc(_exists_icon(str(c.get("icon") or "")))
@@ -68,8 +67,7 @@ def _class_cols(classes: list[dict], *, live: bool) -> str:
             f'<div class="ccol{peak}"><div class="cicon"><img src="../assets/{icon}"></div>'
             f'<div class="cname">{_esc(c.get("name") or c.get("short") or "")}</div>'
             f'<div class="cbar"><i style="height:{h}px"></i></div>'
-            f'<div class="cnum">{n:,}<s>战</s></div>'
-            f'<div class="cap">{ap:,}<s> AP</s></div></div>')
+            f'<div class="cnum">{n:,}<s>战</s></div></div>')
     return "".join(out)
 
 
