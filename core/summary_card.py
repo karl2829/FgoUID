@@ -171,7 +171,7 @@ def _pools(model: dict) -> str:
         tag = "出货率最高" if hot else "出货率最低"
         if not p:
             return (f'<div class="{cls}"><div class="pooltag">{tag}</div>'
-                    f'<div class="poolover"><div class="poolrate">暂无</div>'
+                    f'<div class="poolbody"><div class="poolrate">暂无</div>'
                     f'<div class="poolstats">需至少 30 抽且有今年新获五星归属</div></div></div>')
         portrait = p.get("portrait") or {}
         fig = ""
@@ -181,12 +181,13 @@ def _pools(model: dict) -> str:
         tier_style = _esc(p.get("tier_style") or
                           f'color:{p.get("tier_color") or "#E3C36B"}')
         tier = _esc(p.get("tier") or "—")
-        return (f'<div class="{cls}"><div class="pooltag">{tag}</div>{fig}'
-                f'<div class="poolover"><div class="poolrate" style="{tier_style}">'
+        return (f'<div class="{cls}"><div class="pooltag">{tag}</div>'
+                f'<div class="poolbody"><div class="poolrate" style="{tier_style}">'
                 f'{tier}</div><div class="poolstats">'
                 f'<b>{int(p.get("draws") or 0):,}</b> 抽 · '
                 f'<b>{int(p.get("five") or 0)}</b> 五星 · '
-                f'<b>{float(p.get("rate") or 0):.2f}%</b></div></div></div>')
+                f'<b>{float(p.get("rate") or 0):.2f}%</b></div></div>'
+                f'{fig}</div>')
     return ('<div class="poolstrip">' + box(model.get("best_pool"), True)
             + box(model.get("worst_pool"), False) + '</div>'
             '<div class="poolnote">仅比较有今年新获五星归属、≥30 抽的非福袋 / 非常驻池</div>')
@@ -308,26 +309,32 @@ def _annual_zone(model: dict) -> str:
         return sec + ('<div class="battle-empty">今年还没有获得的五星从者，'
                       '年度从者待定。</div>')
     year = int(model.get("year") or 0)
-    parts = []
+    meta_parts = []
     if a.get("class_cn"):
-        parts.append(f'<span>{_esc(a.get("class_cn"))}</span>')
-    if int(a.get("lv") or 0) > 0:
-        parts.append(f'<span>Lv.<b>{int(a.get("lv") or 0)}</b></span>')
-    if int(a.get("np") or 0) > 0:
-        parts.append(f'<span>宝具 <b>{int(a.get("np") or 0)}</b></span>')
-    parts.append(f'<span>今年获得 <b>×{int(a.get("count") or 0)}</b></span>')
-    if a.get("pool_rate") is not None:
-        parts.append(f'<span>首次池出货率 <b>{float(a.get("pool_rate") or 0):.2f}%</b></span>')
+        meta_parts.append(f'<span>{_esc(a.get("class_cn"))}</span>')
     if a.get("first_date"):
-        parts.append(f'<span>首次获得 <b>{_esc(a.get("first_date"))}</b></span>')
-    meta_html = '<span class="ansep">·</span>'.join(parts)
+        meta_parts.append(f'<span>首次获得 <b>{_esc(a.get("first_date"))}</b></span>')
+    meta_html = '<span class="ansep">·</span>'.join(meta_parts)
+    lv = int(a.get("lv") or 0)
+    np = int(a.get("np") or 0)
+    rate = a.get("pool_rate")
+    stats = [
+        ("等级", f"Lv.{lv}" if lv > 0 else "—"),
+        ("宝具", str(np) if np > 0 else "—"),
+        ("今年获得", f"×{int(a.get('count') or 0)}"),
+        ("首次池出货率", f"{float(rate):.2f}%" if rate is not None else "—"),
+    ]
+    stats_html = "".join(
+        f'<div class="anstat"><span>{_esc(label)}</span><b>{_esc(value)}</b></div>'
+        for label, value in stats)
     art = str(a.get("art") or "")
     img = (f'<img class="anart" src="../assets/{_esc(art)}" alt="">' if art else "")
     return sec + (
         f'<div class="annual">'
         f'<div class="annual-l"><div class="ank">YOUR {year} SERVANT</div>'
         f'<div class="anname">{_esc(a.get("name") or "—")}</div>'
-        f'<div class="anmeta">{meta_html}</div></div>'
+        f'<div class="anmeta">{meta_html}</div>'
+        f'<div class="anstats">{stats_html}</div></div>'
         f'<div class="annual-r"><div class="anhalo"></div>{img}</div>'
         f'</div>')
 
