@@ -466,6 +466,7 @@ def test_template_placeholders_all_filled_and_v7_layout():
     # V8.4 封底卷尾 + 左下 CHALDEA 年份 + 右下 FGOUID 制作章；数据来源/版权是全卡最后一行
     assert '<div class="cfin"><span class="cln"></span><b>完</b><span class="cln"></span></div>' in html
     assert 'END OF VOL. 11' in html and '2027 再聚首' in html
+    assert data["next_year"] == 2027
     assert "FGOUID" in html and "御 主 档 案" in html and "制作标识 · 2026" in html
     assert "CHALDEA" not in html and '<div class="endbrand"' not in html
     assert ".fgseal{" in html and "border-radius:50%" in html
@@ -550,6 +551,8 @@ def test_xp_top_five_and_rendered_rows():
     assert 'class="xptopbar"' in html and 'class="xpsvt top"' in html
     assert 'class="xpminis"' not in html and 'class="xpsvt top xpfeat"' not in html
     assert ".xptopbar{display:flex" in html
+    assert ".xptopbar{display:flex;align-items:stretch;gap:28px" in html
+    assert ".xptypes,.xpdiag{flex:1 1 0" in html
     assert ".apcircle .apple{width:28px;height:28px" in html
     assert ".xpsvt{flex:1 1 0;min-width:0;padding:9px 8px 11px" in html
 
@@ -589,9 +592,10 @@ def test_xp_unavailable_renders_clean_right_column():
     data["xp"] = {"available": False, "tags": [], "quote_tags": [], "personas": [],
                   "verdict": "", "top": [], "favorite": None}
     html = summary_html(data)
-    assert "PREFERENCE DECODED" in html
+    assert "XP 诊 断" in html and "按 5★ UP 投入估算" in html
     assert "中意从者" not in html and "偏好成分" not in html
     assert 'class="xpright"' not in html and 'class="xpdiag"' in html
+    assert 'class="xpsmall"' not in html
 
 
 def test_player_style_tags_and_five_categories():
@@ -630,6 +634,16 @@ def test_annual_title_thresholds_follow_deduped_totals():
     assert t(25) == "星之开拓者"
     assert t(24) == "迦勒底新星"
     assert _annual_title({"battles": {}}) == "迦勒底年度御主"
+
+
+def test_closing_text_uses_next_year_dynamically():
+    m = _model(year=2027)
+    data = summary.build(m, saved_at=_ts(2027, 4, 10), region="安卓",
+                         uid="000000001")
+    assert data["next_year"] == 2028
+    html = summary_html(data)
+    assert "2028 再聚首" in html and "2027 再聚首" not in html
+    assert "END OF VOL. 12" in html
 
 
 def test_owner_title_diverse_pool_behaviors_and_dedupes_style_tag():
@@ -745,11 +759,11 @@ def test_annual_servant_auto_and_manual_override():
     assert auto["lv"] == 120 and auto["obtain"] == 5 and auto["bond"] == 11
     assert auto["pool_rate"] == 1.0
     assert auto["first_date"] == "2026-08-08"
-    assert auto["art"] == "art_200_3.png"
+    assert auto["art"] == "art_200.png"
     assert auto["art_url"].endswith("/CharaGraph/200/200b@1.png")
     pinned = summary.build_annual_servant(base, xp, annual_svt_id=100, meta=meta)
     assert pinned["svt_id"] == 100 and pinned["pinned"] is True
-    assert pinned["draws"] == 300 and pinned["art"] == "art_100_3.png"
+    assert pinned["draws"] == 300 and pinned["art"] == "art_100.png"
     fallback = summary.build_annual_servant(base, xp, annual_svt_id=999, meta=meta)
     assert fallback["svt_id"] == 200 and fallback["pinned"] is False
     assert summary.build_annual_servant(_model(grid_year=[]), xp) is None
@@ -804,6 +818,29 @@ def test_annual_servant_pool_rate_excludes_bag_only_candidates(monkeypatch):
     assert a["pool_id"] == 901
 
 
+def test_annual_art_random_pool_includes_costumes(monkeypatch):
+    model = _model(grid_year=[{
+        "svt_id": 100100, "name": "阿尔托莉雅·潘德拉贡", "count": 1,
+        "pool_id": 1, "ts": _ts(2026, 8, 8)}])
+    seen = []
+
+    def pick(seq):
+        seq = list(seq)
+        seen.append(seq)
+        return seq[-1] if len(seen) == 1 else seq[0]
+
+    monkeypatch.setattr(summary.random, "choice", pick)
+    a = summary.build_annual_servant(model, xp={}, annual_svt_id=100100)
+    assert len(seen[0]) >= 5
+    assert any("100130" in u for u in seen[0])     # 灵衣立绘也在随机池
+    assert a["art_url"] == seen[0][-1]
+    assert a["art"].startswith("art_100100") and a["art"].endswith(".png")
+    # 再获取一次可以换到池内另一张（不再固定 b@1）
+    b = summary.build_annual_servant(model, xp={}, annual_svt_id=100100)
+    assert b["art_url"] == seen[1][0]
+    assert b["art_url"] != a["art_url"] or len(set(seen[0])) == 1
+
+
 def test_annual_servant_renders_full_body_art_and_traits():
     m = _battle_model()
     m["saved_at"] = _ts(2026, 4, 10)
@@ -814,7 +851,7 @@ def test_annual_servant_renders_full_body_art_and_traits():
     assert a["count"] == 1 and a["first_date"]
     html = summary_html(data)
     assert "YOUR 2026 SERVANT" in html
-    assert "art_200_3.png" in html
+    assert a["art"] in html and a["art_url"].endswith("/CharaGraph/200/200b@1.png")
     assert "今年获得" in html and "首次获得" in html
     # 非今年五星的手动指定被忽略（调用方也会拒绝）
     data2 = summary.build(m, saved_at=m["saved_at"], region="安卓",
@@ -918,12 +955,14 @@ def test_class_names_use_english_gold_in_annual_battle_and_xp():
     assert ".xpsmeta .xcls{" in tpl
 
 
-def test_wall_avatars_enlarged_and_limit_kept():
+def test_wall_avatars_staggered_and_limit_kept():
     assert summary_card.WALL_SHOW == 12
     html = summary_card.summary_html(summary.build(
         _battle_model(), saved_at=_ts(2026, 4, 10), region="安卓"))
-    assert ".wring{width:78px;height:78px" in html
-    assert ".wring img{display:block;width:74px;height:74px" in html
+    assert ".wring{width:70px;height:70px" in html
+    assert ".wring img{display:block;width:66px;height:66px" in html
+    assert ".wcell.up{transform:translateY(-10px)}" in html
+    assert ".wcell.dn{transform:translateY(10px)}" in html
     assert "展示前" not in html or "前 12 位" in html
     # 超过 12 位时仍展示前 12 位
     from tests.test_summary import _model as _mk

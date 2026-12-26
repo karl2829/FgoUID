@@ -281,10 +281,9 @@ def _xp_zone(model: dict) -> str:
         f'<div class="xptopbar">'
         f'<div class="xptypes"><div class="k">你 的 年 度 X P</div>'
         f'<div class="xptags">{tag_html}</div></div>'
-        f'<div class="xpdiag"><div class="k">PREFERENCE DECODED　·　XP 诊 断</div>'
-        f'<div class="xpquote">{quote}</div>'
-        f'<div class="xpsmall">按 5★ UP 投入估算</div></div></div>'
-        f'<div class="xpsub xplist">今年最舍得交石头的 5★ UP</div>'
+        f'<div class="xpdiag"><div class="k">XP 诊 断</div>'
+        f'<div class="xpquote">{quote}</div></div></div>'
+        f'<div class="xpsub xplist">今年最舍得交石头的 5★ UP　·　按 5★ UP 投入估算</div>'
         f'{gallery}')
 
 
@@ -435,6 +434,7 @@ def summary_html(model: dict) -> str:
         "DATA_AT": esc(data_at),
         "YEAR": year,
         "YEAR_NO": int(model.get("year_no") or 0) or "—",
+        "NEXT_YEAR": int(model.get("next_year") or 0) or (int(model.get("year") or 0) + 1),
         "OWNER_NAME": owner.get("name_html") or esc(owner.get("name") or "御主"),
         "OWNER_FACE": esc(owner.get("master_face") or "master_face_equip00001.png"),
         "OWNER_FIGURE": esc(owner.get("master_figure") or "master_figure_equip00001.png"),
