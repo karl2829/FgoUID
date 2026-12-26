@@ -223,3 +223,21 @@ def test_top3_uses_local_rank_assets(monkeypatch):
     assert 'src="../assets/rank_3.png"' in h
     assert 'src="../assets/rank_4.png"' not in h
     assert '<div class="rn">4</div>' in h
+
+
+def test_mode_hero_backgrounds():
+    """欧/非卡分别使用对应的咕哒子神社背景；两张素材随包存在。"""
+    from pathlib import Path
+    from core import gacha_rank_card
+
+    root = Path(gacha_rank_card.__file__).resolve().parent.parent
+    ou = gacha_rank_card.html({"mode": "欧", "members": 0, "rows": []}, set())
+    fei = gacha_rank_card.html({"mode": "非", "members": 0, "rows": []}, set())
+    assert 'src="../assets/gacha_rank_bg_ou.png"' in ou
+    assert 'src="../assets/gacha_rank_bg_fei.png"' in fei
+    assert "help_banner.png" not in ou and "help_banner.png" not in fei
+    assert "top:-58px" not in ou and "height:400px" in ou
+    for name in ("gacha_rank_bg_ou.png", "gacha_rank_bg_fei.png"):
+        p = root / "assets" / name
+        assert p.is_file(), p
+        assert p.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
