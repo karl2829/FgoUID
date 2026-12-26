@@ -215,6 +215,8 @@ ended_at >= since  OR  (ended_at = 0 AND started_at >= since)
 - **福袋统计展示（V7 修正）**：`bag_times` = 年度 `year_pool_draws` 中 `kind=福袋` 的抽卡次数；`bag_five` = 归入这些福袋池的**年度五星记录数**（依赖 `grid_year` + `pool_five`，旧/重复五星可能缺失）。福袋本身是必出五星的限定池，插件不知道玩家「想要哪一位」或是否喜欢福袋结果，所以：
   - 卡片与文字只写「记录五星 N 个」，不再使用「命中」；`LUCKY BAG` 统计卡显示 `福袋次数` 与 `记录五星个数`；
   - 不再生成「福袋锦鲤」类需要判断命中/喜好的称号；称号只用可确定的次数（`福袋常客`：福袋 ≥ 5 次）。
+- **羁绊概览（身份带下方 BOND ARCHIVE 条）**：读 `meta["bonds"]`（`userSvtCollection.friendshipRank`，仅 rank>0 的记录），输出 `bond_overview`：`available`、`total`（有羁绊记录从者数）、`max`（最高羁绊等级）、`ten_plus`（rank ≥ 10 的从者数）、`fifteen`（rank ≥ 15 的从者数）。这是快照累计值，不限当年，不参与年度抽卡/战历口径；缺 `bonds`、空字典或没有 rank>0 时 `available=False`，卡片/文字显示「暂无羁绊记录」，不猜不补。文字版同步输出「羁绊概览：最高 Lv.… · 羁绊 10+ … 位 · 羁绊 15 … 位 · 已结缘 … 位」。
+- **卡池参与度**：召唤区数据行新增 `今年抽过 N 个卡池 · 池均 M 抽`；`N = pools`（`summary._pool_rows` 合并同名卡池数），`M = round(draws / pools)`（`draws` 为年度总抽数）；`pools` 或 `draws` 为 0 时不显示，不改变出货率/抽卡统计口径。
 - **卡池 XP 画像（玩家类型）**：按年度窗口内 `year_pool_draws` 的非福袋/非常驻池抽数累计到该池 `gacha_names.featured` 的五星 UP 从者，按投入权重归类为玩家画像；不再直接展示职阶/神性/龙等原始特性词，这些特性只折算成趣味画像标签（如王厨/神性控/龙控/妖精控/人外控）：
   - `强度党`：投入落在强度参考名单（`summary.XP_STRONG_IDS`，人工维护的常用强度/人权五星）的比例 ≥ 30%；
   - `熟女党`：女性且不带「孩童从者」的五星投入比例 ≥ 40%；

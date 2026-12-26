@@ -610,6 +610,16 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .anmeta .acls{color:var(--gold-hi);font-family:var(--serif);font-size:12px;letter-spacing:.08em}
 .xpsmeta .xcls{font-style:normal;color:var(--gold-hi);font-family:var(--serif);letter-spacing:.04em}
 .bevent .cname{color:var(--gold-hi);font-family:var(--serif);letter-spacing:.03em}
+
+/* V8.3 bond overview + pool engagement */
+.bondbar{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:6px;padding:9px 14px;
+ background:linear-gradient(90deg,rgba(129,217,255,.045),rgba(255,255,255,.012) 58%,rgba(226,189,109,.045));
+ font-size:9px;color:var(--txt3)}
+.bondbar .bk{font-size:8px;letter-spacing:.15em;color:var(--gold);white-space:nowrap}
+.bondbar .bv{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;color:var(--txt2)}
+.bondbar b{font-family:var(--serif);font-size:15px;line-height:1;color:var(--num);font-weight:400;margin-left:3px}
+.bondbar i{font-style:normal;color:rgba(226,189,109,.45)}
+.bondbar .bempty{color:var(--txt3);font-size:9px}
 </style></head><body>
 <div class="card"><div class="inner">
   <div class="grain"></div>
@@ -651,6 +661,10 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
         <div class="obadge gold"><span>年度称号</span><b>{{ANNUAL_TITLE}}</b></div>
         <div class="obadge"><span>玩法标签</span><b>{{STYLE_TAGS}}</b></div>
       </div>
+    </div>
+    <div class="bondbar">
+      <div class="bk">BOND ARCHIVE　·　羁绊概览</div>
+      <div class="bv">{{BOND_STRIP}}</div>
     </div>
 
     {{ANNUAL_ZONE}}

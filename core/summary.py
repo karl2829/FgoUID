@@ -955,6 +955,34 @@ def build_style(model: dict, *, draws: int | None = None,
 
 # ---------------- 年度模型 ----------------
 
+def build_bond_overview(meta: dict | None) -> dict:
+    """从汇总档 meta["bonds"] 统计羁绊概览（快照累计，不限当年）。"""
+    meta = meta or {}
+    raw = meta.get("bonds")
+    if not isinstance(raw, dict):
+        return {"available": False, "total": 0, "max": 0,
+                "ten_plus": 0, "fifteen": 0}
+    ranks: list[int] = []
+    for k, v in raw.items():
+        try:
+            sid = int(k)
+            rank = int(v or 0)
+        except (TypeError, ValueError):
+            continue
+        if sid > 0 and rank > 0:
+            ranks.append(rank)
+    if not ranks:
+        return {"available": False, "total": 0, "max": 0,
+                "ten_plus": 0, "fifteen": 0}
+    return {
+        "available": True,
+        "total": len(ranks),
+        "max": max(ranks),
+        "ten_plus": sum(1 for r in ranks if r >= 10),
+        "fifteen": sum(1 for r in ranks if r >= 15),
+    }
+
+
 def build(model: dict, saved_at: int | None = None,
           region: str = "", uid: str = "",
           annual_svt_id: int | None = None,
@@ -1045,6 +1073,7 @@ def build(model: dict, saved_at: int | None = None,
     attendance = build_attendance(model, year, saved) if saved else {}
     open_date = open_date_for(region).isoformat()
     login_share = build_login_share(model, saved, region)
+    bond_overview = build_bond_overview(meta)
 
     # 战历：同步时已写进 model["battles"]；旧模型没有时不猜，卡片显示需刷新
     battles: dict = {}
@@ -1109,6 +1138,7 @@ def build(model: dict, saved_at: int | None = None,
         "saved_at": saved,
         "owner": owner,
         "attendance": attendance,
+        "bond_overview": bond_overview,
         "style": style,
         "open_date": open_date,
         "login_share": login_share,
@@ -1169,6 +1199,12 @@ def text(model: dict) -> str:
         lines.append(f'开服至今登录占比：{share.get("pct_text")}'
                      f'（{int(share.get("login_days") or 0):,} / '
                      f'{int(share.get("open_days") or 0):,} 天）')
+    bo = model.get("bond_overview") or {}
+    if bo.get("available"):
+        lines.append(f'羁绊概览：最高 Lv.{int(bo.get("max") or 0)} · '
+                     f'羁绊 10+ {int(bo.get("ten_plus") or 0)} 位 · '
+                     f'羁绊 15 {int(bo.get("fifteen") or 0)} 位 · '
+                     f'已结缘 {int(bo.get("total") or 0)} 位')
     annual = model.get("annual_servant") or {}
     if annual:
         extra = []

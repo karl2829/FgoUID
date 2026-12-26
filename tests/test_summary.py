@@ -441,7 +441,7 @@ def test_template_placeholders_all_filled_and_v7_layout():
     for label in ("年度称号", "玩法标签"):
         assert label in html
     for key in ("master_figure_equip00001.png", "master_face_equip00001.png",
-                "item_100.png", "xpwrap", "annual", "ownerbar", "bgrid",
+                "item_100.png", "xpwrap", "annual", "ownerbar", "bondbar", "bgrid",
                 "bevent", "an-art", "an-info", "xptopbar", "xptop",
                 "anstats", "anstat"):
         assert key in html
@@ -834,6 +834,52 @@ def test_xp_top_uses_half_body_and_draw_highlight():
     # 第一张（375 抽）高亮/更不透明；第二张（50 抽）更暗
     assert "opacity:1.00" in styles[0] and "opacity:0.61" in styles[1]
     assert "box-shadow:0 0 36px" in styles[0]
+
+def test_bond_overview_counts_and_strip():
+    m = _model()
+    meta = {"bonds": {"100": "15", "200": "10", "300": "5", "400": "0",
+                      "bad": "x"}}
+    data = summary.build(m, saved_at=_ts(2026, 4, 10), region="安卓",
+                         uid="000000001", meta=meta)
+    assert data["bond_overview"] == {
+        "available": True, "total": 3, "max": 15,
+        "ten_plus": 2, "fifteen": 1}
+    html = summary_html(data)
+    assert 'class="bondbar"' in html
+    assert "BOND ARCHIVE" in html and "羁绊概览" in html
+    assert "最高羁绊 <b>Lv.15</b>" in html
+    assert "羁绊 10+ <b>2</b> 位" in html
+    assert "羁绊 15 <b>1</b> 位" in html
+    assert "已结缘 <b>3</b> 位" in html
+    assert "暂无羁绊记录" not in html
+    assert "羁绊概览：最高 Lv.15" in summary.text(data)
+    # 缺 bonds / 旧数据无 bond_overview 时优雅降级
+    data2 = summary.build(m, saved_at=_ts(2026, 4, 10), region="安卓")
+    assert data2["bond_overview"]["available"] is False
+    assert "暂无羁绊记录" in summary_html(data2)
+    data3 = dict(data)
+    data3.pop("bond_overview")
+    assert "暂无羁绊记录" in summary_html(data3)
+    # 空 bonds 同样视为暂无
+    data4 = summary.build(m, saved_at=_ts(2026, 4, 10), region="安卓",
+                          meta={"bonds": {}})
+    assert data4["bond_overview"]["available"] is False
+
+
+def test_chips_include_pool_engagement():
+    html = summary_card._chips({"draws": 100, "pools": 4,
+                                "year_all": 5, "year_mine": 2})
+    assert "今年抽过 <b>4 个卡池</b> · 池均 <b>25 抽</b>" in html
+    assert "福袋" not in html and "自选" not in html
+    html2 = summary_card._chips({"draws": 100, "pools": 0})
+    assert "个卡池" not in html2
+    # 真实 build 集成：池数/抽数落到数据行
+    data = summary.build(_xp_model(), saved_at=_ts(2026, 4, 10),
+                         region="安卓")
+    assert data["pools"] == 5 and data["draws"] > 0
+    html3 = summary_html(data)
+    assert f"今年抽过 <b>{data['pools']} 个卡池</b>" in html3
+
 
 def test_class_names_use_english_gold_in_annual_battle_and_xp():
     annual = summary_card._annual_zone({"year": 2026, "annual_servant": {
