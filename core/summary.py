@@ -61,6 +61,15 @@ XP_CLASS_CN = {
     "avenger": "复仇者", "mooncancer": "月之癌", "foreigner": "降临者",
     "pretender": "伪装者", "beast": "兽",
 }
+# 卡片/文字展示用的职阶英文名（英文金字）；`class_cn` 仍保留给旧口径/兼容
+XP_CLASS_EN = {
+    "saber": "Saber", "archer": "Archer", "lancer": "Lancer", "rider": "Rider",
+    "caster": "Caster", "assassin": "Assassin", "berserker": "Berserker",
+    "shielder": "Shielder", "ruler": "Ruler", "avenger": "Avenger",
+    "alterego": "Alter Ego", "mooncancer": "MoonCancer",
+    "foreigner": "Foreigner", "pretender": "Pretender", "beast": "Beast",
+    "extra1": "Extra I", "extra2": "Extra II",
+}
 
 # 强度/人权参考名单（仅作趣味 XP 画像，不代表官方强度榜；可按版本人工维护）
 XP_STRONG_IDS = frozenset({
@@ -659,6 +668,7 @@ def build_xp(model: dict, *, featured_map: dict | None = None,
             "share": draws / base_total * 100,
             "class_key": cls,
             "class_cn": cls_cn,
+            "class_en": XP_CLASS_EN.get(cls, ""),
             "tagline": tagline,
             "face": f"face_{sid}.png",
             "face_url": FACE.format(sid),
@@ -675,6 +685,7 @@ def build_xp(model: dict, *, featured_map: dict | None = None,
             "svt_id": fav_sid,
             "name": str(push.get("name") or fav_info.get("name") or ""),
             "class_cn": cls_cn,
+            "class_en": XP_CLASS_EN.get(cls, ""),
             "tags": per.get(fav_sid) or [],
             "face": str(push.get("face") or f"face_{fav_sid}.png"),
             "face_url": str(push.get("face_url") or FACE.format(fav_sid)),
@@ -869,6 +880,7 @@ def build_annual_servant(model: dict, xp: dict | None = None,
         "count": int(ent.get("count") or 0),
         "draws": int((xp.get("draws_by_svt") or {}).get(sid, 0) or 0),
         "class_cn": class_cn,
+        "class_en": XP_CLASS_EN.get(cls, ""),
         "lv": int(chosen.get("lv") or 0),
         "bond": int(chosen.get("bond") or 0),
         "obtain": int(chosen.get("obtain") or 0),
@@ -1160,8 +1172,8 @@ def text(model: dict) -> str:
     annual = model.get("annual_servant") or {}
     if annual:
         extra = []
-        if annual.get("class_cn"):
-            extra.append(str(annual["class_cn"]))
+        if annual.get("class_en") or annual.get("class_cn"):
+            extra.append(str(annual.get("class_en") or annual.get("class_cn")))
         if int(annual.get("lv") or 0):
             extra.append(f'Lv.{int(annual["lv"])}')
         if int(annual.get("bond") or 0):

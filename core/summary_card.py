@@ -15,6 +15,7 @@ import math
 from pathlib import Path
 
 from . import card_time, render, store
+from .summary import XP_CLASS_EN
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "summary_card.html"
@@ -63,9 +64,11 @@ def _class_cols(classes: list[dict], *, live: bool) -> str:
         h = max(4, round(80 * n / mx)) if mx > 0 else 4
         peak = " peak" if mx > 0 and n == mx else ""
         icon = _esc(_exists_icon(str(c.get("icon") or "")))
+        key = str(c.get("key") or "").strip().lower()
+        name = XP_CLASS_EN.get(key) or str(c.get("name") or c.get("short") or "")
         out.append(
             f'<div class="ccol{peak}"><div class="cicon"><img src="../assets/{icon}"></div>'
-            f'<div class="cname">{_esc(c.get("name") or c.get("short") or "")}</div>'
+            f'<div class="cname">{_esc(name)}</div>'
             f'<div class="cbar"><i style="height:{h}px"></i></div>'
             f'<div class="cnum">{n:,}<s>战</s></div></div>')
     return "".join(out)
@@ -244,8 +247,9 @@ def _xp_zone(model: dict) -> str:
             glow = 0.15 + 0.55 * k
             glow_px = 10 + 26 * k
             meta = f'<b>{draws:,}</b> 抽'
-            if x.get("class_cn"):
-                meta += f' · {_esc(x.get("class_cn"))}'
+            cls_label = x.get("class_en") or x.get("class_cn")
+            if cls_label:
+                meta += f' · <em class="xcls">{_esc(cls_label)}</em>'
             art = (f'<div class="xpart" style="opacity:{op:.2f};'
                    f'box-shadow:0 0 {glow_px:.0f}px rgba(255,232,170,{glow:.2f})">'
                    f'<img src="../assets/{_esc(x.get("half") or x.get("face") or "face_0.png")}" alt="">'
@@ -281,8 +285,9 @@ def _annual_zone(model: dict) -> str:
                       '年度从者待定。</div>')
     year = int(model.get("year") or 0)
     meta_parts = []
-    if a.get("class_cn"):
-        meta_parts.append(f'<span>{_esc(a.get("class_cn"))}</span>')
+    cls_label = a.get("class_en") or a.get("class_cn")
+    if cls_label:
+        meta_parts.append(f'<span class="acls">{_esc(cls_label)}</span>')
     if a.get("first_date"):
         meta_parts.append(f'<span>首次获得 <b>{_esc(a.get("first_date"))}</b></span>')
     meta_html = '<span class="ansep">·</span>'.join(meta_parts)
