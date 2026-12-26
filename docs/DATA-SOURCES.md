@@ -10,7 +10,7 @@
 | 模块 | 对应功能 | 数据来源 |
 |---|---|---|
 | 个人数据 `profile` | `fgo档案`（`fgo我的档案`）、`fgo周常`（`fgo日常`）、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊`、`fgo我的通关`（`我的副本`/`我的free本`） | 登录快照 + `fgo.db` 索引 |
-| 抽卡记录 `gacha-history` | `fgo抽卡记录`、`fgo全部抽卡记录`、`fgo时间轴`（`fgo抽卡时间轴`） | 登录快照 + 逐抽历史 + 卡池表 |
+| 抽卡记录 `gacha-history` | `fgo抽卡记录`、`fgo全部抽卡记录`、`fgo时间轴`（`fgo抽卡时间轴`）、`fgo抽卡排行`（`fgo抽卡群排行`） | 登录快照 + 逐抽历史 + 卡池表（排行另有群 `coreuser` 与 QQ 头像） |
 | 数据汇总 `summary` | `fgo旅程记录`、`fgo年终总结` | 登录快照 + 抽卡记录 + 个人数据 |
 | 礼装羁绊加成 `bond-bonus` | `fgo羁绊加成`、`fgo羁绊户口` | **公共 wiki**，不读快照 |
 | wiki 数据 `wiki-data` | `fgo从者`、`fgo礼装`、`fgo御主衣服`、`fgo待强化`、`fgo强化`、`fgo羁绊礼装`、`fgo特性`、`fgo从者特性 [职阶]`、`fgo特攻`、`fgo从者特攻 <类别> [职阶]`、`fgo从者特攻对象 <从者> [类别]` | **公共 wiki/Atlas CDN**，不读快照 |
@@ -101,7 +101,17 @@ fgo<功能>
 | 人工修正 | `overrides/year_record.json` |
 | 头像 | Atlas CDN Faces |
 
-### 3.6A 数据汇总：旅程 / 年终总结
+### 3.6A 抽卡群排行 `fgo抽卡排行` / `fgo抽卡群排行`
+| 数据 | 来源 |
+|---|---|
+| 本群成员 QQ → QQ 昵称 | GsCore `coreuser`（在该群发过言的用户，由 `_group_members` 读取；插件不另存群成员）|
+| 入榜数值（总抽数/出货率/平均/五星总数/UID） | 已落盘汇总档 `model`（`draws/rate/avg/coll_five/friend_code`）；不读逐抽、不重新同步 |
+| 群头像 | QQ 动态群头像 `https://p.qlogo.cn/gh/<gid>/<gid>/640`（失败回退 `/100`）；按群号缓存 `art/group_<gid>.png`；取不到回退随包 `assets/emblem.png` 迦勒底纹章 |
+| QQ 头像 | `https://q1.qlogo.cn/g?b=qq&nk=<qq>&s=100`；失败用昵称首字占位（`art/qq_<qq>.png` 缓存）|
+| 排行卡背景/徽章 | 随包本地素材：`assets/gacha_rank_bg_ou.png` / `gacha_rank_bg_fei.png`（欧/非，OpenRouter+PIL 制作）、`assets/rank_1~3.png`；非背景幻想气泡内已嵌入 Atlas 官方图标 `JP/Faces/f_1065001.png`（领主洛格雷斯第 2 阶段） |
+| 评级色 | 统一 `core/rating.py`（迦勒底欧皇 `#C49435` / 异闻带欧皇 `#FFF06B` 等）|
+
+### 3.6B 数据汇总：旅程 / 年终总结
 | 数据 | 来源 |
 |---|---|
 | 旅程：启程/登录/从者数/持有/主线/冠位 | 登录快照 `model` / `meta`（由 `journey.py` 同步时算）|
