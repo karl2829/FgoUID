@@ -434,7 +434,7 @@ def test_template_placeholders_all_filled_and_v7_layout():
     assert 'src=""' not in html
     # 复读关键词区与不可靠卡池欧非区均已移除；只把两个新信息（年度称号/玩法标签）放进主视觉下方身份带
     for gone in ("年度总结", "YEAR IN KEYWORDS", "欧非评级", "最高出货",
-                 "最低出货", "年度回望", "2027", "下一站", "TO BE CONTINUED",
+                 "最低出货", "年度回望", "下一站", "TO BE CONTINUED",
                  "DATA NOTES", "仅全勤显示", "THANK YOU", "金光",
                  "预计 12/27 结束", "2026 缺口", "FINAL_EGGS"):
         assert gone not in html
@@ -465,9 +465,11 @@ def test_template_placeholders_all_filled_and_v7_layout():
     assert html.count('<div class="cap2">') == 1
     # V8.4 封底卷尾 + 左下 CHALDEA 年份 + 右下 FGOUID 制作章；数据来源/版权是全卡最后一行
     assert '<div class="cfin"><span class="cln"></span><b>完</b><span class="cln"></span></div>' in html
-    assert 'END OF VOL. 11' in html and '这一年，石头记得每一次心动。' in html
+    assert 'END OF VOL. 11' in html and '2027 再聚首' in html
     assert '<div class="endbrand"><span>CHALDEA</span><b>2026</b></div>' in html
     assert "FGOUID" in html and "御 主 档 案" in html and "制作标识 · 2026" in html
+    assert ".fgseal{" in html and "border-radius:50%" in html
+    assert ".endbrand span{font-size:14px" in html and ".endbrand b{font-size:14px" in html
     assert html.rindex('数据来源') > html.rindex('<div class="closing">')
     assert html.rindex('数据来源') > html.rindex('<div class="fgseal">')
     # 阅读顺序：封面/身份 → 年度从者 → 召唤 → XP → 战历 → 卷尾 → 左下品牌/右下章 → 页脚
@@ -663,7 +665,7 @@ def test_legacy_summary_keywords_removed_and_badges_in_hero():
     assert "年度称号" in html and summary_card._owner_title(data) in html
     assert "玩法标签" in html and _esc_tag(data) in html
     assert 'class="ownerbar"' in html
-    for gone in ("欧非评级", "最高出货", "最低出货", "2027", "年度回望",
+    for gone in ("欧非评级", "最高出货", "最低出货", "年度回望",
                  "下一站", "TO BE CONTINUED", "FINAL_COPY_SETS",
                  "final_copy_index", "YEAR_COPY", "NEXT_COPY"):
         assert gone not in html
