@@ -304,6 +304,8 @@ def test_xp_attributes_up_investment_to_featured_five_stars():
     assert "成熟" in xp["verdict"] or "强度" in xp["verdict"]
     assert xp["personas"][0]["label"] == "人外控"
     assert xp["personas"][0]["share"] > 50
+    assert xp["top"][0]["class_cn"] == "剑士"
+    assert xp["top"][0]["class_en"] == "Saber"
     # 福袋不参与 XP 投入
     assert xp["draws_considered"] == 650
 
@@ -490,7 +492,7 @@ def test_xp_favorite_servant_is_weighted_into_personas():
     assert "熟女党" in xp["tags"] and "萝莉控" in xp["tags"]
     fav = xp["favorite"]
     assert fav["svt_id"] == 100300 and fav["name"] == "中意萝莉"
-    assert fav["class_cn"] == "弓兵"
+    assert fav["class_cn"] == "弓兵" and fav["class_en"] == "Archer"
     assert fav["bonus"] == 25 and fav["share"] == pytest.approx(25 / 75 * 100, abs=.1)
     # 中意从者只计入画像权重，不混进 UP 投入榜
     assert [(x["svt_id"], x["draws"]) for x in xp["top"]] == [(504500, 50)]
@@ -808,10 +810,12 @@ def test_xp_top_uses_half_body_and_draw_highlight():
     xp = {
         "tags": ["熟女党"], "personas": [{"label": "熟女党", "share": 96.5}],
         "top": [
-            {"svt_id": 4000100, "name": "U-奥尔加玛丽", "class_cn": "兽",
+            {"svt_id": 4000100, "name": "U-奥尔加玛丽",
+             "class_cn": "兽", "class_en": "Beast",
              "draws": 375, "half": "art_4000100_n.png",
              "half_url": "https://example.invalid/4000100.png"},
-            {"svt_id": 301300, "name": "斯卡哈", "class_cn": "枪兵",
+            {"svt_id": 301300, "name": "斯卡哈",
+             "class_cn": "枪兵", "class_en": "Lancer",
              "draws": 50, "half": "art_301300_n.png",
              "half_url": "https://example.invalid/301300.png"},
         ],
@@ -820,6 +824,8 @@ def test_xp_top_uses_half_body_and_draw_highlight():
     html = summary_card._xp_zone({"xp": xp})
     assert html.count('class="xpsvt') == 2
     assert 'class="xpsvt top"' in html
+    assert '<em class="xcls">Beast</em>' in html and '<em class="xcls">Lancer</em>' in html
+    assert "兽</div>" not in html and "枪兵" not in html
     assert "art_4000100_n.png" in html and "art_301300_n.png" in html
     assert "xpfig" not in html and "xpbar" not in html
     assert "xpfeat" not in html and "xpminis" not in html and "xpghostrank" not in html
@@ -828,6 +834,27 @@ def test_xp_top_uses_half_body_and_draw_highlight():
     # 第一张（375 抽）高亮/更不透明；第二张（50 抽）更暗
     assert "opacity:1.00" in styles[0] and "opacity:0.61" in styles[1]
     assert "box-shadow:0 0 36px" in styles[0]
+
+def test_class_names_use_english_gold_in_annual_battle_and_xp():
+    annual = summary_card._annual_zone({"year": 2026, "annual_servant": {
+        "name": "测试从者", "class_cn": "弓兵", "class_en": "Archer",
+        "lv": 100, "bond": 5, "count": 2, "pool_rate": 1.0,
+    }})
+    assert '<span class="acls">Archer</span>' in annual
+    assert "弓兵" not in annual
+    cols = summary_card._class_cols([
+        {"key": "archer", "name": "弓兵", "icon": "cls_archer.png", "count": 3},
+        {"key": "pretender", "name": "伪装者", "icon": "cls_pretender.png", "count": 2},
+        {"key": "extra1", "name": "额外Ⅰ", "icon": "missing.png", "count": 0},
+    ], live=True)
+    assert '<div class="cname">Archer</div>' in cols
+    assert '<div class="cname">Pretender</div>' in cols
+    assert '<div class="cname">Extra I</div>' in cols
+    assert "弓兵" not in cols and "伪装者" not in cols and "额外Ⅰ" not in cols
+    tpl = (summary_card.PKG / "templates" / "summary_card.html").read_text(encoding="utf-8")
+    assert ".anmeta .acls{" in tpl and ".bevent .cname{color:var(--gold-hi)" in tpl
+    assert ".xpsmeta .xcls{" in tpl
+
 
 def test_wall_avatars_enlarged_and_limit_kept():
     assert summary_card.WALL_SHOW == 12
