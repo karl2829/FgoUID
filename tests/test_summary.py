@@ -424,6 +424,8 @@ def test_template_placeholders_all_filled_and_v7_layout():
     assert ".annual{position:relative;display:flex;align-items:stretch;margin-top:14px;min-height:396px" in html
     assert ".anstats{display:flex;gap:8px;margin-top:24px;max-width:none}" in html
     assert ".xpsvt{flex:1 1 0;min-width:0;padding:9px 8px 11px" in html
+    assert ".xpsvt.top{flex:1.55 1 0" in html
+    assert ".xpsvt.top .xpsart{width:204px}" in html
     assert ".xpsart{width:148px;height:220px" in html
     assert 'class="card"' in html and 'class="eclipse"' in html
     assert "通关副本" not in html
@@ -573,14 +575,15 @@ def test_owner_title_diverse_pool_behaviors_and_dedupes_style_tag():
         base.update(m)
         return summary_card._owner_title(base)
 
-    assert title(pools=2) == "池少情深"
-    assert title(pools=3) == "池少情深"
-    assert title(pools=4) != "池少情深"
+    assert title(pools=2) == "用情专一"
+    assert title(pools=3) == "用情专一"
+    assert title(pools=4) != "用情专一"
     assert title(pools=25, style={"tags": ["肝帝"]},
-                 battles={"events": [{}], "total_clears": 1000}) == "池池不落"
-    assert title(pools=6, draw_months=12) == "全勤抽卡"
-    assert title(pools=4, draws=1000, top_pool_draws=600) == "一池到底"
-    assert title(pools=5, bag_times=3, bag_five=3) == "福袋锦鲤"
+                 battles={"events": [{}], "total_clears": 1000}) == "博爱御主"
+    assert title(pools=6, draw_months=12) == "月月有召"
+    assert title(pools=4, draws=1000, top_pool_draws=600) == "专池深耕"
+    # 福袋只按次数，不判断“命中”/想要哪位
+    assert title(pools=5, bag_times=3, bag_five=3) == "迦勒底新星"
     assert title(pools=5, bag_times=5, bag_five=1) == "福袋常客"
     assert title(pools=5, attendance={"full": True}) == "全勤御主"
     # 战历称号“人理肝帝”与玩法标签“肝帝”撞名时，换成不重复的下一档

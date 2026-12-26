@@ -1138,7 +1138,7 @@ def text(model: dict) -> str:
         lines.append("玩法标签：" + " / ".join(str(x) for x in st["tags"]))
     lines.append(f"今年抽卡 {model['draws']:,} 抽，五星 {model['five']} 个"
                  f"（不重复 {model['unique']} 位），出货率 {model['rate']:.2f}%")
-    tail = f'福袋 {model["bag_times"]} 次（命中 {model["bag_five"]} 个'
+    tail = f'福袋 {model["bag_times"]} 次（记录五星 {model["bag_five"]} 个'
     if model.get("unknown_n"):
         tail += f'，{model["unknown_n"]} 个未定位'
     tail += "）"
