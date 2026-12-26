@@ -622,7 +622,7 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .bondbar .bempty{color:var(--txt3);font-size:9px}
 
 /* V8.5 compact closing colophon + equal-size left brand + round FGOUID seal */
-.closing{position:relative;margin-top:6px;padding:10px 74px 4px;text-align:center;overflow:hidden;
+.closing{position:relative;margin-top:6px;padding:14px 112px 12px;text-align:center;overflow:hidden;min-height:104px;
  background:radial-gradient(42% 100% at 50% 35%,rgba(226,189,109,.075),rgba(226,189,109,0) 72%)}
 .closing .cghost{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);z-index:0;
  font-family:var(--serif);font-size:96px;line-height:1;letter-spacing:.02em;color:rgba(226,189,109,.032);
@@ -635,19 +635,15 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .cen{position:relative;z-index:1;margin-top:3px;font-size:7.5px;letter-spacing:.26em;color:var(--gold-hi);text-transform:uppercase}
 .cq{position:relative;z-index:1;margin-top:4px;font-family:var(--serif);font-size:13px;line-height:1.45;
  color:#E8EDF6;letter-spacing:.12em}
-.endbrand{display:flex;align-items:baseline;justify-content:center;gap:8px;margin-top:7px;line-height:1;position:relative;z-index:1;
- font-family:var(--serif);font-size:14px;letter-spacing:.14em;color:var(--gold-hi)}
-.endbrand span{font-size:14px;letter-spacing:.14em;color:var(--gold)}
-.endbrand b{font-size:14px;font-weight:400;line-height:1;letter-spacing:.14em;color:var(--gold-hi)}
 .fgseal{position:absolute;right:6px;top:50%;transform:translateY(-50%) rotate(-6deg);z-index:2;
- width:62px;height:62px;padding:4px;border:1.5px solid rgba(226,189,109,.76);border-radius:50%;
- background:rgba(226,189,109,.04);box-shadow:0 0 16px rgba(226,189,109,.07);
+ width:93px;height:93px;padding:6px;border:2px solid rgba(226,189,109,.76);border-radius:50%;
+ background:rgba(226,189,109,.04);box-shadow:0 0 20px rgba(226,189,109,.07);
  display:flex;align-items:center;justify-content:center;opacity:.9}
-.fgseal-in{width:100%;height:100%;border:1px solid rgba(226,189,109,.4);border-radius:50%;
+.fgseal-in{width:100%;height:100%;border:1.5px solid rgba(226,189,109,.4);border-radius:50%;
  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-.fs1{font-family:var(--serif);font-size:12px;letter-spacing:.02em;line-height:1;color:var(--gold-hi)}
-.fs2{font-size:5.2px;letter-spacing:.16em;line-height:1;color:var(--gold);margin-top:3px}
-.fs3{font-size:4.2px;letter-spacing:.02em;line-height:1;color:rgba(226,189,109,.68);margin-top:2px;white-space:nowrap}
+.fs1{font-family:var(--serif);font-size:18px;letter-spacing:.02em;line-height:1;color:var(--gold-hi)}
+.fs2{font-size:7.8px;letter-spacing:.16em;line-height:1;color:var(--gold);margin-top:5px}
+.fs3{font-size:6.3px;letter-spacing:.02em;line-height:1;color:rgba(226,189,109,.68);margin-top:3px;white-space:nowrap}
 .foot{margin-top:5px;padding-top:6px;border-top:1px solid rgba(255,255,255,.055);font-size:8px;gap:0}
 </style></head><body>
 <div class="card"><div class="inner">
@@ -732,7 +728,6 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
       <div class="cfin"><span class="cln"></span><b>完</b><span class="cln"></span></div>
       <div class="cen">END OF VOL. {{YEAR_NO}}</div>
       <div class="cq">2027 再聚首</div>
-      <div class="endbrand"><span>CHALDEA</span><b>{{YEAR}}</b></div>
       <div class="fgseal"><div class="fgseal-in">
         <div class="fs1">FGOUID</div>
         <div class="fs2">御 主 档 案</div>
