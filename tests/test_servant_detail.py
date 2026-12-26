@@ -104,6 +104,15 @@ def test_melusine_first_np_is_damage_not_buff():
     assert dmg["values"][0] == "900%"
 
 
+def test_musashi_np_fixed_special_attack_is_150_percent():
+    b = sd.build("101700", "np")
+    eff = next(e for e in b["detail"]["np"]["effects"] if "特攻" in (e.get("desc") or ""))
+    assert eff["desc"] == "对〔他人格〕〔月之癌〕特攻"
+    assert eff.get("fixed") == "150%"
+    html = sc.build_html(b)
+    assert "固定值 150%" in html
+
+
 def test_header_uses_class_icon_and_shows_camp_traits():
     b = sd.build("100100", "skills")
     assert b["brief"]["class_icon"] == "cls_saber.png"
