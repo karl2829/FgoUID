@@ -69,7 +69,8 @@ def _row_html(r: dict, avail: set[str]) -> str:
     name = str(r.get("name") or "群友")
     av = _avatar(qq, avail, "av", name)
     me = " me" if r.get("me") else ""
-    chip = '<span class="y">你</span>' if r.get("me") else ""
+    avw_cls = "avw me-av" if r.get("me") else "avw"
+    badge = '<span class="me-badge">我</span>' if r.get("me") else ""
     color = esc(str(r.get("color") or "#E3C36B"))
     tier_style = esc(str(r.get("style") or f"color:{color}"))
     rate_txt = f'{float(r.get("rate") or 0):.2f}'
@@ -85,8 +86,8 @@ def _row_html(r: dict, avail: set[str]) -> str:
     return (
         f'<div class="row{me}"><div class="row-in">'
         + _rank_html(rank)
-        + f'<div class="avw">{av}</div>'
-        + f'<div class="who"><div class="nm">{esc(name)}{chip}</div>'
+        + f'<div class="{avw_cls}">{av}{badge}</div>'
+        + f'<div class="who"><div class="nm">{esc(name)}</div>'
         + f'<div class="uid">UID {esc(str(r.get("code") or ""))}'
         + '<span class="sep">·</span>'
         + f'<span style="{tier_style}">{tier_txt}</span>'
@@ -126,8 +127,7 @@ def _self_html(data: dict, avail: set[str]) -> str:
             f'<span class="mine-total">/ 共 {total} 位达标</span></div></div>'
             '<div class="mine-body">'
             f'{av}'
-            f'<div class="mine-id"><div class="mine-name">{esc(name)}'
-            '<span class="y">你</span></div>'
+            f'<div class="mine-id"><div class="mine-name">{esc(name)}</div>'
             f'<div class="mine-sub">UID {esc(str(s.get("code") or ""))}'
             '<span class="sep">·</span>'
             f'<span style="{tier_style}">{tier}</span></div></div>'

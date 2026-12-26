@@ -91,7 +91,8 @@ def test_html_renders(monkeypatch):
     assert "排行说明" not in h
     assert "出货率" in h and "五星总数" in h and "总抽数" in h
     assert 'class="av noimg"' in h          # 没有 QQ 头像 → 首字占位
-    assert "你" in h and "{{" not in h
+    assert 'class="me-badge">我</span>' in h and 'class="avw me-av"' in h
+    assert "<span class=\"y\">你</span>" not in h and "{{" not in h
     assert "群友在本群发送任意 fgo 指令即可加入排行" in h   # 冷启动提示
 
     h2 = gacha_rank_card.html(_build(members, "非"), set())
@@ -260,7 +261,8 @@ def test_rows_gold_frame_and_no_podium(monkeypatch):
     h = gacha_rank_card.html(d, set())
     assert "podium" not in h and "pcard" not in h
     assert h.count('<div class="row-in">') == 3
-    assert 'class="row me"' in h
+    assert 'class="row me"' in h and 'class="avw me-av"' in h and 'class="me-badge">我</span>' in h
+    assert '<span class="y">你</span>' not in h
     assert 'src="../assets/rank_1.png"' in h and 'src="../assets/rank_3.png"' in h
     assert "selfbar" not in h
     assert "本群排行" in h and "本群欧皇榜" not in h and "本群非酋榜" not in h
