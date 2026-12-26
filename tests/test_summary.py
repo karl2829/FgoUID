@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""年终总结 V5：开放窗口、抽卡口径回归、旅程全勤、战历、XP 归因与模板填充。"""
+"""年终总结 V7：开放窗口、抽卡口径、旅程全勤、战历、XP 归因与模板填充。"""
 from __future__ import annotations
 
 from datetime import datetime
@@ -114,39 +114,6 @@ def test_rate_uses_chaldea_formula():
     assert "出货率" in html and "{{" not in html
 
 
-def test_best_worst_pool_skips_bag_and_small_pools():
-    model = _model()
-    model["pool_five"] = {"1": 1, "2": 2, "3": 1}
-    model["grid_year"].append(
-        {"svt_id": 300, "name": "夏日从者", "count": 1, "pool_id": 3,
-         "ts": _ts(2026, 8, 9)})
-    m = summary.build(model)
-    assert m["best_pool"]["name"] == "正月卡池"
-    assert m["best_pool"]["rate"] > m["worst_pool"]["rate"]
-    assert m["worst_pool"]["name"] == "夏日池"
-    assert m["bag_times"] == 1 and m["bag_five"] == 1
-
-
-def test_small_pool_excluded_from_best_worst():
-    model = _model()
-    model["year_pool_draws"].append(
-        {"gid": 4, "name": "单抽池", "kind": "限定", "draws": 1, "ts": 0})
-    model["grid_year"].append(
-        {"svt_id": 300, "name": "小池五星", "count": 1, "pool_id": 4, "ts": 0})
-    m = summary.build(model)
-    names = {p["name"] for p in (m["best_pool"], m["worst_pool"]) if p}
-    assert "单抽池" not in names
-
-
-def test_normal_pool_excluded_from_best_worst():
-    model = _model()
-    model["year_pool_draws"].append(
-        {"gid": 9, "name": "剧情召唤", "kind": "常驻", "draws": 900, "ts": 0})
-    m = summary.build(model)
-    names = {p["name"] for p in (m["best_pool"], m["worst_pool"]) if p}
-    assert "剧情召唤" not in names
-
-
 def test_wall_sorted_by_count():
     m = summary.build(_model())
     assert [g["svt_id"] for g in m["wall"]] == [100, 200]
@@ -159,7 +126,8 @@ def test_build_empty_without_data():
 
 def test_text_fallback():
     txt = summary.text(summary.build(_model()))
-    assert "2026" in txt and "700" in txt and "最高出货池" in txt
+    assert "2026" in txt and "700" in txt and "年度从者" in txt
+    assert "最高出货池" not in txt and "最低出货池" not in txt
     assert "第 11 年" in txt
 
 
@@ -379,22 +347,29 @@ def test_attribute_pool_fives_splits_repeat_banners():
     assert summary.attribute_pool_fives(gy, pools, feat, obs) == {1: 4, 2: 1}
 
 
-def test_summary_pool_rows_use_pool_five_for_best_worst():
+def test_annual_summary_omits_unreliable_pool_luck_ranking():
     model = _model(
-        grid_year=[{"svt_id": 2801100, "name": "堤丰·厄斐墨洛斯", "count": 5,
-                    "pool_id": 5003316, "ts": _ts(2026, 6, 3)}],
-        year_pool_draws=[
-            {"gid": 5003316, "name": "第一次 UP", "kind": "限定",
-             "draws": 434, "ts": _ts(2026, 6, 3)},
-            {"gid": 5003484, "name": "第二次 UP", "kind": "限定",
-             "draws": 265, "ts": _ts(2026, 8, 26)},
+        grid_year=[
+            {"svt_id": 100, "name": "从者A", "count": 1, "pool_id": 601,
+             "ts": _ts(2026, 2, 2)},
         ],
-        pool_five={"5003316": 4, "5003484": 1},
+        year_pool_draws=[
+            {"gid": 601, "name": "1.33池", "kind": "限定", "draws": 375,
+             "ts": 0},
+            {"gid": 602, "name": "330抽池", "kind": "限定", "draws": 330,
+             "ts": 0},
+        ],
+        pool_five={"601": 5},
     )
-    data = summary.build(model)
-    assert data["worst_pool"]["name"] == "第二次 UP"
-    assert data["worst_pool"]["draws"] == 265 and data["worst_pool"]["five"] == 1
-
+    d = summary.build(model, saved_at=_ts(2026, 4, 10), region="安卓")
+    # 旧五星/重复无法归属，330 保底池不代表 0 五星；直接不做最高/最低卡池结论
+    assert "best_pool" not in d and "worst_pool" not in d
+    html = summary_html(d)
+    for gone in ('class="poolstrip"', 'class="poolfig"', 'class="poolbody"',
+                 "最高出货", "最低出货", "欧非评级", "1.33池", "330抽池"):
+        assert gone not in html
+    txt = summary.text(d)
+    assert "最高出货池" not in txt and "最低出货池" not in txt
 
 def test_summary_master_name_parsed_and_avatar_figure_used():
     model = _model(name="[g]测试御主\u202f", gender="female")
@@ -411,7 +386,7 @@ def test_summary_master_name_parsed_and_avatar_figure_used():
 
 # ---------------- 模板 ----------------
 
-def test_template_placeholders_all_filled_and_v6_layout():
+def test_template_placeholders_all_filled_and_v7_layout():
     m = _battle_model()
     m["seq_days"] = 100
     m["saved_at"] = _ts(2026, 4, 10)
@@ -427,21 +402,27 @@ def test_template_placeholders_all_filled_and_v6_layout():
     assert data["annual_servant"] is not None
     assert "战历" in html and "终章击退战" in html
     assert 'src=""' not in html
-    for key in ("年度回望", "2027", "下一站", "TO BE CONTINUED", "DATA NOTES",
-                "仅全勤显示", "THANK YOU", "金光", "预计 12/27 结束",
-                "2026 缺口", "FINAL_EGGS"):
-        assert key not in html
-    assert "年度总结" in html and "YEAR IN KEYWORDS" in html
-    for label in ("年度称号", "玩法标签", "欧非评级", "年度从者",
-                  "年度 XP", "年度 UP", "最高出货", "最低出货"):
+    # 复读关键词区与不可靠卡池欧非区均已移除；只把两个新信息（年度称号/玩法标签）放进主视觉下方身份带
+    for gone in ("年度总结", "YEAR IN KEYWORDS", "欧非评级", "最高出货",
+                 "最低出货", "年度回望", "2027", "下一站", "TO BE CONTINUED",
+                 "DATA NOTES", "仅全勤显示", "THANK YOU", "金光",
+                 "预计 12/27 结束", "2026 缺口", "FINAL_EGGS"):
+        assert gone not in html
+    for label in ("年度称号", "玩法标签"):
         assert label in html
     for key in ("master_figure_equip00001.png", "master_face_equip00001.png",
-                "item_100.png", "battle-zone", "xpwrap", "annual", "kwgrid",
-                "anstats", "anstat", "poolbody", "poolfig"):
+                "item_100.png", "xpwrap", "annual", "ownerbar", "bgrid",
+                "bevent", "an-art", "an-info", "xpfeat", "xpminis",
+                "xpghostrank", "anstats", "anstat"):
         assert key in html
-    assert ".annual{position:relative;display:flex;justify-content:space-between;align-items:stretch;margin-top:10px;min-height:392px" in html
-    assert ".anstats{display:flex;gap:8px;margin-top:22px;max-width:600px}" in html
-    assert ".poolbody{position:absolute;left:18px;right:158px;top:0;bottom:0" in html
+    for gone in ('class="poolstrip"', 'class="final"', 'class="kwgrid"',
+                 'class="poolbody"', 'class="poolfig"', 'class="kw"'):
+        assert gone not in html
+    assert ".ownerbar{" in html and ".bgrid{" in html and ".xpfeat{" in html
+    assert ".poolstrip{" not in html and ".kwgrid{" not in html and ".final{" not in html
+    assert ".annual{position:relative;display:flex;align-items:stretch;margin-top:14px;min-height:396px" in html
+    assert ".anstats{display:flex;gap:8px;margin-top:24px;max-width:none}" in html
+    assert ".xpminis .xpsvt{flex:0 0 calc(50% - 5px)" in html
     assert 'class="card"' in html and 'class="eclipse"' in html
     assert "通关副本" not in html
     assert "2026-04-10" in html
@@ -474,7 +455,7 @@ def test_tier_color_uses_shared_rating_entry():
     html = summary_html(data)
     style_attr = f'style="{data["tier_style"]}"'
     assert style_attr in html
-    assert html.count(style_attr) >= 2  # 欧非评级 + 出货率标题
+    assert html.count(style_attr) >= 1  # 出货率标题
     assert "TIER_STYLE" not in html
 
 
@@ -498,9 +479,11 @@ def test_xp_top_five_and_rendered_rows():
     assert 'class="xprow"' not in html and 'class="xpbar"' not in html
     assert "art_100100_n.png" in html
     assert 'class="xpsub xplist"' in html
-    assert ".ometa{font-size:12.5px" in html
-    assert ".apcircle .apple{width:36px" in html
-    assert ".xplist{font-size:9px;color:var(--txt3);margin-top:15px" in html
+    assert 'class="xptopbar"' in html and 'class="xpsvt top xpfeat"' in html
+    assert 'class="xpminis"' in html and 'class="xpghostrank"' in html
+    assert ".xptopbar{display:flex" in html
+    assert ".apcircle .apple{width:28px;height:28px" in html
+    assert ".xpminis .xpsvt{flex:0 0 calc(50% - 5px)" in html
 
 def test_favorite_weighted_but_not_duplicated_as_xp_portrait():
     m = _battle_model()
@@ -581,7 +564,7 @@ def test_annual_title_thresholds_follow_deduped_totals():
     assert _annual_title({"battles": {}}) == "迦勒底年度御主"
 
 
-def test_keywords_replace_final_prose():
+def test_legacy_summary_keywords_removed_and_badges_in_hero():
     m = _battle_model()
     m["seq_days"] = 100
     m["saved_at"] = _ts(2026, 4, 10)
@@ -589,19 +572,24 @@ def test_keywords_replace_final_prose():
     data = summary.build(m, saved_at=m["saved_at"], region="安卓",
                          uid="000000001", annual_svt_id=100)
     html = summary_html(data)
-    assert "年度总结" in html and "YEAR IN KEYWORDS" in html
-    for label in ("年度称号", "玩法标签", "欧非评级", "年度从者",
-                  "年度 XP", "年度 UP", "最高出货", "最低出货"):
-        assert label in html
-    for bad in ("2027", "年度回望", "下一站", "TO BE CONTINUED",
-                "FINAL_COPY_SETS", "final_copy_index", "YEAR_COPY", "NEXT_COPY"):
-        assert bad not in html
+    # 8 项年度关键词里 6 项是正文数据的复读，整块删除；只保留未出现过的两项，挪到主视觉身份带
+    assert "年度总结" not in html and "YEAR IN KEYWORDS" not in html
+    assert 'class="kwgrid"' not in html and 'class="kw"' not in html
+    assert "年度称号" in html and summary_card._annual_title(data) in html
+    assert "玩法标签" in html and _esc_tag(data) in html
+    assert 'class="ownerbar"' in html
+    for gone in ("欧非评级", "最高出货", "最低出货", "2027", "年度回望",
+                 "下一站", "TO BE CONTINUED", "FINAL_COPY_SETS",
+                 "final_copy_index", "YEAR_COPY", "NEXT_COPY"):
+        assert gone not in html
     assert not hasattr(summary_card, "FINAL_COPY_SETS")
     assert not hasattr(summary_card, "final_copy_index")
     assert "{{" not in html
 
 
-# ---------------- V6 新增 ----------------
+def _esc_tag(data: dict) -> str:
+    tags = (data.get("style") or {}).get("tags") or []
+    return " / ".join(str(x) for x in tags) or "—"
 
 def test_login_share_uses_region_open_date_and_snapshot_day():
     saved = _ts(2026, 12, 26)
@@ -710,14 +698,15 @@ def test_xp_top_uses_half_body_and_draw_highlight():
     }
     html = summary_card._xp_zone({"xp": xp})
     assert html.count('class="xpsvt') == 2
-    assert 'class="xpsvt top"' in html
+    assert 'class="xpsvt top xpfeat"' in html
     assert "art_4000100_n.png" in html and "art_301300_n.png" in html
     assert "xpfig" not in html and "xpbar" not in html
-    styles = [chunk.split('style="', 1)[1].split('"', 1)[0]
-              for chunk in html.split('class="xpsart"')[1:]]
+    assert 'class="xpghostrank">02</div>' in html
+    styles = [chunk.split('"', 1)[0]
+              for chunk in html.split('class="xpart" style="')[1:]]
     # 第一张（375 抽）高亮/更不透明；第二张（50 抽）更暗
-    assert "opacity:1.00" in styles[0] and "opacity:0.58" in styles[1]
-    assert "box-shadow:0 0 34px" in styles[0]
+    assert "opacity:1.00" in styles[0] and "opacity:0.61" in styles[1]
+    assert "box-shadow:0 0 36px" in styles[0]
 
 def test_wall_avatars_enlarged_and_limit_kept():
     assert summary_card.WALL_SHOW == 12
@@ -779,70 +768,3 @@ def test_annual_scoring_combines_rate_level_np_and_favorite():
     assert "<span>等级</span><b>Lv.100</b>" in html
     assert "<span>宝具</span><b>2</b>" in html
     assert "<span>首次池出货率</span><b>1.00%</b>" in html
-
-
-def test_pool_comparison_only_uses_known_year_five_pools_and_shows_rating():
-    bad = _model(
-        grid_year=[],
-        year_pool_draws=[
-            {"gid": 600, "name": "330抽无记录池", "kind": "限定",
-             "draws": 330, "ts": 0},
-        ],
-        pool_five={},
-    )
-    d_bad = summary.build(bad, saved_at=_ts(2026, 4, 10), region="安卓")
-    # 没有今年新获五星归属的池不参与比较，不再显示 330 抽 0 五星的最低出货池
-    assert d_bad["best_pool"] is None and d_bad["worst_pool"] is None
-    html_bad = summary_html(d_bad)
-    assert "出货率最高" in html_bad and "出货率最低" in html_bad
-    assert "330抽无记录池" not in html_bad
-
-    model = _model(
-        grid_year=[
-            {"svt_id": 100, "name": "从者A", "count": 1, "pool_id": 601,
-             "ts": _ts(2026, 2, 2)},
-            {"svt_id": 200, "name": "从者B", "count": 1, "pool_id": 602,
-             "ts": _ts(2026, 3, 3)},
-        ],
-        year_pool_draws=[
-            {"gid": 601, "name": "好池", "kind": "限定", "draws": 100, "ts": 0},
-            {"gid": 602, "name": "非池", "kind": "限定", "draws": 200, "ts": 0},
-            {"gid": 603, "name": "旧5星330池", "kind": "限定",
-             "draws": 330, "ts": 0},
-        ],
-        pool_five={"601": 1, "602": 1},
-    )
-    d = summary.build(model, saved_at=_ts(2026, 4, 10), region="安卓")
-    assert d["best_pool"]["name"] == "好池"
-    assert d["worst_pool"]["name"] == "非池"
-    assert d["best_pool"]["tier"] == "人理守护者"
-    assert d["worst_pool"]["tier"] == "终局非酋"
-    assert d["best_pool"]["portrait"]["art"] == "art_100_n.png"
-    assert d["worst_pool"]["portrait"]["art"] == "art_200_n.png"
-    html = summary_html(d)
-    assert 'class="poolfig"' in html and "art_100_n.png" in html
-    assert "art_200_n.png" in html and "旧5星330池" not in html
-    assert "好池" not in html and "非池" not in html  # 卡片不再写池名
-    assert "仅比较有今年新获五星归属" in html
-    assert "人理守护者" in html and "终局非酋" in html
-
-
-def test_pool_rating_uses_official_1_percent_baseline():
-    model = _model(
-        grid_year=[{"svt_id": 100, "name": "从者A", "count": 1,
-                    "pool_id": 701, "ts": _ts(2026, 2, 2)}],
-        year_pool_draws=[{"gid": 701, "name": "1.33池", "kind": "限定",
-                          "draws": 375, "ts": 0}],
-        pool_five={"701": 5},
-    )
-    d = summary.build(model, saved_at=_ts(2026, 4, 10), region="安卓")
-    assert d["worst_pool"] is None
-    p = d["best_pool"]
-    assert p["rate"] == pytest.approx(5 / 375 * 100)
-    # 1.33% 高于官方 1% 基准：应判为欧皇档，而不是「非」
-    assert p["tier"] == "异闻带欧皇" and "非" not in p["tier"]
-    html = summary_html(d)
-    assert "异闻带欧皇" in html
-    assert "最高出货" in html and "1.33%" in html
-    assert "375" in html and "5" in html
-    assert "1.33池" not in html  # 移除卡池长名

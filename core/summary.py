@@ -6,7 +6,6 @@
   * 抽数 = ``monthly_draws`` 里属于本年度 12 个月的合计
   * 出货率 = (五星 − 福袋五星 − 自选/赠送) ÷ (抽数 − 福袋抽数 + 福袋次数)
     （Chaldea 口径：福袋按 1 次召唤计，不按 11 抽）
-  * 最欧 / 最非 = 本年度开过的卡池，按「五星 ÷ 抽数」比，≥ MIN_POOL_DRAWS 才参与
 
 2026 V6 展示改版（详见 docs/modules/summary.md §5.5、docs/DATA-RULES.md §2.7）：
   * 旅程年份：2016 开服为第 1 年；全勤登录天数只在本年度全勤时显示，非全勤隐藏
@@ -28,7 +27,6 @@ from .rating import rating as _rating, style as _rating_style
 from . import player_identity
 
 # 要比较「最欧 / 最非」的池，至少抽这么多才参与
-MIN_POOL_DRAWS = 30
 # 年度从者综合评分权重（各项在候选间 min-max 归一化后加权，合计 1.0）
 ANNUAL_WEIGHTS = {"rate": 0.40, "lv": 0.25, "np": 0.25, "favorite": 0.10}
 
@@ -810,7 +808,7 @@ def build_annual_servant(model: dict, xp: dict | None = None,
     }
 
 
-# ---------------- 玩法标签（年度总结关键词） ----------------
+# ---------------- 玩法标签（主视觉身份带） ----------------
 
 STYLE_GRIND_CLEARS = 1500           # 去重后战历口径（2026-12-25 校准）
 STYLE_WHALE_DRAWS = 4000
@@ -864,48 +862,6 @@ def build_style(model: dict, *, draws: int | None = None,
     else:
         key = "balanced"
     return {"key": key, "tags": tags}
-
-
-def pool_portrait(pool: dict | None, model: dict, *,
-                  featured_map: dict | None = None,
-                  svt_info: dict | None = None) -> dict | None:
-    """最高/最低出货池的从者半身像：优先该池今年首次获得的 5★，否则 featured 5★。"""
-    if not isinstance(pool, dict):
-        return None
-    gids = {int(g) for g in (pool.get("gids") or []) if int(g or 0)}
-    if not gids:
-        return None
-    by = _year_five_map((model or {}).get("grid_year") or [])
-    hits = [e for e in by.values() if int(e.get("pool_id") or 0) in gids]
-    sid, name = 0, ""
-    if hits:
-        hit = sorted(hits, key=lambda e: (-int(e.get("count") or 0),
-                                          -int(e.get("first_ts") or 0),
-                                          int(e["svt_id"])))[0]
-        sid, name = int(hit["svt_id"]), str(hit.get("name") or "")
-    if not sid:
-        if featured_map is None:
-            featured_map = _load_featured(sorted(gids))
-        ids: list[int] = []
-        for gid in sorted(gids):
-            ids.extend(int(x) for x in ((featured_map or {}).get(gid) or []))
-        if ids:
-            if svt_info is None:
-                svt_info = _load_svt_info(ids)
-            for fid in ids:
-                info = (svt_info or {}).get(fid) or {}
-                if (int(info.get("rarity") or 0) == 5
-                        and str(info.get("gacha") or "") != "enemyCollectionDetail"):
-                    sid, name = fid, str(info.get("name") or "")
-                    break
-    if not sid:
-        return None
-    if not name:
-        info = (svt_info or _load_svt_info([sid])).get(sid) or {}
-        name = str(info.get("name") or "")
-    return {"svt_id": sid, "name": name,
-            "art": f"art_{sid}_n.png",
-            "art_url": NARROW_ART_URL.format(sid)}
 
 
 # ---------------- 年度模型 ----------------
@@ -968,39 +924,7 @@ def build(model: dict, saved_at: int | None = None,
     tier, tier_desc, tier_color = _rating(rate)
     tier_style = _rating_style(rate)
 
-    # 最欧 / 最非：只比较「有今年新获 5★ 可归属」的准确数据池。
-    # 旧从者/重复获得没有逐抽明细，0 五星可能只是统计缺口（且 330 抽保底
-    # 单池内不可能 0 五星），因此 pool_five 全 0 的池不参与比较。
-    pool_ids = [int(p.get("gid") or 0) for p in (model.get("year_pool_draws") or [])
-                if isinstance(p, dict)]
-    five_by_gid = _pool_five_map(model, pool_ids)
-    known_gids = {gid for gid, five in five_by_gid.items() if int(five or 0) > 0}
-    pool_cmp = [
-        p for p in pool_rows
-        if p["kind"] not in ("福袋", "常驻") and p["draws"] >= MIN_POOL_DRAWS
-        and any(int(g) in known_gids for g in (p.get("gids") or []))
-    ]
-    best = max(pool_cmp, key=lambda p: (p["rate"], p["five"])) if pool_cmp else None
-    worst = min(pool_cmp, key=lambda p: (p["rate"], -p["draws"])) if pool_cmp else None
-    if best is not None and worst is not None and best is worst:
-        worst = None
-    def _pool_meta(pool: dict | None) -> dict | None:
-        if pool is None:
-            return None
-        out = dict(pool)
-        out["portrait"] = pool_portrait(out, model)
-        try:
-            pr = float(out.get("rate") or 0)
-        except (TypeError, ValueError):
-            pr = 0.0
-        tier, desc, color = _rating(pr)
-        out["tier"] = tier
-        out["tier_desc"] = desc
-        out["tier_color"] = color
-        out["tier_style"] = _rating_style(pr)
-        return out
-    best = _pool_meta(best)
-    worst = _pool_meta(worst)
+    # 全年逐抽明细不完整（旧从者/重复 5★ 无法归属），不再输出最高/最低出货池比较。
 
     # 五星墙：重复多的、早获得的排前面；头像名/地址在这里定死，不依赖记录卡的字段
     wall = []
@@ -1127,8 +1051,6 @@ def build(model: dict, saved_at: int | None = None,
         "best_five_month": best_five["label"] if best_five["five"] else "",
         "best_five_n": best_five["five"],
         "pools": len(pool_rows),
-        "best_pool": best,
-        "worst_pool": worst,
         "wall": wall,
         "year_mine": int(model.get("year_mine") or 0),
         "year_all": int(model.get("year_all") or 0),
@@ -1185,12 +1107,6 @@ def text(model: dict) -> str:
         lines.append("玩法标签：" + " / ".join(str(x) for x in st["tags"]))
     lines.append(f"今年抽卡 {model['draws']:,} 抽，五星 {model['five']} 个"
                  f"（不重复 {model['unique']} 位），出货率 {model['rate']:.2f}%")
-    for p, label in ((model.get("best_pool"), "最高出货池"),
-                     (model.get("worst_pool"), "最低出货池")):
-        if p:
-            tier = f' · {p["tier"]}' if p.get("tier") else ""
-            lines.append(f'{label}：{p["name"]}（{p["draws"]:,} 抽 {p["five"]} 个五星 '
-                         f'{p["rate"]:.2f}%{tier}）')
     tail = f'福袋 {model["bag_times"]} 次（命中 {model["bag_five"]} 个'
     if model.get("unknown_n"):
         tail += f'，{model["unknown_n"]} 个未定位'
