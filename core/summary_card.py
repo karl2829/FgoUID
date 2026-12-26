@@ -96,7 +96,7 @@ def _event_block(ev: dict, *, raid: bool) -> str:
 
 
 def _battle_zone(model: dict) -> str:
-    sec = ('<div class="sec"><div class="ghost">03</div><div class="tt">战历</div>'
+    sec = ('<div class="sec"><div class="ghost">05</div><div class="tt">战历</div>'
            '<div class="en">BATTLE REPORT</div><div class="ln"></div><div class="dia"></div>'
            '</div>')
     battles = model.get("battles") or {}
