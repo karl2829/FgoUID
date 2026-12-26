@@ -443,7 +443,8 @@ def test_template_placeholders_all_filled_and_v7_layout():
     for key in ("master_figure_equip00001.png", "master_face_equip00001.png",
                 "item_100.png", "xpwrap", "annual", "ownerbar", "bondbar", "bgrid",
                 "bevent", "an-art", "an-info", "xptopbar", "xptop",
-                "anstats", "anstat"):
+                "anstats", "anstat", "closing", "endrow", "endbrand", "fgseal",
+                "cfin", "cghost", "closing"):
         assert key in html
     for gone in ('class="poolstrip"', 'class="final"', 'class="kwgrid"',
                  'class="poolbody"', 'class="poolfig"', 'class="kw"',
@@ -462,9 +463,17 @@ def test_template_placeholders_all_filled_and_v7_layout():
     assert "DATA CUTOFF" not in html and "CHALDEA YEARBOOK" not in html
     assert '<div class="cap">' not in html
     assert html.count('<div class="cap2">') == 1
-    # V7.1 阅读顺序：封面/身份 → 年度从者 → 召唤（KPI/五星墙/月度图/胶囊）→ XP → 战历 → 页脚
+    # V8.4 封底卷尾 + 左下 CHALDEA 年份 + 右下 FGOUID 制作章；数据来源/版权是全卡最后一行
+    assert '<div class="cfin"><span class="cln"></span><b>完</b><span class="cln"></span></div>' in html
+    assert 'END OF VOL. 11' in html and '这一年，石头记得每一次心动。' in html
+    assert '<div class="endbrand"><span>CHALDEA</span><b>2026</b></div>' in html
+    assert "FGOUID" in html and "御 主 档 案" in html and "制作标识 · 2026" in html
+    assert html.rindex('数据来源') > html.rindex('<div class="closing">')
+    assert html.rindex('数据来源') > html.rindex('<div class="fgseal">')
+    # 阅读顺序：封面/身份 → 年度从者 → 召唤 → XP → 战历 → 卷尾 → 左下品牌/右下章 → 页脚
     order = ['<div class="annual">', '<div class="sumhero">', '<div class="xpwrap">',
-             '<div class="bgrid">', '<div class="foot">']
+             '<div class="bgrid">', '<div class="closing">', '<div class="endrow">',
+             '<div class="fgseal">', '<div class="foot">']
     poses = [html.index(x) for x in order]
     assert poses == sorted(poses)
     sum_pos = html.index('<div class="sumhero">')
