@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""年终总结：把年度模型压成「2026 年度档案」V5 单张长图所需的数据。
+"""年终总结：把年度模型压成「2026 年度档案」V6 单张长图所需的数据。
 
 保留与「fgo抽卡记录」「fgo抽卡时间轴」一致的抽卡口径：
   * 五星 = ``grid_year``（本年度获得的五星，含重复；常驻/剧情池不计）
@@ -8,11 +8,13 @@
     （Chaldea 口径：福袋按 1 次召唤计，不按 11 抽）
   * 最欧 / 最非 = 本年度开过的卡池，按「五星 ÷ 抽数」比，≥ MIN_POOL_DRAWS 才参与
 
-2026 V5 新增（详见 docs/modules/summary.md §5.5、docs/DATA-RULES.md §2.7）：
+2026 V6 展示改版（详见 docs/modules/summary.md §5.5、docs/DATA-RULES.md §2.7）：
   * 旅程年份：2016 开服为第 1 年；全勤登录天数只在本年度全勤时显示，非全勤隐藏
+  * 开服至今登录占比：累计登录 ÷ 区服开服至快照日的天数（含首尾日）
+  * 年度从者：从今年获得的五星里选（可手动指定）；带全身立绘与投入统计
   * 战历：model["battles"] 里同步落盘的冠位戴冠战 9 职阶 + 终章击退战 8 职阶
   * AP ↔ 金苹果：ceil(合计 AP ÷ 当前 AP 上限)，仅为等效参考
-  * XP 画像：按年度非福袋/非常驻池的 5★ UP 投入归因到玩家类型（强度党/熟女党/萝莉控等）
+  * XP 画像：按年度非福袋/非常驻池的 5★ UP 投入归因到玩家类型；带半身像
   * 多复刻池 5★ 归属：model["pool_five"] / 兜底拆分，避免把复刻池五星全算到首次池
 """
 from __future__ import annotations
@@ -20,7 +22,7 @@ from __future__ import annotations
 import json
 import math
 from collections import Counter
-from datetime import datetime
+from datetime import date, datetime
 
 from .rating import rating as _rating, style as _rating_style
 from . import player_identity
@@ -40,6 +42,16 @@ FACE = "https://static.atlasacademy.io/JP/Faces/f_{}0.png"
 
 # 国服开服年份；「陪伴第几年」按开服为第 1 年（2026 = 第 11 年）
 FGO_START_YEAR = 2016
+# 区服开服日（用于日食环的「开服至今登录占比」分母）：iOS 首开 2016-09-29，
+# Android / 渠道 2016-10-13；区服未知按 iOS 首开保守计算。
+FGO_OPEN_DATES = {
+    "ios": date(2016, 9, 29),
+    "android": date(2016, 10, 13),
+}
+FGO_OPEN_DEFAULT = FGO_OPEN_DATES["ios"]
+# 年度从者全身立绘（最终再临）与 XP 半身像（窄立绘）；与 grand_view 共用缓存名
+FULL_ART_URL = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}b@1.png"
+NARROW_ART_URL = "https://static.atlasacademy.io/JP/NarrowFigure/{0}/{0}@0.png"
 
 # 玩家类型 XP 画像的职阶中文
 XP_CLASS_CN = {
@@ -275,6 +287,47 @@ def build_attendance(model: dict, year: int, saved_at: int | None = None) -> dic
     return {"full": True, "days": elapsed, "seq_days": seq}
 
 
+def open_date_for(region: str = "") -> date:
+    """账号所在区服的开服日：iOS 2016-09-29；Android/渠道 2016-10-13；未知按 iOS。"""
+    text = str(region or "").strip().lower()
+    if text in ("苹果", "ios", "apple", "iphone"):
+        return FGO_OPEN_DATES["ios"]
+    if text in ("安卓", "android", "渠道", "uo"):
+        return FGO_OPEN_DATES["android"]
+    return FGO_OPEN_DEFAULT
+
+
+def build_login_share(model: dict, saved_at: int | None = None,
+                      region: str = "") -> dict:
+    """开服至今登录占比：累计登录 ÷ 区服开服日到快照日（含首尾日）的日历天数。
+
+    无 saved_at / 无登录天数时返回 {}（卡片显示「—」，不拿当前日期猜）。
+    """
+    try:
+        ts = int(saved_at if saved_at is not None else model.get("_saved_at") or 0)
+        login = int(model.get("login_days") or 0)
+    except (TypeError, ValueError):
+        return {}
+    if ts <= 0 or login <= 0:
+        return {}
+    cutoff = datetime.fromtimestamp(ts).date()
+    start = open_date_for(region)
+    open_days = (cutoff - start).days + 1
+    if open_days <= 0:
+        return {}
+    pct = round(max(0.0, min(100.0, login / open_days * 100)), 1)
+    text = f"{pct:.1f}%"
+    if text.endswith(".0%"):
+        text = text[:-3] + "%"
+    return {
+        "open_date": start.isoformat(),
+        "open_days": open_days,
+        "login_days": login,
+        "pct": pct,
+        "pct_text": text,
+    }
+
+
 # ---------------- XP 画像（仅 5★ UP 投入；4★ 缺口明确标注） ----------------
 
 def _split_traits(raw: object) -> set[str]:
@@ -496,7 +549,8 @@ def build_xp(model: dict, *, featured_map: dict | None = None,
         fav_sid = 0
     if not pools and not fav_sid:
         return {"available": False, "top": [], "tags": [], "quote_tags": [],
-                "personas": [], "verdict": "", "favorite": None}
+                "personas": [], "verdict": "", "favorite": None,
+                "draws_by_svt": {}}
     if featured_map is None:
         featured_map = _load_featured([gid for gid, _ in pools])
     all_ids: set[int] = set()
@@ -526,7 +580,8 @@ def build_xp(model: dict, *, featured_map: dict | None = None,
     fav_info = (svt_info or {}).get(fav_sid) if fav_sid else None
     if not invest and not fav_info:
         return {"available": False, "top": [], "tags": [], "quote_tags": [],
-                "personas": [], "verdict": "", "favorite": None}
+                "personas": [], "verdict": "", "favorite": None,
+                "draws_by_svt": {}}
 
     up_total = sum(invest.values())
     persona_weights = dict(invest)
@@ -588,10 +643,121 @@ def build_xp(model: dict, *, featured_map: dict | None = None,
         "pools_count": len(pools),
         "draws_considered": sum(d for _, d in pools),
         "investment_total": total_invest,
+        "draws_by_svt": {sid: int(draws) for sid, draws in invest.items() if draws > 0},
     }
 
 
-# ---------------- 玩法标签（结尾文案按标签生成） ----------------
+def _year_five_map(grid_year: list[dict]) -> dict[int, dict]:
+    """年度五星按 svt_id 聚合：获得次数、最早获得时间、名称。"""
+    out: dict[int, dict] = {}
+    for g in grid_year or []:
+        if not isinstance(g, dict):
+            continue
+        try:
+            sid = int(g.get("svt_id") or 0)
+            count = int(g.get("count") or 1)
+            ts = int(g.get("ts") or 0)
+        except (TypeError, ValueError):
+            continue
+        if not sid or count <= 0:
+            continue
+        ent = out.setdefault(sid, {"svt_id": sid, "name": "", "count": 0,
+                                   "first_ts": 0})
+        if not ent["name"] and str(g.get("name") or ""):
+            ent["name"] = str(g.get("name") or "")
+        ent["count"] += count
+        if ts > 0 and (ent["first_ts"] <= 0 or ts < ent["first_ts"]):
+            ent["first_ts"] = ts
+    return out
+
+
+def build_annual_servant(model: dict, xp: dict | None = None,
+                         annual_svt_id: int | None = None) -> dict | None:
+    """年度从者：今年已获得的五星；手动指定优先，否则按 UP 投入选。"""
+    model = model or {}
+    by = _year_five_map(model.get("grid_year") or [])
+    if not by:
+        return None
+    xp = xp or {}
+    invest = xp.get("draws_by_svt") or {}
+    chosen = None
+    pinned = False
+    if annual_svt_id is not None:
+        try:
+            sid = int(annual_svt_id)
+        except (TypeError, ValueError):
+            sid = 0
+        if sid and sid in by:
+            chosen = by[sid]
+            pinned = True
+    if chosen is None:
+        def _key(ent: dict) -> tuple:
+            return (-int(invest.get(ent["svt_id"], 0) or 0),
+                    -int(ent.get("count") or 0),
+                    int(ent.get("first_ts") or 0), int(ent["svt_id"]))
+        chosen = sorted(by.values(), key=_key)[0]
+    sid = int(chosen["svt_id"])
+    info = _load_svt_info([sid]).get(sid) or {}
+    cls = str(info.get("servant_class") or "").strip().lower()
+    if cls.startswith("beast"):
+        cls = "beast"
+    class_cn = XP_CLASS_CN.get(cls, "")
+    first_ts = int(chosen.get("first_ts") or 0)
+    return {
+        "svt_id": sid,
+        "name": str(chosen.get("name") or info.get("name") or ""),
+        "count": int(chosen.get("count") or 0),
+        "draws": int(invest.get(sid, 0) or 0),
+        "class_cn": class_cn,
+        "first_ts": first_ts,
+        "first_date": (datetime.fromtimestamp(first_ts).strftime("%Y-%m-%d")
+                       if first_ts > 0 else ""),
+        "art": f"art_{sid}_3.png",
+        "art_url": FULL_ART_URL.format(sid),
+        "pinned": pinned,
+    }
+
+
+def build_xp_portrait(xp: dict | None) -> dict | None:
+    """XP 半身像：优先中意从者，其次 UP 榜首；背光强度绑定首要 XP 百分比。"""
+    xp = xp or {}
+    fav = xp.get("favorite") or {}
+    top_list = xp.get("top") or []
+    top = top_list[0] if top_list else {}
+    src = fav if fav.get("svt_id") else (top if top.get("svt_id") else None)
+    if not src:
+        return None
+    try:
+        sid = int(src.get("svt_id") or 0)
+    except (TypeError, ValueError):
+        return None
+    if not sid:
+        return None
+    personas = xp.get("personas") or []
+    persona = personas[0] if personas else {}
+    try:
+        share = float(persona.get("share") or 0)
+    except (TypeError, ValueError):
+        share = 0.0
+    if share <= 0 and top:
+        try:
+            share = float(top.get("share") or 0)
+        except (TypeError, ValueError):
+            share = 0.0
+    role = "favorite" if fav.get("svt_id") else "top"
+    return {
+        "svt_id": sid,
+        "name": str(src.get("name") or ""),
+        "class_cn": str(src.get("class_cn") or ""),
+        "role": role,
+        "art": f"art_{sid}_n.png",
+        "art_url": NARROW_ART_URL.format(sid),
+        "share": round(max(0.0, min(100.0, share)), 1),
+        "persona": str(persona.get("label") or ""),
+    }
+
+
+# ---------------- 玩法标签（年度总结关键词） ----------------
 
 STYLE_GRIND_CLEARS = 1500           # 去重后战历口径（2026-12-25 校准）
 STYLE_WHALE_DRAWS = 4000
@@ -650,7 +816,8 @@ def build_style(model: dict, *, draws: int | None = None,
 # ---------------- 年度模型 ----------------
 
 def build(model: dict, saved_at: int | None = None,
-          region: str = "", uid: str = "") -> dict:
+          region: str = "", uid: str = "",
+          annual_svt_id: int | None = None) -> dict:
     """年度记录模型 → 年终总结模型；数据不够时返回空 dict。"""
     model = model or {}
     year = int(model.get("year") or 0)
@@ -741,6 +908,8 @@ def build(model: dict, saved_at: int | None = None,
     except (TypeError, ValueError):
         saved = 0
     attendance = build_attendance(model, year, saved) if saved else {}
+    open_date = open_date_for(region).isoformat()
+    login_share = build_login_share(model, saved, region)
 
     # 战历：同步时已写进 model["battles"]；旧模型没有时不猜，卡片显示需刷新
     battles: dict = {}
@@ -776,6 +945,8 @@ def build(model: dict, saved_at: int | None = None,
 
     style = build_style(model, draws=draws, battles=battles)
     xp = build_xp(model)
+    xp["portrait"] = build_xp_portrait(xp)
+    annual_servant = build_annual_servant(model, xp, annual_svt_id)
     ident = player_identity.build(model, "")
     push = model.get("push") or {}
     owner = {
@@ -805,6 +976,9 @@ def build(model: dict, saved_at: int | None = None,
         "owner": owner,
         "attendance": attendance,
         "style": style,
+        "open_date": open_date,
+        "login_share": login_share,
+        "annual_servant": annual_servant,
         "login_days": int(model.get("login_days") or 0),
         "draws": draws,
         "bag_draws": bag_draws,
@@ -857,6 +1031,22 @@ def text(model: dict) -> str:
     att = model.get("attendance") or {}
     if att.get("full"):
         lines.append(f"{year} 全勤：登录 {att['days']} 天")
+    share = model.get("login_share") or {}
+    if share:
+        lines.append(f'开服至今登录占比：{share.get("pct_text")}'
+                     f'（{int(share.get("login_days") or 0):,} / '
+                     f'{int(share.get("open_days") or 0):,} 天）')
+    annual = model.get("annual_servant") or {}
+    if annual:
+        extra = []
+        if annual.get("class_cn"):
+            extra.append(str(annual["class_cn"]))
+        extra.append(f'今年获得 ×{int(annual.get("count") or 0)}')
+        if int(annual.get("draws") or 0):
+            extra.append(f'年度 UP 投入 {int(annual["draws"]):,} 抽')
+        if annual.get("first_date"):
+            extra.append(f'首次获得 {annual["first_date"]}')
+        lines.append(f'年度从者：{annual.get("name") or "—"}（{" · ".join(extra)}）')
     b = model.get("battles") or {}
     if b.get("events"):
         for ev in b["events"]:

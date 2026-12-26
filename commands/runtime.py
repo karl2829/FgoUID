@@ -161,6 +161,7 @@ _HANDLER_ORDER = [
     'fgo_summon_record_all',
     'fgo_journey',
     'fgo_year_summary',
+    'fgo_annual_servant',
     'fgo_calendar',
     'fgo_notice_test',
     'fgo_bond_level_list',
@@ -1952,6 +1953,9 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
         nums = {str(int(r["gachaId"])): int(r.get("num") or 0)
                 for r in (rep.get("userGacha") or [])}
         meta = _extra_meta(rep, len(merged))
+        # 年终总结手动指定的年度从者：同步只更新快照，不清掉用户选择
+        if isinstance(old.get("annual_servant"), dict):
+            meta["annual_servant"] = old["annual_servant"]
         # 旅程记录：持有/百级要把灵基保管室并进来，主线要 userQuest；统一在同步时算好。
         try:
             from ..core import journey as journey_mod
