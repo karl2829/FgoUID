@@ -178,6 +178,10 @@ def _chips(model: dict) -> str:
     if row:
         parts.append(f'最活跃 <b>{int(row.get("draws") or 0):,} 抽 / {int(row.get("five") or 0)} 五星</b>'
                      f' · {str(model.get("best_draw_month") or "")}')
+    pools = int(model.get("pools") or 0)
+    draws = int(model.get("draws") or 0)
+    if pools > 0 and draws > 0:
+        parts.append(f'今年抽过 <b>{pools} 个卡池</b> · 池均 <b>{round(draws / pools):d} 抽</b>')
     return "".join(f'<div class="chipx">{p}</div>' for p in parts)
 
 
@@ -209,6 +213,17 @@ def _pct_text(value: object) -> str:
         x = 0.0
     text = f"{x:.1f}%"
     return text[:-3] + "%" if text.endswith(".0%") else text
+
+
+def _bond_strip(model: dict) -> str:
+    bo = model.get("bond_overview") or {}
+    if not bo.get("available"):
+        return '<span class="bempty">暂无羁绊记录</span>'
+    return (
+        f'<span>最高羁绊 <b>Lv.{int(bo.get("max") or 0)}</b></span><i>·</i>'
+        f'<span>羁绊 10+ <b>{int(bo.get("ten_plus") or 0)}</b> 位</span><i>·</i>'
+        f'<span>羁绊 15 <b>{int(bo.get("fifteen") or 0)}</b> 位</span><i>·</i>'
+        f'<span>已结缘 <b>{int(bo.get("total") or 0)}</b> 位</span>')
 
 
 def _xp_zone(model: dict) -> str:
@@ -431,6 +446,7 @@ def summary_html(model: dict) -> str:
         "RING_DASH": esc(ring_dash),
         "LOGIN_FOOT": esc(login_foot),
         "OPEN_DATE": esc(model.get("open_date") or share.get("open_date") or "2016-09-29"),
+        "BOND_STRIP": _bond_strip(model),
         "ANNUAL_ZONE": _annual_zone(model),
         "BATTLE_ZONE": _battle_zone(model),
         "FIVE": f'{int(model.get("five") or 0):,}',
