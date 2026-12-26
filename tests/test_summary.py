@@ -443,7 +443,7 @@ def test_template_placeholders_all_filled_and_v7_layout():
     for key in ("master_figure_equip00001.png", "master_face_equip00001.png",
                 "item_100.png", "xpwrap", "annual", "ownerbar", "bondbar", "bgrid",
                 "bevent", "an-art", "an-info", "xptopbar", "xptop",
-                "anstats", "anstat", "closing", "endbrand", "fgseal",
+                "anstats", "anstat", "closing", "fgseal",
                 "cfin", "cghost"):
         assert key in html
     for gone in ('class="poolstrip"', 'class="final"', 'class="kwgrid"',
@@ -466,14 +466,13 @@ def test_template_placeholders_all_filled_and_v7_layout():
     # V8.4 封底卷尾 + 左下 CHALDEA 年份 + 右下 FGOUID 制作章；数据来源/版权是全卡最后一行
     assert '<div class="cfin"><span class="cln"></span><b>完</b><span class="cln"></span></div>' in html
     assert 'END OF VOL. 11' in html and '2027 再聚首' in html
-    assert '<div class="endbrand"><span>CHALDEA</span><b>2026</b></div>' in html
     assert "FGOUID" in html and "御 主 档 案" in html and "制作标识 · 2026" in html
+    assert "CHALDEA" not in html and '<div class="endbrand"' not in html
     assert ".fgseal{" in html and "border-radius:50%" in html
-    assert ".endbrand span{font-size:14px" in html and ".endbrand b{font-size:14px" in html
+    assert "width:93px;height:93px" in html
     assert ".fgseal{position:absolute;right:6px" in html
-    # 品牌与圆章同处卷尾，不再单独占一行
+    # 卷尾文字与放大的圆章同处卷尾，页脚仍是最后一行
     closing_pos = html.index('<div class="closing">')
-    assert html.index('<div class="endbrand">') > closing_pos
     assert html.index('<div class="fgseal">') > closing_pos
     assert html.index('<div class="foot">') > html.index('<div class="fgseal">')
     assert html.rindex('数据来源') > html.rindex('<div class="closing">')
