@@ -74,6 +74,10 @@ def test_top10_plus_me(monkeypatch):
     h = gacha_rank_card.html(d, set())
     assert "另有 1 位达标未展示" in h
     assert "你的排名" in h and "第 12 名" in h
+    assert "共 12 位达标" in h and "距前 10 还差 <b>2</b> 名" in h
+    assert '<div class="mine mine-rank">' in h and 'class="mine-stats"' in h
+    assert "100" in h and "抽/五星" in h
+    assert "podium" in h and "pcard p1" in h and "pcard p2" in h and "pcard p3" in h
 
 
 def test_html_renders(monkeypatch):
@@ -201,6 +205,7 @@ def test_self_bar_unqualified(monkeypatch):
     assert d["self"]["kind"] == "unqualified"
     h = gacha_rank_card.html(d, set())
     assert "你的排名" in h and "未满 3000" in h and "1,200" in h
+    assert "入榜进度" in h and "还差 1,801 抽" in h and "mine-prog" in h
     assert "未上榜" in gacha_rank.text(d)
 
 
@@ -210,6 +215,7 @@ def test_self_bar_unbound(monkeypatch):
     assert d["self"]["kind"] == "unbound"
     h = gacha_rank_card.html(d, set())
     assert "你的状态" in h and "未绑定 FGOUID" in h
+    assert 'class="mine-cta"' in h
     assert "未绑定 FGOUID" in gacha_rank.text(d)
 
 
@@ -241,3 +247,17 @@ def test_mode_hero_backgrounds():
         p = root / "assets" / name
         assert p.is_file(), p
         assert p.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_podium_order_and_old_selfbar_removed(monkeypatch):
+    members = _patch(monkeypatch, {"1": 1, "2": 1, "3": 1},
+                     {"u1": _model(9000, 1.50, name="甲"),
+                      "u2": _model(8000, 1.40, name="乙"),
+                      "u3": _model(7000, 1.30, name="丙")})
+    d = _build(members, me_uid="u2")
+    h = gacha_rank_card.html(d, set())
+    # 3 人领奖台 2-1-3 排列
+    i2, i1, i3 = h.index("pcard p2"), h.index("pcard p1"), h.index("pcard p3")
+    assert i2 < i1 < i3
+    assert "selfbar" not in h and 'class="pcard p2 me"' in h
+    assert h.count('class="row') == 0
