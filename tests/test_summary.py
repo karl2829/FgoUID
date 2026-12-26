@@ -693,6 +693,25 @@ def test_annual_servant_pool_rate_aggregates_multiple_up_banners(monkeypatch):
     assert "首次池出货率" not in html
 
 
+def test_annual_servant_pool_rate_excludes_bag_only_candidates(monkeypatch):
+    model = _model(
+        grid_year=[{"svt_id": 100, "name": "袋中从者", "count": 1, "pool_id": 901,
+                    "ts": _ts(2026, 2, 2)}],
+        year_pool_draws=[
+            {"gid": 901, "name": "福袋", "kind": "福袋", "draws": 11, "ts": 0},
+            {"gid": 902, "name": "另一UP", "kind": "限定", "draws": 20, "ts": 0},
+        ],
+        pool_five={"901": 2, "902": 1},
+    )
+    # 有 featured 数据且 100 只命中福袋 -> 不拿福袋的 2/11 当卡池出货率
+    monkeypatch.setattr(summary, "_load_pool_lists",
+                        lambda gids: ({901: [100], 902: [999]}, {}))
+    xp = {"draws_by_svt": {100: 1}, "top": [], "personas": []}
+    a = summary.build_annual_servant(model, xp)
+    assert a["pool_rate"] is None and a["pool_ids"] == []
+    assert a["pool_id"] == 901
+
+
 def test_annual_servant_renders_full_body_art_and_traits():
     m = _battle_model()
     m["saved_at"] = _ts(2026, 4, 10)

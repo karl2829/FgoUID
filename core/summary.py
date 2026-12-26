@@ -718,7 +718,8 @@ def _annual_pool_rate(gid_map: dict[int, dict], feat_map: dict[int, list[int]],
     """该从者 2026 年所有非福袋 UP 池（featured 命中）合计出货率。
 
     同一从者多次 UP 时汇总所有 UP gid 的抽数与归属五星数；福袋不计入 UP 池。
-    没有任何命中 UP 池数据时（旧档/缺失 featured）回退首次获得池。
+    featured 数据整体可用但没有命中任何 UP 池时返回 None（不拿福袋/首次池补数）；
+    只有旧档/DB 完全缺 featured 数据时才回退非福袋的首次获得池。
     """
     up: list[int] = []
     for gid, p in gid_map.items():
@@ -727,8 +728,13 @@ def _annual_pool_rate(gid_map: dict[int, dict], feat_map: dict[int, list[int]],
         if sid in set(feat_map.get(gid) or ()):
             if int(p.get("draws") or 0) > 0:
                 up.append(gid)
-    if not up and first_gid in gid_map and int(gid_map[first_gid].get("draws") or 0) > 0:
-        up = [first_gid]
+    if not up:
+        has_feat_data = any(feat_map.get(g) for g in gid_map)
+        first = gid_map.get(first_gid) or {}
+        if (not has_feat_data and first_gid in gid_map
+                and str(first.get("kind") or "") != "福袋"
+                and int(first.get("draws") or 0) > 0):
+            up = [first_gid]
     if not up:
         return None, []
     draws = sum(int(gid_map[g].get("draws") or 0) for g in up)
