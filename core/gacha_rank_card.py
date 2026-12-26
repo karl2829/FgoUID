@@ -164,10 +164,12 @@ def html(data: dict, avail: set[str] | None = None) -> str:
                 f'另有 {truncated} 位达标未展示</div>')
     if members < 3:
         more += ('<div class="more hint">群友在本群发送任意 fgo 指令即可加入排行</div>')
+    mode = str(data.get("mode") or "欧")
     repl = {
         "GROUP_AV": _group_html(avail),
-        "MODE": esc(str(data.get("mode") or "欧")),
-        "MODE_CLS": "fei" if str(data.get("mode") or "欧") == "非" else "ou",
+        "MODE": esc(mode),
+        "MODE_CLS": "fei" if mode == "非" else "ou",
+        "HERO_IMG": "gacha_rank_bg_fei.png" if mode == "非" else "gacha_rank_bg_ou.png",
         "DATE": date,
         "MEMBERS": str(members),
         "ELIGIBLE": str(eligible),
