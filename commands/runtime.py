@@ -80,6 +80,7 @@ from ..core.db import (
     find_mystic_codes,
     find_servants,
     format_mystic,
+    parse_servant_query,
     format_ce,
     format_gacha,
     format_servant,
