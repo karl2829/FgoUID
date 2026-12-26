@@ -645,6 +645,21 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .fs2{font-size:7.8px;letter-spacing:.16em;line-height:1;color:var(--gold);margin-top:5px}
 .fs3{font-size:6.3px;letter-spacing:.02em;line-height:1;color:rgba(226,189,109,.68);margin-top:3px;white-space:nowrap}
 .foot{margin-top:5px;padding-top:6px;border-top:1px solid rgba(255,255,255,.055);font-size:8px;gap:0}
+
+/* V9.0 star wall stagger + XP topbar symmetry */
+.wall{gap:6px;margin-top:15px;padding:10px 0 8px}
+.wcell.up{transform:translateY(-10px)}
+.wcell.dn{transform:translateY(10px)}
+.wring{width:70px;height:70px;padding:2px}
+.wring img{display:block;width:66px;height:66px}
+.wcnt{margin-left:11px;top:-5px;font-size:7px}
+.xptopbar{display:flex;align-items:stretch;gap:28px;position:relative;z-index:2}
+.xptypes,.xpdiag{flex:1 1 0;min-width:0;display:flex;flex-direction:column}
+.xpdiag{border-left:none;padding-left:0;margin-top:0}
+.xptopbar .k{font-size:8.5px;letter-spacing:.15em;line-height:1.25;color:var(--gold)}
+.xptags{margin-top:10px;min-height:34px;align-items:center}
+.xpquote{margin-top:10px;min-height:34px;font-size:12px;line-height:1.55;color:#EEF3FB}
+.xpsmall{display:none}
 </style></head><body>
 <div class="card"><div class="inner">
   <div class="grain"></div>
@@ -727,7 +742,7 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
       <div class="cghost">{{YEAR}}</div>
       <div class="cfin"><span class="cln"></span><b>完</b><span class="cln"></span></div>
       <div class="cen">END OF VOL. {{YEAR_NO}}</div>
-      <div class="cq">2027 再聚首</div>
+      <div class="cq">{{NEXT_YEAR}} 再聚首</div>
       <div class="fgseal"><div class="fgseal-in">
         <div class="fs1">FGOUID</div>
         <div class="fs2">御 主 档 案</div>

@@ -20,9 +20,11 @@ from __future__ import annotations
 
 import json
 import math
+import random
 from collections import Counter
 from datetime import date, datetime
 
+from .art_names import art_cache_name
 from .rating import rating as _rating, style as _rating_style
 from . import player_identity
 
@@ -49,7 +51,7 @@ FGO_OPEN_DATES = {
     "android": date(2016, 10, 13),
 }
 FGO_OPEN_DEFAULT = FGO_OPEN_DATES["ios"]
-# 年度从者全身立绘（三破 b@1）与半身像（NarrowFigure）；与 grand_view 共用缓存名
+# 年度从者全身立绘无模型时兜底（b@1）与半身像（NarrowFigure）；与 grand_view 共用缓存名
 FULL_ART_URL = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}b@1.png"
 NARROW_ART_URL = "https://static.atlasacademy.io/JP/NarrowFigure/{0}/{0}@0.png"
 
@@ -800,6 +802,25 @@ def _annual_pool_rate(gid_map: dict[int, dict], feat_map: dict[int, list[int]],
     return (five / draws * 100 if draws > 0 else None), sorted(up)
 
 
+def _pick_annual_art(sid: int) -> tuple[str, str]:
+    """年度从者立绘：每次随机从全部立绘（四张再临 + 全部灵衣）抽一张。
+
+    优先用 `db.load_card_model` 的日服 `art_urls`/`art_url`；旧模型无池时回退
+    `b@1`。缓存名统一走 `art_cache_name`，与从者卡随机立绘/热点预热共用。
+    """
+    canonical = FULL_ART_URL.format(sid)
+    try:
+        from .db import load_card_model
+
+        card = load_card_model(str(sid)) or {}
+    except Exception:
+        card = {}
+    canonical = str(card.get("art_url") or canonical)
+    pool = [str(u) for u in (card.get("art_urls") or []) if u]
+    url = random.choice(pool or [canonical])
+    return art_cache_name(str(sid), url, canonical), url
+
+
 def build_annual_servant(model: dict, xp: dict | None = None,
                          annual_svt_id: int | None = None,
                          meta: dict | None = None) -> dict | None:
@@ -874,6 +895,7 @@ def build_annual_servant(model: dict, xp: dict | None = None,
     class_cn = XP_CLASS_CN.get(cls, "")
     first_ts = int(ent.get("first_ts") or 0)
     rate = chosen.get("rate")
+    art_name, art_url = _pick_annual_art(sid)
     return {
         "svt_id": sid,
         "name": str(ent.get("name") or info.get("name") or ""),
@@ -891,8 +913,8 @@ def build_annual_servant(model: dict, xp: dict | None = None,
         "first_ts": first_ts,
         "first_date": (datetime.fromtimestamp(first_ts).strftime("%Y-%m-%d")
                        if first_ts > 0 else ""),
-        "art": f"art_{sid}_3.png",
-        "art_url": FULL_ART_URL.format(sid),
+        "art": art_name,
+        "art_url": art_url,
         "pinned": pinned,
     }
 
@@ -1132,6 +1154,7 @@ def build(model: dict, saved_at: int | None = None,
     data = {
         "year": year,
         "year_no": year_no,
+        "next_year": year + 1,
         "fgo_start_year": FGO_START_YEAR,
         "title": f"{year} 年度档案",
         "span": span,
