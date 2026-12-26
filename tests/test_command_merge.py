@@ -229,3 +229,15 @@ def test_profile_accepts_my_archive_alias():
     assert '("档案", "我的档案", "御主档案")' in src
     assert '"我的档案": "fgo_profile"' in src
     assert '"我的": "fgo_profile"' not in src
+
+
+def test_gacha_rank_alias_and_known_subcommands():
+    """fgo抽卡排行 / fgo抽卡群排行 都注册，并纳入 fgo_any 内置命令跳过表。"""
+    src = _src()
+    assert '@sv.on_command(("抽卡排行", "抽卡群排行"), block=True)' in src
+    block = src[src.index("KNOWN_SUBCOMMANDS = ("):
+                src.index(")", src.index("KNOWN_SUBCOMMANDS = ("))]
+    assert '"抽卡排行"' in block and '"抽卡群排行"' in block
+    space = src[src.index("_SPACE_CMD = {"):src.index("_SPACE_TOKENS", src.index("_SPACE_CMD = {"))]
+    assert '"抽卡排行": "fgo_gacha_rank"' in space
+    assert '"抽卡群排行": "fgo_gacha_rank"' in space
