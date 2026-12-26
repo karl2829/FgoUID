@@ -2,7 +2,7 @@
 module: material-drop
 title: 素材掉落与刷本推荐
 status: stable
-updated: 2026-12-25
+updated: 2026-12-26
 code: [commands/material_drop.py, core/material_drop.py, core/material_drop_card.py, templates/material_drop_card.html, tools/sync_material_drops.py, core/help_card.py, commands/runtime.py]
 tests: [tests/test_material_drop.py, tests/test_material_drop_card.py, tests/test_sync_all.py, tests/test_data_contract.py, tests/test_footer_sources.py, tests/test_help_card.py]
 depends: [wiki-data]

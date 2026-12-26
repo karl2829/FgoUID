@@ -6,9 +6,12 @@ from .runtime import (
     MessageSegment,
     _rate_limited,
     asyncio,
+    candidate_text,
     datetime,
+    find_servants,
     image_on,
     logger,
+    parse_servant_query,
     quality_of,
     sv,
     userprofile_load,
@@ -92,7 +95,16 @@ async def fgo_year_summary(bot: Bot, ev: Event):
         region = str(meta.get("region") or "")
         region_cn = {"android": "安卓", "ios": "苹果", "uo": "渠道"}.get(region, "")
     display_uid = str(meta.get("uid") or (uid.split(":", 1)[-1] if ":" in str(uid) else uid or ""))
-    data = summary_mod.build(model, saved_at=saved_at, region=region_cn, uid=display_uid)
+    annual = meta.get("annual_servant") or {}
+    annual_svt_id = None
+    try:
+        if int(annual.get("year") or 0) == year:
+            annual_svt_id = int(annual.get("svt_id") or 0) or None
+    except (TypeError, ValueError, AttributeError):
+        annual_svt_id = None
+    data = summary_mod.build(model, saved_at=saved_at, region=region_cn,
+                             uid=display_uid, annual_svt_id=annual_svt_id,
+                             meta=meta)
     if not data:
         return await bot.send(f"{year} 年没有可回顾的抽卡记录（或者这一年还没开始记录）。")
     data["_saved_at"] = saved_at
@@ -106,3 +118,59 @@ async def fgo_year_summary(bot: Bot, ev: Event):
         except Exception as e:
             logger.warning(f"[FGOUID] 年终总结渲染失败，降级文字：{e}")
     await bot.send(summary_mod.text(data))
+
+
+@sv.on_command(("年度从者",), block=True)
+async def fgo_annual_servant(bot: Bot, ev: Event):
+    """指定/清除年终总结的年度从者；仅能从今年获得的五星里选。"""
+    if _rate_limited(bot, ev):
+        return
+    from ..core import profile_store, summary as summary_mod, userprofile
+
+    uid = profile_store.uid_of(ev.user_id)
+    if not uid:
+        return await bot.send(
+            "还没有你的账号数据。\n"
+            "使用 fgo登录 扫码授权后即可设置年度从者。")
+    profile = userprofile.load(uid) or {}
+    if not profile:
+        return await bot.send("账号数据读取失败，请重新 fgo登录。")
+    year = int(profile.get("year") or datetime.now().year)
+    meta = userprofile.load_meta(uid) or {}
+    current = meta.get("annual_servant") or {}
+    arg = (ev.text or "").strip()
+    usage = ("用法：fgo年度从者 <从者名/编号> — 指定今年年终总结的年度从者\n"
+             "　　　fgo年度从者 — 查看当前指定\n"
+             "　　　fgo年度从者 自动 — 清除指定，按综合评分（卡池出货率/等级/今年获得/中意）自动选择\n"
+             "只能从今年获得的五星从者里选；同步会保留这个设置。")
+    if not arg:
+        if isinstance(current, dict) and int(current.get("year") or 0) == year:
+            name = str(current.get("name") or current.get("svt_id") or "")
+            return await bot.send(f"{year} 年度从者已指定：{name}\n{usage}")
+        return await bot.send(f"{year} 年度从者未指定（自动按综合评分选择）。\n{usage}")
+    if arg.lower() in ("自动", "默认", "清除", "取消", "auto", "reset"):
+        userprofile.update_meta(uid, {"annual_servant": None})
+        return await bot.send(f"已清除 {year} 年度从者指定，将按综合评分自动选择。")
+    rows = find_servants(arg, allow_cno=False)
+    if not rows:
+        return await bot.send(f"未找到从者：{arg}")
+    if len(rows) > 1:
+        shown = parse_servant_query(arg)[0] or arg
+        return await bot.send(candidate_text(rows, shown))
+    row = rows[0]
+    try:
+        sid = int(row.get("id") or 0)
+    except (TypeError, ValueError):
+        sid = 0
+    year_ids = {int(g.get("svt_id") or 0)
+                for g in (profile.get("grid_year") or []) if isinstance(g, dict)}
+    if sid not in year_ids:
+        return await bot.send(
+            f"{row.get('name_cn') or row.get('name_jp') or arg} 不是今年获得的五星从者。\n"
+            f"年度从者只能从 {year} 年获得的五星里选。")
+    name = str(row.get("name_cn") or row.get("name_jp") or arg)
+    userprofile.update_meta(uid, {"annual_servant": {
+        "year": year, "svt_id": sid, "name": name}})
+    await bot.send(
+        f"{year} 年度从者已设为：{name}\n"
+        "发 fgo年终总结 查看；用 fgo年度从者 自动 可恢复自动选择。")
