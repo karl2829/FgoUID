@@ -428,6 +428,20 @@ def test_template_placeholders_all_filled_and_v7_layout():
     assert ".xpsvt.top .xpsart{width:204px}" in html
     assert ".xpsart{width:148px;height:220px" in html
     assert 'class="card"' in html and 'class="eclipse"' in html
+    # V7.1 阅读顺序：封面/身份 → 年度从者 → 召唤（KPI/五星墙/月度图/胶囊）→ XP → 战历 → 页脚
+    order = ['<div class="annual">', '<div class="sumhero">', '<div class="xpwrap">',
+             '<div class="bgrid">', '<div class="foot">']
+    poses = [html.index(x) for x in order]
+    assert poses == sorted(poses)
+    sum_pos = html.index('<div class="sumhero">')
+    for later in ('<div class="sumstats">', '<div class="wallcap">',
+                  '<div class="chartbox">', '<div class="chips">'):
+        assert html.index(later) > sum_pos
+    assert (html.index('<div class="wallcap">') < html.index('<div class="chartbox">')
+            < html.index('<div class="chips">'))
+    assert '<div class="ghost">03</div><div class="tt">召唤</div>' in html
+    assert '<div class="ghost">04</div><div class="tt">抽卡 XP 画像</div>' in html
+    assert '<div class="ghost">05</div><div class="tt">战历</div>' in html
     assert "通关副本" not in html
     assert "2026-04-10" in html
 
