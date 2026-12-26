@@ -149,8 +149,8 @@ def test_tier_colors_progress():
     assert rating.progressive(0.75) == "#D64545"
     assert rating.progressive(0.90) == "#FFFFFF"
     assert rating.progressive(1.00) == "#FFF0C4"
-    assert rating.progressive(1.10) == "#E3C36B"
-    assert rating.progressive(1.30) == "#FFE17A"
+    assert rating.progressive(1.10) == "#C49435"
+    assert rating.progressive(1.30) == "#FFF06B"
     assert rating.progressive(1.50) == "#4FC3F7"
 
 
@@ -171,16 +171,16 @@ def test_grand_tier_uses_orange_gold_gradient():
     assert "display:inline-block" in s
     assert "background-clip:text" in s
     assert "color:transparent" in s
-    assert rating.style(1.30) == "color:#FFE17A"
+    assert rating.style(1.30) == "color:#FFF06B"
 
 
 def test_row_uses_tier_color_for_all_stats(monkeypatch):
     members = _patch(monkeypatch, {"1": 1}, {"u1": _model(7000, 1.36, name="甲")})
     h = gacha_rank_card.html(_build(members), set())
     # 四个数据 + 等级标签都用同一等级色（1.36 → 异闻带亮金）
-    assert h.count('style="color:#FFE17A"') == 5
-    assert '<div class="v" style="color:#FFE17A">1.36<s>%</s></div>' in h
-    assert '<span style="color:#FFE17A">异闻带欧皇</span>' in h
+    assert h.count('style="color:#FFF06B"') == 5
+    assert '<div class="v" style="color:#FFF06B">1.36<s>%</s></div>' in h
+    assert '<span style="color:#FFF06B">异闻带欧皇</span>' in h
 
 
 def test_special_tiers_solid_colors(monkeypatch):
