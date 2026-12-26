@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
-"""年终总结卡（V5）：把 :func:`core.summary.build` 渲染成 1080 宽单张长图。
+"""年终总结卡（V7）：把 :func:`core.summary.build` 渲染成 1080 宽单张长图。
 
-视觉：暗金 / 冰蓝主视觉 + 御主头像/半身像 + 章节幽灵编号 + 战报 HUD + 玩家类型 XP + 年度回望；
+视觉：暗金编辑式版式 + 御主半身像/日食环 + 全宽身份带 + 年度从者左图右统计块 +
+战历左右双栏 + 召唤 KPI/柱状图/放大五星墙 + 玩家类型 XP 画廊（TOP1 大卡 + 2×2 半身像小卡，按抽数高亮）；
+V7 移除卡池欧非与复读年度关键词区。
 说明精简：只在顶部保留数据截止、页脚保留来源，不再堆三口径标签/图例/DATA NOTES。
 """
 from __future__ import annotations
@@ -9,9 +11,11 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import html as _html
+import math
 from pathlib import Path
 
 from . import card_time, render, store
+from .summary import XP_CLASS_EN
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "summary_card.html"
@@ -19,130 +23,6 @@ ASSETS = PKG / "assets"
 WIDTH, BLEED, MARGIN = 1080, 40, 8
 BAR_H = 128
 WALL_SHOW = 12
-
-# 结尾 10 套配对文案：5 类玩家 × 每类 2 套；按玩家 UID + 年份 + 风格稳定选取
-FINAL_COPY_SETS = {
-    "grind": (
-        (
-            "{year} 年，你在迦勒底打了 <b>{clears} 场攻坚战</b>，消耗 <b>{ap} AP</b>，"
-            "折合约 <b>{apples} 枚金苹果</b>，还带回 <b>{five} 个五星</b>。"
-            "体力清得干干净净，是今年的迦勒底劳模。",
-            "<b>{next}，沿途有风景。</b>周回顺畅，素材合意；清完体力抬头看，种火和QP够用，身边处处是好光景。",
-        ),
-        (
-            "{year} 年，你完成了 <b>{clears} 场战斗</b>，用掉 <b>{ap} AP</b>，"
-            "约等于 <b>{apples} 枚金苹果</b>；这一年的副本，几乎都被你踏平了。",
-            "<b>{next}，步履生风。</b>打本顺手，掉落刚好；刷过的每一趟本，都换成满破素材与满绊从者。",
-        ),
-    ),
-    "whale": (
-        (
-            "{year} 年，你在卡池里投下 <b>{draws} 抽</b>，带回 <b>{five} 个五星</b>。"
-            "石头大多变成了从者和回忆，抽卡这件事，你一次没落下。",
-            "<b>{next}，从者缘好。</b>想要的五星，来得早一点；十连多几颗金，呼符也能响一声。",
-        ),
-        (
-            "{year} 年，你一共抽了 <b>{draws} 抽</b>，收获 <b>{five} 个五星</b>，"
-            "副本打了 <b>{clears} 场</b>。卡池的起起落落，你最清楚。",
-            "<b>{next}，抽卡顺意。</b>少一点常驻歪，多一点单UP；想要的都能来，圣晶石和圣晶片也留得住。",
-        ),
-    ),
-    "signin": (
-        (
-            "{year} 年，你的累计签到已经 <b>{login_days} 天</b>。战斗打得不多，"
-            "卡池抽得克制，但每天都会回迦勒底看一眼。细水长流，也是一种陪伴。",
-            "<b>{next}，日常轻快。</b>登录不落，签到石和呼符拿满；忙时领完邮件就下线，闲时回迦看看。",
-        ),
-        (
-            "{year} 年，累计签到 <b>{login_days} 天</b>，<b>{clears} 场战斗</b>，"
-            "<b>{draws} 抽</b>。你没有爆肝，也没有乱花石头，只是安静地陪着迦勒底。",
-            "<b>{next}，细水长流。</b>连续登录不断，每月五张呼符都在；有空回迦转转，迦勒底的光景一直都在。",
-        ),
-    ),
-    "casual": (
-        (
-            "{year} 年，你打了 <b>{clears} 场战斗</b>，抽了 <b>{draws} 抽</b>，"
-            "大部分时间可能在现实里忙，也可能单纯在摸鱼。没关系，游戏本来就是为了开心。",
-            "<b>{next}，时间自由。</b>想上线就上线，想摸鱼就摸鱼；活动慢慢追，长草期慢慢过。",
-        ),
-        (
-            "{year} 年，你的迦勒底很清静：<b>{clears} 场战斗</b>、<b>{ap} AP</b>、"
-            "<b>{draws} 抽</b>。能躺着就不站着，能摸鱼就不肝，这也是一种玩法。",
-            "<b>{next}，空闲常在。</b>想起来再回迦看看，奖励刚好都在；不想肝的时候，活动尾声也刚好拿到核心奖励。",
-        ),
-    ),
-    "balanced": (
-        (
-            "{year} 年，你打了 <b>{clears} 场战斗</b>，用掉 <b>{ap} AP</b>，"
-            "抽了 <b>{draws} 抽</b>，收获 <b>{five} 个五星</b>。"
-            "不算特别肝，也不算特别摆，刚刚好的迦勒底生活。",
-            "<b>{next}，刚刚好。</b>游戏有得玩，生活有得闲；想抽的卡池，刚好攒够石头。",
-        ),
-        (
-            "{year} 年，<b>{clears} 场战斗</b>、<b>{draws} 抽</b>、<b>{five} 个五星</b>。"
-            "你的年度关键词大概就是：平衡。",
-            "<b>{next}，保持节奏。</b>周回不卡素材，卡池不卡石头；活动与长草期各占一半，各有各的忙，也各有各的轻松。",
-        ),
-    ),
-}
-COPY_VARIANT_COUNT = 2
-
-
-def final_copy_index(model: dict) -> int:
-    """玩家 + 年份 + 风格 → 固定的文案套数；不在渲染时随机跳动。"""
-    owner = model.get("owner") or {}
-    style = model.get("style") or {}
-    year = int(model.get("year") or 0)
-    key = (f"{year}:{owner.get('uid') or ''}:{owner.get('region') or ''}:"
-           f"{style.get('key') or 'balanced'}").encode("utf-8")
-    return int.from_bytes(hashlib.sha1(key).digest()[:4], "big") % COPY_VARIANT_COUNT
-
-
-def _final_copy(model: dict, copy_index: int | None = None) -> tuple[str, str]:
-    style_key = str((model.get("style") or {}).get("key") or "balanced")
-    sets = FINAL_COPY_SETS.get(style_key) or FINAL_COPY_SETS["balanced"]
-    idx = final_copy_index(model) if copy_index is None else int(copy_index)
-    year_tpl, next_tpl = sets[idx % len(sets)]
-    battles = model.get("battles") or {}
-    events = battles.get("events") or []
-    if events:
-        clears = f'{int(battles.get("total_clears") or 0):,}'
-        ap = f'{int(battles.get("total_ap") or 0):,}'
-        apples = (f'{int(battles.get("apple_equiv") or 0):,}'
-                  if int(battles.get("act_max") or 0) > 0 and int(battles.get("total_ap") or 0) > 0
-                  else "—")
-    else:
-        clears = ap = apples = "—"
-    days = int((model.get("attendance") or {}).get("days") or 0)
-    login_days = int(model.get("login_days") or 0)
-    ctx = {
-        "year": int(model.get("year") or 0),
-        "next": int(model.get("year") or 0) + 1,
-        "clears": clears,
-        "ap": ap,
-        "apples": apples,
-        "five": f'{int(model.get("five") or 0):,}',
-        "draws": f'{int(model.get("draws") or 0):,}',
-        "days": f"{days:,}" if days else "—",
-        "login_days": f"{login_days:,}" if login_days else "—",
-    }
-    year_txt = year_tpl.format(**ctx)
-    next_txt = next_tpl.format(**ctx)
-    # 2026 回望按句号/分号分段（保留标点），配合更大字号，与右侧下一站双栏对齐
-    parts: list[str] = []
-    buf = ""
-    for ch in year_txt:
-        if ch in "。；":
-            buf += "。"
-            if buf.strip():
-                parts.append(buf.strip())
-            buf = ""
-        else:
-            buf += ch
-    if buf.strip():
-        parts.append(buf.strip())
-    year_html = "".join(f"<p>{x}</p>" for x in parts) if parts else year_txt
-    return year_html, next_txt
 
 def _esc(v: object) -> str:
     return _html.escape(str(v or ""))
@@ -181,16 +61,16 @@ def _class_cols(classes: list[dict], *, live: bool) -> str:
     mx = max(counts or [0])
     for c in classes:
         n = int(c.get("count") or 0)
-        ap = int(c.get("ap") or 0)
         h = max(4, round(80 * n / mx)) if mx > 0 else 4
         peak = " peak" if mx > 0 and n == mx else ""
         icon = _esc(_exists_icon(str(c.get("icon") or "")))
+        key = str(c.get("key") or "").strip().lower()
+        name = XP_CLASS_EN.get(key) or str(c.get("name") or c.get("short") or "")
         out.append(
             f'<div class="ccol{peak}"><div class="cicon"><img src="../assets/{icon}"></div>'
-            f'<div class="cname">{_esc(c.get("name") or c.get("short") or "")}</div>'
+            f'<div class="cname">{_esc(name)}</div>'
             f'<div class="cbar"><i style="height:{h}px"></i></div>'
-            f'<div class="cnum">{n:,}<s>战</s></div>'
-            f'<div class="cap">{ap:,}<s> AP</s></div></div>')
+            f'<div class="cnum">{n:,}<s>战</s></div></div>')
     return "".join(out)
 
 
@@ -213,13 +93,11 @@ def _event_block(ev: dict, *, raid: bool) -> str:
         f'<div class="r"><div class="tot">{clears:,}<s>战</s></div>'
         f'<div class="ap">{ap:,} AP　·　{ap_each} AP / 次</div></div></div>'
         f'<div class="brule"></div><div class="crow">{cols}</div>')
-    if raid:
-        return f'<div class="raid-wrap raid">{block}</div>'
     return block
 
 
 def _battle_zone(model: dict) -> str:
-    sec = ('<div class="sec"><div class="ghost">02</div><div class="tt">战历</div>'
+    sec = ('<div class="sec"><div class="ghost">05</div><div class="tt">战历</div>'
            '<div class="en">BATTLE REPORT</div><div class="ln"></div><div class="dia"></div>'
            '</div>')
     battles = model.get("battles") or {}
@@ -230,7 +108,9 @@ def _battle_zone(model: dict) -> str:
     blocks = []
     for ev in events:
         raid = ev.get("key") == "raid"
-        blocks.append(_event_block(ev, raid=raid))
+        cls = "bevent raid" if raid else "bevent"
+        blocks.append(f'<div class="{cls}">{_event_block(ev, raid=raid)}</div>')
+    grid = '<div class="bgrid">' + "".join(blocks) + '</div>' if blocks else ""
     total_clears = int(battles.get("total_clears") or 0)
     total_ap = int(battles.get("total_ap") or 0)
     crown_ap = int(battles.get("crown_ap") or 0)
@@ -257,7 +137,7 @@ def _battle_zone(model: dict) -> str:
         f'<div class="aplabs"><span><b>冠位戴冠战</b>　{crown_ap:,} AP　·　{crown_pct:.1f}%</span>'
         f'<span><b>终章击退战</b>　{raid_ap:,} AP　·　{raid_pct:.1f}%</span></div></div>'
         f'<div class="apnote">AP 按 40 / 次计；金苹果按当前 AP 上限折算。</div></div>')
-    return sec + "".join(blocks) + total
+    return sec + grid + total
 
 
 # ---------------- 召唤 ----------------
@@ -287,24 +167,6 @@ def _chart(model: dict) -> tuple[str, str]:
     return "".join(bars), "".join(axis)
 
 
-def _pools(model: dict) -> str:
-    def box(p: dict | None, hot: bool) -> str:
-        cls = "pool hot" if hot else "pool cold"
-        sym = "欧" if hot else "非"
-        k = "LUCKIEST POOL" if hot else "HARDEST POOL"
-        label = "最欧的池" if hot else "最非的池"
-        if not p:
-            return (f'<div class="{cls}"><div class="sym">{sym}</div><div>'
-                    f'<div class="k">{k}</div><div class="pn">{label} · 暂无</div>'
-                    f'<div class="pd">需至少 30 抽的限定池参与比较</div></div></div>')
-        return (f'<div class="{cls}"><div class="sym">{sym}</div><div>'
-                f'<div class="k">{k}</div><div class="pn">{_esc(p.get("name") or "")}</div>'
-                f'<div class="pd"><b>{int(p.get("draws") or 0):,}</b> 抽 · '
-                f'<b>{int(p.get("five") or 0)}</b> 个五星 · '
-                f'<b>{float(p.get("rate") or 0):.2f}%</b></div></div></div>')
-    return '<div class="poolstrip">' + box(model.get("best_pool"), True) + box(model.get("worst_pool"), False) + '</div>'
-
-
 def _chips(model: dict) -> str:
     parts = []
     if model.get("year_all"):
@@ -316,8 +178,10 @@ def _chips(model: dict) -> str:
     if row:
         parts.append(f'最活跃 <b>{int(row.get("draws") or 0):,} 抽 / {int(row.get("five") or 0)} 五星</b>'
                      f' · {str(model.get("best_draw_month") or "")}')
-    parts.append(f'福袋 <b>{int(model.get("bag_times") or 0)}</b> 次 · 命中 <b>{int(model.get("bag_five") or 0)}</b>')
-    parts.append(f'自选 / 赠送 <b>{int(model.get("self_n") or 0)}</b>')
+    pools = int(model.get("pools") or 0)
+    draws = int(model.get("draws") or 0)
+    if pools > 0 and draws > 0:
+        parts.append(f'今年抽过 <b>{pools} 个卡池</b> · 池均 <b>{round(draws / pools):d} 抽</b>')
     return "".join(f'<div class="chipx">{p}</div>' for p in parts)
 
 
@@ -342,6 +206,26 @@ def _wall(model: dict) -> tuple[str, str]:
 
 # ---------------- XP ----------------
 
+def _pct_text(value: object) -> str:
+    try:
+        x = float(value or 0)
+    except (TypeError, ValueError):
+        x = 0.0
+    text = f"{x:.1f}%"
+    return text[:-3] + "%" if text.endswith(".0%") else text
+
+
+def _bond_strip(model: dict) -> str:
+    bo = model.get("bond_overview") or {}
+    if not bo.get("available"):
+        return '<span class="bempty">暂无羁绊记录</span>'
+    return (
+        f'<span>最高羁绊 <b>Lv.{int(bo.get("max") or 0)}</b></span><i>·</i>'
+        f'<span>羁绊 10+ <b>{int(bo.get("ten_plus") or 0)}</b> 位</span><i>·</i>'
+        f'<span>羁绊 15 <b>{int(bo.get("fifteen") or 0)}</b> 位</span><i>·</i>'
+        f'<span>已结缘 <b>{int(bo.get("total") or 0)}</b> 位</span>')
+
+
 def _xp_zone(model: dict) -> str:
     xp = model.get("xp") or {}
     personas = list(xp.get("personas") or [])
@@ -363,35 +247,88 @@ def _xp_zone(model: dict) -> str:
         tag_html = "".join(spans)
     else:
         tag_html = '<span class="t3">暂无 UP 投入数据</span>'
-    rows = []
-    mx = max([int(x.get("draws") or 0) for x in top] or [1])
-    for i, x in enumerate(top):
-        w = max(5, round(int(x.get("draws") or 0) / mx * 100)) if mx else 5
-        rows.append(
-            f'<div class="xprow"><div class="xpr">{i + 1:02d}</div>'
-            f'<div class="xpav"><img src="../assets/{_esc(x.get("face") or "face_0.png")}"></div>'
-            f'<div class="xpmain"><div class="xpline"><div class="xpnm">{_esc(x.get("name") or "")}</div>'
-            f'<div class="xpv">{int(x.get("draws") or 0):,}<s>抽</s></div></div>'
-            f'<div class="xpsub">{_esc(x.get("tagline") or "")}</div>'
-            f'<div class="xpbar"><i style="width:{w}%"></i></div></div></div>')
-    rows_html = "".join(rows)
-    if not rows_html:
-        rows_html = '<div class="xpsub">今年没有可归属的 5★ UP 投入记录。</div>'
     quote = str(xp.get("verdict") or "").strip()
     if not quote:
         quote = ('今年最常让你按下召唤键的，是<b>' + _esc("、".join(tags[:2]))
                  + '</b>。石头去向很诚实。') if tags else '今年还没有可解码的 5★ UP 投入。'
+    gallery = '<div class="xp-empty">今年没有可归属的 5★ UP 投入记录。</div>'
+    if top:
+        mx = max([int(x.get("draws") or 0) for x in top] or [1]) or 1
+        rows = []
+        for i, x in enumerate(top[:5]):
+            draws = int(x.get("draws") or 0)
+            k = max(0.0, min(1.0, draws / mx))
+            op = 0.55 + 0.45 * k
+            glow = 0.15 + 0.55 * k
+            glow_px = 10 + 26 * k
+            meta = f'<b>{draws:,}</b> 抽'
+            cls_label = x.get("class_en") or x.get("class_cn")
+            if cls_label:
+                meta += f' · <em class="xcls">{_esc(cls_label)}</em>'
+            art = (f'<div class="xpart" style="opacity:{op:.2f};'
+                   f'box-shadow:0 0 {glow_px:.0f}px rgba(255,232,170,{glow:.2f})">'
+                   f'<img src="../assets/{_esc(x.get("half") or x.get("face") or "face_0.png")}" alt="">'
+                   f'</div>')
+            rows.append(
+                f'<div class="xpsvt{" top" if i == 0 else ""}">'
+                f'<div class="xpsrank">{i + 1:02d}</div>'
+                f'<div class="xpsart">{art}</div>'
+                f'<div class="xpinfo"><div class="xpsname">{_esc(x.get("name") or "")}</div>'
+                f'<div class="xpsmeta">{meta}</div></div></div>')
+        gallery = f'<div class="xptop">{"".join(rows)}</div>'
     return (
-        f'<div class="xpghost">XP</div><div class="xpcols">'
-        f'<div class="xpleft"><div class="xphead"><span class="k">你 的 年 度 X P</span></div>'
-        f'<div class="xptags">{tag_html}</div>'
-        f'<div class="xpsub xplist">今年最舍得交石头的 5★ UP</div>{rows_html}</div></div>'
-        f'<div class="xpdiag"><div class="k">PREFERENCE DECODED　·　X P 诊 断</div>'
+        f'<div class="xpghost">XP</div>'
+        f'<div class="xptopbar">'
+        f'<div class="xptypes"><div class="k">你 的 年 度 X P</div>'
+        f'<div class="xptags">{tag_html}</div></div>'
+        f'<div class="xpdiag"><div class="k">PREFERENCE DECODED　·　XP 诊 断</div>'
         f'<div class="xpquote">{quote}</div>'
-        f'<div class="xpsmall">按 5★ UP 投入估算</div></div>')
+        f'<div class="xpsmall">按 5★ UP 投入估算</div></div></div>'
+        f'<div class="xpsub xplist">今年最舍得交石头的 5★ UP</div>'
+        f'{gallery}')
 
 
-# ---------------- 终章 / 彩蛋 ----------------
+# ---------------- 年度从者 / 年度总结 ----------------
+
+def _annual_zone(model: dict) -> str:
+    sec = ('<div class="sec"><div class="ghost">02</div><div class="tt">年度从者</div>'
+           '<div class="en">SERVANT OF THE YEAR</div><div class="ln"></div>'
+           '<div class="dia"></div></div>')
+    a = model.get("annual_servant") or {}
+    if not a:
+        return sec + ('<div class="battle-empty">今年还没有获得的五星从者，'
+                      '年度从者待定。</div>')
+    year = int(model.get("year") or 0)
+    meta_parts = []
+    cls_label = a.get("class_en") or a.get("class_cn")
+    if cls_label:
+        meta_parts.append(f'<span class="acls">{_esc(cls_label)}</span>')
+    if a.get("first_date"):
+        meta_parts.append(f'<span>首次获得 <b>{_esc(a.get("first_date"))}</b></span>')
+    meta_html = '<span class="ansep">·</span>'.join(meta_parts)
+    lv = int(a.get("lv") or 0)
+    bond = int(a.get("bond") or 0)
+    rate = a.get("pool_rate")
+    stats = [
+        ("等级", f"Lv.{lv}" if lv > 0 else "—"),
+        ("羁绊等级", f"Lv.{bond}" if bond > 0 else "—"),
+        ("今年获得", f"×{int(a.get('count') or 0)}"),
+        ("卡池出货率", f"{float(rate):.2f}%" if rate is not None else "—"),
+    ]
+    stats_html = "".join(
+        f'<div class="anstat"><span>{_esc(label)}</span><b>{_esc(value)}</b></div>'
+        for label, value in stats)
+    art = str(a.get("art") or "")
+    img = (f'<img class="anart" src="../assets/{_esc(art)}" alt="">' if art else "")
+    return sec + (
+        f'<div class="annual">'
+        f'<div class="an-art"><div class="anhalo"></div>{img}</div>'
+        f'<div class="an-info"><div class="ank">YOUR {year} SERVANT</div>'
+        f'<div class="anname">{_esc(a.get("name") or "—")}</div>'
+        f'<div class="anmeta">{meta_html}</div>'
+        f'<div class="anstats">{stats_html}</div></div>'
+        f'</div>')
+
 
 def _annual_title(model: dict) -> str:
     b = model.get("battles") or {}
@@ -407,26 +344,45 @@ def _annual_title(model: dict) -> str:
     return "迦勒底新星"
 
 
-def _final_eggs(model: dict) -> str:
-    eggs = [f'<div class="egg"><b>年度称号 · {_esc(_annual_title(model))}</b></div>']
-    style_tags = (model.get("style") or {}).get("tags") or []
-    if style_tags:
-        eggs.append(f'<div class="egg">玩法标签：<b>{_esc(" / ".join(str(x) for x in style_tags))}</b></div>')
-    tier_style = _esc(model.get("tier_style") or f'color:{model.get("tier_color") or "#E3C36B"}')
-    eggs.append(f'<div class="egg">欧非评级：<b style="{tier_style}">'
-                f'{_esc(model.get("tier") or "—")}</b></div>')
-    worst = model.get("worst_pool")
-    if worst:
-        eggs.append(f'<div class="egg">最非池：<b>{_esc(_short(worst.get("name"), 14))}</b></div>')
-    eggs.append(f'<div class="egg">福袋命中：<b>{int(model.get("bag_five") or 0)} / '
-                f'{int(model.get("bag_times") or 0)}</b></div>')
-    top = (model.get("xp") or {}).get("top") or []
-    if top:
-        eggs.append(f'<div class="egg">本命 UP：<b>{_esc(_short(top[0].get("name"), 12))}</b></div>')
-    return "".join(eggs)
+def _owner_title(model: dict) -> str:
+    """身份带年度称号：抽卡/卡池行为优先，战历称号兜底；避开与玩法标签重复。"""
+    style_tags = [str(x) for x in ((model.get("style") or {}).get("tags") or [])
+                  if str(x).strip()]
+    pools = int(model.get("pools") or 0)
+    draws = int(model.get("draws") or 0)
+    top_pool = int(model.get("top_pool_draws") or 0)
+    bag_times = int(model.get("bag_times") or 0)
+    months = int(model.get("draw_months") or 0)
+    att = model.get("attendance") or {}
+    cands: list[str] = []
+    if 1 <= pools <= 3:
+        cands.append("用情专一")
+    if pools >= 20:
+        cands.append("博爱御主")
+    if months >= 12:
+        cands.append("月月有召")
+    if pools >= 2 and draws > 0 and top_pool / draws >= 0.5:
+        cands.append("专池深耕")
+    if bag_times >= 5:
+        cands.append("福袋常客")
+    if att.get("full"):
+        cands.append("全勤御主")
+    cands.append(_annual_title(model))
+    cands.extend(["迦勒底常驻", "星之开拓者", "迦勒底新星", "迦勒底年度御主"])
+
+    def _overlaps(name: str) -> bool:
+        for tag in style_tags:
+            if tag and (name == tag or tag in name or name in tag):
+                return True
+        return False
+
+    for name in dict.fromkeys(cands):
+        if not _overlaps(name):
+            return name
+    return "迦勒底年度御主"
 
 
-def summary_html(model: dict, copy_index: int | None = None) -> str:
+def summary_html(model: dict) -> str:
     if not model:
         raise ValueError("空模型不能渲染年终总结")
     esc = _esc
@@ -463,11 +419,21 @@ def summary_html(model: dict, copy_index: int | None = None) -> str:
         rate_mark = max(3.0, min(97.0, rate / 1.5 * 100))
     except Exception:
         rate_mark = 3.0
+    share = model.get("login_share") or {}
+    try:
+        pct = max(0.0, min(100.0, float(share.get("pct") or 0)))
+    except (TypeError, ValueError):
+        pct = 0.0
+    ring_c = 2 * math.pi * 112
+    ring_dash = f"{ring_c * pct / 100:.2f} {ring_c:.2f}"
+    login_days_n = int(share.get("login_days") or model.get("login_days") or 0)
+    open_days_n = int(share.get("open_days") or 0)
+    login_foot = (f"累计 {login_days_n:,} / {open_days_n:,} 天"
+                  if share else f"累计 {login_days_n:,} 天")
     values = {
         "TODAY": esc(today),
         "DATA_AT": esc(data_at),
         "YEAR": year,
-        "NEXT_YEAR": year + 1,
         "YEAR_NO": int(model.get("year_no") or 0) or "—",
         "OWNER_NAME": owner.get("name_html") or esc(owner.get("name") or "御主"),
         "OWNER_FACE": esc(owner.get("master_face") or "master_face_equip00001.png"),
@@ -476,6 +442,12 @@ def summary_html(model: dict, copy_index: int | None = None) -> str:
         "OWNER_REGION": esc(owner.get("region") or "国服"),
         "OWNER_LV": int(owner.get("lv") or 0),
         "ATTENDANCE": _attendance(model),
+        "LOGIN_PCT_TEXT": esc(share.get("pct_text") or "—"),
+        "RING_DASH": esc(ring_dash),
+        "LOGIN_FOOT": esc(login_foot),
+        "OPEN_DATE": esc(model.get("open_date") or share.get("open_date") or "2016-09-29"),
+        "BOND_STRIP": _bond_strip(model),
+        "ANNUAL_ZONE": _annual_zone(model),
         "BATTLE_ZONE": _battle_zone(model),
         "FIVE": f'{int(model.get("five") or 0):,}',
         "UNIQUE": int(model.get("unique") or 0),
@@ -493,19 +465,16 @@ def summary_html(model: dict, copy_index: int | None = None) -> str:
         "SELF_N": int(model.get("self_n") or 0),
         "CHART_BARS": chart_bars,
         "CHART_AXIS": chart_axis,
-        "POOLS": _pools(model),
         "CHIPS": _chips(model),
         "WALL_NOTE": esc(wall_note),
         "WALL": wall,
         "XP_ZONE": _xp_zone(model),
-        "FINAL_EGGS": _final_eggs(model),
+        "ANNUAL_TITLE": esc(_owner_title(model)),
+        "STYLE_TAGS": esc(" / ".join(str(x) for x in ((model.get("style") or {}).get("tags") or []) if str(x).strip()) or "—"),
         "TOTAL_CLEARS": total_clears,
         "TOTAL_AP": total_ap,
         "APPLES": apples,
     }
-    year_copy, next_copy = _final_copy(model, copy_index)
-    values["YEAR_COPY"] = year_copy
-    values["NEXT_COPY"] = next_copy
     html = TEMPLATE.read_text(encoding="utf-8")
     for key, val in values.items():
         html = html.replace("{{%s}}" % key, str(val))
@@ -536,6 +505,12 @@ async def get_summary_png(model: dict, quality: str = "std") -> bytes | None:
     for x in ((model.get("xp") or {}).get("top") or []):
         if x.get("face") and x.get("face_url"):
             mapping.setdefault(x["face"], x["face_url"])
+    annual = model.get("annual_servant") or {}
+    if annual.get("art") and annual.get("art_url"):
+        mapping[annual["art"]] = annual["art_url"]
+    for x in ((model.get("xp") or {}).get("top") or []):
+        if x.get("half") and x.get("half_url"):
+            mapping.setdefault(x["half"], x["half_url"])
     images = await asyncio.to_thread(_fetch, mapping) if mapping else None
     png = await render.render_png(html, TEMPLATE.parent, quality=quality,
                                   extra_images=images, width=WIDTH,
