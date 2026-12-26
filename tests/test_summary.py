@@ -456,6 +456,10 @@ def test_template_placeholders_all_filled_and_v7_layout():
     assert ".xpsvt.top .xpsart{width:204px}" in html
     assert ".xpsart{width:148px;height:220px" in html
     assert 'class="card"' in html and 'class="eclipse"' in html
+    assert "迦勒底年度档案" in html and "数据截至" in html
+    assert "DATA CUTOFF" not in html and "CHALDEA YEARBOOK" not in html
+    assert '<div class="cap">' not in html
+    assert html.count('<div class="cap2">') == 1
     # V7.1 阅读顺序：封面/身份 → 年度从者 → 召唤（KPI/五星墙/月度图/胶囊）→ XP → 战历 → 页脚
     order = ['<div class="annual">', '<div class="sumhero">', '<div class="xpwrap">',
              '<div class="bgrid">', '<div class="foot">']

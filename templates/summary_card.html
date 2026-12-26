@@ -592,15 +592,28 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .xpsvt.top .xpsname{color:var(--gold-hi)}
 .xpsart{box-shadow:none}
 .foot{border-top:1px solid rgba(255,255,255,.05)}
+
+/* ================= V8.1 battle/topbar readability ================= */
+.bevent .bhead .k{font-size:8px;letter-spacing:.12em}
+.bevent .bhead .scope{font-size:8px;color:var(--txt2)}
+.bevent .bhead .ap{font-size:8px;color:var(--txt2)}
+.bevent .crow{margin-top:10px}
+.bevent .cname{font-size:8.5px;color:#AEBBD0}
+.bevent .cbar{height:58px;margin:5px auto 4px}
+.bevent .cnum{font-size:18px}
+.bevent .cnum s{font-size:7px}
+.apnote{font-size:8px;color:var(--txt2)}
+.aplabs{font-size:8px}
+.ubrand{letter-spacing:.15em}
 </style></head><body>
 <div class="card"><div class="inner">
   <div class="grain"></div>
   <div class="gloss"></div><div class="vignette"></div>
   <div class="wrap">
     <div class="utility">
-      <div class="ubrand">FGOUID&nbsp;&nbsp;/&nbsp;&nbsp;<b>CHALDEA YEARBOOK</b>&nbsp;&nbsp;·&nbsp;&nbsp;VOL. {{YEAR_NO}}</div>
+      <div class="ubrand">FGOUID&nbsp;&nbsp;/&nbsp;&nbsp;<b>迦勒底年度档案</b>&nbsp;&nbsp;·&nbsp;&nbsp;第 {{YEAR_NO}} 卷</div>
       <div class="umid">2 0 1 6&nbsp;&nbsp;─&nbsp;&nbsp;{{YEAR}}</div>
-      <div class="umeta"><b>{{TODAY}}</b><br>DATA CUTOFF　{{DATA_AT}}</div>
+      <div class="umeta"><b>{{TODAY}}</b><br>数据截至　{{DATA_AT}}</div>
     </div>
     <div class="hero">
       <div class="hero-ghost">{{YEAR}}</div>
