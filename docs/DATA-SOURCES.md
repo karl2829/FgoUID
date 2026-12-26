@@ -109,7 +109,7 @@ fgo<功能>
 | 群头像 | QQ 动态群头像 `https://p.qlogo.cn/gh/<gid>/<gid>/640`（失败回退 `/100`）；按群号缓存 `art/group_<gid>.png`；取不到回退随包 `assets/emblem.png` 迦勒底纹章 |
 | QQ 头像 | `https://q1.qlogo.cn/g?b=qq&nk=<qq>&s=100`；失败用昵称首字占位（`art/qq_<qq>.png` 缓存）|
 | 排行卡背景/徽章 | 随包本地素材：`assets/gacha_rank_bg_ou.png` / `gacha_rank_bg_fei.png`（欧/非，OpenRouter+PIL 制作）、`assets/rank_1~3.png`；非背景幻想气泡内已嵌入 Atlas 官方图标 `JP/Faces/f_1065001.png`（领主洛格雷斯第 2 阶段） |
-| 评级色 | 统一 `core/rating.py`（迦勒底欧皇 `#C49435` / 异闻带欧皇 `#FFF06B` 等）|
+| 评级色 | 统一 `core/rating.py`（迦勒底欧皇 `#C49435` / 异闻带欧皇 `#F5D466` 等）|
 
 ### 3.6B 数据汇总：旅程 / 年终总结
 | 数据 | 来源 |
