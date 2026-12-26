@@ -177,8 +177,6 @@ def _chips(model: dict) -> str:
     if row:
         parts.append(f'最活跃 <b>{int(row.get("draws") or 0):,} 抽 / {int(row.get("five") or 0)} 五星</b>'
                      f' · {str(model.get("best_draw_month") or "")}')
-    parts.append(f'福袋 <b>{int(model.get("bag_times") or 0)}</b> 次 · 记录五星 <b>{int(model.get("bag_five") or 0)}</b>')
-    parts.append(f'自选 / 赠送 <b>{int(model.get("self_n") or 0)}</b>')
     return "".join(f'<div class="chipx">{p}</div>' for p in parts)
 
 
