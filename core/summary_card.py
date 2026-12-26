@@ -281,10 +281,9 @@ def _xp_zone(model: dict) -> str:
         f'<div class="xptopbar">'
         f'<div class="xptypes"><div class="k">你 的 年 度 X P</div>'
         f'<div class="xptags">{tag_html}</div></div>'
-        f'<div class="xpdiag"><div class="k">PREFERENCE DECODED　·　XP 诊 断</div>'
-        f'<div class="xpquote">{quote}</div>'
-        f'<div class="xpsmall">按 5★ UP 投入估算</div></div></div>'
-        f'<div class="xpsub xplist">今年最舍得交石头的 5★ UP</div>'
+        f'<div class="xpdiag"><div class="k">XP 诊 断</div>'
+        f'<div class="xpquote">{quote}</div></div></div>'
+        f'<div class="xpsub xplist">今年最舍得交石头的 5★ UP　·　按 5★ UP 投入估算</div>'
         f'{gallery}')
 
 
