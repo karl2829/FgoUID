@@ -434,6 +434,7 @@ def summary_html(model: dict) -> str:
         "DATA_AT": esc(data_at),
         "YEAR": year,
         "YEAR_NO": int(model.get("year_no") or 0) or "—",
+        "NEXT_YEAR": int(model.get("next_year") or 0) or (int(model.get("year") or 0) + 1),
         "OWNER_NAME": owner.get("name_html") or esc(owner.get("name") or "御主"),
         "OWNER_FACE": esc(owner.get("master_face") or "master_face_equip00001.png"),
         "OWNER_FIGURE": esc(owner.get("master_figure") or "master_figure_equip00001.png"),

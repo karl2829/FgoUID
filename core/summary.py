@@ -1154,6 +1154,7 @@ def build(model: dict, saved_at: int | None = None,
     data = {
         "year": year,
         "year_no": year_no,
+        "next_year": year + 1,
         "fgo_start_year": FGO_START_YEAR,
         "title": f"{year} 年度档案",
         "span": span,
