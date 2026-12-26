@@ -177,7 +177,7 @@ def _chips(model: dict) -> str:
     if row:
         parts.append(f'最活跃 <b>{int(row.get("draws") or 0):,} 抽 / {int(row.get("five") or 0)} 五星</b>'
                      f' · {str(model.get("best_draw_month") or "")}')
-    parts.append(f'福袋 <b>{int(model.get("bag_times") or 0)}</b> 次 · 命中 <b>{int(model.get("bag_five") or 0)}</b>')
+    parts.append(f'福袋 <b>{int(model.get("bag_times") or 0)}</b> 次 · 记录五星 <b>{int(model.get("bag_five") or 0)}</b>')
     parts.append(f'自选 / 赠送 <b>{int(model.get("self_n") or 0)}</b>')
     return "".join(f'<div class="chipx">{p}</div>' for p in parts)
 
@@ -336,20 +336,17 @@ def _owner_title(model: dict) -> str:
     draws = int(model.get("draws") or 0)
     top_pool = int(model.get("top_pool_draws") or 0)
     bag_times = int(model.get("bag_times") or 0)
-    bag_five = int(model.get("bag_five") or 0)
     months = int(model.get("draw_months") or 0)
     att = model.get("attendance") or {}
     cands: list[str] = []
     if 1 <= pools <= 3:
-        cands.append("池少情深")
+        cands.append("用情专一")
     if pools >= 20:
-        cands.append("池池不落")
+        cands.append("博爱御主")
     if months >= 12:
-        cands.append("全勤抽卡")
+        cands.append("月月有召")
     if pools >= 2 and draws > 0 and top_pool / draws >= 0.5:
-        cands.append("一池到底")
-    if bag_times >= 3 and bag_five * 5 >= bag_times * 4:
-        cands.append("福袋锦鲤")
+        cands.append("专池深耕")
     if bag_times >= 5:
         cands.append("福袋常客")
     if att.get("full"):
