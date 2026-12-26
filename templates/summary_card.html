@@ -622,32 +622,33 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .bondbar .bempty{color:var(--txt3);font-size:9px}
 
 /* V8.5 compact closing colophon + equal-size left brand + round FGOUID seal */
-.closing{position:relative;margin-top:8px;padding:8px 0 0;text-align:center;overflow:hidden;
+.closing{position:relative;margin-top:6px;padding:10px 74px 4px;text-align:center;overflow:hidden;
  background:radial-gradient(42% 100% at 50% 35%,rgba(226,189,109,.075),rgba(226,189,109,0) 72%)}
-.closing .cghost{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);z-index:0;
- font-family:var(--serif);font-size:104px;line-height:1;letter-spacing:.02em;color:rgba(226,189,109,.035);
+.closing .cghost{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);z-index:0;
+ font-family:var(--serif);font-size:96px;line-height:1;letter-spacing:.02em;color:rgba(226,189,109,.032);
  pointer-events:none;white-space:nowrap}
 .cfin{display:flex;align-items:center;justify-content:center;gap:14px;position:relative;z-index:1}
-.cfin .cln{display:block;width:76px;height:1px;background:linear-gradient(90deg,transparent,rgba(226,189,109,.55))}
+.cfin .cln{display:block;width:64px;height:1px;background:linear-gradient(90deg,transparent,rgba(226,189,109,.55))}
 .cfin .cln:last-child{background:linear-gradient(90deg,rgba(226,189,109,.55),transparent)}
-.cfin b{font-family:var(--serif);font-size:27px;font-weight:400;line-height:1;color:#FFE9AE;
- letter-spacing:.1em;text-shadow:0 0 20px rgba(226,189,109,.22)}
-.cen{position:relative;z-index:1;margin-top:4px;font-size:8px;letter-spacing:.28em;color:var(--gold-hi);text-transform:uppercase}
-.cq{position:relative;z-index:1;margin-top:5px;font-family:var(--serif);font-size:13px;line-height:1.45;
+.cfin b{font-family:var(--serif);font-size:25px;font-weight:400;line-height:1;color:#FFE9AE;
+ letter-spacing:.1em;text-shadow:0 0 18px rgba(226,189,109,.22)}
+.cen{position:relative;z-index:1;margin-top:3px;font-size:7.5px;letter-spacing:.26em;color:var(--gold-hi);text-transform:uppercase}
+.cq{position:relative;z-index:1;margin-top:4px;font-family:var(--serif);font-size:13px;line-height:1.45;
  color:#E8EDF6;letter-spacing:.12em}
-.endrow{display:flex;justify-content:space-between;align-items:center;margin-top:2px;padding:0 2px}
-.endbrand{display:flex;align-items:baseline;gap:8px;line-height:1;font-family:var(--serif);font-size:14px;letter-spacing:.14em;color:var(--gold-hi)}
+.endbrand{display:flex;align-items:baseline;justify-content:center;gap:8px;margin-top:7px;line-height:1;position:relative;z-index:1;
+ font-family:var(--serif);font-size:14px;letter-spacing:.14em;color:var(--gold-hi)}
 .endbrand span{font-size:14px;letter-spacing:.14em;color:var(--gold)}
 .endbrand b{font-size:14px;font-weight:400;line-height:1;letter-spacing:.14em;color:var(--gold-hi)}
-.fgseal{flex:0 0 auto;width:66px;height:66px;padding:4px;border:1.5px solid rgba(226,189,109,.76);border-radius:50%;
- transform:rotate(-6deg);background:rgba(226,189,109,.035);box-shadow:0 0 16px rgba(226,189,109,.06);
- display:flex;align-items:center;justify-content:center;opacity:.88}
+.fgseal{position:absolute;right:6px;top:50%;transform:translateY(-50%) rotate(-6deg);z-index:2;
+ width:62px;height:62px;padding:4px;border:1.5px solid rgba(226,189,109,.76);border-radius:50%;
+ background:rgba(226,189,109,.04);box-shadow:0 0 16px rgba(226,189,109,.07);
+ display:flex;align-items:center;justify-content:center;opacity:.9}
 .fgseal-in{width:100%;height:100%;border:1px solid rgba(226,189,109,.4);border-radius:50%;
  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-.fs1{font-family:var(--serif);font-size:12.5px;letter-spacing:.02em;line-height:1;color:var(--gold-hi)}
-.fs2{font-size:5.5px;letter-spacing:.16em;line-height:1;color:var(--gold);margin-top:3px}
-.fs3{font-size:4.5px;letter-spacing:.02em;line-height:1;color:rgba(226,189,109,.65);margin-top:2px;white-space:nowrap}
-.foot{margin-top:7px;padding-top:7px;border-top:1px solid rgba(255,255,255,.055);font-size:8px;gap:0}
+.fs1{font-family:var(--serif);font-size:12px;letter-spacing:.02em;line-height:1;color:var(--gold-hi)}
+.fs2{font-size:5.2px;letter-spacing:.16em;line-height:1;color:var(--gold);margin-top:3px}
+.fs3{font-size:4.2px;letter-spacing:.02em;line-height:1;color:rgba(226,189,109,.68);margin-top:2px;white-space:nowrap}
+.foot{margin-top:5px;padding-top:6px;border-top:1px solid rgba(255,255,255,.055);font-size:8px;gap:0}
 </style></head><body>
 <div class="card"><div class="inner">
   <div class="grain"></div>
@@ -731,8 +732,6 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
       <div class="cfin"><span class="cln"></span><b>完</b><span class="cln"></span></div>
       <div class="cen">END OF VOL. {{YEAR_NO}}</div>
       <div class="cq">2027 再聚首</div>
-    </div>
-    <div class="endrow">
       <div class="endbrand"><span>CHALDEA</span><b>{{YEAR}}</b></div>
       <div class="fgseal"><div class="fgseal-in">
         <div class="fs1">FGOUID</div>

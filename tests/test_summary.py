@@ -443,8 +443,8 @@ def test_template_placeholders_all_filled_and_v7_layout():
     for key in ("master_figure_equip00001.png", "master_face_equip00001.png",
                 "item_100.png", "xpwrap", "annual", "ownerbar", "bondbar", "bgrid",
                 "bevent", "an-art", "an-info", "xptopbar", "xptop",
-                "anstats", "anstat", "closing", "endrow", "endbrand", "fgseal",
-                "cfin", "cghost", "closing"):
+                "anstats", "anstat", "closing", "endbrand", "fgseal",
+                "cfin", "cghost"):
         assert key in html
     for gone in ('class="poolstrip"', 'class="final"', 'class="kwgrid"',
                  'class="poolbody"', 'class="poolfig"', 'class="kw"',
@@ -470,12 +470,18 @@ def test_template_placeholders_all_filled_and_v7_layout():
     assert "FGOUID" in html and "御 主 档 案" in html and "制作标识 · 2026" in html
     assert ".fgseal{" in html and "border-radius:50%" in html
     assert ".endbrand span{font-size:14px" in html and ".endbrand b{font-size:14px" in html
+    assert ".fgseal{position:absolute;right:6px" in html
+    # 品牌与圆章同处卷尾，不再单独占一行
+    closing_pos = html.index('<div class="closing">')
+    assert html.index('<div class="endbrand">') > closing_pos
+    assert html.index('<div class="fgseal">') > closing_pos
+    assert html.index('<div class="foot">') > html.index('<div class="fgseal">')
     assert html.rindex('数据来源') > html.rindex('<div class="closing">')
     assert html.rindex('数据来源') > html.rindex('<div class="fgseal">')
     # 阅读顺序：封面/身份 → 年度从者 → 召唤 → XP → 战历 → 卷尾 → 左下品牌/右下章 → 页脚
     order = ['<div class="annual">', '<div class="sumhero">', '<div class="xpwrap">',
-             '<div class="bgrid">', '<div class="closing">', '<div class="endrow">',
-             '<div class="fgseal">', '<div class="foot">']
+             '<div class="bgrid">', '<div class="closing">', '<div class="fgseal">',
+             '<div class="foot">']
     poses = [html.index(x) for x in order]
     assert poses == sorted(poses)
     sum_pos = html.index('<div class="sumhero">')
