@@ -301,7 +301,7 @@ def _annual_zone(model: dict) -> str:
         ("等级", f"Lv.{lv}" if lv > 0 else "—"),
         ("宝具", str(np) if np > 0 else "—"),
         ("今年获得", f"×{int(a.get('count') or 0)}"),
-        ("首次池出货率", f"{float(rate):.2f}%" if rate is not None else "—"),
+        ("卡池出货率", f"{float(rate):.2f}%" if rate is not None else "—"),
     ]
     stats_html = "".join(
         f'<div class="anstat"><span>{_esc(label)}</span><b>{_esc(value)}</b></div>'

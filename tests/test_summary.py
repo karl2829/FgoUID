@@ -665,6 +665,34 @@ def test_annual_servant_auto_and_manual_override():
                                       saved_at=_ts(2026, 4, 10), region="安卓"))
     assert "年度从者待定" in html
 
+def test_annual_servant_pool_rate_aggregates_multiple_up_banners(monkeypatch):
+    model = _model(
+        grid_year=[{"svt_id": 100, "name": "新从者A", "count": 3, "pool_id": 801,
+                    "ts": _ts(2026, 8, 8)}],
+        year_pool_draws=[
+            {"gid": 801, "name": "初回 UP", "kind": "限定", "draws": 100, "ts": 0},
+            {"gid": 802, "name": "复刻 UP", "kind": "限定", "draws": 200, "ts": 0},
+            {"gid": 803, "name": "福袋", "kind": "福袋", "draws": 11, "ts": 0},
+            {"gid": 804, "name": "别的 UP", "kind": "限定", "draws": 50, "ts": 0},
+        ],
+        pool_five={"801": 1, "802": 3, "803": 5, "804": 2},
+    )
+    # 801/802 都是该从者的 UP 池；803 福袋、804 非该从者 UP 不计入
+    monkeypatch.setattr(summary, "_load_pool_lists",
+                        lambda gids: ({801: [100], 802: [100],
+                                       803: [100], 804: [999]}, {}))
+    xp = {"draws_by_svt": {100: 10}, "top": [], "personas": []}
+    meta = {"usv_raw": {"100": {"lv": "100", "treasureDeviceLv1": "2"}}}
+    a = summary.build_annual_servant(model, xp, meta=meta)
+    # (1 + 3) / (100 + 200) = 1.333...%，不是只看首次池 1/100=1%
+    assert a["pool_rate"] == 1.33
+    assert a["pool_ids"] == [801, 802]
+    html = summary_html(summary.build(model, saved_at=_ts(2026, 4, 10),
+                                      region="安卓", meta=meta))
+    assert "<span>卡池出货率</span><b>1.33%</b>" in html
+    assert "首次池出货率" not in html
+
+
 def test_annual_servant_renders_full_body_art_and_traits():
     m = _battle_model()
     m["saved_at"] = _ts(2026, 4, 10)
@@ -767,4 +795,4 @@ def test_annual_scoring_combines_rate_level_np_and_favorite():
     html = summary_html(data3)
     assert "<span>等级</span><b>Lv.100</b>" in html
     assert "<span>宝具</span><b>2</b>" in html
-    assert "<span>首次池出货率</span><b>1.00%</b>" in html
+    assert "<span>卡池出货率</span><b>1.00%</b>" in html
