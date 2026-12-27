@@ -127,7 +127,7 @@ depends: [login-import, wiki-data]
 
 ### 5.3 我的羁绊
 
-- 数据：`meta["bonds"]`（同步时存的羁绊等级 `userSvtCollection.friendshipRank`）与 `meta["bonds_exceed"]`（`userSvtCollection.friendshipExceedCount`，喂梦火突破次数；官方登录响应确有该字段）。**普通从者羁绊上限 = `min(16, 10 + friendshipExceedCount)`**，例如杀狐 11 级、`friendshipExceedCount=2` → `11/12`；**玛修（800100）按 `min(16, 6 + friendshipExceedCount)`**（官方响应里以 6 为基数，避免 13/13 被显示成 13/15）。
+- 数据：`meta["bonds"]`（同步时存的羁绊等级 `userSvtCollection.friendshipRank`）与 `meta["bonds_exceed"]`（`userSvtCollection.friendshipExceedCount`，喂梦火突破次数；官方登录响应确有该字段）。**普通从者羁绊上限 = `min(16, 10 + friendshipExceedCount)`**，例如杀狐 11 级、`friendshipExceedCount=2` → `11/12`；**玛修（800100）按 `min(16, 5 + friendshipExceedCount)`**（官方响应里以 5 为基数；实测 count=8 时游戏为 13/13，避免显示成 13/15 或 13/14）。
 - 版式：按羁绊等级分行（15→1），默认只看 ≥10；说明行放在身份条下方，不再放页眉/右上角。
 - **头像右上角徽章**：每个头像显示 `当前羁绊/上限`（如 `11/12`、`14/14`、`10/10`；`全部` 模式下低羁绊也显示 `5/10`），字号随头像尺寸自适应；旧档未存 `bonds_exceed` 时只显示当前等级，不猜上限，刷新后补全。
 - **羁绊未满统计**：卡片 `羁绊 10+` 标签后紧跟「羁绊未满 N 位」，统计**当前展示列表**（默认只列羁绊 10+；`全部` 模式列所有有羁绊记录的从者，均受 200 展示上限与职阶筛选约束）中，上限已知且 `rank < rank_max`（未达到该从者当前羁绊上限，如 `11/12`、`10/12`）的从者：
@@ -478,7 +478,7 @@ depends: [login-import, wiki-data]
 - 重复副本合并：`tests/test_usv_raw.py` 覆盖同一 `svtId` 的 120/90 两行按两种顺序进入时都取 120，
   且保留最早 `createdAt`、累加宝具等级，并验证 `我的从者` 不会漏掉 120 级副本
 - 身份条：`tests/test_bond_list.py`、`tests/test_servant_levels_card.py`、`tests/test_personal_identity_cards.py` 覆盖有/无中意从者
-- 羁绊上限：`tests/test_bond_list.py` 覆盖 `friendshipExceedCount` → `rank/rank_max`、16 封顶、玛修 6 基数（13/13 不再显示成 13/15）、旧档缺字段只显示当前等级、头像右上角 `.bd` 徽章渲染，以及「羁绊未满 N 位」统计（默认 10+ 未满 / `全部` 模式含低羁绊列出从者 / 已满不计 / 缺字段不计 / 职阶筛选 / 文字版）
+- 羁绊上限：`tests/test_bond_list.py` 覆盖 `friendshipExceedCount` → `rank/rank_max`、16 封顶、玛修 5 基数（count=8、13/13 不再显示成 13/15/14）、旧档缺字段只显示当前等级、头像右上角 `.bd` 徽章渲染，以及「羁绊未满 N 位」统计（默认 10+ 未满 / `全部` 模式含低羁绊列出从者 / 已满不计 / 缺字段不计 / 职阶筛选 / 文字版）
 - 手工：`fgo档案`、`fgo周常`、`fgo我的硬币`、`fgo我的图鉴`、`fgo我的羁绊`；图鉴分母与游戏内对照。
 - 手工：`fgo我的从者`、`fgo我的百级从者`；核对 120 / 101–119 / 100 分节与同等级职阶顺序。
 - 我的道具：`tests/test_item_list.py`、`tests/test_item_list_card.py` 覆盖 `items_raw` 提取过滤/去重、5 个货币字段合并与覆盖、隐藏分组/未知 type、四分组顺序与重要度排序、文字/图片降级、图标占位、身份条/页脚/旧档提示；`tests/test_help_card.py` 覆盖帮助入口；手工对照游戏持有道具一览。
@@ -509,6 +509,7 @@ depends: [login-import, wiki-data]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-27 | 玛修羁绊上限基数从 6 修正为 5：`count=8` → `13/13`，补回归测试 | 本次 |
 | 2026-12-27 | 修正玛修羁绊上限：`friendshipExceedCount` 以 6 为基数；普通从者上限提升到 16（11 周年 Lv.16），补测试 | 本次 |
 | 2026-12-27 | 共享 `commands/runtime.py` 接入运行时 DB 自动更新（bootstrap/数据目录）与本模块共享的 `core/db.py` DB 路径选择，本模块行为未变 | 本次 |
 | 2026-12-27 | 道具图标统一缓存名为 `item_<sha1(url)[:12]>.png`（`core/item_icons.py`），档案/周常/我的道具/从者素材共用；道具图标按实际使用去重纳入 T0 预热（297 URL、约 5.1MiB） | 本次 |
