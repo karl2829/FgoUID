@@ -40,5 +40,6 @@
 | 0009 | 无中意从者时的御主头像兜底 | [0009-master-avatar-fallback.md](0009-master-avatar-fallback.md) |
 | 0010 | 多命中不再列候选，统一取默认项 | [0010-default-entity-pick.md](0010-default-entity-pick.md) |
 | 0011 | 年度从者按宝具等级动态分配等级/出货率权重 | [0011-annual-dynamic-weights.md](0011-annual-dynamic-weights.md) |
+| 0012 | 年度从者新增本年度新实装 10% | [0012-annual-debut-bonus.md](0012-annual-debut-bonus.md) |
 
 > 新决策继续按 `NNNN-短横线标题.md` 增加，并更新本表。

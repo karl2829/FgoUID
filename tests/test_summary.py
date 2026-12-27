@@ -1000,20 +1000,21 @@ def test_annual_scoring_combines_rate_level_bond_and_favorite():
     data = summary.build(model, saved_at=_ts(2026, 12, 26), region="安卓",
                          meta=meta)
     a = data["annual_servant"]
-    # B 的宝具 5 -> 出货率 20% / 等级 20%；A 的宝具 1 -> 5% / 35%。
-    # B 同时拿到等级/获得/羁绊满归一，综合分 0.65；A 只有出货率最高，0.05。
+    # B 的宝具 5 -> 出货率 15% / 等级 15%；A 的宝具 1 -> 0% / 30%。
+    # B 同时拿到等级/获得/羁绊满归一，综合分 0.60；A 只有出货率最高，0.00。
     assert a["svt_id"] == 200 and a["lv"] == 120 and a["obtain"] == 5
-    assert a["np"] == 5 and a["favorite"] is False
+    assert a["np"] == 5 and a["favorite"] is False and a["is_new"] is False
     assert a["bond"] == 11
-    assert a["pool_rate"] == 1.0 and a["score"] == pytest.approx(0.65)
+    assert a["pool_rate"] == 1.0 and a["score"] == pytest.approx(0.60)
     assert a["weights"] == {
-        "rate": 0.2, "lv": 0.2, "obtain": 0.25, "bond": 0.2, "favorite": 0.15}
+        "rate": 0.15, "lv": 0.15, "obtain": 0.25, "bond": 0.2,
+        "favorite": 0.15, "new_year": 0.10}
     # A 只有出货率最高；中意 +15% 也不足以反超 B
     model["push"] = {"svt_id": 100, "name": "从者A"}
     data2 = summary.build(model, saved_at=_ts(2026, 12, 26), region="安卓",
                           meta=meta)
     assert data2["annual_servant"]["svt_id"] == 200
-    assert data2["annual_servant"]["score"] == pytest.approx(0.65)
+    assert data2["annual_servant"]["score"] == pytest.approx(0.60)
     # 手动指定优先
     data3 = summary.build(model, saved_at=_ts(2026, 12, 26), region="安卓",
                           annual_svt_id=300, meta=meta)
@@ -1028,9 +1029,9 @@ def test_annual_scoring_combines_rate_level_bond_and_favorite():
 
 
 @pytest.mark.parametrize(("np_lv", "rate_w", "lv_w"), [
-    ("1", 0.05, 0.35), ("2", 0.05, 0.35),
-    ("3", 0.10, 0.30), ("4", 0.10, 0.30),
-    ("5", 0.20, 0.20), ("6", 0.20, 0.20),
+    ("1", 0.00, 0.30), ("2", 0.00, 0.30),
+    ("3", 0.05, 0.25), ("4", 0.05, 0.25),
+    ("5", 0.15, 0.15), ("6", 0.15, 0.15),
 ])
 def test_annual_dynamic_weight_by_np(np_lv, rate_w, lv_w):
     model = _model(
@@ -1048,7 +1049,51 @@ def test_annual_dynamic_weight_by_np(np_lv, rate_w, lv_w):
     assert a["weights"]["obtain"] == pytest.approx(0.25)
     assert a["weights"]["bond"] == pytest.approx(0.20)
     assert a["weights"]["favorite"] == pytest.approx(0.15)
+    assert a["weights"]["new_year"] == pytest.approx(0.10)
     assert sum(a["weights"].values()) == pytest.approx(1.0)
+
+
+def test_annual_new_release_bonus_is_direct_ten_percent(monkeypatch):
+    model = _model(
+        grid_year=[
+            {"svt_id": 10, "name": "旧从者", "count": 1, "pool_id": 801,
+             "cno": 300, "ts": _ts(2026, 8, 8)},
+            {"svt_id": 20, "name": "新从者", "count": 1, "pool_id": 802,
+             "cno": 400, "ts": _ts(2026, 7, 7)},
+        ],
+        year_pool_draws=[
+            {"gid": 801, "name": "池801", "kind": "限定", "draws": 100, "ts": 0},
+            {"gid": 802, "name": "池802", "kind": "限定", "draws": 100, "ts": 0},
+        ],
+        pool_five={"801": 1, "802": 1},
+        year_new_cno=400,
+    )
+    monkeypatch.setattr(summary, "_load_pool_lists",
+                        lambda gids: ({801: [10], 802: [20]}, {}))
+    meta = {"usv_raw": {
+        "10": {"lv": "100", "treasureDeviceLv1": "2"},
+        "20": {"lv": "100", "treasureDeviceLv1": "2"},
+    }, "bonds": {"10": 5, "20": 5}}
+    a = summary.build_annual_servant(model, xp={}, meta=meta)
+    # 其它指标全相同；旧从者首次获得更晚，但新从者靠实装项 +10% 胜出
+    assert a["svt_id"] == 20 and a["is_new"] is True
+    assert a["score"] == pytest.approx(0.10)
+    assert a["weights"]["new_year"] == pytest.approx(0.10)
+    # 全部候选都是本年度新实装时，仍各加满 10%（不是归一化后变 0）
+    both_new = _model(
+        grid_year=[
+            {"svt_id": 10, "name": "新从者A", "count": 1, "pool_id": 801,
+             "cno": 400, "ts": _ts(2026, 8, 8)},
+            {"svt_id": 20, "name": "新从者B", "count": 1, "pool_id": 802,
+             "cno": 401, "ts": _ts(2026, 7, 7)},
+        ],
+        year_pool_draws=model["year_pool_draws"],
+        pool_five=model["pool_five"],
+        year_new_cno=400,
+    )
+    b = summary.build_annual_servant(both_new, xp={}, meta=meta)
+    assert b["is_new"] is True
+    assert b["score"] == pytest.approx(0.10)
 
 
 def test_annual_favorite_bonus_and_marker(monkeypatch):

@@ -29,13 +29,14 @@ from .rating import rating as _rating, style as _rating_style
 from . import player_identity
 
 # 年度从者综合评分（各项在候选间 min-max 归一化后加权，合计 1.0）：
-# 今年获得 25% + 羁绊 20% + 中意 15% 固定 60%；
-# 剩余 40% 由「等级 + 卡池出货率」共享：出货率按该从者宝具等级取
-# 5宝 20% / 3-4宝 10% / 1-2宝 5%，等级 = 40% − 出货率
-# （5宝 20% / 3-4宝 30% / 1-2宝 35%）。
-ANNUAL_WEIGHTS = {"obtain": 0.25, "bond": 0.20, "favorite": 0.15}
-ANNUAL_LV_RATE_SHARE = 0.40
-ANNUAL_RATE_WEIGHTS = ((5, 0.20), (3, 0.10), (1, 0.05))
+# 今年获得 25% + 羁绊 20% + 中意 15% + 是否本年度新实装 10% = 固定 70%；
+# 剩余 30% 由「等级 + 卡池出货率」共享（相比前一版各拿出 5% 给实装项）：
+# 出货率按该从者宝具等级取 5宝 15% / 3-4宝 5% / 1-2宝 0%，
+# 等级 = 30% − 出货率（5宝 15% / 3-4宝 25% / 1-2宝 30%）。
+# 实装项是直接 1/0 指示（是就加满 10%，不做候选间归一化）。
+ANNUAL_WEIGHTS = {"obtain": 0.25, "bond": 0.20, "favorite": 0.15, "new_year": 0.10}
+ANNUAL_LV_RATE_SHARE = 0.30
+ANNUAL_RATE_WEIGHTS = ((5, 0.15), (3, 0.05), (1, 0.00))
 # 卡池出货率评分先向 1% 基准收缩（30 抽先验），避免小样本运气主导。
 ANNUAL_RATE_PRIOR_DRAWS = 30
 ANNUAL_RATE_PRIOR_PCT = 1.0
@@ -718,7 +719,7 @@ def build_xp(model: dict, *, featured_map: dict | None = None,
 
 
 def _year_five_map(grid_year: list[dict]) -> dict[int, dict]:
-    """年度五星按 svt_id 聚合：获得次数、最早获得时间、名称、首次获得池。"""
+    """年度五星按 svt_id 聚合：获得次数、最早获得时间、名称、首次获得池、图鉴号。"""
     out: dict[int, dict] = {}
     for g in grid_year or []:
         if not isinstance(g, dict):
@@ -728,14 +729,17 @@ def _year_five_map(grid_year: list[dict]) -> dict[int, dict]:
             count = int(g.get("count") or 1)
             ts = int(g.get("ts") or 0)
             pool_id = int(g.get("pool_id") or 0)
+            cno = int(g.get("cno") or 0)
         except (TypeError, ValueError):
             continue
         if not sid or count <= 0:
             continue
         ent = out.setdefault(sid, {"svt_id": sid, "name": "", "count": 0,
-                                   "first_ts": 0, "pool_id": 0})
+                                   "first_ts": 0, "pool_id": 0, "cno": 0})
         if not ent["name"] and str(g.get("name") or ""):
             ent["name"] = str(g.get("name") or "")
+        if not ent["cno"] and cno:
+            ent["cno"] = cno
         ent["count"] += count
         if ts > 0 and (ent["first_ts"] <= 0 or ts < ent["first_ts"]):
             ent["first_ts"] = ts
@@ -803,6 +807,42 @@ def _annual_rate_for_score(five: int, draws: int) -> float | None:
     return (max(0, int(five)) + prior) / (int(draws) + ANNUAL_RATE_PRIOR_DRAWS) * 100
 
 
+def _annual_new_cno(model: dict) -> int:
+    """本年度新实装的图鉴号门槛；优先模型字段，老档按新年卡池补查。"""
+    try:
+        raw = int(model.get("year_new_cno") or 0)
+    except (TypeError, ValueError):
+        raw = 0
+    if raw:
+        return raw
+    year = str(model.get("year") or "")
+    if not year.isdigit():
+        return 0
+    try:
+        from .db import _conn
+
+        con = _conn()
+        try:
+            row = con.execute(
+                "SELECT featured FROM gacha_names WHERE name LIKE ?"
+                " AND COALESCE(region,'CN')='CN' AND featured IS NOT NULL"
+                " ORDER BY started_at ASC LIMIT 1", (f"新年{year}%",)).fetchone()
+            if not row:
+                return 0
+            ids = [int(x) for x in json.loads(row[0] or "[]")]
+            if not ids:
+                return 0
+            marks = ",".join("?" * len(ids))
+            cnos = [int(r[0]) for r in con.execute(
+                f"SELECT cno FROM servant_cno WHERE id IN ({marks})", ids)
+                if r[0] is not None]
+            return min(cnos) if cnos else 0
+        finally:
+            con.close()
+    except Exception:
+        return 0
+
+
 def _annual_pool_rate(gid_map: dict[int, dict], feat_map: dict[int, list[int]],
                       sid: int, first_gid: int) -> tuple[float | None, list[int]]:
     """该从者 2026 年所有非福袋 UP 池（featured 命中）合计出货率。
@@ -857,9 +897,9 @@ def build_annual_servant(model: dict, xp: dict | None = None,
     """年度从者：今年已获得的五星；手动指定优先，否则按综合评分选。
 
     综合评分（候选间 min-max 归一化后加权，合计 1.0）：
-    今年获得 25%、羁绊 20%、中意 15% 固定；等级 + 卡池出货率共享 40%，
-    出货率按宝具等级 5宝 20% / 3-4宝 10% / 1-2宝 5%，等级为 40%−出货率；
-    出货率评分向 1% 基准做 30 抽先验收缩。
+    今年获得 25%、羁绊 20%、中意 15%、本年度新实装 10% 固定（实装项直接 0/10%）；
+    等级 + 卡池出货率共享 30%，出货率按宝具等级 5宝 15% / 3-4宝 5% / 1-2宝 0%，
+    等级为 30%−出货率；出货率评分向 1% 基准做 30 抽先验收缩。
     """
     model = model or {}
     by = _year_five_map(model.get("grid_year") or [])
@@ -876,6 +916,7 @@ def build_annual_servant(model: dict, xp: dict | None = None,
         favorite_id = 0
     gid_map = _gid_pool_map(model)
     feat_map, _avail_map = _load_pool_lists(list(gid_map))
+    new_cno = _annual_new_cno(model)
     entries = sorted(by.values(), key=lambda e: int(e["svt_id"]))
     rows = []
     for ent in entries:
@@ -899,10 +940,13 @@ def build_annual_servant(model: dict, xp: dict | None = None,
         pool_draws = sum(int(gid_map.get(g, {}).get("draws") or 0) for g in pool_ids)
         pool_five = sum(int(gid_map.get(g, {}).get("five") or 0) for g in pool_ids)
         score_rate = _annual_rate_for_score(pool_five, pool_draws)
+        cno = int(ent.get("cno") or 0)
+        is_new = bool(new_cno and cno >= new_cno)
         rows.append({
             "ent": ent, "svt_id": sid, "lv": lv, "np": np_lv,
-            "obtain": obtain, "bond": bond, "pool_id": gid,
-            "pool_ids": pool_ids, "rate": rate, "score_rate": score_rate,
+            "obtain": obtain, "bond": bond, "cno": cno, "is_new": is_new,
+            "pool_id": gid, "pool_ids": pool_ids, "rate": rate,
+            "score_rate": score_rate,
             "favorite": 1.0 if favorite_id and sid == favorite_id else 0.0,
         })
     rate_n = _minmax([float(r["score_rate"] or 0.0) for r in rows])
@@ -915,12 +959,14 @@ def build_annual_servant(model: dict, xp: dict | None = None,
         lv_w = _annual_lv_weight(r["np"])
         r["weights"] = {
             "rate": rate_w, "lv": lv_w,
-            "obtain": w["obtain"], "bond": w["bond"], "favorite": w["favorite"],
+            "obtain": w["obtain"], "bond": w["bond"],
+            "favorite": w["favorite"], "new_year": w["new_year"],
         }
         r["score"] = (
             rate_w * rate_n[i] + lv_w * lv_n[i]
             + w["obtain"] * ob_n[i] + w["bond"] * bond_n[i]
             + w["favorite"] * r["favorite"]
+            + w["new_year"] * (1.0 if r["is_new"] else 0.0)
         )
     chosen = None
     pinned = False
@@ -958,6 +1004,7 @@ def build_annual_servant(model: dict, xp: dict | None = None,
         "bond": int(chosen.get("bond") or 0),
         "obtain": int(chosen.get("obtain") or 0),
         "favorite": bool(chosen.get("favorite")),
+        "is_new": bool(chosen.get("is_new")),
         "weights": {k: round(float(v), 4)
                     for k, v in (chosen.get("weights") or {}).items()},
         "pool_id": int(chosen.get("pool_id") or 0),

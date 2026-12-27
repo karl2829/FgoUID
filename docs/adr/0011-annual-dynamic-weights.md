@@ -3,6 +3,7 @@
 - 状态：accepted
 - 日期：2026-12-27
 - 相关：`docs/DATA-RULES.md` §2.7、`docs/modules/summary.md` §5.5、`core/summary.py`、`tests/test_summary.py`
+- 后续调整：[0012](0012-annual-debut-bonus.md)（新增本年度新实装 10%，从出货率/等级各取 5%）
 
 ## 背景
 
