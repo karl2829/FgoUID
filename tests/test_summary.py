@@ -8,6 +8,7 @@ import pytest
 
 from core import summary
 from core import summary_card
+from core.usv import merge_rows
 from core.summary_card import summary_html
 from core.summary_battles import build_battles
 
@@ -777,6 +778,39 @@ def test_annual_servant_auto_and_manual_override():
     html = summary_html(summary.build(_model(grid_year=[]),
                                       saved_at=_ts(2026, 4, 10), region="安卓"))
     assert "年度从者待定" in html
+
+
+def test_annual_servant_uses_highest_np_copy_level():
+    model = _model(
+        grid_year=[{"svt_id": 2301100, "name": "玉兔", "count": 6, "pool_id": 1,
+                    "ts": _ts(2026, 8, 10)}],
+        year_pool_draws=[
+            {"gid": 1, "name": "玉兔池", "kind": "限定", "draws": 100, "ts": 0},
+        ],
+        pool_five={"1": 1},
+    )
+    # 一个满宝 1 级副本 + 一个 1 宝 120 级副本：
+    # 年度从者展示最高宝具副本（等级取 1），不是全局最高等级（120）
+    meta = {"usv_raw": merge_rows([
+        {"svtId": 2301100, "lv": 1, "treasureDeviceLv1": 5},
+        {"svtId": 2301100, "lv": 120, "treasureDeviceLv1": 1},
+    ])}
+    a = summary.build_annual_servant(model, xp={}, meta=meta)
+    assert a["lv"] == 1 and a["np"] == 5
+    data = summary.build(model, saved_at=_ts(2026, 12, 27), region="安卓",
+                         meta=meta)
+    html = summary_html(data)
+    assert "<span>等级</span><b>Lv.1</b>" in html
+    # 同宝具等级时取等级最高的副本；np 不再把多副本的宝具等级相加
+    same_np = merge_rows([
+        {"svtId": 2301100, "lv": 50, "treasureDeviceLv1": 5},
+        {"svtId": 2301100, "lv": 90, "treasureDeviceLv1": 5},
+        {"svtId": 2301100, "lv": 120, "treasureDeviceLv1": 1},
+    ])
+    b = summary.build_annual_servant(model, xp={},
+                                     meta={"usv_raw": same_np})
+    assert b["lv"] == 90 and b["np"] == 5
+
 
 def test_annual_servant_pool_rate_aggregates_multiple_up_banners(monkeypatch):
     model = _model(

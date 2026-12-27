@@ -923,11 +923,15 @@ def build_annual_servant(model: dict, xp: dict | None = None,
         sid = int(ent["svt_id"])
         u = usv.get(str(sid)) or usv.get(sid) or {}
         try:
-            lv = int(u.get("lv") or 0)
+            # 多副本时展示最高宝具那只的等级；旧档没有 np_lv 时回退最高等级
+            lv = int(u.get("np_lv") if u.get("np_lv") is not None
+                     else u.get("lv") or 0)
         except (TypeError, ValueError):
             lv = 0
         try:
-            np_lv = max(1, int(u.get("treasureDeviceLv1") or 1))
+            # 宝具等级取单只最高（满宝=5），不是多副本累加；旧档回退累加值
+            np_lv = max(1, int(u.get("np_max") if u.get("np_max") is not None
+                                else u.get("treasureDeviceLv1") or 1))
         except (TypeError, ValueError):
             np_lv = 1
         obtain = int(ent.get("count") or 0)
