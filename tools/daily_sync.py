@@ -54,10 +54,12 @@ def _cfg_text(name: str) -> str:
 WIKI = Path(os.environ.get("FGO_WIKI") or _cfg_text("wiki")
             or (Path.home() / "fgo-wiki")).expanduser()
 DB = PKG / "data" / "fgo.db"
+META = PKG / "data" / "meta.json"
 DEPS = Path(os.environ.get("FGOUID_DEPS") or _cfg_text("deps")
             or (ROOT / ".deps")).expanduser()
 LOCK = Path("/tmp/fgouid_daily_sync.lock")
 BACKUP = Path("/tmp/fgo.db.daily.bak")
+META_BACKUP = Path("/tmp/fgo_meta.daily.bak")
 BUILD_KEEP = Path("/tmp/fgo.db.daily.build")
 PENDING = Path.home() / ".config" / "fgouid" / "db_publish_pending"
 PY = sys.executable
@@ -269,6 +271,8 @@ def main() -> int:
 
     log("② 备份 bootstrap 数据库")
     shutil.copy2(DB, BACKUP)
+    if META.is_file():
+        shutil.copy2(META, META_BACKUP)
     built = False
     keep_ok = False
     try:
@@ -343,7 +347,9 @@ def main() -> int:
                 if not keep_ok:
                     shutil.copy2(DB, BUILD_KEEP)
                 shutil.copy2(BACKUP, DB)
-                log("  · 已恢复仓库中的冻结 bootstrap DB")
+                if META_BACKUP.is_file():
+                    shutil.copy2(META_BACKUP, META)
+                log("  · 已恢复仓库中的冻结 bootstrap DB / meta.json")
             except Exception as e:  # noqa: BLE001
                 log(f"⚠ 恢复 bootstrap DB 失败：{e}")
 
