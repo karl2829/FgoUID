@@ -2,7 +2,7 @@
 module: ops
 title: 运维与自检
 status: stable
-updated: 2026-12-27
+updated: 2026-12-28
 code: [core/diag.py, core/help_card.py, core/feedback.py, core/blacklist.py, core/prewarm.py, core/hot_assets.py, core/db.py, core/db_version.py, core/db_update.py, commands/ops.py, commands/runtime.py]
 tests: [tests/test_diag.py, tests/test_help_card.py, tests/test_feedback.py, tests/test_admin.py, tests/test_hot_assets.py, tests/test_prewarm_locality.py, tests/test_fetch_backoff.py, tests/test_db_update.py]
 depends: []
@@ -107,6 +107,7 @@ depends: []
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-28 | 档案固定资源预热清单 `PROFILE_ITEM_IDS` 改用正确道具 id 3（魔力棱镜，图标 URL `Items/7.png`），替换 id 7（圣晶石）；预热/下载行为其余不变 | 本次 |
 | 2026-12-27 | 运行时 DB 自动更新：启动/每 6 小时检查 GitHub Releases 并校验替换数据目录 `fgo.db`；失败保留旧库 | 本次 |
 | 2026-12-27 | 下载资源改为 T0+T1 默认热点（T0 含 1–3★ 头像与统一命名道具图标，T1 技能图标+五星单张立绘）；修复 `_PREWARM_TASK` 未定义；新增启动/每 6 小时自动补齐、状态/重试、真实文件对账、限流不误记失败 | 本次 |
 | 2026-12-25 | 帮助卡 WIKI 查询组新增「从者素材需求」、个人数据组新增「从者素材规划」入口；重生成 `assets/help.png`；`HELP_TEXT` 同步 | 本次 |

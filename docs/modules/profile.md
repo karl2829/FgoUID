@@ -113,6 +113,7 @@ depends: [login-import, wiki-data]
 - 五星图鉴分母：CN 可获得 5★（剔除「不可获得」和 enemyCollectionDetail）；2026-12 为 185。
 - 评级：出货率 ÷ 1% → 冠位欧皇…终局非酋，样式取 `core/rating.py::style`（与群排行同表；普通纯色，冠位橙红→金渐变；记录卡评级与百分比同一外层元素）；档案卡的评级和出货率统一用该样式。
 - 纯抽卡口径：分子扣福袋五星和自选/赠送（历史修正 `NON_GACHA_FIVE=4`）。
+- **档案固定资源图标**：模板写 `item_<道具id>.png`，渲染时由 `item_icons.asset_for_id(id)` 按 `item_names.icon` 的 URL 换成哈希缓存名。魔力棱镜必须用**道具 id 3**（图标 URL `Items/7.png`），不能用图标文件号 7（id 7 是圣晶石，图标 URL `Items/6.png`）；固定资源清单 `account_card._PROFILE_ICON_IDS` 与 `hot_assets.PROFILE_ITEM_IDS` 同步包含 3，不包含 7。
 
 > 2026-12-25：档案卡不再显示「通关一览」TOP5（原前 3 名排名徽章一并移除），改由独立指令 `fgo我的通关` / `fgo我的副本` / `fgo我的free本` 展示，见 5.9。
 
@@ -511,6 +512,7 @@ depends: [login-import, wiki-data]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-28 | 修复档案卡魔力棱镜图标：模板由 `item_7.png`（资源改版后按道具 id 7 解析成圣晶石）改回 `item_3.png`；档案固定图标清单改用道具 id 3，`hot_assets.PROFILE_ITEM_IDS` 同步；我的道具核对无问题（一直按 `item_names.icon` 解析 id 3 → `Items/7.png`）；补回归测试 | 本次 |
 | 2026-12-27 | 玛修羁绊上限基数从 6 修正为 5：`count=8` → `13/13`，补回归测试 | 本次 |
 | 2026-12-27 | 修正玛修羁绊上限：`friendshipExceedCount` 以 6 为基数；普通从者上限提升到 16（11 周年 Lv.16），补测试 | 本次 |
 | 2026-12-27 | 共享 `commands/runtime.py` 接入运行时 DB 自动更新（bootstrap/数据目录）与本模块共享的 `core/db.py` DB 路径选择，本模块行为未变 | 本次 |

@@ -52,7 +52,7 @@ KIND_BYTES = {
 }
 
 # 档案/周常卡片固定使用的道具 id（与 core/account_card.py、daily_card.py 对齐）
-PROFILE_ITEM_IDS = (5, 6, 7, 16, 17, 18, 46, 100, 101, 102, 104,
+PROFILE_ITEM_IDS = (3, 5, 6, 16, 17, 18, 46, 100, 101, 102, 104,
                     1000, 4001, 6999, 7999)
 
 

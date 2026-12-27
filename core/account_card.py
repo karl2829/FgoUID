@@ -82,7 +82,7 @@ ART_SVT = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a@1.png"
 ART_CE = "https://static.atlasacademy.io/JP/EquipFaces/f_{0}0.png"
 ITEM_ICON = "https://static.atlasacademy.io/JP/Items/{}.png"
 RES_ICON = {"圣杯": 7999, "传承结晶": 6999, "迦勒底梦火": 1000, "无记名灵基": 17}
-_PROFILE_ICON_IDS = (5, 6, 7, 16, 17, 18, 46, 100, 101, 102, 104, 1000, 4001, 6999, 7999)
+_PROFILE_ICON_IDS = (3, 5, 6, 16, 17, 18, 46, 100, 101, 102, 104, 1000, 4001, 6999, 7999)
 
 # 席位规则统一在 grand_view（GRAND_SLOTS / grand_slot_of），这里只引用
 GRAND_SLOTS = grand_view.GRAND_SLOTS
