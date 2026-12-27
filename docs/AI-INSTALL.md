@@ -39,7 +39,7 @@
    fgo帮助            → 应出一张帮助卡图片
    fgo摩根            → 应出一张从者卡（首次较慢）
    如果 fgo测试 没反应，检查插件是否 enabled、命令前缀是否为 fgo。
-7. 告诉用户：`fgo下载资源` 仅管理员可用；普通用户直接查询即可，首次出图慢属正常。
+7. 告诉用户：`fgo下载资源` 仅管理员可用；默认热点（头像/道具图标/技能图标/五星单张立绘）会自动补齐，普通用户直接查询即可，首次出图慢属正常。
 
 自检通过标准（缺一项就算没装好）：
 - 日志出现 `✅ 插件FgoUID导入成功!`（老目录 FGOUID 会显示 `插件FGOUID导入成功`），且没有 ImportError / Traceback
@@ -95,7 +95,7 @@ docker restart <gscore 容器名>
 | 日志里 `ImportError: pytakumi` | 依赖没装上 | `pip install pytakumi==0.1.5`（装到 gsCore 的 venv） |
 | `takes 2 positional arguments but 3 were given` | GsCore 版本太老，`on_command` 包装行为不同 | 升级 gsCore |
 | 发指令没反应 | 插件没 enabled / 前缀冲突 | Web 控制台里检查 FGOUID 是否启用 |
-| 出图空白 | 素材没下到 | 发 `fgo下载资源`，或检查服务器能否访问 `static.atlasacademy.io` |
+| 出图空白 | 素材没下到 | 等待默认热点自动补齐，或发 `fgo下载资源`；检查服务器能否访问 `static.atlasacademy.io` |
 
 ---
 

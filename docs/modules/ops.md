@@ -2,9 +2,9 @@
 module: ops
 title: 运维与自检
 status: stable
-updated: 2026-12-26
-code: [core/diag.py, core/help_card.py, core/feedback.py, core/blacklist.py, commands/ops.py, commands/runtime.py]
-tests: [tests/test_diag.py, tests/test_help_card.py, tests/test_feedback.py, tests/test_admin.py]
+updated: 2026-12-27
+code: [core/diag.py, core/help_card.py, core/feedback.py, core/blacklist.py, core/prewarm.py, core/hot_assets.py, commands/ops.py, commands/runtime.py]
+tests: [tests/test_diag.py, tests/test_help_card.py, tests/test_feedback.py, tests/test_admin.py, tests/test_hot_assets.py, tests/test_prewarm_locality.py, tests/test_fetch_backoff.py]
 depends: []
 ---
 
@@ -44,7 +44,7 @@ depends: []
 | `fgo拉黑` / `fgo屏蔽` | QQ | 管理员 | 加入黑名单 |
 | `fgo解黑` / `fgo解除屏蔽` | QQ | 管理员 | 移出黑名单 |
 | `fgo黑名单` / `fgo拉黑列表` | — | 管理员 | 查看名单 |
-| `fgo下载资源 [全部/分钟数]` | 可选 | 管理员 | 后台预热素材（当前入口） |
+| `fgo下载资源 [全部/分钟数/状态/重试]` | 可选 | 管理员 | 默认预热 T0+T1；全部 T0–T4；状态/重试查进度与清失败冷却 |
 
 ## 4. 输出
 
@@ -64,6 +64,7 @@ depends: []
 4. 黑名单写 GsCore `black_list`；插件内不另存一份，避免两套名单不一致。
 5. 帮助卡模型与渲染分离；出图失败降级文字。
 6. 管理指令统一用 `core.admin.is_admin`，**只认 GsCore `masters`**；非管理员静默/提示无权限。黑名单/白名单/反馈列表共用同一套判定。`FGOUID_WHITELIST_UIDS` 只用于“记住登录”白名单，不授予管理员权限。
+8. 素材预热默认 T0+T1（头像+道具图标+技能图标+五星单张立绘），启动时与每 6 小时自动对账补齐；后台任务状态统一由 `commands/runtime.py` 管理，命令入口不再各自持有任务变量。`全部` 才下 T2–T4；进度按真实文件对账，失败冷却 12 小时，限流退避期间不把文件记为失败。
 7. 帮助卡按 [`README.md` 的模块边界](README.md) 分成 8 个模块区（WIKI / 卡池活动 / Chaldea / 个人 / 抽卡 / 汇总·趣味 / 登录导入 / 设置运维）：区块标题 = 54px 圆形金属环 FGO 阿尔托莉雅脸头像（`assets/help_avatars/`，按图鉴编号 No.2/119/129/179/284/86/155/3 顺序，每模块一位，金/银蓝环随模块切换）+ 单行模块标题 + 渐隐横线；不再写模块说明副标题；内容用三列「开源图标（`assets/help_icons/`，Lucide ISC，见其 README/LICENSE）+ 功能名主标题 + 指令小字」清单，不做单卡/面板边框，保持空气感；功能名保持短句（≤18 字）；模型或模块边界变化时同步更新测试与预渲染 `assets/help.png`；页脚遵守 `CARD-STYLE.md` §〇。
 
 ## 6. 实现方案
@@ -75,6 +76,7 @@ depends: []
 | 反馈 | `core/feedback.py` | JSONL 追加/读取 |
 | 黑名单 | `core/blacklist.py` | GsCore SV 配置读写 |
 | 指令 | `commands/ops.py::fgo_help/fgo_ping/fgo_diag/fgo_feedback*/fgo_block*/fgo_prewarm` | 入口与权限 |
+| 预热 | `core/prewarm.py` / `core/hot_assets.py` / `commands/runtime.py::start_prewarm/_prewarm_baseline_tick` | T0–T4 清单、真实文件对账、自动补齐、限流/失败冷却；`commands/ops.py` 只解析参数并调用 runtime |
 
 ## 7. 配置与开关
 
@@ -104,6 +106,7 @@ depends: []
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-27 | 下载资源改为 T0+T1 默认热点（T0 含 1–3★ 头像与统一命名道具图标，T1 技能图标+五星单张立绘）；修复 `_PREWARM_TASK` 未定义；新增启动/每 6 小时自动补齐、状态/重试、真实文件对账、限流不误记失败 | 本次 |
 | 2026-12-25 | 帮助卡 WIKI 查询组新增「从者素材需求」、个人数据组新增「从者素材规划」入口；重生成 `assets/help.png`；`HELP_TEXT` 同步 | 本次 |
 | 2026-12-25 | 帮助卡个人数据组新增「我的通关」入口（`fgo我的通关 / 我的副本 / 我的free本`），档案入口补充 `fgo我的档案` 别名；重生成 `assets/help.png` | 本次 |
 | 2026-12-25 | 帮助卡羁绊户口语法补充从者名/别名入口（`fgo羁绊户口 [职阶/户口数/从者]`），重生成 `assets/help.png` | 本次 |

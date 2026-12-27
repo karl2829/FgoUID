@@ -6,7 +6,7 @@ import hashlib
 import html as _html
 import re
 
-from . import card_time, daily, player_identity, render, store
+from . import card_time, daily, item_icons, player_identity, render, store
 from .account_card import TEMPLATE
 
 ITEM_ICON = "https://static.atlasacademy.io/JP/Items/{}.png"
@@ -37,9 +37,10 @@ def _month_tile(label: str, icon_id: int, got: int, cap: int, unit: str,
     cls = "done" if done else "warn"
     tag = tag_done if done else tag_warn
     pips = _month_pips(got, cap)
+    icon_asset = item_icons.asset_for_id(icon_id)
     return (
         f'<div class="mtile {cls}">'
-        f'<div class="mh"><img src="../assets/item_{icon_id}.png">'
+        f'<div class="mh"><img src="../assets/{icon_asset}">'
         f'<div class="ml">{label}</div><span class="mtag {cls}">{tag}</span></div>'
         f'<div class="mv"><b>{got}</b><s> / {cap}{unit}</s></div>'
         f'{pips}<div class="ms">{sub}</div></div>'
@@ -129,7 +130,7 @@ def _week_html(week: dict, now: int | None) -> str:
         f'<span class="hnote">{"本周任务已全部清完" if all_done else f"还差 {left} 项"}</span></div>'
         f'<div class="pipwrap"><div class="pline"></div>{_status_pips(tasks)}</div>'
         f'</div>'
-        f'<div class="kpi"><div class="kh"><img src="../assets/item_16.png"><span>圣晶片</span></div>'
+        f'<div class="kpi"><div class="kh"><img src="../assets/{item_icons.asset_for_id(16)}"><span>圣晶片</span></div>'
         f'<div class="kv">{frag_got}<s> / {frag_max}</s></div>'
         f'<div class="kbar"><i style="width:{frag_pct}%"></i></div>'
         f'<div class="ks">未获得 {frag_left} 片</div></div>'
@@ -211,7 +212,8 @@ async def get_daily_png(d: dict, name: str = "", quality: str = "std",
         return path.read_bytes()
     from ..card import fetch as card_fetch
 
-    mapping = {f"item_{i}.png": ITEM_ICON.format(i) for i in (4001, 1000, 7999, 16)}
+    mapping = {item_icons.asset_for_id(i): item_icons.url_for_id(i)
+               for i in (4001, 1000, 7999, 16)}
     images = await asyncio.to_thread(card_fetch.remote_images, mapping, 8)
     png = await render.render_png(html, TEMPLATE_FILE.parent, quality=quality,
                                   extra_images=images, bleed=40, margin=8)

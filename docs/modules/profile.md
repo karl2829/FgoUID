@@ -2,9 +2,9 @@
 module: profile
 title: 个人数据
 status: stable
-updated: 2026-12-26
-code: [core/class_icons.py, core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/item_list.py, core/item_list_card.py, core/quest_clear.py, core/quest_clear_card.py, core/servant_material.py, core/servant_material_card.py, templates/servant_material_card.html, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/usv.py, core/nickname.py, commands/profile.py, commands/runtime.py]
-tests: [tests/test_master_avatar_fallback.py, tests/test_class_icons.py, tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_item_list.py, tests/test_item_list_card.py, tests/test_quest_clear.py, tests/test_quest_clear_card.py, tests/test_servant_material_card.py, tests/test_servant_material_plan.py, tests/test_usv_raw.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py, tests/test_daily.py]
+updated: 2026-12-27
+code: [core/class_icons.py, core/item_icons.py, core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/item_list.py, core/item_list_card.py, core/quest_clear.py, core/quest_clear_card.py, core/servant_material.py, core/servant_material_card.py, templates/servant_material_card.html, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/usv.py, core/nickname.py, commands/profile.py, commands/runtime.py]
+tests: [tests/test_master_avatar_fallback.py, tests/test_item_icons.py, tests/test_class_icons.py, tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_item_list.py, tests/test_item_list_card.py, tests/test_quest_clear.py, tests/test_quest_clear_card.py, tests/test_servant_material_card.py, tests/test_servant_material_plan.py, tests/test_usv_raw.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py, tests/test_daily.py]
 depends: [login-import, wiki-data]
 ---
 
@@ -296,7 +296,7 @@ depends: [login-import, wiki-data]
 **名称、图标、分类**
 
 - 名称查 `item_names.id = itemId`：`name`（CN）优先，空则 `name_jp`，再空则 `未收录道具 #ID`；id 2/6 分别显示 `圣晶石（免费）` / `圣晶石（付费）`。
-- 图标取 `item_names.icon` 的实际 URL（**不能自行拼 `Items/{id}.png`**：魔力棱镜 id 3 用 `Items/7.png`、圣晶石/魔力棱镜等特殊物品、从者币用 `Coins/...`）；按 URL 摘要命名 assets，避免同名旧缓存；下载失败/无 icon 用占位，不允许空 `<img src="">`。图标来源为 Atlas URL 时通过渲染层 `extra_images` 注入。
+- 图标取 `item_names.icon` 的实际 URL（**不能自行拼 `Items/{id}.png`**：魔力棱镜 id 3 用 `Items/7.png`、圣晶石/魔力棱镜等特殊物品、从者币用 `Coins/...`）；统一用 `core/item_icons.py::cache_name(url)` 生成 `item_<sha1(url)[:12]>.png`，所有卡共用同一缓存名，避免同一 URL 多份缓存；下载失败/无 icon 用占位，不允许空 `<img src="">`。图标来源为 Atlas URL 时通过渲染层 `extra_images` 注入。
 - 圣晶片 id 11 的官方 icon 被活动改成「2倍!!」宣传图，展示时**改用 id 16 的图标**（`ICON_ID_ALIAS`；表里没有 16 时回退 11）。
 - 展示分组由官方 `item_names.type` 映射（`TYPE_GROUP`），固定顺序：**货币与资源 → 消耗品 → 兑换与选择券 → 强化素材**（强化素材最下面）；**从者硬币、活动与道具、未收录以及未映射 type 不展示**；`rpAdd` 限时任务道具不展示。
 - 组内按重要度/道具类型排序：
@@ -509,6 +509,7 @@ depends: [login-import, wiki-data]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-27 | 道具图标统一缓存名为 `item_<sha1(url)[:12]>.png`（`core/item_icons.py`），档案/周常/我的道具/从者素材共用；道具图标按实际使用去重纳入 T0 预热（297 URL、约 5.1MiB） | 本次 |
 | 2026-12-26 | 从者名多命中不再列候选：`fgo从者素材规划` 与 `fgo我的硬币/从者币 <从者>` 走默认项（硬币先筛已拥有，同型取图鉴编号最小）| 本次 |
 | 2026-12-26 | 个人版首屏改版：御主信息移入从者信息区右侧同排（68px 头像/名称/UID/区服/标签），移除上方独立御主行；从者名按剩余宽度自适应字号 | 本次 |
 | 2026-12-26 | 素材规划卡改版：QP 独立固定槽（绿/红跟随 QP 持有）；个人素材图标高度提升至三行文字高度（约 42px），不再按素材数量缩放；总计格同步 | 本次 |

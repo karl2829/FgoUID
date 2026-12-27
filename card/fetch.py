@@ -35,6 +35,14 @@ CACHE_LIMIT_MB = int(os.environ.get("FGOUID_ART_CACHE_MB", "1200"))
 _BACKOFF_UNTIL = 0.0
 _BACKOFF_LOCK = threading.Lock()
 _TLS = threading.local()
+# T0+T1 基线素材：淘汰时优先保留（由 core/prewarm.py 设置）
+_PINNED: set[str] = set()
+
+
+def set_pinned(names) -> None:
+    """标记不应被 LRU 淘汰的基线素材（预热模块在启动/状态查询时调用）。"""
+    global _PINNED
+    _PINNED = {str(n) for n in (names or ())}
 
 
 def backoff_left() -> float:
@@ -95,9 +103,11 @@ def _quote_url(url: str) -> str:
 
 
 def _fallback_url(url: str) -> str:
-    """日服资源优先；国服特供/日服缺图时回退 CN。"""
+    """日服资源优先；国服特供/日服缺图时回退 CN，CN 缺图时也回退 JP。"""
     if "/JP/" in url:
         return url.replace("/JP/", "/CN/", 1)
+    if "/CN/" in url:
+        return url.replace("/CN/", "/JP/", 1)
     return ""
 
 
@@ -161,6 +171,8 @@ def _evict_if_needed() -> None:
         for f in files:
             if total <= limit:
                 break
+            if f.name in _PINNED:
+                continue
             size = f.stat().st_size
             f.unlink(missing_ok=True)
             total -= size

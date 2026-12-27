@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import card_time, player_identity, render, stars as _stars, store
 from .servant_material import fmt_qp
+from .item_icons import cache_name as item_cache_name
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "servant_material_card.html"
@@ -23,14 +24,7 @@ def _esc(value) -> str:
 
 
 def _icon_asset(tile: dict) -> str:
-    url = str(tile.get("icon") or "")
-    if not url:
-        return ""
-    try:
-        iid = int(tile.get("id") or 0)
-    except (TypeError, ValueError):
-        iid = 0
-    return f"matitem_{iid}_{hashlib.sha1(url.encode()).hexdigest()[:6]}.png"
+    return item_cache_name(str(tile.get("icon") or ""))
 
 
 def _tile_html(tile: dict, available: set[str]) -> str:

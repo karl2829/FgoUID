@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from . import runtime as _runtime
+from ..core.prewarm import DEFAULT_BUDGET, DEFAULT_TIERS, FULL_TIERS
 from .runtime import (
     Bot,
     Event,
@@ -8,7 +9,6 @@ from .runtime import (
     HELP_TEXT,
     MessageSegment,
     _feedback_list,
-    _prewarm_job,
     _qq_targets,
     _rate_limited,
     _session_left,
@@ -146,31 +146,47 @@ async def fgo_feedback_list(bot: Bot, ev: Event):
 
 @sv.on_command("下载资源", block=True)
 async def fgo_prewarm(bot: Bot, ev: Event):
-    """按热点优先级在后台连续下载素材（仅管理员），完成后汇报。"""
+    """在后台下载素材（仅管理员）：默认 T0+T1 基础热点，全部才带其余素材。"""
     if _rate_limited(bot, ev):
         return
     if not is_admin(ev):
         return await bot.send("仅管理员可触发素材下载（GsCore masters）。")
     arg = (ev.text or "").strip()
+    if arg in ("状态", "status"):
+        st = prewarm_status(DEFAULT_TIERS)
+        lines = [
+            f"T0+T1 基础素材：{st['files_done']}/{st['files_total']} 个文件已就绪，"
+            f"剩余 {st['files_pending']} 个（约 {st['bytes_remaining'] / 1024 / 1024:.0f}MB）。",
+        ]
+        if st["failed"]:
+            lines.append(f"失败冷却中：{st['failed']} 个"
+                         "（发 fgo下载资源 重试 可清除冷却）。")
+        if _runtime.is_prewarm_running():
+            lines.append("后台下载进行中。")
+        return await bot.send("\n".join(lines))
+    if arg in ("重试", "retry"):
+        if _runtime.is_prewarm_running():
+            return await bot.send("后台下载进行中，稍后再重试失败项。")
+        n = _runtime.prewarm_clear_failed(DEFAULT_TIERS)
+        return await bot.send(f"已清除 {n} 条失败冷却，重新发 fgo下载资源 开始补下。")
     full = arg in ("全部", "all")
-    tiers = (0, 1, 2, 3, 4) if full else (0, 1, 2)
-    budget = 180 * 60 if full else 90 * 60
+    tiers = FULL_TIERS if full else DEFAULT_TIERS
+    budget = 180 * 60 if full else DEFAULT_BUDGET
     if arg.isdigit():                      # 自定义时间预算（分钟）
         budget = max(1, min(int(arg), 240)) * 60
     st = prewarm_status(tiers)
     if st["files_pending"] <= 0:
-        return await bot.send(f"热点素材已经全部下完了（{st['files_total']} 个文件）。")
-    if _PREWARM_TASK and not _PREWARM_TASK.done():
+        return await bot.send(f"素材已经全部就绪（{st['files_total']} 个文件）。")
+    if _runtime.is_prewarm_running():
         return await bot.send(f"后台下载进行中：{st['files_done']}/{st['files_total']}，"
                               "完成后会汇报。")
     est = prewarm_estimate(st["bytes_remaining"], st["bps"])
-    _PREWARM_TASK = asyncio.create_task(_prewarm_job(bot, tiers, budget))
-    _runtime._bg_tasks.add(_PREWARM_TASK)
-    _PREWARM_TASK.add_done_callback(_runtime._bg_tasks.discard)
+    if _runtime.start_prewarm(tiers, budget, bot) is None:
+        return await bot.send("后台下载已在运行，完成后会汇报。")
     mb = st["bytes_remaining"] / 1024 / 1024
-    scope = "全部素材" if full else "热点素材（头像 → 五星全部立绘 → 技能图标）"
+    scope = "全部素材（T0-T4）" if full else "T0+T1 基础素材（头像+道具图标+技能图标+五星单张立绘）"
     await bot.send(f"开始后台下载{scope}：{st['files_pending']} 个文件 / 约 {mb:.0f}MB，"
-                   f"图片数据量大，预计约 {est} 分钟。\n下载完成后汇报结果。")
+                   f"预计约 {est} 分钟。\n下载完成后汇报结果。")
 
 @sv.on_fullmatch(("诊断", "自检"), block=True)
 async def fgo_diag(bot: Bot, ev: Event):

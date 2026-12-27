@@ -19,6 +19,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .class_icons import icon_name
+from . import item_icons
 from . import card_time, player_identity, render, store
 from .db import DB_PATH
 from . import grand_view
@@ -81,6 +82,7 @@ ART_SVT = "https://static.atlasacademy.io/JP/CharaGraph/{0}/{0}a@1.png"
 ART_CE = "https://static.atlasacademy.io/JP/EquipFaces/f_{0}0.png"
 ITEM_ICON = "https://static.atlasacademy.io/JP/Items/{}.png"
 RES_ICON = {"圣杯": 7999, "传承结晶": 6999, "迦勒底梦火": 1000, "无记名灵基": 17}
+_PROFILE_ICON_IDS = (5, 6, 7, 16, 17, 18, 46, 100, 101, 102, 104, 1000, 4001, 6999, 7999)
 
 # 席位规则统一在 grand_view（GRAND_SLOTS / grand_slot_of），这里只引用
 GRAND_SLOTS = grand_view.GRAND_SLOTS
@@ -2231,7 +2233,8 @@ def profile_html(model: dict) -> str:
         used = max(total - now, 0)
         pct = (used / total * 100) if total else 0
         icon_id = RES_ICON.get(name)
-        icon_html = f'<img src="../assets/item_{icon_id}.png">' if icon_id else ''
+        icon_html = (f'<img src="../assets/{item_icons.asset_for_id(icon_id)}">'
+                     if icon_id else '')
         note = str(d.get("note") or "")
         note_html = f'<div class="sub2">{esc(note)}</div>' if note else ""
         return (f'<div class="box"><div class="top">'
@@ -2278,6 +2281,9 @@ def profile_html(model: dict) -> str:
 
     push_face, _push_url = player_identity.push_face(model)
     html = PROFILE_TEMPLATE.read_text(encoding="utf-8")
+    html = re.sub(r"\.\./assets/item_(\d+)\.png",
+                  lambda m: f"../assets/{item_icons.asset_for_id(int(m.group(1)))}",
+                  html)
     for key, val in {
         "NAME": player_identity.name_html(model.get("name", "")),
         "NAME_SIZE": str(_name_size(model.get("name", ""))),
@@ -2353,9 +2359,9 @@ async def get_profile_png(model: dict, quality: str = "std") -> bytes | None:
                 mapping[cname] = curl
     for c in (model.get("class_cnt") or []):
         mapping[c["icon"]] = c.get("icon_url") or ""
-    # 圣晶片用 16 的图标：11 的官方 icon 被活动改成了「2倍!!」宣传图
-    for iid in (5, 6, 7, 16, 18, 46, 100, 101, 102, 104, 4001, 7999, 6999, 1000, 17):
-        mapping[f"item_{iid}.png"] = ITEM_ICON.format(iid)
+    # 固定资源图标：统一走 URL 哈希缓存名（圣晶片取 id=16 的图标）
+    for iid in _PROFILE_ICON_IDS:
+        mapping[item_icons.asset_for_id(iid)] = item_icons.url_for_id(iid)
     images = await asyncio.to_thread(card_fetch.remote_images, mapping, 4)
     # 窄立绘缺失 → 该席回退全身立绘，重渲染一次（与旅程卡同逻辑）
     missing = {}

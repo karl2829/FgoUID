@@ -20,6 +20,7 @@ import time
 from collections import defaultdict
 
 from .db import DB_PATH
+from .item_icons import cache_name as item_cache_name
 
 # itemId -> model.base 字段（userGame 货币）
 VIRTUAL_BASE = {
@@ -148,9 +149,8 @@ def _load_item_table() -> dict[int, dict]:
 
 
 def _icon_asset(iid: int, url: str) -> str:
-    if not url:
-        return ""
-    return f"item_{int(iid)}_{hashlib.sha1(url.encode('utf-8')).hexdigest()[:8]}.png"
+    """道具图标缓存名统一按 URL 哈希（见 core/item_icons.py）。"""
+    return item_cache_name(url)
 
 
 def _is_expired(info: dict, now_ts: int) -> bool:

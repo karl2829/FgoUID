@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Chaldea 关卡配置卡：JP 数据映射、掉落聚合、敌方/限制/奖励渲染。"""
-from core import quest_config_card as qc
+from core import item_icons, quest_config_card as qc
 
 
 def _quest():
@@ -107,7 +107,9 @@ def test_build_model_and_html_contains_all_sections(monkeypatch):
               "通关奖励",
               "テスト追憶戦α", "グランドサーヴァント 6騎まで編成可能",
               "テスト敵", "狂战士", "HP 402,194", "イン・ジ・エア", "ハレーション",
-              "赤铜果实", "量子", "item_102.png", "item_1.png",
+              "赤铜果实", "量子",
+              item_icons.cache_name("https://static.atlasacademy.io/JP/Items/102.png"),
+              item_icons.cache_name("https://static.atlasacademy.io/JP/Items/1.png"),
               "enemy_1_0_", "skill_00600.png", "梦火", "测试从者",
               "drop_9570500.png", "测试素材", "drop_9770500.png",
               "冠位编成限制", "仅一次", "场地特性", "空中",
@@ -210,10 +212,10 @@ def test_item_icon_uses_atlas_icon_url(monkeypatch):
     }
     m = qc.build_model(1, 1, quest, item_meta=meta)
     g = m["gifts"][0]
-    assert g["icon"].startswith("item_3_")
+    assert g["icon"] == item_icons.cache_name("https://static.atlasacademy.io/JP/Items/7.png")
     assert m["assets"][g["icon"]].endswith("/Items/7.png")
     d = m["drops"][0]
-    assert d["icon"].startswith("item_1_")
+    assert d["icon"] == item_icons.cache_name("https://static.atlasacademy.io/JP/Items/5.png")
     assert m["assets"][d["icon"]].endswith("/Items/5.png")
     html = qc.build_html(m)
     assert g["icon"] in html and d["icon"] in html
