@@ -81,6 +81,7 @@ def _env() -> dict:
     env.setdefault("NO_PROXY", "localhost,127.0.0.1,::1")
     env.setdefault("no_proxy", "localhost,127.0.0.1,::1")
     env["FGO_WIKI"] = str(WIKI)
+    env.setdefault("FGO_SYNC_ATTEMPTS", "5")
     env["PY"] = sys.executable
     env["PYTHONPATH"] = f"{DEPS}:{env.get('PYTHONPATH', '')}".rstrip(":")
     return env
@@ -240,6 +241,11 @@ def main() -> int:
 
     log("① wiki 同步（增量）…")
     rc, out = _run([PY, str(WIKI / "scripts" / "sync_all.py")], WIKI, timeout=3600)
+    if rc != 0:
+        log(f"⚠ wiki 同步失败（exit {rc}），60 秒后重试一次…")
+        log(_tail(out, 20))
+        time.sleep(60)
+        rc, out = _run([PY, str(WIKI / "scripts" / "sync_all.py")], WIKI, timeout=3600)
     log(_tail(out, 80 if rc != 0 else 12))
     if rc != 0:
         try:

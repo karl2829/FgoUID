@@ -283,6 +283,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 7. 恢复仓库中的冻结 bootstrap `data/fgo.db`；**不再提交/推送 FGOUID `master`**
 - cron 无代理变量：脚本内补 `HTTP(S)_PROXY=127.0.0.1:7890`。
 - 运行时 DB 由 `core/db.py` 选择；插件启动和每 6 小时自动从 GitHub Releases 更新并校验，不需要用户操作；失败保留旧库。
+- wiki 同步期间单步默认最多尝试 5 次（`FGO_SYNC_ATTEMPTS`）；整轮失败 60 秒后自动重试一次，避免偶发 SSL/网络抖动把当天数据卡掉。
 - `references/lore|voices/{id}.md` 按内部 ID、一个文件内中/日两段；FGOUID 不消费 references。
 - 旧 `gen_cards_jp.py` / `data/servant_cards_jp.json` 已退役；从者卡契约只保留 `data/servant_cards.json`。
 - 旧 `data/fgo.db` 的 Git 历史不自动清理；日常不要运行旧 `tools/prune_db_history.sh`，彻底缩减旧仓库需单独维护窗口和授权。
@@ -684,6 +685,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-27 | 每日同步对 wiki 失败增加整轮 60s 后重试，单步重试上限 5 次 | 本次 |
 | 2026-12-27 | 从者卡优先选已缓存立绘；发卡后后台按局部性预取同从者一张其它立绘；热点分档改为 T0 头像+道具图标、T1 技能+五星单张、T2 其余立绘；道具图标统一 URL 哈希缓存名 | 本次 |
 | 2026-12-26 | 从者/礼装/御主衣服名称多命中统一默认项（同类型图鉴编号最小/本体，不再列候选）：`fgo从者`、资料细分、立绘、素材/素材规划、强化、特攻对象、礼装、御主衣服、羁绊礼装从者；礼装/御主衣服返回按默认顺序 | 本次 |
 | 2026-12-26 | 宝具固定特攻数据修正：fgo-wiki `get_oc_values()` 在 Correction 全 0 时改取 `Value2`，宫本武藏（剑）NP「对〔他人格〕〔月之癌〕特攻」由误解析的 0% 修为 150%；重跑 `sync_cards_all` 落库，补资料卡显示回归测试 | 本次 |
