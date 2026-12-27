@@ -12,5 +12,6 @@
 | `cache/` | 历史遗留 Atlas raw 缓存（旧版本误入库，当前代码不读取；已清出仓库并忽略）| ❌ 忽略 |
 
 **注意**：仓库里的 `fgo.db` 是冻结 bootstrap，不再每天提交到 Git；运行时 DB 位于
-`<gsuid_core>/data/FGOUID/fgo.db`，由插件从 GitHub Releases 自动更新。旧的 DB 历史不会自动清理；
-确需缩小旧仓库需单独做一次备份 + 维护窗口 + 历史重写，日常不要运行旧 `prune_db_history.sh`。
+`<gsuid_core>/data/FGOUID/fgo.db`，由插件从 GitHub Releases 自动更新。
+2026-12-27 已清理旧 DB 历史（当前历史仅 HEAD 一份 bootstrap）；清理前 clone 的目录需重新 clone。
+日常不要运行旧 `prune_db_history.sh`。

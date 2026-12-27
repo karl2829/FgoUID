@@ -22,7 +22,7 @@
 4. **FGOUID master 不再接收每日 DB 提交**；wiki 的源数据仍按原流程提交 `main`。每日同步要求 FGOUID 在干净、已推送的 `master` 上运行。
 5. 插件启动和每 6 小时自动检查 GitHub Releases（无需用户操作、无需重启）：下载 manifest/DB，校验 schema、sha256、size、SQLite integrity 与关键表行数，然后原子替换运行时 DB；失败/不兼容保留旧库。失败不影响现有查询。
 6. `core/db_version.py` 提供 `DB_SCHEMA_VERSION`；表结构/契约不兼容变化必须递增，并先发布代码再发布新 DB。
-7. 旧的 Git 历史不重写、不 force push；旧历史仍保留，但不再增长。彻底缩小旧仓库属于单独的、需要维护窗口和明确授权的操作；日常不执行旧 `prune_db_history.sh`。
+7. 旧历史不随日常同步增长；是否重写历史需单独授权。日常不执行旧 `prune_db_history.sh`。
 8. GitHub token 仅存本机 `~/.config/fgouid/github_token`（600），脚本只读取不打印；发布 token 需要 `Contents: Read and write`。
 
 ## 影响
@@ -32,3 +32,15 @@
 - 每日同步不再需要向 FGOUID master 提交/推送；失败不会覆盖线上运行时 DB；发布产物保留最近 7 版，服务器保留当前 + 上一版。
 - 新增配置/凭据：`~/.config/fgouid/github_token`（600）；旧 `prune_db_history.sh` 仅作为历史工具保留。
 - 测试：`tests/test_db_update.py`（自动更新/校验/失败保留旧库/bootstrap 复制）、`tests/test_db_release.py`（manifest/schema/关键表检查）；每日同步门禁在 `tools/daily_sync.py` 内。
+
+
+## 后续执行：2026-12-27 历史清理
+
+试运营期间维护者明确确认“能做的现在都做了”，因此执行了一次性历史清理：
+
+- 从旧的 `master` 历史中移除所有 `data/fgo.db` blob；当前 HEAD 只保留一份冻结 bootstrap DB；
+- 旧历史改写后重新创建 `db-YYYYMMDD` Release，使其 tag 指向新的 HEAD；
+- `origin/master` 与服务器裸仓库 `master` 已 force push 对齐；服务器插件目录已重新 fetch/reset 并清理旧对象；
+- 清理前已生成完整 bundle、bootstrap DB、发布物 DB/manifest 备份（保留在维护机备份目录，未入库）；
+- 因此 **清理前已 clone 的其他机器人目录会与新历史分叉**，需要重新 clone 或由维护者重置；新 clone 无影响。用户数据处理逻辑与运行时 DB 不受影响。
+- fgo-wiki 的源数据历史不在本次清理范围。

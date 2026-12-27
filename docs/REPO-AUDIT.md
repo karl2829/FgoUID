@@ -120,3 +120,15 @@
 - 所有协作者/旧 clone 必须重新 clone（历史哈希已变化）；本机本地 `main` 旧分支未推送，不属于发布分支。
 - GitHub 服务端可能在一段时间内仍缓存旧对象；新 clone 已使用清理后的历史，若需彻底清除服务端缓存可联系 GitHub 支持。
 - 备份确认无需回滚后再删除；回滚方法：用完整 mirror/bundle 恢复并 force push（需再次临时放行规则集）。
+
+
+## 5. 后续 DB 独立产物化与历史清理（2026-12-27）
+
+在 2026-12-27 的 DB 产物化改造后（见 [ADR 0015](adr/0015-db-artifacts-and-runtime-update.md)），试运营期间按维护者明确授权执行了一次历史清理：
+
+- 从 `master` 全部历史移除 `data/fgo.db` blob，当前 HEAD 仅保留一份冻结 bootstrap `data/fgo.db`；
+- 旧历史改写后，以新的 HEAD 重建 `db-20261227` Release；
+- `origin/master` 与服务器裸仓库 `master` 已 force push，服务器插件目录已 fetch/reset 并清理旧对象；
+- 清理前完整 bundle、bootstrap DB、Release DB/manifest 已备份（不纳入仓库）；
+- 清理前 clone 的其他机器人目录与新历史分叉，需要重新 clone；用户数据目录不受影响；
+- fgo-wiki 源数据历史不在此次清理范围。
