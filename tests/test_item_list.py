@@ -264,3 +264,11 @@ def test_text_lists_visible_items_by_group(monkeypatch):
     assert "量子 ×7,309,503,192" in txt
     assert "纯净棱镜 ×1,646" in txt
     assert "日文名" not in txt
+
+
+def test_magic_prism_uses_item_names_icon_url():
+    m = item_list.build({"items_raw": {}}, {"base": {"mana": 5}})
+    row = next(it for g in m["groups"] for it in g["items"] if it["id"] == 3)
+    assert row["name"] == "魔力棱镜"
+    assert row["icon_url"].endswith("/Items/7.png")
+    assert row["icon"] == item_icons.cache_name(row["icon_url"])

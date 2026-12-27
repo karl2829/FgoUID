@@ -63,3 +63,18 @@ def test_profile_no_longer_renders_quest_top():
     assert "通关一览" not in html
     assert "副本1" not in html
     assert 'rank_1.png' not in html
+
+
+def test_profile_magic_prism_uses_mana_prism_icon_not_quartz():
+    from core import account_card, item_icons
+    model = {
+        "name": "卡尔", "lv": 188, "friend_code": "1", "start": "2016-10-15",
+        "login_days": 3650, "seq_days": 1650, "class_cnt": [],
+        "five_owned": 144, "five": 192,
+    }
+    html = account_card.profile_html(model)
+    mana = item_icons.asset_for_id(3)
+    quartz = item_icons.asset_for_id(7)
+    assert mana != quartz
+    assert f'<img src="../assets/{mana}"><span class="lb">魔力棱镜</span>' in html
+    assert f'<img src="../assets/{quartz}"><span class="lb">魔力棱镜</span>' not in html
