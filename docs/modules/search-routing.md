@@ -3,7 +3,7 @@ type: cross-cutting
 module: search-routing
 title: 检索与指令路由
 status: stable
-updated: 2026-12-26
+updated: 2026-12-27
 code: [commands/search_routing.py, core/search.py, core/parsing.py, core/db.py, commands/runtime.py]
 tests: [tests/test_search_resolve.py, tests/test_command_merge.py, tests/test_query_rules.py, tests/test_servant_material.py, tests/test_servant_material_card.py, tests/test_servant_material_plan.py]
 depends: [alias, wiki-data]
@@ -173,6 +173,7 @@ depends: [alias, wiki-data]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-27 | 共享 `commands/runtime.py` 新增预热自动补齐/查询后立绘预取，本模块行为未变 | 本次 |
 | 2026-12-26 | 多候选不再列候选：统一默认项（类型优先 从者→礼装→御主衣服；同类型图鉴编号/数字 ID 最小/本体）；`resolve` 返回全类型命中、`pick_default` 选默认；`find_*` 返回值按本体排序；所有实体名称/别名查询（含别名添加、特攻对象、资料/立绘/素材、硬币、年度从者、阵容、羁绊户口/礼装）改用默认；`fgo宝石翁` 等 overrides 别名豁免前缀过滤 | 本次 |
 | 2026-12-25 | 新增 `fgo从者素材[规划]` 子路由与 `fgo<名>素材[规划]` 后缀；`素材规划` 先于 `素材`；`素材` 继续跳过自由查询，`fgo素材` 掉落查询不受影响 | 本次 |
 | 2026-12-25 | 共享 `commands/runtime.py` 新增羁绊户口从者反查分支，本模块行为未变 | 本次 |

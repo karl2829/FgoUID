@@ -2,7 +2,7 @@
 module: login-import
 title: 登录 / 导入
 status: stable
-updated: 2026-12-26
+updated: 2026-12-27
 code: [core/login.py, core/import_json.py, core/import_stage.py, core/import_meta.py, core/journey.py, core/snapshot.py, core/userprofile.py, core/profile_store.py, core/usv.py, commands/login_import.py, commands/runtime.py]
 tests: [tests/test_master_avatar_fallback.py, tests/test_hist_store.py, tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py, tests/test_account_region.py, tests/test_import_stage.py, tests/test_usv_raw.py]
 depends: []
@@ -217,6 +217,7 @@ python tools/self_login.py forget --qq <QQ>     # 只删这个人的凭据（不
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-27 | 共享 `commands/runtime.py` 新增预热自动补齐/查询后立绘预取，本模块行为未变 | 本次 |
 | 2026-12-25 | 共享 `_extra_meta` 新增 `meta.quest_clear`（`userQuest` 前 20，供 `fgo我的通关` 使用）；同步/导入共用提取，本模块登录/导入流程未变 | 本次 |
 | 2026-12-25 | 逐抽抓取：`filter_hist_rows` 先按行内 `gachaId`、再按卡池开放窗口（`gacha_names.started_at..ended_at`，缺失用 `userGacha` 兜底）过滤；修复轮换池整系列行混入导致的抽卡明细假缺口，旧脏池由刷新重拉替换 | 本次 |
 | 2026-12-24 | 登录/刷新/导入把 `userGame.genderType`（1 男/2 女）归一化写入 `model.gender`；旧档缺该字段需刷新/重登/导入，卡面在缺性别时默认男主头像 | 本次 |
