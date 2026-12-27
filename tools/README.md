@@ -85,7 +85,6 @@ git config core.hooksPath .githooks         # 安装本地 pre-commit 钩子（�
 | `sync_shops.py` | 把 Atlas 的商店表写进 fgo.db（shop_names），用于识别每月兑换项 |
 | `sync_voice.py` | 把从者的「召唤台词」文本抽进 fgo.db（只取文字，不碰音频） |
 | `update_ce.sh` | 礼装一条龙：拉 Atlas 导出 → wiki 重生成 → 刷 fgo.db |
-| `prune_db_history.sh` | 数据库历史只保留最近 N 版，压 .git 体积 |
 
 ## 开发期素材生成
 - `make_card_assets.py` —— 生成 `assets/cards/{cmd,crit,np}_{buster,arts,quick}.png`（解包卡底 + 颜色图标 + 自绘文字，字体用随包 Noto Serif SC Black（有 fonts_local 商业字体则优先））；换字/换色改 `TEXTS`/`ACCENT` 重跑。

@@ -286,7 +286,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 - wiki 同步期间单步默认最多尝试 5 次（`FGO_SYNC_ATTEMPTS`）；整轮失败 60 秒后自动重试一次，避免偶发 SSL/网络抖动把当天数据卡掉。
 - `references/lore|voices/{id}.md` 按内部 ID、一个文件内中/日两段；FGOUID 不消费 references。
 - 旧 `gen_cards_jp.py` / `data/servant_cards_jp.json` 已退役；从者卡契约只保留 `data/servant_cards.json`。
-- 旧 `data/fgo.db` 的 Git 历史不自动清理；日常不要运行旧 `tools/prune_db_history.sh`，彻底缩减旧仓库需单独维护窗口和授权。
+- 旧 `data/fgo.db` 的 Git 历史已清理；旧 `tools/prune_db_history.sh` 已移除，DB 发布统一走 Release 产物。
 
 ### 6.6 从者资料细分卡（2026-12-10）
 
@@ -685,6 +685,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-27 | 移除旧 `tools/prune_db_history.sh`（保留 3 版 DB 的旧方案），更新文档指向 Release 流程 | 本次 |
 | 2026-12-27 | wiki 变更检测覆盖完整 `data/`，避免仅契约时间戳变化时遗留脏树跳过同步 | 本次 |
 | 2026-12-27 | 每日同步对 wiki 失败增加整轮 60s 后重试，单步重试上限 5 次 | 本次 |
 | 2026-12-27 | 从者卡优先选已缓存立绘；发卡后后台按局部性预取同从者一张其它立绘；热点分档改为 T0 头像+道具图标、T1 技能+五星单张、T2 其余立绘；道具图标统一 URL 哈希缓存名 | 本次 |

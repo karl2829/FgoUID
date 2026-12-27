@@ -66,8 +66,7 @@
 
 ### 3.3 执行与验收
 
-1. 用审核过的过滤脚本移除 `data/cache/asc` 并压缩 `data/fgo.db` 历史（现有 `tools/prune_db_history.sh` 只处理 db；
-   建议补一个统一受控脚本，先 dry-run 再 `--apply`）。
+1. 用审核过的过滤脚本移除 `data/cache/asc` 并压缩 `data/fgo.db` 历史（该脚本已于 2026-12-27 移除；新的 DB 产物流程见 ADR 0015）。
 2. `git gc --prune=now`；验证：
    - 当前树 `git diff <旧HEAD> <新HEAD>` 为空（文件内容不变）；
    - `git fsck`、全量测试、`check_docs.py --strict`、`check_sensitive.py --history` 通过；
@@ -96,7 +95,7 @@
 ### 4.2 执行结果
 
 - 从全部历史移除 `data/cache/asc`（`git filter-branch`，无残留 cache 对象）。
-- `data/fgo.db` 历史：84 版 → 3 版（`tools/prune_db_history.sh --apply 3`，剔除 81 个旧版）。
+- `data/fgo.db` 历史：84 版 → 3 版（当时使用 `tools/prune_db_history.sh --apply 3`，该脚本已于 2026-12-27 移除）。
 - 当前树与清理前完全一致（tree 与 `fgo.db` sha256 一致）；`git fsck`、全量测试、docs 门禁、敏感扫描（当前/历史）全部通过。
 - 历史改写后 HEAD 为 `bee6625`（随后仅追加审计文档更新提交）。
 - 强制推送：`origin/master`、服务器裸仓库 `master` 已更新；服务器插件目录重新 fetch/reset 并清理旧 refs/对象。

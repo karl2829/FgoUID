@@ -22,7 +22,7 @@
 4. **FGOUID master 不再接收每日 DB 提交**；wiki 的源数据仍按原流程提交 `main`。每日同步要求 FGOUID 在干净、已推送的 `master` 上运行。
 5. 插件启动和每 6 小时自动检查 GitHub Releases（无需用户操作、无需重启）：下载 manifest/DB，校验 schema、sha256、size、SQLite integrity 与关键表行数，然后原子替换运行时 DB；失败/不兼容保留旧库。失败不影响现有查询。
 6. `core/db_version.py` 提供 `DB_SCHEMA_VERSION`；表结构/契约不兼容变化必须递增，并先发布代码再发布新 DB。
-7. 旧历史不随日常同步增长；是否重写历史需单独授权。日常不执行旧 `prune_db_history.sh`。
+7. 旧历史不随日常同步增长；是否重写历史需单独授权。旧 `tools/prune_db_history.sh` 已移除。
 8. GitHub token 仅存本机 `~/.config/fgouid/github_token`（600），脚本只读取不打印；发布 token 需要 `Contents: Read and write`。
 
 ## 影响
@@ -30,7 +30,7 @@
 - 主仓库 HEAD 只有一份 bootstrap DB；随后每日 DB 版本不进入 Git 历史，旧历史不自动缩小（未来如需可单独清理）。
 - 现有 GsCore 机器人主人正常更新插件后，首次启动把 bootstrap 复制到数据目录，后台自动更新最新 DB；个人数据目录、用户档、缓存不受影响，不需手动脚本。
 - 每日同步不再需要向 FGOUID master 提交/推送；失败不会覆盖线上运行时 DB；发布产物保留最近 7 版，服务器保留当前 + 上一版。
-- 新增配置/凭据：`~/.config/fgouid/github_token`（600）；旧 `prune_db_history.sh` 仅作为历史工具保留。
+- 新增配置/凭据：`~/.config/fgouid/github_token`（600）；旧 `tools/prune_db_history.sh` 已于 2026-12-27 移除。
 - 测试：`tests/test_db_update.py`（自动更新/校验/失败保留旧库/bootstrap 复制）、`tests/test_db_release.py`（manifest/schema/关键表检查）；每日同步门禁在 `tools/daily_sync.py` 内。
 
 

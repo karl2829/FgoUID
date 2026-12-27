@@ -296,4 +296,4 @@ bash ~/fgo/tools/ws_test.sh "fgo我的图鉴" 30
 
 `data/fgo.db` 每日版本不再进入 FGOUID Git 历史；`data/fgo.db` 在当前树中保留为冻结 bootstrap。
 
-2026-12-27 试运营期间已执行一次历史清理：旧 `data/fgo.db` blob 已从 `master` 历史移除并 force push 到 `origin`/`server`，当前历史只保留 HEAD 的 bootstrap。清理前的完整 bundle 与 DB/Release 备份保留在维护机备份目录。清理前 clone 的其他机器人目录会与新历史分叉，需要重新 clone（不影响 `<gsuid_core>/data/FGOUID` 用户数据）；新 clone 正常。日常不要运行旧的 `tools/prune_db_history.sh`，它仍会把多版 DB 重新塞回历史。
+2026-12-27 试运营期间已执行一次历史清理：旧 `data/fgo.db` blob 已从 `master` 历史移除并 force push 到 `origin`/`server`，当前历史只保留 HEAD 的 bootstrap。清理前的完整 bundle 与 DB/Release 备份保留在维护机备份目录。清理前 clone 的其他机器人目录会与新历史分叉，需要重新 clone（不影响 `<gsuid_core>/data/FGOUID` 用户数据）；新 clone 正常。旧的 `tools/prune_db_history.sh` 已于 2026-12-27 移除；DB 发布统一走 `daily_sync.py` + GitHub Release。

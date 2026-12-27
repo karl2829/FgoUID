@@ -294,7 +294,7 @@ Mooncell 上也确认 10 周年福袋关联 3 个池（10周年纪念福袋 + De
 - 图鉴持有判定改成「图鉴 ∪ userSvt」：玛修补上，四星 174 → 175
 - 福袋次数在卡片上标下限「≥N」
 - 帮助卡重排（5 区 20 卡→列表排版）、横幅换 AI 生成图
-- 仓库瘦身 81MB → 14MB（`tools/prune_db_history.sh`）
+- 仓库瘦身 81MB → 14MB（旧 `tools/prune_db_history.sh`，该脚本已移除）
 - 整理项目结构：根 `AGENTS.md` + 9 个目录 README
 - 清理死代码（`core/play.py`、`tools/sync_master_names.py`）
 - 去掉硬编码 `~/fgo-wiki`，改 `FGO_WIKI` 环境变量

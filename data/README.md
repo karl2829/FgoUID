@@ -14,4 +14,4 @@
 **注意**：仓库里的 `fgo.db` 是冻结 bootstrap，不再每天提交到 Git；运行时 DB 位于
 `<gsuid_core>/data/FGOUID/fgo.db`，由插件从 GitHub Releases 自动更新。
 2026-12-27 已清理旧 DB 历史（当前历史仅 HEAD 一份 bootstrap）；清理前 clone 的目录需重新 clone。
-日常不要运行旧 `prune_db_history.sh`。
+旧 `prune_db_history.sh` 已移除；DB 发布统一走 GitHub Release。

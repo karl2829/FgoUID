@@ -209,7 +209,7 @@ docker restart ng-gscore
 - 主仓库不再每天提交 DB；插件启动/定时自动更新运行时 DB；
 - 2026-12-27 试运营期间已完成一次历史清理：旧 `data/fgo.db` blob 已从 `master` 历史移除，当前历史只保留 HEAD 的冻结 bootstrap；清理前留有完整 bundle/DB 备份；
 - 历史已重写并 force push，清理前 clone 的其他机器人目录需要重新 clone（用户数据不受影响）；新 clone 正常；
-- 日常不要运行旧 `prune_db_history.sh`，它会把多版 DB 重新塞回历史。
+- 旧 `tools/prune_db_history.sh` 已移除；DB 历史维护按 ADR 0015，日常发布走 Release。
 
 ## GsCore 规范对齐（2026-12-03）
 
