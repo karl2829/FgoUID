@@ -2,7 +2,7 @@
 module: login-import
 title: 登录 / 导入
 status: stable
-updated: 2026-12-27
+updated: 2026-12-28
 code: [core/login.py, core/import_json.py, core/import_stage.py, core/import_meta.py, core/journey.py, core/snapshot.py, core/userprofile.py, core/profile_store.py, core/usv.py, commands/login_import.py, commands/runtime.py]
 tests: [tests/test_master_avatar_fallback.py, tests/test_hist_store.py, tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py, tests/test_account_region.py, tests/test_import_stage.py, tests/test_usv_raw.py]
 depends: []
@@ -74,8 +74,9 @@ depends: []
 > 原始 `topLogin` 不整包落盘；解析成上述模型/数组后丢弃。
 >
 > `meta.usv_raw` 同一 `svtId` 多副本行的合并口径：`createdAt` 取最早有效值、
-> `treasureDeviceLv1` 累加、`lv` 取最高（`core/usv.py::merge_rows`）；
-> 2026-12-22 修复前的旧档需发一次 `fgo刷新` 重建。
+> `treasureDeviceLv1` 累加（总持有数）、`lv` 取最高（`core/usv.py::merge_rows`）；
+> 另落 `np_max`（单只最高宝具等级，满宝=5，不是累加）与 `np_lv`（最高宝具副本的等级，
+> 同宝具取等级最高），供年度从者展示。2026-12-22 / 2026-12-28 前的旧档需发一次 `fgo刷新` 重建。
 
 ## 5. 核心规则
 
@@ -217,6 +218,7 @@ python tools/self_login.py forget --qq <QQ>     # 只删这个人的凭据（不
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-28 | 共享 `_extra_meta` 的 `meta.usv_raw` 新增 `np_max`/`np_lv`（由 `core/usv.py::merge_rows` 生成，年度从者展示用）；登录/导入流程未变 | 本次 |
 | 2026-12-27 | 共享 `commands/runtime.py` 接入运行时 DB 自动更新（bootstrap/数据目录）与本模块共享的 `core/db.py` DB 路径选择，本模块行为未变 | 本次 |
 | 2026-12-27 | 共享 `commands/runtime.py` 新增预热自动补齐/查询后立绘预取，本模块行为未变 | 本次 |
 | 2026-12-25 | 共享 `_extra_meta` 新增 `meta.quest_clear`（`userQuest` 前 20，供 `fgo我的通关` 使用）；同步/导入共用提取，本模块登录/导入流程未变 | 本次 |
