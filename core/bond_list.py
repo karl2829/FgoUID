@@ -3,7 +3,8 @@
 出一张排行卡。
 
 规则：
-  * 头像右上角显示当前羁绊/上限（如 ``11/12``；上限 = 10 + 梦火次数，最高 15）
+  * 头像右上角显示当前羁绊/上限（如 ``11/12``；普通从者上限 = 10 + 梦火次数，最高 16；
+    玛修（800100）上限按 ``6 + friendshipExceedCount`` 计算，最高 16）
   * 默认只看羁绊 10 及以上（从者羁绊礼装的门槛）
   * ``全部`` 看所有有羁绊记录的从者，按羁绊降序只展示前 ``MAX_ROWS`` 位
   * 按职阶筛选：剑 / 弓 / 枪 / 骑 / 术 / 杀 / 狂 / 盾 / 额外 都认
@@ -93,14 +94,17 @@ def build(meta: dict | None, cls_key: str = "", show_all: bool = False,
         meta_row = info.get(sid)
         if not meta_row or not meta_row.get("name"):
             continue                      # 库里没有的从者（新从者未同步）跳过
-        # friendshipExceedCount（喂梦火次数）→ 羁绊上限 = 10 + 次数，最高 15；
+        # friendshipExceedCount：普通从者上限 = 10 + 次数；玛修的主线/突破上限
+        # 在官方响应里以 6 为基数计数，直接用 10+次数会多出 4 级（13/13 被显示成 13/15）。
+        # 当前最高羁绊上限为 16（11 周年开放 Lv.16，梦火 + 大梦火）。
         # 旧档没存该字段时不猜，只显示当前等级（需要 fgo刷新 补数据）。
         rank_max = None
         raw_ex = exceed_map.get(str(sid))
         if raw_ex is not None:
             try:
                 ex = max(0, int(raw_ex))
-                rank_max = min(15, 10 + ex)
+                base = 6 if sid == 800100 else 10
+                rank_max = min(16, base + ex)
                 if rank_max < rank:
                     rank_max = rank
             except (TypeError, ValueError):

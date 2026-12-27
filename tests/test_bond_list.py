@@ -144,16 +144,29 @@ def test_bond_unfull_ignores_unknown_cap_when_old_meta_missing_exceed():
     assert "羁绊未满 <b>0</b> 位" in bond_list_html(m)
 
 
-def test_bond_cap_clamped_to_15_and_missing_falls_back_to_rank_only():
-    m = bond_list.build({"bonds": {"604200": 15, "100100": 11},
+def test_bond_cap_clamped_to_16_and_missing_falls_back_to_rank_only():
+    m = bond_list.build({"bonds": {"604200": 16, "100100": 11},
                          "bonds_exceed": {"604200": 9}}, show_all=True)
     flat = {it["svt_id"]: it for g in m["groups"] for it in g["items"]}
-    assert flat[604200]["rank_max"] == 15
+    assert flat[604200]["rank_max"] == 16
     assert flat[100100]["rank_max"] is None
     html = bond_list_html(m)
-    assert '>15/15</div>' in html
+    assert '>16/16</div>' in html
     assert '>11</div>' in html
     assert '>11/' not in html
+
+
+def test_mash_bond_cap_uses_base_6():
+    # 官方响应里玛修的突破计数以 6 为基数；13 级、count=7 时游戏显示 13/13
+    meta = {"bonds": {"800100": 13, "100100": 14},
+            "bonds_exceed": {"800100": 7, "100100": 4}}
+    m = bond_list.build(meta, show_all=True)
+    flat = {it["svt_id"]: it for g in m["groups"] for it in g["items"]}
+    assert (flat[800100]["rank"], flat[800100]["rank_max"]) == (13, 13)
+    assert (flat[100100]["rank"], flat[100100]["rank_max"]) == (14, 14)
+    html = bond_list_html(m)
+    assert '>13/13</div>' in html
+    assert '>13/15</div>' not in html
 
 
 def test_template_placeholders_all_filled():

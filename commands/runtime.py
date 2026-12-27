@@ -1718,8 +1718,9 @@ def _extra_meta(rep: dict, pools: int = 0) -> dict:
         meta["usv_raw"] = merge_rows(rep.get("userSvt") or [])
     except Exception:
         pass
-    # 从者羁绊等级（userSvtCollection.friendshipRank）与梦火突破次数
-    # （friendshipExceedCount）：上限 = 10 + 次数（最高 15）；「fgo我的羁绊」用。
+    # 从者羁绊等级（userSvtCollection.friendshipRank）与突破次数
+    # （friendshipExceedCount）：普通上限 = 10 + 次数；玛修按 6 + 次数；最高 16。
+    # 「fgo我的羁绊」用。
     # 只存 rank > 0 的，0 就是没养过；一次同步一份，几十 KB。
     try:
         bonds = {}
