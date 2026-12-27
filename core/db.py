@@ -3,12 +3,56 @@ from __future__ import annotations
 
 from .stars import text as _star_text
 
+import os
 import re
+import shutil
 import sqlite3
 from datetime import date, timedelta
 from pathlib import Path
 
-DB_PATH = Path(__file__).resolve().parent.parent / "data" / "fgo.db"
+from .db_version import DB_SCHEMA_VERSION
+
+PACKAGE_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "fgo.db"
+
+
+def _runtime_db_path() -> Path | None:
+    """GsCore 运行时数据目录里的 DB；没有 GsCore（本地测试）返回 None。"""
+    try:
+        from gsuid_core.data_store import get_res_path
+    except Exception:
+        return None
+    try:
+        p = Path(get_res_path("FGOUID")) / "fgo.db"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        return p
+    except Exception:
+        return None
+
+
+def _bootstrap_runtime(runtime: Path) -> Path:
+    """首次运行时把仓库里的冻结 bootstrap 库复制到数据目录。"""
+    if runtime.is_file():
+        return runtime
+    if not PACKAGE_DB_PATH.is_file():
+        return PACKAGE_DB_PATH
+    try:
+        tmp = runtime.with_name(runtime.name + ".bootstrap.tmp")
+        shutil.copy2(PACKAGE_DB_PATH, tmp)
+        os.replace(tmp, runtime)
+        return runtime
+    except Exception:
+        return PACKAGE_DB_PATH
+
+
+_ENV_DB_PATH = os.environ.get("FGOUID_DB", "").strip()
+if _ENV_DB_PATH:
+    RUNTIME_DB_PATH: Path | None = None
+    DB_PATH = Path(_ENV_DB_PATH).expanduser()
+else:
+    RUNTIME_DB_PATH = _runtime_db_path()
+    DB_PATH = (_bootstrap_runtime(RUNTIME_DB_PATH)
+               if RUNTIME_DB_PATH is not None else PACKAGE_DB_PATH)
+
 OVERRIDES_PATH = Path(__file__).resolve().parent.parent / "overrides" / "aliases.json"
 _OVERRIDES: dict[str, str] | None = None
 

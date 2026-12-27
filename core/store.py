@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""运行时数据目录（``<gsuid_core>/data/FGOUID``）与只读数据包 ``data/`` 分开。
+"""运行时数据目录（``<gsuid_core>/data/FGOUID``）与只读数据包分开。
 
-``data/fgo.db`` 是构建期产物、随仓库分发、运行时只读；
-用户抽卡记录/预热进度这类**会写**的东西一律落在 GsCore 的资源目录里，
+仓库 ``data/fgo.db`` 是冻结的 bootstrap 库；实际查询使用数据目录里的运行时
+``fgo.db``（缺失时从 bootstrap 复制，随后由 GitHub Release 自动更新）。
+用户抽卡记录/预热进度/运行时 DB 这类**会写**的东西一律落在 GsCore 的资源目录里，
 这样插件更新（git pull）不会覆盖用户数据。
 """
 from __future__ import annotations

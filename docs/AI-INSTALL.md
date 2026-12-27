@@ -29,7 +29,7 @@
      c. 换镜像：git clone https://ghproxy.net/https://github.com/karl2829/FgoUID.git
      d. 下载压缩包：curl -L https://codeload.github.com/karl2829/FgoUID/tar.gz/refs/heads/master | tar xz
         然后 mv FgoUID-master FgoUID
-3. 确认插件目录（默认 FgoUID）里有 __init__.py、commands/、pyproject.toml、templates/、data/fgo.db。
+3. 确认插件目录（默认 FgoUID）里有 __init__.py、commands/、pyproject.toml、templates/、data/fgo.db（冻结 bootstrap 库，可启动时自动更新运行时 DB）。
 4. 重启 core（容器：docker restart <容器名>；裸机：按你的 supervisor/systemd 方式重启）。
 5. 等 15 秒，然后看日志确认插件加载：
    docker logs <容器名> --since 2m | grep -i fgo
@@ -83,7 +83,7 @@ docker restart <gscore 容器名>
 | 命令前缀 | `fgo`（帮助里所有指令都以它开头） |
 | 入口 | `__init__.py` 装配；`commands/` 按 `docs/modules` 拆分；`commands/runtime.py` 初始化 `sv = SV("FGO查询")` 并延迟注册 |
 | 依赖 | `pytakumi==0.1.5`、`pillow>=10,<14`、`qrcode>=7` |
-| 数据 | `data/fgo.db`（随仓库分发，约 15MB，只读）|
+| 数据 | 仓库 `data/fgo.db` 是冻结 bootstrap；运行时 DB 在 `<gsuid_core>/data/FGOUID/fgo.db`，由插件从 GitHub Releases 自动更新 |
 | 用户数据 | `<gsuid_core>/data/FGOUID/`（users 汇总档、sessions 会话、art 素材缓存、cards 出图缓存）|
 | 最小 GsCore | 0.10.x（用到 `SV` / `on_command` / `on_prefix` / `on_fullmatch`） |
 | 渲染失败时 | 插件会自动降级成纯文字，不会崩；出图固定默认开启，不再提供关闭开关 |

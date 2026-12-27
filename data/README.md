@@ -2,7 +2,7 @@
 
 | 路径 | 内容 | 进 git？ |
 |---|---|---|
-| `fgo.db` | 自包含索引：从者/礼装/卡池/关卡/别名/台词/素材需求（约 8MB）| ✅ 是（插件开箱即用）|
+| `fgo.db` | 冻结 bootstrap 自包含索引（从者/礼装/卡池/关卡/别名/台词/素材需求）| ✅ 是（开箱可用；每日新版本走 Release，不在 master）|
 | `meta.json` | 数据快照的版本与条数（帮助卡页脚展示）| ✅ |
 | `fgo_protocol.json` | 游戏接口协议字段定义 | ✅ |
 | `FGOUID/users/` | 每个 QQ 的汇总档（`<uid>.json.gz`）| ❌ 忽略 |
@@ -11,5 +11,6 @@
 | `FGOUID/cards/` | 渲染出的卡片 PNG 缓存（按 HTML 哈希命名）| ❌ 忽略 |
 | `cache/` | 历史遗留 Atlas raw 缓存（旧版本误入库，当前代码不读取；已清出仓库并忽略）| ❌ 忽略 |
 
-**注意**：`fgo.db` 每次数据更新都会提交一次，历史版本很占空间。
-超过 3 版时跑 `bash tools/prune_db_history.sh --apply` 压缩（见 `docs/HANDBOOK.md`）。
+**注意**：仓库里的 `fgo.db` 是冻结 bootstrap，不再每天提交到 Git；运行时 DB 位于
+`<gsuid_core>/data/FGOUID/fgo.db`，由插件从 GitHub Releases 自动更新。旧的 DB 历史不会自动清理；
+确需缩小旧仓库需单独做一次备份 + 维护窗口 + 历史重写，日常不要运行旧 `prune_db_history.sh`。
