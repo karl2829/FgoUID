@@ -4,7 +4,7 @@
     "2026": {
       "crown": {
         "title": "冠位戴冠战",
-        "status": "已结束",
+        "status": "进行中",
         "scope": "七骑 + EX1 + EX2 · 9 职阶",
         "war_prefix": "冠位戴冠战",
         "name_keyword": "冠位钻研战",
@@ -23,7 +23,7 @@
       },
       "raid": {
         "title": "终章击退战",
-        "status": "进行中",
+        "status": "已结束",
         "scope": "七骑 + 伪装者 · 8 职阶",
         "schedule_event": "终章击退战",
         "ap": 40,

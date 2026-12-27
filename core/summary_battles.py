@@ -143,7 +143,8 @@ def build_battles(rep: dict, year: int, *, config: dict | None = None,
                 "count": n,
                 "ap": n * ap_each,
             })
-        events.append(_event("crown", crown, classes, live=False))
+        events.append(_event("crown", crown, classes,
+                             live="进行中" in str(crown.get("status") or "")))
 
     raid = cfg_year.get("raid") or {}
     if isinstance(raid, dict) and raid:

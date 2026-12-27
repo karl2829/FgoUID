@@ -1205,6 +1205,11 @@ def build(model: dict, saved_at: int | None = None,
         battles = dict(raw_b)
         events = [dict(e) for e in (raw_b.get("events") or []) if isinstance(e, dict)]
         # 事件层 totals 一律由逐职阶明细重算，避免旧模型字段不全/不一致
+        try:
+            from .summary_battles import load_config as _load_battle_config
+            _battle_cfg = _load_battle_config(year)
+        except Exception:
+            _battle_cfg = {}
         for ev in events:
             cls = [c for c in (ev.get("classes") or []) if isinstance(c, dict)]
             ev["classes"] = cls
@@ -1213,7 +1218,14 @@ def build(model: dict, saved_at: int | None = None,
             # 旧快照里可能存了「进行中 · 预计 12/27 结束」；只保留主状态
             status = str(ev.get("status") or "")
             if " · " in status:
-                ev["status"] = status.split(" · ", 1)[0]
+                status = status.split(" · ", 1)[0]
+            # 展示状态以当前配置为准，旧快照不需要刷新也能改字
+            cfg_ev = (_battle_cfg.get(str(ev.get("key") or ""))
+                      if isinstance(_battle_cfg, dict) else None)
+            if isinstance(cfg_ev, dict) and cfg_ev.get("status"):
+                status = str(cfg_ev.get("status") or "")
+            ev["status"] = status
+            ev["live"] = "进行中" in status
         battles["events"] = events
         battles["total_clears"] = sum(int(e.get("clears") or 0) for e in events)
         battles["total_ap"] = sum(int(e.get("ap") or 0) for e in events)

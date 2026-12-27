@@ -223,16 +223,23 @@ def test_battle_counts_exclude_one_time_liberation_and_validation_quests():
     assert b["crown_clears"] == 0 and b["total_clears"] == 0
 
 
-def test_legacy_battle_status_drops_estimate_suffix():
+def test_battle_status_follows_current_config_and_drops_suffix():
+    # 配置是展示真源：冠位常驻=进行中，终章已结束；旧快照里的旧状态/预计结束文案会被覆盖
     m = _battle_model()
     for ev in m["battles"]["events"]:
-        if ev["key"] == "raid":
+        if ev["key"] == "crown":
+            ev["status"] = "已结束"
+        elif ev["key"] == "raid":
             ev["status"] = "进行中 · 预计 12/27 结束"
     data = summary.build(m)
+    crown = next(e for e in data["battles"]["events"] if e["key"] == "crown")
     raid = next(e for e in data["battles"]["events"] if e["key"] == "raid")
-    assert raid["status"] == "进行中"
+    assert crown["status"] == "进行中"
+    assert raid["status"] == "已结束"
+    assert crown["live"] is True and raid["live"] is False
     html = summary_html(data)
-    assert "进行中" in html and "预计 12/27 结束" not in html
+    assert "进行中" in html and "已结束" in html
+    assert "预计 12/27 结束" not in html
 
 
 def test_ap_apple_asset_rendered():
