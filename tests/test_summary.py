@@ -1000,21 +1000,21 @@ def test_annual_scoring_combines_rate_level_bond_and_favorite():
     data = summary.build(model, saved_at=_ts(2026, 12, 26), region="安卓",
                          meta=meta)
     a = data["annual_servant"]
-    # B 的宝具 5 -> 出货率 15% / 等级 15%；A 的宝具 1 -> 0% / 30%。
-    # B 同时拿到等级/获得/羁绊满归一，综合分 0.60；A 只有出货率最高，0.00。
+    # B 的宝具 5 -> 出货率 20% / 等级 15%；A 的宝具 1 -> 5% / 30%。
+    # B 同时拿到等级/获得/羁绊满归一，综合分 0.55；A 只有出货率最高，0.05。
     assert a["svt_id"] == 200 and a["lv"] == 120 and a["obtain"] == 5
     assert a["np"] == 5 and a["favorite"] is False and a["is_new"] is False
     assert a["bond"] == 11
-    assert a["pool_rate"] == 1.0 and a["score"] == pytest.approx(0.60)
+    assert a["pool_rate"] == 1.0 and a["score"] == pytest.approx(0.55)
     assert a["weights"] == {
-        "rate": 0.15, "lv": 0.15, "obtain": 0.25, "bond": 0.2,
+        "rate": 0.20, "lv": 0.15, "obtain": 0.20, "bond": 0.2,
         "favorite": 0.15, "new_year": 0.10}
     # A 只有出货率最高；中意 +15% 也不足以反超 B
     model["push"] = {"svt_id": 100, "name": "从者A"}
     data2 = summary.build(model, saved_at=_ts(2026, 12, 26), region="安卓",
                           meta=meta)
     assert data2["annual_servant"]["svt_id"] == 200
-    assert data2["annual_servant"]["score"] == pytest.approx(0.60)
+    assert data2["annual_servant"]["score"] == pytest.approx(0.55)
     # 手动指定优先
     data3 = summary.build(model, saved_at=_ts(2026, 12, 26), region="安卓",
                           annual_svt_id=300, meta=meta)
@@ -1029,9 +1029,9 @@ def test_annual_scoring_combines_rate_level_bond_and_favorite():
 
 
 @pytest.mark.parametrize(("np_lv", "rate_w", "lv_w"), [
-    ("1", 0.00, 0.30), ("2", 0.00, 0.30),
-    ("3", 0.05, 0.25), ("4", 0.05, 0.25),
-    ("5", 0.15, 0.15), ("6", 0.15, 0.15),
+    ("1", 0.05, 0.30), ("2", 0.05, 0.30),
+    ("3", 0.10, 0.25), ("4", 0.10, 0.25),
+    ("5", 0.20, 0.15), ("6", 0.20, 0.15),
 ])
 def test_annual_dynamic_weight_by_np(np_lv, rate_w, lv_w):
     model = _model(
@@ -1046,7 +1046,7 @@ def test_annual_dynamic_weight_by_np(np_lv, rate_w, lv_w):
     assert a["np"] == int(np_lv)
     assert a["weights"]["rate"] == pytest.approx(rate_w)
     assert a["weights"]["lv"] == pytest.approx(lv_w)
-    assert a["weights"]["obtain"] == pytest.approx(0.25)
+    assert a["weights"]["obtain"] == pytest.approx(0.20)
     assert a["weights"]["bond"] == pytest.approx(0.20)
     assert a["weights"]["favorite"] == pytest.approx(0.15)
     assert a["weights"]["new_year"] == pytest.approx(0.10)
