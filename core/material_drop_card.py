@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from . import render, store
+from .item_icons import cache_name as item_cache_name
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "material_drop_card.html"
@@ -75,14 +76,7 @@ def _type_label(item: dict) -> str:
 
 
 def _icon_name(item: dict) -> str:
-    url = str(item.get("icon") or "")
-    if not url:
-        return ""
-    try:
-        iid = int(item.get("id") or 0)
-    except (TypeError, ValueError):
-        iid = 0
-    return f"matitem_{iid}_{hashlib.sha1(url.encode()).hexdigest()[:6]}.png"
+    return item_cache_name(str(item.get("icon") or ""))
 
 
 def _cost_text(row: dict) -> str:

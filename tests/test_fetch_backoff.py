@@ -23,3 +23,21 @@ def test_evict_if_needed_exists(monkeypatch, tmp_path):
     (tmp_path / "a.png").write_bytes(b"x")
     fetch._evict_if_needed()          # 不应抛 NameError
     assert (tmp_path / "a.png").exists()
+
+
+def test_fallback_url_supports_both_regions():
+    assert fetch._fallback_url("https://x/JP/Items/1.png") == "https://x/CN/Items/1.png"
+    assert fetch._fallback_url("https://x/CN/Items/1.png") == "https://x/JP/Items/1.png"
+    assert fetch._fallback_url("https://x/other/Items/1.png") == ""
+
+
+def test_evict_skips_pinned_files(monkeypatch, tmp_path):
+    monkeypatch.setattr(fetch, "cache_dir", lambda: tmp_path)
+    (tmp_path / "pin.png").write_bytes(b"x" * 10)
+    (tmp_path / "old.png").write_bytes(b"x" * 10)
+    monkeypatch.setattr(fetch, "CACHE_LIMIT_MB", 0)
+    fetch.set_pinned({"pin.png"})
+    fetch._evict_if_needed()
+    assert (tmp_path / "pin.png").exists()
+    assert not (tmp_path / "old.png").exists()
+    fetch.set_pinned(set())

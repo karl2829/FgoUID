@@ -66,11 +66,16 @@ def lang_of(ev: Event) -> str:
 from ..core.admin import admin_only, is_admin
 
 from ..core.prewarm import (
+    DEFAULT_BUDGET,
+    DEFAULT_TIERS,
+    FULL_TIERS,
     cached_mb as prewarm_cached_mb,
+    clear_failed as prewarm_clear_failed,
     estimate_minutes as prewarm_estimate,
     is_done as prewarm_done,
     missing as prewarm_missing,
     run_all as prewarm_run_all,
+    schedule_art_prefetch as prewarm_schedule_art,
     status as prewarm_status,
 )
 
@@ -295,6 +300,7 @@ async def send_servant_card(bot: Bot, ev: Event, row, set_no: int = 1,
     if pngs:
         await bot.send([MessageSegment.image(p) for p in pngs])
         _maybe_tip_prewarm(bot, row["id"])
+        prewarm_schedule_art(row["id"], region or region_of(ev))
         return
     await bot.send(format_servant(row))
 
@@ -1049,16 +1055,34 @@ _bg_tasks: set[asyncio.Task] = set()
 
 _PREWARM_TASK: "asyncio.Task | None" = None
 
-async def _prewarm_job(bot: Bot, tiers: tuple, budget: int) -> None:
-    """后台连续下载热点素材，完成后汇报一条结果。"""
+
+def is_prewarm_running() -> bool:
+    return bool(_PREWARM_TASK and not _PREWARM_TASK.done())
+
+
+def start_prewarm(tiers: tuple, budget: int, bot: Bot | None = None):
+    """启动一个后台预热任务；已有任务在跑时返回 None。"""
+    global _PREWARM_TASK
+    if is_prewarm_running():
+        return None
+    task = asyncio.create_task(_prewarm_job(bot, tiers, budget))
+    _bg_tasks.add(task)
+    task.add_done_callback(_bg_tasks.discard)
+    _PREWARM_TASK = task
+    return task
+
+
+async def _prewarm_job(bot: Bot | None, tiers: tuple, budget: int) -> None:
+    """后台连续下载热点素材；有 bot 时汇报一条结果，自动任务写日志。"""
     try:
         r = await prewarm_run_all(tiers=tiers, time_budget=budget)
     except Exception as e:  # noqa: BLE001
         logger.warning(f"[FGOUID] 素材下载中断：{e}")
-        try:
-            await bot.send(f"素材下载中断：{e}")
-        except Exception:
-            pass
+        if bot is not None:
+            try:
+                await bot.send(f"素材下载中断：{e}")
+            except Exception:
+                pass
         return
     st = r["status"]
     mins = r["elapsed"] / 60
@@ -1069,14 +1093,30 @@ async def _prewarm_job(bot: Bot, tiers: tuple, budget: int) -> None:
         lines.append(f"还剩 {st['files_pending']} 个文件"
                      f"（约 {st['bytes_remaining'] / 1024 / 1024:.0f}MB），再发 fgo下载资源 继续。")
     else:
-        lines.append(f"热点素材已全部就绪（{st['files_total']} 个文件）。")
+        lines.append(f"素材已全部就绪（{st['files_total']} 个文件）。")
     lines.append(f"缓存 {prewarm_cached_mb()}MB。")
+    text = "\n".join(lines)
+    if bot is None:
+        logger.info(f"[FGOUID] {text.replace(chr(10), ' ')}")
+        return
     for _ in range(2):
         try:
-            await bot.send("\n".join(lines))
+            await bot.send(text)
             return
         except Exception:
             pass
+
+
+async def _prewarm_baseline_tick() -> None:
+    """启动/定时对账：T0+T1 缺文件就低优先级自动补齐，不依赖管理员记得发指令。"""
+    try:
+        st = prewarm_status(DEFAULT_TIERS)
+        if st["files_pending"] <= 0 or is_prewarm_running():
+            return
+        if start_prewarm(DEFAULT_TIERS, DEFAULT_BUDGET, None) is not None:
+            logger.info(f"[FGOUID] 自动补齐 T0+T1 素材：{st['files_pending']} 个文件待下载")
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"[FGOUID] 自动补齐素材跳过：{e}")
 
 _TIP_SENT: set[str] = set()
 
@@ -1294,6 +1334,7 @@ async def _startup_prewarm() -> None:
         await prewarm_banners(12)
     except Exception as e:
         logger.debug(f"[FGOUID] 卡池横幅预热跳过：{e}")
+    await _prewarm_baseline_tick()
 
 try:
     from gsuid_core.server import on_core_start
@@ -1455,6 +1496,16 @@ def _register_jobs() -> None:
         logger.info(f"[FGOUID] 已注册定时任务：公告检查（{hours} 点整点）")
     except Exception as e:
         logger.warning(f"[FGOUID] 公告任务注册失败：{e}")
+
+    try:
+        scheduler.add_job(
+            _prewarm_baseline_tick, "interval", hours=6,
+            id="FGOUID_prewarm_baseline", replace_existing=True,
+            max_instances=1, coalesce=True, misfire_grace_time=600,
+        )
+        logger.info("[FGOUID] 已注册定时任务：T0+T1 素材自动补齐（每 6 小时）")
+    except Exception as e:
+        logger.warning(f"[FGOUID] 预热自动补齐任务注册失败：{e}")
 
     if hist_on():
         try:

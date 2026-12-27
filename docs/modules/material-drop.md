@@ -2,8 +2,8 @@
 module: material-drop
 title: 素材掉落与刷本推荐
 status: stable
-updated: 2026-12-26
-code: [commands/material_drop.py, core/material_drop.py, core/material_drop_card.py, templates/material_drop_card.html, tools/sync_material_drops.py, core/help_card.py, commands/runtime.py]
+updated: 2026-12-27
+code: [commands/material_drop.py, core/item_icons.py, core/material_drop.py, core/material_drop_card.py, templates/material_drop_card.html, tools/sync_material_drops.py, core/help_card.py, commands/runtime.py]
 tests: [tests/test_material_drop.py, tests/test_material_drop_card.py, tests/test_sync_all.py, tests/test_data_contract.py, tests/test_footer_sources.py, tests/test_help_card.py]
 depends: [wiki-data]
 ---
@@ -58,7 +58,7 @@ depends: [wiki-data]
 - 活动口径：`category="event"` 收录生成时刻满足 `endedAt >= now - 365×86400`（且非永久哨兵）的日服限时活动；带 `event_name_jp`（`basic_event.name`）和 `event_start_at`/`event_end_at`（Unix 时间戳，消费端按 JP 时间显示日期）。非活动 quest 这三个字段为空/0。
 - 可刷取口径：`items[].farmable` 在生成器确定全部收录副本（常驻三类 + 近一年活动）后计算：出现在任一收录副本 `drops` 中即 `true`，否则 `false`。FGOUID 查询时只接受 `farmable=1` 的道具；不维护人工黑名单。
 - 其他掉落排序口径：与 `fgo阵容配置`（`core/quest_config_card.py` 的 `DROP_CATEGORY_ORDER` / `_drop_category`）保持同一分类顺序：**特殊道具（苹果 / 兽之足迹）→ 金素材 → 银素材 → 铜素材 → 秘石 → 魔石 → 辉石 → 金棋子（金像等）→ 银棋子（银棋等）→ 5★/4★/3★狗粮 → 其他 → 量子**；同分类按道具 `dropPriority` 降序、`priority` 降序。素材卡其他掉落只收 `skillLvUp`/`tdLvUp` 并排除查询素材与 QP，因此实际主要出现 金/银/铜素材、秘石/魔石/辉石、金/银棋子、其他。分类由 `type`、名称关键词（`金像/金棋`、`银棋/银像`、`秘石/魔石/辉石`）与 `background` 决定；所需元数据在契约 `items[].background/drop_priority/priority`，同步到 `item_names`。
-- 图标口径：主素材与其他掉落图标 URL 来自契约 `items[].icon`（`item_names.icon`）；首次渲染按缓存名从 Atlas CDN 拉取复用。主图标失败显示占位，其他掉落图标失败降级为无图标名称。
+- 图标口径：主素材与其他掉落图标 URL 来自契约 `items[].icon`（`item_names.icon`）；首次渲染按统一缓存名 `item_<sha1(url)[:12]>.png`（`core/item_icons.py`）从 Atlas CDN 拉取复用，与其它卡共享缓存。主图标失败显示占位，其他掉落图标失败降级为无图标名称。
 - 依赖模块：wiki-data（`quest_names`、数据同步契约）；见 [`wiki-data.md`](wiki-data.md)。
 
 ## 3. 输入
@@ -226,6 +226,7 @@ fgo素材 龙之牙 活动
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-27 | 道具图标改用统一 URL 哈希缓存名（`core/item_icons.py`）；T0 预热纳入素材掉落用到的 157 个可刷取图标 | 本次 |
 | 2026-12-25 | 共享 `commands/runtime.py` 新增羁绊户口从者反查分支，本模块行为未变 | 本次 |
 | 2026-12-23 | 共享 `commands/runtime.py`/卡池数据读取更新（特殊池可获得名单字段），本模块行为未变 | 本次 |
 | 2026-12-19 | 排名徽章：TOP5 前 3 名改用 `assets/rank_1~3.png`（40px 金/银/铜月桂+数字，修复旧 `.rk.r1~r3` 同金色）；4/5 名改灰底数字；测试同步 | 本次 |

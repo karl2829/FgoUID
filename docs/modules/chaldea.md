@@ -2,8 +2,8 @@
 module: chaldea
 title: Chaldea 阵容
 status: stable
-updated: 2026-12-26
-code: [core/class_icons.py, core/chaldea.py, core/teams_ui.py, core/teams_action.py, core/quest_config_card.py, commands/chaldea.py, commands/runtime.py]
+updated: 2026-12-27
+code: [core/class_icons.py, core/item_icons.py, core/chaldea.py, core/teams_ui.py, core/teams_action.py, core/quest_config_card.py, commands/chaldea.py, commands/runtime.py]
 tests: [tests/test_class_icons.py, tests/test_chaldea_pure.py, tests/test_teams_action.py, tests/test_teams_ui.py, tests/test_quest_config_card.py, tests/test_card_common_frame.py, tests/test_command_merge.py]
 depends: []
 ---
@@ -103,7 +103,7 @@ depends: []
 6. **敌方配置排版**：默认一排 2 个；任一 WAVE 敌方数 **≥3** 时整张卡所有 WAVE 切为一排 3 个（固定 319px × 3，余位留空）；单个职阶被动 nowrap 不拆行。
 7. 战利品 `drops` 按 `(type, objectId)` 聚合，期望 = Σ(`dropExpected` × `num`)，显示数量档位、样本局数；QP=objectId 1；非 item 类型与 item 同网格展示，用本地 `svt_info` 补中文名 + `Faces/f_{id}0.png` 图标（如 9770500→睿智的业火）；通关奖励读 `gifts`/`presents`/`phaseGifts`。
 8. **战利品按游戏展示顺序排序**：苹果 → 兽之足迹 → 金材料 → 银材料 → 铜材料 → 秘石 → 魔石 → 辉石 → 金棋子 → 银棋子 → 五星狗粮 → 四星狗粮 → 三星狗粮 → 量子；同类别按 Atlas `dropPriority` 降序（稀有优先）。分类用 Atlas item `type`/`background`，item 元数据在 `load_model` 按需取 `/nice/JP/item/{id}` 并 7 天缓存；`build_model` 可接收 `item_meta` 以便测试。
-9. 图标：素材/奖励图标优先用 Atlas item 元数据的 `icon` URL（未取到才回落 `Items/{id}.png`；如魔力棱镜 3→`Items/7.png`、QP→`Items/5.png`），非默认 URL 文件名带摘要防旧缓存；敌方头像取 `svt.face` 并带 URL 摘要，缺失 `Enemys/*00.png` 时回落同组 `01.png`，仍缺用首字占位；职阶图标统一用本地 `assets/cls_<class>_silver.png`（`core/class_icons.py`，特殊/兽阶自动归一，缺图回退 `cls_unknown.png`）。
+9. 图标：素材/奖励图标优先用 Atlas item 元数据的 `icon` URL（未取到才回落 `Items/{id}.png`；如魔力棱镜 3→`Items/7.png`、QP→`Items/5.png`），所有道具图标统一用 URL 哈希缓存名 `item_<sha1(url)[:12]>.png`（`core/item_icons.py`）；敌方头像取 `svt.face` 并带 URL 摘要，缺失 `Enemys/*00.png` 时回落同组 `01.png`，仍缺用首字占位；职阶图标统一用本地 `assets/cls_<class>_silver.png`（`core/class_icons.py`，特殊/兽阶自动归一，缺图回退 `cls_unknown.png`）。
 10. 特性/场地译名来自 fgo-wiki 翻译契约（运行时读已同步的 `fgo.db.trait_entities`，无 fgo-wiki 运行时依赖）；`afterClear`、关卡类型、限制类型/频率、宝具 rank/card（`なし`→无、`1`→技（蓝））中文化；敌方技能/宝具/限制原文保持日文。
 11. **Atlas 不提供成段战斗效果长文**：只输出敌方技能/被动/特性等结构化信息，不做 wiki 长文解析；`drops` 为 Atlas 统计估算，不标必掉。
 12. 两个命令当前共用同一张关卡配置卡；无图时 `format_text` 降级。
@@ -166,6 +166,7 @@ depends: []
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-27 | 道具图标统一 URL 哈希缓存名（`core/item_icons.py`），共享 T0 预热与缓存 | 本次 |
 | 2026-12-26 | `fgo阵容 <从者名>` 多命中不再列候选：统一取默认本体（图鉴编号最小，`_split_quest_servant` 同步单 ID），不再按同名合并多 ID 或输出候选列表 | 本次 |
 | 2026-12-25 | 共享 `commands/runtime.py` 新增羁绊户口从者反查分支，本模块行为未变 | 本次 |
 | 2026-12-23 | 共享 `commands/runtime.py`/卡池数据读取更新（特殊池可获得名单字段），本模块行为未变 | 本次 |

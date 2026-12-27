@@ -371,7 +371,7 @@ async def render_cards(servant_id: str, lang: str = "zh", quality: str = "hd",
     suffix = f"_s{_idx}" if _total > 1 else ""
     urls = [str(u) for u in (variant.get("art_urls") or []) if u]
     if urls:
-        # 立绘池随机：优先复用已有的任一立绘缓存；全未命中才随机选一张渲染
+        # 立绘池随机：优先复用已渲染卡缓存 → 再优先素材已缓存的立绘 → 全未命中才随机下一张。
         order = list(urls)
         random.shuffle(order)
         for url in order:
@@ -380,7 +380,20 @@ async def render_cards(servant_id: str, lang: str = "zh", quality: str = "hd",
             path = cache_dir() / f"{servant_id}{suffix}_{key}.img"
             if path.is_file():
                 return [path.read_bytes()]
-        variant = _with_art(variant, servant_id, order[0])
+        canonical = str(variant.get("art_url") or "")
+        cached = []
+        try:
+            try:
+                from ..card import fetch
+            except ImportError:
+                from card import fetch
+
+            cached = [u for u in order
+                      if (fetch.cache_dir()
+                          / art_cache_name(servant_id, u, canonical)).is_file()]
+        except Exception:
+            cached = []
+        variant = _with_art(variant, servant_id, cached[0] if cached else order[0])
     else:
         _pick_art(variant, servant_id)
     one = await render_card_from_model(servant_id, variant, suffix=suffix,
@@ -503,7 +516,10 @@ async def render_card_from_model(servant_id: str, model: dict, suffix: str = "",
     if path.is_file():
         return path.read_bytes()
 
-    from ..card import build, fetch
+    try:
+        from ..card import build, fetch
+    except ImportError:
+        from card import build, fetch
 
     html = build.build_html(model, lang=lang, skill=skill)
     names = build.assets_used(html)
@@ -539,7 +555,10 @@ async def render_card(servant_id: str, lang: str = "zh", quality: str = "hd",
     if path.is_file():
         return path.read_bytes()
 
-    from ..card import build, fetch  # 延迟导入 + 相对导入（插件包名不固定）
+    try:
+        from ..card import build, fetch  # 延迟导入 + 相对导入（插件包名不固定）
+    except ImportError:
+        from card import build, fetch
 
     html = build.build_html(model, lang=lang, skill=skill)
     names = build.assets_used(html)

@@ -2,9 +2,9 @@
 module: wiki-data
 title: wiki 数据与卡片
 status: stable
-updated: 2026-12-26
-code: [tools/make_class_icons.py, core/class_icons.py, tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_servant_materials.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, tools/sync_material_drops.py, data/manual_servant_cards.json, core/card.py, card/build.py, card/templates/servant_card_data.html, templates/servant_detail_card.html, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/servant_material.py, core/servant_material_card.py, templates/servant_material_card.html, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py, commands/wiki_data.py, commands/runtime.py]
-tests: [tests/test_class_icons.py, tests/test_sync_all.py, tests/test_material_drop.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_servant_material.py, tests/test_servant_material_card.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py, tests/test_jp_translation.py]
+updated: 2026-12-27
+code: [tools/make_class_icons.py, core/class_icons.py, tools/sync_all.py, tools/sync_from_wiki.py, tools/sync_cards_all.py, tools/sync_servant_materials.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, tools/sync_material_drops.py, data/manual_servant_cards.json, core/item_icons.py, core/hot_assets.py, core/prewarm.py, card/fetch.py, core/card.py, card/build.py, card/templates/servant_card_data.html, templates/servant_detail_card.html, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/servant_material.py, core/servant_material_card.py, templates/servant_material_card.html, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py, commands/wiki_data.py, commands/runtime.py]
+tests: [tests/test_class_icons.py, tests/test_hot_assets.py, tests/test_prewarm_locality.py, tests/test_item_icons.py, tests/test_fetch_backoff.py, tests/test_sync_all.py, tests/test_material_drop.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_servant_material.py, tests/test_servant_material_card.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py, tests/test_jp_translation.py]
 depends: []
 ---
 
@@ -679,6 +679,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-27 | 从者卡优先选已缓存立绘；发卡后后台按局部性预取同从者一张其它立绘；热点分档改为 T0 头像+道具图标、T1 技能+五星单张、T2 其余立绘；道具图标统一 URL 哈希缓存名 | 本次 |
 | 2026-12-26 | 从者/礼装/御主衣服名称多命中统一默认项（同类型图鉴编号最小/本体，不再列候选）：`fgo从者`、资料细分、立绘、素材/素材规划、强化、特攻对象、礼装、御主衣服、羁绊礼装从者；礼装/御主衣服返回按默认顺序 | 本次 |
 | 2026-12-26 | 宝具固定特攻数据修正：fgo-wiki `get_oc_values()` 在 Correction 全 0 时改取 `Value2`，宫本武藏（剑）NP「对〔他人格〕〔月之癌〕特攻」由误解析的 0% 修为 150%；重跑 `sync_cards_all` 落库，补资料卡显示回归测试 | 本次 |
 | 2026-12-26 | 个人版首屏改版：御主信息从从者信息区上方移到右侧同排（68px 御主头像 + 名称/UID/区服 + 标签，金色竖分隔），移除独立御主行；从者名按剩余宽度自适应字号 | 本次 |

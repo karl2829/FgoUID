@@ -11,7 +11,7 @@ PY="${PY:-python3}"
 
 # pyflakes 只卡「未定义名字」这类会直接崩的错（未使用变量之类不卡）
 if "$PY" -c "import pyflakes" 2>/dev/null; then
-  bad=$("$PY" -m pyflakes core/*.py __init__.py 2>&1 | grep -i "undefined name" || true)
+  bad=$("$PY" -m pyflakes core/*.py commands/*.py card/*.py __init__.py 2>&1 | grep -i "undefined name" || true)
   if [ -n "$bad" ]; then
     echo "✗ 静态检查发现未定义名字："
     echo "$bad"

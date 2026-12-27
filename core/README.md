@@ -51,7 +51,7 @@
 | `news.py` | B 站 FGO 官网公告：抓取 / 分类 / 入库 / 日历 / 维护推送 |
 | `news_card.py` | 官网公告卡（白底黑字）：维护公告推送用 |
 | `parsing.py` | 指令参数解析（纯函数，不依赖 gsuid_core，方便单元测试） |
-| `prewarm.py` | 素材预热：按热点分档后台下载（默认 4 路；五星全部立绘/头像/技能，全部档含羁绊礼装/礼装头像） |
+| `prewarm.py` | 素材预热/查询预取：T0+T1 默认自动补齐、真实文件对账、失败冷却、限流退避；按文件下载默认 4 路 |
 | `profile_store.py` | QQ ↔ FGO UID 绑定与汇总档读取 |
 | `quest_clear.py` | 我的通关：`userQuest` 前 20 提取、`quest_names` 补齐、文字版 |
 | `quest_clear_card.py` | 我的通关卡：模型 → HTML → 渲染 → 缓存 |
@@ -63,6 +63,8 @@
 | `settings_card.py` | 设置卡：通用 1080 模板，当前偏好 + 对应指令，页脚仅版权 |
 | `snapshot.py` | 年度快照：每年存一份五星「累计获得次数」，用于来年算年度增量 |
 | `art_names.py` | 立绘缓存命名：随机立绘与热点预热共用 `art_cache_name` |
+| `item_icons.py` | 道具图标统一缓存名 `item_<sha1(url)[:12]>.png`（全卡共用） |
+| `hot_assets.py` | T0–T4 素材 manifest：头像/道具图标/技能/五星单张/其余立绘/羁绊礼装/礼装头像 |
 | `stars.py` | 星级展示：全插件统一成从者卡的样式 —— ``★N``，按稀有度配色 |
 | `summary.py` | 年终总结模型：年度抽数/五星/出货率/欧非/最欧最非 |
 | `summary_card.py` | 年终总结卡：月度柱状图 + 五星墙 |

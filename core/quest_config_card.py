@@ -16,6 +16,7 @@ from pathlib import Path
 
 from . import chaldea, render, store
 from .class_icons import icon_name
+from .item_icons import cache_name as item_cache_name
 
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "quest_config_card.html"
@@ -128,13 +129,7 @@ def _item_asset(model: dict, iid: int, item_meta: dict | None = None) -> str:
         return ""
     meta = (item_meta or {}).get(int(iid)) or {}
     url = str(meta.get("icon") or "") or ITEM_ICON.format(int(iid))
-    default = ITEM_ICON.format(int(iid))
-    if url == default:
-        name = f"item_{int(iid)}.png"
-    else:
-        # 特殊道具（QP/圣晶石/魔力棱镜等）Atlas 的 icon 不是 Items/{id}.png；
-        # 文件名带上 URL 摘要，避免命中旧的同名缓存图。
-        name = f"item_{int(iid)}_{hashlib.sha1(url.encode()).hexdigest()[:6]}.png"
+    name = item_cache_name(url)
     if name not in model["assets"]:
         model["assets"][name] = url
     return name

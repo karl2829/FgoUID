@@ -2,7 +2,7 @@
 """我的道具：快照提取、货币合并、到期过滤/合并、展示分组与优先排序。"""
 from __future__ import annotations
 
-from core import item_list
+from core import item_icons, item_list
 
 
 def _it(iid, name, typ, bg="gold", prio=0, icon="", started_at=0, ended_at=0):
@@ -128,7 +128,7 @@ def test_merge_virtual_currencies_override_and_hide_uncollected(monkeypatch):
     assert flat[3]["num"] == 200
     assert flat[18]["num"] == 4
     assert flat[46]["num"] == 12
-    assert flat[46]["icon"].startswith("item_46_")
+    assert flat[46]["icon"] == item_icons.cache_name(flat[46]["icon_url"])
     assert [g["label"] for g in m["groups"]] == ["货币与资源"]
 
 
