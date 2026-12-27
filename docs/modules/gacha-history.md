@@ -2,7 +2,7 @@
 module: gacha-history
 title: 抽卡记录
 status: stable
-updated: 2026-12-27
+updated: 2026-12-28
 code: [core/class_icons.py, core/login.py, core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/gacha_featured.py, core/gacha_types.py, core/rating.py, core/poolname.py, core/account_card.py, commands/gacha_history.py, commands/runtime.py]
 tests: [tests/test_master_avatar_fallback.py, tests/test_class_icons.py, tests/test_hist_store.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_pool_window.py, tests/test_gacha_types.py]
 depends: [login-import, gacha-event]
@@ -465,6 +465,7 @@ depends: [login-import, gacha-event]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-28 | 共享 `core/account_card.py` 修正档案卡魔力棱镜图标（模板改用道具 id 3）；抽卡记录模型/口径未变 | 本次 |
 | 2026-12-27 | 共享 `commands/runtime.py` 接入运行时 DB 自动更新（bootstrap/数据目录）与本模块共享的 `core/db.py` DB 路径选择，本模块行为未变 | 本次 |
 | 2026-12-27 | 共享 `commands/runtime.py` 新增预热自动补齐/查询后立绘预取，本模块行为未变 | 本次 |
 | 2026-12-26 | 异闻带欧皇亮金由 `#FFF06B` 下调为 `#F5D466`（仍明显亮于迦勒底深金 `#C49435`；`core/rating.py` 单一入口，全卡自动生效） | 本次 |

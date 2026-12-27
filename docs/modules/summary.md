@@ -320,6 +320,7 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-28 | 共享 `core/account_card.py` 修正档案卡魔力棱镜图标（模板改用道具 id 3）；年度总结口径未变 | 本次 |
 | 2026-12-28 | 年度从者多副本展示改为「最高宝具等级那只、同宝具取等级最高」：`usv_raw` 新增 `np_max`/`np_lv`，展示等级用 `np_lv`、宝具/评分用 `np_max`（满宝=5，不累加）；旧档需 `fgo刷新`；补 `tests/test_usv_raw.py` 与 `tests/test_summary.py` 回归 | 本次 |
 | 2026-12-27 | 战历状态文案修正：冠位戴冠战（常驻）显示「进行中」，终章击退战显示「已结束」；渲染时按当前配置覆盖旧模型状态 | 本次 |
 | 2026-12-27 | 共享 `commands/runtime.py` 接入运行时 DB 自动更新（bootstrap/数据目录）与本模块共享的 `core/db.py` DB 路径选择，本模块行为未变 | 本次 |
