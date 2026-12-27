@@ -201,34 +201,13 @@ docker restart ng-gscore
 数据来源：Atlas Academy、Mooncell wiki、B站游戏接口
 版权所有：TYPE-MOON / FGO PROJECT
 
-## 仓库瘦身（数据库历史只留 3 版）
+## 数据库产物与历史
 
-`data/fgo.db` 约 8MB，每次数据更新都会提交一次，历史很快膨胀（曾到 81MB）。
+2026-12-27 起，FGOUID 的 `data/fgo.db` 只作为**冻结 bootstrap** 存在：
 
-```bash
-bash tools/prune_db_history.sh          # 先看：当前有几版、会剔除几版
-bash tools/prune_db_history.sh --apply  # 真的执行（保留最近 3 版）
-```
-
-脚本会：备份整仓到 `/tmp/*.bundle` → 导出最近 N 版 → 从历史剔除 `data/fgo.db`
-→ 重建 N 个快照提交 → `gc --prune=now`。
-
-**执行后必须同步两处**，否则远端还是旧历史：
-
-```bash
-git push -f origin master
-git push -f server master
-```
-
-服务器不能用 `git pull`（历史被改写），要：
-
-```bash
-cd /opt/ng-data/gscore/plugins/FGOUID
-git fetch origin && git reset --hard origin/master
-docker restart ng-gscore
-```
-
-建议频率：**每 1~2 个月**，或者 `.git` 超过 50MB 时。
+- 每日同步把新 DB 发布为 GitHub Release（`db-YYYYMMDD` 的 manifest.json + fgo.db），并更新服务器运行时 DB；
+- 主仓库不再每天提交 DB，历史不会再增长；插件启动/定时自动更新运行时 DB；
+- 仓库里旧的 DB 历史仍保留，不再自动清理；确实要缩小旧仓库时需单独安排备份/公告/维护窗口做一次历史重写，日常不要运行旧脚本把多版 DB 重新塞回历史。
 
 ## GsCore 规范对齐（2026-12-03）
 

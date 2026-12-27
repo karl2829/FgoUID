@@ -84,7 +84,8 @@ git fetch /opt/ng-data/repos/FGOUID.git master
 git reset --hard FETCH_HEAD
 ```
 
-> 只更新了 `data/fgo.db`（数据）时，reset 完**不需要重启**——数据库是每次查询现开；
+> 代码仓库里的 `data/fgo.db` 只是冻结 bootstrap，不再随每日数据变化；实际查询使用
+> GsCore 数据目录的运行时 DB，由每日同步独立更新，所以 `git reset` 不需要碰数据库。
 > 改了 Python 代码/模板才需要清缓存 + 重启。
 
 改了模板/卡片样式后，**必须清渲染缓存**，否则一直返回旧图：
@@ -116,10 +117,10 @@ docker logs ng-gscore --since 2m 2>&1 | grep "插件FGOUID导入成功"
 
 | 场景 | 怎么做 |
 |---|---|
-| **日常（推荐）** | 什么都不用做：每天 20:00 cron 自动跑 `tools/daily_sync.py`（wiki 增量 → 落库 → 提交 → 推服务器）。日志：`~/fgo/logs/daily_sync.log` |
-| **想立刻更新** | `cd ~/fgo/FGOUID && python3 tools/daily_sync.py`（加 `--no-deploy` 只落库不提交）|
-| **只更新数据、不改代码** | 同上；wiki 无新增时会自动跳过落库 |
-| **改了代码/模板** | 走 §1 部署（测试 → 提交 → 服务器 reset → 清缓存 → 重启）|
+| **日常（推荐）** | 什么都不用做：每天 20:00 cron 自动跑 `tools/daily_sync.py`（wiki 增量 → 本地重建 → 门禁 → GitHub Release + 服务器运行时 DB）。日志：`~/fgo/logs/daily_sync.log` |
+| **想立刻更新** | `cd ~/fgo/FGOUID && python3 tools/daily_sync.py`（加 `--no-deploy` 只构建+门禁，不发布/不改线上）|
+| **只更新数据、不改代码** | 同上；wiki 无新增时会自动跳过落库；每日发布不修改 FGOUID master |
+| **改了代码/模板** | 走 §1 部署（测试 → 提交 → 服务器 reset → 清缓存 → 重启）；DB 相关 schema 变更需先提升 `DB_SCHEMA_VERSION` 并部署代码，再跑每日同步 |
 
 ### 2.1 手动分步（排查时用）
 
@@ -165,6 +166,24 @@ FGOUID 的 sync 必须校验 `schema_version`，缺产物时直接报错，不�
 T0 全部头像（含 1–3★）+ 道具图标；T1 4/5★ 技能图标 + 五星单张主立绘；默认只下 T0+T1（约 127MB），
 启动时与每 6 小时还会自动对账补齐 T0+T1。T2 是五星其它立绘/四星立绘，查询时按需并后台预取一张；
 `fgo下载资源 全部` 才带上 T2–T4（羁绊礼装与礼装头像）。进度以磁盘文件为准；`fgo下载资源 状态/重试` 可查进度/清失败冷却。
+
+### 2.1.3 DB 产物与运行时自动更新
+
+- 仓库 `data/fgo.db` 是**冻结 bootstrap**，每日同步只临时写入用于构建/测试，结束后恢复，不再提交到 FGOUID master。
+- 每日同步把产物发布为 GitHub Release：
+  - tag：`db-YYYYMMDD`；
+  - assets：`manifest.json`（版本/schema/sha256/size/关键表行数/来源 commit）+ `fgo.db`；
+  - 默认保留最近 7 个 DB Release（`FGOUID_DB_KEEP_RELEASES` 可调）。
+- 服务器运行时 DB：`/gsuid_core/data/FGOUID/fgo.db`（宿主机 `/opt/ng-data/gscore/data/FGOUID/fgo.db`），每日同步通过 SSH 上传、校验 sha256/schema/integrity/表行数后原子替换，保留 `fgo.db.prev`。
+- 门禁（任一失败不发布）：
+  - `PRAGMA integrity_check`；
+  - 关键表行数相对上一版异常下降；
+  - `DB_SCHEMA_VERSION` 与线上插件代码一致；
+  - `tools/test.sh -q`、`tools/check_docs.py --strict`、敏感检查；
+  - 发布前要求 FGOUID 在干净的 `master` 且与 `origin/master` 一致。
+- 插件启动和每 6 小时自动检查 GitHub Releases 的 latest DB，校验后更新自己的运行时 DB；失败保留旧库，不打扰用户。没有网络时继续使用已有/bootstrap 库。
+- 所有 GsCore 机器人主人不需要手动执行 `fetch_db` 或改文件；更新插件代码并重启后自动迁移。
+- 本地需要用最新数据测试时，可跑 `python3 tools/daily_sync.py`（会恢复 bootstrap），或从 GitHub Releases 手动下载当前产物。
 
 ### 2.2 新从者上线后
 
@@ -275,10 +294,6 @@ bash ~/fgo/tools/ws_test.sh "fgo我的图鉴" 30
 
 ## 6. 仓库卫生
 
-`.git` 被 `data/fgo.db` 的历史版本撑到 80MB+ 时：
+`data/fgo.db` 每日版本不再进入 FGOUID Git 历史；`data/fgo.db` 在当前树中保留为冻结 bootstrap。旧的 DB 历史仍在仓库里，但不会继续增长。
 
-```bash
-bash tools/prune_db_history.sh      # 只保留最近 3 个 db 版本
-```
-
-会改写历史，需要 force push + 服务器 `git reset --hard`。
+只有需要彻底缩小旧仓库时，才执行一次性历史重写（高风险）：先备份、通知所有克隆/机器人主人、确认维护窗口，再清理旧 DB blob 并 force push。日常不要运行旧的 `tools/prune_db_history.sh`，它仍会把多版 DB 重新塞回历史。

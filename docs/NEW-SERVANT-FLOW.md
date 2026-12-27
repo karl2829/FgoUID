@@ -19,7 +19,7 @@ FGO_WIKI=~/fgo-wiki ~/fgo/.venv/bin/python scripts/fetch_jp_servants.py
 FGO_WIKI=~/fgo-wiki ~/fgo/.venv/bin/python scripts/gen_jp_translations.py \
   --apply --sid 306500 --sid 506100
 
-# ④ 走每日同步：wiki 全量增量 + FGOUID 落库 + 提交 + 推送 + 更新服务器（不重启容器）
+# ④ 走每日同步：wiki 增量 + 本地构建 + 门禁 + DB Release/运行时自动更新（不重启容器）
 cd ~/fgo/FGOUID
 ~/fgo/.venv/bin/python tools/daily_sync.py
 
@@ -151,11 +151,11 @@ cd ~/fgo/FGOUID
 
 1. fgo-wiki `scripts/sync_all.py`：raw 增量 → 试译 cache → canonical MD → references → 机器契约 `data/*.json` → 从者卡契约 → traits/tokou → 其他数据；
 2. 官网公告清洗（活动/卡池）；
-3. 备份 `data/fgo.db` → FGOUID `tools/sync_all.py`（21 步）→ 数量/玛修 forms 安全检查；
-4. 自动提交并推送：
-   - fgo-wiki：`entities/ data/ references/`（`data: 每日同步 ...`）
-   - FGOUID：`data/fgo.db`（`data: 每日同步 ...`）
-5. 服务器 reset 到最新 data 提交；**不重启容器**（DB 每次查询现开）。
+3. 备份 bootstrap `data/fgo.db` → FGOUID `tools/sync_all.py`（21 步）→ 数量/玛修 forms 安全检查；
+4. 门禁：SQLite integrity、关键表行数对比、`tools/test.sh -q`、文档严格检查；
+5. fgo-wiki 自动提交 `entities/ data/ references/` 并推送 `main`；
+6. 生成 manifest → GitHub Release（`db-YYYYMMDD`）→ 校验并原子替换服务器运行时 DB（`/gsuid_core/data/FGOUID/fgo.db`）；
+7. FGOUID 仓库的 bootstrap `data/fgo.db` 恢复，**不提交 FGOUID master**；不重启容器（运行时 DB 每次查询现开）。
 
 失败处理：
 
@@ -224,12 +224,13 @@ ssh -i ~/.ssh/id_ed25519_gscore -o BatchMode=yes <部署用户>@<部署主机> \
 
 ## 7. 提交边界与部署
 
-`daily_sync` 只自动提交**生成数据**（wiki 的 `entities/data/references`、FGOUID 的 `data/fgo.db`），
+`daily_sync` 只自动提交 **wiki 的生成数据**（`entities/data/references`）；FGOUID 的 DB 每日版本走 Release 与运行时 DB，不提交 `master`。
 **不会**提交代码、测试、人工覆盖和运行手册：
 
 | 变更 | 仓库 | 处理 |
 |---|---|---|
-| 新从者 MD、`data/*.json`、`fgo.db` | 两仓库 | `daily_sync` 自动提交+推送+服务器 reset |
+| 新从者 MD、`data/*.json` | fgo-wiki | `daily_sync` 自动提交+推送 `main` |
+| `fgo.db` 每日版本 | GitHub Release + GsCore 数据目录 | `daily_sync` 发布产物并校验替换运行时 DB，不改 FGOUID master |
 | `generate.py` 修复、回归测试 | fgo-wiki | 手动 `git add/commit/push origin main` |
 | `overrides/jp_servant_translations.json` | fgo-wiki | 手动提交 |
 | README/rules/SCHEMA 文档 | fgo-wiki | 手动提交 |

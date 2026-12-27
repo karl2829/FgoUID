@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
 """FGOUID 每日数据同步（默认 20:00，一天一次）。
 
-**直接复用现成脚本，不重复实现**：
-  1. `wiki/scripts/sync_all.py`     —— 从者 / 礼装 / 活动 / 道具 / 御主礼装 / 纹章 / 活动奖励
-                                        （每个类型内部自己增量：basic 列表 diff、MC 步长探测）
-  2. `FGOUID/tools/sync_all.py`     —— 把 wiki 数据落进 `data/fgo.db`（15 步）
-  3. 提交两个仓库的数据变更并推到服务器（不重启容器：DB 是每次查询现开）
+流程：
+  1. fgo-wiki 增量同步 → 生成 data/*.json / entities；
+  2. FGOUID 从 wiki 重建 `data/fgo.db`（仓库里的 data/fgo.db 只是冻结 bootstrap，
+     跑完会恢复，不会提交到 master）；
+  3. 完整门禁：SQLite integrity、关键表数量对比、schema、测试、文档、敏感检查；
+  4. 发布 DB 产物：GitHub Release（manifest.json + fgo.db），并更新服务器
+     GsCore 数据目录下的运行时 DB（校验后原子替换，保留上一版）；
+  5. FGOUID master 不接收每日 DB 提交。
 
 失败保护：
   * wiki 同步失败 → 不落库
-  * 落库前备份 fgo.db；FGOUID 同步失败或数据异常（分母/卡片数骤降）→ 回滚，不部署
+  * 落库前备份 DB；落库/门禁/发布失败 → 恢复本地 bootstrap DB，不发布
+  * 服务器代码 schema 不兼容 → 不发布 DB 产物，等插件代码先部署
 
 用法:
-  python3 tools/daily_sync.py [--dry-run] [--no-deploy]
+  python3 tools/daily_sync.py [--dry-run] [--no-deploy] [--force-db]
 """
 from __future__ import annotations
 
@@ -28,6 +32,10 @@ from pathlib import Path
 
 PKG = Path(__file__).resolve().parent.parent          # FGOUID/tools/ → FGOUID
 ROOT = PKG.parent
+TOOLS = Path(__file__).resolve().parent
+if str(TOOLS) not in sys.path:
+    sys.path.insert(0, str(TOOLS))
+import db_release  # noqa: E402
 
 
 def _cfg_text(name: str) -> str:
@@ -50,9 +58,13 @@ DEPS = Path(os.environ.get("FGOUID_DEPS") or _cfg_text("deps")
             or (ROOT / ".deps")).expanduser()
 LOCK = Path("/tmp/fgouid_daily_sync.lock")
 BACKUP = Path("/tmp/fgo.db.daily.bak")
+BUILD_KEEP = Path("/tmp/fgo.db.daily.build")
+PENDING = Path.home() / ".config" / "fgouid" / "db_publish_pending"
 PY = sys.executable
 SSH_KEY = Path.home() / ".ssh" / "id_ed25519_gscore"
 SERVER = os.environ.get("FGOUID_SERVER") or _cfg_text("server")
+CONTAINER = os.environ.get("FGOUID_CONTAINER") or _cfg_text("container") or "ng-gscore"
+KEEP_RELEASES = int(os.environ.get("FGOUID_DB_KEEP_RELEASES") or _cfg_text("db_keep_releases") or "7")
 
 
 def log(msg: str = "") -> None:
@@ -67,6 +79,7 @@ def _env() -> dict:
     env.setdefault("NO_PROXY", "localhost,127.0.0.1,::1")
     env.setdefault("no_proxy", "localhost,127.0.0.1,::1")
     env["FGO_WIKI"] = str(WIKI)
+    env["PY"] = sys.executable
     env["PYTHONPATH"] = f"{DEPS}:{env.get('PYTHONPATH', '')}".rstrip(":")
     return env
 
@@ -85,6 +98,11 @@ def _run(cmd: list[str], cwd: Path, timeout: int) -> tuple[int, str]:
         return 124, "timeout"
     out = (p.stdout or "") + (p.stderr or "")
     return p.returncode, out
+
+
+def _git(args: list[str], cwd: Path) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", *args], cwd=str(cwd),
+                          capture_output=True, text=True)
 
 
 def _count(sql: str) -> int:
@@ -125,51 +143,79 @@ def _sanity() -> tuple[bool, str]:
                   f" / 官网活动 {off_e} / 卡池 {off_g}")
 
 
-def deploy() -> None:
-    """提交数据变更并推到服务器。只提交数据文件，不碰代码。"""
-    wiki_changed = bool(subprocess.run(
-        ["git", "status", "--porcelain", "entities", "data", "references"],
-        cwd=str(WIKI), capture_output=True, text=True).stdout.strip())
-    if wiki_changed:
-        subprocess.run(["git", "add", "entities", "data", "references"], cwd=str(WIKI))
-        if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=str(WIKI)).returncode != 0:
-            msg = f"data: 每日同步 {time.strftime('%Y-%m-%d')}"
-            subprocess.run(["git", "commit", "-q", "-m", msg], cwd=str(WIKI))
-            r = subprocess.run(["git", "push", "-q", "origin", "main"], cwd=str(WIKI),
-                               capture_output=True, text=True)
-            log(f"  · wiki：{'推送成功' if r.returncode == 0 else '推送失败 ' + _tail(r.stderr, 3)}")
+def _repo_clean_master() -> tuple[bool, str]:
+    branch = _git(["rev-parse", "--abbrev-ref", "HEAD"], PKG).stdout.strip()
+    if branch != "master":
+        return False, f"FGOUID 当前分支是 {branch or '?'}，不是 master"
+    status = _git(["status", "--porcelain"], PKG).stdout.strip()
+    if status:
+        return False, "FGOUID 工作区不干净，拒绝自动发布"
+    head = _git(["rev-parse", "HEAD"], PKG).stdout.strip()
+    remote = _git(["ls-remote", "origin", "refs/heads/master"], PKG)
+    if remote.returncode != 0:
+        return False, f"无法读取 origin/master：{_tail(remote.stderr, 2)}"
+    remote_head = ((remote.stdout or "").split() or [""])[0]
+    if remote_head and head and remote_head != head:
+        return False, "FGOUID HEAD 与 origin/master 不一致；先推送代码再发布数据"
+    return True, head
 
-    db_changed = bool(subprocess.run(
-        ["git", "status", "--porcelain", "data"],
-        cwd=str(PKG), capture_output=True, text=True).stdout.strip())
-    if db_changed:
-        subprocess.run(["git", "add", "data"], cwd=str(PKG))
-        if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=str(PKG)).returncode != 0:
-            msg = f"data: 每日同步 {time.strftime('%Y-%m-%d')}"
-            subprocess.run(["git", "commit", "-q", "-m", msg], cwd=str(PKG))
-            for remote in ("origin", "server"):
-                r = subprocess.run(["git", "push", "-q", remote, "master"], cwd=str(PKG),
-                                   capture_output=True, text=True)
-                log(f"  · fgo.db push {remote}：{'ok' if r.returncode == 0 else '失败 ' + _tail(r.stderr, 3)}")
-            # 服务器取代码（DB 每查询现开，不需要重启容器）
-            if not SERVER:
-                log("  · 未配置部署主机（FGOUID_SERVER 或 ~/.config/fgouid/server），跳过服务器更新")
-            else:
-                cmd = (f"cd /opt/ng-data/gscore/plugins/FGOUID && "
-                       f"git fetch /opt/ng-data/repos/FGOUID.git master -q && "
-                       f"git reset --hard FETCH_HEAD -q && git log --oneline -1")
-                r = subprocess.run(["ssh", "-i", str(SSH_KEY), "-o", "BatchMode=yes",
-                                    "-o", "ConnectTimeout=15", SERVER, cmd],
-                                   capture_output=True, text=True, timeout=120)
-                log(f"  · 服务器：{'已更新 ' + _tail(r.stdout, 1) if r.returncode == 0 else '更新失败 ' + _tail(r.stderr, 3)}")
-    if not wiki_changed and not db_changed:
-        log("  · 没有数据变更")
+
+def _wiki_has_changes() -> bool:
+    status = _git(["status", "--porcelain", "entities",
+                   "data/official_announcements.json", "references"], WIKI).stdout.strip()
+    if status:
+        return True
+    # 覆盖上次 push 失败留下的本地提交：origin/main..HEAD
+    ahead = _git(["rev-list", "--count", "origin/main..HEAD"], WIKI).stdout.strip()
+    return bool(ahead and ahead.isdigit() and int(ahead) > 0)
+
+
+def _deploy_wiki() -> bool:
+    """提交并推送 wiki 数据；失败返回 False（不发布 DB）。"""
+    if not _wiki_has_changes():
+        return True
+    _git(["add", "entities", "data", "references"], WIKI)
+    if _git(["diff", "--cached", "--quiet"], WIKI).returncode != 0:
+        msg = f"data: 每日同步 {time.strftime('%Y-%m-%d')}"
+        _git(["commit", "-q", "-m", msg], WIKI)
+    r = _git(["push", "-q", "origin", "main"], WIKI)
+    if r.returncode != 0:
+        log(f"  · wiki：推送失败 {_tail(r.stderr, 3)}")
+        return False
+    log("  · wiki：推送成功")
+    return True
+
+
+def _git_commit(cwd: Path) -> str:
+    return _git(["rev-parse", "HEAD"], cwd).stdout.strip()
+
+
+def _run_gates() -> bool:
+    log("④ 门禁：测试 / 文档 / 敏感 / DB 校验…")
+    rc, out = _run(["bash", str(PKG / "tools" / "test.sh"), "-q"], PKG, timeout=1800)
+    if rc != 0:
+        log(f"❌ 测试失败（exit {rc}）\n{_tail(out, 30)}")
+        return False
+    log("  · tests 通过")
+    rc, out = _run([PY, str(PKG / "tools" / "check_docs.py"), "--strict"], PKG, timeout=120)
+    if rc != 0:
+        log(f"❌ 文档检查失败\n{_tail(out, 20)}")
+        return False
+    log("  · docs 通过")
+    try:
+        db_release.check_integrity(DB)
+        db_release.compare_counts(BACKUP, DB)
+    except Exception as e:  # noqa: BLE001
+        log(f"❌ DB 校验失败：{e}")
+        return False
+    log("  · DB integrity / 关键表数量通过")
+    return True
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true", help="只跑 wiki 增量并报告，不落库不部署")
-    ap.add_argument("--no-deploy", action="store_true", help="落库但不提交/推送")
+    ap.add_argument("--no-deploy", action="store_true", help="落库并跑门禁，但不发布产物/不改线上")
     ap.add_argument("--force-db", action="store_true", help="wiki 无变更也强制重建数据库")
     a = ap.parse_args()
 
@@ -184,6 +230,11 @@ def main() -> int:
     if not WIKI.is_dir():
         log(f"❌ wiki 不存在：{WIKI}")
         return 1
+    ok_repo, repo_msg = _repo_clean_master()
+    if not ok_repo:
+        log(f"❌ {repo_msg}")
+        return 1
+    log(f"  · FGOUID master 干净：{repo_msg[:10]}")
 
     log("① wiki 同步（增量）…")
     rc, out = _run([PY, str(WIKI / "scripts" / "sync_all.py")], WIKI, timeout=3600)
@@ -205,39 +256,96 @@ def main() -> int:
     if rc2 != 0:
         log("⚠ 官网公告清洗失败，沿用上一版 official_announcements.json")
 
-    # 只看实体（MD）与官网公告数据：每日同步脚本会刷新 data/*_sync_state.json 的时间戳，
-    # 那不是新数据，不能因此触发整库重建
-    wiki_changed = bool(subprocess.run(
-        ["git", "status", "--porcelain", "entities", "data/official_announcements.json", "references"],
-        cwd=str(WIKI), capture_output=True, text=True).stdout.strip())
+    wiki_changed = _wiki_has_changes()
+    pending = PENDING.is_file()
     if a.dry_run:
-        log(f"(dry-run) wiki 是否有变更：{wiki_changed}")
+        log(f"(dry-run) wiki 是否有变更：{wiki_changed}；上次发布待重试：{pending}")
         return 0
-    if not wiki_changed and not a.force_db:
+    if not wiki_changed and not a.force_db and not pending:
         log("没有新增数据，跳过落库（--force-db 可强制重建）")
         return 0
+    if pending:
+        log("  · 检测到上次 DB 发布未完成，本轮强制重试")
 
-    log("② 备份数据库")
+    log("② 备份 bootstrap 数据库")
     shutil.copy2(DB, BACKUP)
+    built = False
+    keep_ok = False
+    try:
+        log("③ 落库（FGOUID sync_all）…")
+        rc, out = _run([PY, str(PKG / "tools" / "sync_all.py")], PKG, timeout=3600)
+        log(_tail(out, 16))
+        built = True
+        ok, why = _sanity()
+        if rc != 0 or not ok:
+            log(f"❌ 落库失败/数据异常（exit {rc}，{why}），回滚数据库")
+            return 1
+        log(f"  · 基础校验通过：{why}")
 
-    log("③ 落库（FGOUID sync_all）…")
-    rc, out = _run([PY, str(PKG / "tools" / "sync_all.py")], PKG, timeout=3600)
-    log(_tail(out, 16))
-    ok, why = _sanity()
-    if rc != 0 or not ok:
-        log(f"❌ 落库失败/数据异常（exit {rc}，{why}），回滚数据库")
-        shutil.copy2(BACKUP, DB)
-        return 1
-    log(f"  · 校验通过：{why}")
+        if not _run_gates():
+            log("❌ 门禁未通过，不发布")
+            return 1
 
-    if a.no_deploy:
-        log("完成（--no-deploy）")
+        if a.no_deploy:
+            shutil.copy2(DB, BUILD_KEEP)
+            log(f"完成（--no-deploy）；构建出的 DB 保留在 {BUILD_KEEP}")
+            keep_ok = True
+            return 0
+
+        log("⑤ 发布 DB 产物与运行时 DB…")
+        if not _deploy_wiki():
+            log("❌ wiki 推送失败，停止发布 DB")
+            return 1
+        try:
+            PENDING.parent.mkdir(parents=True, exist_ok=True)
+            PENDING.write_text(time.strftime("%Y-%m-%d %H:%M:%S"), encoding="utf-8")
+        except OSError:
+            pass
+        db_release.stamp_schema(DB)
+        version = time.strftime("%Y%m%d")
+        manifest = db_release.make_manifest(
+            DB, version=version, wiki_commit=_git_commit(WIKI),
+            fgouid_commit=_git_commit(PKG))
+        log(f"  · manifest：db={version} schema={manifest['schema_version']} "
+            f"size={manifest['size']} sha256={manifest['sha256'][:12]}…")
+
+        if SERVER:
+            try:
+                db_release.check_server_schema(SERVER, int(manifest["schema_version"]),
+                                               container=CONTAINER)
+            except Exception as e:  # noqa: BLE001
+                log(f"❌ 线上代码与 DB schema 不兼容：{e}")
+                return 1
+
+        rel = db_release.publish_release(DB, manifest, keep=KEEP_RELEASES)
+        log(f"  · GitHub Release：{rel['tag']} 已发布")
+
+        if SERVER:
+            db_release.server_update_db(SERVER, DB, manifest, container=CONTAINER)
+            log("  · 服务器运行时 DB 已校验并原子替换")
+        else:
+            log("  · 未配置部署主机，跳过服务器运行时 DB 更新")
+
+        shutil.copy2(DB, BUILD_KEEP)
+        try:
+            PENDING.unlink(missing_ok=True)
+        except OSError:
+            pass
+        log("完成")
+        keep_ok = True
         return 0
-
-    log("④ 提交与部署")
-    deploy()
-    log("完成")
-    return 0
+    except Exception as e:  # noqa: BLE001
+        log(f"❌ 发布失败：{e}")
+        return 1
+    finally:
+        if built:
+            try:
+                if not keep_ok:
+                    shutil.copy2(DB, BUILD_KEEP)
+                shutil.copy2(BACKUP, DB)
+                log("  · 已恢复仓库中的冻结 bootstrap DB")
+            except Exception as e:  # noqa: BLE001
+                log(f"⚠ 恢复 bootstrap DB 失败：{e}")
 
 
 if __name__ == "__main__":

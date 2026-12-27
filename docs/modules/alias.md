@@ -155,6 +155,7 @@ wiki alias_map.json → sync_from_wiki → aliases 表 → alias_targets/alias_t
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-27 | 共享 `commands/runtime.py` 接入运行时 DB 自动更新（bootstrap/数据目录）与本模块共享的 `core/db.py` DB 路径选择，本模块行为未变 | 本次 |
 | 2026-12-27 | 共享 `commands/runtime.py` 新增预热自动补齐/查询后立绘预取，本模块行为未变 | 本次 |
 | 2026-12-26 | 别名添加/别名查询/自由查询多命中改用默认项（类型优先 + 同类型本体/图鉴编号最小），不再列候选；`fgo宝石翁` 等 overrides 别名按精确别名直出 | 本次 |
 | 2026-12-25 | 共享 `commands/runtime.py` 新增羁绊户口从者反查分支，本模块行为未变 | 本次 |

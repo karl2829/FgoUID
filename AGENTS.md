@@ -30,10 +30,10 @@ FGOUID 是 **GsCore（早柚核心）** 的 FGO 国服查询插件：**只做指
 
 完整步骤、命令和模板见 [`docs/DEV-WORKFLOW.md`](docs/DEV-WORKFLOW.md)。以下为不可跳过的底线：
 
-- **主检出目录保持默认分支**：`~/fgo/FGOUID` 留 `master`、`~/fgo-wiki` 留 `main`；20:00 的 `daily_sync.py` 会直接提交并推送数据到默认分支。功能/bug 在 `git worktree` 短分支开发，不能长期占用主检出。
+- **主检出目录保持默认分支**：`~/fgo/FGOUID` 留 `master`、`~/fgo-wiki` 留 `main`；20:00 的 `daily_sync.py` 会推 wiki 数据到 `main`，FGOUID 的 DB 发布为 Release 产物并更新服务器运行时 DB，**不再提交 FGOUID `master`**；FGOUID 主检出仍需干净 `master` 以构建/测试并发布数据。功能/bug 在 `git worktree` 短分支开发，不能长期占用主检出。
 - **功能/bug 必须走短分支**；纯文档/注释小改可改默认分支，但同样跑门禁。合并前必须 rebase 最新默认分支并重跑测试。
 - **文档先行、模块文档同提交**：先定需求/规则，再写代码；实现提交必须同时更新目标模块文档 `updated` 与变更记录；数据口径先改 `DATA-RULES.md` / wiki 契约。
-- **数据提交独立**：`data:` 只放生成数据；禁止手改 `data/fgo.db`；跨仓库顺序为 wiki 文档/契约 → wiki 代码+测试 → wiki 数据提交 → FGOUID 文档 → FGOUID 代码+测试 → FGOUID 数据库提交。
+- **数据提交独立**：`data:` 只放生成数据；禁止手改 `data/fgo.db`；FGOUID 的 `data/fgo.db` 是冻结 bootstrap，每日版本走 GitHub Release + 运行时 DB，不提交 master；跨仓库顺序为 wiki 文档/契约 → wiki 代码+测试 → wiki 数据提交 → FGOUID 文档 → FGOUID 代码+测试 → DB 产物发布。
 - **合并前门禁必须全绿**：`FGO_WIKI=~/fgo-wiki bash tools/test.sh -q`、`python3 tools/check_docs.py --strict`、`python3 tools/check_sensitive.py`、`git diff --check`；wiki 侧跑 `gen_material_drops.py --check` + 两个 unittest 套件 + `check_sensitive.py`。pre-commit 钩子 `git config core.hooksPath .githooks`。
 - **推送**：FGOUID 合并到 `master` 后推 `origin` 和 `server`；fgo-wiki 推 `origin main`。部署（`tools/deploy.sh --dry-run` → `tools/deploy.sh`，文档/纯工具可 `--no-restart`）须遵守重启纪律和任务授权；不跳过同步等待。
 - **禁止**：不把敏感信息/真实用户快照写进仓库；不 force push 默认分支；不擅自重写历史、打 tag、做生产回滚或删除生产数据；不绕过 pre-commit/CI；不在 20:00 把主检出切到功能分支。

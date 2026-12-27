@@ -217,6 +217,7 @@ python tools/self_login.py forget --qq <QQ>     # 只删这个人的凭据（不
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-27 | 共享 `commands/runtime.py` 接入运行时 DB 自动更新（bootstrap/数据目录）与本模块共享的 `core/db.py` DB 路径选择，本模块行为未变 | 本次 |
 | 2026-12-27 | 共享 `commands/runtime.py` 新增预热自动补齐/查询后立绘预取，本模块行为未变 | 本次 |
 | 2026-12-25 | 共享 `_extra_meta` 新增 `meta.quest_clear`（`userQuest` 前 20，供 `fgo我的通关` 使用）；同步/导入共用提取，本模块登录/导入流程未变 | 本次 |
 | 2026-12-25 | 逐抽抓取：`filter_hist_rows` 先按行内 `gachaId`、再按卡池开放窗口（`gacha_names.started_at..ended_at`，缺失用 `userGacha` 兜底）过滤；修复轮换池整系列行混入导致的抽卡明细假缺口，旧脏池由刷新重拉替换 | 本次 |

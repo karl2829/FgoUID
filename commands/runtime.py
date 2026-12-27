@@ -22,7 +22,7 @@ from gsuid_core.sv import SV, Plugins
 
 from ..core import aliases as alias_store
 
-from ..core import import_meta, import_stage
+from ..core import db_update, import_meta, import_stage
 
 from ..core import news as news_mod
 
@@ -1329,7 +1329,22 @@ async def fgo_set_rate(bot: Bot, ev: Event):
         return await bot.send("已关闭限频（本群/私聊不限次数）✅")
     await bot.send(f"已限制为每分钟 {n} 次 ✅（超了会回一句「慢点」）")
 
+async def _db_update_tick() -> None:
+    """检查 GitHub Releases 的运行时 DB；失败只保留旧库，不影响查询。"""
+    try:
+        r = await asyncio.to_thread(db_update.check_and_update)
+        if r.get("updated"):
+            logger.info(f"[FGOUID] 运行时 DB 已更新到 {r.get('db_version')}")
+        elif r.get("error"):
+            logger.debug(f"[FGOUID] 运行时 DB 更新未完成：{r.get('error')}")
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"[FGOUID] 运行时 DB 更新跳过：{e}")
+
+
 async def _startup_prewarm() -> None:
+    task = asyncio.create_task(_db_update_tick())
+    _bg_tasks.add(task)
+    task.add_done_callback(_bg_tasks.discard)
     try:
         await prewarm_banners(12)
     except Exception as e:
@@ -1506,6 +1521,16 @@ def _register_jobs() -> None:
         logger.info("[FGOUID] 已注册定时任务：T0+T1 素材自动补齐（每 6 小时）")
     except Exception as e:
         logger.warning(f"[FGOUID] 预热自动补齐任务注册失败：{e}")
+
+    try:
+        scheduler.add_job(
+            _db_update_tick, "interval", hours=6,
+            id="FGOUID_db_update", replace_existing=True,
+            max_instances=1, coalesce=True, misfire_grace_time=600,
+        )
+        logger.info("[FGOUID] 已注册定时任务：运行时 DB 自动更新（每 6 小时）")
+    except Exception as e:
+        logger.warning(f"[FGOUID] 运行时 DB 自动更新任务注册失败：{e}")
 
     if hist_on():
         try:

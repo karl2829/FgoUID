@@ -40,7 +40,7 @@ fgo登录 / fgo刷新
    └─ 游戏快照 → data/FGOUID/users/<region>/<uid>.json.gz   （model + meta，唯一账号数据源）
 fgo<功能>
    ├─ 读 users/<region>/<uid>.json.gz（账号相关）
-   ├─ 读 data/fgo.db（只读索引：从者/礼装/活动/卡池/羁绊…）
+   ├─ 读运行时 fgo.db（GsCore 数据目录；从者/礼装/活动/卡池/羁绊…）
    └─ 按需拉 static.atlasacademy.io / jsdelivr / Chaldea / 官网
 ```
 
@@ -268,7 +268,7 @@ fgo<功能>
 | 渲染任意卡 | Atlas CDN / jsdelivr（按缺哪张图拉哪张）| 首次拉、之后缓存 |
 | `fgo阵容` | Chaldea（关卡 + 共享阵容）| 用户触发（结果缓存）|
 | `fgo日历`/公告 | B站官网 | 用户触发 |
-| 每日 20:00 | wiki 同步（Atlas/Mooncell）+ FGOUID 落库 | 每天一次 |
+| 每日 20:00 | wiki 同步（Atlas/Mooncell）+ FGOUID 落库 → GitHub Release + 运行时 DB | 每天一次 |
 
 运行时**不访问** `api.atlasacademy.io` 的结构化接口；**构建期（`tools/`）也已零外网**：
 所有结构化数据都来自 wiki 的 `data/*.json` 契约（`tests/test_data_contract.py` 门禁）。
