@@ -164,8 +164,8 @@ def _repo_clean_master() -> tuple[bool, str]:
 
 
 def _wiki_has_changes() -> bool:
-    status = _git(["status", "--porcelain", "entities",
-                   "data/official_announcements.json", "references"], WIKI).stdout.strip()
+    status = _git(["status", "--porcelain", "entities", "data", "references"],
+                  WIKI).stdout.strip()
     if status:
         return True
     # 覆盖上次 push 失败留下的本地提交：origin/main..HEAD
