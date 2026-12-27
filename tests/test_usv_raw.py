@@ -3,7 +3,8 @@
 
 同一 ``svtId`` 在 ``userSvt`` 里可能有多行（满宝后的副本、另外培养的一只）。
 合并后必须保留最早获取时间、累加宝具等级、并取最高等级，否则高等级副本
-会被低等级副本覆盖（我的从者漏掉 120 级从者）。
+会被低等级副本覆盖（我的从者漏掉 120 级从者）；同时保留单只最高宝具等级
+``np_max`` 与最高宝具副本的等级 ``np_lv``（年度从者展示用）。
 """
 from __future__ import annotations
 
@@ -41,6 +42,26 @@ def test_duplicate_120_is_not_lost_by_my_servants(monkeypatch):
     assert model["count_120"] == 1
     assert model["groups"][0]["label"] == "120 级"
     assert model["groups"][0]["items"][0]["lv"] == 120
+
+
+def test_merge_keeps_highest_np_copy_and_its_lv():
+    rows = [
+        {"svtId": 2301100, "lv": 120, "createdAt": 100, "treasureDeviceLv1": 1},
+        {"svtId": 2301100, "lv": 1, "createdAt": 200, "treasureDeviceLv1": 5},
+    ]
+    merged = merge_rows(rows)["2301100"]
+    # 总持有/最高等级口径不变；年度从者取最高宝具副本的等级
+    assert merged["treasureDeviceLv1"] == 6
+    assert merged["lv"] == 120
+    assert merged["np_max"] == 5
+    assert merged["np_lv"] == 1
+    # 同宝具等级时有多个副本，取其中等级最高的
+    tie = merge_rows([
+        {"svtId": 2301100, "lv": 1, "treasureDeviceLv1": 5},
+        {"svtId": 2301100, "lv": 90, "treasureDeviceLv1": 5},
+        {"svtId": 2301100, "lv": 120, "treasureDeviceLv1": 1},
+    ])["2301100"]
+    assert tie["np_max"] == 5 and tie["np_lv"] == 90 and tie["lv"] == 120
 
 
 def test_invalid_rows_are_skipped():
