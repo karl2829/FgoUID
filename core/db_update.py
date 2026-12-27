@@ -117,7 +117,7 @@ def _verify_db(path: Path, manifest: dict) -> None:
         if not ok or str(ok[0]).lower() != "ok":
             raise ValueError(f"SQLite integrity_check 失败：{ok}")
         user_ver = int(con.execute("PRAGMA user_version").fetchone()[0] or 0)
-        if user_ver and user_ver != int(manifest["schema_version"]):
+        if user_ver != int(manifest["schema_version"]):
             raise ValueError(f"DB user_version={user_ver} 与 manifest schema 不一致")
         for table, expected in (manifest.get("counts") or {}).items():
             try:

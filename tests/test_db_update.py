@@ -109,3 +109,28 @@ def test_bootstrap_runtime_copies_package_db(monkeypatch, tmp_path):
     runtime.write_bytes(b"existing")
     assert db._bootstrap_runtime(runtime) == runtime
     assert runtime.read_bytes() == b"existing"
+
+
+def test_published_db_requires_schema_user_version(monkeypatch, tmp_path):
+    new = tmp_path / "new.db"
+    import sqlite3
+    con = sqlite3.connect(str(new))
+    try:
+        con.execute("CREATE TABLE t (x INTEGER)")
+        con.execute("INSERT INTO t VALUES (1)")
+        con.commit()
+    finally:
+        con.close()
+    data = new.read_bytes()
+    runtime = tmp_path / "fgo.db"
+    runtime.write_bytes(b"old")
+    state = tmp_path / "db_update.json"
+    manifest = _manifest(data)
+
+    monkeypatch.setattr(db_update, "_latest_asset_urls", lambda: ("m", "d"))
+    monkeypatch.setattr(db_update, "_get_json", lambda url: manifest)
+    monkeypatch.setattr(db_update, "_download_db",
+                        lambda url, dest, **kw: dest.write_bytes(data))
+    r = db_update.check_and_update(force=True, runtime_path=runtime, state_path=state)
+    assert r["updated"] is False and "user_version" in r["error"]
+    assert runtime.read_bytes() == b"old"
