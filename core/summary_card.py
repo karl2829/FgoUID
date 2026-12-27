@@ -302,6 +302,8 @@ def _annual_zone(model: dict) -> str:
     cls_label = a.get("class_en") or a.get("class_cn")
     if cls_label:
         meta_parts.append(f'<span class="acls">{_esc(cls_label)}</span>')
+    if a.get("favorite"):
+        meta_parts.append('<span class="afav">中意</span>')
     if a.get("first_date"):
         meta_parts.append(f'<span>首次获得 <b>{_esc(a.get("first_date"))}</b></span>')
     meta_html = '<span class="ansep">·</span>'.join(meta_parts)

@@ -951,7 +951,8 @@ def test_class_names_use_english_gold_in_annual_battle_and_xp():
     assert '<div class="cname">Extra I</div>' in cols
     assert "弓兵" not in cols and "伪装者" not in cols and "额外Ⅰ" not in cols
     tpl = (summary_card.PKG / "templates" / "summary_card.html").read_text(encoding="utf-8")
-    assert ".anmeta .acls{" in tpl and ".bevent .cname{color:var(--gold-hi)" in tpl
+    assert ".anmeta .acls{" in tpl and ".anmeta .afav{" in tpl
+    assert ".bevent .cname{color:var(--gold-hi)" in tpl
     assert ".xpsmeta .xcls{" in tpl
 
 
@@ -974,7 +975,7 @@ def test_wall_avatars_staggered_and_limit_kept():
     assert "展示前 12 位" in note
 
 
-def test_annual_scoring_combines_rate_level_np_and_favorite():
+def test_annual_scoring_combines_rate_level_bond_and_favorite():
     model = _model(
         grid_year=[
             {"svt_id": 100, "name": "从者A", "count": 1, "pool_id": 501,
@@ -999,16 +1000,20 @@ def test_annual_scoring_combines_rate_level_np_and_favorite():
     data = summary.build(model, saved_at=_ts(2026, 12, 26), region="安卓",
                          meta=meta)
     a = data["annual_servant"]
-    # A 出货率最高但等级 90/今年获得 1；B 等级 120/今年获得 5 -> B 综合分胜出
+    # B 的宝具 5 -> 出货率 20% / 等级 20%；A 的宝具 1 -> 5% / 35%。
+    # B 同时拿到等级/获得/羁绊满归一，综合分 0.65；A 只有出货率最高，0.05。
     assert a["svt_id"] == 200 and a["lv"] == 120 and a["obtain"] == 5
+    assert a["np"] == 5 and a["favorite"] is False
     assert a["bond"] == 11
-    assert a["pool_rate"] == 1.0 and a["score"] == pytest.approx(0.5)
-    # 中意从者 10%：A 变中意后与 B 同为 0.5，按首次获得更晚（A）胜出
+    assert a["pool_rate"] == 1.0 and a["score"] == pytest.approx(0.65)
+    assert a["weights"] == {
+        "rate": 0.2, "lv": 0.2, "obtain": 0.25, "bond": 0.2, "favorite": 0.15}
+    # A 只有出货率最高；中意 +15% 也不足以反超 B
     model["push"] = {"svt_id": 100, "name": "从者A"}
     data2 = summary.build(model, saved_at=_ts(2026, 12, 26), region="安卓",
                           meta=meta)
-    assert data2["annual_servant"]["svt_id"] == 100
-    assert data2["annual_servant"]["score"] == pytest.approx(0.5)
+    assert data2["annual_servant"]["svt_id"] == 200
+    assert data2["annual_servant"]["score"] == pytest.approx(0.65)
     # 手动指定优先
     data3 = summary.build(model, saved_at=_ts(2026, 12, 26), region="安卓",
                           annual_svt_id=300, meta=meta)
@@ -1020,3 +1025,90 @@ def test_annual_scoring_combines_rate_level_np_and_favorite():
     assert "<span>今年获得</span><b>×1</b>" in html
     assert "<span>卡池出货率</span><b>1.00%</b>" in html
     assert "宝具" not in html
+
+
+@pytest.mark.parametrize(("np_lv", "rate_w", "lv_w"), [
+    ("1", 0.05, 0.35), ("2", 0.05, 0.35),
+    ("3", 0.10, 0.30), ("4", 0.10, 0.30),
+    ("5", 0.20, 0.20), ("6", 0.20, 0.20),
+])
+def test_annual_dynamic_weight_by_np(np_lv, rate_w, lv_w):
+    model = _model(
+        grid_year=[{"svt_id": 100, "name": "动态权重", "count": 1, "pool_id": 1,
+                    "ts": _ts(2026, 8, 8)}],
+        year_pool_draws=[{"gid": 1, "name": "池", "kind": "限定", "draws": 100, "ts": 0}],
+        pool_five={"1": 1},
+    )
+    meta = {"usv_raw": {"100": {"lv": "100", "treasureDeviceLv1": np_lv}},
+            "bonds": {"100": 5}}
+    a = summary.build_annual_servant(model, xp={}, annual_svt_id=100, meta=meta)
+    assert a["np"] == int(np_lv)
+    assert a["weights"]["rate"] == pytest.approx(rate_w)
+    assert a["weights"]["lv"] == pytest.approx(lv_w)
+    assert a["weights"]["obtain"] == pytest.approx(0.25)
+    assert a["weights"]["bond"] == pytest.approx(0.20)
+    assert a["weights"]["favorite"] == pytest.approx(0.15)
+    assert sum(a["weights"].values()) == pytest.approx(1.0)
+
+
+def test_annual_favorite_bonus_and_marker(monkeypatch):
+    model = _model(
+        grid_year=[
+            {"svt_id": 10, "name": "从者A", "count": 1, "pool_id": 601,
+             "ts": _ts(2026, 6, 1)},
+            {"svt_id": 20, "name": "从者B", "count": 1, "pool_id": 602,
+             "ts": _ts(2026, 7, 1)},
+        ],
+        year_pool_draws=[
+            {"gid": 601, "name": "池601", "kind": "限定", "draws": 100, "ts": 0},
+            {"gid": 602, "name": "池602", "kind": "限定", "draws": 100, "ts": 0},
+        ],
+        pool_five={"601": 1, "602": 1},
+        push={"svt_id": 20, "name": "从者B"},
+    )
+    monkeypatch.setattr(summary, "_load_pool_lists",
+                        lambda gids: ({601: [10], 602: [20]}, {}))
+    meta = {"usv_raw": {
+        "10": {"lv": "100", "treasureDeviceLv1": "2"},
+        "20": {"lv": "100", "treasureDeviceLv1": "2"},
+    }, "bonds": {"10": 5, "20": 5}}
+    data = summary.build(model, saved_at=_ts(2026, 12, 26), region="安卓",
+                         meta=meta)
+    a = data["annual_servant"]
+    assert a["svt_id"] == 20 and a["favorite"] is True
+    assert a["score"] == pytest.approx(0.15)
+    html = summary_html(data)
+    assert '<span class="afav">中意</span>' in html
+    assert "中意" in summary.text(data)
+
+
+def test_annual_small_sample_pool_rate_shrink(monkeypatch):
+    model = _model(
+        grid_year=[
+            {"svt_id": 100, "name": "小样本", "count": 1, "pool_id": 701,
+             "ts": _ts(2026, 7, 28)},
+            {"svt_id": 200, "name": "大样本", "count": 5, "pool_id": 702,
+             "ts": _ts(2026, 6, 18)},
+        ],
+        year_pool_draws=[
+            {"gid": 701, "name": "小池", "kind": "限定", "draws": 6, "ts": 0},
+            {"gid": 702, "name": "大池", "kind": "限定", "draws": 600, "ts": 0},
+        ],
+        pool_five={"701": 1, "702": 5},
+        push={"svt_id": 200, "name": "大样本"},
+    )
+    monkeypatch.setattr(summary, "_load_pool_lists",
+                        lambda gids: ({701: [100], 702: [200]}, {}))
+    meta = {"usv_raw": {
+        "100": {"lv": "90", "treasureDeviceLv1": "1"},
+        "200": {"lv": "120", "treasureDeviceLv1": "5"},
+    }, "bonds": {"100": 9, "200": 15}}
+    a = summary.build_annual_servant(model, xp={}, meta=meta)
+    assert a["svt_id"] == 200
+    assert a["pool_rate"] == pytest.approx(0.83, abs=0.01)
+    small = summary.build_annual_servant(model, xp={}, annual_svt_id=100, meta=meta)
+    assert small["pool_rate"] == 16.67   # 展示仍为原始出货率
+    # 评分先验：小样本 1/6 向 1% 收缩到 3.61%，大样本 5/600 为 0.84%
+    assert summary._annual_rate_for_score(1, 6) == pytest.approx(1.3 / 36 * 100)
+    assert summary._annual_rate_for_score(5, 600) == pytest.approx(5.3 / 630 * 100)
+    assert summary._annual_rate_for_score(0, 0) is None
