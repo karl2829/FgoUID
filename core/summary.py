@@ -29,14 +29,14 @@ from .rating import rating as _rating, style as _rating_style
 from . import player_identity
 
 # 年度从者综合评分（各项在候选间 min-max 归一化后加权，合计 1.0）：
-# 今年获得 25% + 羁绊 20% + 中意 15% + 是否本年度新实装 10% = 固定 70%；
-# 剩余 30% 由「等级 + 卡池出货率」共享（相比前一版各拿出 5% 给实装项）：
-# 出货率按该从者宝具等级取 5宝 15% / 3-4宝 5% / 1-2宝 0%，
-# 等级 = 30% − 出货率（5宝 15% / 3-4宝 25% / 1-2宝 30%）。
+# 今年获得 20% + 羁绊 20% + 中意 15% + 是否本年度新实装 10% = 固定 65%；
+# 卡池出货率不被动，按该从者宝具等级取 5宝 20% / 3-4宝 10% / 1-2宝 5%；
+# 等级 + 出货率共享 35%（即原等级 20% / 30% / 35% 各拿出 5% 给实装项）：
+# 等级 = 35% − 出货率（5宝 15% / 3-4宝 25% / 1-2宝 30%）。
 # 实装项是直接 1/0 指示（是就加满 10%，不做候选间归一化）。
-ANNUAL_WEIGHTS = {"obtain": 0.25, "bond": 0.20, "favorite": 0.15, "new_year": 0.10}
-ANNUAL_LV_RATE_SHARE = 0.30
-ANNUAL_RATE_WEIGHTS = ((5, 0.15), (3, 0.05), (1, 0.00))
+ANNUAL_WEIGHTS = {"obtain": 0.20, "bond": 0.20, "favorite": 0.15, "new_year": 0.10}
+ANNUAL_LV_RATE_SHARE = 0.35
+ANNUAL_RATE_WEIGHTS = ((5, 0.20), (3, 0.10), (1, 0.05))
 # 卡池出货率评分先向 1% 基准收缩（30 抽先验），避免小样本运气主导。
 ANNUAL_RATE_PRIOR_DRAWS = 30
 ANNUAL_RATE_PRIOR_PCT = 1.0
@@ -786,7 +786,7 @@ def _minmax(values: list[float]) -> list[float]:
 
 
 def _annual_rate_weight(np_lv: int) -> float:
-    """卡池出货率权重：宝具 5宝 20%、3-4宝 10%、1-2宝 5%。"""
+    """卡池出货率权重：宝具 5宝 20%、3-4宝 10%、1-2宝 5%（不受实装项挤压）。"""
     lv = max(1, int(np_lv or 0))
     for threshold, weight in ANNUAL_RATE_WEIGHTS:
         if lv >= threshold:
@@ -795,7 +795,7 @@ def _annual_rate_weight(np_lv: int) -> float:
 
 
 def _annual_lv_weight(np_lv: int) -> float:
-    """等级权重：与出货率共享 40%，动态补足（5宝20%/3-4宝30%/1-2宝35%）。"""
+    """等级权重：与出货率共享 35%，动态补足（5宝15%/3-4宝25%/1-2宝30%）。"""
     return ANNUAL_LV_RATE_SHARE - _annual_rate_weight(np_lv)
 
 
@@ -897,9 +897,9 @@ def build_annual_servant(model: dict, xp: dict | None = None,
     """年度从者：今年已获得的五星；手动指定优先，否则按综合评分选。
 
     综合评分（候选间 min-max 归一化后加权，合计 1.0）：
-    今年获得 25%、羁绊 20%、中意 15%、本年度新实装 10% 固定（实装项直接 0/10%）；
-    等级 + 卡池出货率共享 30%，出货率按宝具等级 5宝 15% / 3-4宝 5% / 1-2宝 0%，
-    等级为 30%−出货率；出货率评分向 1% 基准做 30 抽先验收缩。
+    今年获得 20%、羁绊 20%、中意 15%、本年度新实装 10% 固定（实装项直接 0/10%）；
+    卡池出货率按宝具等级 5宝 20% / 3-4宝 10% / 1-2宝 5%，等级为 35%−出货率；
+    出货率评分向 1% 基准做 30 抽先验收缩。
     """
     model = model or {}
     by = _year_five_map(model.get("grid_year") or [])

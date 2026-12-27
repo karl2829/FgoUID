@@ -1,7 +1,8 @@
 # 0012. 年度从者新增「本年度新实装 10%」并从出货率/等级各取 5%
 
-- 状态：accepted
+- 状态：superseded（加分来源由 0013 修订）
 - 日期：2026-12-27
+- 后续：[0013](0013-annual-new-bonus-source.md)
 - 相关：`docs/adr/0011-annual-dynamic-weights.md`、`docs/DATA-RULES.md` §2.7、`docs/modules/summary.md` §5.5、`core/summary.py`、`tests/test_summary.py`
 
 ## 背景
