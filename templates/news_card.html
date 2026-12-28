@@ -7,8 +7,8 @@
   --text-1:#F2EDE3; --text-2:#B7C3D6; --text-3:#8E9CB0;
   --gold-hi:#F5E3AE; --gold:#E3C36B; --gold-mid:#C9A227;
   --g60:rgba(201,162,39,.60);
-  --line:rgba(201,162,39,.30); --line-soft:rgba(255,255,255,.08);
-  --panel:rgba(10,18,32,.58); --panel-2:rgba(24,39,65,.62);
+  --panel:rgba(12,21,36,.55); --panel-line:rgba(201,162,39,.24);
+  --line-soft:rgba(255,255,255,.08);
   --metal-ring:linear-gradient(128deg,#6E5620 0%,#C9A227 9%,#F8EDCB 19%,#E8C877 31%,
                #A8862F 47%,#C9A227 63%,#F5E3AE 79%,#8A6E1A 93%,#C9A227 100%);
   --pad-x:48px;
@@ -29,76 +29,69 @@ body{padding:40px;background:#080d15;
   background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55) 20%,
              rgba(255,255,255,.14) 48%,rgba(255,255,255,0) 74%)}
 .sheen{position:absolute;left:-10%;right:-10%;top:-14%;height:40%;pointer-events:none;
-  background:radial-gradient(112% 70% at 26% -8%,rgba(201,162,39,.15),rgba(201,162,39,0) 62%)}
+  background:radial-gradient(112% 70% at 26% -8%,rgba(201,162,39,.12),rgba(201,162,39,0) 62%)}
 .corner{position:absolute;width:34px;height:34px;z-index:6;pointer-events:none;opacity:.85}
 .corner.tl{left:14px;top:14px;border-left:1.5px solid var(--gold);border-top:1.5px solid var(--gold);border-radius:4px 0 0 0}
 .corner.tr{right:14px;top:14px;border-right:1.5px solid var(--gold);border-top:1.5px solid var(--gold);border-radius:0 4px 0 0}
 .corner.bl{left:14px;bottom:14px;border-left:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);border-radius:0 0 0 4px}
 .corner.br{right:14px;bottom:14px;border-right:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);border-radius:0 0 4px 0}
 
-/* 页眉 */
-.hd{position:relative;z-index:1;display:flex;align-items:flex-start;justify-content:space-between;
-  gap:24px;padding:38px var(--pad-x) 0}
+/* 页眉：只留眉题 + 标题 + 发布时间（标题已是“维护公告”，不再重复标签） */
+.hd{position:relative;z-index:1;padding:32px var(--pad-x) 0}
 .eyebrow{font-size:15px;color:#8E9CB0;letter-spacing:.20em}
-.eyebrow b{color:var(--gold);font-weight:400}
-h1{font-size:44px;line-height:1.28;color:var(--gold-hi);margin-top:14px;letter-spacing:.04em;
+.eyebrow b{color:var(--gold-mid);font-weight:400;letter-spacing:.20em}
+h1{font-size:44px;line-height:1.3;color:#F7F0E2;margin-top:12px;letter-spacing:.04em;
   text-shadow:0 2px 10px rgba(0,0,0,.50);word-wrap:break-word}
-.meta{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:14px;
-  color:var(--text-3);letter-spacing:.03em}
-.meta b{color:var(--text-2);font-weight:400}
-.tag{flex:0 0 auto;margin-top:6px;font-size:14px;letter-spacing:.12em;color:var(--gold-hi);
-  padding:6px 13px 7px;border-radius:6px;border:1px solid rgba(227,195,107,.45);
-  background:rgba(201,162,39,.10)}
-
-.rule{height:1px;margin:24px var(--pad-x) 0;
+.meta{margin-top:10px;font-size:14px;color:var(--text-3);letter-spacing:.03em}
+.rule{height:1px;margin:20px var(--pad-x) 0;
   background:linear-gradient(90deg,rgba(201,162,39,0) 0%,var(--g60) 10%,
              rgba(245,227,174,.78) 50%,var(--g60) 90%,rgba(201,162,39,0) 100%)}
 
-/* 开场说明（弱化，不抢维护时间与内容） */
-.summary{margin:16px var(--pad-x) 0;font-size:14.5px;line-height:1.75;
-  color:#98A6BA;letter-spacing:.01em}
+/* 开场说明：按句分行，弱化但不省略（大维护可能含卸载重装提示） */
+.summary{margin:14px var(--pad-x) 0;font-size:15px;line-height:1.8;
+  color:#A3B1C6;letter-spacing:.01em}
+.summary .para{margin-top:5px}
 
 /* 维护时间主信息 */
-.band{display:flex;align-items:center;gap:18px;margin:20px var(--pad-x) 0;
-  padding:20px 24px;border-radius:14px;background:var(--panel);
-  border:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+.band{display:flex;align-items:center;gap:16px;margin:16px var(--pad-x) 0;
+  padding:18px 22px;border-radius:14px;background:var(--panel);
+  border:1px solid var(--panel-line)}
 .band .k{flex:0 0 auto;font-size:14px;color:var(--text-3);letter-spacing:.10em}
-.band .d2{flex:0 0 auto;font-size:20px;color:var(--text-1);letter-spacing:.02em}
+.band .d2{flex:0 0 auto;font-size:19px;color:var(--text-1);letter-spacing:.02em}
 .band .v{font-size:36px;line-height:1.15;color:var(--gold-hi);letter-spacing:.01em;
   font-variant-numeric:tabular-nums}
 
-/* 分节 */
-.block{margin:24px var(--pad-x) 0}
+/* 分节：金色小竖条 + 标题，只留必需信息 */
+.block{margin:20px var(--pad-x) 0}
 .bh{display:flex;align-items:center;gap:10px}
-.bh i{display:block;width:4px;height:18px;border-radius:2px;background:var(--gold)}
+.bh i{display:block;width:4px;height:18px;border-radius:2px;background:rgba(201,162,39,.85)}
 .bh b{font-weight:400;font-size:20px;color:var(--text-1);letter-spacing:.06em}
-.bh s{text-decoration:none;font-size:13px;color:var(--text-3);letter-spacing:.06em}
-.items{margin-top:8px;border-top:1px solid var(--line-soft)}
-.it{display:flex;gap:14px;padding:11px 0;border-bottom:1px solid var(--line-soft);
-  font-size:16px;line-height:1.65;color:var(--text-2)}
+.items{margin-top:6px;border-top:1px solid var(--line-soft)}
+.it{display:flex;gap:14px;padding:10px 0;border-bottom:1px solid var(--line-soft);
+  font-size:17px;line-height:1.7;color:var(--text-2)}
 .it:last-child{border-bottom:0}
-.it i{flex:0 0 24px;font-style:normal;color:var(--gold);font-size:15px;
-  font-variant-numeric:tabular-nums;line-height:1.75}
+.it i{flex:0 0 24px;font-style:normal;color:#CDB273;font-size:15px;
+  font-variant-numeric:tabular-nums;line-height:1.9}
 .it span{flex:1 1 auto;min-width:0;white-space:normal;word-wrap:break-word}
 
-/* 维护补偿 */
-.comp{margin-top:10px;padding:16px 22px;border-radius:14px;background:var(--panel-2);
-  border:1px solid var(--line-soft)}
-.comp .row{display:flex;align-items:baseline;gap:16px;padding:7px 0}
+/* 维护补偿：与维护时间同一种低调面板；只高亮补偿内容 */
+.comp{margin-top:8px;padding:14px 22px;border-radius:14px;background:var(--panel);
+  border:1px solid var(--panel-line)}
+.comp .row{display:flex;align-items:baseline;gap:16px;padding:6px 0}
 .comp .row i{flex:0 0 96px;font-style:normal;font-size:14px;color:var(--text-3);
   letter-spacing:.04em}
-.comp .row b{flex:1 1 auto;font-weight:400;font-size:16px;color:var(--text-1);
-  line-height:1.6;word-wrap:break-word}
-.comp .row b.hl{font-size:19px;color:var(--gold-hi);letter-spacing:.02em}
+.comp .row b{flex:1 1 auto;font-weight:400;font-size:17px;color:var(--text-1);
+  line-height:1.65;word-wrap:break-word}
+.comp .row b.hl{font-size:20px;color:var(--gold-hi);letter-spacing:.02em}
 
 .orn{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:8px;
-  margin:24px var(--pad-x) 8px}
+  margin:20px var(--pad-x) 6px}
 .orn i{flex:1;height:1px;background:linear-gradient(90deg,rgba(201,162,39,0),var(--g60))}
 .orn i:last-child{background:linear-gradient(90deg,var(--g60),rgba(201,162,39,0))}
 .orn b{width:7px;height:7px;display:block;transform:rotate(45deg);background:var(--gold);
   box-shadow:0 0 0 3px #131E33, 0 0 0 4px var(--g60), 0 0 12px rgba(227,195,107,.45)}
 .foot{position:relative;z-index:1;display:flex;justify-content:center;
-  padding:8px var(--pad-x) 24px}
+  padding:6px var(--pad-x) 20px}
 .foot .l1{font-size:13.5px;color:#8E9CB0;letter-spacing:.02em;text-align:center}
 </style></head><body>
 <div class="card"><div class="inner">
@@ -108,17 +101,14 @@ h1{font-size:44px;line-height:1.28;color:var(--gold-hi);margin-top:14px;letter-s
 <div class="sheen"></div>
 
 <div class="hd">
-  <div style="min-width:0">
-    <div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>官 网 公 告</b></div>
-    <h1>{{TITLE}}</h1>
-    <div class="meta">{{META}}</div>
-  </div>
-  <div class="tag">{{KIND}}</div>
+  <div class="eyebrow">F G O U I D&nbsp;&nbsp;／&nbsp;&nbsp;<b>官 网 公 告</b></div>
+  <h1 style="font-size:{{TITLE_SIZE}}px">{{TITLE}}</h1>
+  <div class="meta">{{META}}</div>
 </div>
 
 <div class="rule"></div>
 
-<div class="summary">{{SUMMARY}}</div>
+{{SUMMARY}}
 
 {{TIME_BAND}}
 

@@ -2,8 +2,8 @@
 """官网公告卡（暗金公共骨架）：维护公告推送用。
 
 输入是 news 表的一行；输出 1080 宽的截图卡。外框/页眉/装饰/.rule/.orn/居中页脚
-与其它卡片一致，正文改为简洁易读的“维护时间 → 维护内容 → 维护补偿”层级。
-渲染失败时调用方回落纯文字。
+与其它卡片一致，正文按“开场说明（按句分段）→ 维护时间 → 维护内容 → 维护补偿”
+简洁排版；渲染失败时调用方回落纯文字。
 """
 from __future__ import annotations
 
@@ -19,7 +19,6 @@ from . import render, store
 PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "news_card.html"
 
-KIND_CN = {"维护": "维　护", "活动": "活　动", "召唤": "召　唤", "公告": "公　告"}
 SOURCE = "数据来源　游戏官网　｜　版权所有　TYPE-MOON / FGO PROJECT"
 
 
@@ -36,12 +35,39 @@ def _clean(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def _text_units(text: str) -> float:
+    """估算文字宽度：中文约 1em，ASCII 约 0.55em。"""
+    return sum(1.0 if ord(ch) > 0x2E7F else 0.55 for ch in text)
+
+
+def _title_size(title: str) -> int:
+    """长标题降字号：正常 44px；超过一行依次 40/36/34px，避免挤成两行以上。"""
+    units = _text_units(title)
+    for size in (44, 40, 36, 34):
+        if units * size <= 900:
+            return size
+    return 34
+
+
+def _summary_block(item: dict, summary: str) -> str:
+    """开场说明按句号/叹号/问号分段；无内容时返回空串（不留空白块）。"""
+    text = _clean(item.get("intro") or summary)
+    if not text:
+        return ""
+    if len(text) > 400:
+        text = text[:400].rstrip() + "……"
+    sentences = [x.strip() for x in re.split(r"(?<=[。！？])", text) if x.strip()]
+    if not sentences:
+        sentences = [text]
+    paras = "".join(f'<div class="para">{_html.escape(x)}</div>' for x in sentences)
+    return f'<div class="summary">{paras}</div>'
+
+
+
 def news_html(item: dict) -> str:
     esc = _html.escape
     title = _clean(item.get("title", ""))
     summary = _clean(item.get("summary", ""))
-    if len(summary) > 260:
-        summary = summary[:260].rstrip() + "……"
     meta = [f"发布　{esc(_clean((item.get('ctime') or '')[:16]))}"]
     WEEK = "一二三四五六日"
 
@@ -74,8 +100,8 @@ def news_html(item: dict) -> str:
             f'<div class="it"><i>{i}</i><span>{esc(_clean(str(x)))}</span></div>'
             for i, x in enumerate(items[:12], start=1)
         )
-        items_block = (f'<div class="block"><div class="bh"><i></i><b>维护内容</b>'
-                       f'<s>{len(items)} 项</s></div><div class="items">{rows}</div></div>')
+        items_block = (f'<div class="block"><div class="bh"><i></i><b>维护内容</b></div>'
+                       f'<div class="items">{rows}</div></div>')
 
     comp = (item.get("comp") or "").strip()
     comp_time = (item.get("comp_time") or "").strip()
@@ -92,19 +118,18 @@ def news_html(item: dict) -> str:
         comp_block = ('<div class="block"><div class="bh"><i></i><b>维护补偿</b></div>'
                       f'<div class="comp">{"".join(rows)}</div></div>')
 
-    intro = (item.get("intro") or "").strip() or summary
-    note = esc(intro[:260]) + ("……" if len(intro) > 260 else "") if intro else ""
+    summary_block = _summary_block(item, summary)
 
     html = TEMPLATE.read_text(encoding="utf-8")
     for key, val in {
         "TITLE": esc(title),
-        "KIND": KIND_CN.get(item.get("kind", ""), esc(item.get("kind", "公告"))),
+        "TITLE_SIZE": str(_title_size(title)),
         "META": "<span>　·　</span>".join(meta),
         "SOURCE": SOURCE,
         "TIME_BAND": time_band,
         "ITEMS_BLOCK": items_block,
         "COMP_BLOCK": comp_block,
-        "SUMMARY": note,
+        "SUMMARY": summary_block,
     }.items():
         html = html.replace("{{%s}}" % key, val)
     left = [m for m in html.split("{{") if "}}" in m and m.split("}}")[0].isupper()]
