@@ -132,7 +132,7 @@ depends: []
 | 待强化 | `templates/strengthen_card.html` | `core/strengthen_card.py` | 数据来自 `svt_strengthening`；`fgo待强化` / `fgo强化 <从者>` |
 | 图鉴/档案/总结等 | 各自模板 | 对应模块 | 见 modules 索引 |
 | 阵容 / 关卡配置 / 阵容操作 | `templates/teams_card2.html`、`templates/quest_config_card.html`、`templates/teams_action.html` | `core/teams_ui.py`、`core/quest_config_card.py`、`core/teams_action.py` | 三卡均接入本节公共骨架（外框/内框、top-gloss/sheen、四角、页眉后 `.rule`、结尾 `.orn`、居中 13.5px 页脚）；保留 `--pad-x:40px`（面板坐标 1000 / 关卡 4×242 网格 / 操作 `.lu` 1000），标题 44px、眉题 13px；页脚来源严格按 CARD-STYLE §〇：阵容=`Chaldea`、关卡配置=`fgo-wiki・Atlas Academy API`、操作=`Chaldea・fgo-wiki・Atlas Academy API` |
-| 旅程记录 | `templates/journey_card.html` | `core/journey_card.py` | 主视觉合并昵称/圣晶石/中意从者；四数据条 → 时间轴 → 无框冠位 7 席；数据时间放页眉 |
+| 旅程记录 | `templates/journey_card.html` | `core/journey_card.py` | 主视觉合并昵称/圣晶石/中意从者；四数据条 → 时间轴（右侧「现在+章节」内容自适应，连线随章节名伸缩）→ 无框冠位 7 席；数据时间放页眉 |
 | 御主档案 | `templates/profile_card.html` | `core/account_card.py` | 冠位助战 7 席一行，与旅程共用 `core/grand_view.py` |
 
 > 卡种规则改动时，同步更新本表与对应模块文档；模板改动后清 `cards/*.img`。
