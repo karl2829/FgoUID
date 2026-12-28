@@ -21,7 +21,7 @@
 | 模块 | 对应功能 | 数据来源 |
 |---|---|---|
 | 礼装羁绊加成 [bond-bonus.md](bond-bonus.md) | `fgo羁绊加成`、`fgo羁绊户口` | 公共 wiki：`bond_bonus` / `bond_bonus_svt` / `servant_entities` |
-| wiki 数据与卡片 [wiki-data.md](wiki-data.md) | `fgo从者`、`fgo立绘`、`fgo从者技能`、`fgo从者宝具`、`fgo从者追加技能`、`fgo从者职阶技能`、`fgo从者素材`/`fgo<从者>素材`、`fgo礼装`、`fgo御主衣服`、`fgo待强化`、`fgo强化`、`fgo羁绊礼装`、`fgo特性`、`fgo从者特性 <特性> [职阶]`/`fgo<特性>特性从者 [职阶]`、`fgo特攻`、`fgo从者特攻 <类别> [职阶]`、`fgo从者特攻对象 <从者> [类别]` | 公共 wiki / Atlas CDN；不读登录快照 |
+| wiki 数据与卡片 [wiki-data.md](wiki-data.md) | `fgo从者`、`fgo立绘`、`fgo从者技能`、`fgo从者宝具`、`fgo从者追加技能`、`fgo从者职阶技能`、`fgo从者素材`/`fgo<从者>素材`、`fgo礼装`、`fgo御主衣服`、`fgo待强化`、`fgo强化`、`fgo羁绊礼装`、`fgo特性`、`fgo从者特性 <特性> [职阶]`/`fgo<特性>特性从者 [职阶]`、`fgo特攻`、`fgo从者特攻 <类别> [职阶]`、`fgo从者特攻对象 <从者> [类别]`、`fgo抽卡期望 [四星]` | 公共 wiki / Atlas CDN；不读登录快照 |
 | 素材掉落 [material-drop.md](material-drop.md) | `fgo素材 <素材名> [常驻|活动|全部]`（`fgo刷素材 <素材名>`） | 公共 wiki：`item_names` / `material_drop_quests`（Atlas JP 自由本/白纸化/常驻戴冠战/近一年活动样本，只查可刷取，CN 素材名/地点优先；输出规则见模块文档）|
 | Chaldea 阵容 [chaldea.md](chaldea.md) | `fgo阵容`（别名 `fgo配队`/`fgo队伍`）、`fgo阵容配置`、`fgo阵容敌方配置`、`N操作` | Chaldea；关卡配置/操作另用 Atlas Academy API + fgo-wiki（页脚按卡固定，见 CARD-STYLE §〇） |
 
@@ -30,7 +30,7 @@
 
 | 类型 | 模块 | 文档 | 主要代码 | 测试 | 依赖 | 状态 |
 |---|---|---|---|---|---|---|
-| 业务 | wiki 数据与卡片 | [wiki-data.md](wiki-data.md) | `tools/sync_*.py`、`core/card.py`、`core/db.py`、`core/ce_card.py`、`core/mystic_card.py`、`core/strengthen_card.py`、`core/servant_detail.py`、`core/servant_detail_card.py`、`core/servant_material.py`、`core/servant_material_card.py` | `test_sync_all.py`、`test_data_contract.py`、`test_daily_sync.py`、`test_servant_card.py`、`test_servant_material.py`、`test_servant_material_card.py`、`test_jp_translation.py` | — | **stable** |
+| 业务 | wiki 数据与卡片 | [wiki-data.md](wiki-data.md) | `tools/sync_*.py`、`core/card.py`、`core/db.py`、`core/ce_card.py`、`core/mystic_card.py`、`core/strengthen_card.py`、`core/servant_detail.py`、`core/servant_detail_card.py`、`core/servant_material.py`、`core/servant_material_card.py`、`core/gacha_expectation.py`、`core/gacha_expectation_card.py`、`templates/gacha_expectation_card.html`、`tools/sync_gacha_probability.py` | `test_sync_all.py`、`test_data_contract.py`、`test_daily_sync.py`、`test_servant_card.py`、`test_servant_material.py`、`test_servant_material_card.py`、`test_gacha_expectation.py`、`test_gacha_expectation_card.py`、`test_jp_translation.py` | — | **stable** |
 | 业务 | 别名系统 | [alias.md](alias.md) | `core/aliases.py`、`core/alias_card.py`、`core/db.py` | `test_aliases.py`、`test_alias_card.py`、`test_query_rules.py` | wiki-data | **stable** |
 | 业务 | 礼装羁绊加成 | [bond-bonus.md](bond-bonus.md) | `core/bond_rank.py`、`core/bond_rank_card.py`、`tools/sync_bond_bonus*.py` | `test_bond_cond.py` | wiki-data | **stable** |
 | 业务 | 卡池与活动 | [gacha-event.md](gacha-event.md) | `core/gacha_card.py`、`core/calendar_card.py` | `test_calendar_card.py`、`test_news.py`、`test_year_pools.py`、`test_pool_window.py` | wiki-data | **stable** |

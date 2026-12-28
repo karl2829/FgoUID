@@ -71,6 +71,7 @@
 | `quest_config_card.html` | 关卡配置卡（`fgo阵容配置` / `fgo阵容敌方配置`）|
 | `material_drop_card.html` | 素材掉落卡（`fgo素材` / `fgo刷素材`）|
 | `servant_material_card.html` | 从者素材需求/规划卡（`fgo从者素材` / `fgo从者素材规划`）|
+| `gacha_expectation_card.html` | 抽卡期望表（`fgo抽卡期望` / `fgo抽卡期望 四星`）|
 | `settings_card.html` | 设置卡（`fgo设置`）|
 | `waifu_card.html` | 今日老婆/老公（粉主题，无 `.inner` 星点）|
 | `news_card.html` | 公告推送卡（订阅维护公告 / `fgo公告测试`；暗金公共骨架，不在帮助卡指令内）|

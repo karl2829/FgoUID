@@ -5,9 +5,9 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from core import (calendar_card, ce_card, gacha_card, help_card, journey_card,
-                  news_card, servant_art, servant_detail_card, servant_material_card,
-                  tokou_card, trait_card)
+from core import (calendar_card, ce_card, gacha_card, gacha_expectation_card,
+                  help_card, journey_card, news_card, servant_art, servant_detail_card,
+                  servant_material_card, tokou_card, trait_card)
 
 ROOT = Path(__file__).resolve().parent.parent
 TPL = ROOT / "templates"
@@ -59,6 +59,7 @@ MODULE = {
     "servant_material_card.PERSONAL_FOOT": (servant_material_card.PERSONAL_FOOT,
                                             "游戏登录快照・fgo-wiki・Atlas Academy API"),
     "trait_card.FOOT": (trait_card.FOOT, "fgo-wiki"),
+    "gacha_expectation_card.FOOT": (gacha_expectation_card.FOOT, "fgo-wiki"),
     "tokou_card.FOOT": (tokou_card.FOOT, "fgo-wiki"),
 }
 
@@ -108,6 +109,7 @@ def test_placeholder_templates_and_settings():
         "servant_detail_card.html": "{{FOOT}}",
         "servant_material_card.html": "{{FOOT}}",
         "trait_card.html": "{{FOOT}}",
+        "gacha_expectation_card.html": "{{FOOT}}",
         "tokou_card.html": "{{FOOT}}",
     }
     for tpl, ph in expect_ph.items():

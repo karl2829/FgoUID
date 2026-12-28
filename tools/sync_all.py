@@ -71,6 +71,8 @@ STEPS = [
      ("material_drop_quests", "SELECT COUNT(*) FROM material_drop_quests")),
     ("sync_servant_materials.py", "从者素材需求（wiki 机器契约）",
      ("servant_materials", "SELECT COUNT(*) FROM servant_materials")),
+    ("sync_gacha_probability.py", "抽卡概率规则（wiki 机器契约）",
+     ("gacha_probability", "SELECT COUNT(*) FROM gacha_probability")),
 ]
 
 

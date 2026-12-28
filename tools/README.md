@@ -84,6 +84,7 @@ git config core.hooksPath .githooks         # 安装本地 pre-commit 钩子（�
 | `make_pool_short.py` | 生成卡池短名表 `overrides/gacha_short.json`（卡片上的一行池名）|
 | `sync_servant_cno.py` | 补全 servant_cno（图鉴编号 ↔ 内部 svtId） |
 | `sync_servant_materials.py` | 从 fgo-wiki `data/servant_materials.json` 同步灵基/技能/追加技能素材需求到 `servant_materials` |
+| `sync_gacha_probability.py` | 从 fgo-wiki `data/gacha_probability.json` 同步全局抽卡概率/保底规则到 `gacha_probability`（单行 JSON）|
 | `sync_shops.py` | 把 Atlas 的商店表写进 fgo.db（shop_names），用于识别每月兑换项 |
 | `sync_voice.py` | 读 wiki `data/voices.json` 写 `svt_voice`（只取文字，不碰音频） |
 

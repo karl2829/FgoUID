@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+
 from .runtime import (
     Bot,
     CLASS_CN,
@@ -109,6 +111,30 @@ async def fgo_art(bot: Bot, ev: Event):
     arg = (ev.text or "").strip()
     arg, region = _split_region(arg)
     await _send_art_arg(bot, ev, arg, region)
+
+@sv.on_command("抽卡期望", block=True)
+async def fgo_gacha_expectation(bot: Bot, ev: Event):
+    if _rate_limited(bot, ev):
+        return
+    from ..core import gacha_expectation, gacha_expectation_card
+
+    rarity = gacha_expectation.parse_rarity((ev.text or "").strip())
+    if rarity is None:
+        return await bot.send("用法：fgo抽卡期望 [五星/四星]\n例如：fgo抽卡期望 四星")
+    try:
+        model = gacha_expectation.build(rarity)
+    except gacha_expectation.GachaExpectationError as e:
+        return await bot.send(f"抽卡概率数据暂不可用：{e}")
+    if image_on(ev):
+        try:
+            png = await asyncio.wait_for(
+                gacha_expectation_card.get_png(model, quality_of(ev)), timeout=60)
+            if png:
+                return await bot.send(MessageSegment.image(png))
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"[FGOUID] 抽卡期望卡渲染失败，降级文字：{e}")
+    await bot.send(gacha_expectation.format_text(model))
+
 
 @sv.on_fullmatch("特性", block=True)
 async def fgo_trait_index(bot: Bot, ev: Event):

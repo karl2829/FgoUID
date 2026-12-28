@@ -2,7 +2,7 @@
 
 | 路径 | 内容 | 进 git？ |
 |---|---|---|
-| `fgo.db` | 冻结 bootstrap 自包含索引（从者/礼装/卡池/关卡/别名/台词/素材需求）| ✅ 是（开箱可用；每日新版本走 Release，不在 master）|
+| `fgo.db` | 冻结 bootstrap 自包含索引（从者/礼装/卡池/关卡/别名/台词/素材需求/抽卡概率规则）| ✅ 是（开箱可用；每日新版本走 Release，不在 master）|
 | `meta.json` | 数据快照的版本与条数（帮助卡页脚展示）| ✅ |
 | `fgo_protocol.json` | 游戏接口协议字段定义 | ✅ |
 | `FGOUID/users/` | 每个 QQ 的汇总档（`<uid>.json.gz`）| ❌ 忽略 |

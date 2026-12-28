@@ -44,6 +44,7 @@ def test_sync_tools_read_wiki_artifacts():
         "sync_ce.py": "ce_details.json",
         "sync_mystic.py": "mystic_codes.json",
         "fix_default_aliases.py": "alias_exceptions.json",
+        "sync_gacha_probability.py": "gacha_probability.json",
     }
     for name, artifact in expected.items():
         src = (TOOLS / name).read_text(encoding="utf-8")
@@ -185,6 +186,30 @@ def test_ce_jp_names_filled_from_jp_export():
         con.close()
     assert jp == "カレイドスコープ"
     assert same < total * 0.15, f"还有 {same}/{total} 张礼装没有日文名"
+
+
+def test_gacha_probability_table_loaded():
+    """抽卡概率全局规则已同步进 bootstrap：单行 JSON、schema=1、五星/四星单 UP 与保底值正确。"""
+    import json
+    import sqlite3
+
+    from core.db import DB_PATH
+
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+    try:
+        rows = con.execute(
+            "SELECT id, schema_version, verified_at, data FROM gacha_probability").fetchall()
+    finally:
+        con.close()
+    assert len(rows) == 1 and rows[0][0] == 1
+    assert rows[0][1] == 1 and rows[0][2] == "2026-12-28"
+    payload = json.loads(rows[0][3])
+    assert payload["pickup_rates"]["servant"]["5"]["1"] == 0.008
+    assert payload["pickup_rates"]["servant"]["4"]["1"] == 0.021
+    ten = payload["summon"]["ten_pull"]
+    assert ten["base_draws"] == 10 and ten["bonus_draws"] == 1 and ten["total_draws"] == 11
+    assert payload["pity"]["threshold_summons"] == 330
+    assert payload["pity"]["equivalent_cost_quartz_at_ten_pull"] == 900
 
 
 def test_material_drop_tables_loaded():
