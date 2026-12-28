@@ -63,13 +63,31 @@ def test_override_alias_keeps_builtin_targets():
     assert alias_types("所长") == {"servant"}
 
 
-def test_sync_formal_names_from_canonical_titles(tmp_path):
+def test_sync_from_wiki_loads_contract_aliases(tmp_path):
+    """正式名/自身 cno 过滤在 wiki 生成契约时完成；FGOUID 只按契约落 aliases。"""
+    import json
     from tools import sync_from_wiki
 
-    svt = tmp_path / "entities" / "servants"
-    ce = tmp_path / "entities" / "craft-essences"
-    svt.mkdir(parents=True); ce.mkdir(parents=True)
-    (svt / "9947530.md").write_text("# 马里斯·迦勒底亚斯｜マリス・カルデアス\n", encoding="utf-8")
-    (ce / "1.md").write_text("# 测试礼装｜テスト礼装\n", encoding="utf-8")
-    names = sync_from_wiki.load_formal_names(tmp_path)
-    assert {"马里斯·迦勒底亚斯", "マリス・カルデアス", "测试礼装", "テスト礼装"} <= names
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "servants_base.json").write_text(json.dumps({
+        "schema_version": 1,
+        "items": {
+            "1": {"name_cn": "测试从者", "name_jp": "テスト", "aliases": ["测试别名"],
+                  "cn_released": 1},
+            "2": {"name_cn": "未实装", "name_jp": "未実装", "aliases": ["未实装别名"],
+                  "cn_released": 0},
+        }}, ensure_ascii=False), encoding="utf-8")
+    (data / "craft_essences.json").write_text(json.dumps({
+        "schema_version": 1, "items": {}}, ensure_ascii=False), encoding="utf-8")
+    (data / "events_gacha.json").write_text(json.dumps({
+        "schema_version": 1, "events": [], "gacha": []}, ensure_ascii=False), encoding="utf-8")
+    sync_from_wiki.build(tmp_path, tmp_path / "fgo.db")
+    con = sqlite3.connect(tmp_path / "fgo.db")
+    try:
+        rows = con.execute(
+            "SELECT alias, entity_id, region FROM aliases ORDER BY entity_id, region").fetchall()
+        assert rows == [("测试别名", "1", "CN"), ("测试别名", "1", "JP"),
+                        ("未实装别名", "2", "JP")]
+    finally:
+        con.close()

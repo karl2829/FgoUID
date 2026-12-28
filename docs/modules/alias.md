@@ -16,7 +16,7 @@ depends: [wiki-data, search-routing]
   内置别名的硬规则：**一个别名只命中一个条目**；命中不了唯一目标的别名直接删掉。
 - 给谁用：自由查询 `fgo<词>`、`fgo别名`、别名添加/删除、卡片显示，以及按从者名查询的指令（含 `fgo从者特攻对象 <从者>`，走 `find_servants`）。
 - 关键文件：`core/aliases.py`（自定义别名存储）、`core/alias_card.py`（别名卡）、
-  `core/db.py`（内置别名查询）、`tools/sync_from_wiki.py`（内置别名落库）。
+  `core/db.py`（内置别名查询）、`tools/sync_from_wiki.py`（内置别名落库；解析/过滤在 wiki `scripts/gen_db_contracts.py`）。
 - **不要做**：把图鉴编号当别名；把正式名当别名；保留拼音缩写；让内置别名可删。
 
 ## 1. 需求背景与目标
@@ -32,14 +32,14 @@ depends: [wiki-data, search-routing]
 
 - 实体类型：`servant` / `ce` / `mystic`。
 - 内置别名来源：`<wiki>/data/alias_map.json`（人工维护 + Mooncell 昵称整理），
-  先跑 `<wiki>/scripts/clean_aliases.py` 清理，再经 `sync_from_wiki.py` 写入
-  `aliases(alias, entity_type, entity_id, region)`。
+  先跑 `<wiki>/scripts/clean_aliases.py` 清理，再由 wiki `scripts/gen_db_contracts.py::build_servants_base`
+  过滤正式名/自身 cno，生成 `data/servants_base.json` 并在 FGOUID `sync_from_wiki.py` 落 `aliases` 表。
 - **正式名不写别名表**：从者/礼装/御主衣服/活动的正式名走各自 `name` 字段查询，
   别名表只放真正的叫法。2026-12-16 起正式名集合也包含 JP-only 从者的中文试译名
   （canonical 标题 `# 中文译名｜日文原名`；fgo-wiki `clean_aliases.py` 纳入），因此「代达罗斯」等
   中文试译正式名直接从内置别名表删除，不能再作为别名重复命中。
   2026-12-20 补充：正式名会随每日同步变化（如 9947530 中文试译名转正为「马里斯·迦勒底亚斯」），
-  `sync_from_wiki.py::load_formal_names` 直接读当前 canonical 标题并在写 `aliases` 前过滤，
+  wiki `scripts/gen_db_contracts.py::_load_formal_names` 直接读当前 canonical 标题并在生成契约前过滤，
   不再依赖 wiki `alias_map.json` 是否已重新跑过 `clean_aliases.py`。
 - 自定义别名：`<data>/FGOUID/user_aliases.json`，全局 `bot` 桶（老的 `g:`/`u:` 分桶会自动并入）。
 - 编号规则见 [`../GLOSSARY.md`](../GLOSSARY.md) 第三节。
@@ -108,7 +108,7 @@ depends: [wiki-data, search-routing]
 
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
-| 内置写入 | `tools/sync_from_wiki.py::load_aliases/load_formal_names` | 读 `alias_map.json`；写 `aliases` 前按当前 canonical 标题过滤所有正式名（含新转正试译名）；跳过等于自身 cno 的纯数字 |
+| 内置写入 | wiki `scripts/gen_db_contracts.py::build_servants_base` → `tools/sync_from_wiki.py` | 读 `alias_map.json` + canonical 标题，过滤所有正式名（含新转正试译名）与等于自身 cno 的纯数字，写 `data/servants_base.json`；FGOUID 只按契约写 `aliases` |
 | 清理 | `<wiki>/scripts/clean_aliases.py` | 正式名/拼音/歧义清理，同角色指向本体 |
 | 正式名校验 | `core/db.py::entity_name_exists` | 添加别名时拒绝正式名 |
 | 内置修正 | `tools/fix_default_aliases.py` | 同名从者的别名按职阶/编号归位 |

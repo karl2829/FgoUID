@@ -249,13 +249,14 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 
 ### 6.2 `sync_from_wiki.py`
 
-- 从者：解析 canonical MD → `servant_entities`；别名写 `aliases`（正式名不写、纯数字等于自身 cno 的跳过）。基础从者 MD 读取将在阶段 B 收口为契约。
-- 礼装：单行 `craft_essences`；效果取「中文（未实装取日文）」；日文名优先 `data/ce_names_jp.json`（canonical 已回填）。礼装 MD/raw 的收口见阶段 B。
+- 基础表全部从 wiki `data/*.json` 契约读取，FGOUID 不再解析 wiki MD/raw：
+  - `data/servants_base.json` → `servant_entities` + `aliases`（别名由 wiki `gen_db_contracts.py::build_servants_base` 按正式名/自身 cno 过滤；CN 实装写 CN/JP 两行，否则只写 JP）；
+  - `data/craft_essences.json` → `craft_essences`（单行；效果取中文，未实装取日文）；
+  - `data/events_gacha.json` → `events` / `gacha`（含 raw banner/UP 回填，按 ID+region 各存一行）。
 - 立绘：`sync_cards_all` 直接使用 wiki `servant_cards.json` 契约里的 `art_urls`（wiki 生成时从 raw 提取；CN_TL 用 JP 桶）；不再读 wiki raw；
   礼装 `ce_details.art_url` 写日服原版路径，运行期下载失败回退国服。
-- 活动/卡池：按 ID 各存一份（ID 本身不同，不跨区合并）；活动档期分国服/最新两列。表内容来自 wiki `data/events_gacha.json`（含 raw banner/UP 回填；`sync_gacha.py` 已删除）。
-- 同时重建 `aliases` 表：只写 `alias_map.json` 里真正的别名（不含正式名），
-  清理规则见 `<wiki>/scripts/clean_aliases.py`（正式名/拼音/歧义 → 删除或指向本体）。
+- 旧 `sync_gacha.py` 与 `sync_special_servants.py` 已删除；卡片特殊模组在 wiki `gen_servant_cards.py` 直接写入 `servant_cards.json`。
+- 别名清理规则见 `<wiki>/scripts/clean_aliases.py`；lint 与正式名过滤在 wiki 生成契约时完成。
 
 ### 6.3 `sync_cards_all.py`
 
@@ -267,9 +268,9 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 
 ### 6.4 `sync_ce.py`
 
-- 读 `raw/craft-essences/{CN,JP}/*.json`；国服先读、日服只补空字段；同一 ID 一行。
-- 效果文本清洗 `[servantName id](职阶)`；解说去掉 MD 页脚。
-- 每次重建 `ce_details`（派生数据，可重算）。
+- 读 wiki `data/ce_details.json`（schema_version=1）；单行 `ce_details`，国服优先、日服补空、效果/解说/获取途径的解析都在 wiki `gen_db_contracts.py::build_ce_details`。
+- 每次重建 `ce_details`（派生数据，可重算）；FGOUID 不再读 wiki raw/craft-essences 或 entities/craft-essences。
+- 御主礼装 `sync_mystic.py` 同样改读 `data/mystic_codes.json`（MD 技能表 + raw 图标/立绘/解说在 wiki 收口）。
 
 ### 6.5 每日自动同步（wiki 20:00 → FGOUID 20:30）
 
@@ -692,6 +693,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-28 | 第 4 项阶段 B：wiki 新增 `data/{servants_base,craft_essences,ce_details,mystic_codes}.json`；FGOUID `sync_from_wiki`/`sync_ce`/`sync_mystic` 改读契约，构建期工具不再直读 wiki `entities/`、`raw/`、`references/`，只读 `data/*.json` | 本次 |
 | 2026-12-28 | 第 4 项阶段 A：wiki 新增 `data/{voices,bond_bonus,bondce,events_gacha}.json` 契约与 `gen_db_contracts.py`；`servant_cards.json` 增加 `art_urls` 与特殊从者 `skill_modules`/`np_variants`；FGOUID `sync_voice`/`sync_bond_bonus`/`sync_bondce`/`sync_from_wiki`(events_gacha)/`sync_cards_all` 改读契约，删除 `sync_gacha.py`/`sync_special_servants.py`，`make_class_icons`/`make_card_assets` 不再默认读 wiki raw/APK；基础从者/礼装/御主礼装 MD 与 raw 读取留待阶段 B | 本次 |
 | 2026-12-28 | 每日同步拆分：fgo-wiki `scripts/daily_sync.py` 接管 wiki 同步+提交+推送（20:00；失败补偿 20:05/20:10/20:15/20:20）；FGOUID `tools/daily_sync.py` 只消费已发布 `main`（校验分支/干净/HEAD==origin/main，记录 `~/.config/fgouid/last_wiki_commit`），标准 20:30 + 21:00/21:30/22:00/22:30 补跑（含 wiki 新提交补拉）；FGOUID 移除 wiki 同步/提交/推送；新增 `fgo-wiki/scripts/test_daily_sync.py` | 本次 |
 | 2026-12-28 | 移除遗留 `tools/update_ce.sh`（FGOUID 不再直连 Atlas/触发 wiki 生成；礼装更新统一走 fgo-wiki `scripts/sync_all.py`/`generate_ce.py`）；`tests/test_data_contract.py` 门禁扩展覆盖 `tools/*.sh` 并把官网 API 列入禁直连；同步 `DATA-SOURCES`/`ARCHITECTURE` §3.1 运行时例外与官网公告展示口径 | 本次 |
