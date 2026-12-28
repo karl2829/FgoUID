@@ -2,7 +2,7 @@
 module: material-drop
 title: 素材掉落与刷本推荐
 status: stable
-updated: 2026-12-27
+updated: 2026-12-28
 code: [commands/material_drop.py, core/item_icons.py, core/material_drop.py, core/material_drop_card.py, templates/material_drop_card.html, tools/sync_material_drops.py, core/help_card.py, commands/runtime.py]
 tests: [tests/test_material_drop.py, tests/test_material_drop_card.py, tests/test_sync_all.py, tests/test_data_contract.py, tests/test_footer_sources.py, tests/test_help_card.py]
 depends: [wiki-data]
@@ -226,6 +226,7 @@ fgo素材 龙之牙 活动
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-28 | 共享 `commands/runtime.py` 的运行时 DB 更新调度调整（不再每 6 小时轮询，改发布窗口 + 兜底），本模块行为未变 | 本次 |
 | 2026-12-27 | 共享 `commands/runtime.py` 接入运行时 DB 自动更新（bootstrap/数据目录）与本模块共享的 `core/db.py` DB 路径选择，本模块行为未变 | 本次 |
 | 2026-12-27 | 道具图标改用统一 URL 哈希缓存名（`core/item_icons.py`）；T0 预热纳入素材掉落用到的 157 个可刷取图标 | 本次 |
 | 2026-12-25 | 共享 `commands/runtime.py` 新增羁绊户口从者反查分支，本模块行为未变 | 本次 |

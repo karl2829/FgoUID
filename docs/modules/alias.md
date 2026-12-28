@@ -2,7 +2,7 @@
 module: alias
 title: 别名系统
 status: stable
-updated: 2026-12-27
+updated: 2026-12-28
 code: [core/class_icons.py, core/aliases.py, core/alias_card.py, core/db.py, tools/fix_default_aliases.py, tools/sync_from_wiki.py, commands/alias.py, commands/runtime.py]
 tests: [tests/test_class_icons.py, tests/test_aliases.py, tests/test_alias_card.py, tests/test_query_rules.py, tests/test_alias_clean.py]
 depends: [wiki-data, search-routing]
@@ -155,6 +155,7 @@ wiki alias_map.json → sync_from_wiki → aliases 表 → alias_targets/alias_t
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-28 | 共享 `commands/runtime.py` 的运行时 DB 更新调度调整（不再每 6 小时轮询，改发布窗口 + 兜底），本模块行为未变 | 本次 |
 | 2026-12-27 | 共享 `commands/runtime.py` 接入运行时 DB 自动更新（bootstrap/数据目录）与本模块共享的 `core/db.py` DB 路径选择，本模块行为未变 | 本次 |
 | 2026-12-27 | 共享 `commands/runtime.py` 新增预热自动补齐/查询后立绘预取，本模块行为未变 | 本次 |
 | 2026-12-26 | 别名添加/别名查询/自由查询多命中改用默认项（类型优先 + 同类型本体/图鉴编号最小），不再列候选；`fgo宝石翁` 等 overrides 别名按精确别名直出 | 本次 |

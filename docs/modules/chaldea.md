@@ -2,7 +2,7 @@
 module: chaldea
 title: Chaldea 阵容
 status: stable
-updated: 2026-12-27
+updated: 2026-12-28
 code: [core/class_icons.py, core/item_icons.py, core/chaldea.py, core/teams_ui.py, core/teams_action.py, core/quest_config_card.py, commands/chaldea.py, commands/runtime.py]
 tests: [tests/test_class_icons.py, tests/test_chaldea_pure.py, tests/test_teams_action.py, tests/test_teams_ui.py, tests/test_quest_config_card.py, tests/test_card_common_frame.py, tests/test_command_merge.py]
 depends: []
@@ -166,6 +166,7 @@ depends: []
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-28 | 共享 `commands/runtime.py` 的运行时 DB 更新调度调整（不再每 6 小时轮询，改发布窗口 + 兜底），本模块行为未变 | 本次 |
 | 2026-12-27 | 共享 `commands/runtime.py` 接入运行时 DB 自动更新（bootstrap/数据目录）与本模块共享的 `core/db.py` DB 路径选择，本模块行为未变 | 本次 |
 | 2026-12-27 | 道具图标统一 URL 哈希缓存名（`core/item_icons.py`），共享 T0 预热与缓存 | 本次 |
 | 2026-12-26 | `fgo阵容 <从者名>` 多命中不再列候选：统一取默认本体（图鉴编号最小，`_split_quest_servant` 同步单 ID），不再按同名合并多 ID 或输出候选列表 | 本次 |

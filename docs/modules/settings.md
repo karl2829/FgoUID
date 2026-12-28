@@ -2,7 +2,7 @@
 module: settings
 title: 设置相关
 status: stable
-updated: 2026-12-27
+updated: 2026-12-28
 code: [core/settings.py, core/settings_card.py, core/news.py, commands/settings.py, commands/runtime.py]
 tests: [tests/test_settings.py, tests/test_news.py]
 depends: []
@@ -108,6 +108,7 @@ depends: []
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-28 | 共享 `commands/runtime.py` 的运行时 DB 更新调度调整（不再每 6 小时轮询，改发布窗口 + 兜底），本模块行为未变 | 本次 |
 | 2026-12-27 | 共享 `commands/runtime.py` 接入运行时 DB 自动更新（bootstrap/数据目录）与本模块共享的 `core/db.py` DB 路径选择，本模块行为未变 | 本次 |
 | 2026-12-27 | 共享 `commands/runtime.py` 新增预热自动补齐/查询后立绘预取，本模块行为未变 | 本次 |
 | 2026-12-25 | 共享 `commands/runtime.py` 新增羁绊户口从者反查分支，本模块行为未变 | 本次 |
