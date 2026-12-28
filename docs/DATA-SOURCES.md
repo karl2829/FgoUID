@@ -56,8 +56,8 @@ fgo<功能>
 | 数据 | 来源 | 落点 |
 |---|---|---|
 | 名称/职阶/星级/COST/属性/阵营/性别/特性/ATK/HP | wiki 从者 MD（Atlas CN/JP）| `servant_entities` |
-| 技能/宝具/充能/升级数值/灵基形态/多套 | wiki 从者 MD（card-render 解析，Atlas CN）| `servant_card_entities`（zlib JSON）|
-| 追加技能 5 条（名称/描述/图标/Lv.1~10 数值）| wiki raw `appendPassive` → wiki `card-render/build_data.py` → `data/servant_cards.json` | `servant_card_entities.append_skills` |
+| 技能/宝具/充能/升级数值/灵基形态/多套 | wiki 从者 MD（wiki `scripts/servant_card_parser.py` 解析，Atlas CN）| `servant_card_entities`（zlib JSON）|
+| 追加技能 5 条（名称/描述/图标/Lv.1~10 数值）| wiki raw `appendPassive` → wiki `scripts/servant_card_parser.py` → `data/servant_cards.json` | `servant_card_entities.append_skills` |
 | 立绘 / 宝具卡面 / 技能图标 | Atlas CDN（**JP 原版优先，CN 兜底**）：`CharaGraph/{id}/…`、`Servants/Commands/{id}/…`、`SkillIcons/…` | `data/FGOUID/art_v2/`（LRU 1200MB）|
 | 指令卡/星级/徽标 | 本地 `card/assets/`（随包）| 无 |
 | 职阶图标 | 本地 `assets/cls_*`（`tools/make_class_icons.py` 映射**解包 `DownloadClassIconsAtlas` 切片**生成，15 职阶 × 3 档）| 无 |
@@ -215,7 +215,7 @@ fgo<功能>
 | 素材 | URL 模板 | 使用方 | 缓存 |
 |---|---|---|---|
 | 从者方头像 | `static.atlasacademy.io/{CN\|JP}/Faces/f_{id}0.png` | 图鉴/记录/档案/羁绊/硬币/别名/阵容 | `art/` |
-| 从者立绘 | `CharaGraph/{id}/{file}`（built by card-render，存 `art_url`）| 从者卡/今日老婆/阵容 | `art/` |
+| 从者立绘 | `CharaGraph/{id}/{file}`（wiki 生成契约时写入 `art_url/art_urls`）| 从者卡/今日老婆/阵容 | `art/` |
 | 宝具卡面 | `Servants/Commands/{id}/card_servant_np*.png` | 从者卡 | `art/` |
 | 技能图标 | `SkillIcons/{icon}.png`（CN 缺→JP）| 从者卡/御主礼装 | `art/` |
 | 指令卡图标 | 本地 `card/assets/` | 从者卡/礼装卡 | 随包 |

@@ -125,7 +125,7 @@ usv_np[sid] = usv_np.get(sid, 0) + int(r.get("treasureDeviceLv1") or 1)
 - `topLogin` 的 `userGame.genderType`：`1` = 男、`2` = 女（字符串/数字均兼容）；同步/刷新/导入时写入汇总模型 `model.gender`（`male` / `female`，缺失为空）。
 - 卡面御主头像优先用中意从者 `model.push`；**没有中意从者时按 `model.gender` 取随包主角头像**（男 `assets/master_face_equip00001.png`、女 `assets/master_face_equip00002.png`）。性别缺失时默认男主头像；不拿最高等级从者顶替，中意从者文字仍显示「未设置」。
 - 2026-12-24 之前保存的旧档没有 `model.gender`，需 `fgo刷新` / 重新登录 / 导入后才有；刷新前默认男主头像（无账号数据时仍用 `?`）。
-- 主角素材来自 Atlas（fgo-wiki `assets/masters/`，经 `fetch_assets.py --masters` 入库），不是解包图；FGOUID 只随包携带男/女两张兜底。
+- 主角素材来自 Atlas 历史素材库（wiki 侧素材库已随渲染收口移除）；FGOUID 只随包携带男/女两张兜底。
 
 ## 二、统计口径（与 Chaldea 对齐过）
 
