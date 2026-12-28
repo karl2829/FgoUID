@@ -158,7 +158,7 @@ fgo-wiki 只存一份 canonical：中文/日文是语言字段，国服是否实
 1. **需求**：先改目标模块文档的「需求背景 / 输入输出 / 核心规则」。
 2. **实现**：补「实现方案」（文件、函数、表、缓存），再写代码。
 3. **测试**：补「验证」，跑 `bash tools/test.sh`、`check_docs.py --strict`、`check_sensitive.py`。
-4. **分支与合并**：功能/bug 在 `git worktree` 短分支开发；主检出保持默认分支（20:00 自动同步占用）；合并前 rebase 并重跑门禁。
+4. **分支与合并**：功能/bug 在 `git worktree` 短分支开发；主检出保持默认分支（每日同步窗口 20:00 wiki / 20:30 FGOUID 占用）；合并前 rebase 并重跑门禁。
 5. **发布**：按 [`MAINTENANCE.md`](MAINTENANCE.md) 部署，按 [`RELEASE.md`](RELEASE.md) 备份/回滚/打 tag，更新模块文档 `updated` 与「变更记录」。
 
 **硬规则：改模块代码/规则，必须在同一提交更新对应模块文档。** 文档和代码不一致视为 bug。

@@ -7,7 +7,7 @@
 ## 0. 必须遵守的总则
 
 1. **主检出目录留在默认分支**：FGOUID 主检出在 `master`，fgo-wiki 主检出在 `main`。
-   每日 20:00 的 `daily_sync.py` 会在 wiki 目录提交数据并推送 `main`；FGOUID 目录用于构建/测试并发布 DB Release（不提交 FGOUID `master`），所以也必须保持干净的 `master`。
+   每日 20:00 的 fgo-wiki `scripts/daily_sync.py` 同步并提交数据、推送 `main`；20:30 的 FGOUID `tools/daily_sync.py` 只消费已发布 `main`，用于构建/测试并发布 DB Release（不提交 FGOUID `master`），所以必须保持干净的 `master` 和已发布的 wiki `main`。
 2. **功能与 Bug 一律用短分支 + `git worktree` 开发**，不要直接在主检出目录改功能；纯文档/注释小修可直接提交默认分支，仍须跑门禁。
 3. **文档先行，模块文档与代码同提交**：先确定/更新需求或规则文档，再写实现；最终实现提交必须同时更新对应 `docs/modules/<模块>.md` 的 `updated`、实现说明与变更记录。
 4. **数据同步单独提交**：`data:` 提交只放生成数据；不把 wiki 脏文件、无关改动塞进功能提交；不手改 `data/fgo.db`。FGOUID 的 DB 每日版本不提交 master，而是发 GitHub Release + 更新服务器运行时 DB。
@@ -20,7 +20,7 @@
 | 用途 | 位置 | 说明 |
 |---|---|---|
 | FGOUID 主检出 | `~/fgo/FGOUID`（`master`） | 部署脚本、cron 使用此目录；保持干净 |
-| fgo-wiki 主检出 | `~/fgo-wiki`（`main`） | 每日同步数据产物在这里生成/提交 |
+| fgo-wiki 主检出 | `~/fgo-wiki`（`main`） | 每日由自身 `scripts/daily_sync.py` 同步、提交并推送 `main` |
 | 运行时 DB | `<gsuid_core>/data/FGOUID/fgo.db` | 插件自动更新；服务器由每日同步校验替换；仓库 `data/fgo.db` 只是冻结 bootstrap |
 | 功能/Bug worktree | `~/fgo/FGOUID-worktrees/<name>`、`~/fgo/fgo-wiki-worktrees/<name>` | 短生命周期，合并后删除 |
 | 维护者本机配置 | `~/.config/fgouid/{server,wiki,deps}` | 600 权限，不进仓库 |
@@ -131,14 +131,14 @@ python3 tools/check_sensitive.py --staged    # pre-commit 已自动执行；本�
 - `master`/`main` 受规则保护：禁止删除默认分支、禁止 force push；保留线性可读历史，禁止把 feature 分支直接强推成默认分支。
 - 只改文档/工具时也不得顺手提交 wiki 的每日脏数据或本地用户数据。
 - 合并后清理 worktree 和本地分支；工作区必须干净再离开。
-- 20:00 前确保主检出目录在默认分支且 FGOUID 工作区干净；每日同步会构建并恢复冻结 bootstrap，不产生 FGOUID master DB 提交。
+- 每日同步窗口前（20:00 wiki / 20:30 FGOUID）确保主检出目录在默认分支且 FGOUID 工作区干净；wiki 同步与推送由 wiki 自己完成，FGOUID 只读已发布 `main`、构建并恢复冻结 bootstrap，不产生 FGOUID master DB 提交。
 
 ## 6. fgo-wiki 与跨仓库改动
 
 1. wiki 改动同样用 worktree，主检出 `~/fgo-wiki` 留给每日同步。
 2. 先改 wiki 规则/契约文档与测试，再改生成脚本；`raw/`、`cache/`、临时素材不入库。
 3. 生成的 `data/*.json`、`entities/*.md`、`references/*` 等作为独立 `data:` 提交；不要混入功能代码提交。
-4. 契约/字段变更完成并推送 wiki 后，再在 FGOUID 改读取代码/表结构；用 `tools/sync_all.py` 从 wiki 重建 `data/fgo.db`（临时），表结构变化需提升 `core/db_version.py::DB_SCHEMA_VERSION`；每日 DB 通过 `tools/daily_sync.py` 发布为 GitHub Release 并更新服务器运行时 DB，不提交 FGOUID master。
+4. 契约/字段变更完成并推送 wiki 后，再在 FGOUID 改读取代码/表结构；用 `tools/sync_all.py` 从 wiki 重建 `data/fgo.db`（临时），表结构变化需提升 `core/db_version.py::DB_SCHEMA_VERSION`；每日由 fgo-wiki `scripts/daily_sync.py` 发布数据到 `main`，再由 FGOUID `tools/daily_sync.py` 只读已发布 `main` 构建并发布 GitHub Release、更新服务器运行时 DB，不提交 FGOUID master。
 5. 跨仓库功能顺序：**wiki 文档/契约 → wiki 代码+测试 → wiki 数据提交 → FGOUID 文档 → FGOUID 代码+测试 → DB 产物发布**。
 6. 不兼容契约提升 `schema_version`，在发布说明中写明迁移/回滚。
 

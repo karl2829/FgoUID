@@ -1,5 +1,7 @@
 # 0017. daily_sync 失败补偿：失败标记 + 定时补跑 + 告警
 
+> 2026-12-28 后续调整：wiki 同步拆给 fgo-wiki 自己的每日同步与失败补偿；FGOUID 标准时间改为 20:30，补跑为 21:00/21:30/22:00/22:30，并在无失败标记时检测 wiki 新提交补拉；详见 [ADR 0018](0018-wiki-owned-daily-sync.md)。
+
 - 状态：accepted
 - 日期：2026-12-28
 - 相关：[`docs/MAINTENANCE.md`](../MAINTENANCE.md) §2.1.3、[`docs/modules/wiki-data.md`](../modules/wiki-data.md) §6.5、`tools/daily_sync.py`、`tests/test_daily_sync.py`

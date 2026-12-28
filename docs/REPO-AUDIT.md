@@ -56,7 +56,7 @@
 
 ### 3.2 执行前
 
-- 选择非 20:00 的维护窗口，确认 `daily_sync` 没有在跑；必要时暂停 scheduled task。
+- 选择非每日同步窗口（20:00 wiki / 20:30 FGOUID）的维护窗口，确认 `daily_sync` 没有在跑；必要时暂停 scheduled task。
 - 导出备份并校验：
   - 完整 mirror + bundle 到仓库外独立目录（记录 sha256）；
   - 当前 `data/fgo.db` 副本与 sha256；

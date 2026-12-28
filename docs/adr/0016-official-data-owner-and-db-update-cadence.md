@@ -1,5 +1,7 @@
 # 0016. 官网公告由 fgo-wiki 产出；运行时 DB 更新与 20:00 发布对齐
 
+> 2026-12-28 后续调整：每日同步归属拆分后，fgo-wiki 20:00 自同步/发布，FGOUID 每日 DB 发布标准时间改为 20:30（运行时 DB 更新窗口仍为 20:00–20:40）；详见 [ADR 0018](0018-wiki-owned-daily-sync.md)。
+
 - 状态：accepted
 - 日期：2026-12-28
 - 相关：[`docs/modules/wiki-data.md`](../modules/wiki-data.md)、[`docs/modules/gacha-event.md`](../modules/gacha-event.md)、[`docs/modules/ops.md`](../modules/ops.md)、[`docs/MAINTENANCE.md`](../MAINTENANCE.md)、[`docs/DEV-WORKFLOW.md`](../DEV-WORKFLOW.md)、ADR 0015

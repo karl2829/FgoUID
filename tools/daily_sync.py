@@ -1,32 +1,35 @@
 #!/usr/bin/env python3
-"""FGOUID 每日数据同步（默认 20:00，一天一次）。
+"""FGOUID 每日数据构建与发布（默认 20:30，一天一次；只消费 fgo-wiki 已发布 main）。
 
 流程：
-  1. fgo-wiki 增量同步 → 生成 data/*.json / entities；
-  2. FGOUID 从 wiki 重建 `data/fgo.db`（仓库里的 data/fgo.db 只是冻结 bootstrap，
-     跑完会恢复，不会提交到 master）；
-  3. 完整门禁：SQLite integrity、关键表数量对比、schema、测试、文档、敏感检查；
-  4. 发布 DB 产物：GitHub Release（manifest.json + fgo.db），并更新服务器
-     GsCore 数据目录下的运行时 DB（校验后原子替换，保留上一版）；
-  5. FGOUID master 不接收每日 DB 提交。
+  1. 校验 fgo-wiki main 已发布：分支 main、entities/data/references 干净、HEAD == origin/main；
+     wiki 的同步、提交、推送由 fgo-wiki 侧 `scripts/daily_sync.py` 负责（默认 20:00）；
+  2. 对比上次已发布 DB 记录的 wiki 提交（`~/.config/fgouid/last_wiki_commit`）：
+     无新提交则跳过（`--force-db` 可强制重建）；
+  3. FGOUID 从已发布 wiki 重建 `data/fgo.db`（bootstrap；不提交 master）；
+  4. 完整门禁：SQLite integrity、关键表数量对比、schema、测试、文档、敏感检查；
+  5. 发布 DB 产物：GitHub Release（manifest.json + fgo.db），并更新服务器
+     GsCore 数据目录下的运行时 DB（校验后原子替换，保留上一版）；成功后记录 wiki 提交。
 
 失败保护：
-  * wiki 同步失败 → 不落库；60 秒后整轮重试一次，单步内部也会重试
+  * wiki 未发布（非 main / 数据路径有未提交变更 / HEAD 与 origin/main 不一致）→ 拒绝构建；
+    wiki 同步失败由 fgo-wiki 自身告警与补跑，FGOUID 不写 wiki；
   * 落库前备份 DB；落库/门禁/发布失败 → 恢复本地 bootstrap DB，不发布
   * 服务器代码 schema 不兼容 → 不发布 DB 产物，等插件代码先部署
 
 失败补偿（定时任务）：
-  * 标准 20:00 运行失败（exit != 0）会写失败标记
+  * 标准 20:30 运行失败（exit != 0）会写失败标记
     `~/.config/fgouid/daily_sync_failed.json`，并追加告警到
     `~/fgo/logs/daily_sync_alerts.log`（可配通用 webhook，见 MAINTENANCE §2.1.3）；
-  * cron 在 20:30 / 21:00 / 21:30 / 22:00 运行 `--retry-if-failed`，
-    仅当当天存在失败标记才补跑一轮；最多 5 次（首次 + 4 次补跑）；
+  * cron 在 21:00 / 21:30 / 22:00 / 22:30 运行 `--retry-if-failed`：
+    当天有失败标记时补跑；即使无失败标记，若检测到 wiki 发布了尚未消费的新提交也会补拉构建；
+    最多 5 次（首次 + 4 次补跑）；
   * 成功（或补跑成功）清除标记并记录恢复；失败达到上限后停止自动补跑并告警；
   * `--dry-run` / `--no-deploy` / `--force-db` 等手工模式不写失败标记，不触发自动补跑。
 
 用法:
   python3 tools/daily_sync.py [--dry-run] [--no-deploy] [--force-db]
-  python3 tools/daily_sync.py --retry-if-failed   # 仅供 cron 补跑使用
+  python3 tools/daily_sync.py --retry-if-failed   # 仅供 cron 补跑/补拉使用
 """
 from __future__ import annotations
 
@@ -76,6 +79,7 @@ META_BACKUP = Path("/tmp/fgo_meta.daily.bak")
 BUILD_KEEP = Path("/tmp/fgo.db.daily.build")
 PENDING = Path.home() / ".config" / "fgouid" / "db_publish_pending"
 FAILED = Path.home() / ".config" / "fgouid" / "daily_sync_failed.json"
+WIKI_STATE = Path.home() / ".config" / "fgouid" / "last_wiki_commit"
 ALERT_LOG = ROOT / "logs" / "daily_sync_alerts.log"
 MAX_ATTEMPTS = 5
 LOCK_SKIPPED = -1
@@ -244,30 +248,48 @@ def _repo_clean_master() -> tuple[bool, str]:
     return True, head
 
 
-def _wiki_has_changes() -> bool:
-    status = _git(["status", "--porcelain", "entities", "data", "references"],
-                  WIKI).stdout.strip()
-    if status:
-        return True
-    # 覆盖上次 push 失败留下的本地提交：origin/main..HEAD
-    ahead = _git(["rev-list", "--count", "origin/main..HEAD"], WIKI).stdout.strip()
-    return bool(ahead and ahead.isdigit() and int(ahead) > 0)
+def _read_wiki_state() -> str:
+    try:
+        return WIKI_STATE.read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
 
 
-def _deploy_wiki() -> bool:
-    """提交并推送 wiki 数据；失败返回 False（不发布 DB）。"""
-    if not _wiki_has_changes():
-        return True
-    _git(["add", "entities", "data", "references"], WIKI)
-    if _git(["diff", "--cached", "--quiet"], WIKI).returncode != 0:
-        msg = f"data: 每日同步 {time.strftime('%Y-%m-%d')}"
-        _git(["commit", "-q", "-m", msg], WIKI)
-    r = _git(["push", "-q", "origin", "main"], WIKI)
-    if r.returncode != 0:
-        log(f"  · wiki：推送失败 {_tail(r.stderr, 3)}")
-        return False
-    log("  · wiki：推送成功")
-    return True
+def _write_wiki_state(commit: str) -> None:
+    try:
+        WIKI_STATE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = WIKI_STATE.with_suffix(WIKI_STATE.suffix + ".tmp")
+        tmp.write_text(commit + "\n", encoding="utf-8")
+        os.replace(tmp, WIKI_STATE)
+    except OSError as e:
+        log(f"⚠ 写 wiki 构建状态失败：{e}")
+
+
+def _wiki_ready() -> tuple[bool, str, str]:
+    """校验 fgo-wiki main 已发布：分支 main、数据路径干净、HEAD == origin/main。"""
+    if not WIKI.is_dir():
+        return False, f"wiki 不存在：{WIKI}", ""
+    branch = _git(["rev-parse", "--abbrev-ref", "HEAD"], WIKI).stdout.strip()
+    if branch != "main":
+        return False, f"wiki 当前分支是 {branch or '?'}，不是 main", ""
+    dirty = _git(["status", "--porcelain", "--", "entities", "data", "references"],
+                 WIKI).stdout.strip()
+    if dirty:
+        return False, "wiki 数据路径有未提交变更（等待 fgo-wiki daily_sync 提交/推送）", ""
+    head = _git(["rev-parse", "HEAD"], WIKI).stdout.strip()
+    if not head:
+        return False, "无法读取 wiki HEAD", ""
+    remote = _git(["rev-parse", "origin/main"], WIKI).stdout.strip()
+    if not remote:
+        return False, "无法读取 wiki origin/main", head
+    if head != remote:
+        return False, f"wiki HEAD({head[:7]}) 尚未推送到 origin/main({remote[:7]})", head
+    return True, f"wiki main@{head[:7]} 已发布", head
+
+
+def _retry_catchup_needed() -> bool:
+    ready, _, head = _wiki_ready()
+    return bool(ready and head != _read_wiki_state())
 
 
 def _git_commit(cwd: Path) -> str:
@@ -298,11 +320,11 @@ def _run_gates() -> bool:
 
 def _parse_args(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dry-run", action="store_true", help="只跑 wiki 增量并报告，不落库不部署")
-    ap.add_argument("--no-deploy", action="store_true", help="落库并跑门禁，但不发布产物/不改线上")
-    ap.add_argument("--force-db", action="store_true", help="wiki 无变更也强制重建数据库")
+    ap.add_argument("--dry-run", action="store_true", help="只检查 wiki 发布状态与上次构建记录，不落库不部署")
+    ap.add_argument("--no-deploy", action="store_true", help="从已发布 wiki 落库并跑门禁，但不发布产物/不改线上")
+    ap.add_argument("--force-db", action="store_true", help="wiki 无新提交也强制重建数据库（手工）")
     ap.add_argument("--retry-if-failed", action="store_true",
-                    help="仅当当天存在失败标记时补跑一轮（cron 失败补偿）")
+                    help="失败补跑；无当天失败标记时仅在 wiki 有新提交时补拉构建")
     return ap.parse_args(argv)
 
 
@@ -314,7 +336,7 @@ def _sync_once(a) -> int:
         log("另一个每日同步在跑，跳过")
         return LOCK_SKIPPED
 
-    log(f"== FGOUID 每日同步 {time.strftime('%Y-%m-%d %H:%M:%S')} ==")
+    log(f"== FGOUID 每日数据同步 {time.strftime('%Y-%m-%d %H:%M:%S')} ==")
     if not WIKI.is_dir():
         log(f"❌ wiki 不存在：{WIKI}")
         return 1
@@ -324,35 +346,24 @@ def _sync_once(a) -> int:
         return 1
     log(f"  · FGOUID master 干净：{repo_msg[:10]}")
 
-    log("① wiki 同步（增量；含官网公告清洗）…")
-    rc, out = _run([PY, str(WIKI / "scripts" / "sync_all.py")], WIKI, timeout=3600)
-    if rc != 0:
-        log(f"⚠ wiki 同步失败（exit {rc}），60 秒后重试一次…")
-        log(_tail(out, 20))
-        time.sleep(60)
-        rc, out = _run([PY, str(WIKI / "scripts" / "sync_all.py")], WIKI, timeout=3600)
-    log(_tail(out, 80 if rc != 0 else 12))
-    if rc != 0:
-        try:
-            lp = ROOT / "logs" / "wiki_sync_last.log"
-            lp.parent.mkdir(parents=True, exist_ok=True)
-            lp.write_text(out or "", encoding="utf-8")
-            log(f"（完整 wiki 同步输出：{lp}）")
-        except OSError:
-            pass
-        log(f"❌ wiki 同步失败（exit {rc}），本轮不落库")
-        return 1
-
-    wiki_changed = _wiki_has_changes()
+    ready, why, head = _wiki_ready()
     pending = PENDING.is_file()
+    last = _read_wiki_state()
     if a.dry_run:
-        log(f"(dry-run) wiki 是否有变更：{wiki_changed}；上次发布待重试：{pending}")
+        log(f"(dry-run) {why if not ready else 'wiki 已发布'}；"
+            f"wiki HEAD={head[:7] or '?'}；上次构建={last[:7] or '无'}；"
+            f"待重试发布={pending}")
         return 0
-    if not wiki_changed and not a.force_db and not pending:
-        log("没有新增数据，跳过落库（--force-db 可强制重建）")
+    if not ready:
+        log(f"❌ {why}；等待 fgo-wiki daily_sync 完成（FGOUID 不写 wiki）")
+        return 1
+    if head == last and not a.force_db and not pending:
+        log(f"wiki 无新提交（{head[:7]}），跳过落库（--force-db 可强制重建）")
         return 0
     if pending:
         log("  · 检测到上次 DB 发布未完成，本轮强制重试")
+    elif head != last:
+        log(f"  · 检测到 wiki 新提交：{last[:7] or '无'} → {head[:7]}")
 
     log("② 备份 bootstrap 数据库")
     shutil.copy2(DB, BACKUP)
@@ -382,9 +393,6 @@ def _sync_once(a) -> int:
             return 0
 
         log("⑤ 发布 DB 产物与运行时 DB…")
-        if not _deploy_wiki():
-            log("❌ wiki 推送失败，停止发布 DB")
-            return 1
         try:
             PENDING.parent.mkdir(parents=True, exist_ok=True)
             PENDING.write_text(time.strftime("%Y-%m-%d %H:%M:%S"), encoding="utf-8")
@@ -393,7 +401,7 @@ def _sync_once(a) -> int:
         db_release.stamp_schema(DB)
         version = time.strftime("%Y%m%d")
         manifest = db_release.make_manifest(
-            DB, version=version, wiki_commit=_git_commit(WIKI),
+            DB, version=version, wiki_commit=head,
             fgouid_commit=_git_commit(PKG))
         log(f"  · manifest：db={version} schema={manifest['schema_version']} "
             f"size={manifest['size']} sha256={manifest['sha256'][:12]}…")
@@ -416,6 +424,7 @@ def _sync_once(a) -> int:
             log("  · 未配置部署主机，跳过服务器运行时 DB 更新")
 
         shutil.copy2(DB, BUILD_KEEP)
+        _write_wiki_state(head)
         try:
             PENDING.unlink(missing_ok=True)
         except OSError:
@@ -447,13 +456,17 @@ def main(argv=None) -> int:
 
     if a.retry_if_failed:
         marker = _read_failure()
-        if not marker or str(marker.get("date") or "") != _today_str():
+        marker_today = bool(marker) and str(marker.get("date") or "") == _today_str()
+        if marker_today:
+            prior_attempts = int(marker.get("attempts") or 0)
+            if prior_attempts < 1 or prior_attempts >= MAX_ATTEMPTS:
+                return 0
+            log(f"（失败补偿重试第 {prior_attempts} 次后，再次执行；上次失败："
+                f"{marker.get('failed_at', '?')}）")
+        elif _retry_catchup_needed():
+            log("（检测到 fgo-wiki 已发布新提交，补拉构建数据库）")
+        else:
             return 0
-        prior_attempts = int(marker.get("attempts") or 0)
-        if prior_attempts < 1 or prior_attempts >= MAX_ATTEMPTS:
-            return 0
-        log(f"（失败补偿重试第 {prior_attempts} 次后，再次执行；上次失败："
-            f"{marker.get('failed_at', '?')}）")
 
     rc = _sync_once(a)
     if rc == LOCK_SKIPPED:
@@ -480,7 +493,7 @@ def main(argv=None) -> int:
     _write_failure(marker)
     if attempts == 1:
         _alert(f"FGOUID 每日数据同步失败（exit {rc}，第 1/{MAX_ATTEMPTS} 次）；"
-               "将在 20:30 / 21:00 / 21:30 / 22:00 自动补跑，详见 logs/daily_sync.log")
+               "将在 21:00 / 21:30 / 22:00 / 22:30 自动补跑，详见 logs/daily_sync.log")
     elif attempts >= MAX_ATTEMPTS:
         _alert(f"FGOUID 每日数据同步连续失败 {attempts} 次（exit {rc}），自动补跑已停止；"
                "需要人工处理，详见 logs/daily_sync.log")

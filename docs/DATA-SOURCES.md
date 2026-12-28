@@ -24,7 +24,7 @@
 | 代号 | 来源 | 提供什么 | 什么时候连 |
 |---|---|---|---|
 | **快照** | 游戏登录快照（B站 SDK + 国服游戏服）| 账号数据：从者/图鉴/礼装/御主礼装/抽卡记录/羁绊/道具/任务/硬币 | 用户 `fgo登录` / `fgo刷新` 时 |
-| **wiki** | fgo-wiki 本地仓库（数据落地层，由 Atlas + Mooncell 生成 MD/raw）| 从者/礼装/活动/卡池/羁绊礼装/别名/道具名 | 每日 20:00 `wiki/scripts/sync_all.py` |
+| **wiki** | fgo-wiki 本地仓库（数据落地层，由 Atlas + Mooncell 生成 MD/raw）| 从者/礼装/活动/卡池/羁绊礼装/别名/道具名 | 每日 20:00 fgo-wiki `scripts/daily_sync.py`（提交/推送 `main`）；FGOUID 20:30 落库 |
 | **Atlas-构建** | `api.atlasacademy.io`（仅 fgo-wiki 构建期直连）| wiki 的从者/礼装/图鉴/卡池/关卡/商店等 raw 与契约输入 | fgo-wiki 构建/补数据时（FGOUID 构建期不直连） |
 | **Atlas-CDN** | `static.atlasacademy.io`（运行时）| 头像、立绘、技能图标、宝具卡面、礼装图、御主礼装图、职阶图标、道具图标 | 渲染卡片时按需 |
 | **jsdelivr** | `cdn.jsdelivr.net/gh/karl2829/fgo-images`（运行时）| 卡池横幅（普通职阶图标已统一为本地 `assets/cls_*`，不再远程拉金色职阶图） | 渲染卡片时按需 |
@@ -270,7 +270,8 @@ fgo<功能>
 | 渲染任意卡 | 素材 CDN：Atlas CDN / jsdelivr / hdslb / QQ 头像（按缺哪张拉哪张）| 首次拉、之后缓存 |
 | `fgo阵容` | Chaldea（关卡 + 共享阵容）| 用户触发（结果缓存）|
 | 维护公告订阅 / `fgo公告测试` | B站官网 `api.biligame.com/news` → `fgouid.db.news` | 有订阅时 8–22 点整点；公告测试手动 |
-| 每日 20:00 | wiki 同步（Atlas/Mooncell）+ FGOUID 落库 → GitHub Release + 运行时 DB | 每天一次 |
+| 每日 20:00 | fgo-wiki `scripts/daily_sync.py`：同步（Atlas/Mooncell/官网）→ 仅提交推送 `entities/data/references` 到 `main` | 每天一次 |
+| 每日 20:30 | FGOUID `tools/daily_sync.py`：只读已发布 `main` → 落库 → GitHub Release + 运行时 DB | 每天一次 |
 
 运行时**不访问** `api.atlasacademy.io` 的结构化接口；展示用结构化数据全部来自本地 `fgo.db`，运行时仅上表列出的例外允许直连（边界见 [`ARCHITECTURE.md`](ARCHITECTURE.md) §3.1）。
 

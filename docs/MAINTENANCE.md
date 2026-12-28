@@ -117,23 +117,22 @@ docker logs ng-gscore --since 2m 2>&1 | grep "插件FGOUID导入成功"
 
 | 场景 | 怎么做 |
 |---|---|
-| **日常（推荐）** | 什么都不用做：每天 20:00 cron 自动跑 `tools/daily_sync.py`（wiki 增量 → 本地重建 → 门禁 → GitHub Release + 服务器运行时 DB）。日志：`~/fgo/logs/daily_sync.log` |
-| **想立刻更新** | `cd ~/fgo/FGOUID && python3 tools/daily_sync.py`（加 `--no-deploy` 只构建+门禁，不发布/不改线上）|
-| **只更新数据、不改代码** | 同上；wiki 无新增时会自动跳过落库；每日发布不修改 FGOUID master |
+| **日常（推荐）** | 什么都不用做：20:00 cron 跑 fgo-wiki `scripts/daily_sync.py`（wiki 同步 → 仅提交推送 `entities/data/references` 到 `main`）；20:30 cron 跑 FGOUID `tools/daily_sync.py`（校验 wiki 已发布 → 本地重建 → 门禁 → GitHub Release + 服务器运行时 DB）。日志：`~/fgo/logs/wiki_sync.log`、`~/fgo/logs/daily_sync.log` |
+| **想立刻更新** | 先 `cd ~/fgo-wiki && ~/fgo/.venv/bin/python scripts/daily_sync.py`（同步+提交+推送 `main`），再 `cd ~/fgo/FGOUID && python3 tools/daily_sync.py`（落库+发布；加 `--no-deploy` 只构建+门禁，不发布/不改线上）|
+| **只更新数据、不改代码** | 同上；wiki `main` 无新提交时 FGOUID 自动跳过落库（`--force-db` 可强制）；每日发布不修改 FGOUID master |
 | **改了代码/模板** | 走 §1 部署（测试 → 提交 → 服务器 reset → 清缓存 → 重启）；DB 相关 schema 变更需先提升 `DB_SCHEMA_VERSION` 并部署代码，再跑每日同步 |
 
 ### 2.1 手动分步（排查时用）
 
 ```bash
-# ① wiki 侧：抓取 + 生成（含机器契约 data/*.json）
+# ① wiki 侧：同步 + 提交 + 推送 main（FGOUID 只消费已发布 main）
 cd ~/fgo-wiki
-FGO_WIKI=~/fgo-wiki PYTHONPATH=~/fgo/.deps \
-  ~/fgo/.venv/bin/python scripts/sync_all.py
+~/fgo/.venv/bin/python scripts/daily_sync.py
 
-# ② FGOUID 侧：只读 wiki 产物落库
+# ② FGOUID 侧：只读已发布 wiki 产物落库（--no-deploy 只构建+门禁）
 cd ~/fgo/FGOUID
+FGO_WIKI=~/fgo-wiki python3 tools/daily_sync.py --no-deploy
 FGO_WIKI=~/fgo-wiki python3 tools/sync_all.py --check
-FGO_WIKI=~/fgo-wiki python3 tools/sync_all.py
 ```
 
 wiki 的 `sync_all.py` 步骤：从者/礼装/活动/道具/御主礼装/纹章/活动奖励 + **`atlas_exports`**（下载
@@ -183,13 +182,14 @@ T0 全部头像（含 1–3★）+ 道具图标；T1 4/5★ 技能图标 + 五�
   - 发布前要求 FGOUID 在干净的 `master` 且与 `origin/master` 一致。
 - 插件启动时强制检查一次；每天 20:00–20:40（Asia/Shanghai）发布窗口每 5 分钟检查一次、窗口外每小时兜底，失败按 10/20/30 分钟退避；只比对 `manifest.json` 的 sha256（GitHub API 用 ETag 条件请求），有变化才下载校验并更新自己的运行时 DB；失败保留旧库，不打扰用户。没有网络时继续使用已有/bootstrap 库。服务器上的 ng-gscore 仍由 daily_sync 发布时直接替换运行时 DB（0 延迟），轮询只影响其他独立安装的机器人。
 - 所有 GsCore 机器人主人不需要手动执行 `fetch_db` 或改文件；更新插件代码并重启后自动迁移。
-- 本地需要用最新数据测试时，可跑 `python3 tools/daily_sync.py`（会恢复 bootstrap），或从 GitHub Releases 手动下载当前产物。
-- **失败补偿**：标准 20:00 运行 exit != 0 时写失败标记 `~/.config/fgouid/daily_sync_failed.json`；crontab 另有 20:30 / 21:00 / 21:30 / 22:00 四条 `daily_sync.py --retry-if-failed`，仅当天有失败标记才补跑，最多 5 次（首次 + 4 次），成功清除标记。告警追加到 `~/fgo/logs/daily_sync_alerts.log`，另可在 `~/.config/fgouid/alert_webhook`（600，或环境变量 `FGOUID_ALERT_WEBHOOK`）配置通用 webhook（POST JSON `{"text": ...}`）；首次失败、补跑达上限、以及恢复成功都会告警。`--dry-run` / `--no-deploy` / `--force-db` 手工运行不写标记、不触发自动补跑。
+- 本地需要用最新数据测试时，在 **已发布** wiki `main` 上跑 `python3 tools/daily_sync.py --no-deploy`（只构建+门禁，不改线上）或 `python3 tools/daily_sync.py`（会恢复 bootstrap），或从 GitHub Releases 手动下载当前产物。`--dry-run` 只检查 wiki 发布状态与上次构建记录，不运行任何同步。
+- **FGOUID 失败补偿**：标准 20:30 运行 exit != 0 时写失败标记 `~/.config/fgouid/daily_sync_failed.json`；crontab 另有 21:00 / 21:30 / 22:00 / 22:30 四条 `daily_sync.py --retry-if-failed`，当天有失败标记才补跑，最多 5 次（首次 + 4 次）；即使无失败标记，若检测到 wiki 发布了尚未消费的新提交也会补拉构建。成功清除标记。告警追加到 `~/fgo/logs/daily_sync_alerts.log`，另可在 `~/.config/fgouid/alert_webhook`（600，或环境变量 `FGOUID_ALERT_WEBHOOK`）配置通用 webhook（POST JSON `{"text": ...}`）；首次失败、补跑达上限、以及恢复成功都会告警。`--dry-run` / `--no-deploy` / `--force-db` 手工运行不写标记、不触发自动补跑。
+- **fgo-wiki 失败补偿**：标准 20:00 运行 `scripts/daily_sync.py` 失败时写 `~/.config/fgo-wiki/daily_sync_failed.json`；cron 在 20:05 / 20:10 / 20:15 / 20:20 运行 `--retry-if-failed`（最多 5 次），告警写 `~/fgo/logs/wiki_sync_alerts.log`（可选 webhook：`~/.config/fgo-wiki/alert_webhook` 或 `FGO_WIKI_ALERT_WEBHOOK`）；日志见 `~/fgo/logs/wiki_sync.log`。FGOUID 不负责 wiki 同步/提交/推送，wiki 未发布时 FGOUID 拒绝构建。
 
 ### 2.2 新从者上线后
 
 **完整流程见 [`NEW-SERVANT-FLOW.md`](NEW-SERVANT-FLOW.md)**：API 监控 → 拉 JP raw → 中文试译（含人工修正）→
-通用解析回归（如缺数值）→ `tools/daily_sync.py` → 验证/测试 → 补提交。日常只需 `daily_sync.py`。
+通用解析回归（如缺数值）→ wiki `scripts/daily_sync.py` → FGOUID `tools/daily_sync.py` → 验证/测试 → 补提交。日常按此顺序跑两条每日同步即可。
 
 ```bash
 python tools/sync_ascension.py       # 补充：按灵基补阵营/属性/特性（daily_sync 已含该步）
@@ -245,14 +245,14 @@ cd ~/fgo/FGOUID && FGO_WIKI=~/fgo-wiki python3 tools/sync_bond_bonus_svt.py --dr
 
 ```bash
 cd ~/fgo-wiki
-FGO_WIKI="$PWD" ~/fgo/.venv/bin/python scripts/sync_all.py   # 含礼装 raw 刷新 + canonical MD
+~/fgo/.venv/bin/python scripts/daily_sync.py   # 同步（含礼装 raw 刷新 + canonical MD）→ 提交并推送 main
 
-# 在 FGOUID 侧按日常流程落库/发布（--no-deploy 只本地构建+门禁，不发布/不改线上）
+# 在 FGOUID 侧消费已发布 main（--no-deploy 只本地构建+门禁，不发布/不改线上）
 cd ~/fgo/FGOUID
 python3 tools/daily_sync.py --no-deploy
 ```
 
-需要单独补礼装时，仍在 wiki 侧运行 `scripts/generate_ce.py --force` 与 `scripts/gen_canonical_ce.py`；不要从 FGOUID 直连 Atlas，也不要手动提交 `data/fgo.db`（每日产物走 Release + 运行时 DB）。
+需要单独补礼装时，仍在 wiki 侧运行 `scripts/generate_ce.py --force` 与 `scripts/gen_canonical_ce.py`；生成的数据必须先在 wiki 侧提交并推送 `main`（可走 `scripts/daily_sync.py` 或手动 `data:` 提交），FGOUID 才会消费。不要从 FGOUID 直连 Atlas，也不要手动提交 `data/fgo.db`（每日产物走 Release + 运行时 DB）。
 
 ## 3. 人工维护文件一览（`overrides/`）
 
