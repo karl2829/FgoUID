@@ -63,6 +63,7 @@ def test_five_star_quantiles_and_expectation():
     assert model["title"] == "抽卡期望 · 五星"
     assert "0.80%" in model["subtitle"] and "330 抽保底" in model["subtitle"]
     assert model["max_copies"] == 6
+    assert "6 份 540 + 14 绊 360 = 900" in model["notes"][0]
     assert [r["copies"] for r in model["rows"]] == [1, 2, 3, 4, 5, 6]
     q = [r["quantiles"] for r in model["rows"]]
     assert q[0] == [14, 36, 87, 173, 287, 330, 330]
@@ -88,6 +89,8 @@ def test_four_star_quantiles_and_no_pity():
     assert round(model["rows"][9]["expected_draws"], 2) == 476.19
     assert round(model["rows"][0]["expected_stones"], 1) == 144.1
     assert round(model["rows"][9]["expected_stones"], 1) == 1312.3
+    assert model["notes"][0].startswith("满配硬币 900")
+    assert "限定 4★" in model["notes"][0]
 
 
 def test_reads_db_contract_and_missing_table(tmp_path, monkeypatch):
@@ -121,7 +124,8 @@ def test_text_fallback_contains_table_and_notes():
     assert "【抽卡期望 · 四星】" in text
     assert "目标数量 | 10% | 25% | 50% | 75% | 90% | 95% | 99% | 100%" in text
     assert "10 | 298 | 369 | 461 | 566 | 674 | 745 | 890 | — | 476.19 | 1312.3" in text
-    assert "四星无 330 保底" in text or "没有 330 抽保底" in text
+    assert "满配硬币 900" in text and "限定 4★" in text
+    assert "四星无保底显示 —" in text
 
 
 def test_sync_script_writes_row(tmp_path, monkeypatch):
