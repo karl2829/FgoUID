@@ -30,7 +30,7 @@
 
 | 类型 | 模块 | 文档 | 主要代码 | 测试 | 依赖 | 状态 |
 |---|---|---|---|---|---|---|
-| 业务 | wiki 数据与卡片 | [wiki-data.md](wiki-data.md) | `tools/sync_*.py`、`core/card.py`、`core/db.py`、`core/ce_card.py`、`core/mystic_card.py`、`core/strengthen_card.py`、`core/servant_detail.py`、`core/servant_detail_card.py`、`core/servant_material.py`、`core/servant_material_card.py` | `test_sync_all.py`、`test_data_contract.py`、`test_servant_card.py`、`test_servant_material.py`、`test_servant_material_card.py`、`test_jp_translation.py` | — | **stable** |
+| 业务 | wiki 数据与卡片 | [wiki-data.md](wiki-data.md) | `tools/sync_*.py`、`core/card.py`、`core/db.py`、`core/ce_card.py`、`core/mystic_card.py`、`core/strengthen_card.py`、`core/servant_detail.py`、`core/servant_detail_card.py`、`core/servant_material.py`、`core/servant_material_card.py` | `test_sync_all.py`、`test_data_contract.py`、`test_daily_sync.py`、`test_servant_card.py`、`test_servant_material.py`、`test_servant_material_card.py`、`test_jp_translation.py` | — | **stable** |
 | 业务 | 别名系统 | [alias.md](alias.md) | `core/aliases.py`、`core/alias_card.py`、`core/db.py` | `test_aliases.py`、`test_alias_card.py`、`test_query_rules.py` | wiki-data | **stable** |
 | 业务 | 礼装羁绊加成 | [bond-bonus.md](bond-bonus.md) | `core/bond_rank.py`、`core/bond_rank_card.py`、`tools/sync_bond_bonus*.py` | `test_bond_cond.py` | wiki-data | **stable** |
 | 业务 | 卡池与活动 | [gacha-event.md](gacha-event.md) | `core/gacha_card.py`、`core/calendar_card.py` | `test_calendar_card.py`、`test_news.py`、`test_year_pools.py`、`test_pool_window.py` | wiki-data | **stable** |

@@ -4,7 +4,7 @@ title: wiki 数据与卡片
 status: stable
 updated: 2026-12-28
 code: [tools/make_class_icons.py, core/class_icons.py, tools/sync_all.py, tools/sync_official.py, tools/sync_from_wiki.py, tools/db_release.py, core/db_version.py, core/db_update.py, tools/sync_cards_all.py, tools/sync_servant_materials.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, tools/sync_material_drops.py, data/manual_servant_cards.json, core/item_icons.py, core/hot_assets.py, core/prewarm.py, card/fetch.py, core/card.py, card/build.py, card/templates/servant_card_data.html, templates/servant_detail_card.html, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/servant_material.py, core/servant_material_card.py, templates/servant_material_card.html, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py, commands/wiki_data.py, commands/runtime.py]
-tests: [tests/test_class_icons.py, tests/test_db_release.py, tests/test_db_update.py, tests/test_hot_assets.py, tests/test_prewarm_locality.py, tests/test_item_icons.py, tests/test_fetch_backoff.py, tests/test_sync_all.py, tests/test_material_drop.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_servant_material.py, tests/test_servant_material_card.py, tests/test_ce_card.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py, tests/test_jp_translation.py]
+tests: [tests/test_class_icons.py, tests/test_db_release.py, tests/test_db_update.py, tests/test_daily_sync.py, tests/test_hot_assets.py, tests/test_prewarm_locality.py, tests/test_item_icons.py, tests/test_fetch_backoff.py, tests/test_sync_all.py, tests/test_material_drop.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_servant_material.py, tests/test_servant_material_card.py, tests/test_ce_card.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py, tests/test_jp_translation.py]
 depends: []
 ---
 
@@ -282,6 +282,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 6. 恢复仓库中的冻结 bootstrap `data/fgo.db`；**不再提交/推送 FGOUID `master`**
 - cron 无代理变量：脚本内补 `HTTP(S)_PROXY=127.0.0.1:7890`。
 - 运行时 DB 由 `core/db.py` 选择；插件启动时强制检查一次，每天 20:00–20:40（Asia/Shanghai）发布窗口每 5 分钟检查一次、窗口外每小时兜底，失败按 10/20/30 分钟退避；只比对 `manifest.json` 的 sha256（GitHub API 用 ETag 条件请求），有变化才下载校验并原子替换，失败保留旧库。服务器运行时 DB 仍由 daily_sync 发布时直接替换（0 延迟）。
+- 失败补偿：标准 20:00 运行失败（exit != 0）写 `~/.config/fgouid/daily_sync_failed.json`（日期/次数/exit）并告警到 `~/fgo/logs/daily_sync_alerts.log`（可选通用 webhook：`~/.config/fgouid/alert_webhook` 或 `FGOUID_ALERT_WEBHOOK`）；cron 在 20:30 / 21:00 / 21:30 / 22:00 运行 `--retry-if-failed`，仅当天有标记才补跑，最多 5 次（首次 + 4 次补跑）；成功清除标记并记录恢复，达到上限停止自动补跑并告警。`--dry-run` / `--no-deploy` / `--force-db` 等手工模式不写失败标记，锁被占用时不计数也不清标记。
 - wiki 同步期间单步默认最多尝试 5 次（`FGO_SYNC_ATTEMPTS`）；整轮失败 60 秒后自动重试一次，避免偶发 SSL/网络抖动把当天数据卡掉。
 - `references/lore|voices/{id}.md` 按内部 ID、一个文件内中/日两段；FGOUID 不消费 references。
 - 旧 `gen_cards_jp.py` / `data/servant_cards_jp.json` 已退役；从者卡契约只保留 `data/servant_cards.json`。
@@ -684,6 +685,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-28 | `daily_sync.py` 失败补偿：失败标记 + cron 定时 `--retry-if-failed` 自动补跑（20:30/21:00/21:30/22:00，最多 5 次）+ 告警日志/可选 webhook + 恢复通知；手工模式不触发；新增 `tests/test_daily_sync.py` | 本次 |
 | 2026-12-28 | 官网公告抓取/清洗/写入迁到 fgo-wiki（`scripts/fetch_official_announcements.py` + `rules/official_announcements.md`）；FGOUID 删除 `tools/export_official.py`/`core/official.py`，`tools/sync_official.py` 只读 wiki 契约并校验 `schema_version=1`（缺失/坏契约失败）；`daily_sync` 去掉 ①.5 步 | 本次 |
 | 2026-12-28 | 运行时 DB 更新调度：启动强制检查 + 20:00–20:40 发布窗口每 5 分钟 + 窗口外每小时兜底 + 失败 10/20/30 分钟退避；`manifest.json` 只比对 sha256，GitHub API 用 ETag 条件请求；不再每 6 小时轮询 | 本次 |
 | 2026-12-28 | 共享 `core/hot_assets.py` 的档案固定资源清单改用道具 id 3（魔力棱镜，图标 URL `Items/7.png`），替换误用的 id 7；wiki 数据/卡片读取未变 | 本次 |

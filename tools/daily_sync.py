@@ -11,23 +11,36 @@
   5. FGOUID master 不接收每日 DB 提交。
 
 失败保护：
-  * wiki 同步失败 → 不落库
+  * wiki 同步失败 → 不落库；60 秒后整轮重试一次，单步内部也会重试
   * 落库前备份 DB；落库/门禁/发布失败 → 恢复本地 bootstrap DB，不发布
   * 服务器代码 schema 不兼容 → 不发布 DB 产物，等插件代码先部署
 
+失败补偿（定时任务）：
+  * 标准 20:00 运行失败（exit != 0）会写失败标记
+    `~/.config/fgouid/daily_sync_failed.json`，并追加告警到
+    `~/fgo/logs/daily_sync_alerts.log`（可配通用 webhook，见 MAINTENANCE §2.1.3）；
+  * cron 在 20:30 / 21:00 / 21:30 / 22:00 运行 `--retry-if-failed`，
+    仅当当天存在失败标记才补跑一轮；最多 5 次（首次 + 4 次补跑）；
+  * 成功（或补跑成功）清除标记并记录恢复；失败达到上限后停止自动补跑并告警；
+  * `--dry-run` / `--no-deploy` / `--force-db` 等手工模式不写失败标记，不触发自动补跑。
+
 用法:
   python3 tools/daily_sync.py [--dry-run] [--no-deploy] [--force-db]
+  python3 tools/daily_sync.py --retry-if-failed   # 仅供 cron 补跑使用
 """
 from __future__ import annotations
 
 import argparse
 import fcntl
+import json
 import os
 import shutil
 import sqlite3
 import subprocess
 import sys
 import time
+import urllib.request
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 PKG = Path(__file__).resolve().parent.parent          # FGOUID/tools/ → FGOUID
@@ -62,6 +75,11 @@ BACKUP = Path("/tmp/fgo.db.daily.bak")
 META_BACKUP = Path("/tmp/fgo_meta.daily.bak")
 BUILD_KEEP = Path("/tmp/fgo.db.daily.build")
 PENDING = Path.home() / ".config" / "fgouid" / "db_publish_pending"
+FAILED = Path.home() / ".config" / "fgouid" / "daily_sync_failed.json"
+ALERT_LOG = ROOT / "logs" / "daily_sync_alerts.log"
+MAX_ATTEMPTS = 5
+LOCK_SKIPPED = -1
+_CST = timezone(timedelta(hours=8))
 PY = sys.executable
 SSH_KEY = Path.home() / ".ssh" / "id_ed25519_gscore"
 SERVER = os.environ.get("FGOUID_SERVER") or _cfg_text("server")
@@ -71,6 +89,69 @@ KEEP_RELEASES = int(os.environ.get("FGOUID_DB_KEEP_RELEASES") or _cfg_text("db_k
 
 def log(msg: str = "") -> None:
     print(msg, flush=True)
+
+
+def _today_str() -> str:
+    return datetime.now(_CST).date().isoformat()
+
+
+def _read_failure() -> dict:
+    try:
+        data = json.loads(FAILED.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def _write_failure(marker: dict) -> None:
+    try:
+        FAILED.parent.mkdir(parents=True, exist_ok=True)
+        tmp = FAILED.with_suffix(FAILED.suffix + ".tmp")
+        tmp.write_text(json.dumps(marker, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, FAILED)
+    except OSError as e:
+        log(f"⚠ 写失败标记失败：{e}")
+
+
+def _clear_failure() -> None:
+    try:
+        FAILED.unlink(missing_ok=True)
+    except OSError as e:
+        log(f"⚠ 清理失败标记失败：{e}")
+
+
+def _alert_webhook_url() -> str:
+    url = os.environ.get("FGOUID_ALERT_WEBHOOK", "").strip()
+    if url:
+        return url
+    return _cfg_text("alert_webhook")
+
+
+def _alert(message: str) -> None:
+    """本地告警日志 + 可选通用 webhook（POST JSON {"text": ...}），失败不影响同步。"""
+    stamp = datetime.now(_CST).strftime("%Y-%m-%d %H:%M:%S")
+    line = f"[{stamp}] {message}"
+    log(line)
+    try:
+        ALERT_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with ALERT_LOG.open("a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    except OSError:
+        pass
+    url = _alert_webhook_url()
+    if not url:
+        return
+    try:
+        payload = json.dumps({"text": message, "source": "FGOUID-daily-sync",
+                              "date": _today_str()}, ensure_ascii=False).encode("utf-8")
+        req = urllib.request.Request(
+            url, data=payload, method="POST",
+            headers={"Content-Type": "application/json",
+                     "User-Agent": "FGOUID-daily-sync/1.0"})
+        with urllib.request.urlopen(req, timeout=10):
+            pass
+    except Exception as e:  # noqa: BLE001
+        log(f"⚠ 告警 webhook 发送失败：{type(e).__name__}: {e}")
 
 
 def _env() -> dict:
@@ -215,19 +296,23 @@ def _run_gates() -> bool:
     return True
 
 
-def main() -> int:
+def _parse_args(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true", help="只跑 wiki 增量并报告，不落库不部署")
     ap.add_argument("--no-deploy", action="store_true", help="落库并跑门禁，但不发布产物/不改线上")
     ap.add_argument("--force-db", action="store_true", help="wiki 无变更也强制重建数据库")
-    a = ap.parse_args()
+    ap.add_argument("--retry-if-failed", action="store_true",
+                    help="仅当当天存在失败标记时补跑一轮（cron 失败补偿）")
+    return ap.parse_args(argv)
 
+
+def _sync_once(a) -> int:
     lockf = open(LOCK, "w")
     try:
         fcntl.flock(lockf, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         log("另一个每日同步在跑，跳过")
-        return 0
+        return LOCK_SKIPPED
 
     log(f"== FGOUID 每日同步 {time.strftime('%Y-%m-%d %H:%M:%S')} ==")
     if not WIKI.is_dir():
@@ -352,6 +437,54 @@ def main() -> int:
                 log("  · 已恢复仓库中的冻结 bootstrap DB / meta.json")
             except Exception as e:  # noqa: BLE001
                 log(f"⚠ 恢复 bootstrap DB 失败：{e}")
+
+
+def main(argv=None) -> int:
+    a = _parse_args(argv)
+    manual = a.dry_run or a.no_deploy or a.force_db
+    tracked = a.retry_if_failed or not manual
+    prior_attempts = 0
+
+    if a.retry_if_failed:
+        marker = _read_failure()
+        if not marker or str(marker.get("date") or "") != _today_str():
+            return 0
+        prior_attempts = int(marker.get("attempts") or 0)
+        if prior_attempts < 1 or prior_attempts >= MAX_ATTEMPTS:
+            return 0
+        log(f"（失败补偿重试第 {prior_attempts} 次后，再次执行；上次失败："
+            f"{marker.get('failed_at', '?')}）")
+
+    rc = _sync_once(a)
+    if rc == LOCK_SKIPPED:
+        return 0
+
+    if not tracked:
+        return rc
+
+    if rc == 0:
+        old = _read_failure()
+        _clear_failure()
+        if old:
+            _alert(f"FGOUID 每日数据同步已恢复（上次失败：{old.get('failed_at', '?')}）")
+        return 0
+
+    attempts = (prior_attempts + 1) if a.retry_if_failed else 1
+    marker = {
+        "date": _today_str(),
+        "failed_at": datetime.now(_CST).isoformat(timespec="seconds"),
+        "attempts": attempts,
+        "max_attempts": MAX_ATTEMPTS,
+        "exit_code": int(rc),
+    }
+    _write_failure(marker)
+    if attempts == 1:
+        _alert(f"FGOUID 每日数据同步失败（exit {rc}，第 1/{MAX_ATTEMPTS} 次）；"
+               "将在 20:30 / 21:00 / 21:30 / 22:00 自动补跑，详见 logs/daily_sync.log")
+    elif attempts >= MAX_ATTEMPTS:
+        _alert(f"FGOUID 每日数据同步连续失败 {attempts} 次（exit {rc}），自动补跑已停止；"
+               "需要人工处理，详见 logs/daily_sync.log")
+    return rc
 
 
 if __name__ == "__main__":
