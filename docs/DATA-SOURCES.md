@@ -151,6 +151,13 @@ fgo<功能>
 | 素材名称/图标/排序 | `item_names`（CN 名优先、JP 兜底；优先级 `priority`；QP 用 id 1）→ `core/servant_material.py` 模型 |
 | 个人持有（仅 `fgo从者素材规划`）| 登录快照 `meta.items_raw` + `model.base.qp`；未绑定或旧档缺 `items_raw` 回退公共版并提示（`profile` 模块）|
 
+### 3.7D 抽卡期望（公共 wiki，不读个人快照）
+| 数据 | 来源 |
+|---|---|
+| 全局单 UP 概率、330 抽保底、10 连=11 抽、福袋/友情点规则 | fgo-wiki `data/gacha_probability.json`（人工维护的全局版本级规则，带 `sources`/`verified_at`；见 `rules/gacha_probability.md`）→ `gacha_probability`（`tools/sync_gacha_probability.py`，单行 JSON）|
+| 5★ 1~6 份 / 四星 1~10 份概率分位、100%、期望抽数、全十连期望圣晶石 | `core/gacha_expectation.py` 按 `gacha_probability.data` 的 `pickup_rates.servant.<5|4>.1`、`pity.threshold_summons`、`summon.ten_pull` 计算；运行期只读 DB，不读登录快照、不直连 wiki/外网 |
+| 展示 | `core/gacha_expectation_card.py` + `templates/gacha_expectation_card.html`（11 列网格表，页脚 `fgo-wiki`）；图片关闭/失败回落 `format_text` |
+
 ### 3.8 阵容 / 关卡配置 / 操作（Chaldea + Atlas + fgo-wiki，不读个人快照）
 | 数据 | 来源 |
 |---|---|
@@ -233,7 +240,7 @@ fgo<功能>
 **缓存**：大图在 `data/FGOUID/art_v2/`（LRU，默认 1200MB，`FGOUID_ART_CACHE_MB` 可调）；JP 优先、CN 兜底。
 卡片图在 `data/FGOUID/cards/*.img`（HTML 哈希）。
 
-## 五、数据库表来源清单（`data/fgo.db`，27 张）
+## 五、数据库表来源清单（`data/fgo.db`）
 
 | 表 | 来源 | 生成方 |
 |---|---|---|
@@ -260,6 +267,7 @@ fgo<功能>
 | `item_names` | **wiki `data/material_drops.json`**（CN 物品名优先，JP 兜底；含 type/icon/background/priority/farmable 与起止时间 `started_at`/`ended_at`）| `tools/sync_material_drops.py` |
 | `material_drop_quests` | **wiki `data/material_drops.json`**（JP 常驻自由本/白纸化/常驻戴冠战掉落样本；含 category/enemies）| `tools/sync_material_drops.py` |
 | `servant_materials` | **wiki `data/servant_materials.json`**（从者三组素材阶段 + QP；逐字段 CN 优先/JP 回退；`schema_version=1`）| `tools/sync_servant_materials.py` |
+| `gacha_probability` | **wiki `data/gacha_probability.json`**（全局抽卡概率/保底规则，单行 JSON；带来源与核对日期；`schema_version=1`）| `tools/sync_gacha_probability.py` |
 | `weekly_sets` | 历史脚本（当前流水线未更新）| — |
 
 ## 六、请求与缓存策略

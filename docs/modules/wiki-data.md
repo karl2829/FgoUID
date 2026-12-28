@@ -3,8 +3,8 @@ module: wiki-data
 title: wiki 数据与卡片
 status: stable
 updated: 2026-12-28
-code: [tools/make_class_icons.py, core/class_icons.py, tools/sync_all.py, tools/sync_official.py, tools/sync_from_wiki.py, tools/db_release.py, core/db_version.py, core/db_update.py, tools/sync_cards_all.py, tools/sync_servant_materials.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, tools/sync_material_drops.py, data/manual_servant_cards.json, core/item_icons.py, core/hot_assets.py, core/prewarm.py, card/fetch.py, core/card.py, card/build.py, card/templates/servant_card_data.html, templates/servant_detail_card.html, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/servant_material.py, core/servant_material_card.py, templates/servant_material_card.html, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py, commands/wiki_data.py, commands/runtime.py]
-tests: [tests/test_class_icons.py, tests/test_db_release.py, tests/test_db_update.py, tests/test_daily_sync.py, tests/test_hot_assets.py, tests/test_prewarm_locality.py, tests/test_item_icons.py, tests/test_fetch_backoff.py, tests/test_sync_all.py, tests/test_material_drop.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_servant_material.py, tests/test_servant_material_card.py, tests/test_ce_card.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py, tests/test_jp_translation.py]
+code: [tools/make_class_icons.py, core/class_icons.py, tools/sync_all.py, tools/sync_official.py, tools/sync_from_wiki.py, tools/db_release.py, core/db_version.py, core/db_update.py, tools/sync_cards_all.py, tools/sync_servant_materials.py, tools/sync_gacha_probability.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, tools/sync_material_drops.py, data/manual_servant_cards.json, core/item_icons.py, core/hot_assets.py, core/prewarm.py, card/fetch.py, core/card.py, card/build.py, card/templates/servant_card_data.html, templates/servant_detail_card.html, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/servant_material.py, core/servant_material_card.py, templates/servant_material_card.html, core/gacha_expectation.py, core/gacha_expectation_card.py, templates/gacha_expectation_card.html, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py, commands/wiki_data.py, commands/runtime.py]
+tests: [tests/test_class_icons.py, tests/test_db_release.py, tests/test_db_update.py, tests/test_daily_sync.py, tests/test_hot_assets.py, tests/test_prewarm_locality.py, tests/test_item_icons.py, tests/test_fetch_backoff.py, tests/test_sync_all.py, tests/test_material_drop.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_servant_material.py, tests/test_servant_material_card.py, tests/test_gacha_expectation.py, tests/test_gacha_expectation_card.py, tests/test_ce_card.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py, tests/test_jp_translation.py]
 depends: []
 ---
 
@@ -22,7 +22,7 @@ depends: []
   2026-12-25 新增公共从者素材需求：`fgo从者素材 <从者>` / `fgo<从者>素材`，输出四段素材表，不读登录快照，见 6.11。
   2026-12-26 从者名称/别名多命中统一默认项（图鉴编号最小/本体），不再列候选；资料/立绘/素材/强化/礼装/衣服查询同步，见 5.1/6.7/6.8/6.11。
 - 关键文件：`tools/sync_all.py`（编排）、`tools/sync_from_wiki.py`（从者/礼装/活动/卡池/别名）、
-  `tools/sync_cards_all.py`（从者卡模型）、`tools/sync_servant_materials.py`（从者素材需求）、`tools/sync_ce.py`（礼装详情）、`tools/daily_sync.py`（每日自动同步）。
+  `tools/sync_cards_all.py`（从者卡模型）、`tools/sync_servant_materials.py`（从者素材需求）、`tools/sync_gacha_probability.py`（抽卡概率规则）、`tools/sync_ce.py`（礼装详情）、`tools/daily_sync.py`（每日自动同步）。
 - 素材掉落查询已拆为独立模块 [`material-drop.md`](material-drop.md)：`fgo素材 <素材名> [常驻|活动|全部]` 读 `material_drop_quests`/`item_names`，不读登录快照；默认常驻，`活动` 含日服最近一年（含当前/未来）活动本；`item_names` 改由同一契约同步。
 - **不要做**：运行期写 `data/fgo.db`；构建期直连 Atlas/Mooncell；让 CN/JP 目录复活。
   活动/卡池只用官网公告，不用 Atlas/Mooncell 的预估数据。
@@ -58,6 +58,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | `fgo特攻` | — | 特攻索引（89 个类别：常规目标 + 万物 + 状态目标；顶部四段拼音区间 + 万物索引，每项显示拥有该特攻的从者数）| `core/tokou.py`、`core/tokou_card.py` |
 | `fgo从者特攻 <类别> [职阶]` | — | 拥有该特攻的从者列表（按职阶头像墙；标 `多重`；最多 100 位；支持职阶筛选）| 同上 |
 | `fgo从者特攻对象 <从者> [类别]` | — | 某从者的全部特攻组合：按精确命中组合分桶（三重/二重/一重，不重复头像），默认整卡最多 100 位、**只省略单重组合、二重/三重完整保留**；指定类别时显示该类别全部对象不截断；万物只回文字提示 | 同上 |
+| `fgo抽卡期望` / `fgo抽卡期望 四星` | — | 单 UP 目标从者抽卡期望表：五星 1~6 份、四星 1~10 份；10%~99% 分位、100%、期望抽数/圣晶石 | `core/gacha_expectation.py`、`core/gacha_expectation_card.py`（见 5.4/6.12）|
 
 > 2026-12-15 指令改版：旧 `fgo特性索引`、`fgo持有<特性>从者`、`fgo<特性>从者`、`fgo特攻从者`、`fgo<从者>特攻对象` 已废弃；命中旧写法时只回迁移提示，不再出图。
 > 2026-12-16 特攻改版：`fgo特攻` 改为特攻索引；`fgo从者特攻 <类别>` 查拥有该特攻的从者；`fgo从者特攻对象 <从者> [类别]` 查某从者的特攻对象（万物只回文字提示）。
@@ -115,6 +116,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | 素材掉落契约 | `<wiki>/data/material_drops.json` | CN 物品名优先/JP 兜底；JP 常驻自由本/白纸化/常驻戴冠战/近一年（含当前/未来）活动本掉落样本；含 `spot_cn`/`recommend_lv`/event 字段/道具排序元数据；`schema_version=1` |
 | 从者素材需求契约 | `<wiki>/data/servant_materials.json` | 灵基再临/技能强化/追加技能强化的阶段 QP + 道具；逐字段 CN 优先/JP 回退；`schema_version=1`（见 fgo-wiki `rules/servant_materials.md`）|
 | 从者素材需求表 | `fgo.db.servant_materials` | `sync_servant_materials.py` 落库；服务运行期只读 |
+| 抽卡概率规则表 | `fgo.db.gacha_probability` | `sync_gacha_probability.py` 落库（单行 JSON，来源 wiki `data/gacha_probability.json`）；服务运行期只读 |
 | canonical MD | `<wiki>/entities/{servants,craft-essences,events,gacha}/*.md` | 人类可读 + 机器解析 |
 | 机器契约 JSON | `<wiki>/data/*.json` | 优先于 MD 解析（schema_version 校验）|
 | 特性/特攻契约 | `<wiki>/data/traits.json`、`data/tokou.json` | 特性索引与特攻清单；schema_version=1；FGOUID 只读契约 |
@@ -137,6 +139,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | 别名/派生 | `aliases`（仅真实别名，一别名一条目）、`servant_cno`、`bond_ce`、`bond_bonus*`、`svt_ascension` / `svt_forms`、`svt_strengthening`、`quest_names`、`shop_names`、`mystic_codes`、`craft_essences`… | 由各 sync 脚本写入 |
 | 素材掉落索引 | `item_names`（CN 名优先/JP 兜底、type/icon/background/drop_priority/priority/farmable、道具起止时间 `started_at`/`ended_at`）、`material_drop_quests`（素材→常驻自由本/白纸化/常驻戴冠战/近一年活动 Top N 源数据，含 category/enemies/spot_cn/recommend_lv/event 字段）| `tools/sync_material_drops.py`；见 [`material-drop.md`](material-drop.md) |
 | 从者素材需求表 | `servant_materials`（每从者一行：素材阶段/QP/技能数）| `tools/sync_servant_materials.py`；素材需求公共卡见 6.11 |
+| 抽卡期望卡 | PNG 1080 宽；`data/FGOUID/cards/gacha_expectation_*.img` | 目标份数 × 10%~99% 分位、100%、期望抽数/圣晶石；失败降级文字 |
 | 特性卡 | PNG 1080 宽；`data/FGOUID/cards/trait_*.img` | 特性索引（列表+人数）或持有某特性的从者（按职阶）；失败降级文字 |
 | 特攻卡 | PNG 1080 宽；`data/FGOUID/cards/tokou_*.img` | 特攻索引（89 类 + 万物组）、某类特攻从者（按职阶，万物/多重/日服标签）或某从者的特攻组合对象（精确分桶、单重省略）；失败降级文字 |
 
@@ -213,11 +216,22 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 10. **路由与兼容**：`fgo素材 <素材名>` 掉落查询保持原行为；`fgo从者素材` 在 `fgo从者` 处理器内先于普通从者查询分流；后缀式在 `fgo_any` 的别名/从者检索前识别，`素材规划` 长于 `素材` 先判断。帮助卡加入素材需求与素材规划入口。
 11. **缓存**：图片按 HTML 哈希缓存；清 `data/FGOUID/cards/*.img` 后用 `fgo从者素材`/`fgo<名>素材` 复核。
 
+### 5.4 抽卡期望（公共版，2026-12-28）
+
+1. **数据源与边界**：只读 `fgo.db.gacha_probability`（来源 fgo-wiki `data/gacha_probability.json`，`schema_version=1`）；不读登录快照、不读个人抽卡记录、不直连 wiki/外网。
+2. **目标口径**：只计算**单 UP 目标从者**的 N 份（不处理多 UP 分摊、礼装、福袋）；5★ 取 `pickup_rates.servant.5.1`（当前 0.8%/抽），四星取 `pickup_rates.servant.4.1`（当前 2.1%/抽）。默认 `fgo抽卡期望` 查五星；`fgo抽卡期望 四星` 查四星；显式 `五星` 等同于默认；其它参数给用法。
+3. **保底**：五星使用 `pity.threshold_summons`（330 抽）：前 329 抽未出目标时第 330 抽必得，提前出目标后重新从 0 计数；每份等待时间为上限 330 的截断几何分布。四星不适用 330 保底（`pity.scope` 为限时推荐召唤的五星），等待时间为无上限几何分布，**100% 列显示 `—`**（无法用有限抽数保证）。
+4. **分位与期望**：对 N 份目标，将 N 个独立同分布的等待时间相加；10/25/50/75/90/95/99% 为累计概率首次达到该阈值的最小抽数；`100%` 列对五星为 `N×330` 抽，对四星为 `—`。期望抽数 = N × 单份期望（五星含 330 天井，四星为 `1/p`）。
+5. **圣晶石口径**：抽数包含十连的额外 1 抽（`summon.ten_pull.total_draws=11`，`cost_quartz=30`）。表内“圣晶石数”为**全十连期望圣晶石**：`30 × E[ceil(S_N / 11)]`（最后不足 11 抽按整组十连计），不是简单的 `期望抽数 × 30/11`；五星 `100% = N×330 抽 = N×900 石` 的保底成本在脚注说明。
+6. **假设与边界**：按每张卡独立使用契约单 UP 概率计算；11 连的 4★以上/3★以上保底槽分布官方未公开，按不改变目标 ★5/★4 单抽率处理；不把羁绊/活动等其它从者币来源计入目标份数（6 份/10 份分别是本功能采用的五星/四星满配目标数）。
+7. **展示**：一张 1080 暗金表格卡片；列固定为 `目标数量 | 10% | 25% | 50% | 75% | 90% | 95% | 99% | 100% | 期望抽数 | 圣晶石数`；五星 6 行、四星 10 行；副标题注明概率/保底口径，脚注注明假设、100% 含义与圣晶石取整；页脚数据来源 `fgo-wiki`。图片关闭/渲染失败回落同源文字表。
+8. **不做**：不写 `fgo.db`、不按卡池/个人保存期望、不预测未来卡池、不改个人抽卡记录/汇总；`fgo抽卡期望` 必须注册为独立指令，不能被 `fgo_any` 自由查询吞掉。
+
 ## 6. 实现方案
 
 ### 6.1 编排 `tools/sync_all.py`
 
-`STEPS` 顺序（22 步，2026-12）：
+`STEPS` 顺序（23 步，2026-12）：
 
 | # | 脚本 | 写入表 |
 |---|---|---|
@@ -243,6 +257,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | 20 | `verify_bond_bonus.py` | 校正 `bond_bonus` 服务器/译名 |
 | 21 | `sync_material_drops.py` | `material_drop_quests`、`item_names`（素材掉落契约）|
 | 22 | `sync_servant_materials.py` | `servant_materials`（从者素材需求契约）|
+| 23 | `sync_gacha_probability.py` | `gacha_probability`（抽卡概率规则契约，单行 JSON）|
 
 - `--check` 只读库对比条数；传关键词只跑匹配步骤。
 - 每步统计前后行数，失败汇总但不静默。
@@ -599,6 +614,27 @@ fgo从者特攻对象 <从者> [类别]   → find_servants + tokou.combo_groups
 - **输出校验**：`core/servant_material.py::text` 与卡片同源；`tests/test_servant_material.py` 覆盖阶段/总计、QP、排序、缺数据、区域提示、名称回退、公共版不出现持股字段；`tests/test_servant_material_card.py` 覆盖四段标题、数值、页脚、模板占位符与图标占位、职阶图标替代文字、QP 独立槽/绿红、素材图标 30/42px 高度、个人版御主右侧布局与长从者名自适应。
 - **手工**：先同步 DB，再清 `data/FGOUID/cards/*.img`，跑 `fgo从者素材 领主洛格雷斯` / `fgo领主洛格雷斯素材` 核对四段、QP 与 Mooncell；跑 `fgo素材 龙之牙` 确认旧掉落查询未受影响。
 
+### 6.12 抽卡期望（公共版，2026-12-28）
+
+| 层 | 文件 / 函数 | 说明 |
+|---|---|---|
+| wiki 契约 | `<wiki>/data/gacha_probability.json` | 全局概率/保底规则；`rules/gacha_probability.md`；`schema_version=1`；单 UP 概率、10 连=11 抽、330 抽保底、福袋/友情点 |
+| 同步 | `tools/sync_gacha_probability.py` | 校验 schema 与关键字段，写入 `gacha_probability(id=1, schema_version, verified_at, data, synced_at)`；挂到 `sync_all.STEPS`；缺文件/坏契约报错，不静默 |
+| 模型 | `core/gacha_expectation.py` | 读 `gacha_probability`；计算 1~6 份（五星）或 1~10 份（四星）的分位、100%、期望抽数与全十连期望圣晶石；提供文字降级 `format_text`；不依赖登录快照 |
+| 卡片 | `core/gacha_expectation_card.py`、`templates/gacha_expectation_card.html` | 1080 暗金表格式卡；标题/副标题/目标行；`{{BODY}}`/`{{NOTE}}`/`{{FOOT}}` 等占位符；HTML 哈希缓存；失败由入口降级文字 |
+| 入口 | `commands/wiki_data.py::fgo_gacha_expectation` | `@sv.on_command("抽卡期望", block=True)`；参数解析 `五星/四星`；登记 `_HANDLER_ORDER` 且位于 `fgo_any` 前；`KNOWN_SUBCOMMANDS` 加 `抽卡期望` |
+| 帮助 | `commands/runtime.py::HELP_TEXT`、`core/help_card.py` | 帮助卡 WIKI 查询组与文字帮助加入 `fgo抽卡期望 [四星]` |
+| 测试 | `tests/test_gacha_expectation.py`、`tests/test_gacha_expectation_card.py` | 数值分位/期望/圣晶石、保底与无保底差异、参数解析、DB 缺失提示、注册顺序/帮助/路由、模板占位符/页脚/无个人时间 |
+
+- **数据流**：`fgo抽卡期望 [四星]` → `gacha_expectation.build(rarity)` 读取 `gacha_probability.data` → 取单 UP 概率/330 阈值/十连口径 → 计算分位和期望 → 模型 dict → `gacha_expectation_card` → PNG；图片关闭/失败 → `format_text`。
+- **验收样例（当前 wiki 契约）**：
+  - 五星 N=1：分位 `14/36/87/173/287/330/330/330`，期望 `116.17` 抽，期望圣晶石约 `329.7`；
+  - 五星 N=6：分位 `395/523/682/854/1017/1117/1307/1980`，期望 `697.04` 抽，期望圣晶石约 `1914.7`；
+  - 四星 N=1：分位 `5/14/33/66/109/142/217/—`，期望 `47.62` 抽，期望圣晶石约 `144.1`；
+  - 四星 N=10：分位 `298/369/461/566/674/745/890/—`，期望 `476.19` 抽，期望圣晶石约 `1312.3`。
+- **异常**：`gacha_probability` 表/行缺失、JSON 损坏或 schema 不匹配 → 入口回「抽卡概率数据尚未同步……」；参数不认识 → 用法提示；不抛异常到用户侧。
+- **缓存/手工**：`tools/deploy.sh` 清 `cards/*.img` 与根目录 `*.img`；手工验证前先保证 DB 已同步该表。
+
 ## 7. 配置与开关
 
 | 配置 | 默认 | 影响 |
@@ -693,6 +729,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-28 | 新增公共抽卡期望：`fgo抽卡期望`（默认五星）/`fgo抽卡期望 四星`；读 wiki `data/gacha_probability.json` 同步到 `gacha_probability`，计算 1~6/1~10 份分位、100%、期望抽数/圣晶石；表格卡 + 文字降级 + 帮助入口；不读快照 | 本次 |
 | 2026-12-28 | 第 6 项：overrides 归属评估（ADR 0019）；`default_aliases_exceptions.json` 迁为 wiki `data/alias_exceptions.json` 契约，`fix_default_aliases.py` 改读契约；UP/卡池名/档期补录列为后续迁移候选 | 本次 |
 | 2026-12-28 | 第 3 项：wiki 移除 `card-render/`、`assets/`、render_* 展示脚本与素材拉取工具，只保留数据/契约；`scripts/servant_card_parser.py` 承接从者卡解析（旧 `card-render/build_data.py`），`gen_servant_cards.py` 改引该解析器，FGOUID 不再依赖 wiki 渲染模块 | 本次 |
 | 2026-12-28 | 第 4 项阶段 B：wiki 新增 `data/{servants_base,craft_essences,ce_details,mystic_codes}.json`；FGOUID `sync_from_wiki`/`sync_ce`/`sync_mystic` 改读契约，构建期工具不再直读 wiki `entities/`、`raw/`、`references/`，只读 `data/*.json` | 本次 |
