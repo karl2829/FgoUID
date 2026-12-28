@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
-"""官网公告卡（白底黑字）：维护公告推送用。
+"""官网公告卡（暗金公共骨架）：维护公告推送用。
 
-输入是 news 表的一行；输出 1080 宽的浅色卡片。渲染失败时调用方回落纯文字。
+输入是 news 表的一行；输出 1080 宽的截图卡。外框/页眉/装饰/.rule/.orn/居中页脚
+与其它卡片一致，正文改为简洁易读的“维护时间 → 维护内容 → 维护补偿”层级。
+渲染失败时调用方回落纯文字。
 """
 from __future__ import annotations
 
@@ -29,6 +31,8 @@ def cache_dir() -> Path:
 
 def _clean(text: str) -> str:
     text = re.sub(r"<[^>]+>", " ", text or "")
+    # 官网正文/维护内容会带 &times;、&amp; 等 HTML 实体；先还原再展示
+    text = _html.unescape(text)
     return re.sub(r"\s+", " ", text).strip()
 
 
@@ -38,7 +42,7 @@ def news_html(item: dict) -> str:
     summary = _clean(item.get("summary", ""))
     if len(summary) > 260:
         summary = summary[:260].rstrip() + "……"
-    meta = [f"发布　{esc((item.get('ctime') or '')[:16])}"]
+    meta = [f"发布　{esc(_clean((item.get('ctime') or '')[:16]))}"]
     WEEK = "一二三四五六日"
 
     def _weekday(d: str) -> str:
@@ -67,7 +71,7 @@ def news_html(item: dict) -> str:
         items = []
     if items:
         rows = "".join(
-            f'<div class="it"><i>{i}</i><span>{esc(x)}</span></div>'
+            f'<div class="it"><i>{i}</i><span>{esc(_clean(str(x)))}</span></div>'
             for i, x in enumerate(items[:12], start=1)
         )
         items_block = (f'<div class="block"><div class="bh"><i></i><b>维护内容</b>'
@@ -80,11 +84,11 @@ def news_html(item: dict) -> str:
     if comp or comp_time or comp_to:
         rows = []
         if comp:
-            rows.append(f'<div class="row"><i>补偿内容</i><b class="hl">{esc(comp)}</b></div>')
+            rows.append(f'<div class="row"><i>补偿内容</i><b class="hl">{esc(_clean(comp))}</b></div>')
         if comp_time:
-            rows.append(f'<div class="row"><i>发放时间</i><b>{esc(comp_time)}</b></div>')
+            rows.append(f'<div class="row"><i>发放时间</i><b>{esc(_clean(comp_time))}</b></div>')
         if comp_to:
-            rows.append(f'<div class="row"><i>补偿对象</i><b>{esc(comp_to)}</b></div>')
+            rows.append(f'<div class="row"><i>补偿对象</i><b>{esc(_clean(comp_to))}</b></div>')
         comp_block = ('<div class="block"><div class="bh"><i></i><b>维护补偿</b></div>'
                       f'<div class="comp">{"".join(rows)}</div></div>')
 

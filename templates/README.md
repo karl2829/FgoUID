@@ -73,7 +73,7 @@
 | `servant_material_card.html` | 从者素材需求/规划卡（`fgo从者素材` / `fgo从者素材规划`）|
 | `settings_card.html` | 设置卡（`fgo设置`）|
 | `waifu_card.html` | 今日老婆/老公（粉主题，无 `.inner` 星点）|
-| `news_card.html` | 公告（PS 推送，不在帮助卡指令内）|
+| `news_card.html` | 公告推送卡（订阅维护公告 / `fgo公告测试`；暗金公共骨架，不在帮助卡指令内）|
 | `base_card.html` | **历史评审骨架，无代码引用**（不要复制）|
 
 > 指令级的版式要点见 `docs/CARD-STYLE.md` §三；模块边界与数据来源见各 `docs/modules/*.md`。
