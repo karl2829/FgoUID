@@ -137,7 +137,7 @@ FGO_WIKI=~/fgo-wiki python3 tools/sync_all.py
 ```
 
 wiki 的 `sync_all.py` 步骤：从者/礼装/活动/道具/御主礼装/纹章/活动奖励 + **`atlas_exports`**（下载
-war/shop/gacha/basic_equip）+ **`data_artifacts`**（生成 `data/*.json`）+ **`bond_svt`**（Mooncell 校订名单）。
+war/shop/gacha/basic_equip）+ **`data_artifacts`**（生成 `data/*.json`）+ **`bond_svt`**（Mooncell 校订名单）+ **`official`**（抓官网公告并清洗成 `data/official_announcements.json`，soft 步骤）。
 
 ### 2.1.1 从者 raw 刷新（ETag 增量，CN+JP）
 
@@ -181,7 +181,7 @@ T0 全部头像（含 1–3★）+ 道具图标；T1 4/5★ 技能图标 + 五�
   - `DB_SCHEMA_VERSION` 与线上插件代码一致；
   - `tools/test.sh -q`、`tools/check_docs.py --strict`、敏感检查；
   - 发布前要求 FGOUID 在干净的 `master` 且与 `origin/master` 一致。
-- 插件启动和每 6 小时自动检查 GitHub Releases 的 latest DB，校验后更新自己的运行时 DB；失败保留旧库，不打扰用户。没有网络时继续使用已有/bootstrap 库。
+- 插件启动时强制检查一次；每天 20:00–20:40（Asia/Shanghai）发布窗口每 5 分钟检查一次、窗口外每小时兜底，失败按 10/20/30 分钟退避；只比对 `manifest.json` 的 sha256（GitHub API 用 ETag 条件请求），有变化才下载校验并更新自己的运行时 DB；失败保留旧库，不打扰用户。没有网络时继续使用已有/bootstrap 库。服务器上的 ng-gscore 仍由 daily_sync 发布时直接替换运行时 DB（0 延迟），轮询只影响其他独立安装的机器人。
 - 所有 GsCore 机器人主人不需要手动执行 `fetch_db` 或改文件；更新插件代码并重启后自动迁移。
 - 本地需要用最新数据测试时，可跑 `python3 tools/daily_sync.py`（会恢复 bootstrap），或从 GitHub Releases 手动下载当前产物。
 

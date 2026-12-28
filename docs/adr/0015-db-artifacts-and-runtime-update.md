@@ -21,6 +21,7 @@
 3. 每日同步构建后先跑完整门禁（SQLite integrity、关键表数量对比、`tools/test.sh -q`、`check_docs --strict`、schema/服务器兼容性），再把 DB 发布为 **GitHub Release**（tag `db-YYYYMMDD`，assets `manifest.json` + `fgo.db`，默认保留最近 7 版）并校验后原子替换服务器运行时 DB（保留 `fgo.db.prev`）。
 4. **FGOUID master 不再接收每日 DB 提交**；wiki 的源数据仍按原流程提交 `main`。每日同步要求 FGOUID 在干净、已推送的 `master` 上运行。
 5. 插件启动和每 6 小时自动检查 GitHub Releases（无需用户操作、无需重启）：下载 manifest/DB，校验 schema、sha256、size、SQLite integrity 与关键表行数，然后原子替换运行时 DB；失败/不兼容保留旧库。失败不影响现有查询。
+   > 2026-12-28 后续调整：检查节奏改为启动强制 + 20:00–20:40 发布窗口每 5 分钟 + 窗口外每小时兜底 + 失败退避，详见 [ADR 0016](0016-official-data-owner-and-db-update-cadence.md)。
 6. `core/db_version.py` 提供 `DB_SCHEMA_VERSION`；表结构/契约不兼容变化必须递增，并先发布代码再发布新 DB。
 7. 旧历史不随日常同步增长；是否重写历史需单独授权。旧 `tools/prune_db_history.sh` 已移除。
 8. GitHub token 仅存本机 `~/.config/fgouid/github_token`（600），脚本只读取不打印；发布 token 需要 `Contents: Read and write`。

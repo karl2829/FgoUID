@@ -3,8 +3,8 @@ module: wiki-data
 title: wiki 数据与卡片
 status: stable
 updated: 2026-12-28
-code: [tools/make_class_icons.py, core/class_icons.py, tools/sync_all.py, tools/sync_from_wiki.py, tools/db_release.py, core/db_version.py, core/db_update.py, tools/sync_cards_all.py, tools/sync_servant_materials.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, tools/sync_material_drops.py, data/manual_servant_cards.json, core/item_icons.py, core/hot_assets.py, core/prewarm.py, card/fetch.py, core/card.py, card/build.py, card/templates/servant_card_data.html, templates/servant_detail_card.html, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/servant_material.py, core/servant_material_card.py, templates/servant_material_card.html, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py, commands/wiki_data.py, commands/runtime.py]
-tests: [tests/test_class_icons.py, tests/test_db_release.py, tests/test_db_update.py, tests/test_hot_assets.py, tests/test_prewarm_locality.py, tests/test_item_icons.py, tests/test_fetch_backoff.py, tests/test_sync_all.py, tests/test_material_drop.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_servant_material.py, tests/test_servant_material_card.py, tests/test_ce_card.py, tests/test_official.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py, tests/test_jp_translation.py]
+code: [tools/make_class_icons.py, core/class_icons.py, tools/sync_all.py, tools/sync_official.py, tools/sync_from_wiki.py, tools/db_release.py, core/db_version.py, core/db_update.py, tools/sync_cards_all.py, tools/sync_servant_materials.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, tools/sync_material_drops.py, data/manual_servant_cards.json, core/item_icons.py, core/hot_assets.py, core/prewarm.py, card/fetch.py, core/card.py, card/build.py, card/templates/servant_card_data.html, templates/servant_detail_card.html, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/servant_material.py, core/servant_material_card.py, templates/servant_material_card.html, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py, commands/wiki_data.py, commands/runtime.py]
+tests: [tests/test_class_icons.py, tests/test_db_release.py, tests/test_db_update.py, tests/test_hot_assets.py, tests/test_prewarm_locality.py, tests/test_item_icons.py, tests/test_fetch_backoff.py, tests/test_sync_all.py, tests/test_material_drop.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_servant_material.py, tests/test_servant_material_card.py, tests/test_ce_card.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py, tests/test_jp_translation.py]
 depends: []
 ---
 
@@ -118,7 +118,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | canonical MD | `<wiki>/entities/{servants,craft-essences,events,gacha}/*.md` | 人类可读 + 机器解析 |
 | 机器契约 JSON | `<wiki>/data/*.json` | 优先于 MD 解析（schema_version 校验）|
 | 特性/特攻契约 | `<wiki>/data/traits.json`、`data/tokou.json` | 特性索引与特攻清单；schema_version=1；FGOUID 只读契约 |
-| 官网公告数据 | `<wiki>/data/official_announcements.json` | 活动/卡池；导出时合并旧数据、保留 365 天 |
+| 官网公告数据 | `<wiki>/data/official_announcements.json` | 活动/维护/卡池；由 fgo-wiki `scripts/fetch_official_announcements.py` 抓取/清洗/写入，合并旧档保留 365 天 |
 | raw 抓取 | `<wiki>/raw/**` | 卡面/图标/详情兜底（如 `ce_details`）|
 | 环境 | `FGO_WIKI` | wiki 仓库路径，默认 `~/fgo-wiki` |
 
@@ -142,14 +142,14 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 
 ## 5. 核心规则
 
-1. **wiki 是唯一机器数据源**：构建期从 wiki 产物构建；活动/卡池额外抓官网公告清洗，不直连 Atlas/Mooncell 取展示数据（`tests/test_data_contract.py` 门禁）。
+1. **wiki 是唯一机器数据源**：构建期从 wiki 产物构建；官网公告也由 wiki 抓取/清洗成 `data/official_announcements.json`，FGOUID 不直连 Atlas/Mooncell 或官网取展示数据（`tests/test_data_contract.py` 门禁）。
 2. **单文件、无区服**：同一实体一份 MD；中文/日文是字段，国服实装是 `cn_released`。
 3. **契约优先**：有 `data/*.json` 的（从者卡/图鉴编号/强化/关卡/商店/卡池 ID/羁绊）只读契约并校验 `schema_version`。
 4. **顺序有依赖**：基础表（从者/礼装/卡池）先落，派生表（别名/羁绊/关卡）后算；见 `sync_all.STEPS`。
 5. **手工数据不可覆盖**：玛修 800100 从 `manual_servant_cards.json` 注入；全量重建后 `forms` 必须仍为 3。
 6. **失败回滚**：`daily_sync.py` 落库前备份 `fgo.db`；校验不过（CN 从者数/五星分母/卡片数/玛修 forms）→ 回滚、不部署。
 7. **NO.id 不是别名**：等于自身图鉴编号的纯数字别名在同步时丢弃（见 alias 模块）。
-8. **活动/卡池只认官网公告**：`official_events` / `official_gacha` 由 wiki 清洗后的公告数据生成，
+8. **活动/卡池只认官网公告**：`official_events` / `official_gacha` 由 wiki `fetch_official_announcements.py` 清洗后的公告数据生成，
    只保留最近一年；不写 Atlas/Mooncell 的预估/日服数据。
 9. **运行时 `fgo.db` 运行期只读**：机器人自己的状态写 `data/FGOUID/fgouid.db`，不写 `fgo.db`；运行时 DB 位于 GsCore 数据目录，由插件自动更新。
 
@@ -274,15 +274,14 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 
 ### 6.5 每日自动同步 `tools/daily_sync.py`（cron 20:00）
 
-1. 要求 FGOUID 在干净、已推送的 `master`；wiki `scripts/sync_all.py`（增量拉取 → canonical 从者/礼装/活动 + references + 卡契约）
-2. FGOUID `tools/export_official.py`（官网公告 → wiki `data/official_announcements.json`；与旧文件合并、按 365 天裁剪）
-3. FGOUID `tools/sync_all.py`（含 `sync_official.py` → 临时构建 `data/fgo.db`）
-4. 校验（从者/五星/卡片/玛修/官网活动与卡池非空）＋门禁：`PRAGMA integrity_check`、关键表行数与上一版对比、`tools/test.sh -q`、`tools/check_docs.py --strict`、schema
-5. wiki 数据提交并推送 `main`（含 `references/`）；manifest 生成后发布 **GitHub Release**（`db-YYYYMMDD` 的 manifest + fgo.db，默认保留最近 7 版）
-6. 校验线上插件 `DB_SCHEMA_VERSION` 后，通过 SSH 上传并原子替换服务器运行时 DB `/gsuid_core/data/FGOUID/fgo.db`（保留 `fgo.db.prev`）；**不重启容器**（运行时 DB 每次查询现开）
-7. 恢复仓库中的冻结 bootstrap `data/fgo.db`；**不再提交/推送 FGOUID `master`**
+1. 要求 FGOUID 在干净、已推送的 `master`；wiki `scripts/sync_all.py`（增量拉取 → canonical 从者/礼装/活动 + references + 卡契约；含 `official` 步骤抓官网公告 → `data/official_announcements.json`，与旧文件合并、按 365 天裁剪；soft 步骤失败沿用旧档）
+2. FGOUID `tools/sync_all.py`（含 `sync_official.py` → 临时构建 `data/fgo.db`）
+3. 校验（从者/五星/卡片/玛修/官网活动与卡池非空）＋门禁：`PRAGMA integrity_check`、关键表行数与上一版对比、`tools/test.sh -q`、`tools/check_docs.py --strict`、schema
+4. wiki 数据提交并推送 `main`（含 `references/`）；manifest 生成后发布 **GitHub Release**（`db-YYYYMMDD` 的 manifest + fgo.db，默认保留最近 7 版）
+5. 校验线上插件 `DB_SCHEMA_VERSION` 后，通过 SSH 上传并原子替换服务器运行时 DB `/gsuid_core/data/FGOUID/fgo.db`（保留 `fgo.db.prev`）；**不重启容器**（运行时 DB 每次查询现开）
+6. 恢复仓库中的冻结 bootstrap `data/fgo.db`；**不再提交/推送 FGOUID `master`**
 - cron 无代理变量：脚本内补 `HTTP(S)_PROXY=127.0.0.1:7890`。
-- 运行时 DB 由 `core/db.py` 选择；插件启动和每 6 小时自动从 GitHub Releases 更新并校验，不需要用户操作；失败保留旧库。
+- 运行时 DB 由 `core/db.py` 选择；插件启动时强制检查一次，每天 20:00–20:40（Asia/Shanghai）发布窗口每 5 分钟检查一次、窗口外每小时兜底，失败按 10/20/30 分钟退避；只比对 `manifest.json` 的 sha256（GitHub API 用 ETag 条件请求），有变化才下载校验并原子替换，失败保留旧库。服务器运行时 DB 仍由 daily_sync 发布时直接替换（0 延迟）。
 - wiki 同步期间单步默认最多尝试 5 次（`FGO_SYNC_ATTEMPTS`）；整轮失败 60 秒后自动重试一次，避免偶发 SSL/网络抖动把当天数据卡掉。
 - `references/lore|voices/{id}.md` 按内部 ID、一个文件内中/日两段；FGOUID 不消费 references。
 - 旧 `gen_cards_jp.py` / `data/servant_cards_jp.json` 已退役；从者卡契约只保留 `data/servant_cards.json`。
@@ -685,6 +684,8 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-28 | 官网公告抓取/清洗/写入迁到 fgo-wiki（`scripts/fetch_official_announcements.py` + `rules/official_announcements.md`）；FGOUID 删除 `tools/export_official.py`/`core/official.py`，`tools/sync_official.py` 只读 wiki 契约并校验 `schema_version=1`（缺失/坏契约失败）；`daily_sync` 去掉 ①.5 步 | 本次 |
+| 2026-12-28 | 运行时 DB 更新调度：启动强制检查 + 20:00–20:40 发布窗口每 5 分钟 + 窗口外每小时兜底 + 失败 10/20/30 分钟退避；`manifest.json` 只比对 sha256，GitHub API 用 ETag 条件请求；不再每 6 小时轮询 | 本次 |
 | 2026-12-28 | 共享 `core/hot_assets.py` 的档案固定资源清单改用道具 id 3（魔力棱镜，图标 URL `Items/7.png`），替换误用的 id 7；wiki 数据/卡片读取未变 | 本次 |
 | 2026-12-27 | 移除旧 `tools/prune_db_history.sh`（保留 3 版 DB 的旧方案），更新文档指向 Release 流程 | 本次 |
 | 2026-12-27 | wiki 变更检测覆盖完整 `data/`，避免仅契约时间戳变化时遗留脏树跳过同步 | 本次 |

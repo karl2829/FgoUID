@@ -2,6 +2,8 @@
 
 import asyncio
 
+import random
+
 import re
 
 import time
@@ -1329,10 +1331,16 @@ async def fgo_set_rate(bot: Bot, ev: Event):
         return await bot.send("已关闭限频（本群/私聊不限次数）✅")
     await bot.send(f"已限制为每分钟 {n} 次 ✅（超了会回一句「慢点」）")
 
-async def _db_update_tick() -> None:
-    """检查 GitHub Releases 的运行时 DB；失败只保留旧库，不影响查询。"""
+async def _db_update_tick(force: bool = False) -> None:
+    """检查 GitHub Releases 的运行时 DB；失败只保留旧库，不影响查询。
+
+    具体是否到点由 core/db_update.py 决定（20:00–20:40 发布窗口每 5 分钟、
+    窗口外每小时、失败 10/20/30 分钟退避）；启动时 force 立即检查。
+    """
+    if not force:
+        await asyncio.sleep(random.uniform(0, 60))   # 抖动，避免多台机器人同时打 GitHub
     try:
-        r = await asyncio.to_thread(db_update.check_and_update)
+        r = await asyncio.to_thread(db_update.check_and_update, force=force)
         if r.get("updated"):
             logger.info(f"[FGOUID] 运行时 DB 已更新到 {r.get('db_version')}")
         elif r.get("error"):
@@ -1342,7 +1350,7 @@ async def _db_update_tick() -> None:
 
 
 async def _startup_prewarm() -> None:
-    task = asyncio.create_task(_db_update_tick())
+    task = asyncio.create_task(_db_update_tick(force=True))
     _bg_tasks.add(task)
     task.add_done_callback(_bg_tasks.discard)
     try:
@@ -1524,11 +1532,11 @@ def _register_jobs() -> None:
 
     try:
         scheduler.add_job(
-            _db_update_tick, "interval", hours=6,
+            _db_update_tick, "interval", minutes=5,
             id="FGOUID_db_update", replace_existing=True,
-            max_instances=1, coalesce=True, misfire_grace_time=600,
+            max_instances=1, coalesce=True, misfire_grace_time=300,
         )
-        logger.info("[FGOUID] 已注册定时任务：运行时 DB 自动更新（每 6 小时）")
+        logger.info("[FGOUID] 已注册定时任务：运行时 DB 自动更新（发布窗口每 5 分钟 / 窗口外每小时 / 失败退避）")
     except Exception as e:
         logger.warning(f"[FGOUID] 运行时 DB 自动更新任务注册失败：{e}")
 

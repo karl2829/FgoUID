@@ -2,15 +2,16 @@
 module: gacha-event
 title: 卡池与活动
 status: stable
-updated: 2026-12-27
-code: [core/gacha_card.py, core/calendar_card.py, core/db.py, core/poolname.py, core/news.py, core/official.py, commands/gacha_event.py, commands/runtime.py]
-tests: [tests/test_official.py, tests/test_calendar_card.py, tests/test_news.py, tests/test_year_pools.py, tests/test_pool_window.py]
+updated: 2026-12-28
+code: [core/gacha_card.py, core/calendar_card.py, core/db.py, core/poolname.py, core/news.py, commands/gacha_event.py, commands/runtime.py]
+tests: [tests/test_calendar_card.py, tests/test_news.py, tests/test_year_pools.py, tests/test_pool_window.py]
 depends: [wiki-data]
 ---
 
 # 卡池与活动
 
-> 数据源：官网公告，只读 `fgo.db` 的 `official_events` / `official_gacha`；
+> 数据源：官网公告（由 fgo-wiki 抓取/清洗成 `data/official_announcements.json`），
+> FGOUID 只读 `fgo.db` 的 `official_events` / `official_gacha`；
 > 不再实时抓官网、不用 Atlas/Mooncell 预估数据。
 
 ## 0. 30 秒摘要
@@ -58,6 +59,9 @@ depends: [wiki-data]
 ## 5. 核心规则
 
 1. **唯一数据源**：`official_events` / `official_gacha`；不再读 `events` / `gacha` 做展示。
+   公告抓取/清洗/写入由 fgo-wiki `scripts/fetch_official_announcements.py` 负责（规则见
+   fgo-wiki `rules/official_announcements.md`），FGOUID `tools/sync_official.py` 只读
+   `data/official_announcements.json` 并校验 `schema_version=1`，缺产物/坏契约直接失败。
    `fgo活动` 与 `fgo日历` 走同一个 handler，输出同一张官网公告日历；旧活动列表卡已删除。
 2. **官网优先**：标题、时间、横幅以官网公告为准；官网没写日期 → 「未知」。
 3. **标题清洗**：只去排版符号（`【限时】`、`『』`、`「」`、结尾 `！` 等），**不删改文字**；
@@ -68,7 +72,7 @@ depends: [wiki-data]
    无日期 PV 不归活动、也不归维护（2026-12-20）。
 5. **不做预估**：不展示 `未来 ⚠预估`、不补日服进度；没有国服公告就不显示。
 6. **日历**：活动 + 维护两条泳道，读 `fgo.db`；不再实时抓官网。
-6.1 **维护按维护日过滤**（2026-12-17，2026-12-20 补充）：`official_calendar` 与 `calendar_card.build_model` 对 `kind=maint` 以 `start_at` 为维护日；`start_at < 今天` 即不再展示（即使公告 `end_at` 仍在未来），避免「维护后开幕」类公告把旧日期维护一直挂在时间轴末尾。分类兜底：标题为「维护后开幕/开启」的 PV 预告不归维护；正式开幕公告（官网标「公告」、标题为「第2部 终章」开幕等、非 PV）归活动并保留官网起止日期（`core/news.py`、`core/official.py`）。导出合并时，源新闻库仍存在但已不再收录的旧条目会从 `official_announcements.json` 中移除，避免旧误分类长期残留（`tools/export_official.py::merge_records`）。
+6.1 **维护按维护日过滤**（2026-12-17，2026-12-20 补充）：`official_calendar` 与 `calendar_card.build_model` 对 `kind=maint` 以 `start_at` 为维护日；`start_at < 今天` 即不再展示（即使公告 `end_at` 仍在未来），避免「维护后开幕」类公告把旧日期维护一直挂在时间轴末尾。分类兜底由 fgo-wiki 清洗脚本负责：标题为「维护后开幕/开启」的 PV 预告不归维护；正式开幕公告（官网标「公告」、标题为「第2部 终章」开幕等、非 PV）归活动并保留官网起止日期。合并时源列表仍存在但已不再收录的旧条目会从 `official_announcements.json` 中移除，避免旧误分类长期残留（fgo-wiki `scripts/fetch_official_announcements.py::merge_records`）。
 7. **订阅分离**：订阅公告只推送维护公告，不清洗、不写 `fgo.db`、不影响活动/卡池数据。
 
 ## 6. 实现方案
@@ -79,10 +83,11 @@ depends: [wiki-data]
 | 日历 | `core/calendar_card.py` | 读 `official_events` + 维护公告 |
 | 查询 | `core/db.py::search_official_events/search_official_gacha` | 关键词/时间过滤 |
 | 指令 | `commands/gacha_event.py::fgo_event/fgo_gacha/fgo_calendar` | 活动 = 日历（同一 handler）；卡池；官网公告卡片/降级 |
-| 数据 | `fgo.db::official_events/official_gacha` + `tools/export_official.py::merge_records` | wiki 清洗，最近一年；已从源库重新分类排除的旧条目在导出时移除 |
+| 数据 | `fgo.db::official_events/official_gacha` + `tools/sync_official.py` | wiki 抓取/清洗，最近一年；已从源列表重新分类排除的旧条目在 wiki 侧移除 |
 
 ```text
-fgo-wiki 官网公告清洗 → official_*.json → FGOUID sync_official → fgo.db
+fgo-wiki scripts/fetch_official_announcements.py（抓官网 → 清洗 → 写 data/official_announcements.json）
+  → FGOUID tools/sync_official.py（校验 schema_version=1）→ fgo.db
                                                               ↓ 只读
 fgo活动 / fgo日历 ← calendar_card；fgo卡池 ← gacha_card
 ```
@@ -96,7 +101,8 @@ fgo活动 / fgo日历 ← calendar_card；fgo卡池 ← gacha_card
 
 ## 8. 验证
 
-- 测试：`tests/test_official.py`（清洗/排除/日期；开幕公告归活动、PV 预告不误收、导出旧条目清理）、`tests/test_year_pools.py`、`tests/test_pool_window.py`。
+- 测试：`tests/test_calendar_card.py`、`tests/test_news.py`、`tests/test_year_pools.py`、`tests/test_pool_window.py`；
+  官网公告清洗/分类/合并规则在 fgo-wiki `scripts/test_official_announcements.py`（契约见 `rules/official_announcements.md`）。
 - 手工：
   - `fgo卡池` → 只出现官网卡池，不出现“介绍…推荐召唤内容”
   - `fgo活动` → 官网活动，标题/时间与官网一致
@@ -114,6 +120,7 @@ fgo活动 / fgo日历 ← calendar_card；fgo卡池 ← gacha_card
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-28 | 官网公告抓取/清洗/写入迁到 fgo-wiki（`scripts/fetch_official_announcements.py` + `rules/official_announcements.md`）；FGOUID 删除 `core/official.py`/`tools/export_official.py`，`tools/sync_official.py` 改为只读 wiki 契约并校验 `schema_version=1`（缺失/坏契约失败），展示行为不变 | 本次 |
 | 2026-12-27 | 共享 `commands/runtime.py` 接入运行时 DB 自动更新（bootstrap/数据目录）与本模块共享的 `core/db.py` DB 路径选择，本模块行为未变 | 本次 |
 | 2026-12-27 | 共享 `commands/runtime.py` 新增预热自动补齐/查询后立绘预取，本模块行为未变 | 本次 |
 | 2026-12-25 | 共享 `commands/runtime.py` 新增羁绊户口从者反查分支，本模块行为未变 | 本次 |

@@ -44,5 +44,6 @@
 | 0013 | 年度从者新实装加分改从今年获得次数/等级各取 5% | [0013-annual-new-bonus-source.md](0013-annual-new-bonus-source.md) |
 | 0014 | 预热按局部性重划 T0–T4，并统一道具图标缓存 | [0014-prewarm-locality-and-item-icons.md](0014-prewarm-locality-and-item-icons.md) |
 | 0015 | DB 独立产物 + 运行时自动更新（FGOUID master 不再每日提交 DB） | [0015-db-artifacts-and-runtime-update.md](0015-db-artifacts-and-runtime-update.md) |
+| 0016 | 官网公告由 fgo-wiki 产出；运行时 DB 更新与 20:00 发布对齐 | [0016-official-data-owner-and-db-update-cadence.md](0016-official-data-owner-and-db-update-cadence.md) |
 
 > 新决策继续按 `NNNN-短横线标题.md` 增加，并更新本表。

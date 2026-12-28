@@ -1,6 +1,6 @@
 # 开发与交付流程（功能 / Bug / 数据 / 发布）
 
-> 适用：FGOUID 与 fgo-wiki。状态 stable，更新 2026-12-19。
+> 适用：FGOUID 与 fgo-wiki。状态 stable，更新 2026-12-28。
 > 配套文档：[RELEASE.md](RELEASE.md)（发布/回滚/备份）、[MAINTENANCE.md](MAINTENANCE.md)（部署操作）、
 > [ARCHITECTURE.md](ARCHITECTURE.md)（架构与文档规则）。
 
@@ -106,7 +106,9 @@ git diff --check
 
 # fgo-wiki（wiki 目录）
 FGO_WIKI="$PWD" .venv/bin/python scripts/gen_material_drops.py --check
-FGO_WIKI="$PWD" .venv/bin/python -m unittest scripts.test_material_drops scripts.test_generate_resources
+FGO_WIKI="$PWD" .venv/bin/python scripts/gen_servant_materials.py --check
+FGO_WIKI="$PWD" .venv/bin/python scripts/fetch_official_announcements.py --check
+FGO_WIKI="$PWD" .venv/bin/python -m unittest scripts.test_material_drops scripts.test_generate_resources scripts.test_gacha_ids scripts.test_servant_materials scripts.test_official_announcements
 .venv/bin/python scripts/check_sensitive.py
 ```
 
