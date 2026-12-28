@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """把「同名从者」里指错本体的默认别名挪回编号最小的那位。
 
+例外表来自 fgo-wiki 契约 `data/alias_exceptions.json`（schema_version=1；
+由 wiki `scripts/gen_db_contracts.py` 从 `overrides/alias_exceptions.json` 生成）。
+
 背景：wiki 的 ``data/alias_map.json`` 按名字合并别名，同名（不同职阶/泳装）时
 容易挂到编号更大的那一位上。例如「蓝呆/吾王/棉被王」被记到了
 阿尔托莉雅·潘德拉贡〔Ruler，No.265〕，正确应是〔Saber，No.2〕。
@@ -19,12 +22,14 @@ from __future__ import annotations
 import argparse
 import collections
 import json
+import os
 import sqlite3
 from pathlib import Path
 
 DB = Path(__file__).resolve().parent.parent / "data" / "fgo.db"
-EXCEPTIONS = (Path(__file__).resolve().parent.parent
-              / "overrides" / "default_aliases_exceptions.json")
+WIKI = Path(os.environ.get("FGO_WIKI", "~/fgo-wiki")).expanduser()
+SCHEMA_VERSION = 1
+EXCEPTIONS = WIKI / "data" / "alias_exceptions.json"
 
 # 别名里出现的职阶词 → 目标职阶（这类别名直接按职阶找，而不是简单回本体）
 CLASS_HINTS = {
@@ -70,8 +75,14 @@ def main() -> int:
     args = ap.parse_args()
 
     skip = set()
-    if EXCEPTIONS.is_file():
-        skip = set(json.loads(EXCEPTIONS.read_text(encoding="utf-8")).get("keep", []))
+    if not EXCEPTIONS.is_file():
+        print(f"✗ 找不到 {EXCEPTIONS}；先在 fgo-wiki 运行 scripts/gen_db_contracts.py")
+        return 1
+    payload = json.loads(EXCEPTIONS.read_text(encoding="utf-8"))
+    if int(payload.get("schema_version") or 0) != SCHEMA_VERSION:
+        print(f"✗ alias_exceptions.json schema_version 不是 {SCHEMA_VERSION}")
+        return 1
+    skip = set(payload.get("keep") or [])
 
     db = sqlite3.connect(DB)
     info, byname = load(db)

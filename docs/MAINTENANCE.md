@@ -257,11 +257,18 @@ python3 tools/daily_sync.py --no-deploy
 
 | 文件 | 作用 | 谁生成 |
 |---|---|---|
+| `aliases.json` | 产品查询别名补充（宝石翁/黑杯/所长等）| 人 |
 | `gacha_short.json` | 卡池短名（**脚本生成，别手改**）| `tools/make_pool_short.py` |
 | `gacha_short_manual.json` | 卡池短名（**手写，优先**）| 人 |
-| `event_schedule.json` | 周回活动时间表（当前活动判定）| 人 |
-| `gacha_featured.json` | 卡池 UP 名单补录 | 人 |
-| `svt_alias_*.json` | 别名人工修正 | 人 |
+| `gacha_names_manual.json` | 卡池名/时间人工补录（迁移候选）| 人 |
+| `gacha_featured.json` | 卡池 UP 名单补录（迁移候选）| 人 |
+| `event_schedule.json` | 周回活动时间表（当前活动判定；迁移候选）| 人 |
+| `pool_spook.json` | 歪池范围人工指定 | 人 |
+| `summary_battles.json` | 年度总结战历配置 | 人 |
+| `year_pick.json` | 年度自选次数/活动窗/赠送从者 | 人 |
+| `year_record.json` | 用户年度记录人工修正 | 人 |
+
+数据归属与迁移分层见 `docs/adr/0019-overrides-ownership.md`；别名清理例外已迁至 wiki `data/alias_exceptions.json`。
 
 ## 4. 用户数据（`<gsuid_core>/data/FGOUID/`）
 

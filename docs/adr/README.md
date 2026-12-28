@@ -47,5 +47,6 @@
 | 0016 | 官网公告由 fgo-wiki 产出；运行时 DB 更新与 20:00 发布对齐 | [0016-official-data-owner-and-db-update-cadence.md](0016-official-data-owner-and-db-update-cadence.md) |
 | 0017 | daily_sync 失败补偿：失败标记 + 定时补跑 + 告警 | [0017-daily-sync-failure-compensation.md](0017-daily-sync-failure-compensation.md) |
 | 0018 | 每日同步归属拆分：fgo-wiki 自同步/发布，FGOUID 只消费已发布 main | [0018-wiki-owned-daily-sync.md](0018-wiki-owned-daily-sync.md) |
+| 0019 | overrides 数据归属：数据源校正进 wiki，产品/用户配置留插件 | [0019-overrides-ownership.md](0019-overrides-ownership.md) |
 
 > 新决策继续按 `NNNN-短横线标题.md` 增加，并更新本表。

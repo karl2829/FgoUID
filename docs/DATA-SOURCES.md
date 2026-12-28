@@ -181,7 +181,7 @@ fgo<功能>
 ### 3.11 别名 / 今日老婆
 | 数据 | 来源 |
 |---|---|
-| 内置别名 | wiki `data/alias_map.json` + `overrides/default_aliases_exceptions.json` → `aliases` |
+| 内置别名 | wiki `data/alias_map.json` + wiki `data/alias_exceptions.json`（由 `overrides/alias_exceptions.json` 生成）→ `aliases` |
 | 用户自定义别名 | `data/FGOUID/user_aliases.json`（机器人共用）|
 | 今日老婆候选 + 立绘 | `servant_entities` / `servant_card_entities.art_url`（Atlas CDN 立绘）|
 

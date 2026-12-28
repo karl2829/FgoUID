@@ -5,11 +5,12 @@
 | 文件 | 用途 |
 |---|---|
 | `aliases.json` | 常见外号 → 正式名（全局默认别名）|
-| `default_aliases_exceptions.json` | 同名从者不按「本体」纠正的例外表 |
 | `gacha_featured.json` | 官方没给 UP 名单的卡池，手动补 `{gachaId: [从者ID]}`；年度记录与最近抽卡记录共用（空名单不生效）|
 | `year_record.json` | 年度抽卡记录的人工修正 `{从者ID: {count, src, ts}}` |
 
 优先级：`overrides/` > 数据库 > 接口推断。
+
+数据归属（详见 ADR 0019）：`default_aliases_exceptions.json` 已移入 wiki，由 wiki `overrides/alias_exceptions.json` 生成 `data/alias_exceptions.json` 契约；`gacha_featured.json`/`gacha_names_manual.json`/`event_schedule.json` 属于上游事实补录，是后续迁移候选；其余短名/歪池/战历/自选/用户记录留在插件侧。
 
 ## 卡池 / 活动相关（新增）
 

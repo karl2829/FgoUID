@@ -43,6 +43,7 @@ def test_sync_tools_read_wiki_artifacts():
         "sync_from_wiki.py": "events_gacha.json",
         "sync_ce.py": "ce_details.json",
         "sync_mystic.py": "mystic_codes.json",
+        "fix_default_aliases.py": "alias_exceptions.json",
     }
     for name, artifact in expected.items():
         src = (TOOLS / name).read_text(encoding="utf-8")

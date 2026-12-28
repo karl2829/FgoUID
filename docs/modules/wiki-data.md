@@ -693,6 +693,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-28 | 第 6 项：overrides 归属评估（ADR 0019）；`default_aliases_exceptions.json` 迁为 wiki `data/alias_exceptions.json` 契约，`fix_default_aliases.py` 改读契约；UP/卡池名/档期补录列为后续迁移候选 | 本次 |
 | 2026-12-28 | 第 3 项：wiki 移除 `card-render/`、`assets/`、render_* 展示脚本与素材拉取工具，只保留数据/契约；`scripts/servant_card_parser.py` 承接从者卡解析（旧 `card-render/build_data.py`），`gen_servant_cards.py` 改引该解析器，FGOUID 不再依赖 wiki 渲染模块 | 本次 |
 | 2026-12-28 | 第 4 项阶段 B：wiki 新增 `data/{servants_base,craft_essences,ce_details,mystic_codes}.json`；FGOUID `sync_from_wiki`/`sync_ce`/`sync_mystic` 改读契约，构建期工具不再直读 wiki `entities/`、`raw/`、`references/`，只读 `data/*.json` | 本次 |
 | 2026-12-28 | 第 4 项阶段 A：wiki 新增 `data/{voices,bond_bonus,bondce,events_gacha}.json` 契约与 `gen_db_contracts.py`；`servant_cards.json` 增加 `art_urls` 与特殊从者 `skill_modules`/`np_variants`；FGOUID `sync_voice`/`sync_bond_bonus`/`sync_bondce`/`sync_from_wiki`(events_gacha)/`sync_cards_all` 改读契约，删除 `sync_gacha.py`/`sync_special_servants.py`，`make_class_icons`/`make_card_assets` 不再默认读 wiki raw/APK；基础从者/礼装/御主礼装 MD 与 raw 读取留待阶段 B | 本次 |
