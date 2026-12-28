@@ -2,6 +2,9 @@
 # -*- coding: utf-8 -*-
 """把 wiki 的 official_announcements.json 导入 fgo.db（只读数据）。
 
+官网公告的抓取/清洗/写入在 fgo-wiki（scripts/fetch_official_announcements.py）；
+FGOUID 构建期只读 wiki 产物，并校验 schema_version=1；缺失或坏契约直接失败（不置空旧表）。
+
 表：
     official_events(id, kind, title, raw_title, start_at, end_at, detail_url, banner_url, source, built_at)
     official_gacha (id, title, raw_title, start_at, end_at, banner_url, source, built_at)
@@ -32,14 +35,37 @@ CREATE TABLE IF NOT EXISTS official_gacha(
 """
 
 
+SCHEMA_VERSION = 1
+
+
 def main() -> int:
-    data = {}
-    if SRC.exists():
+    if not SRC.exists():
+        print(f"✗ 缺少 wiki 契约：{SRC}（先跑 fgo-wiki scripts/sync_all.py）")
+        return 1
+    try:
         data = json.loads(SRC.read_text(encoding="utf-8"))
-    else:
-        print(f"警告：{SRC} 不存在，official_* 置空（先跑 tools/export_official.py）")
+    except Exception as e:  # noqa: BLE001
+        print(f"✗ wiki 契约读取失败：{SRC}（{e}）")
+        return 1
+    if not isinstance(data, dict):
+        print(f"✗ wiki 契约格式异常：{SRC}")
+        return 1
+    if data.get("schema_version") != SCHEMA_VERSION:
+        print(f"✗ official_announcements.json schema_version="
+              f"{data.get('schema_version')!r}，期望 {SCHEMA_VERSION}")
+        return 1
     events = data.get("events") or []
     gacha = data.get("gacha") or []
+    incur = 0
+    for r in events:
+        if (r.get("kind") or "") not in ("event", "maint") or not r.get("id"):
+            incur += 1
+    for r in gacha:
+        if not r.get("id"):
+            incur += 1
+    if incur:
+        print(f"✗ official_announcements.json 有 {incur} 条缺少 id/kind 非法")
+        return 1
     built = data.get("built_at") or ""
     con = sqlite3.connect(DB)
     try:

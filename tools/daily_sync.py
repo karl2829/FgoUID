@@ -239,7 +239,7 @@ def main() -> int:
         return 1
     log(f"  · FGOUID master 干净：{repo_msg[:10]}")
 
-    log("① wiki 同步（增量）…")
+    log("① wiki 同步（增量；含官网公告清洗）…")
     rc, out = _run([PY, str(WIKI / "scripts" / "sync_all.py")], WIKI, timeout=3600)
     if rc != 0:
         log(f"⚠ wiki 同步失败（exit {rc}），60 秒后重试一次…")
@@ -257,12 +257,6 @@ def main() -> int:
             pass
         log(f"❌ wiki 同步失败（exit {rc}），本轮不落库")
         return 1
-
-    log("①.5 官网公告清洗（活动/卡池，保留一年）…")
-    rc2, out2 = _run([PY, str(PKG / "tools" / "export_official.py")], PKG, timeout=1800)
-    log(_tail(out2, 6))
-    if rc2 != 0:
-        log("⚠ 官网公告清洗失败，沿用上一版 official_announcements.json")
 
     wiki_changed = _wiki_has_changes()
     pending = PENDING.is_file()

@@ -2,7 +2,7 @@
 
 > 文档体系入口。新会话按这个顺序读：
 > **本页 → [`GLOSSARY.md`](GLOSSARY.md) → [`modules/README.md`](modules/README.md) → 目标模块文档**。
-> 最后核对：2026-12-19。
+> 最后核对：2026-12-28。
 
 ## 0. 文档地图
 
@@ -66,7 +66,7 @@ data/FGOUID/fgouid.db（机器人自己的库：订阅推送状态等，**可写
 
 边界：
 
-- **构建期**从 fgo-wiki 产物构建；活动/卡池额外抓官网公告（`export_official`），不直连 Atlas/Mooncell 取展示数据。
+- **构建期**从 fgo-wiki 产物构建；官网公告由 fgo-wiki 抓取/清洗成 `data/official_announcements.json`，FGOUID 不直连 Atlas/Mooncell 或官网取展示数据。
 - **运行期完全不写 `fgo.db`**（它是 fgo-wiki 产物，随插件更新）；机器人自己的状态写
   `data/FGOUID/fgouid.db`（可读写）。
 - 活动/卡池数据只认**官网公告**，不再使用 Atlas/Mooncell 的预估/日服数据。
