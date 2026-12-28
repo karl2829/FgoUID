@@ -68,6 +68,7 @@ git config core.hooksPath .githooks         # 安装本地 pre-commit 钩子（�
 | `render_help.py` | 渲染 fgo帮助 卡片图（构建期一次性生成 ``assets/help.png``，作为渲染失败时的兜底） |
 | `self_login.py` | **部署者自用**：扫码（或账号密码）换 `access_key` 存到 `~/.config/fgouid/`（600），之后 `fgo刷新` 会话过期自动续期。无指令入口、密码不落盘；实现与排查见 [SELF-LOGIN.md](SELF-LOGIN.md) |
 | `sync_all.py` | 一键跑完全部 wiki → fgo.db 的同步脚本，并对比条数 |
+| `daily_sync.py` | 每日（20:30）只消费已发布 wiki `main` → 构建/门禁/发布 DB；不运行 wiki 同步、不提交 wiki；失败补偿 `--retry-if-failed`（21:00/21:30/22:00/22:30，并检测 wiki 新提交补拉） |
 | `sync_bond_bonus.py` | 把 fgo-wiki 的「羁绊加成礼装」索引解析进 fgo.db |
 | `sync_bond_ce.py` | 同步「羁绊礼装 ↔ 从者」映射到 fgo.db |
 | `sync_bondce.py` | 把 fgo-wiki 的「从者-羁绊加成礼装」反查表固化成 card/bondce.json |

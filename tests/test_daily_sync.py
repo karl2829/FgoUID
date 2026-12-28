@@ -15,6 +15,7 @@ def _setup(monkeypatch, tmp_path):
     monkeypatch.setattr(ds, "ALERT_LOG", alert_log)
     monkeypatch.setattr(ds, "_alert", lambda msg: alerts.append(msg))
     monkeypatch.setattr(ds, "_today_str", lambda: "2026-12-28")
+    monkeypatch.setattr(ds, "_retry_catchup_needed", lambda: False)
     return failed, alerts
 
 
@@ -32,7 +33,7 @@ def test_failure_writes_marker_and_first_alert(monkeypatch, tmp_path):
     assert marker["attempts"] == 1 and marker["date"] == "2026-12-28"
     assert marker["max_attempts"] == ds.MAX_ATTEMPTS
     assert len(alerts) == 1 and "失败" in alerts[0]
-    assert "20:30" in alerts[0]
+    assert "21:00" in alerts[0]
 
 
 def test_retry_without_marker_does_nothing(monkeypatch, tmp_path):
@@ -103,3 +104,48 @@ def test_alert_appends_local_log(monkeypatch, tmp_path):
     ds._alert("测试失败")
     text = alert_log.read_text(encoding="utf-8")
     assert "测试失败" in text
+
+
+def test_retry_catchup_runs_without_failure_marker(monkeypatch, tmp_path):
+    """无当天失败标记但 wiki 有新发布提交时，补跑 cron 也要构建。"""
+    _setup(monkeypatch, tmp_path)
+    monkeypatch.setattr(ds, "_retry_catchup_needed", lambda: True)
+    called = []
+    monkeypatch.setattr(ds, "_sync_once", lambda a: called.append(a) or 0)
+    assert ds.main(["--retry-if-failed"]) == 0
+    assert len(called) == 1
+
+
+def test_wiki_ready_requires_main_clean_and_pushed(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(ds, "WIKI", tmp_path)
+
+    def git_reply(branch="main", dirty="", head="abc123", remote="abc123"):
+        replies = {
+            "rev-parse --abbrev-ref HEAD": branch,
+            "status --porcelain -- entities data references": dirty,
+            "rev-parse HEAD": head,
+            "rev-parse origin/main": remote,
+        }
+
+        def fake(args, cwd):
+            out = replies.get(" ".join(args), "")
+            return SimpleNamespace(stdout=out, stderr="", returncode=0)
+        return fake
+
+    monkeypatch.setattr(ds, "_git", git_reply())
+    assert ds._wiki_ready()[0] is True
+    monkeypatch.setattr(ds, "_git", git_reply(dirty=" M data/x"))
+    assert ds._wiki_ready()[0] is False
+    monkeypatch.setattr(ds, "_git", git_reply(head="abc123", remote="def456"))
+    assert ds._wiki_ready()[0] is False
+    monkeypatch.setattr(ds, "_git", git_reply(branch="feature"))
+    assert ds._wiki_ready()[0] is False
+
+
+def test_wiki_state_roundtrip(monkeypatch, tmp_path):
+    monkeypatch.setattr(ds, "WIKI_STATE", tmp_path / "last_wiki_commit")
+    assert ds._read_wiki_state() == ""
+    ds._write_wiki_state("deadbeef")
+    assert ds._read_wiki_state() == "deadbeef"

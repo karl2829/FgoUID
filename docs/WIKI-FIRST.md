@@ -80,12 +80,12 @@
 │    └ official_announcements.json（官网公告）            │
 │  （raw/ 只是本地缓存，不作为契约）                       │
 └─────────────────────────────────────────────────────┘
-                 │ 每日 20:00 wiki sync_all
+                 │ 每日 20:00 wiki scripts/daily_sync.py（同步→提交推送 main）
                  ▼
 ┌─────────────────────────────────────────────────────┐
-│ FGOUID（只读 wiki 产物，构建期零外网）                  │
+│ FGOUID（只消费已发布 main，构建期零外网）                │
 │  tools/sync_*.py  →  fgo.db（20 张表）                │
-│  → GitHub Release + 运行时 DB（每日，不进 master）    │
+│  20:30 每日发布 → GitHub Release + 运行时 DB（不进 master）│
 └─────────────────────────────────────────────────────┘
                  │
                  ▼
@@ -152,7 +152,7 @@
    grep -rn "api.atlasacademy.io\|api.chaldea.center\|api.biligame.com\|mooncell" tools/ --include=*.py --include=*.sh
    # 期望：0 行（fetch 脚本移入 wiki 仓库）
    ```
-2. **顺序**：每日同步必须 `wiki/sync_all.py` 成功 → 才跑 `FGOUID/sync_all.py`（现在是这么做的）。
+2. **顺序**：每日同步必须 wiki `scripts/daily_sync.py` 成功并推送 `main` → FGOUID `tools/daily_sync.py` 才消费（现在这么做的；FGOUID 校验 `HEAD == origin/main`、数据路径干净）。
 3. **对账**：`sync_all --check` 输出「wiki 产物条数 vs DB 条数」，全部一致；不一致告警。
 4. **可重建**：删掉 `data/fgo.db` 后，只跑「wiki 同步 + FGOUID sync_all」能重建全部 20 张表（不联网）。
 

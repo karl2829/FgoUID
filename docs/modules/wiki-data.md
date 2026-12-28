@@ -272,18 +272,26 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 - 效果文本清洗 `[servantName id](职阶)`；解说去掉 MD 页脚。
 - 每次重建 `ce_details`（派生数据，可重算）。
 
-### 6.5 每日自动同步 `tools/daily_sync.py`（cron 20:00）
+### 6.5 每日自动同步（wiki 20:00 → FGOUID 20:30）
 
-1. 要求 FGOUID 在干净、已推送的 `master`；wiki `scripts/sync_all.py`（增量拉取 → canonical 从者/礼装/活动 + references + 卡契约；含 `official` 步骤抓官网公告 → `data/official_announcements.json`，与旧文件合并、按 365 天裁剪；soft 步骤失败沿用旧档）
-2. FGOUID `tools/sync_all.py`（含 `sync_official.py` → 临时构建 `data/fgo.db`）
-3. 校验（从者/五星/卡片/玛修/官网活动与卡池非空）＋门禁：`PRAGMA integrity_check`、关键表行数与上一版对比、`tools/test.sh -q`、`tools/check_docs.py --strict`、schema
-4. wiki 数据提交并推送 `main`（含 `references/`）；manifest 生成后发布 **GitHub Release**（`db-YYYYMMDD` 的 manifest + fgo.db，默认保留最近 7 版）
-5. 校验线上插件 `DB_SCHEMA_VERSION` 后，通过 SSH 上传并原子替换服务器运行时 DB `/gsuid_core/data/FGOUID/fgo.db`（保留 `fgo.db.prev`）；**不重启容器**（运行时 DB 每次查询现开）
-6. 恢复仓库中的冻结 bootstrap `data/fgo.db`；**不再提交/推送 FGOUID `master`**
-- cron 无代理变量：脚本内补 `HTTP(S)_PROXY=127.0.0.1:7890`。
-- 运行时 DB 由 `core/db.py` 选择；插件启动时强制检查一次，每天 20:00–20:40（Asia/Shanghai）发布窗口每 5 分钟检查一次、窗口外每小时兜底，失败按 10/20/30 分钟退避；只比对 `manifest.json` 的 sha256（GitHub API 用 ETag 条件请求），有变化才下载校验并原子替换，失败保留旧库。服务器运行时 DB 仍由 daily_sync 发布时直接替换（0 延迟）。
-- 失败补偿：标准 20:00 运行失败（exit != 0）写 `~/.config/fgouid/daily_sync_failed.json`（日期/次数/exit）并告警到 `~/fgo/logs/daily_sync_alerts.log`（可选通用 webhook：`~/.config/fgouid/alert_webhook` 或 `FGOUID_ALERT_WEBHOOK`）；cron 在 20:30 / 21:00 / 21:30 / 22:00 运行 `--retry-if-failed`，仅当天有标记才补跑，最多 5 次（首次 + 4 次补跑）；成功清除标记并记录恢复，达到上限停止自动补跑并告警。`--dry-run` / `--no-deploy` / `--force-db` 等手工模式不写失败标记，锁被占用时不计数也不清标记。
-- wiki 同步期间单步默认最多尝试 5 次（`FGO_SYNC_ATTEMPTS`）；整轮失败 60 秒后自动重试一次，避免偶发 SSL/网络抖动把当天数据卡掉。
+**fgo-wiki 侧 `scripts/daily_sync.py`（20:00，cron）**
+
+1. 要求当前 wiki 在 `main`；运行 `scripts/sync_all.py`（增量拉取 → canonical 从者/礼装/活动 + references + 卡契约；含 `official` 步骤抓官网公告 → `data/official_announcements.json`，与旧文件合并、按 365 天裁剪；soft 步骤失败沿用旧档）；
+2. 仅把 `entities/ data/ references/` 的变更提交为 `data: 每日同步 YYYY-MM-DD` 并推送 `origin main`；失败时保留本地提交供补跑继续推送；
+3. wiki 自己的失败补偿：标准 20:00 失败写 `~/.config/fgo-wiki/daily_sync_failed.json`，cron 20:05/20:10/20:15/20:20 运行 `--retry-if-failed`（最多 5 次），告警写 `~/fgo/logs/wiki_sync_alerts.log`（可选 webhook：`~/.config/fgo-wiki/alert_webhook` / `FGO_WIKI_ALERT_WEBHOOK`），日志 `~/fgo/logs/wiki_sync.log`。
+
+**FGOUID 侧 `tools/daily_sync.py`（20:30，cron；只消费已发布 main）**
+
+1. 要求 FGOUID 在干净、已推送的 `master`；要求 wiki 已发布：分支 `main`、`entities/data/references` 干净、`HEAD == origin/main`（否则拒绝构建，不写 wiki）；
+2. 对比上次发布记录 `~/.config/fgouid/last_wiki_commit`：wiki 无新提交且无待发布标记/`--force-db` 时跳过；成功后记录当前 wiki commit；
+3. FGOUID `tools/sync_all.py`（含 `sync_official.py` → 临时构建 `data/fgo.db`）；
+4. 校验（从者/五星/卡片/玛修/官网活动与卡池非空）＋门禁：`PRAGMA integrity_check`、关键表行数与上一版对比、`tools/test.sh -q`、`tools/check_docs.py --strict`、schema；
+5. manifest 生成后发布 **GitHub Release**（`db-YYYYMMDD` 的 manifest + fgo.db，默认保留最近 7 版）；校验线上插件 `DB_SCHEMA_VERSION` 后，通过 SSH 上传并原子替换服务器运行时 DB `/gsuid_core/data/FGOUID/fgo.db`（保留 `fgo.db.prev`）；**不重启容器**；成功写入 `last_wiki_commit`；
+6. 恢复仓库中的冻结 bootstrap `data/fgo.db`；**不再提交/推送 FGOUID `master`**。
+- cron 无代理变量：脚本内补 `HTTP(S)_PROXY=127.0.0.1:7890`；wiki 侧脚本同样处理。
+- 运行时 DB 由 `core/db.py` 选择；插件启动时强制检查一次，每天 20:00–20:40（Asia/Shanghai）发布窗口每 5 分钟检查一次、窗口外每小时兜底，失败按 10/20/30 分钟退避；只比对 `manifest.json` 的 sha256（GitHub API 用 ETag 条件请求），有变化才下载校验并原子替换，失败保留旧库。服务器运行时 DB 仍由 FGOUID daily_sync 发布时直接替换（0 延迟；20:30 标准发布落在 20:00–20:40 窗口内）。
+- FGOUID 失败补偿：标准 20:30 运行失败（exit != 0）写 `~/.config/fgouid/daily_sync_failed.json`（日期/次数/exit）并告警到 `~/fgo/logs/daily_sync_alerts.log`（可选通用 webhook：`~/.config/fgouid/alert_webhook` 或 `FGOUID_ALERT_WEBHOOK`）；cron 在 21:00 / 21:30 / 22:00 / 22:30 运行 `--retry-if-failed`，当天有标记才补跑，最多 5 次；即使无标记，若检测到 wiki 有新发布提交而当前 DB 未消费也会补拉构建；成功清除标记并记录恢复。`--dry-run` / `--no-deploy` / `--force-db` 等手工模式不写失败标记，锁被占用时不计数也不清标记。
+- wiki 单步默认最多尝试 5 次（`FGO_SYNC_ATTEMPTS`）；同步失败由 wiki 自己的 5 分钟补跑与告警兜底（FGOUID 不再整轮重试 wiki）。
 - `references/lore|voices/{id}.md` 按内部 ID、一个文件内中/日两段；FGOUID 不消费 references。
 - 旧 `gen_cards_jp.py` / `data/servant_cards_jp.json` 已退役；从者卡契约只保留 `data/servant_cards.json`。
 - 旧 `data/fgo.db` 的 Git 历史已清理；旧 `tools/prune_db_history.sh` 已移除，DB 发布统一走 Release 产物。
@@ -685,6 +693,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-28 | 每日同步拆分：fgo-wiki `scripts/daily_sync.py` 接管 wiki 同步+提交+推送（20:00；失败补偿 20:05/20:10/20:15/20:20）；FGOUID `tools/daily_sync.py` 只消费已发布 `main`（校验分支/干净/HEAD==origin/main，记录 `~/.config/fgouid/last_wiki_commit`），标准 20:30 + 21:00/21:30/22:00/22:30 补跑（含 wiki 新提交补拉）；FGOUID 移除 wiki 同步/提交/推送；新增 `fgo-wiki/scripts/test_daily_sync.py` | 本次 |
 | 2026-12-28 | 移除遗留 `tools/update_ce.sh`（FGOUID 不再直连 Atlas/触发 wiki 生成；礼装更新统一走 fgo-wiki `scripts/sync_all.py`/`generate_ce.py`）；`tests/test_data_contract.py` 门禁扩展覆盖 `tools/*.sh` 并把官网 API 列入禁直连；同步 `DATA-SOURCES`/`ARCHITECTURE` §3.1 运行时例外与官网公告展示口径 | 本次 |
 | 2026-12-28 | `daily_sync.py` 失败补偿：失败标记 + cron 定时 `--retry-if-failed` 自动补跑（20:30/21:00/21:30/22:00，最多 5 次）+ 告警日志/可选 webhook + 恢复通知；手工模式不触发；新增 `tests/test_daily_sync.py` | 本次 |
 | 2026-12-28 | 官网公告抓取/清洗/写入迁到 fgo-wiki（`scripts/fetch_official_announcements.py` + `rules/official_announcements.md`）；FGOUID 删除 `tools/export_official.py`/`core/official.py`，`tools/sync_official.py` 只读 wiki 契约并校验 `schema_version=1`（缺失/坏契约失败）；`daily_sync` 去掉 ①.5 步 | 本次 |
