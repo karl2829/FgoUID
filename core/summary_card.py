@@ -428,14 +428,21 @@ def summary_html(model: dict) -> str:
     ring_c = 2 * math.pi * 112
     ring_dash = f"{ring_c * pct / 100:.2f} {ring_c:.2f}"
     login_days_n = int(share.get("login_days") or model.get("login_days") or 0)
-    open_days_n = int(share.get("open_days") or 0)
-    login_foot = (f"累计 {login_days_n:,} / {open_days_n:,} 天"
-                  if share else f"累计 {login_days_n:,} 天")
+    full_days_n = int(share.get("full_days") or 0)
+    login_foot = (f"签到 {login_days_n:,} / 满签 {full_days_n:,} 天"
+                  if share else f"签到 {login_days_n:,} 天")
     values = {
         "TODAY": esc(today),
         "DATA_AT": esc(data_at),
         "YEAR": year,
         "YEAR_NO": int(model.get("year_no") or 0) or "—",
+        "PLAYER_START_YEAR": int(model.get("player_start_year") or
+                                 model.get("fgo_start_year") or 0) or "—",
+        "PLAYER_YEAR_NO": (int(model["player_year_no"])
+                           if model.get("player_year_no") is not None
+                           else int(model.get("year_no") or 0)) or "—",
+        "PLAYER_START_DATE": esc(model.get("player_start_date") or
+                                 share.get("start_date") or "—"),
         "NEXT_YEAR": int(model.get("next_year") or 0) or (int(model.get("year") or 0) + 1),
         "OWNER_NAME": owner.get("name_html") or esc(owner.get("name") or "御主"),
         "OWNER_FACE": esc(owner.get("master_face") or "master_face_equip00001.png"),
@@ -447,7 +454,6 @@ def summary_html(model: dict) -> str:
         "LOGIN_PCT_TEXT": esc(share.get("pct_text") or "—"),
         "RING_DASH": esc(ring_dash),
         "LOGIN_FOOT": esc(login_foot),
-        "OPEN_DATE": esc(model.get("open_date") or share.get("open_date") or "2016-09-29"),
         "BOND_STRIP": _bond_strip(model),
         "ANNUAL_ZONE": _annual_zone(model),
         "BATTLE_ZONE": _battle_zone(model),

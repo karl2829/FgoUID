@@ -317,11 +317,30 @@ def open_date_for(region: str = "") -> date:
     return FGO_OPEN_DEFAULT
 
 
-def build_login_share(model: dict, saved_at: int | None = None,
-                      region: str = "") -> dict:
-    """开服至今登录占比：累计登录 ÷ 区服开服日到快照日（含首尾日）的日历天数。
+def _start_date(model: dict) -> date | None:
+    """快照里的玩家启程日（model["start"]，YYYY-MM-DD）；解析失败返回 None。"""
+    raw = str(model.get("start") or "").strip()
+    if not raw:
+        return None
+    try:
+        return date.fromisoformat(raw[:10])
+    except ValueError:
+        return None
 
-    无 saved_at / 无登录天数时返回 {}（卡片显示「—」，不拿当前日期猜）。
+
+def _today_date(today: date | None = None) -> date:
+    if isinstance(today, datetime):
+        return today.date()
+    if isinstance(today, date):
+        return today
+    return date.today()
+
+
+def build_login_share(model: dict, saved_at: int | None = None,
+                      region: str = "", today: date | None = None) -> dict:
+    """玩家启程至今的签到占比：累计登录 ÷ 启程日到当前日期（含首尾日）。
+
+    分母按渲染时当前日期动态计算；无 saved_at / 无登录天数时返回 {}，不猜。
     """
     try:
         ts = int(saved_at if saved_at is not None else model.get("_saved_at") or 0)
@@ -330,18 +349,18 @@ def build_login_share(model: dict, saved_at: int | None = None,
         return {}
     if ts <= 0 or login <= 0:
         return {}
-    cutoff = datetime.fromtimestamp(ts).date()
-    start = open_date_for(region)
-    open_days = (cutoff - start).days + 1
-    if open_days <= 0:
+    start = _start_date(model) or open_date_for(region)
+    current = _today_date(today)
+    full_days = (current - start).days + 1
+    if full_days <= 0:
         return {}
-    pct = round(max(0.0, min(100.0, login / open_days * 100)), 1)
+    pct = round(max(0.0, min(100.0, login / full_days * 100)), 1)
     text = f"{pct:.1f}%"
     if text.endswith(".0%"):
         text = text[:-3] + "%"
     return {
-        "open_date": start.isoformat(),
-        "open_days": open_days,
+        "start_date": start.isoformat(),
+        "full_days": full_days,
         "login_days": login,
         "pct": pct,
         "pct_text": text,
@@ -1113,7 +1132,8 @@ def build_bond_overview(meta: dict | None) -> dict:
 def build(model: dict, saved_at: int | None = None,
           region: str = "", uid: str = "",
           annual_svt_id: int | None = None,
-          meta: dict | None = None) -> dict:
+          meta: dict | None = None,
+          today: date | None = None) -> dict:
     """年度记录模型 → 年终总结模型；数据不够时返回空 dict。"""
     model = model or {}
     year = int(model.get("year") or 0)
@@ -1184,11 +1204,11 @@ def build(model: dict, saved_at: int | None = None,
     draw_rows = [r for r in rows if r["draws"]]
     best_draw = max(draw_rows, key=lambda r: r["draws"]) if draw_rows else None
     best_five = max(rows, key=lambda r: r["five"])
-    today = datetime.now()
-    if year == today.year:
-        span = f"{year}-01-01 ~ {today.month} 月 {today.day} 日（至今）"
-    elif year == today.year - 1:
-        span = f"{year}-01-01 ~ {today.year - 1}-12-31（按新年卡池跨年）"
+    now = datetime.now()
+    if year == now.year:
+        span = f"{year}-01-01 ~ {now.month} 月 {now.day} 日（至今）"
+    elif year == now.year - 1:
+        span = f"{year}-01-01 ~ {now.year - 1}-12-31（按新年卡池跨年）"
     else:
         span = f"{year}-01-01 ~ {year}-12-31（按新年卡池跨年）"
 
@@ -1198,8 +1218,7 @@ def build(model: dict, saved_at: int | None = None,
     except (TypeError, ValueError):
         saved = 0
     attendance = build_attendance(model, year, saved) if saved else {}
-    open_date = open_date_for(region).isoformat()
-    login_share = build_login_share(model, saved, region)
+    login_share = build_login_share(model, saved, region, today=today)
     bond_overview = build_bond_overview(meta)
 
     # 战历：同步时已写进 model["battles"]；旧模型没有时不猜，卡片显示需刷新
@@ -1268,9 +1287,19 @@ def build(model: dict, saved_at: int | None = None,
     }
 
     year_no = year - FGO_START_YEAR + 1 if year >= FGO_START_YEAR else 0
+    start_d = _start_date(model)
+    player_start_date = start_d or open_date_for(region)
+    player_start_year = player_start_date.year
+    if start_d is not None:
+        player_year_no = (year - start_d.year + 1) if year >= start_d.year else 0
+    else:
+        player_year_no = year_no
     data = {
         "year": year,
         "year_no": year_no,
+        "player_start_date": player_start_date.isoformat(),
+        "player_start_year": player_start_year,
+        "player_year_no": player_year_no,
         "next_year": year + 1,
         "fgo_start_year": FGO_START_YEAR,
         "title": f"{year} 年度档案",
@@ -1280,7 +1309,6 @@ def build(model: dict, saved_at: int | None = None,
         "attendance": attendance,
         "bond_overview": bond_overview,
         "style": style,
-        "open_date": open_date,
         "login_share": login_share,
         "annual_servant": annual_servant,
         "login_days": int(model.get("login_days") or 0),
@@ -1329,16 +1357,17 @@ def text(model: dict) -> str:
         return ""
     year = model["year"]
     lines = [f"{year} 迦勒底年度档案（{model['tier']}）"]
-    if model.get("year_no"):
-        lines.append(f"这是你陪伴 FGO 的第 {model['year_no']} 年")
+    year_no = model.get("player_year_no") or model.get("year_no")
+    if year_no:
+        lines.append(f"这是你陪伴 FGO 的第 {year_no} 年")
     att = model.get("attendance") or {}
     if att.get("full"):
         lines.append(f"{year} 全勤：登录 {att['days']} 天")
     share = model.get("login_share") or {}
     if share:
-        lines.append(f'开服至今登录占比：{share.get("pct_text")}'
+        lines.append(f'签到占比：{share.get("pct_text")}'
                      f'（{int(share.get("login_days") or 0):,} / '
-                     f'{int(share.get("open_days") or 0):,} 天）')
+                     f'{int(share.get("full_days") or 0):,} 天）')
     bo = model.get("bond_overview") or {}
     if bo.get("available"):
         lines.append(f'羁绊概览：最高 Lv.{int(bo.get("max") or 0)} · '
