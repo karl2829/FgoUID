@@ -168,7 +168,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 15. **数量固定（已上线三条）**：技能固定 3 条（当前套）、宝具固定 1 条、追加技能固定 5 条；缺失/未实装显示「未知」或「无」，**不补位、不编造**。职阶技能例外：数量不固定，见 20–24。
 16. **共用一个模板**：三条指令共用 `templates/servant_detail_card.html`；身份头 `BRIEF` 相同，详情 `DETAIL` 由 Python 按 mode 生成；模板占位符必须全部填充（`tests/test_templates.py` 门禁）。
 17. **多套判定**：优先 `forms`（玛修形态）→ `skill_modules` / `skills > 3`（技能多套）→ `np_variants`（宝具多套），与 `fgo从者` 的 `apply_set` 同一口径。
-18. **追加技能数据来源**：wiki raw 的 `appendPassive` 已有 5 条，缺的是契约解析；本次在 wiki `card-render/build_data.py` 把它写入 `servant_cards.json`，FGOUID 只读契约。11 位可玩 NPC/Beast/所罗门 raw 无 `appendPassive` → 显示「无/未知」，不拿通用模板冒充。
+18. **追加技能数据来源**：wiki raw 的 `appendPassive` 已有 5 条，缺的是契约解析；本次在 wiki `scripts/servant_card_parser.py` 把它写入 `servant_cards.json`，FGOUID 只读契约。11 位可玩 NPC/Beast/所罗门 raw 无 `appendPassive` → 显示「无/未知」，不拿通用模板冒充。
 19. **V1 视觉骨架**：信息模块 = `FGOUID / 卡片名` + 右上 `No.` → 96×96 圆形头像（与右侧三行垂直居中）→ 职阶+★ / 名称（44→22px 自适应，超宽加 …）/ 阵营+特性（左侧 2px 竖线、最多两行、超出 …）；追加技能不显示套数。信息模块与正文之间 `.rule` 金线，正文结束 `.orn` 金线+菱形，页脚只留数据来源/版权。超高卡（>3600px 或 hd PNG >2MB）自动降 `std` WebP。
 20. **职阶技能只读公共 wiki**：与技能/宝具/追加技能同源，读 `servant_card_entities` 的 `class_skills`，不读登录快照；数量按数据实际条数，**不固定 2/3/5**。
 21. **职阶技能无等级、有固定值**：raw `classPassive` 没有 Lv.1–10/CD/rank，但 `functions` 里有固定效果值（如对魔力 20%、骑乘 8%、神性 +250、每回合暴击星 4 个）；卡片把固定效果值嵌回官方描述句（Mooncell 风格），不显示独立的数值行/Lv.1–10 数值格。
@@ -304,7 +304,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | 模型 | `core/servant_detail.py::build(servant_id, mode, set_no)` | `load_card_model` → `apply_set` 选套 → 组 `BRIEF` / `DETAIL` / `set_line`；不查库、不联网 |
 | 模板 | `templates/servant_detail_card.html` | 1080 暗金；外框/页脚按公共骨架（不引用 `templates/base_card.html`）；`{{BRIEF}}` + `.rule` + `{{SECTION_TITLE}}` + `{{SET_LINE}}` + `{{DETAIL}}` + `.orn` + `{{FOOT}}`；四条指令共用 |
 | 渲染 | `core/servant_detail_card.py::get_png` | 按 HTML 哈希缓存到 `cards/detail_*.img`；超高卡（>3600px 或 hd >2MB）自动降 `std` WebP；渲染失败返回 `None`，入口降级文字 |
-| 数据 | wiki `card-render/build_data.py::parse_append_skills` | 从 `<wiki>/raw/servants/{CN,JP}/{id}.json` 的 `appendPassive` 生成 `append_skills`（中文名/日文名/描述/图标/Lv.1~10 主数值）；CN 日文名按 appendPassive 顺序取 JP raw |
+| 数据 | wiki `scripts/servant_card_parser.py::parse_append_skills` | 从 `<wiki>/raw/servants/{CN,JP}/{id}.json` 的 `appendPassive` 生成 `append_skills`（中文名/日文名/描述/图标/Lv.1~10 主数值）；CN 日文名按 appendPassive 顺序取 JP raw |
 | 数据 | wiki `scripts/gen_servant_cards.py` | 重新生成 `data/servant_cards.json`，契约新增 `append_skills`；FGOUID 不需要再解析 raw |
 | 数据 | `tools/sync_cards_all.py` | 重跑即把 `np.modules`（卫宫/太空伊什塔尔/玉兔等）与 `append_skills` 落库；当前 DB 是旧契约 |
 
@@ -347,7 +347,7 @@ ATK/HP 与排名，数据来自 `servant_rank.ranks_for`（JP 可获取 475；�
 ```text
 fgo-wiki raw/servants/{CN,JP}/{id}.json
   → classPassive[]（name / detail / icon；数量不固定，无 lv/cd/rank）
-  → card-render/build_data.py::parse_class_skills()
+  → scripts/servant_card_parser.py::parse_class_skills()
   → data/servant_cards.json 的 regions.CN.class_skills / regions.JP.class_skills
   → tools/sync_cards_all.py（整包写入，无需新表）
   → servant_card_entities.current_data.class_skills
@@ -365,7 +365,7 @@ fgo-wiki raw/servants/{CN,JP}/{id}.json
 
 | 层 | 计划文件 / 函数 | 说明 |
 |---|---|---|
-| wiki 解析（已实现）| `card-render/build_data.py::parse_class_skills` | 读 `classPassive`，输出 `class_skills` 列表 |
+| wiki 解析（已实现）| `scripts/servant_card_parser.py::parse_class_skills` | 读 `classPassive`，输出 `class_skills` 列表 |
 | 契约（已实现）| `data/servant_cards.json` | CN/JP 各一份 `class_skills`；`schema_version=1` |
 | 入库（已实现）| `tools/sync_cards_all.py` | 既有逻辑整包写 `current_data`，不改表 |
 | 模型（已实现）| `core/servant_detail.py::build(..., mode="class")` | `MODES["class"]="职阶技能"`、`CARD_TITLES["class"]="从者职阶技能"`、`MODE_CMD["class"]="fgo从者职阶技能"`；`set_line="共 N 个"`，不参与套数 |
@@ -678,7 +678,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 - 礼装 `effect` 解析依赖 `- **效果**：` 行；新格式变化要同步改 `sync_from_wiki.py`。
 - 卡池 ID 含日期+名称，国服/最新 ID 不同，不能按名称跨区合并。
 - **当前 DB 是旧契约**：`data/fgo.db` 的 `np` 还没有 `modules`、也没有 `append_skills`；wiki `data/servant_cards.json` 里卫宫/太空伊什塔尔/玉兔的 `np.modules` 已存在。重跑 `sync_cards_all.py` 即可，不是代码 bug。
-- **追加技能契约缺口**：wiki raw 的 `appendPassive` 已有数据，但 `card-render/build_data.py` 未解析进契约；本次在 wiki 侧补 `append_skills` 后重新生成。11 位可玩 NPC/Beast/所罗门 raw 无 `appendPassive` → 显示「无/未知」。
+- **追加技能契约缺口**：wiki raw 的 `appendPassive` 已有数据，但 `scripts/servant_card_parser.py` 未解析进契约；本次在 wiki 侧补 `append_skills` 后重新生成。11 位可玩 NPC/Beast/所罗门 raw 无 `appendPassive` → 显示「无/未知」。
 - 多套提示只在数据确实有多套时出现；数据缺失时按单套出图并在页脚说明，不假装有第 2 套。
 - 职阶技能只读 `class_skills` 契约；契约缺字段时提示，不回落成追加技能/通用技能。职阶技能没有等级，任何 Lv./CD 文案都是错的；固定效果值只在能确认语义时显示，并嵌回描述句。
 - raw `classPassive` 对复合类职阶技能（如逆光）只给子技能 ID，不是数值；必须展开 `raw/skills` 缓存，不能直接把 Value 当百分比。
@@ -693,6 +693,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-28 | 第 3 项：wiki 移除 `card-render/`、`assets/`、render_* 展示脚本与素材拉取工具，只保留数据/契约；`scripts/servant_card_parser.py` 承接从者卡解析（旧 `card-render/build_data.py`），`gen_servant_cards.py` 改引该解析器，FGOUID 不再依赖 wiki 渲染模块 | 本次 |
 | 2026-12-28 | 第 4 项阶段 B：wiki 新增 `data/{servants_base,craft_essences,ce_details,mystic_codes}.json`；FGOUID `sync_from_wiki`/`sync_ce`/`sync_mystic` 改读契约，构建期工具不再直读 wiki `entities/`、`raw/`、`references/`，只读 `data/*.json` | 本次 |
 | 2026-12-28 | 第 4 项阶段 A：wiki 新增 `data/{voices,bond_bonus,bondce,events_gacha}.json` 契约与 `gen_db_contracts.py`；`servant_cards.json` 增加 `art_urls` 与特殊从者 `skill_modules`/`np_variants`；FGOUID `sync_voice`/`sync_bond_bonus`/`sync_bondce`/`sync_from_wiki`(events_gacha)/`sync_cards_all` 改读契约，删除 `sync_gacha.py`/`sync_special_servants.py`，`make_class_icons`/`make_card_assets` 不再默认读 wiki raw/APK；基础从者/礼装/御主礼装 MD 与 raw 读取留待阶段 B | 本次 |
 | 2026-12-28 | 每日同步拆分：fgo-wiki `scripts/daily_sync.py` 接管 wiki 同步+提交+推送（20:00；失败补偿 20:05/20:10/20:15/20:20）；FGOUID `tools/daily_sync.py` 只消费已发布 `main`（校验分支/干净/HEAD==origin/main，记录 `~/.config/fgouid/last_wiki_commit`），标准 20:30 + 21:00/21:30/22:00/22:30 补跑（含 wiki 新提交补拉）；FGOUID 移除 wiki 同步/提交/推送；新增 `fgo-wiki/scripts/test_daily_sync.py` | 本次 |
