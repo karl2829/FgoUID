@@ -24,6 +24,13 @@ PROBABILITY_LABELS = ("10%", "25%", "50%", "75%", "90%", "95%", "99%")
 TARGET_COPIES = {5: 6, 4: 10}
 RARITY_LABELS = {5: "五星", 4: "四星"}
 HEADERS = ("目标数量", *PROBABILITY_LABELS, "100%", "期望抽数", "圣晶石数")
+FULL_COINS = 900
+APPEND_SKILL_COINS = 600
+LEVEL_COINS = 300
+FIVE_STAR_COIN_EACH = 90
+LIMITED_FOUR_COIN_EACH = 50
+BOND_14_COINS = 360
+BOND_15_COINS = 420
 
 
 class GachaExpectationError(RuntimeError):
@@ -217,14 +224,24 @@ def build(rarity: int, *, contract: dict | None = None) -> dict:
     label = RARITY_LABELS[rarity]
     pity_text = (f"{cap} 抽保底（{cap_cost} 石）" if cap else "无 330 抽保底")
     subtitle = f"目标 {max_copies} 份 · 单抽 UP {p * 100:.2f}% · {pity_text}"
+    if rarity == 5:
+        six_copies = 6 * FIVE_STAR_COIN_EACH
+        coin_note = (
+            f"满配硬币 {FULL_COINS}（5 追加技能 {APPEND_SKILL_COINS} + 120 级 {LEVEL_COINS}）："
+            f"5★ 每份 {FIVE_STAR_COIN_EACH} 币，6 份 {six_copies} + 14 绊 {BOND_14_COINS} = "
+            f"{six_copies + BOND_14_COINS}，故目标取 6 份。"
+        )
+    else:
+        ten_copies = 10 * LIMITED_FOUR_COIN_EACH
+        coin_note = (
+            f"满配硬币 {FULL_COINS}（5 追加技能 {APPEND_SKILL_COINS} + 120 级 {LEVEL_COINS}）："
+            f"限定 4★ 每份 {LIMITED_FOUR_COIN_EACH} 币，10 份 {ten_copies} + 15 绊 {BOND_15_COINS} = "
+            f"{ten_copies + BOND_15_COINS}（≥{FULL_COINS}），故目标取 10 份。"
+        )
     notes = [
-        "概率列为达到该累计概率所需最少抽数；抽数含十连额外 1 抽（10 连 = 11 抽）。",
-        "「100%」五星为 N×330 抽 = N×900 石保底；四星无 330 保底，100% 显示 —。",
-        "「圣晶石数」为全十连口径期望：30 石/11 抽，最后不足 11 抽按整组十连计入。",
-        ("第 6 份为满配硬币所需额外份数，宝具等级上限仍为 5；只计算单 UP 目标从者。"
-         if rarity == 5 else
-         "四星满配按 10 份计；只计算单 UP 目标从者；四星没有 330 抽保底。"),
-        "按每张卡独立使用单 UP 概率计算；11 连保底槽不改变目标概率（官方未公开槽位分布）。",
+        coin_note,
+        "概率列为达到该概率的最少抽数；「100%」五星 = N×330 抽（N×900 石），四星无保底显示 —。",
+        "圣晶石按全十连折算；仅计单 UP 目标，11 连保底槽按不改变目标概率计。",
     ]
     return {
         "rarity": rarity,

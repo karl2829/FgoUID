@@ -38,6 +38,7 @@ def test_five_star_card_html():
     assert "期望抽数" in html and "圣晶石数" in html
     assert html.count('class="gtr') == 7  # 表头 + 6 行
     assert "1980" in html and "697.04" in html and "1914.7" in html
+    assert "满配硬币 900" in html and "6 份 540 + 14 绊 360 = 900" in html
     assert "fgo-wiki" in html and "TYPE-MOON" in html
     assert "{{" not in html
     assert "数据截至" not in html
@@ -53,6 +54,7 @@ def test_four_star_card_html_has_no_guarantee():
     assert "无 330 抽保底" in html
     assert 'class="gc guard na">—</div>' in html
     assert "476.19" in html and "1312.3" in html
+    assert "满配硬币 900" in html and "限定 4★" in html
     assert "数据截至" not in html
 
 
