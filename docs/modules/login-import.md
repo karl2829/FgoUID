@@ -2,9 +2,9 @@
 module: login-import
 title: 登录 / 导入
 status: stable
-updated: 2026-12-28
-code: [core/login.py, core/import_json.py, core/import_stage.py, core/import_meta.py, core/journey.py, core/snapshot.py, core/userprofile.py, core/profile_store.py, core/usv.py, commands/login_import.py, commands/runtime.py]
-tests: [tests/test_master_avatar_fallback.py, tests/test_hist_store.py, tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py, tests/test_account_region.py, tests/test_import_stage.py, tests/test_usv_raw.py]
+updated: 2026-12-29
+code: [core/login.py, core/passport.py, core/web_login.py, core/import_json.py, core/import_stage.py, core/import_meta.py, core/journey.py, core/snapshot.py, core/userprofile.py, core/profile_store.py, core/usv.py, commands/login_import.py, commands/runtime.py]
+tests: [tests/test_passport.py, tests/test_web_login.py, tests/test_master_avatar_fallback.py, tests/test_hist_store.py, tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py, tests/test_account_region.py, tests/test_import_stage.py, tests/test_usv_raw.py]
 depends: []
 ---
 
@@ -214,6 +214,49 @@ python tools/self_login.py forget --qq <QQ>     # 只删这个人的凭据（不
 - 续期 = 重新登录 = **顶掉手机上的游戏会话**；只在不在游戏里时刷新。
 - 依赖 `cryptography`（只在跑 `login` 时需要）；缺依赖时报错提示，不影响插件运行。
 
+## 9.2 账号密码网页登录（白名单，走游戏 SDK）
+
+**定位**：白名单 QQ 的「游戏账号密码登录」网页入口——等价于游戏客户端里的账号密码登录（biligame SDK），
+不经过 B站 网页登录。密码只走页面表单，**绝不在聊天里收集**。
+
+**流程**
+
+1. 白名单 QQ 私聊 `fgo账号密码登录` → 生成一次性 token（10 分钟有效、绑定 QQ、仅内存）→ 回复 `{页面基址}/fgo/i/{token}`；
+2. 页面填账号/密码、选区服、勾选「记住我」→ `POST /fgo/api/login`；
+3. 服务端走 `core/passport.py`：`issue/cipher/v3` → RSA(salt+密码) → `login/v3`；
+   - 返回验证码 code（`200000/200001/200005/200006/200007`）时调用 `start_captcha`：
+     `200006` 走 `/api/external/start_captcha/v3`（`captcha_category=acctAntiFraud`，`captcha_type=geetest`），
+     其余走 `/api/client/start_captcha`（`version=1`，`captcha_type="1"`，`gs="1"`）；
+   - 页面用 geetest（`static.geetest.com/static/js/gt.0.5.0.js`，sandbox iframe）拿 `challenge/validate/seccode`，
+     再提交一次；服务端带 `captcha_type/ctoken/gt_user_id(仅 type=1)/challenge/validate/seccode` 重试 `login/v3`；
+   - 只允许一次在线验证；仍要求验证 / `86154` / 短信等 → 直接失败，不重试；
+4. 成功后 `probe_region`（按所选区服优先）→ `_save_session` → 若勾选「记住我」且 QQ 在白名单 → `self_login.remember()`；
+   否则只保留约 1 小时会话；勾选但不在白名单（如刚被移出）不保存，页面提示；
+5. 后台复用登录同步（`_login_sync_job`）；成功页短暂提示后跳转 GitHub 项目页（默认 `https://github.com/karl2829/FgoUID`，
+   `FGOUID_LOGIN_REDIRECT` 可覆盖）。同步完成/失败照旧通过机器人发给该 QQ。
+
+**路由**（挂在 GsCore FastAPI app 上，同 `XutheringWavesUID` 的 `/waves/i/{token}` 做法）：
+`GET /fgo/i/{token}`（页面）、`GET /fgo/captcha-frame`（geetest sandbox 框架）、`POST /fgo/api/login`（提交）。
+
+**配置**
+
+| 配置 | 默认 | 说明 |
+|---|---|---|
+| `FGOUID_LOGIN_URL` | GsCore `HOST:PORT` 拼 `http://…` | 页面基址，支持 `https://`；建议线上显式配置 |
+| `FGOUID_LOGIN_REDIRECT` | `https://github.com/karl2829/FgoUID` | 登录成功后的跳转地址 |
+
+**安全约束**
+
+- 密码只存在单次请求内存里，不写盘、不进日志、不进 `data/`、不进异常信息；输入框 `autocomplete=off`；
+- token 一次性、10 分钟 TTL、绑定 QQ；指令只在私聊发链接，避免 token 泄露到群里；
+- 页面响应 `Cache-Control: no-store`、`Referrer-Policy: no-referrer`、`X-Frame-Options: DENY`；
+- geetest 脚本跑在 sandbox iframe（`allow-scripts`，不同源），父页面只通过 `postMessage` 收验证结果；
+- 同一 token 最多 5 次提交；验证码只做一次；不做自动重试；
+- 使用范围 = 白名单（`self_login.remember_allowed`）；管理员不特殊。
+
+**限制**：token 只存内存，重启 / 多 worker 下链接失效；只支持账号密码 + geetest；短信等二次验证不支持；
+必须配置可外部访问的地址（HTTPS 推荐）。
+
 ## 10. 变更记录
 
 | 日期 | 变更 | 提交 |
@@ -242,3 +285,4 @@ python tools/self_login.py forget --qq <QQ>     # 只删这个人的凭据（不
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/login_import.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
 | 2026-12-20 | 链接导入只允许公开 http(s) 主机并校验重定向/大小，URL 下载移入线程；抓包解码增加解压上限；用户档案/索引/会话改为原子落盘；管理员判定统一走 GsCore `masters`；记住登录白名单环境变量改名为 `FGOUID_WHITELIST_UIDS`（旧名 `FGOUID_REMEMBER_UIDS` 兼容），不授予管理员权限 | 本次 |
 | 2026-12-22 | `meta.usv_raw` 合并改走 `core/usv.py::merge_rows`：同一 `svtId` 多副本 `lv` 取最高（原按行序覆盖会丢弃高等级副本），最早 `createdAt` 与宝具累加保持不变；旧档需 `fgo刷新` 重建 | 本次 |
+| 2026-12-29 | 新增「账号密码网页登录」（白名单、游戏 SDK 账号密码 + geetest、区服选择、记住我、跳转 GitHub、复用同步） | 本次 |
