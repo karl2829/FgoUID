@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """从者卡多套技能/宝具：套号切换、形态过滤与提示文案。
 
-依赖 data/fgo.db 里由 tools/sync_special_servants.py 同步好的模组数据。
+依赖 data/fgo.db 里由 wiki data/servant_cards.json 契约同步好的模组数据。
 """
 from __future__ import annotations
 

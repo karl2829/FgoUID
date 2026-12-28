@@ -3,6 +3,8 @@
 
 开发期使用：python tools/sync_from_wiki.py --wiki /path/to/fgo-wiki
 发布期使用：加 --freeze，产物固化进 data/，插件运行时不再依赖 wiki。
+活动/卡池旧表从 wiki ``data/events_gacha.json`` 读取（schema_version=1）；
+基础从者/礼装 MD 的契约收口见后续阶段。
 """
 from __future__ import annotations
 
@@ -298,76 +300,31 @@ def build(wiki: Path, out_db: Path) -> dict:
                 # 正式名不写别名表（名称走 craft_essences.name/name_jp）
                 n["ce"] += 1
 
-        if region == "CN":
-            for f in sorted((wiki / "entities" / "events").glob("*.md")):
-                if f.stem == "index":
-                    continue
-                text = f.read_text(encoding="utf-8", errors="ignore")
-                eid = f.stem
-                title = text.splitlines()[0].lstrip("# ").strip()
-                cn_name, _, jp_name = title.partition("｜")
-                cn_name, jp_name = cn_name.strip(), (jp_name or cn_name).strip()
-                base = {}
-                for line in text.splitlines():
-                    m = re.match(r"^-\s*(.+?)[：:]\s*(.*)$", line)
-                    if m:
-                        base[m.group(1).strip()] = m.group(2).strip()
-                times = {}
-                m = re.search(r"## 档期\s*\n(.*?)(?=^## |\Z)", text, re.S | re.M)
-                if m:
-                    for k in ("开始时间", "结束时间"):
-                        mm = re.search(rf"\|\s*{k}\s*\|\s*(.+?)\s*\|\s*(.+?)\s*\|", m.group(1))
-                        if mm:
-                            times[k] = (mm.group(1).strip(), mm.group(2).strip())
-                im = re.search(r"ID\*\*:\s*(\d+)", text)
-                eid = im.group(1) if im else eid
-                released = "国服实装**: ✅" in text
-                jp = "日文数据 | ✅" in text
-                for rg, nm in (("CN", cn_name), ("JP", jp_name)):
-                    if rg == "CN" and not released:
-                        continue
-                    if rg == "JP" and not jp:
-                        continue
-                    st = times.get("开始时间", ("", ""))
-                    et = times.get("结束时间", ("", ""))
-                    db.execute(
-                        "INSERT OR REPLACE INTO events (id, region, name, event_type, start_time,"
-                        " end_time, status, file) VALUES (?,?,?,?,?,?,?,?)",
-                        (eid, rg, nm, base.get("类型", ""),
-                         norm_date(st[0] if rg == "CN" else st[1]),
-                         norm_date(et[0] if rg == "CN" else et[1]),
-                         "", _rel_file(f, wiki)))
-                    # 活动正式名不写别名表
-                    n["events"] += 1
-
-        if region == "CN":
-            for f in sorted((wiki / "entities" / "gacha").glob("*.md")):
-                if f.stem == "index":
-                    continue
-                text = f.read_text(encoding="utf-8", errors="ignore")
-                title = next((clean(x[2:]).strip() for x in text.splitlines() if x.startswith("# ")), f.stem)
-                sec = parse_sections(text)
-                times = parse_table(sec.get("时间", []))
-                meta = {}
-                for line in text.splitlines():
-                    if line.startswith(">"):
-                        for part in line.lstrip("> ").split("|"):
-                            if ":" in part:
-                                k, _, v = part.partition(":")
-                                meta[clean(k).strip("* ")] = clean(v).strip()
-                released = "国服实装**: ✅" in text
-                jp = "日文数据**: ✅" in text
-                for rg, flag in (("CN", released), ("JP", jp)):
-                    if not flag:
-                        continue
-                    db.execute(
-                        "INSERT OR REPLACE INTO gacha (id, region, name, gacha_type, status,"
-                        " start_time, end_time, up_servants, file) VALUES (?,?,?,?,?,?,?,?,?)",
-                        (meta.get("ID") or f.stem, rg, title, meta.get("类型", ""),
-                         meta.get("状态", ""), norm_date(times.get("开始", "")),
-                         norm_date(times.get("结束", "")), "", _rel_file(f, wiki)))
-                    # 卡池正式名不写别名表
-                    n["gacha"] += 1
+    try:
+        eg = json.loads((wiki / "data" / "events_gacha.json").read_text(encoding="utf-8"))
+    except Exception:
+        eg = {}
+    if int(eg.get("schema_version") or 0) != 1:
+        raise SystemExit("✗ events_gacha.json 缺失或 schema_version 不是 1；"
+                         "先在 fgo-wiki 运行 scripts/gen_db_contracts.py")
+    for r in eg.get("events") or []:
+        db.execute(
+            "INSERT OR REPLACE INTO events (id, region, name, event_type, start_time,"
+            " end_time, status, banner, file) VALUES (?,?,?,?,?,?,?,?,?)",
+            (str(r.get("id")), r.get("region"), r.get("name"), r.get("event_type"),
+             r.get("start_time"), r.get("end_time"), r.get("status"),
+             r.get("banner") or "", r.get("file") or ""))
+        n["events"] += 1
+    for r in eg.get("gacha") or []:
+        db.execute(
+            "INSERT OR REPLACE INTO gacha (id, region, name, gacha_type, status,"
+            " start_time, end_time, up_servants, up_ids, banner, file)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (str(r.get("id")), r.get("region"), r.get("name"), r.get("gacha_type"),
+             r.get("status"), r.get("start_time"), r.get("end_time"),
+             r.get("up_servants") or "", r.get("up_ids") or "",
+             r.get("banner") or "", r.get("file") or ""))
+        n["gacha"] += 1
 
     db.executescript("""
     CREATE INDEX idx_aliases ON aliases(alias);

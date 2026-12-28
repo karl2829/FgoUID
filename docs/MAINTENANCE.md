@@ -44,7 +44,6 @@ git push origin main
 
 ```bash
 cd ~/fgo/FGOUID
-FGO_WIKI=~/fgo-wiki python tools/sync_special_servants.py
 ```
 
 ## 1. 部署

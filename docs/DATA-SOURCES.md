@@ -238,7 +238,7 @@ fgo<功能>
 | 表 | 来源 | 生成方 |
 |---|---|---|
 | `servant_entities` | wiki 从者 MD（Atlas CN/JP，单行 + `cn_released`）| `tools/sync_from_wiki.py` |
-| `servant_card_entities` | **wiki `data/servant_cards.json`**（CN/JP 两投影；JP-only 可选 `CN_TL` 试译投影；单行 `current_data`/`latest_data`，CN_TL 仅在无官方 CN 时进 `current_data`）| `tools/sync_cards_all.py`（旧 `sync_cards*.py` 仅转调）|
+| `servant_card_entities` | **wiki `data/servant_cards.json`**（CN/JP 两投影；JP-only 可选 `CN_TL` 试译投影；单行 `current_data`/`latest_data`；含 `art_urls` 与特殊从者 `skill_modules`/`np_variants`）| `tools/sync_cards_all.py`（旧 `sync_cards*.py` 仅转调）|
 | `trait_entities` / `trait_meta` | **wiki `data/traits.json`**（特性索引+成员；`trait_meta` 存 counts/generated_at）| `tools/sync_traits.py` |
 | `tokou_entities` / `tokou_targets` | **wiki `data/tokou.json`**（特攻从者/目标集合；含状态与条件目标）| `tools/sync_tokou.py` |
 | `svt_strengthening` | **wiki `data/strengthenings.json`**（CN/JP raw 强化版本对比）| `tools/sync_strengthenings.py` |
@@ -248,13 +248,13 @@ fgo<功能>
 | `ce_names` | **wiki `data/ce_names.json`** | `tools/sync_ce_names.py` |
 | 礼装日文名 | **wiki `data/ce_names_jp.json`**（Atlas JP 导出；canonical MD 已回填）| `tools/sync_from_wiki.py` |
 | `mystic_codes` | wiki 御主礼装 MD + raw（Atlas MC）| `tools/sync_mystic.py` |
-| `events` | wiki 活动 MD（Atlas）| `sync_from_wiki` + 横幅 `sync_gacha` |
-| `gacha` / `gacha_names` | `gacha`：wiki MD（Mooncell）；`gacha_names`：**wiki `data/gacha_ids.json`**（原 Atlas nice_gacha）| `sync_from_wiki` / `sync_gacha` / `sync_gacha_ids` |
+| `events` | **wiki `data/events_gacha.json`**（活动 MD + raw 横幅/改名回填）| `sync_from_wiki` |
+| `gacha` / `gacha_names` | `gacha`：**wiki `data/events_gacha.json`**（卡池 MD + raw 横幅/UP 回填）；`gacha_names`：**wiki `data/gacha_ids.json`** | `sync_from_wiki` / `sync_gacha_ids` |
 | `quest_names` | **wiki `data/quests.json`**（原 Atlas nice_war）| `tools/sync_quests.py` |
 | `shop_names` | **wiki `data/shops.json`**（原 Atlas nice_shop）| `tools/sync_shops.py` |
-| `bond_bonus` / `bond_bonus_svt` | `bond_bonus`：wiki 羁绊礼装 MD；`bond_bonus_svt`：**wiki `data/bond_bonus_svt.json`**（Mooncell 校订）；区服/译名：**wiki `data/ce_regions.json`** | `sync_bond_bonus` / `sync_bond_bonus_svt` / `verify_bond_bonus` |
+| `bond_bonus` / `bond_bonus_svt` | `bond_bonus`：**wiki `data/bond_bonus.json`**（条件/达标名单契约）；`bond_bonus_svt`：**wiki `data/bond_bonus_svt.json`**（Mooncell 校订）；区服/译名：**wiki `data/ce_regions.json`** | `sync_bond_bonus` / `sync_bond_bonus_svt` / `verify_bond_bonus` |
 | `bond_ce` | **wiki `data/bond_ce.json`**（原 Atlas basic_equip）| `tools/sync_bond_ce.py` |
-| `svt_voice` | wiki 从者召唤台词 | `tools/sync_voice.py` |
+| `svt_voice` | **wiki `data/voices.json`**（CN 优先，JP 补缺）| `tools/sync_voice.py` |
 | `svt_ascension` / `svt_forms` | **wiki `data/ascension.json`**（原 Atlas nice；`forms` 含阶段/灵衣/属性覆盖）| `tools/sync_ascension.py` |
 | `aliases` | wiki alias_map + 例外表 + 自定义 | `fix_default_aliases` / `aliases.py` |
 | `item_names` | **wiki `data/material_drops.json`**（CN 物品名优先，JP 兜底；含 type/icon/background/priority/farmable 与起止时间 `started_at`/`ended_at`）| `tools/sync_material_drops.py` |
@@ -275,7 +275,7 @@ fgo<功能>
 
 运行时**不访问** `api.atlasacademy.io` 的结构化接口；展示用结构化数据全部来自本地 `fgo.db`，运行时仅上表列出的例外允许直连（边界见 [`ARCHITECTURE.md`](ARCHITECTURE.md) §3.1）。
 
-构建期数据同步链（`tools/sync_*.py`、`tools/sync_all.py` 及 `tools/*.sh`）不直连 Atlas/Mooncell/官网等外部数据源（`tests/test_data_contract.py` 门禁）；发布、部署、登录等运维 CLI 属于人工入口。FGOUID 构建期只读 fgo-wiki 仓库：正式机器契约是 `data/*.json`（少数历史脚本仍直读 wiki `raw/`、`entities/` 或 `card-render` 代码，归属收口见 `docs/modules/wiki-data.md`）。
+构建期数据同步链（`tools/sync_*.py`、`tools/sync_all.py` 及 `tools/*.sh`）不直连 Atlas/Mooncell/官网等外部数据源（`tests/test_data_contract.py` 门禁）；发布、部署、登录等运维 CLI 属于人工入口。FGOUID 构建期只读 fgo-wiki 仓库：正式机器契约是 `data/*.json`。第 4 项阶段 A 已将语音/羁绊加成/羁绊礼装反查/旧活动卡池/卡片 art_urls/特殊卡模组改为 data 契约；基础从者/礼装/御主礼装 MD 与 raw 读取仍在阶段 B 收口（见 `docs/modules/wiki-data.md`）。
 
 ## 七、风险与建议
 

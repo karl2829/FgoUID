@@ -69,14 +69,14 @@ git config core.hooksPath .githooks         # 安装本地 pre-commit 钩子（�
 | `self_login.py` | **部署者自用**：扫码（或账号密码）换 `access_key` 存到 `~/.config/fgouid/`（600），之后 `fgo刷新` 会话过期自动续期。无指令入口、密码不落盘；实现与排查见 [SELF-LOGIN.md](SELF-LOGIN.md) |
 | `sync_all.py` | 一键跑完全部 wiki → fgo.db 的同步脚本，并对比条数 |
 | `daily_sync.py` | 每日（20:30）只消费已发布 wiki `main` → 构建/门禁/发布 DB；不运行 wiki 同步、不提交 wiki；失败补偿 `--retry-if-failed`（21:00/21:30/22:00/22:30，并检测 wiki 新提交补拉） |
-| `sync_bond_bonus.py` | 把 fgo-wiki 的「羁绊加成礼装」索引解析进 fgo.db |
+| `sync_bond_bonus.py` | 读 wiki `data/bond_bonus.json`（条件/达标名单契约）入库 `bond_bonus` / `bond_bonus_svt` |
 | `sync_bond_ce.py` | 同步「羁绊礼装 ↔ 从者」映射到 fgo.db |
-| `sync_bondce.py` | 把 fgo-wiki 的「从者-羁绊加成礼装」反查表固化成 card/bondce.json |
+| `sync_bondce.py` | 读 wiki `data/bondce.json` 固化成 `card/bondce.json`（不再 import wiki card-render） |
+| `sync_cards_all.py` | 读 wiki `data/servant_cards.json`（含 `art_urls` / 特殊从者 `skill_modules`、`np_variants`）写 `servant_card_entities` |
 | `sync_cards.py` / `sync_cards_jp.py` | **已退役**：只保留文件名转调 `sync_cards_all.py`（单行表 `servant_card_entities`） |
 | `sync_ce.py` | 礼装（概念礼装）补充数据：卡面图、未破/满破效果、ATK/HP、图鉴编号（同 ID 单行，国服优先） |
 | `sync_ce_names.py` | 把 Atlas 的礼装名写进 fgo.db（ce_names），补 wiki 未收录的礼装 |
-| `sync_from_wiki.py` | 从 fgo-wiki（只读）生成 FGOUID 自包含索引 |
-| `sync_gacha.py` | 用 fgo-wiki 的 **raw 抓取结果** 回填 gacha / events 的空字段 |
+| `sync_from_wiki.py` | 从 fgo-wiki（只读）生成 FGOUID 自包含索引；活动/卡池旧表读 `data/events_gacha.json` |
 | `sync_gacha_ids.py` | 用 Atlas 的 nice_gacha 补齐「游戏里的 gachaId → 卡池名」映射 |
 | `sync_mystic.py` | 御主衣服（魔术礼装）入库：wiki 的 MD（中文技能表）+ raw（图标/立绘/解说） |
 | `sync_quests.py` | 把 Atlas 的关卡名写进 fgo.db（通关一览用） |
@@ -85,10 +85,10 @@ git config core.hooksPath .githooks         # 安装本地 pre-commit 钩子（�
 | `sync_servant_cno.py` | 补全 servant_cno（图鉴编号 ↔ 内部 svtId） |
 | `sync_servant_materials.py` | 从 fgo-wiki `data/servant_materials.json` 同步灵基/技能/追加技能素材需求到 `servant_materials` |
 | `sync_shops.py` | 把 Atlas 的商店表写进 fgo.db（shop_names），用于识别每月兑换项 |
-| `sync_voice.py` | 把从者的「召唤台词」文本抽进 fgo.db（只取文字，不碰音频） |
+| `sync_voice.py` | 读 wiki `data/voices.json` 写 `svt_voice`（只取文字，不碰音频） |
 
 ## 开发期素材生成
-- `make_card_assets.py` —— 生成 `assets/cards/{cmd,crit,np}_{buster,arts,quick}.png`（解包卡底 + 颜色图标 + 自绘文字，字体用随包 Noto Serif SC Black（有 fonts_local 商业字体则优先））；换字/换色改 `TEXTS`/`ACCENT` 重跑。
+- `make_card_assets.py` —— 需设置 `FGO_APK_SLICES`（不再默认读 wiki raw）；生成 `assets/cards/{cmd,crit,np}_{buster,arts,quick}.png`（解包卡底 + 颜色图标 + 自绘文字，字体用随包 Noto Serif SC Black（有 fonts_local 商业字体则优先））；换字/换色改 `TEXTS`/`ACCENT` 重跑。
 - `make_theme_assets.py` —— 生成共享主题层星点底纹 `assets/theme/stars.png`（固定种子，重复生成一致；改了底纹后需清卡片缓存并重出试点卡验收）。
 - `make_class_icons.py` —— **优先解包**：映射解包 `DownloadClassIconsAtlas` 的 82×82 切片（15 职阶 × 金/银/铜，含特殊职阶与兽阶）生成统一 176×176 `assets/cls_<class>{,_silver,_bronze}.png`；缺解包切片会列清单并非零退出，提醒维护者补充，不抓 CDN/不重绘；`cls_unknown.png` 暂时保留问号占位并提醒补充 unknown 解包图；删除旧编号备用图；改完清缓存并复出相关卡片。
 - `make_rank_icons.py` —— 生成排名/统计前三名徽章 `assets/rank_1~3.png`（192×192，金/银/铜月桂+数字 1/2/3，1 名小星冠；依赖 `assets/emblem.png` + 随包 Noto Serif 字体；改完需清缓存并复出抽卡排行/素材掉落/档案/硬币卡）。

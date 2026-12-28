@@ -2,8 +2,10 @@
 """从者卡（单行存储，无区服副本）。
 
 存储：servant_card_entities(id, current_data, latest_data)
-数据源：fgo-wiki/data/servant_cards.json（CN/JP 两个投影；JP-only 试译投影 CN_TL）。
+数据源：fgo-wiki/data/servant_cards.json（CN/JP 两个投影；JP-only 试译投影 CN_TL；
+含 art_urls 立绘池、特殊从者 skill_modules/np_variants）。
 current_data 优先官方 CN，其次 CN_TL；latest_data 始终 JP 原文。
+FGOUID 不再读取 wiki raw/servants。
 """
 from __future__ import annotations
 
@@ -22,24 +24,13 @@ SCHEMA_VERSION = 1
 MANUAL_SERVANTS = {"800100"}
 
 
-def _art_urls(wiki: Path, region: str, sid: str) -> list[str]:
-    """从 wiki raw 取该区服的立绘池：四张再临 + 全部灵衣。"""
-    p = wiki / "raw" / "servants" / region / f"{sid}.json"
-    try:
-        data = json.loads(p.read_text(encoding="utf-8"))
-    except Exception:
-        return []
-    cg = ((data.get("extraAssets") or {}).get("charaGraph") or {})
-    out: list[str] = []
-    asc = cg.get("ascension") or {}
-    for k in sorted(asc, key=lambda x: int(x) if str(x).isdigit() else 99):
-        u = asc.get(k)
-        if isinstance(u, str) and u:
-            out.append(u)
-    for u in (cg.get("costume") or {}).values():
-        if isinstance(u, str) and u:
-            out.append(u)
-    return list(dict.fromkeys(out))
+def _ensure_art_urls(model: dict) -> None:
+    """立绘池由 wiki servant_cards.json 契约给出；旧契约缺字段时回退到单张 art_url。"""
+    if model.get("art_urls"):
+        return
+    u = model.get("art_url")
+    if u:
+        model["art_urls"] = [u]
 
 
 def main() -> int:
@@ -72,12 +63,10 @@ def main() -> int:
         latest = regions.get("JP")
         if current:
             current = dict(current)
-            # CN_TL 是日服 raw 的中文试译投影：图标/立绘池仍取 JP raw
-            asset_region = "JP" if current.get("translated") else "CN"
-            current["art_urls"] = _art_urls(a.wiki, asset_region, sid)
+            _ensure_art_urls(current)
         if latest:
             latest = dict(latest)
-            latest["art_urls"] = _art_urls(a.wiki, "JP", sid)
+            _ensure_art_urls(latest)
         rows[sid] = (zlib.compress(json.dumps(current, ensure_ascii=False).encode(), 9)
                      if current else None,
                      zlib.compress(json.dumps(latest, ensure_ascii=False).encode(), 9)

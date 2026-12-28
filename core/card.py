@@ -240,7 +240,7 @@ def apply_set(model: dict, set_no: int = 1) -> tuple[dict, int, int]:
     """按第几套抽出要展示的技能/宝具，返回 (variant, 当前套号, 总套数)。"""
     forms = model.get("forms") or []
     blocks = skill_phase_blocks(model)
-    # 优先用 wiki 登记表同步出来的模组（tools/sync_special_servants.py），
+    # 优先用 wiki servant_cards.json 契约给出的模组（gen_servant_cards.py），
     # 没有才回落到本地启发式
     sets_sk = model.get("skill_modules") or skill_sets(model)
     npv = model.get("np_variants") or np_variants(model)
