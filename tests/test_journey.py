@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """旅程记录：box 口径、百级、十绊、主线与旧快照降级。"""
 from core.journey import build, text
-from core.journey_card import journey_html
+from core.journey_card import TEMPLATE, journey_html
 
 
 def _rep(**kw):
@@ -157,6 +157,14 @@ def test_main_only_shows_chapter_not_task_name_or_id():
     assert "当前任务" not in html
     assert "欢迎来到地狱" not in html
     assert "#4000577" not in html
+
+
+def test_journey_timeline_line_width_is_dynamic():
+    """主线章节右栏按内容自适应，中间连线随章节名长短伸缩，不再固定 440px。"""
+    tpl = TEMPLATE.read_text(encoding="utf-8")
+    assert ".jnow{width:440px" not in tpl
+    assert ".jnow{flex:0 1 auto;width:auto;max-width:440px" in tpl
+    assert ".jline{flex:1;" in tpl
 
 
 def test_text_fallback_works():
