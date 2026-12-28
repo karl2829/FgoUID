@@ -2,7 +2,7 @@
 """年终总结 V7：开放窗口、抽卡口径、旅程全勤、战历、XP 归因与模板填充。"""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
 import pytest
 
@@ -138,8 +138,22 @@ def test_journey_year_number_from_2016():
     m = summary.build(_model())
     assert m["fgo_start_year"] == 2016
     assert m["year_no"] == 11
+    assert m["player_start_year"] == 2016 and m["player_year_no"] == 11
     assert summary.build(_model(year=2016))["year_no"] == 1
     assert summary.build(_model(year=2027))["year_no"] == 12
+
+
+def test_player_start_year_drives_hero_and_circle_but_volume_stays_game_year():
+    m = summary.build(_model(start="2017-04-01"))
+    assert m["year_no"] == 11          # 左上古游戏第 11 卷
+    assert m["player_start_year"] == 2017
+    assert m["player_year_no"] == 10   # 2017 启程 -> 2026 第 10 年
+    assert m["player_start_date"] == "2017-04-01"
+    html = summary_html(m)
+    assert "2017 启程" in html and "第 10 年" in html
+    assert "SINCE 2017-04-01" in html
+    assert '第 11 卷' in html and '2 0 1 6' in html
+    assert 'END OF VOL. 11' in html
 
 
 def test_full_attendance_shown_only_when_seq_covers_elapsed_days():
@@ -705,39 +719,60 @@ def _esc_tag(data: dict) -> str:
     tags = (data.get("style") or {}).get("tags") or []
     return " / ".join(str(x) for x in tags) or "—"
 
-def test_login_share_uses_region_open_date_and_snapshot_day():
+def test_login_share_uses_player_start_and_current_day():
     saved = _ts(2026, 12, 26)
-    m = _model(login_days=3727)
-    d = summary.build(m, saved_at=saved, region="安卓")
+    # 缺 start：旧档回退区服开服日；满签天数以显式 today 为准
+    m = _model(login_days=3727, saved_at=saved)
+    d = summary.build(m, saved_at=saved, region="安卓", today=date(2026, 12, 26))
     sh = d["login_share"]
-    assert sh["open_date"] == "2016-10-13"
-    assert sh["open_days"] == 3727 and sh["login_days"] == 3727
+    assert sh["start_date"] == "2016-10-13" and sh["full_days"] == 3727
+    assert sh["login_days"] == 3727
     assert sh["pct"] == 100.0 and sh["pct_text"] == "100%"
-    assert d["open_date"] == "2016-10-13"
-    # iOS 首开 2016-09-29：同一累计登录天数占比 99.6%
-    sh2 = summary.build(m, saved_at=saved, region="苹果")["login_share"]
-    assert sh2["open_date"] == "2016-09-29" and sh2["open_days"] == 3741
-    assert sh2["pct"] == 99.6 and sh2["pct_text"] == "99.6%"
+    assert d["player_start_date"] == "2016-10-13"
+
+    # 玩家 2017 启程：SINCE/满签按该日期；分母到当前日期动态增长
+    m2 = _model(start="2017-04-01", login_days=3000)
+    day1 = date(2026, 12, 28)
+    sh2 = summary.build(m2, saved_at=saved, region="安卓", today=day1)["login_share"]
+    expected = (day1 - date(2017, 4, 1)).days + 1
+    assert sh2["start_date"] == "2017-04-01"
+    assert sh2["full_days"] == expected
+    assert sh2["pct"] == round(min(100.0, 3000 / expected * 100), 1)
+    sh3 = summary.build(m2, saved_at=saved, region="安卓", today=date(2026, 12, 29))["login_share"]
+    assert sh3["full_days"] == expected + 1
+    assert sh3["pct"] == round(min(100.0, 3000 / (expected + 1) * 100), 1)
+
+    # 缺 start 时区服兜底；iOS 首开 2016-09-29 的满签天数不同
+    sh4 = summary.build(_model(login_days=3727), saved_at=saved, region="苹果",
+                        today=date(2026, 12, 26))["login_share"]
+    assert sh4["start_date"] == "2016-09-29" and sh4["full_days"] == 3741
+    assert sh4["pct"] == 99.6 and sh4["pct_text"] == "99.6%"
     # 未知区服按 iOS 首开；不超 100%；无 saved_at / 无登录天数不猜
-    assert summary.build(m, saved_at=saved, region="")["login_share"]["open_days"] == 3741
+    assert summary.build(m, saved_at=saved, region="",
+                         today=date(2026, 12, 26))["login_share"]["full_days"] == 3741
     high = _model(login_days=9999)
-    assert summary.build(high, saved_at=saved, region="安卓")["login_share"]["pct"] == 100.0
-    assert summary.build(_model(login_days=100))["login_share"] == {}
-    assert summary.build(_model(login_days=0), saved_at=saved, region="安卓")["login_share"] == {}
+    assert summary.build(high, saved_at=saved, region="安卓",
+                         today=date(2026, 12, 26))["login_share"]["pct"] == 100.0
+    assert summary.build(_model(login_days=100), today=date(2026, 12, 26))["login_share"] == {}
+    assert summary.build(_model(login_days=0), saved_at=saved, region="安卓",
+                         today=date(2026, 12, 26))["login_share"] == {}
 
 
 def test_login_share_ring_rendered_from_percentage():
-    m = _model(login_days=3727, saved_at=_ts(2026, 12, 26))
-    data = summary.build(m, saved_at=m["saved_at"], region="安卓")
+    m = _model(start="2017-04-01", login_days=3000, saved_at=_ts(2026, 12, 26))
+    day = date(2026, 12, 28)
+    data = summary.build(m, saved_at=m["saved_at"], region="安卓", today=day)
+    full_days = (day - date(2017, 4, 1)).days + 1
     html = summary_html(data)
-    assert "SINCE 2016-10-13" in html and "100%" in html
-    assert "累计 3,727 / 3,727 天" in html
-    assert 'stroke-dasharray="703.72 703.72"' in html
-    # 无 saved_at：进度环空、百分比「—」，不拿当前日期补
-    data2 = summary.build(_model(login_days=123))
+    assert "SINCE 2017-04-01" in html
+    assert "签到 3,000 / 满签" in html and f"{full_days:,} 天" in html
+    assert data["login_share"]["pct_text"] in html
+    assert 'stroke-dasharray="' in html
+    # 无 saved_at：进度环空、百分比「—」，不拿当前日期补；仍显示启程日/签到数
+    data2 = summary.build(_model(start="2017-04-01", login_days=123), today=day)
     html2 = summary_html(data2)
-    assert "—" in html2 and "累计 123 天" in html2
-    assert "SINCE 2016-09-29" in html2  # 未知区服按 iOS 首开
+    assert "—" in html2 and "签到 123 天" in html2
+    assert "SINCE 2017-04-01" in html2
 
 
 def test_annual_servant_auto_and_manual_override():

@@ -679,7 +679,7 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
         <div class="eyebrow"><span class="n">01</span><span>旅程</span><span class="sl"></span><span>JOURNEY</span></div>
         <div class="hero-year">{{YEAR}}</div>
         <div class="hero-title">迦勒底年度档案</div>
-        <div class="hero-sub">2016 开服 <span class="arrow">→</span> {{YEAR}}　·　这是你陪伴 FGO 的<b> 第 {{YEAR_NO}} 年</b></div>
+        <div class="hero-sub">{{PLAYER_START_YEAR}} 启程 <span class="arrow">→</span> {{YEAR}}　·　这是你陪伴 FGO 的<b> 第 {{PLAYER_YEAR_NO}} 年</b></div>
       </div>
       <div class="hero-r">
         <div class="eclipse">
@@ -689,7 +689,7 @@ body{padding:36px;background:#010307;font-family:"WenQuanYi Zen Hei","WenQuanYi 
             <circle cx="118" cy="118" r="112" fill="none" stroke="#FFE9AE" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="{{RING_DASH}}" transform="rotate(-90 118 118)"></circle>
           </svg>
           <div class="orb x"></div><div class="orb y"></div>
-          <div class="el-in"><div class="ek">SINCE {{OPEN_DATE}}</div><div class="en">{{YEAR_NO}}</div><div class="epct">{{LOGIN_PCT_TEXT}}</div><div class="ed">{{LOGIN_FOOT}}</div></div>
+          <div class="el-in"><div class="ek">SINCE {{PLAYER_START_DATE}}</div><div class="en">{{PLAYER_YEAR_NO}}</div><div class="epct">{{LOGIN_PCT_TEXT}}</div><div class="ed">{{LOGIN_FOOT}}</div></div>
         </div>
         <div class="hero-master"><img src="../assets/{{OWNER_FIGURE}}" alt=""></div>
       </div>
