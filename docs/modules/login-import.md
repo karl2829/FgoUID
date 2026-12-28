@@ -3,7 +3,7 @@ module: login-import
 title: 登录 / 导入
 status: stable
 updated: 2026-12-29
-code: [core/login.py, core/passport.py, core/web_login.py, core/import_json.py, core/import_stage.py, core/import_meta.py, core/journey.py, core/snapshot.py, core/userprofile.py, core/profile_store.py, core/usv.py, commands/login_import.py, commands/runtime.py]
+code: [core/login.py, core/passport.py, core/web_login.py, web/, core/import_json.py, core/import_stage.py, core/import_meta.py, core/journey.py, core/snapshot.py, core/userprofile.py, core/profile_store.py, core/usv.py, commands/login_import.py, commands/runtime.py]
 tests: [tests/test_passport.py, tests/test_web_login.py, tests/test_master_avatar_fallback.py, tests/test_hist_store.py, tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py, tests/test_account_region.py, tests/test_import_stage.py, tests/test_usv_raw.py]
 depends: []
 ---
@@ -112,6 +112,7 @@ depends: []
 | 快照 | `core/snapshot.py` | `topLogin` → 模型（从者/图鉴/礼装/抽卡/羁绊）|
 | 落盘 | `core/userprofile.py::save/load/load_meta/update_meta` + `core/atomic.py::write_bytes` | gzip JSON；`prev_model` 归档；临时文件 + fsync + `os.replace` 原子写（0600） |
 | 绑定 | `core/userprofile.py` + `core/profile_store.py` + `commands/runtime.py` | QQ ↔ 区服:UID；登出解绑 |
+| 账号密码网页登录 | `core/passport.py`（SDK 登录 + geetest 挑战/重试）、`core/web_login.py`（一次性 token/提交/页面）、`web/{login,captcha,expired}.html`、`commands/login_import.py::fgo_password_login` + 路由 `/fgo/i/{token}` `/fgo/captcha-frame` `/fgo/api/login` | 白名单专用；见 §9.2 |
 
 **导入资源边界**：URL 文件和 QQ 文件最终都走 `import_stage.load_bytes` 的大小上限（默认 64MB，`FGOUID_IMPORT_FILE_MAX_MB`）；解压/解码后的输出上限默认 64MB（`FGOUID_IMPORT_MAX_DECODED_MB`），超限直接拒绝并提示。
 
@@ -133,6 +134,8 @@ depends: []
 | 会话有效期 | 游戏侧 | 过期需重登 |
 | `FGOUID_IMPORT_FILE_TTL` | 300 秒 | 私聊文件暂存有效期（最少 30 秒） |
 | `FGOUID_IMPORT_FILE_MAX_MB` | 64 MB | 私聊文件下载/读取大小上限 |
+| `FGOUID_LOGIN_URL` | GsCore `HOST:PORT` | 账号密码登录页基址（支持 `https://`；线上建议显式配置） |
+| `FGOUID_LOGIN_REDIRECT` | `https://github.com/karl2829/FgoUID` | 网页登录成功后的跳转地址 |
 
 ## 8. 验证
 
@@ -144,6 +147,8 @@ depends: []
   - `fgo导入`（Reqable 响应）→ 与扫码同结构，默认发「全部抽卡记录」卡；导入档案应同时有 `model.journey` 与 `meta.sync.nums/gacha_raw`
   - 私聊发 `topLogin` 响应 `.txt` → 收到暂存提示 → `fgo导入` → 与扫码同结构并发送全部抽卡记录卡；发 `gacha_draw_history` 文件则提示不是 topLogin
   - `fgo登出` → 解绑并删除本地数据
+  - 白名单 QQ 私聊 `fgo账号密码登录` → 收到一次性链接；页面输入账号密码/选区服/验证码 → 成功后跳转 GitHub，后台走登录同步
+  - 非白名单 QQ 发 `fgo账号密码登录` → 提示仅白名单可用的；白名单外提交链接 → 拒绝
 
 ## 9. 已知限制与坑
 
@@ -221,7 +226,7 @@ python tools/self_login.py forget --qq <QQ>     # 只删这个人的凭据（不
 
 **流程**
 
-1. 白名单 QQ 私聊 `fgo账号密码登录` → 生成一次性 token（10 分钟有效、绑定 QQ、仅内存）→ 回复 `{页面基址}/fgo/i/{token}`；
+1. 白名单 QQ 私聊 `fgo账号密码登录`（`commands/login_import.py::fgo_password_login`）→ 生成一次性 token（10 分钟有效、绑定 QQ、仅内存）→ 回复 `{页面基址}/fgo/i/{token}`；
 2. 页面填账号/密码、选区服、勾选「记住我」→ `POST /fgo/api/login`；
 3. 服务端走 `core/passport.py`：`issue/cipher/v3` → RSA(salt+密码) → `login/v3`；
    - 返回验证码 code（`200000/200001/200005/200006/200007`）时调用 `start_captcha`：
