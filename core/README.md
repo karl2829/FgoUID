@@ -48,7 +48,7 @@
 | `journey_card.py` | 旅程记录卡：1080 宽纵向图，暗蓝星空 + 金色标题 |
 | `login.py` | FGO 国服扫码登录 + 数据同步（插件内实现） |
 | `mystic_card.py` | 御主衣服（魔术礼装）卡：衣服图 + 技能（效果/冷却曲线/5 格断点）+ 解说 |
-| `news.py` | B 站 FGO 官网公告：抓取 / 分类 / 入库 / 日历 / 维护推送 |
+| `news.py` | B 站 FGO 官网公告：抓取 / 分类 / 入库（`fgouid.db.news`）/ 维护订阅推送；展示用活动/卡池不读它，读 wiki `official_announcements.json` 落库 |
 | `news_card.py` | 官网公告卡（白底黑字）：维护公告推送用 |
 | `parsing.py` | 指令参数解析（纯函数，不依赖 gsuid_core，方便单元测试） |
 | `prewarm.py` | 素材预热/查询预取：T0+T1 默认自动补齐、真实文件对账、失败冷却、限流退避；按文件下载默认 4 路 |

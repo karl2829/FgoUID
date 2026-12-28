@@ -46,7 +46,6 @@ bash tools/test.sh                     # 跑全部测试，含 pyflakes 检查
 python tools/sync_all.py --check       # 看本地数据与 wiki 的条数差异（只读）
 python tools/sync_ascension.py         # 按灵基补从者阵营/副属性（新从者上线后跑）
 python tools/make_pool_short.py        # 新卡池补短名
-bash tools/update_ce.sh --check        # 看礼装是否有新数据
 ```
 
 **指令代码结构**：根 `__init__.py` 只做装配；`commands/` **严格按 `docs/modules` 的模块归属**拆分（`wiki_data/alias/bond_bonus/gacha_event/material_drop/chaldea/login_import/gacha_history/profile/fun/summary/settings/ops/search_routing`），
@@ -158,8 +157,10 @@ bash tools/update_ce.sh --check        # 看礼装是否有新数据
 | 从者/礼装/技能/宝具 | Atlas Academy API + fgo-wiki |
 | 卡池名称、UP 名单 | Mooncell 卡池一览（经 fgo-wiki 落地）|
 | 关卡名、周常任务名 | Mooncell |
-| 活动、公告 | Atlas / 游戏官网 |
-| 阵容 | Chaldea 玩家共享 |
+| 活动、公告 | 官网（经 fgo-wiki 清洗成 `data/official_announcements.json` 落库）；维护公告订阅推送为 FGOUID 运行时例外（只写 `fgouid.db`，不回写 wiki）|
+| 阵容 | Chaldea 玩家共享（运行时例外）|
+
+> 允许 FGOUID 运行时直连的例外清单（登录快照 / Chaldea / 维护订阅扫描 / 素材 CDN）见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) §3.1；数据来源明细见 [`docs/DATA-SOURCES.md`](docs/DATA-SOURCES.md)。礼装数据更新统一由 fgo-wiki 的 `scripts/sync_all.py` / `scripts/generate_ce.py` 负责，FGOUID 不再有 `tools/update_ce.sh`。
 
 ## 已知限制（别再反复查）
 

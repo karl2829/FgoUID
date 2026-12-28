@@ -73,6 +73,19 @@ data/FGOUID/fgouid.db（机器人自己的库：订阅推送状态等，**可写
 - `core/` **不得 import `gsuid_core`**；指令注册在 `commands/<文档模块>.py`，根 `__init__.py` 只做装配并按 `_HANDLER_ORDER` flush 延迟注册。
 - `card/` 负责“模型 → HTML → 位图”，不查数据库。
 
+### 3.1 允许的运行时例外（2026-12-28 标定）
+
+下表是 **允许 FGOUID 在运行期直接获取** 的数据/素材；它们不属于 fgo-wiki 管理的静态游戏数据基准，或需要实时/个人化。除本表外，展示用结构化数据一律以 fgo-wiki 契约为准，运行期不直连 Atlas/Mooncell/官网取展示数据；`fgo.db` 由每日产物更新，运行期不写。
+
+| 例外 | 来源 | 触发与落点 | 为什么不在 wiki |
+|---|---|---|---|
+| 账号登录快照 | B站 SDK + 国服游戏服 | `fgo登录`/`fgo刷新`（及会话续期）→ 用户档 `data/FGOUID/users/` | 个人数据，每天变化，wiki 不存 |
+| Chaldea 共享阵容/关卡结构 | `api.chaldea.center` / `api.atlas.chaldea.center` | `fgo阵容` 等按需请求并缓存 | 动态社区数据，以 Chaldea 为准 |
+| 维护公告订阅扫描 | `api.biligame.com/news` | 有订阅时 8–22 点整点（`fgo公告测试` 手动）→ 本地 `fgouid.db` 的 `news` 表 | 只推维护公告、只写 `fgouid.db`，不回写 wiki；展示用活动/卡池/公告仍由 wiki `data/official_announcements.json` 提供 |
+| 卡片素材/头像 CDN | `static.atlasacademy.io`、jsdelivr（卡池横幅）、`hdslb`（公告图）、`qlogo.cn`（QQ/群头像） | 渲染/出图时按需下载 → 本地 `art/`、`art_v2/` 缓存 | 图片素材不是数据基准；体积大、按需缓存即可 |
+
+补充：`tools/` 中数据同步链（`sync_*.py`、`sync_all.py` 等）构建期不直连 Atlas/Mooncell/官网等外部数据源（`tests/test_data_contract.py` 门禁，覆盖 `.py`/`.sh`）；登录、发布、检查等运维 CLI 属于人工入口，不在此限。完整来源地图见 [`DATA-SOURCES.md`](DATA-SOURCES.md)。
+
 ## 4. 目录职责
 
 | 目录 | 职责 |

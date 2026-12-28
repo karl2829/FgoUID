@@ -110,8 +110,8 @@ docker logs ng-gscore --since 2m 2>&1 | grep "插件FGOUID导入成功"
 
 ## 2. 数据更新（周期性）
 
-> **2026-12 起数据链路已收口：结构化数据全部来自 fgo-wiki 的 `data/*.json` 契约，
-> FGOUID 的 `tools/` 构建期零外网**（`tests/test_data_contract.py` 门禁）。
+> **2026-12 起数据链路已收口：结构化数据全部来自 fgo-wiki（正式机器契约为 `data/*.json`），
+> FGOUID 的数据同步链（`tools/sync_*.py`、`tools/sync_all.py` 及 `tools/*.sh`）构建期不直连 Atlas/Mooncell/官网等数据源**（`tests/test_data_contract.py` 门禁）。登录、发布、部署等运维 CLI 与运行时例外见 `ARCHITECTURE.md` §3.1。
 
 ### 2.0 两种更新路径
 
@@ -241,10 +241,18 @@ cd ~/fgo/FGOUID && FGO_WIKI=~/fgo-wiki python3 tools/sync_bond_bonus_svt.py --dr
 
 ### 2.6 概念礼装
 
+礼装数据更新由 fgo-wiki 负责（FGOUID 不再有 `update_ce.sh`，也不直连 Atlas 导出）：
+
 ```bash
-bash tools/update_ce.sh --check
-bash tools/update_ce.sh
+cd ~/fgo-wiki
+FGO_WIKI="$PWD" ~/fgo/.venv/bin/python scripts/sync_all.py   # 含礼装 raw 刷新 + canonical MD
+
+# 在 FGOUID 侧按日常流程落库/发布（--no-deploy 只本地构建+门禁，不发布/不改线上）
+cd ~/fgo/FGOUID
+python3 tools/daily_sync.py --no-deploy
 ```
+
+需要单独补礼装时，仍在 wiki 侧运行 `scripts/generate_ce.py --force` 与 `scripts/gen_canonical_ce.py`；不要从 FGOUID 直连 Atlas，也不要手动提交 `data/fgo.db`（每日产物走 Release + 运行时 DB）。
 
 ## 3. 人工维护文件一览（`overrides/`）
 

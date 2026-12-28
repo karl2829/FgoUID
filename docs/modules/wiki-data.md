@@ -685,6 +685,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-28 | 移除遗留 `tools/update_ce.sh`（FGOUID 不再直连 Atlas/触发 wiki 生成；礼装更新统一走 fgo-wiki `scripts/sync_all.py`/`generate_ce.py`）；`tests/test_data_contract.py` 门禁扩展覆盖 `tools/*.sh` 并把官网 API 列入禁直连；同步 `DATA-SOURCES`/`ARCHITECTURE` §3.1 运行时例外与官网公告展示口径 | 本次 |
 | 2026-12-28 | `daily_sync.py` 失败补偿：失败标记 + cron 定时 `--retry-if-failed` 自动补跑（20:30/21:00/21:30/22:00，最多 5 次）+ 告警日志/可选 webhook + 恢复通知；手工模式不触发；新增 `tests/test_daily_sync.py` | 本次 |
 | 2026-12-28 | 官网公告抓取/清洗/写入迁到 fgo-wiki（`scripts/fetch_official_announcements.py` + `rules/official_announcements.md`）；FGOUID 删除 `tools/export_official.py`/`core/official.py`，`tools/sync_official.py` 只读 wiki 契约并校验 `schema_version=1`（缺失/坏契约失败）；`daily_sync` 去掉 ①.5 步 | 本次 |
 | 2026-12-28 | 运行时 DB 更新调度：启动强制检查 + 20:00–20:40 发布窗口每 5 分钟 + 窗口外每小时兜底 + 失败 10/20/30 分钟退避；`manifest.json` 只比对 sha256，GitHub API 用 ETag 条件请求；不再每 6 小时轮询 | 本次 |
