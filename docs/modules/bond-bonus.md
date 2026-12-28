@@ -101,14 +101,14 @@ depends: [wiki-data]
 | 从者反查 | `core/bond_rank.py::servant_model/servant_text` | 按目标从者每个户口组合拆分全库组合；完全一致/完全匹配/半匹配；向下合计最多 5 行、优先多户口 |
 | 卡片 | `core/bond_rank_card.py` | 户口卡：礼装区宽按 `len(ces)` 动态计算，头像起点 `max(430, 72+len(ces)*78+12)`；5 户口及以上显示全部礼装并让每行头像数自适应；`core/bond_card.py` | 加成礼装卡 |
 | 从者卡片 | `core/bond_rank_card.py`（从者模式分支） | 每组合一段分段头；行内匹配徽章；完全一致行金色高亮 | 从者户口拓展卡 |
-| 同步 | `tools/sync_ascension.py`、`sync_bond_bonus.py`、`sync_bond_bonus_svt.py`、`verify_bond_bonus.py` | 形态/条件/名单/校正 |
+| 同步 | `tools/sync_ascension.py`、`sync_bond_bonus.py`（读 `data/bond_bonus.json`）、`sync_bond_bonus_svt.py`、`verify_bond_bonus.py` | 形态/条件/名单/校正 |
 | 指令 | `commands/bond_bonus.py::fgo_bond_rank_cmd/fgo_bond_bonus` | 入口 |
 
 数据流：
 
 ```text
 wiki ascension.json → sync_ascension → svt_forms（阶段/灵衣/属性覆盖）
-wiki bond-bonus MD → sync_bond_bonus → bond_bonus
+wiki data/bond_bonus.json → sync_bond_bonus → bond_bonus
 wiki bond_bonus_svt.json → sync_bond_bonus_svt → bond_bonus_svt
                  ↓
 bond_rank.build（条件 + 逐战斗形象特性）→ 卡片

@@ -4,6 +4,7 @@
 用解包 CommandAtlas 的卡底（135×172）+ 系统 CJK 字体（文泉驿正黑），
 文字样式仿游戏：金色渐变填充 + 深棕描边 + 红/蓝/绿外描边。
 输出 270×344（2 倍），写入 assets/cards/。
+解包切片目录由 FGO_APK_SLICES 显式指定（不默认读 wiki raw）。
 """
 from __future__ import annotations
 
@@ -14,8 +15,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "cards"
-RAW = os.path.join(os.environ.get("FGO_WIKI", str(Path.home() / "fgo-wiki")),
-                   "raw/apk_cn_2.129.1/assets_cn_2.129.1/_slices/CommandAtlas")
+# 解包 CommandAtlas 切片目录由维护者显式提供（FGO_APK_SLICES）；不再默认读 wiki raw
+RAW = os.path.join(os.environ.get("FGO_APK_SLICES", ""), "CommandAtlas")
 BASES = {
     "buster": "038__143-489_135x172.png",
     "arts": "036__530-459_135x171.png",
@@ -147,6 +148,8 @@ def compose(base_name: str, card_type: str, text: str, scale: int = 2) -> Image.
 
 
 def main():
+    if not os.path.isdir(RAW):
+        raise SystemExit(f"找不到解包 CommandAtlas 目录：{RAW}；请设置 FGO_APK_SLICES 指向解包 _slices 目录")
     OUT.mkdir(parents=True, exist_ok=True)
     made = []
     for kind in ("np", "crit"):

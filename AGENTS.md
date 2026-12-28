@@ -143,7 +143,7 @@ python tools/make_pool_short.py        # 新卡池补短名
 
 ## 素材来源规则（优先解包）
 
-- 图标等静态素材**优先使用游戏解包素材**（`~/fgo-wiki/raw/apk_cn_*/assets_cn_*/_slices/...` 或本地解包库），
+- 图标等静态素材**优先使用游戏解包素材**（通过 `FGO_APK_SLICES` / `--unpacked` 显式指向解包 `_slices`，不默认读 wiki raw），
   例如职阶图标统一用 `DownloadClassIconsAtlas` 的切片（`tools/make_class_icons.py` 映射生成 `assets/cls_*`）；
   不要用 CDN/截图放大/二次转绘替代解包图。
 - **解包缺少素材时先提醒维护者补充**：列出缺少的职阶/档位与目标文件（脚本应非零退出或显式打印缺项），

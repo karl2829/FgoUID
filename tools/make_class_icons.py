@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """从游戏解包图集生成统一职阶图标素材。
 
-**素材规则：职阶图标优先使用解包切片**（``raw/apk_cn_*/assets_cn_*/_slices/
-DownloadClassIconsAtlas``）。不抓 CDN、不从截图/旧图放大重绘；解包缺少某个
+**素材规则：职阶图标优先使用解包切片**（把 ``DownloadClassIconsAtlas`` 目录通过
+`--unpacked` / `FGO_APK_SLICES` 显式传入；不再默认读取 wiki raw）。不抓 CDN、不从截图/旧图放大重绘；解包缺少某个
 职阶/档位时脚本会明确列出缺项并以非零退出，提醒维护者补充解包切片后再生成，
 不会静默用非解包素材替代。
 
@@ -10,7 +10,7 @@ DownloadClassIconsAtlas``）。不抓 CDN、不从截图/旧图放大重绘；�
 
     python tools/make_class_icons.py
     python tools/make_class_icons.py --unpacked /path/to/DownloadClassIconsAtlas
-    # 默认从 $FGO_WIKI/raw/apk_cn_*/assets_cn_*/_slices/DownloadClassIconsAtlas 找最新
+    # 或设置 FGO_APK_SLICES 指向解包 DownloadClassIconsAtlas 目录
 
 ``cls_unknown.png`` 是未知/未定位占位（问号）；游戏解包包内暂时没有官方
 unknown 职阶图标切片，脚本保留现有占位并提醒补充，不拿 Pretender/13 号图标冒充。
@@ -75,21 +75,19 @@ def _find_unpacked() -> Path | None:
     env = os.environ.get("FGO_APK_SLICES")
     if env and Path(env).expanduser().is_dir():
         return Path(env).expanduser()
-    wiki = Path(os.environ.get("FGO_WIKI", "~/fgo-wiki")).expanduser()
-    found = sorted(wiki.glob("raw/apk_cn_*/assets_cn_*/_slices/DownloadClassIconsAtlas"))
-    return found[-1] if found else None
+    return None
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--unpacked", default=str(_find_unpacked() or ""),
-                    help="解包 DownloadClassIconsAtlas 切片目录；默认 $FGO_APK_SLICES 或 $FGO_WIKI/raw/apk_cn_* 最新")
+                    help="解包 DownloadClassIconsAtlas 切片目录；也可用环境变量 FGO_APK_SLICES")
     ap.add_argument("--out", default=str(OUT), help="输出 assets 目录")
     args = ap.parse_args()
     slices = Path(args.unpacked).expanduser() if args.unpacked else None
     if not slices or not slices.is_dir():
         print("⚠ 找不到解包切片目录：请用 --unpacked 指定 DownloadClassIconsAtlas，"
-              "或设置 FGO_APK_SLICES / FGO_WIKI。", file=sys.stderr)
+              "或设置 FGO_APK_SLICES。", file=sys.stderr)
         return 2
 
     missing = []

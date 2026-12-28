@@ -37,6 +37,10 @@ def test_sync_tools_read_wiki_artifacts():
         "sync_material_drops.py": "material_drops.json",
         "sync_servant_materials.py": "servant_materials.json",
         "sync_official.py": "official_announcements.json",
+        "sync_voice.py": "voices.json",
+        "sync_bond_bonus.py": "bond_bonus.json",
+        "sync_bondce.py": "bondce.json",
+        "sync_from_wiki.py": "events_gacha.json",
     }
     for name, artifact in expected.items():
         src = (TOOLS / name).read_text(encoding="utf-8")

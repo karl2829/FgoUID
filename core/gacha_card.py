@@ -2,7 +2,7 @@
 """卡池日历卡：gacha 行 → 模型 → HTML 投影 → pytakumi 渲染 → 磁盘缓存。
 
 和帮助卡/从者卡同一套路子（模型层不碰渲染），共用 ``core/render.py`` 的并发送流。
-卡池横幅来自 wiki 的 ``raw/gacha/gacha_raw.json``（由 ``tools/sync_gacha.py`` 回填到
+卡池横幅来自 wiki 的 ``data/events_gacha.json``（由 wiki ``scripts/gen_db_contracts.py`` 从 raw 回填到
 ``gacha.banner``），托管在 jsdelivr 的 ``karl2829/fgo-images`` 仓库，国内可直连。
 """
 from __future__ import annotations
