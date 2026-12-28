@@ -2,7 +2,7 @@
 module: ops
 title: 运维与自检
 status: stable
-updated: 2026-12-28
+updated: 2026-12-29
 code: [core/diag.py, core/help_card.py, core/feedback.py, core/blacklist.py, core/prewarm.py, core/hot_assets.py, core/db.py, core/db_version.py, core/db_update.py, commands/ops.py, commands/runtime.py]
 tests: [tests/test_diag.py, tests/test_help_card.py, tests/test_feedback.py, tests/test_admin.py, tests/test_hot_assets.py, tests/test_prewarm_locality.py, tests/test_fetch_backoff.py, tests/test_db_update.py]
 depends: []
@@ -150,3 +150,4 @@ depends: []
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/ops.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
 | 2026-12-20 | 黑名单/白名单/反馈列表管理员判定统一走 `core.admin.is_admin_uid`；管理员只认 GsCore `masters`，不使用环境变量追加权限 | 本次 |
 | 2026-12-22 | 共享 `commands/runtime.py` 的 `usv_raw` 多副本合并修复（`core/usv.py`），本模块行为未变 | 本次 |
+| 2026-12-29 | 共享 `commands/runtime.py` 登记账号密码网页登录 handler（`fgo_password_login`），登录同步支持无 bot；本模块行为未变 | 本次 |
