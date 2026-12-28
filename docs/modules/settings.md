@@ -3,7 +3,7 @@ module: settings
 title: 设置相关
 status: stable
 updated: 2026-12-28
-code: [core/settings.py, core/settings_card.py, core/news.py, commands/settings.py, commands/runtime.py]
+code: [core/settings.py, core/settings_card.py, core/news.py, core/news_card.py, commands/settings.py, commands/runtime.py]
 tests: [tests/test_settings.py, tests/test_news.py]
 depends: []
 ---
@@ -72,6 +72,7 @@ depends: []
 3. `fgo设置` 的卡片与文字数据同源；设置卡渲染失败/超时降级 `format_settings()` 文字。设置卡与其它卡一样走通用 1080 模板（外框/四角/top-gloss/sheen/`.rule`/`.orn`/居中页脚）；无数据来源，页脚只写 `版权所有　TYPE-MOON / FGO PROJECT`。
 4. 公告订阅只推送维护公告；推送去重状态写 `data/FGOUID/fgouid.db`，不清洗、不写 `fgo.db`。
 5. 公告测试只发最近一条维护公告，用于检查推送/渲染链路。
+6. 维护公告推送卡（`templates/news_card.html` + `core/news_card.py`）走暗金公共骨架（金属外框/四角/top-gloss/sheen/`.rule`/`.orn`/居中页脚，主标题 44px）；内容按「标题 → 弱化开场白 → 维护时间主信息块 → 维护内容逐条换行 → 维护补偿面板」展示，编号行不截断、正文可换行，HTML 实体（`&times;` 等）先还原再展示。
 
 ## 6. 实现方案
 
@@ -82,6 +83,7 @@ depends: []
 | 指令 | `commands/settings.py::fgo_settings/fgo_set_hist` + `commands/runtime.py::fgo_set_*` | 参数解析/校验；无出图 handler |
 | 公告测试 | `commands/settings.py::fgo_notice_test` + `core/news.py` | 拉最近维护公告并推送 |
 | 订阅推送 | `core/news.py` + `core/settings.py` | 按群/人订阅；状态写 `fgouid.db` |
+| 公告推送卡 | `core/news_card.py` + `templates/news_card.html` | 暗金公共骨架 + 可读正文；`fgo公告测试`/订阅推送共用；渲染失败降级文字 |
 
 ## 7. 配置与开关
 
@@ -108,6 +110,7 @@ depends: []
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-28 | 维护公告推送卡重做为暗金公共骨架（此前共享主题层给白底卡注入深色 `.inner` 导致文字难读）：44px 金标题、弱化开场白、维护时间主信息块、维护内容可换行不截断、维护补偿面板、居中页脚；`_clean` 还原 `&times;` 等 HTML 实体；新增骨架/实体/换行回归测试 | 本次 |
 | 2026-12-28 | 共享 `commands/runtime.py` 的运行时 DB 更新调度调整（不再每 6 小时轮询，改发布窗口 + 兜底），本模块行为未变 | 本次 |
 | 2026-12-27 | 共享 `commands/runtime.py` 接入运行时 DB 自动更新（bootstrap/数据目录）与本模块共享的 `core/db.py` DB 路径选择，本模块行为未变 | 本次 |
 | 2026-12-27 | 共享 `commands/runtime.py` 新增预热自动补齐/查询后立绘预取，本模块行为未变 | 本次 |

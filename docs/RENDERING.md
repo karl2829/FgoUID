@@ -2,7 +2,7 @@
 type: infra
 title: 渲染 / 素材 / 缓存
 status: stable
-updated: 2026-12-18
+updated: 2026-12-28
 code: [core/render.py, core/card_theme.py, card/build.py, card/fetch.py, card/cardkit/, templates/, templates/_theme.css, tools/make_theme_assets.py, assets/theme/, core/hot_assets.py, core/prewarm.py, core/store.py]
 tests: [tests/test_templates.py, tests/test_fonts.py, tests/test_card_np_size.py, tests/test_card_theme.py, tests/test_footer_sources.py, tests/test_rank_assets.py, tests/test_class_icons.py, tests/test_ce_card.py, tests/test_servant_card.py, tests/test_hot_assets.py]
 depends: []
@@ -119,6 +119,7 @@ depends: []
 
 | 卡种 | 模板 | 模型/代码 | 关键规则 |
 |---|---|---|---|
+| 公告推送卡 | `templates/news_card.html` | `core/news_card.py` | 暗金公共骨架（外框/四角/top-gloss/sheen/`.rule`/`.orn`/居中页脚）；标题 44px 金色，开场白弱化 14.5px，维护时间独立面板（36px 金色时间），维护内容单列编号、可换行不截断，维护补偿深色面板；`&times;` 等 HTML 实体还原；页脚来源 `游戏官网` |
 | 从者素材需求 / 规划卡 | `templates/servant_material_card.html` | `core/servant_material.py`、`core/servant_material_card.py` | 公共版从者信息区 128px 头像 + 顶部职阶图标（替代职阶文字）；个人版御主信息放右侧同排（68px 头像/名称/UID/区服/标签），从者名按剩余宽度缩字号；正文两列阶段网格（间距 16px），阶段 QP 独立右侧固定槽，素材最多 4 种且单行，图标固定 30px（公共两行）/42px（个人三行）；总计主题深蓝面板 + 独立槽位；页脚公共 `fgo-wiki・Atlas Academy API` / 个人 `游戏登录快照・fgo-wiki・Atlas Academy API` |
 | 从者资料细分卡（含职阶技能）| `templates/servant_detail_card.html` | `core/servant_detail.py`、`core/servant_detail_card.py` | 外框/页脚按公共骨架（不引用 `base_card.html`）；从者信息模块顶行 `FGOUID / 卡片名` + 右上 `No.`，下行 96×96 圆形头像与右侧三行垂直居中，右侧三行：职阶图标+★ → 名称（44→22px 自适应，超宽截断加 …）→ 阵营/特性值单独一行（去重、无标签、左侧 2px 竖线、12.5px/1.8、最多两行，超出省略）；追加技能 detail 按游戏原文保留 Lv.1 数值，显示中文名+日文名，数值格不加等级标题，追加技能不显示套数；职阶技能数量不固定、无等级/有固定效果值（嵌回官方描述句，Mooncell 风格），显示中文名+日文名，过滤隐藏 function、展开子技能 ID，分节标题「共 N 个」；信息模块后 `.rule` 金线 + `.sec-h` 标题，套数紧跟标题；技能 10 列 / 宝具 5 列；结束 `.orn` 金线+菱形；页脚只留数据来源/版权 |
 | 特性卡（索引/从者特性）| `templates/trait_card.html` | `core/trait.py`、`core/trait_card.py` | 索引 3 列特性+人数，隐藏 16 项并标注未展示数/别名；从者特性按职阶分节 + 100×100 头像墙（名字覆盖层、`日服`/`部`/`补` 角标），参考羁绊加成卡；最多 100 位并在顶部提醒未展示完全，支持职阶筛选（常规七骑/单职阶/ex/ex1/ex2）；>80 位预估直接 `std`；缓存 `trait_index_*` / `trait_members_*` |
@@ -162,6 +163,7 @@ depends: []
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-28 | 公告推送卡重做为暗金公共骨架（适配共享主题层的 `.inner` 底纹）：维护时间/维护内容/维护补偿层级，正文可换行、HTML 实体还原、居中页脚 | 本次 |
 | 2026-12-27 | 素材局部性预取：T0 头像+统一缓存名道具图标、T1 技能+五星单张主立绘、T2 其余立绘按需；查询优先已缓存立绘并在发卡后后台补同从者一张其它立绘；默认预热 T0+T1 并自动补齐；道具图标统一 `item_<sha1[:12]>.png` | 本次 |
 | 2026-12-18 | 新增共享主题层 `core/card_theme.py` + `templates/_theme.css`（标题展示衬线字体、星点底纹/顶部氛围光、分区金条/面板描边 token；`FGOUID_THEME=0` 可关）；底纹 `assets/theme/stars.png` 由 `tools/make_theme_assets.py` 生成；模板主标题加 `theme-title` 标记；特性头像墙名字 11→12px/图例 10.5px | 本次 |
 | 2026-12-08 | 礼装图标 64px/object-fit；从者卡名字缩字号/指令卡 36px | de51ac8 / e68d24b |
