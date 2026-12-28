@@ -140,6 +140,7 @@ _HANDLER_ORDER = [
     'fgo_login',
     'fgo_login_confirm',
     'fgo_logout',
+    'fgo_password_login',
     'fgo_import_file',
     'fgo_import',
     'fgo_daily',
@@ -2253,27 +2254,38 @@ async def _renew_self_session(qq: str, account: str | int | None) -> dict | None
     logger.info("[FGOUID] 自用登录：会话已自动续期")
     return _load_session(qq)
 
-async def _login_sync_job(bot: Bot, ev: Event, qq: str, sess: dict,
+async def _login_sync_job(bot: Bot | None, ev: Event | None, qq: str, sess: dict,
                           region_cn: str, quality: str) -> None:
-    """登录后的同步：独立任务跑，避免被消息处理超时/断线取消。"""
+    """登录后的同步：独立任务跑，避免被消息处理超时/断线取消。
+
+    bot 可为 None（账号密码网页登录没有聊天事件）：此时只同步落盘、不发消息。
+    """
     from ..core import profile_store, userprofile
     from ..core.account_card import get_card_png
+
+    async def _send(payload):
+        if bot is None:
+            return
+        try:
+            await _send(payload)
+        except Exception:
+            pass
 
     global _SYNC_QUEUE
     lock = _sync_lock()
     queued = lock.locked()
     if queued:
         pos = _SYNC_QUEUE + 1
-        await bot.send(f"登录成功。当前有账号正在同步，你排第 {pos} 位，"
+        await _send(f"登录成功。当前有账号正在同步，你排第 {pos} 位，"
                        f"预计等待 {pos * 2} 分钟左右，轮到你我会直接发卡片")
     else:
-        await bot.send("登录成功，开始同步抽卡数据（首次约 1~3 分钟）")
+        await _send("登录成功，开始同步抽卡数据（首次约 1~3 分钟）")
     _SYNC_QUEUE += 1
     await lock.acquire()
     _SYNC_QUEUE = max(_SYNC_QUEUE - 1, 0)
     try:
         if queued:
-            await bot.send("轮到你了，开始同步…")
+            await _send("轮到你了，开始同步…")
 
         last_note = 0
 
@@ -2285,7 +2297,7 @@ async def _login_sync_job(bot: Bot, ev: Event, qq: str, sess: dict,
             if total >= 100 and done - last_note >= 100:
                 last_note = done
                 try:
-                    await bot.send(f"同步中… {done}/{total}（已取 {got} 个卡池）")
+                    await _send(f"同步中… {done}/{total}（已取 {got} 个卡池）")
                 except Exception:
                     pass
 
@@ -2300,10 +2312,10 @@ async def _login_sync_job(bot: Bot, ev: Event, qq: str, sess: dict,
         profile_store.bind(qq, fgo_uid, region)
         _save_session(qq, sess, latest_usk)
         _LOGIN_LOCK[qq] = time.time()          # 全部成功后才计冷却
-        await bot.send(f"同步完成（{region_cn}区）：{model['five_owned']} 骑五星 · "
+        await _send(f"同步完成（{region_cn}区）：{model['five_owned']} 骑五星 · "
                        f"已导出全部抽卡记录")
         if model.get("_no_hist"):
-            await bot.send(
+            await _send(
                 "ℹ️ 这次没取到逐抽记录：游戏端只保留最近约 60 天的抽卡明细。\n"
                 "五星总数、图鉴、出货率仍然准确。")
         # 登录后默认展示「全部抽卡记录」（按五星获得时间平铺）
@@ -2313,11 +2325,11 @@ async def _login_sync_job(bot: Bot, ev: Event, qq: str, sess: dict,
             all_model = model
         card = await get_card_png(all_model, quality)
         if card:
-            await bot.send(MessageSegment.image(card))
+            await _send(MessageSegment.image(card))
     except asyncio.CancelledError:
         logger.warning(f"[FGOUID] 登录同步被取消（连接中断？）：qq={qq}")
         try:
-            await bot.send("同步被中断了（连接波动）。数据没丢，发 fgo刷新 可以继续。")
+            await _send("同步被中断了（连接波动）。数据没丢，发 fgo刷新 可以继续。")
         except Exception:
             pass
         raise
@@ -2325,9 +2337,9 @@ async def _login_sync_job(bot: Bot, ev: Event, qq: str, sess: dict,
         logger.exception(f"[FGOUID] 登录同步失败：{e}")
         if "SessionExpired" in type(e).__name__ or "resCode 88" in str(e):
             _drop_session(qq)
-            await bot.send("游戏会话没建立成功（可能被其它端顶掉），请重新 fgo登录。")
+            await _send("游戏会话没建立成功（可能被其它端顶掉），请重新 fgo登录。")
         else:
-            await bot.send("同步出错了，发 fgo刷新 可以重试；一直失败就重新 fgo登录。")
+            await _send("同步出错了，发 fgo刷新 可以重试；一直失败就重新 fgo登录。")
     finally:
         lock.release()
         _LOGIN_TASKS.discard(qq)

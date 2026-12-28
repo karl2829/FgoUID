@@ -18,8 +18,9 @@ import urllib.parse
 from . import login
 
 SDK_BASE = login.SDK_BASE
-# 这些 code 表示「需要人机验证 / 风控」，不是密码错，脚本不能自动处理
-_VERIFY_CODES = {"200000", "200001", "200005", "200006", "200007", "86154"}
+# 这些 code 表示「需要人机验证 / 风控」，不是密码错
+_CAPTCHA_CODES = {"200000", "200001", "200005", "200006", "200007"}
+_VERIFY_CODES = _CAPTCHA_CODES | {"86154"}
 _CIPHER_PATH = "/api/external/issue/cipher/v3"
 _LOGIN_PATH = "/api/external/login/v3"
 
@@ -28,8 +29,65 @@ class VerificationRequired(RuntimeError):
     """官方要求人机验证（滑块 / 短信等），脚本不能也不应该自动完成。"""
 
 
+class CaptchaRequired(VerificationRequired):
+    """游戏 SDK 要求完成一次在线 geetest 验证码；`code` 决定挑战接口。"""
+
+    def __init__(self, code: str):
+        self.code = str(code)
+        super().__init__(f"官方要求安全验证（code={self.code}），需要完成页面验证码")
+
+
 class PasswordLoginFailed(RuntimeError):
     """账号密码登录没成功（网络、参数或账号问题）。"""
+
+
+def _captcha_text(value: object, limit: int = 1024) -> bool:
+    return isinstance(value, str) and 1 <= len(value) <= limit and value.isascii()
+
+
+def start_captcha(code: str) -> dict:
+    """按 login/v3 的验证码 code 取一次 geetest 挑战参数（不需要账号密码）。
+
+    code=200006 → /api/external/start_captcha/v3（captcha_type=geetest，带 ctoken）
+    其余验证码 code → /api/client/start_captcha（captcha_type="1"，带 gt_user_id）
+    返回 {"type","gt","challenge","token"}，token 对应 ctoken / gt_user_id。
+    """
+    code = str(code or "")
+    if code == "200006":
+        root = _sdk_post("/api/external/start_captcha/v3",
+                         {"captcha_category": "acctAntiFraud"})
+        ctype = "geetest"
+    elif code in _CAPTCHA_CODES:
+        root = _sdk_post("/api/client/start_captcha", {"version": "1"})
+        ctype = "1"
+    else:
+        raise VerificationRequired("官方要求的安全验证类型暂不支持在页面完成")
+    if str(root.get("code")) != "0" or str(root.get("captcha_type")) != ctype:
+        raise VerificationRequired("获取安全验证参数失败")
+    if ctype == "1" and str(root.get("gs")) != "1":
+        raise VerificationRequired("安全验证类型不支持在页面完成")
+    token_key = "gt_user_id" if ctype == "1" else "ctoken"
+    gt, challenge, token = (root.get(k) for k in ("gt", "challenge", token_key))
+    if not all(_captcha_text(v) for v in (gt, challenge, token)):
+        raise VerificationRequired("安全验证参数异常")
+    return {"type": ctype, "gt": gt, "challenge": challenge, "token": token}
+
+
+def build_verification(captcha_type: str, token: str, challenge: str,
+                       validate: str, seccode: str) -> dict:
+    """把页面 geetest 结果组装成 login/v3 的验证字段（不完整直接拒绝）。"""
+    captcha_type = str(captcha_type or "")
+    if captcha_type not in {"geetest", "1"}:
+        raise PasswordLoginFailed("验证类型不支持")
+    vals = {"token": token, "challenge": challenge, "validate": validate, "seccode": seccode}
+    if not all(_captcha_text(v) for v in vals.values()):
+        raise PasswordLoginFailed("验证参数不完整")
+    out = {"captcha_type": captcha_type, "ctoken": vals["token"],
+           "challenge": vals["challenge"], "validate": vals["validate"],
+           "seccode": vals["seccode"]}
+    if captcha_type == "1":
+        out["gt_user_id"] = vals["token"]
+    return out
 
 
 def _sdk_post(path: str, extra: dict) -> dict:
@@ -95,20 +153,45 @@ def _authorized(root: dict) -> dict:
     return out
 
 
-def login_with_password(account: str, password: str) -> dict:
+def login_with_password(account: str, password: str,
+                        verification: dict | None = None) -> dict:
     """账号密码换 access_key。返回 {uid, access_key, uname?}。
 
+    ``verification`` 是页面 geetest 结果（由 ``build_verification`` 生成）：
+    为 None 时遇到验证码抛 ``CaptchaRequired(code)``；已带验证字段仍失败时只抛
+    ``VerificationRequired``，不再要求第二次验证码（不循环）。
     密码只在本函数内使用；调用方不应把它写进任何持久化结构。
     """
     account = (account or "").strip()
     if not account or not password or len(password) > 256 or len(account) > 256:
         raise PasswordLoginFailed("账号或密码格式不对")
+    fields: dict[str, str] = {}
+    if verification is not None:
+        if not isinstance(verification, dict):
+            raise PasswordLoginFailed("验证参数格式不对")
+        allowed = ("captcha_type", "ctoken", "gt_user_id", "challenge", "validate", "seccode")
+        for key in allowed:
+            val = verification.get(key)
+            if val in (None, ""):
+                continue
+            if not _captcha_text(val):
+                raise PasswordLoginFailed("验证参数格式不对")
+            fields[key] = val
+        need = ("captcha_type", "ctoken", "challenge", "validate", "seccode")
+        if not all(fields.get(k) for k in need):
+            raise PasswordLoginFailed("验证参数不完整")
     cipher = _cipher(password)
     for _ in range(3):
-        root = _sdk_post(_LOGIN_PATH, {"user_id": account, "pwd": cipher})
+        extra = {"user_id": account, "pwd": cipher}
+        extra.update(fields)
+        root = _sdk_post(_LOGIN_PATH, extra)
         code = str(root.get("code"))
         if code == "0":
             return _authorized(root)
+        if code in _CAPTCHA_CODES:
+            if fields:
+                raise VerificationRequired("安全验证未通过，请重新发起登录")
+            raise CaptchaRequired(code)
         if code in _VERIFY_CODES:
             raise VerificationRequired("官方要求安全验证（滑块 / 短信），需要在手机上完成后重试")
         if code == "-662":

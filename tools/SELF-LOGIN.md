@@ -51,6 +51,29 @@
 数据中心出口 IP 跑密码登录几乎必被要求人机验证（实测：连不存在的账号都会直接返回
 「需要安全验证」）。扫码换到的 `access_key` 和密码登录换到的完全一样。
 
+## 2.1 账号密码网页登录（白名单）
+
+给白名单熟人的「游戏账号密码登录」网页，走**游戏 SDK**（和游戏客户端里的账号密码登录同一套接口），
+**不是 B站 网页登录**。实现：`core/passport.py`、`core/web_login.py`、`web/{login,captcha,expired}.html`、
+`commands/login_import.py`（指令 + 路由）。
+
+- 指令：私聊 `fgo账号密码登录`（别名 `fgo密码登录`）→ 回复一次性链接 `{FGOUID_LOGIN_URL}/fgo/i/{token}`；
+  token 10 分钟有效、绑定 QQ、仅内存；同一 QQ 再发会让旧链接失效；只有白名单 QQ 能用；
+- 配置：`FGOUID_LOGIN_URL` 页面基址（支持 `https://`；不配回退 GsCore `HOST:PORT`）；
+  `FGOUID_LOGIN_REDIRECT` 成功后的跳转地址（默认 GitHub 仓库页）；
+- 页面：账号 / 密码 / 区服（安卓·苹果·渠道）/「记住我」→ `POST /fgo/api/login`；
+- 验证码（游戏 SDK 返回 code 时）：
+  - `200006` → `POST /api/external/start_captcha/v3`（`captcha_category=acctAntiFraud`，`captcha_type=geetest`，带 `ctoken`）；
+  - `200000/200001/200005/200007` → `POST /api/client/start_captcha`（`version=1`，`captcha_type="1"`，带 `gt_user_id`）；
+  - 页面 geetest（`static.geetest.com/static/js/gt.0.5.0.js`，sandbox iframe）拿 `challenge/validate/seccode`，
+    再带 `captcha_type/ctoken/gt_user_id(仅 type=1)/challenge/validate/seccode` 重试 `login/v3` 一次；
+    仍要验证/短信（如 86154）→ 直接失败，不循环；
+- 成功后：`probe_region`（页面所选区服优先）→ `_save_session` → 勾了「记住我」且在白名单 → `self_login.remember()`；
+  然后后台跑 `_login_sync_job`（可无 bot，只落盘不发消息）→ 页面跳转 GitHub；
+- 安全：密码只在单次请求内存里用一次，不落盘、不进日志；页面响应 `no-store` + CSP + 禁止被 iframe；
+  geetest 在无同源权限的 sandbox iframe 里跑，父页面只收验证结果；每 token 最多 5 次提交；
+- 路由挂在 GsCore 的 FastAPI app（`from gsuid_core.web_app import app`，同其它插件的 `/waves/i/{token}` 做法）。
+
 ## 3. CLI（没有机器人环境时的备选）
 
 ```bash
@@ -118,6 +141,8 @@ python3 tools/self_login.py scan --qq 123456
 | `core/self_login.py` | 凭据存取（字段白名单、按 QQ 分开）、`remember/adopt/set_game_uid/renew`、单账号/区服校验 |
 | `core/passport.py` | 账号密码 → `access_key`（仅 CLI `login` 用）；验证码即停 |
 | `tools/self_login.py` | CLI：`scan` / `login` / `check` / `status` / `renew` / `forget` |
+| `core/web_login.py` + `web/` | 账号密码网页登录：一次性 token、提交/验证码、页面模板 |
+| `commands/login_import.py` | `fgo账号密码登录` 指令 + `/fgo/i/{token}` `/fgo/captcha-frame` `/fgo/api/login` 路由 |
 | `tests/test_passport.py` / `tests/test_self_login.py` | 加密回环、错误码、密码不落盘/不进日志、无指令注册 |
 
 ## 6. 凭据与权限
@@ -167,6 +192,9 @@ python3 tools/self_login.py scan --qq 123456
 | 现象 | 原因 | 处理 |
 |---|---|---|
 | `fgo确认 记住我` 后没说「已记住」 | QQ 不在白名单里 | 管理员发 `fgo添加白名单 <QQ>`（立即生效）或加进 `FGOUID_WHITELIST_UIDS` |
+| `fgo账号密码登录` 提示仅白名单 | QQ 不在白名单 | 管理员发 `fgo添加白名单 <QQ>` |
+| 网页提示链接已失效 | token 过期 / 被同 QQ 新链接顶掉 / 容器重启 | 重新私聊 `fgo账号密码登录` |
+| 页面要求短信/其它验证 | B站风控（只支持 geetest 一次） | 换扫码登录或稍后再试 |
 | `fgo刷新` 说「本机的自动登录没成功」 | access_key 过期 / UID 或区服不符 | `status` 看天数与 UID；`renew` 定位；重新扫码 |
 | 手机游戏被踢下线 | 续期就是重新登录 | 正常现象，别边挂机边刷 |
 | `scan` 打出网址不是二维码 | 没装 `qrcode` | 进容器跑 / `pip install qrcode` / `--qr-png` |
@@ -295,3 +323,4 @@ python3 tools/self_login.py probe --rg
 | 2026-12-16 | **定案：rgusk 一次性，续期改回只用 access_key**；新增 `forget-rg` |
 | 2026-12-16 | **白名单 + `记住我`**：白名单里的 QQ 才记；管理员不再特殊；多人按 QQ 分开存；`fgo登出` 只删自己 |
 | 2026-12-16 | 白名单可用管理员指令维护：`fgo添加白名单` / `fgo删除白名单` / `fgo白名单列表`（`remember_uids.json`）；环境变量为只读兜底 |
+| 2026-12-29 | 新增账号密码网页登录（白名单）：`fgo账号密码登录`、游戏 SDK 密码 + geetest、区服、记住我、跳转 GitHub、复用同步 |

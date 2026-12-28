@@ -43,7 +43,7 @@ def test_deferred_registration_preserves_original_handler_order():
             isinstance(t, ast.Name) and t.id == "_HANDLER_ORDER" for t in node.targets
         ):
             order = ast.literal_eval(node.value)
-    assert isinstance(order, list) and len(order) == 63
+    assert isinstance(order, list) and len(order) == 64
     assert order[0] == "fgo_ping" and "fgo_any" in order and "fgo_space_dispatch" in order
     assert "class _DeferredSV" in src and "def flush_registrations()" in src
 
@@ -59,8 +59,8 @@ EXPECTED_MODULE_HANDLERS = {
     "material_drop": {"fgo_material_drop"},
     "chaldea": {"fgo_teams", "fgo_teams_next"},
     "login_import": {"fgo_refresh", "fgo_login", "fgo_login_confirm", "fgo_logout",
-                     "fgo_import_file", "fgo_import", "fgo_allow_add",
-                     "fgo_allow_remove", "fgo_allow_list"},
+                     "fgo_password_login", "fgo_import_file", "fgo_import",
+                     "fgo_allow_add", "fgo_allow_remove", "fgo_allow_list"},
     "gacha_history": {"fgo_summon_record", "fgo_draw_ledger", "fgo_recent_record",
                       "fgo_year_record", "fgo_timeline", "fgo_gacha_rank", "fgo_summon_record_all"},
     "profile": {"fgo_daily", "fgo_collection", "fgo_profile", "fgo_coins",

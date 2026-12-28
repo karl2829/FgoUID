@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>安全验证</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #fff; }
+    body {
+      display: flex; align-items: center; justify-content: center;
+      color: #444; font: 14px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC",
+        "Microsoft YaHei", sans-serif;
+    }
+    #captcha-message { padding: 16px; text-align: center; }
+  </style>
+</head>
+<body>
+  <p id="captcha-message">正在加载验证组件…</p>
+  <script src="https://static.geetest.com/static/js/gt.0.5.0.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      var params = new URLSearchParams(window.location.search);
+      var nonce = params.get("nonce") || "";
+      var parentOrigin = params.get("parent") || "";
+      try {
+        var parsed = new URL(parentOrigin);
+        if (parsed.origin !== parentOrigin ||
+            (parsed.protocol !== "http:" && parsed.protocol !== "https:")) {
+          parentOrigin = "";
+        }
+      } catch (e) {
+        parentOrigin = "";
+      }
+      var message = document.getElementById("captcha-message");
+      var started = false;
+      var finished = false;
+
+      function send(status, result) {
+        if (finished || !nonce || !parentOrigin) return;
+        if (status === "success" || status === "error") finished = true;
+        var payload = result ? { status: status, nonce: nonce, result: result }
+                             : { status: status, nonce: nonce };
+        try { window.parent.postMessage(payload, parentOrigin); } catch (e) {}
+      }
+
+      window.addEventListener("message", function (event) {
+        if (started || !parentOrigin) return;
+        if (event.origin !== parentOrigin) return;
+        var data = event.data;
+        if (!data || data.type !== "start" || data.nonce !== nonce) return;
+        if (typeof data.gt !== "string" || typeof data.challenge !== "string") return;
+        if (!data.gt || !data.challenge) return;
+        started = true;
+        if (typeof window.initGeetest !== "function") {
+          message.textContent = "验证组件加载失败，请刷新页面重试";
+          send("error");
+          return;
+        }
+        try {
+          window.initGeetest({
+            gt: data.gt,
+            challenge: data.challenge,
+            offline: false,
+            new_captcha: true,
+            product: "bind",
+            https: true
+          }, function (captcha) {
+            captcha.onReady(function () {
+              if (finished) return;
+              message.textContent = "请完成验证";
+              try { captcha.verify(); } catch (e) { send("error"); }
+            }).onSuccess(function () {
+              if (finished) return;
+              try {
+                var r = captcha.getValidate();
+                if (!r || !r.geetest_challenge || !r.geetest_validate || !r.geetest_seccode) {
+                  send("error");
+                  return;
+                }
+                send("success", {
+                  challenge: r.geetest_challenge,
+                  validate: r.geetest_validate,
+                  seccode: r.geetest_seccode
+                });
+              } catch (e) {
+                send("error");
+              }
+            }).onError(function () { send("error"); });
+          });
+        } catch (e) {
+          send("error");
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

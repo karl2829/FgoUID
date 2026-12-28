@@ -298,6 +298,35 @@ async def fgo_logout(bot: Bot, ev: Event):
     _runtime._LOGIN_LOCK.pop(qq, None)
     await bot.send("已解绑，本地数据已删除，登录会话也已作废。\n需要重新使用时再发 fgo登录。")
 
+@sv.on_command(("账号密码登录", "密码登录"), block=True)
+async def fgo_password_login(bot: Bot, ev: Event):
+    """白名单 QQ：生成账号密码登录网页链接（不收集聊天里的账号密码）。"""
+    if _rate_limited(bot, ev):
+        return
+    from ..core import profile_store, web_login
+
+    qq = str(ev.user_id)
+    if getattr(ev, "group_id", None):
+        return await bot.send("账号密码登录涉及账号授权，请私聊我再发送 fgo账号密码登录")
+    if not self_login_remember_allowed(qq):
+        return await bot.send("这个登录方式目前只对白名单开放")
+    if qq in _runtime._LOGIN_TASKS:
+        return await bot.send("上一次登录还没结束，稍等一下")
+    if _session_left(qq) > 60 and profile_store.uid_of(qq):
+        return await bot.send(
+            "当前登录状态仍然有效，直接用 fgo刷新 就能更新数据，不需要重新登录。\n"
+            "确实要重新登录请先发 fgo登出。")
+    now = time.time()
+    if now - _runtime._LOGIN_LOCK.get(qq, 0) < LOGIN_COOLDOWN:
+        wait = int((LOGIN_COOLDOWN - (now - _runtime._LOGIN_LOCK[qq])) // 60) + 1
+        return await bot.send(f"登录太频繁了，请 {wait} 分钟后再试。")
+    token = web_login.create_token(qq, bot=bot, quality=quality_of(ev))
+    await bot.send(
+        "请打开下面的页面登录（10 分钟内有效，链接只发给你，别转发）：\n"
+        f"{web_login.link_for(token)}\n\n"
+        "页面里输入的是游戏账号密码，只在本次登录使用，不会出现在聊天或日志里；\n"
+        "勾选「记住我」且你在白名单里才会保存约 30 天的免扫码授权。")
+
 @sv.on_file("txt", block=False, prefix=False)
 @sv.on_file("json", block=False, prefix=False)
 @sv.on_file("TXT", block=False, prefix=False)
@@ -443,3 +472,110 @@ async def fgo_import(bot: Bot, ev: Event):
     if png:
         return await bot.send(MessageSegment.image(png))
     await bot.send(_summon_text(all_model, "all"))
+
+
+# ---------------------------------------------------------------- 账号密码网页登录路由
+# 挂在 GsCore 的 FastAPI app 上（与其它插件的 /waves/i/{token} 同一做法）。
+# 只依赖请求 token；账号密码只在本次 POST 内存里用一次，不回显、不落盘、不记日志。
+try:  # pragma: no cover - 单测环境没有 GsCore/FastAPI
+    from fastapi import Request as _WebRequest
+    from fastapi.responses import HTMLResponse as _WebHTML, JSONResponse as _WebJSON
+    from gsuid_core.web_app import app as _fgo_web_app
+except Exception:  # pragma: no cover
+    _fgo_web_app = None
+
+_WEB_NOSTORE = {
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+}
+_WEB_PAGE_HEADERS = {
+    **_WEB_NOSTORE,
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+        "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+        "connect-src 'self'; frame-src 'self'; base-uri 'none'; "
+        "form-action 'self'; frame-ancestors 'none'"
+    ),
+    "X-Frame-Options": "DENY",
+}
+_WEB_FRAME_HEADERS = {
+    **_WEB_NOSTORE,
+    "Content-Security-Policy": (
+        "default-src 'self' https://*.geetest.com; "
+        "script-src 'self' 'unsafe-inline' https://static.geetest.com https://*.geetest.com; "
+        "style-src 'self' 'unsafe-inline' https://*.geetest.com; "
+        "img-src 'self' data: https://*.geetest.com; "
+        "connect-src https://*.geetest.com wss://*.geetest.com; "
+        "base-uri 'none'; form-action 'none'"
+    ),
+    "X-Frame-Options": "SAMEORIGIN",
+}
+
+if _fgo_web_app is not None:  # pragma: no cover - GsCore 运行时才注册
+
+    @_fgo_web_app.get("/fgo/i/{token}")
+    async def fgo_web_login_page(token: str):
+        from ..core import web_login
+
+        if web_login.get_state(token) is None:
+            return _WebHTML(web_login.render_expired_page(), headers=_WEB_PAGE_HEADERS)
+        return _WebHTML(web_login.render_page(token), headers=_WEB_PAGE_HEADERS)
+
+    @_fgo_web_app.get("/fgo/captcha-frame")
+    async def fgo_web_captcha_frame():
+        from ..core import web_login
+
+        return _WebHTML(web_login.render_captcha_frame(), headers=_WEB_FRAME_HEADERS)
+
+    @_fgo_web_app.post("/fgo/api/login")
+    async def fgo_web_login_submit(request: _WebRequest):
+        from ..core import login as fgo_login_core
+        from ..core import web_login
+
+        try:
+            body = await request.json()
+        except Exception:
+            return _WebJSON({"status": "error", "message": "请求格式不对"}, headers=_WEB_NOSTORE)
+        if not isinstance(body, dict):
+            return _WebJSON({"status": "error", "message": "请求格式不对"}, headers=_WEB_NOSTORE)
+        result = await asyncio.to_thread(
+            web_login.submit, str(body.get("token") or ""), body.get("account"),
+            body.get("password"), body.get("region"), body.get("remember"),
+            body.get("captcha"))
+        if result.get("status") != "ok":
+            return _WebJSON(result, headers=_WEB_NOSTORE)
+
+        auth = result["auth"]
+        qq = result["qq"]
+        want = result.get("region") or "android"
+        order = tuple([want] + [r for r in web_login.REGIONS if r != want])
+        try:
+            sess, region, pools = await asyncio.to_thread(
+                fgo_login_core.probe_region, auth["access_key"], auth["uid"],
+                auth.get("uname", ""), order)
+        except Exception as e:
+            logger.warning(f"[FGOUID] 网页登录：游戏登录失败（{type(e).__name__}）")
+            return _WebJSON({"status": "error",
+                             "message": "游戏登录失败（可能被风控或区服不符），请稍后重试"},
+                            headers=_WEB_NOSTORE)
+        try:
+            if result.get("remember") and self_login_remember_allowed(qq):
+                self_login_remember(qq, auth["uid"], auth["access_key"],
+                                    auth.get("uname", ""), region)
+            _save_session(qq, sess)
+            region_cn = web_login.REGION_CN.get(region, region)
+            _spawn_sync(_login_sync_job(result.get("bot"), None, qq, sess, region_cn,
+                                        result.get("quality") or "std"))
+        except Exception as e:
+            logger.warning(f"[FGOUID] 网页登录：保存会话失败（{type(e).__name__}）")
+            return _WebJSON({"status": "error",
+                             "message": "登录成功但保存会话失败，请重试"},
+                            headers=_WEB_NOSTORE)
+        if pools == 0:
+            message = "登录成功，但这个区服没有抽卡记录（区服可能选错了）"
+        else:
+            message = f"登录成功（{region_cn}区），正在同步数据…"
+        return _WebJSON({"status": "ok", "message": message,
+                         "redirect": web_login.redirect_url()},
+                        headers=_WEB_NOSTORE)

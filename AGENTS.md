@@ -132,8 +132,11 @@ python tools/make_pool_short.py        # 新卡池补短名
 
 - 文件：`core/passport.py`（账号密码换 `access_key`）、`core/self_login.py`（存 / 续期）、`tools/self_login.py`（CLI）
 - 实现/排查文档：`tools/SELF-LOGIN.md`（和脚本放一起，改协议时同步更新）
-- **不得**注册指令、**不得**读聊天输入、**不得**写进 help / README 的用户功能
-- 密码只在 CLI 内存里用一次，**不得**落盘、进日志、进 `data/`；只存 `access_key`（600，仓库外）
+- **不得**把自用登录包成公开指令、**不得**读聊天输入里的密码、**不得**写进 help / README 的用户功能
+  （例外：白名单专用的 `fgo账号密码登录` + 页面表单，见下）
+- 密码只在 CLI / 网页单次请求内存里用一次，**不得**落盘、进日志、进 `data/`；只存 `access_key`（600，仓库外）
+- 账号密码网页登录（仅白名单）：`fgo账号密码登录` 生成一次性链接；页面 `web/`，路由挂在 GsCore FastAPI app；
+  走游戏 SDK 账号密码 + geetest（`core/passport.py::start_captcha/login_with_password`）；`FGOUID_LOGIN_URL` / `FGOUID_LOGIN_REDIRECT` 配置
 - **白名单 + 显式开关**：只有白名单里的 QQ 在 `fgo确认` 后带「记住我」才 `remember()`；**管理员不再特殊**，其他人一律不落任何凭据
 - 白名单来源（合并）：机器人管理员（GsCore `masters`）的 `fgo添加白名单 <QQ>` / `fgo删除白名单 <QQ>` / `fgo白名单列表`（存数据目录 `remember_uids.json`）+ 环境变量 `FGOUID_WHITELIST_UIDS`（只读兜底；旧名 `FGOUID_REMEMBER_UIDS` 兼容）
 - **管理员权限只认 GsCore `masters`**；`FGOUID_WHITELIST_UIDS` 只是“记住登录”白名单，不授予任何设置/运维指令的管理员权限。
