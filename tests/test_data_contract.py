@@ -1,15 +1,16 @@
 # -*- coding: utf-8 -*-
-"""数据契约门禁：FGOUID 的构建期脚本不允许再直连 Atlas/Mooncell（只读 wiki 产物）。"""
+"""数据契约门禁：FGOUID 的构建期脚本不允许直连 Atlas/Mooncell/官网数据源（只读 wiki 产物）。"""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools"
-FORBIDDEN = ("api.atlasacademy.io", "api.atlas.chaldea.center", "fgo.wiki/w/", "mooncell")
+FORBIDDEN = ("api.atlasacademy.io", "api.atlas.chaldea.center", "api.biligame.com",
+             "fgo.wiki/w/", "mooncell")
 
 
 def test_no_direct_external_calls_in_tools():
     hits = []
-    for p in sorted(TOOLS.glob("*.py")):
+    for p in sorted([*TOOLS.glob("*.py"), *TOOLS.glob("*.sh")]):
         src = p.read_text(encoding="utf-8", errors="ignore")
         for bad in FORBIDDEN:
             if bad in src:

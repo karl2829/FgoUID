@@ -6,11 +6,12 @@
 
 | 前缀 | 用途 | 典型命令 |
 |---|---|---|
-| `sync_*.py` | 把 fgo-wiki / Atlas 的数据灌进 `data/fgo.db` | `python tools/sync_all.py` |
-| `update_*.sh` / `prune_*.sh` | 数据更新、仓库瘦身 | `bash tools/update_ce.sh` |
+| `sync_*.py` | 把 fgo-wiki 的数据同步进 `data/fgo.db` | `python tools/sync_all.py` |
 | `render_*.py` / `asset_manifest.py` | 离线渲染、素材清单（排查版式用） | `python tools/render_card.py 105300` |
 | `check_sensitive.py` | 发布前/提交前敏感信息门禁（当前树、暂存区、历史） | `python3 tools/check_sensitive.py` |
 | `deploy.sh` | **一键部署**：推两远端 → 服务器 reset → 清 `cards/*.img` → 等同步 → 重启 → 校验导入 | `bash tools/deploy.sh`（`--no-restart` 只更新代码） |
+
+> 礼装数据更新入口在 fgo-wiki 侧（`scripts/generate_ce.py` / `scripts/gen_canonical_ce.py`，日常随 `scripts/sync_all.py`）；FGOUID 不再维护 `update_ce.sh`，构建期脚本也不直连 Atlas/Mooncell/官网（`tests/test_data_contract.py` 门禁，覆盖 `.py`/`.sh`）。
 
 数据源位置：所有脚本默认读 `~/fgo-wiki`，可用环境变量覆盖：
 
@@ -84,7 +85,6 @@ git config core.hooksPath .githooks         # 安装本地 pre-commit 钩子（�
 | `sync_servant_materials.py` | 从 fgo-wiki `data/servant_materials.json` 同步灵基/技能/追加技能素材需求到 `servant_materials` |
 | `sync_shops.py` | 把 Atlas 的商店表写进 fgo.db（shop_names），用于识别每月兑换项 |
 | `sync_voice.py` | 把从者的「召唤台词」文本抽进 fgo.db（只取文字，不碰音频） |
-| `update_ce.sh` | 礼装一条龙：拉 Atlas 导出 → wiki 重生成 → 刷 fgo.db |
 
 ## 开发期素材生成
 - `make_card_assets.py` —— 生成 `assets/cards/{cmd,crit,np}_{buster,arts,quick}.png`（解包卡底 + 颜色图标 + 自绘文字，字体用随包 Noto Serif SC Black（有 fonts_local 商业字体则优先））；换字/换色改 `TEXTS`/`ACCENT` 重跑。

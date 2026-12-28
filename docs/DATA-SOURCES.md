@@ -25,13 +25,15 @@
 |---|---|---|---|
 | **快照** | 游戏登录快照（B站 SDK + 国服游戏服）| 账号数据：从者/图鉴/礼装/御主礼装/抽卡记录/羁绊/道具/任务/硬币 | 用户 `fgo登录` / `fgo刷新` 时 |
 | **wiki** | fgo-wiki 本地仓库（数据落地层，由 Atlas + Mooncell 生成 MD/raw）| 从者/礼装/活动/卡池/羁绊礼装/别名/道具名 | 每日 20:00 `wiki/scripts/sync_all.py` |
-| **Atlas-构建** | `api.atlasacademy.io`（构建期直连）| basic_servant/basic_equip 增量、nice 详情、按灵基数据、图鉴编号 | 每日同步 / 补数据时 |
+| **Atlas-构建** | `api.atlasacademy.io`（仅 fgo-wiki 构建期直连）| wiki 的从者/礼装/图鉴/卡池/关卡/商店等 raw 与契约输入 | fgo-wiki 构建/补数据时（FGOUID 构建期不直连） |
 | **Atlas-CDN** | `static.atlasacademy.io`（运行时）| 头像、立绘、技能图标、宝具卡面、礼装图、御主礼装图、职阶图标、道具图标 | 渲染卡片时按需 |
 | **jsdelivr** | `cdn.jsdelivr.net/gh/karl2829/fgo-images`（运行时）| 卡池横幅（普通职阶图标已统一为本地 `assets/cls_*`，不再远程拉金色职阶图） | 渲染卡片时按需 |
 | **Mooncell** | Mooncell 图鉴（经 fgo-wiki 落地）| 卡池名/UP 名单/礼装获取途径/活动/关卡/任务名 | 每日同步时（wiki 侧）|
 | **Chaldea** | `api.chaldea.center` / `api.atlas.chaldea.center`（运行时）| 玩家共享阵容、关卡/活动结构 | `fgo阵容` 时 |
-| **官网** | `api.biligame.com/news`（运行时）| 公告、维护、日历 | `fgo日历` / 公告推送 |
+| **官网** | `api.biligame.com/news`（运行时仅维护订阅扫描）| 维护公告订阅推送 → 本地 `fgouid.db.news`；展示用活动/卡池/公告由 wiki `data/official_announcements.json` 落库 | 有订阅时 8–22 点整点 / `fgo公告测试` 手动 |
 | **本地/人工** | `assets/`、`card/assets/`、`overrides/*.json`、`user_aliases.json` | 小图标、人工修正、别名 | 常驻 |
+
+> 运行时可直接访问的外部来源仅限 `ARCHITECTURE.md` §3.1 的例外清单：账号登录快照、Chaldea、维护公告订阅扫描、卡片素材 CDN。其余展示用结构化数据从本地 `fgo.db` 读取。
 
 ## 二、运行时数据流
 
@@ -41,10 +43,12 @@ fgo登录 / fgo刷新
 fgo<功能>
    ├─ 读 users/<region>/<uid>.json.gz（账号相关）
    ├─ 读运行时 fgo.db（GsCore 数据目录；从者/礼装/活动/卡池/羁绊…）
-   └─ 按需拉 static.atlasacademy.io / jsdelivr / Chaldea / 官网
+   ├─ 按需拉素材 CDN（static.atlasacademy.io / jsdelivr / hdslb / QQ 头像）
+   ├─ fgo阵容 按需请求 Chaldea
+   └─ 维护公告订阅（有订阅时整点）→ 扫官网写 fgouid.db.news（只推维护，不回写 wiki）
 ```
 
-**运行时公共数据**：阵容/操作/关卡配置会按需请求 Chaldea/Atlas 接口（关卡 phase、item 元数据、敌方/技能等）；其余结构化数据来自本地 `fgo.db` 和用户档。
+**运行时公共数据**：阵容/操作/关卡配置会按需请求 Chaldea/Atlas 接口（关卡 phase、item 元数据、敌方/技能等）；其余结构化数据来自本地 `fgo.db` 和用户档。官网公告的展示数据来自本地 `fgo.db` 的 `official_events` / `official_gacha`（wiki 契约落库）；`fgouid.db.news` 只服务维护公告订阅推送。运行时例外以 [`ARCHITECTURE.md`](ARCHITECTURE.md) §3.1 为准。
 
 ## 三、按功能维度：数据来源
 
@@ -161,12 +165,10 @@ fgo<功能>
 ### 3.9 活动 / 卡池 / 日历 / 公告
 | 数据 | 来源 |
 |---|---|
-| 活动名称/时间/类型 | wiki 活动 MD（Atlas `basic_event`）→ `events` |
-| 活动横幅 | `events.banner`（Atlas `Banner/event_war_*.png`，`sync_gacha` 回填）|
-| 卡池名称/时间/类型/UP 名单 | wiki 卡池 MD（Mooncell）→ `gacha`/`gacha_names`；UP 名单 Atlas 回填 |
-| 卡池横幅 | jsdelivr fgo-images（国内访问快）|
-| 公告/维护 | B站官网 `api.biligame.com/news` → `news` 表 |
-| 日历 | `news` + `events` + `gacha` 的时间轴 |
+| 活动名称/时间/类型/横幅 | wiki `data/official_announcements.json`（官网公告，最近一年）→ `official_events`（含 `kind=event/maint`）|
+| 卡池名称/时间/类型/横幅 | wiki `data/official_announcements.json` → `official_gacha` |
+| 日历 | `official_events` + `official_gacha` 的时间轴（活动 + 维护泳道）|
+| 维护公告订阅 / `fgo公告测试` | FGOUID 运行时 `core/news.py` 抓 `api.biligame.com/news` → `fgouid.db.news`；只用于订阅推送，不写 `fgo.db`、不回写 wiki |
 
 ### 3.10 硬币 / 日常
 | 数据 | 来源 |
@@ -265,13 +267,14 @@ fgo<功能>
 | 时机 | 会连什么 | 频率 |
 |---|---|---|
 | 用户 `fgo登录`/`fgo刷新` | 游戏服（topLogin + 卡池历史）| 用户触发 |
-| 渲染任意卡 | Atlas CDN / jsdelivr（按缺哪张图拉哪张）| 首次拉、之后缓存 |
+| 渲染任意卡 | 素材 CDN：Atlas CDN / jsdelivr / hdslb / QQ 头像（按缺哪张拉哪张）| 首次拉、之后缓存 |
 | `fgo阵容` | Chaldea（关卡 + 共享阵容）| 用户触发（结果缓存）|
-| `fgo日历`/公告 | B站官网 | 用户触发 |
+| 维护公告订阅 / `fgo公告测试` | B站官网 `api.biligame.com/news` → `fgouid.db.news` | 有订阅时 8–22 点整点；公告测试手动 |
 | 每日 20:00 | wiki 同步（Atlas/Mooncell）+ FGOUID 落库 → GitHub Release + 运行时 DB | 每天一次 |
 
-运行时**不访问** `api.atlasacademy.io` 的结构化接口；**构建期（`tools/`）也已零外网**：
-所有结构化数据都来自 wiki 的 `data/*.json` 契约（`tests/test_data_contract.py` 门禁）。
+运行时**不访问** `api.atlasacademy.io` 的结构化接口；展示用结构化数据全部来自本地 `fgo.db`，运行时仅上表列出的例外允许直连（边界见 [`ARCHITECTURE.md`](ARCHITECTURE.md) §3.1）。
+
+构建期数据同步链（`tools/sync_*.py`、`tools/sync_all.py` 及 `tools/*.sh`）不直连 Atlas/Mooncell/官网等外部数据源（`tests/test_data_contract.py` 门禁）；发布、部署、登录等运维 CLI 属于人工入口。FGOUID 构建期只读 fgo-wiki 仓库：正式机器契约是 `data/*.json`（少数历史脚本仍直读 wiki `raw/`、`entities/` 或 `card-render` 代码，归属收口见 `docs/modules/wiki-data.md`）。
 
 ## 七、风险与建议
 
@@ -284,7 +287,8 @@ fgo<功能>
 4. **历史表**：`weekly_sets` 当前没有同步工具（`daily` 用它，运行时对 2038 占位周按最近真实周每 7 天 id+1 推算当前周，并校验快照完成状态）；需要时补 `tools/sync_items.py`；`item_names` 已改由 `sync_material_drops.py` 从素材掉落契约同步（CN 优先）。
 5. **日服数据**：从者/头像走 Atlas JP；日服专属从者在羁绊户口里单独标「日」。
 6. **Chaldea 是社区接口**：偶尔超时，阵容卡已有超时提示。
-7. **新增数据源时**：先在本表登记来源和落库位置，再写 `tools/sync_<名>.py` 并登记到 `tools/sync_all.py` 的 STEPS；
+7. **官网公告双轨**：展示用活动/卡池/维护数据由 wiki `data/official_announcements.json` 落库；维护公告订阅推送仍由 FGOUID 运行时扫官网并写 `fgouid.db.news`，只推维护、不写 `fgo.db`、不回写 wiki（见 `ARCHITECTURE.md` §3.1）。
+8. **新增数据源时**：先在本表登记来源和落库位置，再写 `tools/sync_<名>.py` 并登记到 `tools/sync_all.py` 的 STEPS；
    纯人工数据放 `overrides/`，不要手改 `data/fgo.db`。
 
 ## 四、图片素材来源规则（2026-12-15 定版）

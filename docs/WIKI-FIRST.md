@@ -3,6 +3,8 @@
 > 问题：FGOUID 的数据来源太杂（游戏快照 / wiki / Atlas 直连 / Mooncell / Chaldea / 官网 / 人工表），
 > 缺少单一基准线。提议：**一切结构化数据以 fgo-wiki 为准**，维护好 wiki 就能保证 FGOUID 准确。
 > 本文是调研结论：哪些能收、哪些不能、怎么收、代价多大。
+>
+> **状态更新（2026-12-28）**：官网公告展示数据已由 fgo-wiki 产出（`data/official_announcements.json`，FGOUID 经 `tools/sync_official.py` 落库）；维护公告订阅推送保留为 FGOUID 运行时例外（只写 `fgouid.db`、不回写 wiki）。运行时例外清单见 `ARCHITECTURE.md` §3.1。
 
 ## 一、结论（先看这里）
 
@@ -13,7 +15,7 @@
 | **数据层**（结构化数据）| 从者/礼装/御主礼装/活动/卡池/关卡/商店/羁绊/图鉴编号/别名/特性 | ✅ **以 wiki 为唯一基准** |
 | **用户层**（账号数据）| 登录快照：持有从者、抽卡记录、羁绊、硬币、进度 | ❌ 本质是用户数据，不进 wiki |
 | **素材层**（图片）| 头像、立绘、图标、横幅 | ⚠️ 不纳入「数据基准」；可另做镜像（可选）|
-| **动态层**（社区）| Chaldea 共享阵容、官网公告 | ⚠️ 阵容保持外链；公告可搬进 wiki（建议搬）|
+| **动态层**（社区）| Chaldea 共享阵容、官网公告 | ⚠️ 阵容保持外链；官网公告展示数据已搬 wiki（2026-12-28）；维护订阅推送保留 FGOUID 运行时例外 |
 
 目标状态：**FGOUID 构建期外网请求清零**（除执行 wiki 同步本身），
 所有表由 wiki 的版本化产物生成；数据出问题时先查 wiki，再查 FGOUID。
@@ -75,7 +77,7 @@
 │    ├ shops.json           （商店名）                   │
 │    ├ bond_ce.json         （羁绊礼装↔从者）             │
 │    ├ bond_bonus_svt.json  （羁绊加成达标名单）           │
-│    └ news.json            （官网公告，可选）             │
+│    └ official_announcements.json（官网公告）            │
 │  （raw/ 只是本地缓存，不作为契约）                       │
 └─────────────────────────────────────────────────────┘
                  │ 每日 20:00 wiki sync_all
@@ -109,7 +111,7 @@
 | 7 | `shop_names` | Atlas nice_shop | wiki 生成 `data/shops.json` | 是（1 请求/天）| 0.5 天 |
 | 8 | `bond_bonus` 校验 | Atlas nice/equip 逐条 | wiki 在 bond-ce 产物里带 `server/译名`，FGOUID 只读 | 是（并入 #4）| 1 天 |
 | 9 | `bond_bonus_svt` | Mooncell 特性页 | wiki 生成 `data/bond_bonus_svt.json`（并入 traits 生成流程）| 是（复用 Mooncell 抓取）| 1-2 天 |
-| 10 | 官网公告（可选）| 运行时 biligame | wiki 每日抓取 → `data/news.json` → FGOUID 读 DB | 是 | 1 天 |
+| 10 | 官网公告 | 运行时 biligame | ✅ 已完成（2026-12-28）：wiki 每日抓取 → `data/official_announcements.json` → FGOUID 读 DB；维护订阅推送作为运行时例外保留 | 是 | 已完成 |
 
 **合计：约 6~8 人日**（不含素材镜像、不含 Chaldea）。
 
@@ -133,7 +135,7 @@
 > - P2 ✅：`bond_bonus_svt`（wiki 用 Mooncell 特性页校订后产出图鉴编号）与
 >   `ce_regions`（礼装国服/日服名称）两个产物；FGOUID 的 2 个工具改读，
 >   **构建期直连 9 → 0**（`tests/test_data_contract.py` 门禁防止回退）。
-> - 剩余可选：官网公告搬 wiki（目前运行时读 biligame）。
+> - 已完成（2026-12-28）：官网公告搬 wiki（`data/official_announcements.json`，FGOUID `tools/sync_official.py` 只读校验）。仅维护公告订阅推送仍在 FGOUID 运行时扫官网并写 `fgouid.db`，作为运行时例外（见 `ARCHITECTURE.md` §3.1）。
 
 | 阶段 | 内容 | 验收 |
 |---|---|---|
@@ -146,8 +148,8 @@
 
 1. **门禁**（CI/本地脚本）：
    ```bash
-   # 构建期不允许直连（登录/Chaldea/素材 CDN 在 core/，不在此列）
-   grep -rn "api.atlasacademy.io\|api.chaldea.center\|api.biligame.com\|mooncell" tools/ --include=*.py
+   # 构建期不允许直连（登录/Chaldea/素材 CDN 以及维护订阅推送属于运行时例外，见 ARCHITECTURE §3.1）
+   grep -rn "api.atlasacademy.io\|api.chaldea.center\|api.biligame.com\|mooncell" tools/ --include=*.py --include=*.sh
    # 期望：0 行（fetch 脚本移入 wiki 仓库）
    ```
 2. **顺序**：每日同步必须 `wiki/sync_all.py` 成功 → 才跑 `FGOUID/sync_all.py`（现在是这么做的）。
@@ -163,7 +165,7 @@
 | Mooncell 爬虫脆弱 | 卡池/特性页改版会抓空 | 产物带「数据日期 + 条数」，异常时不覆盖旧值 |
 | 产物变大 | quests ~1MB、gacha ~1MB | 控制字段、gzip 可选；可接受 |
 | 素材 CDN 不可用 | 卡片黑块 | 已做 LRU 缓存 + 预热 + 失败退本地图标；素材镜像另立项 |
-| 公告时效 | wiki 每日一次，公告要实时 | 若搬 wiki，FGOUID 侧保留「读不到就用上次」；或公告继续运行时抓 |
+| 公告时效 | wiki 每日一次，公告要实时 | 展示数据：wiki 每日抓取落库，FGOUID 读 `fgo.db`（读不到沿用旧库）；维护订阅：保留 FGOUID 运行时整点扫描官网（只写 `fgouid.db`）|
 | 社区镜像（fgo-images）| 非官方仓库 | 卡池横幅仍在用；职阶图标已随包统一为 `assets/cls_*`（2026-12-22） |
 
 ## 八、结论与建议
