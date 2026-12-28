@@ -41,6 +41,8 @@ def test_sync_tools_read_wiki_artifacts():
         "sync_bond_bonus.py": "bond_bonus.json",
         "sync_bondce.py": "bondce.json",
         "sync_from_wiki.py": "events_gacha.json",
+        "sync_ce.py": "ce_details.json",
+        "sync_mystic.py": "mystic_codes.json",
     }
     for name, artifact in expected.items():
         src = (TOOLS / name).read_text(encoding="utf-8")

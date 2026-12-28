@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""从 fgo-wiki（只读）生成 FGOUID 自包含索引。
+"""从 fgo-wiki data 契约（只读）生成 FGOUID 基础索引。
 
 开发期使用：python tools/sync_from_wiki.py --wiki /path/to/fgo-wiki
 发布期使用：加 --freeze，产物固化进 data/，插件运行时不再依赖 wiki。
-活动/卡池旧表从 wiki ``data/events_gacha.json`` 读取（schema_version=1）；
-基础从者/礼装 MD 的契约收口见后续阶段。
+
+基础表全部来自 wiki 契约（不再解析 entities/*.md 或 raw/*）：
+- data/servants_base.json（schema_version=1）
+- data/craft_essences.json（schema_version=1）
+- data/events_gacha.json（schema_version=1）
 """
 from __future__ import annotations
 
 import argparse
 import json
-import re
 import sqlite3
 import subprocess
 import os
@@ -18,88 +20,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-IMG_RE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
-BOLD_RE = re.compile(r"\*\*([^*]*)\*\*")
-STAR_RE = re.compile(r"[★☆]")
-DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
-
-
-def clean(v: str) -> str:
-    v = IMG_RE.sub("", v)
-    v = BOLD_RE.sub(r"\1", v)
-    return v.strip()
-
-
-def parse_sections(text: str) -> dict[str, list[str]]:
-    out: dict[str, list[str]] = {}
-    cur = None
-    for line in text.splitlines():
-        if line.startswith("## "):
-            cur = line[3:].strip()
-            out.setdefault(cur, [])
-        elif line.startswith("### "):
-            cur = line[4:].strip()
-            out.setdefault(cur, [])
-        elif cur:
-            out[cur].append(line)
-    return out
-
-
-def parse_table(lines: list[str]) -> dict[str, str]:
-    kv: dict[str, str] = {}
-    for line in lines:
-        m = re.match(r"^\|\s*(.+?)\s*\|\s*(.+?)\s*\|\s*$", line)
-        if not m:
-            continue
-        k, v = clean(m.group(1)), clean(m.group(2))
-        if not k or not v or v == "值" or set(k) <= set("-: "):
-            continue
-        kv[k] = v
-    return kv
-
-
-def stars(v: str) -> int:
-    return len(STAR_RE.findall(v))
-
-
-def norm_date(v: str) -> str:
-    m = DATE_RE.search(v or "")
-    return m.group(0) if m else ""
-
-
-def load_aliases(wiki: Path) -> dict[str, list[str]]:
-    p = wiki / "data" / "alias_map.json"
-    mapping: dict[str, list[str]] = {}
-    if not p.exists():
-        return mapping
-    data = json.loads(p.read_text(encoding="utf-8"))
-    for alias, v in data.items():
-        for it in (v if isinstance(v, list) else [v]):
-            if isinstance(it, dict) and it.get("id"):
-                mapping.setdefault(str(it["id"]), []).append(alias)
-    return mapping
-
-
-def load_formal_names(wiki: Path) -> set[str]:
-    """从 wiki canonical 实体标题收集正式名（中/日），别名不得与正式名重复。"""
-    names: set[str] = set()
-    for folder in ("servants", "craft-essences", "mystic-codes"):
-        d = wiki / "entities" / folder
-        if not d.is_dir():
-            continue
-        for f in sorted(d.glob("*.md")):
-            if f.stem == "index":
-                continue
-            try:
-                first = f.read_text(encoding="utf-8", errors="ignore").splitlines()[0]
-            except (OSError, IndexError):
-                continue
-            title = first.lstrip("# ").strip()
-            for part in title.split("｜"):
-                part = part.strip().casefold()
-                if part:
-                    names.add(part)
-    return names
+SCHEMA_VERSION = 1
 
 
 def git_commit(path: Path) -> str:
@@ -113,16 +34,24 @@ def git_commit(path: Path) -> str:
         return ""
 
 
-def _rel_file(f: Path, wiki: Path) -> str:
+def _load(wiki: Path, name: str) -> dict:
+    p = wiki / "data" / name
+    if not p.is_file():
+        raise SystemExit(f"✗ 找不到 {p}；先在 fgo-wiki 运行 scripts/gen_db_contracts.py")
     try:
-        return str(f.relative_to(wiki))
-    except ValueError:
-        return f.name
+        payload = json.loads(p.read_text(encoding="utf-8"))
+    except Exception as e:  # noqa: BLE001
+        raise SystemExit(f"✗ 读取 {p} 失败：{e}") from e
+    if int(payload.get("schema_version") or 0) != SCHEMA_VERSION:
+        raise SystemExit(f"✗ {name} schema_version 不是 {SCHEMA_VERSION}")
+    return payload
 
 
 def build(wiki: Path, out_db: Path) -> dict:
-    aliases = load_aliases(wiki)
-    formal_names = load_formal_names(wiki)
+    sb = _load(wiki, "servants_base.json")
+    ce = _load(wiki, "craft_essences.json")
+    eg = _load(wiki, "events_gacha.json")
+
     out_db.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(out_db)
     for _name in ("servants", "servant_cards"):
@@ -158,155 +87,34 @@ def build(wiki: Path, out_db: Path) -> dict:
     """)
 
     n = {"servants": 0, "ce": 0, "events": 0, "gacha": 0}
-    cards_path = wiki / "data" / "servant_cards.json"
-    try:
-        cards = json.loads(cards_path.read_text(encoding="utf-8")).get("items") or {}
-    except Exception:
-        cards = {}
-
-    # 从者：canonical 单文件（entities/servants/{id}.md），region 只是投影
-    for f in sorted((wiki / "entities" / "servants").glob("*.md")):
-        if f.stem in ("index",):
-            continue
-        text = f.read_text(encoding="utf-8", errors="ignore")
-        sec = parse_sections(text)
-        info = parse_table(sec.get("基础信息", []))
-        num = parse_table(sec.get("数值", []))
-        sid = f.stem
-        title = text.splitlines()[0].lstrip("# ").strip() if text else sid
-        cn_name, _, jp_name = title.partition("｜")
-        cn_name, jp_name = cn_name.strip(), (jp_name or cn_name).strip()
-
-        base = {}
-        for line in text.splitlines():
-            m = re.match(r"^-\s*(.+?)[：:]\s*(.*)$", line)
-            if m:
-                base[m.group(1).strip()] = m.group(2).strip()
-        cls_m = re.search(r"职阶\*\*:\s*(?:!\[[^\]]*\]\([^)]*\)\s*)?([a-zA-Z_]+)", text)
-        klass = cls_m.group(1) if cls_m else ""
-        released = "国服实装**: ✅" in text
-        rm = re.search(r"星级\*\*:\s*(★+)", text)
-        rarity = len(rm.group(1)) if rm else 0
-        regions = list((cards.get(sid, {}).get("regions") or {}).keys())
-        if not regions and sid == "800100":
-            regions = ["CN", "JP"]
-        if not regions:
-            continue
-        align, camp, gender = "", "", ""
-        parts = [x.strip() for x in base.get("属性 / 阵营 / 性别", "").split("/")]
-        if len(parts) >= 3:
-            align, camp, gender = parts[0], parts[1], parts[2]
-        cost, gacha = None, ""
-        p2 = [x.strip() for x in base.get("编队消耗 / 卡池", "").split("/")]
-        if p2:
-            try:
-                cost = int(p2[0]) or None
-            except ValueError:
-                cost = None
-            if len(p2) > 1:
-                gacha = p2[1].replace("无法获得", "不可获得")
-        own = [a.strip() for a in re.split(r"[、,，/]", base.get("别名", "")) if a.strip() and a.strip() != "-"]
-        al = sorted(set(own + aliases.get(sid, [])))
-
-        def pick(prefix: str):
-            for k, v in num.items():
-                if k.startswith(prefix):
-                    try:
-                        return int(v or 0) or None, k
-                    except ValueError:
-                        return None, k
-            return None, ""
-
-        atk_max, atk_key = pick("满级攻击力")
-        hp_max, hp_key = pick("满级 HP")
-        m = re.search(r"Lv\.(\d+)", atk_key or "")
+    for sid, s in (sb.get("items") or {}).items():
+        aliases = [str(a) for a in (s.get("aliases") or []) if a]
         db.execute(
             "INSERT OR REPLACE INTO servant_entities VALUES "
             "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            (sid, cn_name, jp_name, "、".join(al), klass, rarity, cost, align, camp,
-             gender, gacha, base.get("特性", ""),
-             int(num.get("基础攻击力") or 0) or None, atk_max,
-             int(num.get("基础 HP") or 0) or None, hp_max,
-             int(m.group(1)) if m else 90,
-             num.get("出星率", ""), num.get("被即死率", ""),
-             1 if released else 0, _rel_file(f, wiki)),
-        )
-        cno_m = re.search(r"图鉴编号\*\*:\s*(\d+)", text)
-        cno = int(cno_m.group(1)) if cno_m else None
-        # 正式名不算别名：名称走 name_cn/name_jp 查询，别名表只放真正的叫法
-        for alias in set(al):
-            if not alias:
-                continue
-            # 正式名会随官网实装/译名更新：旧试译名转正后必须停止作为别名，
-            # 否则 aliases 表会出现和 name_cn/name_jp 相同的重复项。
-            if alias.strip().casefold() in formal_names:
-                continue
-            # 纯数字且等于自己的图鉴编号 = NO.id，不算别名：
-            # 否则自由查询 fgo34 会把图鉴编号当别名命中（编号只允许 fgo从者/fgo礼装 查）
-            if alias.isdigit() and cno is not None and int(alias) == cno:
-                continue
+            (sid, s.get("name_cn", ""), s.get("name_jp", ""), "、".join(aliases),
+             s.get("servant_class", ""), s.get("rarity") or 0, s.get("cost"),
+             s.get("alignment", ""), s.get("camp", ""), s.get("gender", ""),
+             s.get("gacha", ""), s.get("traits", ""), s.get("atk_base"),
+             s.get("atk_max"), s.get("hp_base"), s.get("hp_max"),
+             s.get("max_level") or 90, s.get("star_rate", ""),
+             s.get("death_rate", ""), 1 if s.get("cn_released") else 0,
+             s.get("file", "")))
+        released = bool(s.get("cn_released"))
+        for alias in aliases:
             if released:
                 db.execute("INSERT INTO aliases VALUES (?,?,?,?)", (alias, "servant", sid, "CN"))
             db.execute("INSERT INTO aliases VALUES (?,?,?,?)", (alias, "servant", sid, "JP"))
         n["servants"] += 1
 
-    for region in ("CN", "JP"):
-        if region == "CN":
-            # 礼装 canonical：一份文件含 CN/JP 双语与进度（同一 ID 只存一行）
-            for f in sorted((wiki / "entities" / "craft-essences").glob("*.md")):
-                if f.stem == "index":
-                    continue
-                text = f.read_text(encoding="utf-8", errors="ignore")
-                cid = f.stem
-                base = {}
-                for line in text.splitlines():
-                    m = re.match(r"^-\s*(.+?)[：:]\s*(.*)$", line)
-                    if m:
-                        base[m.group(1).strip()] = m.group(2).strip()
-                cm = re.search(r"ID\*\*:\s*(\d+)", text)
-                cid = cm.group(1) if cm else cid
-                stars_m = re.search(r"星级\*\*:\s*(★+)", text)
-                rarity = len(stars_m.group(1)) if stars_m else 0
-                cost_m = re.search(r"COST\*\*:\s*(\d+)", text)
-                cost = int(cost_m.group(1)) if cost_m else None
-                released = "国服实装**: ✅" in text
+    for cid, c in (ce.get("items") or {}).items():
+        db.execute(
+            "INSERT OR REPLACE INTO craft_essences VALUES (?,?,?,?,?,?,?,?,?)",
+            (str(cid), c.get("name", ""), c.get("name_jp", ""), c.get("rarity") or 0,
+             c.get("cost"), c.get("ce_type", ""), c.get("effect", ""),
+             1 if c.get("cn_released") else 0, c.get("file", "")))
+        n["ce"] += 1
 
-                def _name(v: str) -> str:
-                    v = (v or "").strip()
-                    return "" if not v or v.startswith("—") else v
-
-                jp_name = _name(base.get("日文原名"))
-                cn_name = _name(base.get("中文名")) or jp_name
-                jp_name = jp_name or cn_name
-                eff = ""
-                m = re.search(r"## 技能效果(.+?)(?=^## |\Z)", text, re.S | re.M)
-                if m:
-                    body = m.group(1)
-                    sub = "中文" if released else "日文"
-                    hm = re.search(rf"^###\s*{sub}\s*$", body, re.M)
-                    src = body
-                    if hm:
-                        rest = body[hm.end():]
-                        nxt = re.search(r"^###\s*(?:中文|日文)\s*$", rest, re.M)
-                        src = rest[:nxt.start()] if nxt else rest
-                    eff = " ".join(
-                        re.sub(r"^\*{0,2}效果\*{0,2}[:：]\s*", "", clean(x).lstrip("- ").strip())
-                        for x in src.splitlines()
-                        if re.match(r"^\s*-\s*\*{0,2}效果", x))[:300]
-                db.execute(
-                    "INSERT OR REPLACE INTO craft_essences VALUES (?,?,?,?,?,?,?,?,?)",
-                    (cid, cn_name, jp_name, rarity, cost, base.get("类型", ""), eff,
-                     1 if released else 0, _rel_file(f, wiki)))
-                # 正式名不写别名表（名称走 craft_essences.name/name_jp）
-                n["ce"] += 1
-
-    try:
-        eg = json.loads((wiki / "data" / "events_gacha.json").read_text(encoding="utf-8"))
-    except Exception:
-        eg = {}
-    if int(eg.get("schema_version") or 0) != 1:
-        raise SystemExit("✗ events_gacha.json 缺失或 schema_version 不是 1；"
-                         "先在 fgo-wiki 运行 scripts/gen_db_contracts.py")
     for r in eg.get("events") or []:
         db.execute(
             "INSERT OR REPLACE INTO events (id, region, name, event_type, start_time,"
@@ -359,11 +167,6 @@ def main() -> None:
     meta["frozen"] = args.freeze
     (Path(args.out).parent / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(meta, ensure_ascii=False))
-
-
-# 注意：全量重跑本脚本后，alias_map.json 里同名从者的别名可能又挂到非本体上，
-# 记得再跑一次 `python3 tools/fix_default_aliases.py` 校正。
-# 正式名过滤不依赖 alias_map 是否刚跑过 clean_aliases：旧试译名转正时会在此跳过。
 
 
 if __name__ == "__main__":

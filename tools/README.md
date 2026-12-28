@@ -74,11 +74,11 @@ git config core.hooksPath .githooks         # 安装本地 pre-commit 钩子（�
 | `sync_bondce.py` | 读 wiki `data/bondce.json` 固化成 `card/bondce.json`（不再 import wiki card-render） |
 | `sync_cards_all.py` | 读 wiki `data/servant_cards.json`（含 `art_urls` / 特殊从者 `skill_modules`、`np_variants`）写 `servant_card_entities` |
 | `sync_cards.py` / `sync_cards_jp.py` | **已退役**：只保留文件名转调 `sync_cards_all.py`（单行表 `servant_card_entities`） |
-| `sync_ce.py` | 礼装（概念礼装）补充数据：卡面图、未破/满破效果、ATK/HP、图鉴编号（同 ID 单行，国服优先） |
+| `sync_ce.py` | 读 wiki `data/ce_details.json` 写礼装详情（卡面/效果/ATK/HP/图鉴/解说） |
 | `sync_ce_names.py` | 把 Atlas 的礼装名写进 fgo.db（ce_names），补 wiki 未收录的礼装 |
-| `sync_from_wiki.py` | 从 fgo-wiki（只读）生成 FGOUID 自包含索引；活动/卡池旧表读 `data/events_gacha.json` |
+| `sync_from_wiki.py` | 读 wiki `data/{servants_base,craft_essences,events_gacha}.json` 生成基础索引；不再解析 MD |
 | `sync_gacha_ids.py` | 用 Atlas 的 nice_gacha 补齐「游戏里的 gachaId → 卡池名」映射 |
-| `sync_mystic.py` | 御主衣服（魔术礼装）入库：wiki 的 MD（中文技能表）+ raw（图标/立绘/解说） |
+| `sync_mystic.py` | 读 wiki `data/mystic_codes.json` 入库御主礼装 |
 | `sync_quests.py` | 把 Atlas 的关卡名写进 fgo.db（通关一览用） |
 | `sync_ascension.py` | **按灵基同步从者阵营/副属性/特性**（fgo-wiki 只有基础灵基，梣/有珠/所长这类靠它）|
 | `make_pool_short.py` | 生成卡池短名表 `overrides/gacha_short.json`（卡片上的一行池名）|
