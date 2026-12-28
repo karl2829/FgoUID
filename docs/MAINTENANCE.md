@@ -184,6 +184,7 @@ T0 全部头像（含 1–3★）+ 道具图标；T1 4/5★ 技能图标 + 五�
 - 插件启动时强制检查一次；每天 20:00–20:40（Asia/Shanghai）发布窗口每 5 分钟检查一次、窗口外每小时兜底，失败按 10/20/30 分钟退避；只比对 `manifest.json` 的 sha256（GitHub API 用 ETag 条件请求），有变化才下载校验并更新自己的运行时 DB；失败保留旧库，不打扰用户。没有网络时继续使用已有/bootstrap 库。服务器上的 ng-gscore 仍由 daily_sync 发布时直接替换运行时 DB（0 延迟），轮询只影响其他独立安装的机器人。
 - 所有 GsCore 机器人主人不需要手动执行 `fetch_db` 或改文件；更新插件代码并重启后自动迁移。
 - 本地需要用最新数据测试时，可跑 `python3 tools/daily_sync.py`（会恢复 bootstrap），或从 GitHub Releases 手动下载当前产物。
+- **失败补偿**：标准 20:00 运行 exit != 0 时写失败标记 `~/.config/fgouid/daily_sync_failed.json`；crontab 另有 20:30 / 21:00 / 21:30 / 22:00 四条 `daily_sync.py --retry-if-failed`，仅当天有失败标记才补跑，最多 5 次（首次 + 4 次），成功清除标记。告警追加到 `~/fgo/logs/daily_sync_alerts.log`，另可在 `~/.config/fgouid/alert_webhook`（600，或环境变量 `FGOUID_ALERT_WEBHOOK`）配置通用 webhook（POST JSON `{"text": ...}`）；首次失败、补跑达上限、以及恢复成功都会告警。`--dry-run` / `--no-deploy` / `--force-db` 手工运行不写标记、不触发自动补跑。
 
 ### 2.2 新从者上线后
 
