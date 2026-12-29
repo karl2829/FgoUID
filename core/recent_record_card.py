@@ -27,6 +27,7 @@ def _chips(label: str, items: list[dict], cap: int = 4) -> str:
 
 def _pool_html(p: dict) -> str:
     esc = _html.escape
+    partial = bool(p.get("partial"))
     tag_cls = {"常驻": "c", "福袋": "f", "特殊": "s"}.get(p["kind"], "")
     five_n = len(p.get("five") or [])
     four_n = sum(int(x.get("count") or 0) for x in p.get("four") or [])
@@ -36,19 +37,28 @@ def _pool_html(p: dict) -> str:
         drops = [f for f in (p.get("face_items") or [])
                  if f.get("type") == "servant" and int(f.get("rarity") or 0) == 5]
     for f in drops:
-        label = f'{int(f.get("gap") or 0)}抽'
-        cost = f'<span class="cst">{label}</span>'
+        gap = int(f.get("gap") or 0)
+        cost = f'<span class="cst">{gap}抽</span>' if gap > 0 else ""
         faces.append(f'<div class="fc" title="{esc(f["name"])}">'
                      f'<img src="../assets/{esc(f["face"])}">{cost}</div>')
+    if partial:
+        draws_html = (f'已记录 {int(p.get("draws") or 0)}/'
+                      f'{int(p.get("num") or 0)} 抽')
+        note = (f'<div class="pnote">因官方限制 500 条，'
+                f'缺失 {int(p.get("missing") or 0)} 条</div>')
+    else:
+        draws_html = f'{int(p["draws"])} 抽'
+        note = ""
     return (
-        '<div class="pb">'
+        f'<div class="pb{" partial" if partial else ""}">'
         '<div class="ph">'
         f'<span class="tag {tag_cls}">{esc(p["kind"])}</span>'
         f'<span class="pn">{esc(p["name"])}</span>'
-        f'<span class="pd">{int(p["draws"])} 抽</span>'
+        f'<span class="pd">{draws_html}</span>'
         f'<span class="stars">五星 {five_n} · 四星 {four_n}</span>'
         f'<span class="pt">{esc(p.get("time") or "")}</span>'
         '</div>'
+        + note
         + (f'<div class="pf">{"".join(faces)}</div>' if faces else "")
         + '</div>'
     )
@@ -76,11 +86,15 @@ def _sum_grid(data: dict) -> str:
             date = _day(c.get("ts"))[5:] if c.get("ts") else ""
             if e.get("kind") == "福袋":
                 cost = '<span class="fcost bag">福袋</span>'
-            else:
+            elif int(c.get("cost") or 0) > 0:
                 cost = f'<span class="fcost">{int(c.get("cost") or 0)}抽</span>'
+            else:
+                cost = ""
+            inferred = ('<span class="finfer">推定</span>'
+                        if c.get("inferred") else "")
             cells.append(
                 f'<div class="ycell"><img src="../assets/{esc(c["face"])}">'
-                f'<span class="tg {cls}">{label}</span>{cost}'
+                f'<span class="tg {cls}">{label}</span>{cost}{inferred}'
                 f'<span class="cd">{esc(date)}</span></div>')
         return (f'<div class="yp" style="width:{width}px">'
                 f'<div class="ypname">{esc(e.get("name") or "")}</div>'
@@ -128,52 +142,6 @@ def _sum_grid(data: dict) -> str:
     return yps + total_html
 
 
-def _cap_time(ts) -> str:
-    try:
-        import time
-        return time.strftime("%m-%d %H:%M", time.localtime(int(ts)))
-    except (TypeError, ValueError, OSError):
-        return "时间未知"
-
-
-def _partial_section(data: dict) -> str:
-    """官方上限导致记录不完整的卡池：保留已知部分，并列推定缺失五星。"""
-    pools = data.get("partial_pools") or []
-    if not pools:
-        return ""
-    esc = _html.escape
-    rows = []
-    for p in pools:
-        five = {}
-        for f in p.get("five") or []:
-            five[f.get("name") or "未知"] = five.get(f.get("name") or "未知", 0) + 1
-        known = "、".join(f"{esc(k)}×{v}" for k, v in five.items()) or "无"
-        inferred = p.get("inferred_five") or []
-        inf_html = ""
-        if inferred:
-            items = "、".join(
-                f'{esc(str(x.get("name") or "未知"))}×{int(x.get("count") or 0)}'
-                f'（{esc(_cap_time(x.get("ts")))}）'
-                for x in inferred)
-            inf_html = (f'<div class="pinfer"><span class="pbadge">推定</span>'
-                        f'缺失五星：{items}</div>')
-        rows.append(
-            '<div class="pb partial">'
-            '<div class="ph">'
-            '<span class="tag p">部分记录</span>'
-            f'<span class="pn">{esc(str(p.get("name") or ""))}</span>'
-            f'<span class="pd">已记录 {int(p.get("draws") or 0)}/{int(p.get("num") or 0)} 抽</span>'
-            '</div>'
-            f'<div class="pnote">官方单池履历约 500 条，已删除最早 '
-            f'{int(p.get("missing") or 0)} 抽；保留已保存部分，不计入精确出货率。</div>'
-            f'<div class="pchips"><span class="chip"><span class="lb">已知五星</span>{known}</span></div>'
-            f'{inf_html}'
-            '</div>')
-    return ('<div class="sec-h"><div class="bar"></div><div class="t">部分记录</div>'
-            '<div class="line"></div><div class="n">PARTIAL</div></div>'
-            f'<div class="pools">{"".join(rows)}</div>')
-
-
 def _five_grid(data: dict) -> str:
     esc = _html.escape
     cells = []
@@ -206,11 +174,6 @@ def html(data: dict, saved_at: int = 0) -> str:
             warn = ('<div class="warnbar">⚠ <b>抽卡记录不完整</b>'
                     + (f'（断档约 {days} 天）' if days else "")
                     + '，以下统计仅供参考。</div>')
-        cap_note = str(data.get("cap_note") or "").strip()
-        if cap_note:
-            warn += ('<div class="warnbar">'
-                     + "<br>".join(esc(x) for x in cap_note.splitlines())
-                     + '</div>')
         range_txt = (f"{_day(cov.get('record_start') or cov.get('start'))} ~ "
                      f"{_day(cov.get('record_end') or cov.get('end'))}"
                      if (cov.get("record_start") or cov.get("start")) else "暂无")
@@ -274,7 +237,6 @@ def html(data: dict, saved_at: int = 0) -> str:
             "EX_POOLS": str(int(s.get("excluded_pools") or 0)),
             "EX_DRAWS": f"{int(s.get('unverified_draws') or 0):,}",
             "EX_LIST": ex_list,
-            "PARTIAL_SECTION": _partial_section(data),
             "BEFORE": before_note,
             "SUM_GRID": _sum_grid(data),
             "POOLS": pools,
@@ -285,7 +247,7 @@ def html(data: dict, saved_at: int = 0) -> str:
         a = tpl.index('<div class="sec-h"><div class="bar"></div><div class="t">统计周期</div>')
         b = tpl.index('<div class="orn end">')
         tpl = tpl[:a] + f'<div class="empty">{EMPTY}</div>\n\n' + tpl[b:]
-        repl = {"WARN": "", "POOLS": "", "MORE": "", "PARTIAL_SECTION": ""}
+        repl = {"WARN": "", "POOLS": "", "MORE": ""}
 
     m_face = str(master.get("face") or "")
     m_img = (f'<img src="../assets/{esc(m_face)}">' if m_face

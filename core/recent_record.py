@@ -203,6 +203,7 @@ def _pool_stats(pid: str, rows: list, num: int, base: dict | None,
                 coverage_start: int = 0) -> dict:
     """单个卡池的精确统计。"""
     cards = _cards(rows)
+    cap = hist_store.pool_cap_state(rows, num, base)
     health = hist_store.pool_health(rows, num, base)
     partial = bool(base.get("partial")) if base else bool(health.get("partial"))
     incomplete = not health["complete"]
@@ -262,6 +263,12 @@ def _pool_stats(pid: str, rows: list, num: int, base: dict | None,
                                "face_url": FACE.format(info["id"]),
                                "cost": 0, "rarity": 4})
 
+    if cap["cap_hit"]:
+        for f in five:
+            f["cost_verified"] = True
+        if five:
+            five[0]["cost_verified"] = False
+
     # 明细分面：五星从者 / 五星礼装 / 四星从者，全部展示；
     # 每个都标「距上一个已展示获取」的抽数（第一只从池首算）。
     shown = [dict(x) for x in five]
@@ -272,6 +279,8 @@ def _pool_stats(pid: str, rows: list, num: int, base: dict | None,
     for x in shown:
         x["gap"] = int(x.get("idx") or 0) - prev
         prev = int(x.get("idx") or 0)
+    if cap["cap_hit"] and shown:
+        shown[0]["gap"] = 0
     drops = sorted(shown, key=lambda x: -int(x.get("idx") or 0))
 
     kind = _kind(ginfo.get("gtype", ""), ginfo.get("name", ""),
@@ -279,7 +288,6 @@ def _pool_stats(pid: str, rows: list, num: int, base: dict | None,
     draws = len(cards)
     last_ts = max((c["ts"] for c in cards), default=0)
     first_ts = min((c["ts"] for c in cards), default=0)
-    cap = hist_store.pool_cap_state(rows, num, base)
     return {
         "gid": pid,
         "num": num,
@@ -491,10 +499,13 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
             "last_ts": int(st.get("last_ts") or 0),
             "five": st.get("five") or [],
             "four": st.get("four") or [],
+            "drops": st.get("drops") or [],
+            "face_items": st.get("face_items") or [],
             "inferred_five": list(st.get("inferred_five") or []),
             "time": st.get("time") or "",
             "short": st.get("short") or "",
             "reason": st.get("reason") or "",
+            "partial": True,
         })
     partial_pools.sort(key=lambda p: -int(p.get("last_ts") or 0))
 
@@ -592,6 +603,40 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
             "ts": max((int(c["ts"] or 0) for c in cards), default=0),
             "cards": cards,
         })
+    # 部分记录池也进入抽卡总结：已知五星只保留可核实的抽数，缺失五星标「推定」且不显示抽数
+    for p in partial_pools:
+        ginfo = gacha.get(int(p["gid"])) or {}
+        cards: list[dict] = []
+        for f in p.get("five") or []:
+            sid = int(f.get("id") or 0)
+            src = _src(p["kind"], ginfo, sid)
+            sum_stat[src] += 1
+            cost_ok = bool(f.get("cost_verified", True))
+            cards.append({"svt_id": sid, "name": f["name"], "face": f["face"],
+                          "face_url": f["face_url"], "src": src,
+                          "cost": int(f.get("cost") or 0) if cost_ok else 0,
+                          "cost_verified": cost_ok, "inferred": False,
+                          "ts": int(f.get("ts") or 0)})
+        for x in p.get("inferred_five") or []:
+            sid = int(x.get("id") or 0)
+            if not sid:
+                continue
+            src = _src(p["kind"], ginfo, sid)
+            sum_stat[src] += 1
+            cards.append({"svt_id": sid, "name": x.get("name") or f"从者 {sid}",
+                          "face": f"face_{sid}.png", "face_url": FACE.format(sid),
+                          "src": src, "cost": 0, "cost_verified": False,
+                          "inferred": True, "ts": int(x.get("ts") or 0)})
+        if not cards:
+            continue
+        cards.sort(key=lambda c: -int(c["ts"] or 0))
+        sum_pools.append({
+            "gid": p["gid"], "kind": p["kind"],
+            "name": p.get("short") or _short(p["name"], "", int(p["gid"]) or None),
+            "full_name": p["name"], "draws": int(p.get("num") or p.get("draws") or 0),
+            "ts": max((int(c["ts"] or 0) for c in cards), default=0),
+            "cards": cards, "partial": True,
+        })
     sum_pools.sort(key=lambda e: -int(e["ts"] or 0))
     sum_stat["total"] = sum(len(e["cards"]) for e in sum_pools)
     _den = sum_stat["up"] + sum_stat["off"]
@@ -663,7 +708,9 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
         "before": before,
         "partial_pools": partial_pools,
         "cap_note": cap_warning_text(meta),
-        "pools": detail,
+        "pools": sorted(detail + [p for p in partial_pools
+                                  if p.get("drops") or p.get("inferred_five")],
+                        key=lambda p: -int(p.get("last_ts") or 0)),
         "more_limited": max(0, more),
         "quiet": {"pools": len(quiet),
                   "draws": sum(int(p["draws"] or 0) for p in quiet)},
@@ -687,28 +734,28 @@ def text(data: dict) -> str:
             f"出货率 {s['rate']:.2f}% · 平均 {s['avg']:.1f} 抽/五星")
     if data.get("incomplete"):
         head += "\n⚠ 抽卡记录不完整，统计仅供参考"
-    if data.get("cap_note"):
-        head += "\n" + str(data["cap_note"])
     lines = [head]
+    partial_ids = set()
     for p in data["pools"]:
+        if p.get("partial"):
+            partial_ids.add(str(p.get("gid")))
+            cnt = Counter(f.get("name") or "未知" for f in (p.get("five") or []))
+            names = "、".join(f"{name}×{n}" for name, n in cnt.items()) or "无"
+            lines.append(
+                f"◐ {p['name']}　已记录 {p['draws']}/{p['num']} 抽"
+                f"　因官方限制 500 条，缺失 {p['missing']} 条　已知五星 {names}")
+            inferred = p.get("inferred_five") or []
+            if inferred:
+                items = "、".join(
+                    f"{x['name']}×{int(x.get('count') or 0)}"
+                    for x in inferred)
+                lines.append(f"　推定缺失五星：{items}")
+            continue
         names = "、".join(
             f"{f['name']}" + (f"（花费 {f['cost']} 抽）"
                              if p["kind"] in (KIND_LIMITED, KIND_SPECIAL) else "")
             for f in p["five"][:3]) or "无五星"
         lines.append(f"· {p['name']}　{p['draws']} 抽（已核实）　{names}")
-    partial_ids = {str(p.get("gid")) for p in data.get("partial_pools") or []}
-    for p in data.get("partial_pools") or []:
-        cnt = Counter(f.get("name") or "未知" for f in (p.get("five") or []))
-        names = "、".join(f"{name}×{n}" for name, n in cnt.items()) or "无"
-        lines.append(
-            f"◐ {p['name']}　已记录 {p['draws']}/{p['num']} 抽"
-            f"　官方已删 {p['missing']} 抽　已知五星 {names}")
-        inferred = p.get("inferred_five") or []
-        if inferred:
-            items = "、".join(
-                f"{x['name']}×{int(x.get('count') or 0)}"
-                for x in inferred)
-            lines.append(f"　推定缺失五星：{items}")
     for x in data.get("excluded") or []:
         if str(x.get("gid")) in partial_ids:
             continue

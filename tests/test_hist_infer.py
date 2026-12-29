@@ -109,10 +109,31 @@ def test_recent_record_shows_partial_pool_and_inferred_five(monkeypatch):
     names = {x["name"] for x in p["inferred_five"]}
     assert names == {"领主洛格雷斯", "诸葛孔明"}
     assert "官方已删除最早 100 抽" in data["cap_note"]
+    # 部分记录放进「最近抽卡明细」，不再单独开一节
+    shown = [x for x in data["pools"] if x.get("partial")]
+    assert len(shown) == 1 and shown[0]["gid"] == "1"
     text = rr.text(data)
-    assert "部分记录" not in text or "◐" in text
-    assert "已记录 506/606 抽" in text and "推定缺失五星" in text
+    assert "◐ " in text
+    assert "已记录 506/606 抽" in text and "因官方限制 500 条，缺失 100 条" in text
+    assert "推定缺失五星" in text
     h = rrc.html(data, 0)
-    assert "部分记录" in h and "推定" in h
-    assert "已记录" in h and "官方单池履历约 500 条" in h
-    assert "{{" not in h
+    assert "pb partial" in h
+    assert "因官方限制 500 条，缺失 100 条" in h
+    assert "推定" in h
+    # 御主信息下面不再重复提示官方删除
+    assert "官方已删除最早" not in h
+    # 抽卡总结：缺失五星也展示，但不显示抽数；首个已知五星抽数不可核实也不显示
+    sp = [x for x in data["sum_pools"] if x.get("partial")]
+    assert len(sp) == 1
+    cards = sp[0]["cards"]
+    assert len(cards) == 6
+    inferred = [c for c in cards if c.get("inferred")]
+    assert len(inferred) == 2
+    assert all(not c.get("cost_verified") and int(c.get("cost") or 0) == 0
+               for c in inferred)
+    known = [c for c in cards if not c.get("inferred")]
+    assert len(known) == 4
+    assert any(not c.get("cost_verified") for c in known)
+    assert any(c.get("cost_verified") for c in known)
+    assert "<span class=\"finfer\">推定</span>" in h
+    assert "0抽" not in h
