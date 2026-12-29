@@ -2319,6 +2319,7 @@ def profile_html(model: dict) -> str:
         "FIVE_ALL": str(model.get("five", 0)),
         "CLASS_ROWS": class_rows or '<div class="hint">暂无职阶数据</div>',
         "GRAND": grand,
+        "GRAND_CSS": grand_view.BOARD_CSS,
     }.items():
         html = html.replace("{{%s}}" % key, val)
     left = [m for m in html.split("{{") if "}}" in m and m.split("}}")[0].isupper()]

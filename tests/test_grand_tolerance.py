@@ -22,12 +22,39 @@ def test_ce_rows_fill_blank_when_only_one():
     assert html.count("gbempty") == 2
 
 
-def test_empty_seat_shows_plain_card_back():
+def test_empty_seat_shows_class_card_back():
     html = grand_view._card_board({"slot": "ex1", "empty": True}, 0)
-    assert html == '<div class="gbs"><div class="gbc gbvac"></div></div>'
+    assert html == ('<div class="gbs"><div class="gbc gbvac">'
+                    '<img class="gbback" src="../assets/grand/grand_extra_class_select.png">'
+                    '</div></div>')
     assert "emblems/" not in html          # 空席不显示职阶纹章（EX 席可能对应多个职阶）
+    assert "grand_extra_class_select_b.png" not in html
     for bad in ("gic2", "gnp2", "gblv2", "gbces"):
         assert bad not in html             # 空席只有卡背，不显示图标/宝具/等级/礼装
+
+
+def test_card_back_maps_regular_and_extra_slots():
+    assert grand_view.card_back_for({"slot": "saber"}) == "grand_saber_select.png"
+    assert grand_view.card_back_for({"slot": "lancer", "cls": "lancer"}) == "grand_lancer_select.png"
+    assert grand_view.card_back_for({"slot": "ex1"}) == "grand_extra_class_select.png"
+    assert grand_view.card_back_for({"slot": "ex2"}) == "grand_extra_class_select_b.png"
+    assert grand_view.card_back_for({"cls": "pretender"}) == "grand_extra_class_select.png"
+
+
+def test_missing_ce_slots_show_card_back_slices():
+    g = {"slot": "saber", "cls": "saber", "ces": [_ce(9408990, 1)]}
+    html = grand_view._ce_rows(g, grand_view.card_back_for(g))
+    assert html.count('class="gbce gbempty"') == 2
+    assert html.count('src="../assets/grand/grand_saber_select.png"') == 2
+    assert 'style="top:-250px"' in html
+    assert 'style="top:-294px"' in html
+
+
+def test_non_empty_seat_has_card_back_behind_art():
+    g = {"slot": "archer", "cls": "archer", "name": "A", "lv": 100, "np": 1,
+         "face": "face_1.png", "ces": [{"slot": 1, "face": "ce_1.png"}]}
+    html = grand_view._card_board(g, 1)
+    assert html.index('class="gbback" src="../assets/grand/grand_archer_select.png"') < html.index("gbart")
 
 
 def test_stale_empty_grand_row_and_missing_lancer_render_nine_slots():
@@ -51,6 +78,29 @@ def test_stale_empty_grand_row_and_missing_lancer_render_nine_slots():
     assert html.count('class="gbc gbvac"') == 1
     assert "cls_unknown.png" not in html
     assert 'class="gblv2">0<' not in html
+
+
+def test_profile_and_journey_share_grand_board_css_and_card_backs():
+    from pathlib import Path
+    from core import account_card, journey_card
+    from core.journey_card import TEMPLATE as JOURNEY_TEMPLATE
+
+    profile_tpl = Path(account_card.PROFILE_TEMPLATE).read_text(encoding="utf-8")
+    journey_tpl = JOURNEY_TEMPLATE.read_text(encoding="utf-8")
+    assert "{{GRAND_CSS}}" in profile_tpl and "{{GRAND_CSS}}" in journey_tpl
+    assert ".grow.board{" not in profile_tpl and ".grow.board{" not in journey_tpl
+
+    phtml = account_card.profile_html({
+        "name": "测试", "grand": [{"slot": "saber", "cls": "saber", "name": "A"}],
+    })
+    jhtml = journey_card.journey_html({
+        "grand": [{"slot": "saber", "cls": "saber", "name": "A"}],
+    })
+    for html in (phtml, jhtml):
+        assert "{{GRAND_CSS}}" not in html
+        assert ".gbc .gbback{" in html
+        assert "grand_saber_select.png" in html
+        assert 'src=""' not in html
 
 
 def test_ce_is_mb_prefers_limit_count():
