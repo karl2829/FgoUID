@@ -59,7 +59,7 @@
 
 - 指令：私聊 `fgo账号密码登录`（别名 `fgo密码登录`）→ 回复一次性链接 `{FGOUID_LOGIN_URL}/fgo/i/{token}`；
   token 10 分钟有效、绑定 QQ、仅内存；同一 QQ 再发会让旧链接失效；只有白名单 QQ 能用；
-- 配置：`FGOUID_LOGIN_URL` 页面基址（支持 `https://`；不配回退 GsCore `HOST:PORT`）；
+- 配置：`FGOUID_LOGIN_URL` 页面基址（支持 `https://`；不配回退 GsCore `HOST:PORT`；生产为 `https://fgo.login.karlhub.cn`）；
   `FGOUID_LOGIN_REDIRECT` 成功后的跳转地址（默认 GitHub 仓库页）；
 - 页面：账号 / 密码 / 区服（安卓·苹果·渠道）/「记住我」→ `POST /fgo/api/login`；
 - 验证码（游戏 SDK 返回 code 时）：
@@ -324,3 +324,4 @@ python3 tools/self_login.py probe --rg
 | 2026-12-16 | **白名单 + `记住我`**：白名单里的 QQ 才记；管理员不再特殊；多人按 QQ 分开存；`fgo登出` 只删自己 |
 | 2026-12-16 | 白名单可用管理员指令维护：`fgo添加白名单` / `fgo删除白名单` / `fgo白名单列表`（`remember_uids.json`）；环境变量为只读兜底 |
 | 2026-12-29 | 新增账号密码网页登录（白名单）：`fgo账号密码登录`、游戏 SDK 密码 + geetest、区服、记住我、跳转 GitHub、复用同步 |
+| 2026-12-30 | 生产启用 HTTPS 域名 `https://fgo.login.karlhub.cn`（nginx 仅反代 `/fgo/` 到 GsCore 8765） |

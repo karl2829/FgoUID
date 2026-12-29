@@ -34,8 +34,8 @@
 - 新增 `core/web_login.py`、`web/{login,captcha,expired}.html`、`fgo_password_login` 指令与三条路由；
   `core/passport.py` 增加 `CaptchaRequired` / `start_captcha` / `build_verification`；
   `_login_sync_job` 支持 `bot=None`。
-- 部署需设置 `FGOUID_LOGIN_URL`（当前生产用 `http://<服务器>:8765`；**明文 HTTP 传密码有被窃听风险**，
-  有 TLS 反代后应改成 `https://` 地址）。
+- 部署需设置 `FGOUID_LOGIN_URL`；生产已启用 `https://fgo.login.karlhub.cn`（本机 nginx 仅把 `/fgo/`
+  反代到 GsCore 8765，HTTP 跳转 HTTPS，Let's Encrypt 证书自动续期）。
 - 协议（游戏 SDK / geetest）变化或风控策略变化时该入口可能失效；扫码登录仍是默认主路径。
 - 白名单、记住我、凭据存储规则不变；普通用户仍看不到该功能。
 

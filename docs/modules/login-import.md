@@ -134,7 +134,7 @@ depends: []
 | 会话有效期 | 游戏侧 | 过期需重登 |
 | `FGOUID_IMPORT_FILE_TTL` | 300 秒 | 私聊文件暂存有效期（最少 30 秒） |
 | `FGOUID_IMPORT_FILE_MAX_MB` | 64 MB | 私聊文件下载/读取大小上限 |
-| `FGOUID_LOGIN_URL` | GsCore `HOST:PORT` | 账号密码登录页基址（支持 `https://`；线上建议显式配置） |
+| `FGOUID_LOGIN_URL` | GsCore `HOST:PORT` | 账号密码登录页基址（支持 `https://`；生产为 `https://fgo.login.karlhub.cn`） |
 | `FGOUID_LOGIN_REDIRECT` | `https://github.com/karl2829/FgoUID` | 网页登录成功后的跳转地址 |
 
 ## 8. 验证
@@ -243,6 +243,8 @@ python tools/self_login.py forget --qq <QQ>     # 只删这个人的凭据（不
 
 **路由**（挂在 GsCore FastAPI app 上，同 `XutheringWavesUID` 的 `/waves/i/{token}` 做法）：
 `GET /fgo/i/{token}`（页面）、`GET /fgo/captcha-frame`（geetest sandbox 框架）、`POST /fgo/api/login`（提交）。
+生产通过本机 nginx 域名 `https://fgo.login.karlhub.cn` 只反代 `/fgo/` 到 GsCore 8765（其它路径 404，
+HTTP 301 到 HTTPS，证书 Let's Encrypt 自动续期）。
 
 **配置**
 
@@ -296,3 +298,4 @@ python tools/self_login.py forget --qq <QQ>     # 只删这个人的凭据（不
 | 2026-12-29 | 同步写档保留旧年度快照：`snapshot.carry_forward(old, new)` 合并 `snapshots`/`snapshots_at` 并保留 `year_agg`/`prev_saved_at`，避免跨年首次同步冲掉上一年数据；已修复线上 7 个账号 | 本次 |
 | 2026-12-29 | 年度快照口径接入 `core/game_year.py`（`snapshots` 按游戏年度）；新增 `tools/annual_snapshot.py` 跨年冻结现有用户数据；流程见 `YEARLY-ROLLOVER.md` | 本次 |
 | 2026-12-29 | 新增「账号密码网页登录」（白名单、游戏 SDK 账号密码 + geetest、区服选择、记住我、跳转 GitHub、复用同步） | 本次 |
+| 2026-12-30 | 生产启用 HTTPS 域名 `https://fgo.login.karlhub.cn`（nginx 只反代 `/fgo/` 到 GsCore 8765，HTTP→HTTPS）；代码未变 | 本次 |
