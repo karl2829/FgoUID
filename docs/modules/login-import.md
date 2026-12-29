@@ -291,6 +291,7 @@ python tools/self_login.py forget --qq <QQ>     # 只删这个人的凭据（不
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/login_import.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
 | 2026-12-20 | 链接导入只允许公开 http(s) 主机并校验重定向/大小，URL 下载移入线程；抓包解码增加解压上限；用户档案/索引/会话改为原子落盘；管理员判定统一走 GsCore `masters`；记住登录白名单环境变量改名为 `FGOUID_WHITELIST_UIDS`（旧名 `FGOUID_REMEMBER_UIDS` 兼容），不授予管理员权限 | 本次 |
 | 2026-12-22 | `meta.usv_raw` 合并改走 `core/usv.py::merge_rows`：同一 `svtId` 多副本 `lv` 取最高（原按行序覆盖会丢弃高等级副本），最早 `createdAt` 与宝具累加保持不变；旧档需 `fgo刷新` 重建 | 本次 |
+| 2026-12-29 | 修复扫码登录后同步结束消息/卡片不发：`_login_sync_job` 内部 `_send` 误递归调用自己，改为 `await bot.send(payload)`；同步本身此前已落盘，只是结束提示与默认卡被吞 | 本次 |
 | 2026-12-29 | 同步写档保留旧年度快照：`snapshot.carry_forward(old, new)` 合并 `snapshots`/`snapshots_at` 并保留 `year_agg`/`prev_saved_at`，避免跨年首次同步冲掉上一年数据；已修复线上 7 个账号 | 本次 |
 | 2026-12-29 | 年度快照口径接入 `core/game_year.py`（`snapshots` 按游戏年度）；新增 `tools/annual_snapshot.py` 跨年冻结现有用户数据；流程见 `YEARLY-ROLLOVER.md` | 本次 |
 | 2026-12-29 | 新增「账号密码网页登录」（白名单、游戏 SDK 账号密码 + geetest、区服选择、记住我、跳转 GitHub、复用同步） | 本次 |
