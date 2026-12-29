@@ -330,3 +330,22 @@ def test_repair_then_ledger_counts_latest_draw(monkeypatch):
     row = next(p for p in data["pools"] if p["gid"] == "5004288")
     assert row["draws"] == 2 and row["recorded"] == 2
     assert row["counted"] is True and row["reason"] == ""
+
+
+def test_pool_cap_state_detects_official_limit_and_near_cap():
+    """官方单池约 500 条：606/506 判上限，450 抽未满判接近，716/716 完整不误报。"""
+    from core.hist_store import CAP_WARN_AT, OFFICIAL_CAP, pool_cap_state
+
+    rows = [[1, 100, i] for i in range(506)]
+    st = pool_cap_state(rows, 606)
+    assert st["cap_hit"] is True and st["missing"] == 100
+    assert st["near_cap"] is False
+    near = pool_cap_state([[1, 100, i] for i in range(CAP_WARN_AT)], CAP_WARN_AT)
+    assert near["near_cap"] is True and near["cap_hit"] is False
+    full = pool_cap_state([[1, 100, i] for i in range(716)], 716)
+    assert full["cap_hit"] is False and full["near_cap"] is False
+    assert full["missing"] == 0
+    # 贵一般缺口（远低于约 500 条）不能被误判成官方上限
+    gap = pool_cap_state([[1, 100, i] for i in range(100)], 300)
+    assert gap["cap_hit"] is False and gap["missing"] == 200
+    assert OFFICIAL_CAP == 500

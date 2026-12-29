@@ -23,6 +23,12 @@ GAP_VER = 2
 KEEP_DAYS = 400
 MAX_ROWS = 200_000
 
+# 官方单池召唤履历：弹窗明示「记录保持时间 60 日，超过 500 条后从最早记录开始删除」。
+# 实际返回按抽卡批次截断，落点约 506/507 张卡；判定时留一点批次余量。
+OFFICIAL_CAP = 500
+CAP_WARN_AT = 450
+CAP_RETAIN_MIN = 490
+
 
 def _rows_range(hist: dict) -> tuple[int, int, int]:
     """(最早时间, 最晚时间, 总条数)"""
@@ -286,6 +292,28 @@ def pool_cards(rows: list) -> int:
         if _row_key(r)[0] == 1:
             n += 1
     return n
+
+
+def pool_cap_state(rows: list, num: int = 0,
+                   base: dict | None = None) -> dict:
+    """官方单池 500 条履历上限的风险状态。
+
+    - ``cap_hit``：抽数已超过 500 且现存卡行数落在约 500 条（>= ``CAP_RETAIN_MIN``），
+      说明更早记录已被官方滚动窗口删除；不用于普通断档。
+    - ``near_cap``：卡行 == 抽数，且抽数进入提醒区间（450~500）。
+    ``base`` 保留给调用方统一传参；官方删除与首次基线无误时 ``cards == num`` 的池
+    （如先同步后累积到 716 抽）不会被判为 cap_hit。
+    """
+    cards = pool_cards(rows)
+    num = int(num or 0)
+    missing = max(0, num - cards)
+    cap_hit = bool(num > OFFICIAL_CAP and cards < num
+                   and cards >= CAP_RETAIN_MIN)
+    near_cap = bool(cards == num and num > 0
+                    and CAP_WARN_AT <= num <= OFFICIAL_CAP)
+    return {"cards": cards, "num": num, "missing": missing,
+            "cap_hit": cap_hit, "near_cap": near_cap,
+            "official_cap": OFFICIAL_CAP, "warn_at": CAP_WARN_AT}
 
 
 def pool_health(rows: list, num: int = 0,

@@ -4,7 +4,7 @@ title: 抽卡记录
 status: stable
 updated: 2026-12-29
 code: [core/class_icons.py, core/login.py, core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/gacha_featured.py, core/gacha_types.py, core/rating.py, core/poolname.py, core/account_card.py, commands/gacha_history.py, commands/runtime.py]
-tests: [tests/test_master_avatar_fallback.py, tests/test_class_icons.py, tests/test_hist_store.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_pool_window.py, tests/test_gacha_types.py]
+tests: [tests/test_master_avatar_fallback.py, tests/test_class_icons.py, tests/test_hist_store.py, tests/test_hist_infer.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_pool_window.py, tests/test_gacha_types.py]
 depends: [login-import, gacha-event]
 ---
 
@@ -181,6 +181,22 @@ depends: [login-import, gacha-event]
   - 不完整只影响该池的精确展示，不牵连其它池。
 - 开关：`fgo设置抽卡记录 开/关`。关闭后不落盘、不做断档判断、不注册整理任务（仍照常拉来渲染近期卡池）。
 
+#### 5.9.1 官方单池约 500 条上限（2026-12-29 抓包确认）
+
+- 国服客户端（2.129.0）召唤记录弹窗明示：**记录保持时间 60 日，超过 500 条后从最早记录开始删除**。
+- `gachadrawhistory` 请求只有 `gachaId`，没有分页/游标参数；客户端重启后打开履历、滚到最老记录也只有一次请求。响应按抽卡批次截断，实际常见落点 506/507 张卡（额外赠物行不计入 `num`）。
+- 60 天窗口与单池 500 条是两个独立限制：50 天前的小池仍能正常返回，不能把当天缺记录归因于 60 天窗口。
+- 服务端仍**永不删除已存历史**；只要在首次超过上限前同步过，之后可累积到 500 条以上（实测 254 抽时同步、最终完整保留 716 抽）。首次同步时已经超限的旧记录无法通过任何参数补回。
+- 判定与提醒：
+  - `hist_store.pool_cap_state`：`num > 500` 且 `cards < num` 且卡行数 ≥ 490 判 `cap_hit`；`cards == num` 且 450 ≤ num ≤ 500 判 `near_cap`；友情点池不参与。
+  - 同步/登录完成后（`recent_record.cap_warning_text`）发提醒；抽卡记录卡顶部、部分记录区、抽卡明细顶部/行内也展示。
+  - 抽卡记录卡的**部分记录**区保留该池已知的 506/507 抽及已保存五星，明确「官方已删 N 抽、不计入精确出货率」；不把其并入核实总抽/出货率，也不隐藏。
+- 缺失五星逆推（`core/hist_infer.py::annotate`）：
+  - 只用于 `cap_hit` 且卡池起止时间已知的池；用当前 `totalGetNum` − 上一年度快照 − 当前年度已保存逐抽中该五星数量，得到未入账数量。
+  - 仅当该五星的 `userSvt.updatedAt`（退化 `createdAt`）落在该池缺失窗口，候选池唯一，且数量不超过缺失抽数时，才写入 `inferred_five`，标「推定」；不改已知五星、不补非五星、不伪造逐抽行。
+  - 没有上一年快照、时间不在窗口或存在多个候选池时不归属，宁可留空。
+  - 实测样例：606 抽仅存 506 抽，图鉴/快照反推缺失 1 个领主洛格雷斯（18:31:53）+1 个诸葛孔明（18:37:00），与玩家实际 6 个五星一致；其余 98 张非五星无法确定。
+
 ### 5.10 抽卡记录的精确口径（现行）
 
 - **核实门槛**（`recent_record._verify`，全部满足才算「已统计」）：
@@ -269,7 +285,8 @@ depends: [login-import, gacha-event]
 | 福袋 | `fix_bag_attribution` | 容量与双黄 |
 | 时间轴 | `core/timeline.py` + `timeline_card.py` | `meta.monthly` 或现算 |
 | 存储 | `core/hist_store.py` | 历史快照/逐抽 |
-| 最近记录 | `core/recent_record.py` | 核实池筛选 + 有效统计起点 + 统计汇总 |
+| 最近记录 | `core/recent_record.py` | 核实池筛选 + 有效统计起点 + 统计汇总 + 部分记录/上限提醒 |
+| 缺失五星 | `core/hist_infer.py` | 图鉴累计 + 上一年快照 + 获得时间 → 推定的缺失五星（仅官方上限池） |
 | 卡池类型/来源 | `core/gacha_types.py` | 4 类池 + 特殊池 `available` 名单判定 |
 | UP 名单补录 | `core/gacha_featured.py::load` | 年记录与最近记录共用 `overrides/gacha_featured.json` |
 | 最近卡面 | `core/recent_record_card.py` + `templates/recent_record_card.html` | 身份卡 / 统计周期 / 数据汇总 / 抽卡总结 / 明细 |
@@ -296,7 +313,7 @@ depends: [login-import, gacha-event]
 
 ## 8. 验证
 
-- 测试：`tests/test_year_pools.py`、`tests/test_pool_window.py`、`tests/test_timeline.py`、`tests/test_hist_store.py`、`tests/test_recent_record.py`、`tests/test_draw_ledger.py`、`tests/test_gacha_rank.py`、`tests/test_gacha_types.py`
+- 测试：`tests/test_year_pools.py`、`tests/test_pool_window.py`、`tests/test_timeline.py`、`tests/test_hist_store.py`、`tests/test_hist_infer.py`、`tests/test_recent_record.py`、`tests/test_draw_ledger.py`、`tests/test_gacha_rank.py`、`tests/test_gacha_types.py`
   - 逐抽混池：`tests/test_hist_store.py` 覆盖 `filter_hist_rows` 按行内 `gachaId` + 卡池开放窗口拆分无 `gachaId` 的轮换系列、`_hist_windows` 读库/`userGacha` 兜底、`fetch_histories` 落盘前按窗口过滤、`pools_needing_repair` / `apply_repairs` 重拉替换旧脏池；含 int 键 `live` 的回归用例。
 - 手工：`fgo抽卡记录`、`fgo抽卡明细`、`fgo年抽卡记录` / `fgo2026抽卡记录`、`fgo全部抽卡记录`、`fgo时间轴`、`fgo抽卡排行` / `fgo抽卡排行非`；与 Chaldea 对账（DATA-RULES 第五节）。
 
@@ -444,6 +461,7 @@ depends: [login-import, gacha-event]
 ## 9. 已知限制与坑
 
 - 逐抽只有 60 天：更早的池只能靠累计次数 + 年度快照，归属会标「未确定」。
+- 单池官方履历约 500 条（界面明示，超过后删最早记录），且接口没有分页；首次同步时已超限的早期记录无法补回。已同步过的服务端历史可累积超过 500 条；部分记录会单独展示，缺失五星按图鉴/快照推定并标「推定」，非五星不伪造。
 - `fgo导入` 的 `topLogin` 不含逐抽明细：抽卡明细卡可展示导入/模型中的池抽数，但全部未统计、核实抽数为 0，直到扫码或 `fgo刷新` 补到 `hist`。
 - 最近抽卡明细同理：只能覆盖 60 天内还有卡行的池；因此明细池数通常少于年记录框数。
 - 断档不再清空旧数据，但精确统计从断档后重新起算；卡片会显式标「记录不完整」。
@@ -465,6 +483,7 @@ depends: [login-import, gacha-event]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-29 | 官方单池 500 条上限：新增 `hist_store.pool_cap_state`、同步/卡片提醒；抽卡记录卡新增「部分记录」区保留已知 506/507 抽且不计入精确统计，抽卡明细标注官方上限原因；新增 `core/hist_infer.py` 用图鉴累计/上一年度快照/获得时间逆推缺失五星并标「推定」；补 `test_hist_infer.py` 等回归；抓包确认接口只有 `gachaId`、无分页 | 本次 |
 | 2026-12-28 | 共享 `core/account_card.py` 修正档案卡魔力棱镜图标（模板改用道具 id 3）；抽卡记录模型/口径未变 | 本次 |
 | 2026-12-27 | 共享 `commands/runtime.py` 接入运行时 DB 自动更新（bootstrap/数据目录）与本模块共享的 `core/db.py` DB 路径选择，本模块行为未变 | 本次 |
 | 2026-12-27 | 共享 `commands/runtime.py` 新增预热自动补齐/查询后立绘预取，本模块行为未变 | 本次 |
