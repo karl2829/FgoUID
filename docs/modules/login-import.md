@@ -299,3 +299,4 @@ HTTP 301 到 HTTPS，证书 Let's Encrypt 自动续期）。
 | 2026-12-29 | 年度快照口径接入 `core/game_year.py`（`snapshots` 按游戏年度）；新增 `tools/annual_snapshot.py` 跨年冻结现有用户数据；流程见 `YEARLY-ROLLOVER.md` | 本次 |
 | 2026-12-29 | 新增「账号密码网页登录」（白名单、游戏 SDK 账号密码 + geetest、区服选择、记住我、跳转 GitHub、复用同步） | 本次 |
 | 2026-12-30 | 生产启用 HTTPS 域名 `https://fgo.login.karlhub.cn`（nginx 只反代 `/fgo/` 到 GsCore 8765，HTTP→HTTPS）；代码未变 | 本次 |
+| 2026-12-30 | 修复登录页 geetest iframe 高度 330→450（320x410 的提示/确认按钮被裁掉），移动端加宽验证码容器 | 本次 |

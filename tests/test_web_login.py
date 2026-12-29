@@ -175,6 +175,7 @@ def test_pages_render():
     assert 'sandbox="allow-scripts"' in page
     assert "access_key" not in page
     assert "账号登录" in page
+    assert "height: 450px" in page        # geetest 点击验证码 320x410，不能被 iframe 裁掉
     assert "__TOKEN__" not in page
     assert "链接已失效" in web_login.render_expired_page()
     frame = web_login.render_captcha_frame()
