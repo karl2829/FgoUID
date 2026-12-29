@@ -57,12 +57,21 @@ def test_help_card_shows_unified_forms():
     assert "fgo拉黑" in html or "fgo问题" in html
 
 
-def test_summary_new_user_fallback_and_plain_no_data_notice():
+def test_summary_strict_window_and_rebuilds_for_new_users():
     src = (ROOT / "commands" / "summary.py").read_text(encoding="utf-8")
-    assert "summary_mod.resolve_year" in src
+    assert "year != open_year" in src
+    assert "summary_mod.restore_model" in src
     assert "summary_mod.no_data_text" in src
+    assert "resolve_year" not in src
     assert "游戏只在当年度同步时保留明细" not in src
     assert "可以看今年的" not in src
+
+
+def test_sync_archives_previous_year_for_new_user_in_window():
+    src = (ROOT / "commands" / "runtime.py").read_text(encoding="utf-8")
+    assert '_summary_mod.window_year()' in src
+    assert 'meta["prev_model"] = tmp' in src
+    assert 'old_model is None or old_year > open_year' in src
 
 
 def test_logout_clears_session():

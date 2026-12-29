@@ -83,28 +83,71 @@ def test_window_open_dec_27_to_jan_15_with_2026_early_open():
     assert summary.window_year(datetime(2025, 12, 27)) == 2025
 
 
-def test_resolve_year_falls_back_to_current_model_for_new_user():
-    # 跨年后首次同步的新用户只有 2027 当前模型、没有 2026 的 prev_model：
-    # 默认请求回退当前年度；显式年份不回退。
-    assert summary.resolve_year(2026, 2027) == 2027
-    assert summary.resolve_year(2026, 2027, explicit=True) == 2026
-    assert summary.resolve_year(2026, 2026) == 2026
-    assert summary.resolve_year(2026, 2025) == 2026
-    assert summary.resolve_year(2026, 0) == 2026
-    assert summary.resolve_year(0, 2027) == 0
-
-
 def test_no_data_text_only_says_missing_year():
     assert summary.no_data_text(2026) == "没有 2026 年的抽卡数据"
     assert "明细" not in summary.no_data_text(2026)
     assert "可以看" not in summary.no_data_text(2026)
 
 
+def test_restore_model_rebuilds_previous_year_for_new_user():
+    """跨年后首次同步的新用户只有 2027 模型，窗口内仍可重建 2026 总结。"""
+    from core import account_card, game_year
+    from core.db import _conn
+
+    start26, end26 = game_year.year_bounds(2026)
+    con = _conn()
+    try:
+        row = con.execute(
+            "SELECT id FROM gacha_names WHERE COALESCE(region,'CN')='CN'"
+            " AND gacha_type='stone' AND started_at >= ? AND started_at < ?"
+            " ORDER BY started_at LIMIT 1", (start26, end26)).fetchone()
+        assert row is not None
+        p26 = int(row[0])
+    finally:
+        con.close()
+
+    sid26, sid27 = 605100, 100100        # 2026 新获得 / 2026 的年度之外获得
+    got26 = _ts(2026, 10, 20)
+    got27 = _ts(2027, 1, 5)
+    profile = {
+        "year": 2027, "name": "测试御主", "lv": 190, "uid": "100000001",
+        "friend_code": "100000001", "start": "2016-10-13", "login_days": 3000,
+        "seq_days": 100, "gender": "female", "base": {"act": 150}, "push": {},
+        "_saved_at": _ts(2027, 1, 5),
+    }
+    meta = {
+        "coll_raw": {
+            str(sid26): {"createdAt": _ts(2026, 9, 24), "getNum": 1,
+                         "totalGetNum": 1, "treasureDeviceLv1": 1},
+            str(sid27): {"createdAt": _ts(2026, 10, 1), "getNum": 1,
+                         "totalGetNum": 1, "treasureDeviceLv1": 1},
+        },
+        "usv_raw": {
+            str(sid26): {"createdAt": got26, "np_max": 1},
+            str(sid27): {"createdAt": got27, "np_max": 1},
+        },
+        "sync": {"nums": {str(p26): 100}, "hist": {}},
+    }
+    restored = summary.restore_model(profile, meta, 2026)
+    assert restored["year"] == 2026
+    assert restored["_saved_at"] == profile["_saved_at"]
+    ids = {int(g["svt_id"]) for g in restored["grid_year"]}
+    assert sid26 in ids and sid27 not in ids
+    assert restored["year_mine"] == 1
+    assert restored["year_all"] == account_card.year_five_total(2026)
+    assert restored["battles"] == {}
+    data = summary.build(restored, saved_at=restored["_saved_at"], region="安卓",
+                         uid="x", meta=meta)
+    assert data and data["year"] == 2026
+    assert data["draws"] == 100 and data["five"] == 1
+
+
 def test_release_notice_uses_open_day():
     text = summary.release_notice(datetime(2026, 12, 14))
     assert "12 月 24 日" in text and "终章" not in text
-    assert "fgo年终总结 2025" in text
-    assert "12 月 27 日" in summary.release_notice(datetime(2027, 6, 1))
+    assert "往年" not in text and "2025" not in text
+    later = summary.release_notice(datetime(2027, 6, 1))
+    assert "12 月 27 日" in later and "往年" not in later and "2025" not in later
     assert summary.open_day() in (24, 27)
     assert summary.open_day(2026) == 24 and summary.open_day(2027) == 27
 
