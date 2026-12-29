@@ -68,12 +68,6 @@ def html(data: dict, saved_at: int = 0) -> str:
     m_face = str(master.get("face") or "")
     m_img = (f'<img src="../assets/{_html.escape(m_face)}">' if m_face
              else '<div class="noimg"></div>')
-    cap_note = str(data.get("cap_note") or "").strip()
-    warn_block = ""
-    if cap_note:
-        warn_block = ('<div class="warnbar">'
-                      + "<br>".join(_html.escape(x) for x in cap_note.splitlines())
-                      + '</div>')
     repl = {
         "TODAY": _html.escape(today),
         "DATA_AT": _html.escape(data_at),
@@ -83,7 +77,6 @@ def html(data: dict, saved_at: int = 0) -> str:
         "NO": str(int(data.get("uncounted") or 0)),
         "LIMIT": str(int(data.get("limit") or 0)),
         "ROWS": _rows(data),
-        "WARN_BLOCK": warn_block,
         "MASTER_IMG": m_img,
         "MASTER_NAME": player_identity.name_html(master),
         "MASTER_LV": str(int(master.get("lv") or 0)),
