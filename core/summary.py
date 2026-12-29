@@ -115,31 +115,137 @@ def release_notice(now: datetime | None = None) -> str:
     day = open_day(now.year)
     if now.month == OPEN_MONTH and now.day < day:
         return (f"年终总结预计 12 月 {day} 日开放。\n"
-                "开放后发 fgo年终总结 即可查看今年；往年可发 fgo年终总结 2025。\n"
+                "开放后发 fgo年终总结 即可查看今年。\n"
                 "期间可以先看：fgo抽卡记录 / fgo时间轴。")
-    return (f"年终总结在 12 月 {OPEN_DAY} 日 ~ 次年 {CLOSE_MONTH} 月 {CLOSE_DAY} 日开放。\n"
-            "想看往年可以直接发：fgo年终总结 2025")
-
-
-def resolve_year(requested_year: int, model_year: int, explicit: bool = False) -> int:
-    """年终总结实际展示年份。
-
-    显式请求年份不回退；默认请求缺少窗口年份（如 2026）但当前模型已进入
-    更晚年度（如跨年后首次同步的新用户只有 2027）时，回退到当前年度模型。
-    """
-    try:
-        requested = int(requested_year or 0)
-        current = int(model_year or 0)
-    except (TypeError, ValueError):
-        return 0
-    if explicit:
-        return requested
-    return current if requested > 0 and current > requested else requested
+    return f"年终总结在 12 月 {OPEN_DAY} 日 ~ 次年 {CLOSE_MONTH} 月 {CLOSE_DAY} 日开放。"
 
 
 def no_data_text(year: int) -> str:
     """年终总结无可用数据时的提示；只说明年份，不带额外说明或引导。"""
     return f"没有 {int(year)} 年的抽卡数据"
+
+
+def restore_model(model: dict, meta: dict, year: int) -> dict:
+    """用当前快照 + 已存 meta 重建上一游戏年度模型（新用户跨年后兜底）。
+
+    只用于窗口内且缺少 ``prev_model`` 的情况。当前快照能提供身份、收藏与
+    抽数，``meta`` 能提供已合并的持有/图鉴原始字段和最近逐抽；但
+    ``meta.quest_clear`` 只保留前 20 条，无法还原完整战历，因此重建结果
+    不伪造战历（留空，由下次 ``fgo刷新`` 补全）。缺原始快照时返回空 dict。
+    """
+    profile = model or {}
+    meta = meta or {}
+    try:
+        target = int(year)
+    except (TypeError, ValueError):
+        return {}
+    if not profile or target <= 0:
+        return {}
+    sync = meta.get("sync") or {}
+    coll_raw = meta.get("coll_raw") or {}
+    usv_raw = meta.get("usv_raw") or {}
+    if not isinstance(coll_raw, dict) or not isinstance(usv_raw, dict):
+        return {}
+    if not coll_raw and not usv_raw:
+        return {}
+
+    coll = []
+    for key, row in coll_raw.items():
+        if not isinstance(row, dict):
+            continue
+        try:
+            sid = int(key)
+        except (TypeError, ValueError):
+            continue
+        coll.append({"svtId": sid, **row})
+    usv = []
+    for key, row in usv_raw.items():
+        if not isinstance(row, dict):
+            continue
+        try:
+            sid = int(key)
+        except (TypeError, ValueError):
+            continue
+        usv.append({
+            "svtId": sid,
+            "createdAt": int(row.get("createdAt") or 0),
+            "treasureDeviceLv1": int(row.get("np_max") or row.get("treasureDeviceLv1") or 1),
+        })
+    gacha = []
+    for key, n in (sync.get("nums") or {}).items():
+        try:
+            gacha.append({"gachaId": int(key), "num": int(n or 0)})
+        except (TypeError, ValueError):
+            continue
+
+    hist: dict[str, list[dict]] = {}
+    for key, rows in (sync.get("hist") or {}).items():
+        converted = []
+        for row in rows or []:
+            if isinstance(row, dict):
+                g = row.get("giftType")
+                o = row.get("objectId")
+                t = row.get("createdAt")
+            elif isinstance(row, (list, tuple)) and len(row) >= 3:
+                g, o, t = row[0], row[1], row[2]
+            else:
+                continue
+            try:
+                converted.append({"giftType": int(g or 0), "objectId": int(o or 0),
+                                  "createdAt": int(t or 0)})
+            except (TypeError, ValueError):
+                continue
+        if converted:
+            hist[str(key)] = converted
+
+    base = profile.get("base") or {}
+    push = profile.get("push") or {}
+    start = str(profile.get("start") or "")
+    try:
+        start_ts = int(datetime.strptime(start[:10], "%Y-%m-%d").timestamp()) if start else 0
+    except (TypeError, ValueError, OverflowError, OSError):
+        start_ts = 0
+    uid = str(profile.get("friend_code") or profile.get("uid") or "")
+    ug = {
+        "name": profile.get("name") or "",
+        "lv": profile.get("lv") or 0,
+        "userId": uid,
+        "friendCode": uid,
+        "createdAt": start_ts,
+        "genderType": profile.get("gender") or "",
+        "actMax": int(base.get("act") or 0),
+        "pushUserSvtId": int(push.get("svt_id") or 0),
+        "favoriteUserSvtId": int(push.get("svt_id") or 0),
+        "stone": int(base.get("stone") or 0),
+        "freeStone": int(base.get("free_stone") or 0),
+        "chargeStone": int(base.get("charge_stone") or 0),
+        "qp": int(base.get("qp") or 0),
+        "friendKeepBase": int(base.get("friend_head") or 0),
+        "svtKeepBase": int(base.get("svt_head") or 0),
+        "mana": int(base.get("mana") or 0),
+        "rarePri": int(base.get("rare_pri") or 0),
+    }
+    rep = {
+        "userGame": [ug],
+        "userLogin": [{"totalLoginCount": int(profile.get("login_days") or 0),
+                       "seqLoginCount": int(profile.get("seq_days") or 0)}],
+        "userSvtCollection": coll,
+        "userSvt": usv,
+        "userGacha": gacha,
+        "userQuest": [],                 # 战历不留半截数据，见 docstring
+    }
+    from .account_card import card_model, reconcile
+
+    restored = card_model(rep, hist, "year",
+                          snapshots=(meta.get("snapshots") or {}), year=target)
+    if not restored or int(restored.get("year") or 0) != target:
+        return {}
+    restored = reconcile(restored)
+    restored["battles"] = {}
+    saved = int(profile.get("_saved_at") or 0)
+    if saved:
+        restored["_saved_at"] = saved
+    return restored
 
 
 def _month_key(ts: int) -> str:

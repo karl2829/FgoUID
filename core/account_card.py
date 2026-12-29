@@ -907,15 +907,29 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         if start_cno is None:
             start_cno = max(cno.values()) + 1 if cno else 0
         year_new_cno = int(start_cno or 0)
+        end_cno = None
+        row_next = next((r for r in newyear_pools
+                         if r[0].startswith(f"新年{year + 1}")), None)
+        if row_next and row_next[1]:
+            ids_next = [int(x) for x in json.loads(row_next[1])]
+            cands_next = [cno[s] for s in ids_next if s in cno]
+            if cands_next:
+                end_cno = min(cands_next)
         new_ids = {sid for sid, meta in svt.items()
                    if int(meta.get("rarity") or 0) == 5
                    and meta.get("gacha") != "enemyCollectionDetail"
-                   and cno.get(sid, 0) >= start_cno}
+                   and cno.get(sid, 0) >= start_cno
+                   and (end_cno is None or cno.get(sid, 0) < end_cno)}
         year_all = len(new_ids)
-        have = {int(r["svtId"]) for r in coll
-                if int(svt.get(int(r["svtId"]), {}).get("rarity") or 0) == 5
-                and max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0)) > 0}
-        year_mine = len(new_ids & have)
+        if end_cno is not None:
+            # 查看已结束的年度：必须按目标年度实际获得，不能拿当前图鉴直接算
+            obtained = {int(g.get("svt_id") or 0) for g in yg}
+            year_mine = len(new_ids & obtained)
+        else:
+            have = {int(r["svtId"]) for r in coll
+                    if int(svt.get(int(r["svtId"]), {}).get("rarity") or 0) == 5
+                    and max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0)) > 0}
+            year_mine = len(new_ids & have)
     except (sqlite3.Error, ValueError, TypeError):
         year_all = year_mine = 0
         year_new_cno = 0
@@ -1685,10 +1699,22 @@ def year_five_total(year: int) -> int:
         if not cands:
             return 0
         start_cno = min(cands)
+        end_cno = None
+        row_next = con.execute(
+            "SELECT featured FROM gacha_names WHERE name LIKE ? ORDER BY started_at ASC LIMIT 1",
+            (f"新年{int(year) + 1}%",)).fetchone()
+        if row_next and row_next[0]:
+            try:
+                cands_next = [cno[int(x)] for x in json.loads(row_next[0]) if int(x) in cno]
+            except (ValueError, TypeError):
+                cands_next = []
+            if cands_next:
+                end_cno = min(cands_next)
         meta = {int(r[0]): (int(r[1] or 0), r[2]) for r in con.execute(
             "SELECT id, rarity, gacha FROM servant_entities WHERE cn_released=1")}
         return sum(1 for sid, c in cno.items()
-                   if c >= start_cno and meta.get(sid, (0, None))[0] == 5
+                   if c >= start_cno and (end_cno is None or c < end_cno)
+                   and meta.get(sid, (0, None))[0] == 5
                    and meta.get(sid, (0, None))[1] != "enemyCollectionDetail")
     except sqlite3.Error:
         return 0

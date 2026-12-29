@@ -1807,6 +1807,7 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
         _SYNCING_UIDS.add(account)
     try:
         old = userprofile.load_meta(account) if account else {}
+        old_model = userprofile.load(account) if account else None
         sync_old = old.get("sync") or {}
         known_nums = sync_old.get("nums") or {}
         known_hist = sync_old.get("hist") or {}
@@ -2030,6 +2031,30 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
                             "at": int(time.time())}
                            if keep_hist else (sync_old.get("hist_range") or {})),
         }
+        # 跨年后首次同步的新用户没有上一游戏年度归档：若正处于年终窗口，
+        # 用本次完整 topLogin 补建上一游戏年度模型（下次就能直接看年终总结）。
+        try:
+            from ..core import summary as _summary_mod
+            from ..core import game_year as _game_year
+
+            open_year = _summary_mod.window_year()
+            if open_year and open_year == _game_year.current_year() - 1:
+                prev = meta.get("prev_model") or {}
+                old_year = int((old_model or {}).get("year") or 0)
+                # 旧模型是目标年度时交给 userprofile.save 归档；旧模型更早时
+                # 不能补建，否则 save() 会用更早的 prev_model 覆盖这次补建。
+                if int(prev.get("year") or 0) != open_year and (
+                        old_model is None or old_year > open_year):
+                    prev_model = card_model(rep, merged, "year",
+                                            snapshots=(meta.get("snapshots") or {}),
+                                            year=open_year)
+                    if int(prev_model.get("year") or 0) == open_year:
+                        tmp = dict(prev_model)
+                        tmp.pop("_saved_at", None)
+                        meta["prev_model"] = tmp
+                        meta["prev_saved_at"] = int(time.time())
+        except Exception as e:
+            logger.warning(f"[FGOUID] 上一年度模型补建失败：{e}")
         if not merged and not known_hist:
             logger.info("[FGOUID] 首次同步没取到逐抽记录：该账号近期没有抽卡，"
                         "或记录已超出游戏端 60 天保留期")

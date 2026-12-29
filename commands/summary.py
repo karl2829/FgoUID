@@ -48,7 +48,7 @@ async def fgo_journey(bot: Bot, ev: Event):
 
 @sv.on_command(("年终总结", "年度总结"), block=True)
 async def fgo_year_summary(bot: Bot, ev: Event):
-    """年度抽卡回顾：只在新年窗口开放；可带年份查往年。"""
+    """年度抽卡回顾：只在年终窗口开放；窗口内只查看对应年度。"""
     if _rate_limited(bot, ev):
         return
     from ..core import profile_store, userprofile, summary as summary_mod
@@ -60,17 +60,16 @@ async def fgo_year_summary(bot: Bot, ev: Event):
             "还没有你的账号数据。\n"
             "使用 fgo登录 扫码授权后即可生成年度总结。")
     arg = (ev.text or "").strip()
-    explicit = bool(arg.isdigit() and len(arg) == 4)
-    year = int(arg) if explicit else 0
+    year = int(arg) if (arg.isdigit() and len(arg) == 4) else 0
     now = datetime.now()
     open_year = summary_mod.window_year(now)
-    # 本年度总结未开放：即使显式写了今年也先出延期提示；往年照常查
-    if year == now.year and not open_year:
+    if not open_year:
         return await bot.send(summary_mod.release_notice(now))
+    if year and year != open_year:
+        # 年终总结只在对应年度的年终窗口开放；不查往年、也不提前查未来年度。
+        return await bot.send(summary_mod.no_data_text(year))
     if not year:
         year = open_year
-        if not year:
-            return await bot.send(summary_mod.release_notice(now))
     model = reconcile(userprofile_load(uid, "year", year=year))
     if not model:
         return await bot.send("账号数据读取失败，请重新 fgo登录。")
@@ -81,12 +80,14 @@ async def fgo_year_summary(bot: Bot, ev: Event):
         if isinstance(prev, dict) and int(prev.get("year") or 0) == year:
             model = reconcile(prev)
         if int(model.get("year") or 0) != year:
-            # 新用户跨年后首次同步只有当前年度模型，没有上一年档案：
-            # 默认请求回退展示当前年度，显式年份仍严格按请求年份报无数据。
-            fallback_year = summary_mod.resolve_year(
-                year, int(model.get("year") or 0), explicit=explicit)
-            if fallback_year != year and int(model.get("year") or 0) == fallback_year:
-                year = fallback_year
+            # 跨年后首次同步的新用户可能只有下一游戏年度模型，没有上一年的归档：
+            # 用当前快照重建窗口年度（只允许紧接着的下一年，避免把更久远的数据硬套）。
+            if int(model.get("year") or 0) == year + 1:
+                restored = summary_mod.restore_model(model, meta, year)
+                if int(restored.get("year") or 0) == year:
+                    model = restored
+                else:
+                    return await bot.send(summary_mod.no_data_text(year))
             else:
                 return await bot.send(summary_mod.no_data_text(year))
     saved_at = int(model.get("_saved_at") or 0)
