@@ -57,7 +57,7 @@ def _pool_html(p: dict) -> str:
                       f'{int(p.get("num") or 0)} 抽')
         note = (
             f'<div class="pnote">{_ALERT_SVG}<span>官方单池明细记录上限500条，'
-            f'卡池前期记录被删除，缺失条数{int(p.get("missing") or 0)}条，'
+            f'卡池前期记录被删除，<b>缺失条数{int(p.get("missing") or 0)}条</b>，'
             f'缺失卡池不参与当前卡片出货率统计。</span></div>')
     else:
         draws_html = f'{int(p["draws"])} 抽'
