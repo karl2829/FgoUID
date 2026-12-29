@@ -195,6 +195,14 @@ def test_login_shows_all_records_by_default():
     assert "已导出全部抽卡记录" in body
 
 
+def test_login_sync_send_uses_bot_not_self_recursion():
+    """回归：登录同步里的 _send 必须调用 bot.send，不能递归调用自己。"""
+    src = _src()
+    i = src.index("async def _login_sync_job")
+    body = src[i:src.index("def get_year_span", i)]
+    assert "await bot.send(payload)" in body
+    assert "await _send(payload)\n        except" not in body
+
 def test_import_defaults_to_all_records_and_has_help():
     """导入成功后默认发「全部抽卡记录」卡；fgo导入帮助 返回步骤。"""
     src = _src()

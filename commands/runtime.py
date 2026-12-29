@@ -2273,7 +2273,7 @@ async def _login_sync_job(bot: Bot | None, ev: Event | None, qq: str, sess: dict
         if bot is None:
             return
         try:
-            await _send(payload)
+            await bot.send(payload)
         except Exception:
             pass
 
