@@ -57,6 +57,14 @@ def test_help_card_shows_unified_forms():
     assert "fgo拉黑" in html or "fgo问题" in html
 
 
+def test_summary_new_user_fallback_and_plain_no_data_notice():
+    src = (ROOT / "commands" / "summary.py").read_text(encoding="utf-8")
+    assert "summary_mod.resolve_year" in src
+    assert "summary_mod.no_data_text" in src
+    assert "游戏只在当年度同步时保留明细" not in src
+    assert "可以看今年的" not in src
+
+
 def test_logout_clears_session():
     """fgo登出 必须把会话一起作废，否则再 fgo登录 会被「仍然有效」挡住。"""
     src = _src()

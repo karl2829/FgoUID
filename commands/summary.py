@@ -60,7 +60,8 @@ async def fgo_year_summary(bot: Bot, ev: Event):
             "还没有你的账号数据。\n"
             "使用 fgo登录 扫码授权后即可生成年度总结。")
     arg = (ev.text or "").strip()
-    year = int(arg) if (arg.isdigit() and len(arg) == 4) else 0
+    explicit = bool(arg.isdigit() and len(arg) == 4)
+    year = int(arg) if explicit else 0
     now = datetime.now()
     open_year = summary_mod.window_year(now)
     # 本年度总结未开放：即使显式写了今年也先出延期提示；往年照常查
@@ -73,18 +74,21 @@ async def fgo_year_summary(bot: Bot, ev: Event):
     model = reconcile(userprofile_load(uid, "year", year=year))
     if not model:
         return await bot.send("账号数据读取失败，请重新 fgo登录。")
+    meta = userprofile.load_meta(uid) or {}
     if int(model.get("year") or 0) != year:
         # 汇总档只留当前年度的模型；跨年时 save() 会把上一年存进 meta.prev_model
-        from ..core import userprofile as _up
-
-        prev = (_up.load_meta(uid) or {}).get("prev_model") or {}
+        prev = meta.get("prev_model") or {}
         if isinstance(prev, dict) and int(prev.get("year") or 0) == year:
             model = reconcile(prev)
         if int(model.get("year") or 0) != year:
-            return await bot.send(
-                f"没有 {year} 年的抽卡数据：游戏只在当年度同步时保留明细。\n"
-                f"可以看今年的：fgo年终总结 {datetime.now().year}")
-    meta = userprofile.load_meta(uid) or {}
+            # 新用户跨年后首次同步只有当前年度模型，没有上一年档案：
+            # 默认请求回退展示当前年度，显式年份仍严格按请求年份报无数据。
+            fallback_year = summary_mod.resolve_year(
+                year, int(model.get("year") or 0), explicit=explicit)
+            if fallback_year != year and int(model.get("year") or 0) == fallback_year:
+                year = fallback_year
+            else:
+                return await bot.send(summary_mod.no_data_text(year))
     saved_at = int(model.get("_saved_at") or 0)
     if not saved_at:
         saved_at = int(meta.get("prev_saved_at") or 0)
@@ -104,7 +108,7 @@ async def fgo_year_summary(bot: Bot, ev: Event):
                              uid=display_uid, annual_svt_id=annual_svt_id,
                              meta=meta)
     if not data:
-        return await bot.send(f"{year} 年没有可回顾的抽卡记录（或者这一年还没开始记录）。")
+        return await bot.send(summary_mod.no_data_text(year))
     data["_saved_at"] = saved_at
     if image_on(ev):
         try:

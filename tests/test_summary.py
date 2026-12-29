@@ -83,6 +83,23 @@ def test_window_open_dec_27_to_jan_15_with_2026_early_open():
     assert summary.window_year(datetime(2025, 12, 27)) == 2025
 
 
+def test_resolve_year_falls_back_to_current_model_for_new_user():
+    # 跨年后首次同步的新用户只有 2027 当前模型、没有 2026 的 prev_model：
+    # 默认请求回退当前年度；显式年份不回退。
+    assert summary.resolve_year(2026, 2027) == 2027
+    assert summary.resolve_year(2026, 2027, explicit=True) == 2026
+    assert summary.resolve_year(2026, 2026) == 2026
+    assert summary.resolve_year(2026, 2025) == 2026
+    assert summary.resolve_year(2026, 0) == 2026
+    assert summary.resolve_year(0, 2027) == 0
+
+
+def test_no_data_text_only_says_missing_year():
+    assert summary.no_data_text(2026) == "没有 2026 年的抽卡数据"
+    assert "明细" not in summary.no_data_text(2026)
+    assert "可以看" not in summary.no_data_text(2026)
+
+
 def test_release_notice_uses_open_day():
     text = summary.release_notice(datetime(2026, 12, 14))
     assert "12 月 24 日" in text and "终章" not in text
