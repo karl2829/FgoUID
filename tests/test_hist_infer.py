@@ -173,3 +173,50 @@ def test_partial_baseline_without_cap_hit_uses_normal_style(monkeypatch):
     assert "pb partial" not in h
     assert "官方单池明细记录上限500条" not in h
     assert "269 抽" in h
+
+
+def test_annotate_uses_first_acquired_time_when_updated_is_later(monkeypatch):
+    """首次获得时间在缺失窗口内，但 updatedAt 被后续重复获得更新到窗口外。"""
+    _fake_year(monkeypatch)
+    now = int(time.time())
+    meta = {
+        "sync": {"hist": {"1": [[1, 100, now - 1200]]},
+                 "nums": {"1": 606},
+                 "gacha_raw": [{"gachaId": "1", "createdAt": str(now - 2000)}]},
+        "coll_raw": {"100": {"totalGetNum": "5", "createdAt": str(now - 1900)}},
+        "snapshots": {"2026": {}},
+        "usv_raw": {"100": {"createdAt": str(now - 1900),
+                            "updatedAt": str(now - 100)}},
+    }
+    stats = [{"gid": "1", "cap_hit": True, "cap_missing": 100,
+              "num": 606, "draws": 506, "started_at": now - 2000,
+              "first_ts": now - 500, "inferred_five": []}]
+    svt = {100: {"name": "A", "rarity": 5}}
+    hist_infer.annotate(meta, stats, svt)
+    assert len(stats[0]["inferred_five"]) == 1
+    assert stats[0]["inferred_five"][0]["ts"] == now - 1900
+
+
+def test_annotate_falls_back_without_timestamps_when_single_cap_pool(monkeypatch):
+    """旧五星无窗口内时间且同年度只有唯一截断卡池：按中等置信度归入缺失。"""
+    _fake_year(monkeypatch)
+    now = int(time.time())
+    meta = {
+        "sync": {"hist": {"1": [[1, 100, now - 1200]]},
+                 "nums": {"1": 517},
+                 "gacha_raw": [{"gachaId": "1", "createdAt": str(now - 2000)}]},
+        "coll_raw": {"100": {"totalGetNum": "3", "createdAt": "2017-01-01"}},
+        "snapshots": {"2026": {}},
+        "usv_raw": {"100": {"createdAt": "2017-01-01",
+                            "updatedAt": "2017-01-02"}},
+    }
+    stats = [{"gid": "1", "cap_hit": True, "cap_missing": 17,
+              "num": 517, "draws": 500, "started_at": now - 2000,
+              "first_ts": now - 500, "inferred_five": []}]
+    svt = {100: {"name": "A", "rarity": 5}}
+    model = {"grid_year": [{"svt_id": 100, "pool_id": 1, "count": 3}]}
+    hist_infer.annotate(meta, stats, svt, model)
+    assert len(stats[0]["inferred_five"]) == 1
+    item = stats[0]["inferred_five"][0]
+    assert item["count"] == 2 and item["confidence"] == "medium"
+    assert item["ts"] == now - 500

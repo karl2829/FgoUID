@@ -461,7 +461,7 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
         stats["short"] = _short(stats["name"], up_name, int(pid))
         all_stats.append(stats)
 
-    hist_infer.annotate(meta, all_stats, svt)
+    hist_infer.annotate(meta, all_stats, svt, model)
     verified = [p for p in all_stats if p["verified"]]
     # 有效统计起点 = 最早一个「覆盖开池首日且卡行==num」的卡池开池日。
     # 起点之前的卡池整体不计入（不算总抽、不算断档）。
