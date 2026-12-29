@@ -461,3 +461,30 @@ def test_legacy_gap_markers_are_not_shown(monkeypatch):
                      "hist_incomplete": True}}
     data = rr.build(meta, {})
     assert data["incomplete"] is False
+
+
+def test_unknown_gacha_still_shows_new_servant(monkeypatch):
+    """卡池尚未进 gacha_names 时显示未收录卡池，但新从者仍要正常展示。"""
+    import time
+    now = int(time.time())
+    gachas = {}
+    svt = {1002200: {"name": "阿斯克拉波斯", "rarity": 5}}
+    monkeypatch.setattr(rr, "_gacha_table", lambda: gachas)
+    monkeypatch.setattr(rr, "_card_tables", lambda: (svt, {}))
+    meta = {
+        "sync": {
+            "hist": {"5999999": [[1, 1002200, now - 100]]},
+            "nums": {"5999999": 1},
+            "hist_base": {"5999999": {"num": 1, "cards": 1, "partial": False}},
+            "hist_gaps": [], "hist_gap_ver": 2, "hist_incomplete": False,
+            "gacha_raw": [{"gachaId": "5999999", "num": "1",
+                           "createdAt": str(now - 100),
+                           "updatedAt": str(now - 100)}],
+        },
+    }
+    data = rr.build(meta, {})
+    p = data["pools"][0]
+    assert p["gid"] == "5999999"
+    assert p["name"] == "未收录卡池 #5999999"
+    assert [f["name"] for f in p["five"]] == ["阿斯克拉波斯"]
+    assert "阿斯克拉波斯" in rr.text(data)

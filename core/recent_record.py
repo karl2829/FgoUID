@@ -158,10 +158,14 @@ def _card_tables() -> tuple[dict[int, dict], dict[int, dict]]:
     try:
         con = _db._conn()
         try:
-            for r in con.execute("SELECT id, name_cn, rarity FROM servant_entities"):
-                svt[int(r[0])] = {"name": str(r[1] or ""), "rarity": int(r[2] or 0)}
-            for r in con.execute("SELECT id, name, rarity FROM craft_essences"):
-                ce[int(r[0])] = {"name": str(r[1] or ""), "rarity": int(r[2] or 0)}
+            for r in con.execute(
+                    "SELECT id, name_cn, name_jp, rarity FROM servant_entities"):
+                svt[int(r[0])] = {"name": str(r[1] or r[2] or ""),
+                                  "rarity": int(r[3] or 0)}
+            for r in con.execute(
+                    "SELECT id, name, name_jp, rarity FROM craft_essences"):
+                ce[int(r[0])] = {"name": str(r[1] or r[2] or ""),
+                                 "rarity": int(r[3] or 0)}
         finally:
             con.close()
     except Exception:
