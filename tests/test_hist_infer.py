@@ -114,11 +114,15 @@ def test_recent_record_shows_partial_pool_and_inferred_five(monkeypatch):
     assert len(shown) == 1 and shown[0]["gid"] == "1"
     text = rr.text(data)
     assert "◐ " in text
-    assert "已记录 506/606 抽" in text and "因官方限制 500 条，缺失 100 条" in text
+    assert "已记录 506/606 抽" in text
+    assert "官方单池明细记录上限500条" in text
+    assert "缺失条数100条" in text
     assert "推定缺失五星" in text
     h = rrc.html(data, 0)
     assert "pb partial" in h
-    assert "因官方限制 500 条，缺失 100 条" in h
+    assert "官方单池明细记录上限500条" in h
+    assert "缺失条数100条" in h
+    assert "class=\"picon\"" in h
     assert "推定" in h
     # 御主信息下面不再重复提示官方删除
     assert "官方已删除最早" not in h
@@ -137,3 +141,30 @@ def test_recent_record_shows_partial_pool_and_inferred_five(monkeypatch):
     assert any(c.get("cost_verified") for c in known)
     assert "<span class=\"finfer\">推定</span>" in h
     assert "0抽" not in h
+
+
+def test_partial_baseline_without_cap_hit_uses_normal_style(monkeypatch):
+    """首次抓取基线 partial 但记录完整（未到 500 上限）的池不能红框/报缺失。"""
+    now = int(time.time())
+    gacha = {1: {"name": "正常满记录池", "gtype": "stone",
+                 "started_at": now - 500, "featured": {100}, "available": set()}}
+    svt = {100: {"name": "五星从者", "rarity": 5}, 300: {"name": "三星从者", "rarity": 3}}
+    monkeypatch.setattr(rr, "_gacha_table", lambda: gacha)
+    monkeypatch.setattr(rr, "_card_tables", lambda: (svt, {}))
+    rows = [[1, 100, now - 400]]
+    rows += [[1, 300, now - 399 + i] for i in range(268)]
+    meta = {
+        "sync": {
+            "hist": {"1": rows}, "nums": {"1": 269},
+            "hist_base": {"1": {"num": 269, "cards": 269, "partial": True}},
+            "hist_gaps": [], "hist_gap_ver": 2, "hist_incomplete": False,
+        },
+    }
+    data = rr.build(meta, {})
+    assert data["partial_pools"] == []
+    p = data["pools"][0]
+    assert p["cap_hit"] is False and p["partial"] is True
+    h = rrc.html(data, 0)
+    assert "pb partial" not in h
+    assert "官方单池明细记录上限500条" not in h
+    assert "269 抽" in h

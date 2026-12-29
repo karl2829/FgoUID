@@ -2,7 +2,7 @@
 module: gacha-history
 title: 抽卡记录
 status: stable
-updated: 2026-12-29
+updated: 2026-12-30
 code: [core/class_icons.py, core/login.py, core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/gacha_featured.py, core/gacha_types.py, core/rating.py, core/poolname.py, core/account_card.py, commands/gacha_history.py, commands/runtime.py]
 tests: [tests/test_master_avatar_fallback.py, tests/test_class_icons.py, tests/test_hist_store.py, tests/test_hist_infer.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_pool_window.py, tests/test_gacha_types.py]
 depends: [login-import, gacha-event]
@@ -190,7 +190,8 @@ depends: [login-import, gacha-event]
 - 判定与提醒：
   - `hist_store.pool_cap_state`：`num > 500` 且 `cards < num` 且卡行数 ≥ 490 判 `cap_hit`；`cards == num` 且 450 ≤ num ≤ 500 判 `near_cap`；友情点池不参与。
   - 同步/登录完成后（`recent_record.cap_warning_text`）发提醒；抽卡明细卡只在各池行内保留原因，不再额外置顶提示。
-  - 抽卡记录卡不再单独开「部分记录」区：部分池直接进入**最近抽卡明细**，沿用标准卡池块（池名/类型/抽数/五星数/头像/距上个获取抽数），整个块红框并注明「因官方限制 500 条，缺失 N 条」；首只已知五星/首个头像的抽数因前段缺失不显示；不并入核实总抽/出货率，也不隐藏。御主信息下方不再重复提示。
+  - 抽卡记录卡不再单独开「部分记录」区：部分池直接进入**最近抽卡明细**，沿用标准卡池块（池名/类型/抽数/五星数/头像/距上个获取抽数），**只有 `cap_hit` 才用红色内框（不改背景色）**，右下角用 Lucide `circle-alert`（ISC，内联 SVG）提示「官方单池明细记录上限500条，卡池前期记录被删除，缺失条数N条，缺失卡池不参与当前卡片出货率统计。」；首只已知五星/首个头像的抽数因前段缺失不显示；不并入核实总抽/出货率，也不隐藏。御主信息下方不再重复提示。
+  - 正常满记录池即使首次抓包基线带 `partial`（只是开池早于记录起点/基线标记），只要 `cap_hit=False` 就保持普通样式，不能红框或显示缺失提示。
   - **抽卡总结**同样纳入部分池：部分池的已知五星保留可核实抽数，首个因前段缺失不可核实的五星不显示抽数；推定缺失五星标「推定」且不显示抽数。缺失五星只在确有图鉴/快照证据时展示。
 - 缺失五星逆推（`core/hist_infer.py::annotate`）：
   - 只用于 `cap_hit` 且卡池起止时间已知的池；用当前 `totalGetNum` − 上一年度快照 − 当前年度已保存逐抽中该五星数量，得到未入账数量。
@@ -487,6 +488,7 @@ depends: [login-import, gacha-event]
 | 2026-12-29 | 官方单池 500 条上限：新增 `hist_store.pool_cap_state`、同步/卡片提醒；新增 `core/hist_infer.py` 用图鉴累计/上一年度快照/获得时间逆推缺失五星并标「推定」；补 `test_hist_infer.py` 等回归；抓包确认接口只有 `gachaId`、无分页 | 本次 |
 | 2026-12-29 | 部分记录展示调整：抽卡记录卡去掉单独「部分记录」区和御主下方重复提示；部分池并入最近抽卡明细标准卡池块，整块红框注明官方限制缺失 N 条；抽卡总结纳入部分池，界面只显示可核实抽数，推定缺失五星标「推定」不显示抽数 | 本次 |
 | 2026-12-29 | 抽卡明细卡也去掉顶部额外上限提示，只在各池行内保留原因（保持原有列表展示） | 本次 |
+| 2026-12-30 | 修复部分池样式误判：红框/提示改用 `cap_hit` 判定（不再用 `partial`），269/269 等正常满记录池恢复普通样式；红框不改背景；提示改为 Lucide 叹号图标 + 右下角「官方单池明细记录上限500条，卡池前期记录被删除，缺失条数N条，缺失卡池不参与当前卡片出货率统计。」；补正常满记录回归测试 | 本次 |
 | 2026-12-28 | 共享 `core/account_card.py` 修正档案卡魔力棱镜图标（模板改用道具 id 3）；抽卡记录模型/口径未变 | 本次 |
 | 2026-12-27 | 共享 `commands/runtime.py` 接入运行时 DB 自动更新（bootstrap/数据目录）与本模块共享的 `core/db.py` DB 路径选择，本模块行为未变 | 本次 |
 | 2026-12-27 | 共享 `commands/runtime.py` 新增预热自动补齐/查询后立绘预取，本模块行为未变 | 本次 |

@@ -25,9 +25,20 @@ def _chips(label: str, items: list[dict], cap: int = 4) -> str:
     return out
 
 
+_ALERT_SVG = (
+    '<svg class="picon" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
+    ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'
+    ' aria-hidden="true"><circle cx="12" cy="12" r="10"></circle>'
+    '<line x1="12" y1="8" x2="12" y2="12"></line>'
+    '<line x1="12" y1="16" x2="12.01" y2="16"></line></svg>'
+)
+
+
 def _pool_html(p: dict) -> str:
     esc = _html.escape
-    partial = bool(p.get("partial"))
+    # 注意：partial 是「首次抓取基线不完整」，不代表官方 500 条上限；
+    # 红框只由 cap_hit（官方已删早期记录）触发，正常满记录池保持原样式。
+    cap_hit = bool(p.get("cap_hit"))
     tag_cls = {"常驻": "c", "福袋": "f", "特殊": "s"}.get(p["kind"], "")
     five_n = len(p.get("five") or [])
     four_n = sum(int(x.get("count") or 0) for x in p.get("four") or [])
@@ -41,16 +52,18 @@ def _pool_html(p: dict) -> str:
         cost = f'<span class="cst">{gap}抽</span>' if gap > 0 else ""
         faces.append(f'<div class="fc" title="{esc(f["name"])}">'
                      f'<img src="../assets/{esc(f["face"])}">{cost}</div>')
-    if partial:
+    if cap_hit:
         draws_html = (f'已记录 {int(p.get("draws") or 0)}/'
                       f'{int(p.get("num") or 0)} 抽')
-        note = (f'<div class="pnote">因官方限制 500 条，'
-                f'缺失 {int(p.get("missing") or 0)} 条</div>')
+        note = (
+            f'<div class="pnote">{_ALERT_SVG}<span>官方单池明细记录上限500条，'
+            f'卡池前期记录被删除，缺失条数{int(p.get("missing") or 0)}条，'
+            f'缺失卡池不参与当前卡片出货率统计。</span></div>')
     else:
         draws_html = f'{int(p["draws"])} 抽'
         note = ""
     return (
-        f'<div class="pb{" partial" if partial else ""}">'
+        f'<div class="pb{" partial" if cap_hit else ""}">'
         '<div class="ph">'
         f'<span class="tag {tag_cls}">{esc(p["kind"])}</span>'
         f'<span class="pn">{esc(p["name"])}</span>'
@@ -58,8 +71,8 @@ def _pool_html(p: dict) -> str:
         f'<span class="stars">五星 {five_n} · 四星 {four_n}</span>'
         f'<span class="pt">{esc(p.get("time") or "")}</span>'
         '</div>'
-        + note
         + (f'<div class="pf">{"".join(faces)}</div>' if faces else "")
+        + note
         + '</div>'
     )
 
