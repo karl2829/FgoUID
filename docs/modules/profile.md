@@ -106,8 +106,14 @@ depends: [login-import, wiki-data]
   模型构建与渲染前都走 `normalize_slots`：先丢弃旧模型 `empty=True` 占位、再分配
   常规席和 EX 两个席位、最后补缺少的卡背，避免旧「ex1 空占位 + 两骑 ex2」挤出
   第 10 席另起一行；玩家撤下某冠位后残留的空记录（`svtId=0` / 空职阶空名）在
-  `account_card` 构建时跳过，`normalize_slots` 也会过滤，缺少的席位只渲染一张与
-  实卡同宽的纯卡背（不出现问号职阶 / Lv.0 / 第 10 席）；
+  `account_card` 构建时跳过，`normalize_slots` 也会过滤，缺少的席位只渲染对应卡背
+  （不出现问号职阶 / Lv.0 / 第 10 席）；
+- 冠位卡背分层（2026-12-30）：每席先铺对应席位的冠位卡背（常规七骑按 `slot` 用
+  `grand_<class>_select.png`，EX1/EX2 用 `grand_extra_class_select.png` / `_b.png`），再叠从者立绘、
+  职阶图标/宝具/等级与礼装。无冠位从者时整席只显示卡背；有从者但礼装缺失/不全时，缺失礼装槽
+  显示该卡背对应区域的裁切，已有礼装与从者立绘覆盖在卡背之上；
+- 档案卡与旅程卡共用 `core/grand_view.py::cards_html_board()` 与 `BOARD_CSS`：两个模板都放
+  `{{GRAND_CSS}}` 占位，由各自的渲染入口注入，改一处两端生效；
 - 竖卡版式：左上角 Atlas 冠位职阶图标（`grandcls_{id}.png`）、右上角宝具数、
   等级金色居中在礼装上方、3 行礼装横向小图标；不显示职阶大徽记/技能/生命攻击。
 - 五星图鉴分母：CN 可获得 5★（剔除「不可获得」和 enemyCollectionDetail）；2026-12 为 185。
@@ -512,6 +518,7 @@ depends: [login-import, wiki-data]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-30 | 冠位助战卡背补齐：每席以对应冠位卡背为底，无冠位从者整席显示卡背，有从者但礼装缺失/不全时缺失槽显示卡背对应区域裁切；档案卡与旅程卡共用 `cards_html_board()` 与 `BOARD_CSS`，两模板统一通过 `{{GRAND_CSS}}` 注入 | 本次 |
 | 2026-12-28 | 修复档案卡魔力棱镜图标：模板由 `item_7.png`（资源改版后按道具 id 7 解析成圣晶石）改回 `item_3.png`；档案固定图标清单改用道具 id 3，`hot_assets.PROFILE_ITEM_IDS` 同步；我的道具核对无问题（一直按 `item_names.icon` 解析 id 3 → `Items/7.png`）；补回归测试 | 本次 |
 | 2026-12-27 | 玛修羁绊上限基数从 6 修正为 5：`count=8` → `13/13`，补回归测试 | 本次 |
 | 2026-12-27 | 修正玛修羁绊上限：`friendshipExceedCount` 以 6 为基数；普通从者上限提升到 16（11 周年 Lv.16），补测试 | 本次 |
