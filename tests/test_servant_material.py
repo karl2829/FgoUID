@@ -226,4 +226,8 @@ def test_real_sample_106500():
     assert m["servant"]["cno"] == 461
     assert m["servant"]["face"] == "face_106500.png"
     assert m["servant"]["face_url"] == "https://static.atlasacademy.io/JP/Faces/f_1065000.png"
-    assert "日服" in m["region_note"]
+    # 106500 已从日服先行变为国服实装：旧库/新库都应自洽（新库 region_note 为空）
+    if m["servant"].get("jp_only"):
+        assert "日服" in m["region_note"]
+    else:
+        assert m["region_note"] == ""

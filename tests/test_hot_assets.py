@@ -97,6 +97,9 @@ def test_hot_plan_tiers_follow_locality_split():
     try:
         ids = [str(r[0]) for r in con.execute(
             "SELECT id FROM servant_entities WHERE cn_released=1 AND rarity>=4")]
+        expected_five = int(con.execute(
+            "SELECT COUNT(*) FROM servant_entities"
+            " WHERE cn_released=1 AND rarity=5").fetchone()[0])
     finally:
         con.close()
 
@@ -123,6 +126,6 @@ def test_hot_plan_tiers_follow_locality_split():
                 assert art_cache_name(sid, canonical_url, canonical) in t2_art
     # 五星所有立绘都在 T1/T2 的并集里
     five = [sid for sid in ids if (db.load_card_model(sid) or {}).get("rarity") == 5]
-    assert len(five) == 192
+    assert len(five) == expected_five
     assert not (t1 - t1_skills - t1_art)
     assert t0 and t2
