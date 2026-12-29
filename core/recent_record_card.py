@@ -57,9 +57,9 @@ def _pool_html(p: dict) -> str:
         inferred_n = sum(int(x.get("count") or 0)
                          for x in p.get("inferred_five") or [])
         stars_html = f'五星 {five_n + inferred_n} · 四星 {four_n}'
-        line1 = (f'当前记录{int(p.get("draws") or 0)}条达到官方500上限，'
-                 f'缺失记录{int(p.get("missing") or 0)}条。')
-        line2 = '因卡池记录缺失不参与当前卡片出货率统计。'
+        line1 = (f'总记录{int(p.get("num") or 0)}条，因超过官方记录上限被删除'
+                 f'{int(p.get("missing") or 0)}条，当前记录{int(p.get("draws") or 0)}条。')
+        line2 = '因记录缺失，此卡池不参与当前卡片出货率统计。'
         note = (
             '<div class="pnote">'
             f'<div class="pline">{_ALERT_SVG}<span>{line1}</span></div>'

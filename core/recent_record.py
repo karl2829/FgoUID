@@ -752,9 +752,9 @@ def text(data: dict) -> str:
                 f"五星 {five_total} · 四星 {sum(int(x.get('count') or 0) for x in p.get('four') or [])}"
                 f"　已知五星 {names}")
             lines.append(
-                f"　当前记录{p['draws']}条达到官方500上限，"
-                f"缺失记录{p['missing']}条。")
-            lines.append("　因卡池记录缺失不参与当前卡片出货率统计。")
+                f"　总记录{p['num']}条，因超过官方记录上限被删除"
+                f"{p['missing']}条，当前记录{p['draws']}条。")
+            lines.append("　因记录缺失，此卡池不参与当前卡片出货率统计。")
             if inferred:
                 items = "、".join(
                     f"{x['name']}×{int(x.get('count') or 0)}"
