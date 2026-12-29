@@ -44,6 +44,24 @@ def update(meta: dict, snap: dict[str, int], year: str | None = None,
     return meta
 
 
+def carry_forward(old_meta: dict | None, new_meta: dict) -> dict:
+    """同步生成的新 meta 保留旧年度数据：snapshots 旧年份/year_agg/prev_saved_at。"""
+    out = dict(new_meta or {})
+    old = old_meta or {}
+    snaps = dict(old.get("snapshots") or {})
+    snaps.update(out.get("snapshots") or {})
+    keep = sorted(snaps)[-KEEP_YEARS:]
+    out["snapshots"] = {k: snaps[k] for k in keep}
+    ats = dict(old.get("snapshots_at") or {})
+    ats.update(out.get("snapshots_at") or {})
+    out["snapshots_at"] = {k: ats[k] for k in keep if k in ats}
+    if isinstance(old.get("year_agg"), dict) and "year_agg" not in out:
+        out["year_agg"] = old["year_agg"]
+    if old.get("prev_saved_at") and "prev_saved_at" not in out:
+        out["prev_saved_at"] = old["prev_saved_at"]
+    return out
+
+
 def summary(meta: dict) -> str:
     """给诊断用的描述。"""
     snaps = (meta or {}).get("snapshots") or {}

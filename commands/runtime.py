@@ -1980,6 +1980,11 @@ async def _sync_account(sess: dict, progress=None, usk: str | None = None
         nums = {str(int(r["gachaId"])): int(r.get("num") or 0)
                 for r in (rep.get("userGacha") or [])}
         meta = _extra_meta(rep, len(merged))
+        # 同步是“重新生成 meta”：保留旧年度的 snapshots/year_agg/prev_saved_at，
+        # 否则跨年首次同步会把上一年度快照和年度聚合冲掉。
+        from ..core import snapshot as _snap_meta
+
+        meta = _snap_meta.carry_forward(old, meta)
         # 年终总结手动指定的年度从者：同步只更新快照，不清掉用户选择
         if isinstance(old.get("annual_servant"), dict):
             meta["annual_servant"] = old["annual_servant"]
