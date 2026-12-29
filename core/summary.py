@@ -26,7 +26,7 @@ from datetime import date, datetime
 
 from .art_names import art_cache_name
 from .rating import rating as _rating, style as _rating_style
-from . import player_identity
+from . import game_year, player_identity
 
 # 年度从者综合评分（各项在候选间 min-max 归一化后加权，合计 1.0）：
 # 今年获得 20% + 羁绊 20% + 中意 15% + 是否本年度新实装 10% = 固定 65%；
@@ -122,13 +122,8 @@ def release_notice(now: datetime | None = None) -> str:
 
 
 def _month_key(ts: int) -> str:
-    """时间戳 → 月度键；12-30 及之后归到下一年 1 月（新年卡池跨年）。"""
-    if not ts:
-        return ""
-    dt = datetime.fromtimestamp(ts)
-    if dt.month == 12 and dt.day >= 30:
-        return f"{dt.year + 1}-01"
-    return f"{dt.year}-{dt.month:02d}"
+    """时间戳 → 统计月份键；按游戏年度归月（新年池开池后归次年 01 月）。"""
+    return game_year.month_key(ts)
 
 
 def attribute_pool_fives(grid_year: list[dict], year_pool_draws: list[dict],

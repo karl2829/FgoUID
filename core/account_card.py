@@ -20,7 +20,7 @@ from pathlib import Path
 
 from .class_icons import icon_name
 from . import item_icons
-from . import card_time, player_identity, render, store
+from . import card_time, game_year, player_identity, render, store
 from .db import DB_PATH
 from . import grand_view
 from .gacha_types import (KIND_SPECIAL, classify_pool, is_story_pool,
@@ -547,10 +547,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         started = int(g.get("started_at") or 0)
         if not started:
             continue
-        # 12 月底开的福袋/新年池算到下一年 1 月（国服 12-30 就开池）
-        lt = time.localtime(started)
-        mo = (f"{lt.tm_year + 1}-01" if (lt.tm_mon == 12 and lt.tm_mday >= 30)
-              else time.strftime("%Y-%m", lt))
+        # 12 月底开的福袋/新年池按游戏年度归到下一年 1 月
+        mo = game_year.month_key(started)
         monthly_draws[mo] = monthly_draws.get(mo, 0) + draws_n
         if g.get("gacha_type") == "chargeStone":
             monthly_bag[mo] = monthly_bag.get(mo, 0) + 1
@@ -719,17 +717,10 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
 
     if mode == "all":
         year_start, year_end = 0, 10 ** 12
-    year = int(year or datetime.now().year)
-    # 年度分界看「新年卡池」：国服 2026 年度从 2025-12-30 开池那一刻开始
-    # （12-30 同时开新年池和福袋池），拿不到就退回 12-31
+    year = int(year or game_year.current_year())
+    # 年度分界看「新年卡池」最早开池时间；无记录回退 12-29 00:00
     def _year_start(y: int) -> float:
-        try:
-            row = next((r for r in newyear_pools if r[0].startswith(f"新年{y}")), None)
-            if row and row[2]:
-                return float(row[2])
-        except Exception:
-            pass
-        return datetime(y - 1, 12, 31).timestamp()
+        return float(game_year.year_start(y))
 
     if mode != "all":
         year_start = _year_start(year)
@@ -1779,8 +1770,7 @@ def refresh_usv_year(model: dict, meta: dict | None = None) -> dict:
                 "SELECT started_at FROM gacha_names WHERE name LIKE ?"
                 " AND COALESCE(region,'CN')='CN' AND started_at > 0"
                 " ORDER BY started_at ASC LIMIT 1", (f"新年{int(year) + 1}%",)).fetchone()
-            lo = float(row[0]) if row else datetime(int(year) - 1, 12, 31).timestamp()
-            hi = float(row2[0]) if row2 else datetime(int(year), 12, 31).timestamp()
+            lo, hi = game_year.year_bounds(int(year))
             rarity = {int(r[0]): int(r[1] or 0) for r in con.execute(
                 "SELECT id, rarity FROM servant_entities WHERE cn_released=1")}
             names = {int(r[0]): str(r[1] or "") for r in con.execute(
@@ -1981,9 +1971,7 @@ def refresh_monthly(model: dict, nums: dict | None = None) -> dict:
         started = int(g.get("started_at") or 0)
         if not started:
             continue
-        lt = time.localtime(started)
-        mo = (f"{lt.tm_year + 1}-01" if (lt.tm_mon == 12 and lt.tm_mday >= 30)
-              else time.strftime("%Y-%m", lt))
+        mo = game_year.month_key(started)
         monthly[mo] = monthly.get(mo, 0) + n
         if g.get("gacha_type") == "chargeStone":
             bags[mo] = bags.get(mo, 0) + 1
@@ -2009,24 +1997,12 @@ def refresh_year_pool_draws(model: dict, nums: dict | None = None) -> dict:
             rows = con.execute(
                 "SELECT id, name, gacha_type, started_at, featured, available"
                 " FROM gacha_names WHERE COALESCE(region,'CN')='CN'").fetchall()
-            ny = con.execute(
-                "SELECT name, started_at FROM gacha_names WHERE name LIKE '新年%'"
-                " ORDER BY started_at ASC").fetchall()
         finally:
             con.close()
     except Exception:
         return model
 
-    def _start(y: int) -> float:
-        for r in ny:
-            if str(r[0] or "").startswith(f"新年{y}") and r[1]:
-                return float(r[1])
-        return datetime(y - 1, 12, 31).timestamp()
-
-    ys = _start(year)
-    ye = _start(year + 1)
-    if ye <= ys:
-        ye = datetime(year, 12, 31).timestamp()
+    ys, ye = game_year.year_bounds(year)
     out = []
     for r in rows:
         try:

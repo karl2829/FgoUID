@@ -6,7 +6,8 @@ from core import timeline, timeline_card
 
 
 def test_window_is_twelve_months():
-    m = timeline.build({"monthly_five": {"2026-01": [1, 1]}})
+    mo = timeline._month_of(int(time.time()))
+    m = timeline.build({"monthly_five": {mo: [1, 1]}})
     assert len(m["rows"]) == 12
 
 
@@ -165,6 +166,6 @@ def test_pool_window_excludes_friend_point(monkeypatch):
         {"gachaId": 3, "num": 11},
     ]}}
     draws, bags = timeline._pool_window(meta)
-    mo = f"{now.tm_year}-{now.tm_mon:02d}"
+    mo = timeline._month_of(ts)
     assert draws == {mo: 111}
     assert bags == {mo: 1}

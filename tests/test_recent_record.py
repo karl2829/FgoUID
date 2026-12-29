@@ -210,6 +210,25 @@ def test_year_summary_filters_by_year_and_collects_up_costs(monkeypatch):
     assert rr.year_summary(bad, 2026)["complete"] is False
 
 
+def test_year_summary_uses_game_year_newyear_boundary(monkeypatch):
+    from core import game_year
+
+    def ts(y, m, d, h=12, mi=0):
+        return int(time.mktime((y, m, d, h, mi, 0, 0, 0, -1)))
+
+    monkeypatch.setattr(game_year, "newyear_starts",
+                        lambda: {2027: ts(2026, 12, 29, 18), 2028: ts(2027, 12, 29, 18)})
+    gacha = {1: {"name": "新年2027 限定", "gtype": "stone",
+                 "started_at": ts(2026, 12, 29, 18, 0)}}
+    hist = {"1": [[1, 100, ts(2026, 12, 29, 17)], [1, 101, ts(2026, 12, 29, 19)]]}
+    meta = {"sync": {"hist": hist, "hist_gaps": [], "hist_base": {}}}
+    _patch(monkeypatch, gacha, SVT, CE)
+    y2026 = rr.year_summary(meta, 2026)
+    y2027 = rr.year_summary(meta, 2027)
+    assert y2026["draws"] == 1 and y2026["five"] == 1
+    assert y2027["draws"] == 1 and y2027["five"] == 1
+
+
 def test_html_marks_incomplete_and_escapes(monkeypatch):
     from core.recent_record_card import html
 

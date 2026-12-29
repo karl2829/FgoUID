@@ -14,29 +14,24 @@ from __future__ import annotations
 
 import time
 
-from . import player_identity
+from . import game_year, player_identity
 
 # 展示最近 12 个月（含当月）
 MONTHS = 12
 NON_GACHA_FIVE = 4   # 非抽卡获得的五星（自选/赠送/兑换），和抽卡记录同口径
 
 
-def _month_of(ts: int) -> str:
-    """归属月份。12-30 及之后开池抽出/获得的算到下一年 1 月——
-    国服的福袋和新年池都在 12-30 开；12-25 的圣诞池是当年最后一个池子，
-    仍算在 12 月。"""
-    try:
-        lt = time.localtime(int(ts))
-    except (ValueError, OSError):
-        return ""
-    if lt.tm_mon == 12 and lt.tm_mday >= 30:
-        return f"{lt.tm_year + 1}-01"
-    return time.strftime("%Y-%m", lt)
+def _month_of(ts: int, starts: dict[int, int] | None = None) -> str:
+    """归属统计月份；按月归到游戏年度（新年池开池后归次年的 01 月）。"""
+    return game_year.month_key(ts, starts)
 
 
 def _recent_months(n: int = MONTHS) -> list[str]:
-    now = time.localtime()
-    y, m = now.tm_year, now.tm_mon
+    now_key = game_year.month_key(int(time.time()))
+    if not now_key:
+        now = time.localtime()
+        now_key = f"{now.tm_year:04d}-{now.tm_mon:02d}"
+    y, m = int(now_key[:4]), int(now_key[5:7])
     out = []
     for _ in range(n):
         out.append(f"{y:04d}-{m:02d}")
@@ -285,8 +280,9 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
     # 只在窗口完全落在当前自然年（12 月）时，才用 year_stat 的全年福袋数兜底，
     # 避免 1 月/年中把上一年/下一年算进来。
     ys = model.get("year_stat") or {}
-    if (ys and int(model.get("year") or 0) == int(time.localtime().tm_year)
-            and axis and axis[0].startswith(f"{time.localtime().tm_year}-")):
+    cur_year = game_year.current_year()
+    if (ys and int(model.get("year") or 0) == cur_year
+            and axis and axis[0].startswith(f"{cur_year}-")):
         bag_five_win = max(bag_five_win, int(ys.get("bag") or 0))
         bag_times_win = max(bag_times_win, int(ys.get("bag_times") or 0))
     bag_draws_win = bag_times_win * 11

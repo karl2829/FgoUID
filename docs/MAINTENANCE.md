@@ -209,6 +209,18 @@ python tools/make_pool_short.py      # 补充：新卡池补短名（只补缺�
 改完这两张 JSON 不需要重启（下次查询自动读），但要确认缓存没把旧结果顶上：
 `fgo阵容` 的当前活动有 30 分钟缓存，急着看就重启或等半小时。
 
+### 2.3.1 跨年（一年一次）
+
+**完整清单见 [`YEARLY-ROLLOVER.md`](YEARLY-ROLLOVER.md)**。国服新年池 2026-12-29 开池，**2027 游戏年度从 2026-12-29 开始**（不是 1 月 1 日，也不是固定 12-30）。开池前先执行：
+
+```bash
+cd ~/fgo/FGOUID
+python3 tools/annual_snapshot.py --year 2026            # dry-run 看汇总
+python3 tools/annual_snapshot.py --year 2026 --apply    # 冻结 snapshots/year_agg/prev_model
+```
+
+年度边界统一由 `core/game_year.py` 从 `gacha_names` 的新年池开池时间计算；缺记录回退 12-29。开池后按清单验证 `fgo年抽卡记录`、`fgo时间轴` 与 `fgo年终总结 2026`。
+
 ### 2.4 羁绊加成礼装的国服进度 / 译名
 
 数据来自 wiki 的 `data/ce_regions.json`（有国服名 = 国服已实装，否则标「日服」）。

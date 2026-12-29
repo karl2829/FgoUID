@@ -65,7 +65,7 @@ depends: []
 | 旅程汇总 | 同文件 `model.journey` | 起点/持有/百级/十绊/主线/推荐从者；同步时算，旧档需刷新 |
 | 原始快照数组 | 同文件 `meta.usv_raw` / `coll_raw` / `gacha_raw` | 登录时解析出的原始行 |
 | 详细抽卡记录 | 同文件 `meta.sync.hist` | 累积保留，最多 730 天 / 20 万行；关“保留抽卡记录”则不存 |
-| 羁绊/日常/硬币/快照 | 同文件 `meta.bonds/daily/coins/snapshots` | 账号数据 |
+| 羁绊/日常/硬币/快照 | 同文件 `meta.bonds/daily/coins/snapshots`（`snapshots` 按**游戏年度**存五星累计；跨年每年冻结一次） | 账号数据 |
 | 通关排行 | 同文件 `meta.quest_clear` | 同步/导入从 `userQuest` 提取的总数 + 前 20（只存 id/次数）；旧档需 `fgo刷新` |
 | 上一年模型 | 同文件 `meta.prev_model` | 年终总结跨年 |
 | 订阅推送状态 | `data/FGOUID/fgouid.db` | 机器人状态，不是账号数据 |
@@ -152,7 +152,7 @@ depends: []
 
 ## 9. 已知限制与坑
 
-- 逐抽记录只有 60 天，过期补不回来；年度统计靠 `totalGetNum` + 快照。
+- 逐抽记录只有 60 天，过期补不回来；年度统计靠 `totalGetNum` + 快照。跨年时按 [`YEARLY-ROLLOVER.md`](../YEARLY-ROLLOVER.md) 跑 `tools/annual_snapshot.py` 冻结上一年的 `snapshots`/`year_agg`/`prev_model`。
 - 同账号 iOS/安卓数据不同，平台选错会得到另一套数据；现在按「区服:UID」分开存，不会互相覆盖。
 - 旧版裸 UID 没有区服信息：第一次用区服键登录/刷新时按本次区服归属并复制旧档；如果同一 UID
   在安卓/苹果都有号，另一个区服要单独登录/导入一次才会生成自己的档案。
@@ -291,4 +291,5 @@ python tools/self_login.py forget --qq <QQ>     # 只删这个人的凭据（不
 | 2026-12-19 | 指令入口按模块文档边界归位到 `commands/login_import.py`；注册顺序由 `commands/runtime.py` 延迟注册保持；行为不变 | 本次 |
 | 2026-12-20 | 链接导入只允许公开 http(s) 主机并校验重定向/大小，URL 下载移入线程；抓包解码增加解压上限；用户档案/索引/会话改为原子落盘；管理员判定统一走 GsCore `masters`；记住登录白名单环境变量改名为 `FGOUID_WHITELIST_UIDS`（旧名 `FGOUID_REMEMBER_UIDS` 兼容），不授予管理员权限 | 本次 |
 | 2026-12-22 | `meta.usv_raw` 合并改走 `core/usv.py::merge_rows`：同一 `svtId` 多副本 `lv` 取最高（原按行序覆盖会丢弃高等级副本），最早 `createdAt` 与宝具累加保持不变；旧档需 `fgo刷新` 重建 | 本次 |
+| 2026-12-29 | 年度快照口径接入 `core/game_year.py`（`snapshots` 按游戏年度）；新增 `tools/annual_snapshot.py` 跨年冻结现有用户数据；流程见 `YEARLY-ROLLOVER.md` | 本次 |
 | 2026-12-29 | 新增「账号密码网页登录」（白名单、游戏 SDK 账号密码 + geetest、区服选择、记住我、跳转 GitHub、复用同步） | 本次 |

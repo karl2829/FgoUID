@@ -18,7 +18,7 @@ from pathlib import Path
 from . import db as _db
 from . import player_identity
 from . import gacha_featured as _gacha_featured
-from . import hist_store
+from . import game_year, hist_store
 from .gacha_types import (KIND_BAG, KIND_FRIEND, KIND_LIMITED, KIND_SPECIAL,
                           classify_pool, source_for)
 from .poolname import short as _short
@@ -616,25 +616,21 @@ def _day(ts: int) -> str:
 
 
 # ---------------------------------------------------------------- 年度聚合（落盘）
-def year_of(ts: int) -> int:
-    """12-30 及之后算下一年（国服新年池/福袋；与时间轴口径一致）。"""
-    try:
-        lt = time.localtime(int(ts))
-    except (TypeError, ValueError, OSError):
-        return 0
-    return lt.tm_year + 1 if (lt.tm_mon == 12 and lt.tm_mday >= 30) else lt.tm_year
+def year_of(ts: int, starts: dict[int, int] | None = None) -> int:
+    """时间戳所属游戏年度；新年池开池后算下一年。"""
+    return game_year.year_of(ts, starts)
 
 
-def year_summary(meta: dict, year: int, now: int | None = None) -> dict:
+def year_summary(meta: dict, year: int, now: int | None = None,
+                 starts: dict[int, int] | None = None) -> dict:
     """把某一年窗口内的逐抽数据聚合成快照（供年记录/来年展示用）。
 
-    窗口 = 上一年 12-30 00:00 ~ 当年 12-30 00:00（本地时区）。
+    窗口 = [新年{year} 开池, 新年{year+1} 开池)；无新年池记录回退 12-29 00:00。
     """
     sync = (meta or {}).get("sync") or {}
     hist = sync.get("hist") or {}
     gaps = hist_store.visible_gaps(sync)
-    start = int(time.mktime((year - 1, 12, 30, 0, 0, 0, 0, 0, -1)))
-    end = int(time.mktime((year, 12, 30, 0, 0, 0, 0, 0, -1)))
+    start, end = game_year.year_bounds(year, starts)
     gacha = _gacha_table()
     svt, ce = _card_tables()
 

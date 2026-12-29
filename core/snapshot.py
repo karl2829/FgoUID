@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import time
 
+from . import game_year
+
 KEEP_YEARS = 3
 
 
@@ -29,8 +31,8 @@ def build(rep: dict) -> dict[str, int]:
 def update(meta: dict, snap: dict[str, int], year: str | None = None,
            now: int | None = None) -> dict:
     """把本次快照写进 meta，并只保留最近 KEEP_YEARS 年。"""
-    year = year or time.strftime("%Y")
     now = int(now or time.time())
+    year = str(year or game_year.current_year(now))
     snaps = dict(meta.get("snapshots") or {})
     snaps[year] = dict(snap)
     for k in sorted(snaps)[:-KEEP_YEARS]:

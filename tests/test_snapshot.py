@@ -34,3 +34,14 @@ def test_summary_lists_years():
     update(meta, {"1": 1}, year="2026", now=1)
     assert "2026" in summary(meta)
     assert summary({}) == "无"
+
+
+def test_default_year_follows_game_year_boundary(monkeypatch):
+    import time
+    from core import game_year
+
+    monkeypatch.setattr(game_year, "newyear_starts", lambda: {})
+    meta = {}
+    now = int(time.mktime((2026, 12, 29, 19, 0, 0, 0, 0, -1)))
+    update(meta, {"1": 1}, now=now)
+    assert "2027" in meta["snapshots"]

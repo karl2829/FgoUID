@@ -53,6 +53,7 @@ python tools/make_pool_short.py        # 新卡池补短名
 **部署 / 重启 / 排查请按 [`docs/MAINTENANCE.md`](docs/MAINTENANCE.md) 操作**——
 里面有重启纪律（有同步在跑要等）、缓存清理、人工维护文件清单。
 **新从者上线**（含 API 监控、中文试译、通用数值解析、`daily_sync`、验证清单）见 [`docs/NEW-SERVANT-FLOW.md`](docs/NEW-SERVANT-FLOW.md)。
+**跨年（一年一次）**（新年池年度边界、旧年度用户快照、overrides/验证清单）见 [`docs/YEARLY-ROLLOVER.md`](docs/YEARLY-ROLLOVER.md)。
 **改卡片视觉/主题层**先读 [`docs/CARD-STYLE.md`](docs/CARD-STYLE.md)、[`docs/RENDERING.md`](docs/RENDERING.md) §5.2 与 [`docs/CARD-OPTIMIZATION.md`](docs/CARD-OPTIMIZATION.md)（沿革、AI 评分/费用、后续项与新增卡检查清单）。
 
 ## 目录职责
