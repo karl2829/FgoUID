@@ -115,15 +115,15 @@ def test_recent_record_shows_partial_pool_and_inferred_five(monkeypatch):
     text = rr.text(data)
     assert "◐ " in text
     assert "606 抽" in text and "五星 6" in text
-    assert "当前记录506条达到官方500上限，缺失记录100条。" in text
-    assert "因卡池记录缺失不参与当前卡片出货率统计。" in text
+    assert "总记录606条，因超过官方记录上限被删除100条，当前记录506条。" in text
+    assert "因记录缺失，此卡池不参与当前卡片出货率统计。" in text
     assert "记录缺失五星" in text
     h = rrc.html(data, 0)
     assert "pb partial" in h
     assert "606 抽" in h and "五星 6" in h
     assert "已记录五星" not in h
-    assert "当前记录506条达到官方500上限，缺失记录100条。" in h
-    assert "因卡池记录缺失不参与当前卡片出货率统计。" in h
+    assert "总记录606条，因超过官方记录上限被删除100条，当前记录506条。" in h
+    assert "因记录缺失，此卡池不参与当前卡片出货率统计。" in h
     assert h.count('class="picon"') == 2
     # 御主信息下面不再重复提示官方删除
     assert "官方已删除最早" not in h
