@@ -2,7 +2,7 @@
 module: ops
 title: 运维与自检
 status: stable
-updated: 2026-12-29
+updated: 2026-12-30
 code: [core/diag.py, core/help_card.py, core/feedback.py, core/blacklist.py, core/prewarm.py, core/hot_assets.py, core/db.py, core/db_version.py, core/db_update.py, commands/ops.py, commands/runtime.py]
 tests: [tests/test_diag.py, tests/test_help_card.py, tests/test_feedback.py, tests/test_admin.py, tests/test_hot_assets.py, tests/test_prewarm_locality.py, tests/test_fetch_backoff.py, tests/test_db_update.py]
 depends: []

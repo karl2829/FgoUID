@@ -2,7 +2,7 @@
 module: login-import
 title: 登录 / 导入
 status: stable
-updated: 2026-12-29
+updated: 2026-12-30
 code: [core/login.py, core/passport.py, core/web_login.py, web/, core/import_json.py, core/import_stage.py, core/import_meta.py, core/journey.py, core/snapshot.py, core/userprofile.py, core/profile_store.py, core/usv.py, commands/login_import.py, commands/runtime.py]
 tests: [tests/test_passport.py, tests/test_web_login.py, tests/test_master_avatar_fallback.py, tests/test_hist_store.py, tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py, tests/test_account_region.py, tests/test_import_stage.py, tests/test_usv_raw.py]
 depends: []
@@ -267,6 +267,7 @@ python tools/self_login.py forget --qq <QQ>     # 只删这个人的凭据（不
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-30 | 年终窗口内同步时，新用户或缺少上一年 `prev_model` 的账号用本次完整 topLogin 补建并归档上一游戏年度模型；旧模型早于窗口年度时不覆盖 `userprofile.save` 的归档 | 本次 |
 | 2026-12-28 | 共享 `_extra_meta` 的 `meta.usv_raw` 新增 `np_max`/`np_lv`（由 `core/usv.py::merge_rows` 生成，年度从者展示用）；登录/导入流程未变 | 本次 |
 | 2026-12-27 | 共享 `commands/runtime.py` 接入运行时 DB 自动更新（bootstrap/数据目录）与本模块共享的 `core/db.py` DB 路径选择，本模块行为未变 | 本次 |
 | 2026-12-27 | 共享 `commands/runtime.py` 新增预热自动补齐/查询后立绘预取，本模块行为未变 | 本次 |
