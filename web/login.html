@@ -130,7 +130,7 @@
     .captcha-box[hidden] { display: none; }
     .captcha-hint { color: var(--gold-soft); font-size: 12.5px; margin-bottom: 8px; }
     #captcha-frame {
-      width: 100%; height: 330px; border: 0; border-radius: 12px;
+      width: 100%; height: 450px; border: 0; border-radius: 12px;
       background: rgba(255, 255, 255, 0.97);
     }
     .success-box {
@@ -148,6 +148,10 @@
     @media (max-width: 420px) {
       .card { padding: 28px 22px 20px; }
       h1 { font-size: 23px; }
+      .captcha-box { margin-left: -22px; margin-right: -22px; }
+    }
+    @media (max-width: 360px) {
+      body { padding-left: 8px; padding-right: 8px; }
     }
   </style>
 </head>
