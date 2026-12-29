@@ -505,6 +505,7 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
             "time": st.get("time") or "",
             "short": st.get("short") or "",
             "reason": st.get("reason") or "",
+            "cap_hit": True,
             "partial": True,
         })
     partial_pools.sort(key=lambda p: -int(p.get("last_ts") or 0))
@@ -737,13 +738,15 @@ def text(data: dict) -> str:
     lines = [head]
     partial_ids = set()
     for p in data["pools"]:
-        if p.get("partial"):
+        if p.get("cap_hit"):
             partial_ids.add(str(p.get("gid")))
             cnt = Counter(f.get("name") or "未知" for f in (p.get("five") or []))
             names = "、".join(f"{name}×{n}" for name, n in cnt.items()) or "无"
             lines.append(
                 f"◐ {p['name']}　已记录 {p['draws']}/{p['num']} 抽"
-                f"　因官方限制 500 条，缺失 {p['missing']} 条　已知五星 {names}")
+                f"　官方单池明细记录上限500条，卡池前期记录被删除，"
+                f"缺失条数{p['missing']}条，缺失卡池不参与当前卡片出货率统计。"
+                f"　已知五星 {names}")
             inferred = p.get("inferred_five") or []
             if inferred:
                 items = "、".join(
