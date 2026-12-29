@@ -520,8 +520,11 @@ def retention_cutoff(known_hist: dict | None, fallback_days: int = 70) -> int:
 def _hist_windows(rep: dict) -> dict[int, tuple[int, int]]:
     """卡池开放窗口（started_at, ended_at），用于过滤轮换系列混回的行。
 
-    优先读卡池表 ``gacha_names``；缺失时用本次 ``userGacha.createdAt/updatedAt``
-    （或 closedAt/openedAt）兜底。只返回至少有一个有效边界的池。
+    优先读卡池表 ``gacha_names``；缺失时只用 ``userGacha`` 的显式开/关池字段
+    （createdAt/openedAt、closedAt/endedAt）兜底。**不能用 updatedAt 当结束时间**：
+    新卡池在入库前首次同步时，updatedAt 往往等于 createdAt（首抽/记录创建时间），
+    拿它当右边界会把当天稍晚的抽卡记录全部过滤掉，造成假缺口。
+    只返回至少有一个有效边界的池。
     """
     out: dict[int, tuple[int, int]] = {}
     ids: list[int] = []
@@ -557,7 +560,7 @@ def _hist_windows(rep: dict) -> dict[int, tuple[int, int]]:
     for gid, r in rows_ug:
         try:
             start = int(r.get("createdAt") or r.get("openedAt") or 0)
-            end = int(r.get("closedAt") or r.get("endedAt") or r.get("updatedAt") or 0)
+            end = int(r.get("closedAt") or r.get("endedAt") or 0)
         except (TypeError, ValueError):
             continue
         cur = out.get(gid)
