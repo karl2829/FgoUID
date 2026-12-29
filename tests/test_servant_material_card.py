@@ -20,13 +20,17 @@ def _personal(holdings=None):
 
 
 def test_public_card_has_four_sections_and_no_personal_marks():
-    html = servant_material_card.build_html(_public())
-    assert "从者素材需求" in html and "罗德·罗格里斯" in html
+    model = _public()
+    html = servant_material_card.build_html(model)
+    assert "从者素材需求" in html and model["servant"]["name"] in html
     for text in ("灵基再临", "技能强化", "再临与技能总计", "追加技能强化"):
         assert text in html
     assert "剑阶银棋" in html and "剑之辉石" in html and "追加技能" in html
     assert "1.676亿" in html and "5440万" in html and "440万" in html
-    assert "日服先行" in html and "素材数据：日服" in html
+    if model["servant"].get("jp_only"):
+        assert "日服先行" in html and "素材数据：日服" in html
+    else:
+        assert "日服先行" not in html and "素材数据：日服" not in html
     assert 'class="tile ok"' not in html and 'class="tile bad"' not in html
     assert "个人道具截至" not in html and "我的持有" not in html
     assert '<div class="owner-row">' not in html

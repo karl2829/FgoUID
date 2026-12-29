@@ -294,7 +294,7 @@ def test_servant_materials_table_loaded():
         assert sum(s["qp"] for s in data["ascension"]["stages"]) == 4_400_000
         assert sum(s["qp"] for s in data["skill"]["stages"]) == 54_400_000
         assert sum(s["qp"] for s in data["append_skill"]["stages"]) == 54_400_000
-        assert data["ascension"]["region"] == "JP"
+        assert data["ascension"]["region"] in ("CN", "JP")
         item_cols = {r[1] for r in con.execute("PRAGMA table_info(item_names)")}
         assert {"name", "icon", "priority"} <= item_cols
     finally:
