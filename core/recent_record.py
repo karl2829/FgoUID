@@ -485,7 +485,7 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
             item["reason"] = st["reason"]
             excluded.append(item)
 
-    # 官方上限截断池：不并入精确统计，但单独保留展示（已知部分 + 推定缺失五星）
+    # 官方上限截断池：不并入精确统计，但单独保留展示（已知部分 + 缺失五星（图鉴/快照逆推））
     partial_pools: list[dict] = []
     for st in all_stats:
         if not st.get("cap_hit") or st["verified"]:
@@ -604,7 +604,7 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
             "ts": max((int(c["ts"] or 0) for c in cards), default=0),
             "cards": cards,
         })
-    # 部分记录池也进入抽卡总结：已知五星只保留可核实的抽数，缺失五星标「推定」且不显示抽数
+    # 部分记录池也进入抽卡总结：已知五星只保留可核实的抽数，缺失五星标「记录缺失」且不显示抽数
     for p in partial_pools:
         ginfo = gacha.get(int(p["gid"])) or {}
         cards: list[dict] = []
@@ -617,6 +617,7 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
                           "face_url": f["face_url"], "src": src,
                           "cost": int(f.get("cost") or 0) if cost_ok else 0,
                           "cost_verified": cost_ok, "inferred": False,
+                          "record_missing": not cost_ok,
                           "ts": int(f.get("ts") or 0)})
         for x in p.get("inferred_five") or []:
             sid = int(x.get("id") or 0)
@@ -627,7 +628,8 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
             cards.append({"svt_id": sid, "name": x.get("name") or f"从者 {sid}",
                           "face": f"face_{sid}.png", "face_url": FACE.format(sid),
                           "src": src, "cost": 0, "cost_verified": False,
-                          "inferred": True, "ts": int(x.get("ts") or 0)})
+                          "inferred": True, "record_missing": True,
+                          "ts": int(x.get("ts") or 0)})
         if not cards:
             continue
         cards.sort(key=lambda c: -int(c["ts"] or 0))
@@ -742,17 +744,22 @@ def text(data: dict) -> str:
             partial_ids.add(str(p.get("gid")))
             cnt = Counter(f.get("name") or "未知" for f in (p.get("five") or []))
             names = "、".join(f"{name}×{n}" for name, n in cnt.items()) or "无"
-            lines.append(
-                f"◐ {p['name']}　已记录 {p['draws']}/{p['num']} 抽"
-                f"　官方单池明细记录上限500条，卡池前期记录被删除，"
-                f"缺失条数{p['missing']}条，缺失卡池不参与当前卡片出货率统计。"
-                f"　已知五星 {names}")
             inferred = p.get("inferred_five") or []
+            five_total = len(p.get("five") or []) + sum(
+                int(x.get("count") or 0) for x in inferred)
+            lines.append(
+                f"◐ {p['name']}　{p['num']} 抽　"
+                f"五星 {five_total} · 四星 {sum(int(x.get('count') or 0) for x in p.get('four') or [])}"
+                f"　已知五星 {names}")
+            lines.append(
+                f"　当前记录{p['draws']}条达到官方500上限，"
+                f"缺失记录{p['missing']}条。")
+            lines.append("　因卡池记录缺失不参与当前卡片出货率统计。")
             if inferred:
                 items = "、".join(
                     f"{x['name']}×{int(x.get('count') or 0)}"
                     for x in inferred)
-                lines.append(f"　推定缺失五星：{items}")
+                lines.append(f"　记录缺失五星：{items}")
             continue
         names = "、".join(
             f"{f['name']}" + (f"（花费 {f['cost']} 抽）"

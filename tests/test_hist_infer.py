@@ -114,17 +114,17 @@ def test_recent_record_shows_partial_pool_and_inferred_five(monkeypatch):
     assert len(shown) == 1 and shown[0]["gid"] == "1"
     text = rr.text(data)
     assert "◐ " in text
-    assert "已记录 506/606 抽" in text
-    assert "官方单池明细记录上限500条" in text
-    assert "缺失条数100条" in text
-    assert "推定缺失五星" in text
+    assert "606 抽" in text and "五星 6" in text
+    assert "当前记录506条达到官方500上限，缺失记录100条。" in text
+    assert "因卡池记录缺失不参与当前卡片出货率统计。" in text
+    assert "记录缺失五星" in text
     h = rrc.html(data, 0)
     assert "pb partial" in h
-    assert "官方单池明细记录上限500条" in h
-    assert "缺失条数100条</b><br>缺失卡池不参与当前卡片出货率统计。" in h
-    assert "已记录五星 4" in h
-    assert "class=\"picon\"" in h
-    assert "推定" in h
+    assert "606 抽" in h and "五星 6" in h
+    assert "已记录五星" not in h
+    assert "当前记录506条达到官方500上限，缺失记录100条。" in h
+    assert "因卡池记录缺失不参与当前卡片出货率统计。" in h
+    assert h.count('class="picon"') == 2
     # 御主信息下面不再重复提示官方删除
     assert "官方已删除最早" not in h
     # 抽卡总结：缺失五星也展示，但不显示抽数；首个已知五星抽数不可核实也不显示
@@ -140,7 +140,11 @@ def test_recent_record_shows_partial_pool_and_inferred_five(monkeypatch):
     assert len(known) == 4
     assert any(not c.get("cost_verified") for c in known)
     assert any(c.get("cost_verified") for c in known)
-    assert "<span class=\"finfer\">推定</span>" in h
+    missing_cards = [c for c in cards if c.get("record_missing")]
+    assert len(missing_cards) == 3          # 首个已知五星 + 2 个逆推缺失五星
+    assert "<span class=\"finfer\">记录缺失</span>" in h
+    assert h.count('<span class="finfer">记录缺失</span>') == 3
+    assert "推定" not in h
     assert "0抽" not in h
 
 
