@@ -45,3 +45,22 @@ def test_default_year_follows_game_year_boundary(monkeypatch):
     now = int(time.mktime((2026, 12, 29, 19, 0, 0, 0, 0, -1)))
     update(meta, {"1": 1}, now=now)
     assert "2027" in meta["snapshots"]
+
+
+def test_carry_forward_keeps_old_year_snapshot_and_aggregate():
+    from core.snapshot import carry_forward
+
+    old = {
+        "snapshots": {"2025": {"1": 1}, "2026": {"1": 2}},
+        "snapshots_at": {"2025": 10, "2026": 20},
+        "year_agg": {"2026": {"draws": 5}},
+        "prev_saved_at": 111,
+    }
+    new = {"snapshots": {"2027": {"1": 9}}, "snapshots_at": {"2027": 30}}
+    out = carry_forward(old, new)
+    assert set(out["snapshots"]) == {"2025", "2026", "2027"}
+    assert out["snapshots"]["2026"] == {"1": 2}
+    assert out["snapshots"]["2027"] == {"1": 9}
+    assert out["snapshots_at"]["2026"] == 20
+    assert out["year_agg"] == {"2026": {"draws": 5}}
+    assert out["prev_saved_at"] == 111
