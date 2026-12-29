@@ -4,8 +4,9 @@
 官方 ``gachadrawhistory`` 超过约 500 条后只返回最近一段；已经丢失的逐抽
 无法凭空补出。但五星有 ``userSvtCollection.totalGetNum`` 和上一年度快照，
 可以算出本年度实际新增数量；再减去所有已保存逐抽里的数量，剩下的就是
-「本年度获得、但逐抽里没有」的五星。只有其获得时间正好落在某个被官方
-截断卡池的缺失时间段内，且候选池唯一时，才归属到该池并标记为「推定」。
+「本年度获得、但逐抽里没有」的五星。获得时间落在某个被官方截断卡池的
+缺失时间段内且候选池唯一时，归属到该池并标记为「记录缺失」。没有可用
+时间时，仅在同一游戏年度只有唯一一个被截断卡池的画面下按中等置信度归属。
 """
 from __future__ import annotations
 
@@ -21,22 +22,30 @@ def _int(v) -> int:
         return 0
 
 
-def _infer_ts(usv_row: dict | None, coll_row: dict | None) -> int:
+def _infer_times(usv_row: dict | None, coll_row: dict | None) -> list[int]:
+    """所有可能用于定位获得时间的字段（去重，保留顺序）。
+
+    ``userSvt.updatedAt`` 可能是后来重复获得的时间，``createdAt`` /
+    ``collection.createdAt`` 才是首次获得时间；不能用单个字段代表全部。
+    """
+    out: list[int] = []
     for row in (usv_row or {}, coll_row or {}):
         for key in ("updatedAt", "createdAt"):
             ts = _int(row.get(key))
-            if ts:
-                return ts
-    return 0
+            if ts and ts not in out:
+                out.append(ts)
+    return out
 
 
 def annotate(meta: dict, stats_list: list[dict],
-             svt: dict[int, dict]) -> None:
+             svt: dict[int, dict], model: dict | None = None) -> None:
     """给 ``stats_list`` 里被官方上限截断的卡池补上 ``inferred_five``（原地修改）。
 
     ``stats_list`` 的每一项需有 gid / num / draws / first_ts / started_at /
     cap_hit；结果只在有明确年度快照、候选池唯一、时间落在缺失窗口内时产生。
-    不修改任何抽数 / 出货率 / 已知五星列表，也不补非五星。
+    旧五星没有窗口内时间时，需 ``model.grid_year`` 明确把所有缺口记在该池且
+    同年度只有一个截断池，才按中等置信度归入。不修改任何抽数 / 出货率 /
+    已知五星列表，也不补非五星。
     """
     if not meta or not stats_list:
         return
@@ -106,12 +115,41 @@ def annotate(meta: dict, stats_list: list[dict],
             gained = cur - base - int(known.get(sid, 0))
             if gained <= 0:
                 continue
-            ts = _infer_ts(usv.get(str(sid)) or {}, row)
-            if not ts:
-                continue
-            matches = [x for x in same_year
-                       if x["start"] <= ts <= x["end"]
-                       and gained <= max(x["missing"], 0)]
+            times = _infer_times(usv.get(str(sid)) or {}, row)
+            matches: list[dict] = []
+            matched_ts = 0
+            for x in same_year:
+                if gained > max(x["missing"], 0):
+                    continue
+                inside = [t for t in times if x["start"] <= t <= x["end"]]
+                if inside:
+                    matches.append(x)
+                    if not matched_ts:
+                        matched_ts = inside[0]
+            confidence = "high" if gained == 1 else "medium"
+            if not matches and len(same_year) == 1:
+                # 旧五星只有历史旧时间（重复抽到不会可靠更新），无法直接定位；
+                # 仅在年度记录 grid_year 明确把这些缺口算在该池、且本年度只有
+                # 这一个截断池时，按中等置信度归入缺失窗口。
+                x = same_year[0]
+                gid = str(x["st"].get("gid") or "")
+                attributed = False
+                for g in (model or {}).get("grid_year") or []:
+                    if not isinstance(g, dict):
+                        continue
+                    try:
+                        same_sid = int(g.get("svt_id") or 0) == int(sid)
+                        same_pool = str(g.get("pool_id") or "") == gid
+                        enough = int(g.get("count") or 0) >= gained + int(known.get(sid, 0))
+                    except (TypeError, ValueError):
+                        continue
+                    if same_sid and same_pool and enough:
+                        attributed = True
+                        break
+                if attributed and gained <= max(x["missing"], 0):
+                    matches = [x]
+                    matched_ts = x["end"]
+                    confidence = "medium"
             if len(matches) != 1:
                 continue
             match = matches[0]
@@ -123,7 +161,7 @@ def annotate(meta: dict, stats_list: list[dict],
                 "id": int(sid),
                 "name": str((info or {}).get("name") or f"从者 {sid}"),
                 "count": int(gained),
-                "ts": int(ts),
+                "ts": int(matched_ts),
                 "source": "snapshot_delta",
-                "confidence": "high" if gained == 1 else "medium",
+                "confidence": confidence,
             })

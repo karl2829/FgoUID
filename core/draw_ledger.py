@@ -116,7 +116,7 @@ def _pool_entries(meta: dict, model: dict | None = None) -> list[dict]:
         stats["date_ts"] = last_ts
         entries.append(stats)
 
-    hist_infer.annotate(meta, [e for e in entries if e.get("has_hist")], svt)
+    hist_infer.annotate(meta, [e for e in entries if e.get("has_hist")], svt, model)
 
     # userGacha 里有抽数、但没留下逐抽记录的池：也展示，标「无逐抽记录」
     hist_ids = {str(pid) for pid in hist}
