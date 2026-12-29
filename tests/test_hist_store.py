@@ -234,9 +234,12 @@ def test_hist_windows_falls_back_to_user_gacha_times():
     windows = login._hist_windows({"userGacha": [
         {"gachaId": 999999991, "createdAt": 100, "updatedAt": 200},
         {"gachaId": 999999992, "createdAt": 300, "closedAt": 400},
+        {"gachaId": 999999993, "createdAt": 500, "updatedAt": 500},
     ]})
-    assert windows[999999991] == (100, 200)
+    # updatedAt 不是结束时间：新池首次同步前未知窗口时不能拿它截断当天的记录
+    assert windows[999999991] == (100, 0)
     assert windows[999999992] == (300, 400)
+    assert windows[999999993] == (500, 0)
 
 
 def test_fetch_histories_filters_series_rows_by_window(monkeypatch):
