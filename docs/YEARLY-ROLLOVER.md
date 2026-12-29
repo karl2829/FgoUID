@@ -51,6 +51,7 @@ python3 tools/annual_snapshot.py --year 2026 --apply
 - `year_agg` 已有则保留；没有 `sync.hist` 的账号跳过，不编造。
 - 当前 `model.year == prev` 时补 `prev_model`；已是下一年度则不覆盖。
 - 跑完检查工具输出的 `scanned / had_snapshot / added_snapshot / added_year_agg / added_prev_model / skipped / errors`。
+- **不要开池后重跑本工具来补缺失的 `snapshots`**：`coll_raw` 已含新年度抽卡，用它重建旧年会算错；本工具只保证“已有键不覆盖”，缺失时应由维护者按新年度快照减去 `model.grid_year` 的当年获得量恢复，并补跑 `year_agg`。
 
 ### 1.3 新年度配置与代码检查
 
@@ -82,4 +83,4 @@ python3 tools/annual_snapshot.py --year 2026 --apply
 
 | 游戏年度 | 执行日期 | 新年池开池（年度起点） | 操作 | 结果 |
 |---|---|---|---|---|
-| 2027 | 2026-12-29 | `新年2027`，2026-12-29 维护后（回退边界 2026-12-29 00:00） | 年度/月度统一到 `core/game_year.py`；新增 `tools/annual_snapshot.py`；在服务器执行 `--year 2026 --apply`（38 个现有账号，保留原 saved_at） | 现有 38 个账号：`prev_model[2026]=38`、`year_agg[2026]=34`（其余 4 个无逐抽历史）、`snapshots[2026]` 非空 37；1 个旧档 snapshot 为空且无 coll_raw（无法重建，未编造）；errors=0 |
+| 2027 | 2026-12-29 | `新年2027`，2026-12-29 维护后（实际 `started_at` 2026-12-29 14:00:00；回退边界 2026-12-29 00:00） | 年度/月度统一到 `core/game_year.py`；新增 `tools/annual_snapshot.py`；在服务器执行 `--year 2026 --apply`（38 个现有账号，保留原 saved_at）；wiki 每日同步 + FGOUID DB `db-20261229` 发布 | 快照后首次 2027 同步发现旧 `_sync_account` 重建 meta 会丢 `snapshots` 旧年份/`year_agg`；已加 `snapshot.carry_forward` 并部署（925077d），7 个受影响账号从 `snapshots[2027] - model.grid_year` 恢复 `snapshots[2026]`，补跑 `year_agg[2026]`；最终 38 账号：`prev_model[2026]=38`、`year_agg[2026]=34`、`snapshots[2026]` 非空 37、`snapshots[2027]` 7；1 个旧档无 snapshot 且无 coll_raw（无法重建，未编造），errors=0 |
