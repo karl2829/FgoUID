@@ -121,7 +121,8 @@ def test_recent_record_shows_partial_pool_and_inferred_five(monkeypatch):
     h = rrc.html(data, 0)
     assert "pb partial" in h
     assert "官方单池明细记录上限500条" in h
-    assert "缺失条数100条" in h
+    assert "缺失条数100条</b><br>缺失卡池不参与当前卡片出货率统计。" in h
+    assert "已记录五星 4" in h
     assert "class=\"picon\"" in h
     assert "推定" in h
     # 御主信息下面不再重复提示官方删除

@@ -57,18 +57,20 @@ def _pool_html(p: dict) -> str:
                       f'{int(p.get("num") or 0)} 抽')
         note = (
             f'<div class="pnote">{_ALERT_SVG}<span>官方单池明细记录上限500条，'
-            f'卡池前期记录被删除，<b>缺失条数{int(p.get("missing") or 0)}条</b>，'
+            f'卡池前期记录被删除，<b>缺失条数{int(p.get("missing") or 0)}条</b><br>'
             f'缺失卡池不参与当前卡片出货率统计。</span></div>')
+        stars_html = f'已记录五星 {five_n} · 四星 {four_n}'
     else:
         draws_html = f'{int(p["draws"])} 抽'
         note = ""
+        stars_html = f'五星 {five_n} · 四星 {four_n}'
     return (
         f'<div class="pb{" partial" if cap_hit else ""}">'
         '<div class="ph">'
         f'<span class="tag {tag_cls}">{esc(p["kind"])}</span>'
         f'<span class="pn">{esc(p["name"])}</span>'
         f'<span class="pd">{draws_html}</span>'
-        f'<span class="stars">五星 {five_n} · 四星 {four_n}</span>'
+        f'<span class="stars">{stars_html}</span>'
         f'<span class="pt">{esc(p.get("time") or "")}</span>'
         '</div>'
         + (f'<div class="pf">{"".join(faces)}</div>' if faces else "")
