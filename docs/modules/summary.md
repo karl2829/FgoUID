@@ -50,8 +50,8 @@ depends: [login-import, gacha-history, profile, wiki-data]
   - **个人数据**：快照字段直接映射（档案/周常/硬币/图鉴/我的羁绊）。
   - **抽卡记录**：只做抽卡相关（当年/全部记录、抽卡时间轴）。
   - **数据汇总**：在以上数据上做跨维度分析（年终总结、旅程记录）。
-- 年度窗口以「新年卡池开池」为界（见 [gacha-history](gacha-history.md)）。
-- 跨年：`userprofile.save` 把上一年模型存 `meta.prev_model`。
+- 年度窗口以「新年卡池开池」为界（`core/game_year.py`，见 [gacha-history](gacha-history.md)）；**2027 年度从 2026-12-29 开池开始**，跨年操作看 [`YEARLY-ROLLOVER.md`](../YEARLY-ROLLOVER.md)。
+- 跨年：`userprofile.save` 把上一年模型存 `meta.prev_model`；跨年前用 `tools/annual_snapshot.py --year <prev>` 冻结上一年的 `snapshots`/`year_agg`/`prev_model`。
 - 统计口径见 [`../DATA-RULES.md`](../DATA-RULES.md) 第二节。
 - **旅程记录是快照仪表盘**：不是新的追踪系统，所有数字来自最近一次 `fgo登录` /
   `fgo刷新` 的 `topLogin` 快照；不实时刷新，卡片必须显示“截至 …”。
@@ -282,7 +282,7 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
     - 两骑 EX2 + 旧 ex1 空占位仍为 9 席单行、EX1/EX2 共享两席（`test_grand_tolerance.py`）；
     - `[g]` / 六位十六进制昵称颜色（`test_nickname.py`）；
     - 旧模型无 `journey` 时给出刷新提示（`test_journey_card_old_snapshot_has_refresh_hint_and_no_empty_src`）。
-- **下一年复用清单**：年度字段全部由 `year` 驱动（`year_no = year - 2016 + 1`、`player_start_year = 启程年`、`player_year_no = year - 启程年 + 1`、`next_year = year + 1`、月度/开放窗口/标题/卷尾 `{{YEAR}}`/`{{YEAR_NO}}`/`{{PLAYER_START_YEAR}}`/`{{PLAYER_YEAR_NO}}`/`{{NEXT_YEAR}}`）；模板无硬编码年份。`EARLY_OPEN_DAY` 仅保留 2026-12-24 特例，后续年份按 `OPEN_DAY=27` 或按需登记；战历按 `overrides/summary_battles.json` 的年份配置读取；新年数据同步后按既有测试补新年份样例即可复用整卡。
+- **下一年复用清单**：年度字段全部由 `year` 驱动（`year_no = year - 2016 + 1`、`player_start_year = 启程年`、`player_year_no = year - 启程年 + 1`、`next_year = year + 1`、月度/开放窗口/标题/卷尾 `{{YEAR}}`/`{{YEAR_NO}}`/`{{PLAYER_START_YEAR}}`/`{{PLAYER_YEAR_NO}}`/`{{NEXT_YEAR}}`）；模板无硬编码年份。`EARLY_OPEN_DAY` 仅保留 2026-12-24 特例，后续年份按 `OPEN_DAY=27` 或按需登记；战历按 `overrides/summary_battles.json` 的年份配置读取；新年数据同步后按既有测试补新年份样例即可复用整卡。跨年边界/快照/年度配置全流程见 [`YEARLY-ROLLOVER.md`](../YEARLY-ROLLOVER.md)。
 - 2026-12-26 V7 测试：`tests/test_summary.py` 覆盖 V6/V7 的启程签到占比（玩家启程日/当前日期动态满签/含首尾日/上限 clamp/无 saved_at 降级/缺 start 回退）、年度从者综合评分（本年度新实装 10%、按宝具等级动态分配等级/出货率权重、羁绊/中意计分、出货率 30 抽先验收缩、多 UP 池汇总、纯福袋候选不计池率、中意标记、多形态默认）、手动指定与非法指定回退、V9 排版（无框身份带/多样化称号与去重/羁绊概览条/卡池参与度数据行/年度从者随机立绘与四列统计共享顶线/五星墙 70px 且上下错开/XP 等宽对称双栏/封底卷尾+FGOUID 圆形制作章+最后一行数据来源版权/战历双栏无职阶竖线且去掉逐职阶 AP 小字/召唤无卡池区、极简刻度与轻量数据行/XP 五张无框等高半身像卡片，TOP1 加宽且仅它保留顶线/背景无轨道线/顶部工具条中文化）、XP 扩展标签（王厨/神性控/龙控/妖精控/人外控/全都要，前 4 展示）与扩展评语分支、XP 半身像按抽数高亮、五星墙放大尺寸、删除不可靠最高最低出货池比较（`best_pool`/`worst_pool` 不再输出）、删除复读年度关键词区（年度称号/玩法标签移入身份带）；保留开放窗口、旧口径回归、全勤、`summary_battles`、`attribute_pool_fives`、XP 归因、玩法标签阈值、`TIER_STYLE` 等既有覆盖。`tests/test_master_avatar_fallback.py` / `test_nickname.py` 覆盖身份入口。
 - 手工（截图账号 100000000001）：
   - 启程日 2016-10-15；累计登录/连续登录；Lv；
@@ -321,6 +321,7 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-29 | 2027 跨年：年度总结沿用 `year` 驱动并接入 `core/game_year.py` 的 2027-01 月度边界；跨年清单/快照工具见 `docs/YEARLY-ROLLOVER.md`；本次口径未改玩家启程/签到规则 | 本次 |
 | 2026-12-29 | 年终总结时间口径改为玩家启程：主视觉「YYYY 启程 → 年份 / 第 N 年」与 `SINCE` 取 `model["start"]`，右侧日食环满签天数按启程日到当前日期动态计算（不再固定 3728）；顶部卷号/`2016—年份` 仍按游戏开服年；补 `today` 注入测试 | 本次 |
 | 2026-12-28 | 旅程卡时间轴连线随主线章节名动态伸缩：右侧「现在 + 章节」改内容自适应（max 440px），不再固定 440px 导致「终章」等短章节留下固定空线；补模板回归 | 本次 |
 | 2026-12-28 | 共享 `core/account_card.py` 修正档案卡魔力棱镜图标（模板改用道具 id 3）；年度总结口径未变 | 本次 |

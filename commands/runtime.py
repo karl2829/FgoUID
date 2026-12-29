@@ -1591,21 +1591,22 @@ async def _tidy_all_hist() -> None:
                                   "incomplete": hist_store.is_incomplete(sync),
                                   "at": int(time.time())}
             # 年度聚合：已结束的年份生成一份快照（先生成、后裁剪的顺序见下）
-            from ..core import recent_record as _recent
+            from ..core import game_year as _game_year, recent_record as _recent
 
             year_agg = dict(meta.get("year_agg") or {})
-            cur_year = int(time.strftime("%Y"))
+            starts = _game_year.newyear_starts()
+            cur_year = _game_year.current_year(starts=starts)
             years = set()
             for rows in full.values():
                 for r in rows:
-                    y = _recent.year_of(hist_store._row_key(r)[2])
+                    y = _recent.year_of(hist_store._row_key(r)[2], starts)
                     if y:
                         years.add(y)
             for y in sorted(years):
                 if 0 < y < cur_year and str(y) not in year_agg:
                     try:
                         year_agg[str(y)] = _recent.year_summary(
-                            {"sync": {**sync, "hist": full}}, y)
+                            {"sync": {**sync, "hist": full}}, y, starts=starts)
                     except Exception as e:
                         logger.warning(f"[FGOUID] 年度聚合失败 {account} {y}：{e}")
             for k in sorted(year_agg)[:-3]:
@@ -2622,7 +2623,9 @@ def _self_heal_bag(uid, model):
     """
     if not model:
         return model
-    if int(model.get("year") or 0) != datetime.now().year:
+    from ..core import game_year as _game_year
+
+    if int(model.get("year") or 0) != _game_year.current_year():
         return model
     try:
         from ..core import userprofile

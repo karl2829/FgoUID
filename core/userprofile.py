@@ -207,3 +207,23 @@ def update_meta(uid: int | str, patch: dict) -> bool:
     meta.update(patch or {})
     save(uid, model, meta)
     return True
+
+
+def update_meta_preserve_saved_at(uid: int | str, patch: dict) -> bool:
+    """只改 meta，保持原文档 saved_at（年度快照批处理用，不伪造数据时间）。"""
+    doc = _read(uid)
+    if not doc:
+        return False
+    meta = doc.get("meta") or {}
+    meta.update(patch or {})
+    doc["meta"] = meta
+    try:
+        path = path_for(uid)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        blob = json.dumps(doc, ensure_ascii=False).encode("utf-8")
+        from . import atomic
+
+        atomic.write_bytes(path, gzip.compress(blob, 6))
+        return True
+    except Exception:
+        return False

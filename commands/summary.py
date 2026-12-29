@@ -133,7 +133,9 @@ async def fgo_annual_servant(bot: Bot, ev: Event):
     profile = userprofile.load(uid) or {}
     if not profile:
         return await bot.send("账号数据读取失败，请重新 fgo登录。")
-    year = int(profile.get("year") or datetime.now().year)
+    from ..core import game_year as _game_year
+
+    year = int(profile.get("year") or _game_year.current_year())
     meta = userprofile.load_meta(uid) or {}
     current = meta.get("annual_servant") or {}
     arg = (ev.text or "").strip()
