@@ -152,3 +152,24 @@ def test_imported_sync_nums_without_hist_is_unverified(monkeypatch):
     assert data["counted"] == 0 and data["verified_draws"] == 0
     assert data["pools"][0]["counted"] is False
     assert data["pools"][0]["reason"] == "无逐抽记录"
+
+
+def test_ledger_cap_reason_and_cap_note(monkeypatch):
+    """官方单池上限：明细不标普通「记录有缺口」，而标官方删除原因并带提醒。"""
+    now = int(time.time())
+    gacha = {1: {"name": "官方上限池", "gtype": "stone",
+                 "started_at": now - 500, "ended_at": now + 500}}
+    hist = {"1": [[1, 100, now - 400 + i] for i in range(506)]}
+    _patch(monkeypatch, gacha)
+    meta = _meta(hist, {"1": 606})
+    meta["sync"]["hist_base"] = {"1": {"num": 606, "cards": 506,
+                                       "partial": True}}
+    meta["sync"]["gacha_raw"] = [{"gachaId": "1",
+                                  "createdAt": str(now - 500)}]
+    data = dl.build(meta, 50, "u1")
+    p = data["pools"][0]
+    assert p["counted"] is False and p["cap_hit"] is True
+    assert p["reason"].startswith("官方单池履历约500条")
+    assert "官方已删除最早 100 抽" in data["cap_note"]
+    text = dl.text(data)
+    assert "官方单池履历约500条" in text

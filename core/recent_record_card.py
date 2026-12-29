@@ -128,6 +128,52 @@ def _sum_grid(data: dict) -> str:
     return yps + total_html
 
 
+def _cap_time(ts) -> str:
+    try:
+        import time
+        return time.strftime("%m-%d %H:%M", time.localtime(int(ts)))
+    except (TypeError, ValueError, OSError):
+        return "时间未知"
+
+
+def _partial_section(data: dict) -> str:
+    """官方上限导致记录不完整的卡池：保留已知部分，并列推定缺失五星。"""
+    pools = data.get("partial_pools") or []
+    if not pools:
+        return ""
+    esc = _html.escape
+    rows = []
+    for p in pools:
+        five = {}
+        for f in p.get("five") or []:
+            five[f.get("name") or "未知"] = five.get(f.get("name") or "未知", 0) + 1
+        known = "、".join(f"{esc(k)}×{v}" for k, v in five.items()) or "无"
+        inferred = p.get("inferred_five") or []
+        inf_html = ""
+        if inferred:
+            items = "、".join(
+                f'{esc(str(x.get("name") or "未知"))}×{int(x.get("count") or 0)}'
+                f'（{esc(_cap_time(x.get("ts")))}）'
+                for x in inferred)
+            inf_html = (f'<div class="pinfer"><span class="pbadge">推定</span>'
+                        f'缺失五星：{items}</div>')
+        rows.append(
+            '<div class="pb partial">'
+            '<div class="ph">'
+            '<span class="tag p">部分记录</span>'
+            f'<span class="pn">{esc(str(p.get("name") or ""))}</span>'
+            f'<span class="pd">已记录 {int(p.get("draws") or 0)}/{int(p.get("num") or 0)} 抽</span>'
+            '</div>'
+            f'<div class="pnote">官方单池履历约 500 条，已删除最早 '
+            f'{int(p.get("missing") or 0)} 抽；保留已保存部分，不计入精确出货率。</div>'
+            f'<div class="pchips"><span class="chip"><span class="lb">已知五星</span>{known}</span></div>'
+            f'{inf_html}'
+            '</div>')
+    return ('<div class="sec-h"><div class="bar"></div><div class="t">部分记录</div>'
+            '<div class="line"></div><div class="n">PARTIAL</div></div>'
+            f'<div class="pools">{"".join(rows)}</div>')
+
+
 def _five_grid(data: dict) -> str:
     esc = _html.escape
     cells = []
@@ -160,6 +206,11 @@ def html(data: dict, saved_at: int = 0) -> str:
             warn = ('<div class="warnbar">⚠ <b>抽卡记录不完整</b>'
                     + (f'（断档约 {days} 天）' if days else "")
                     + '，以下统计仅供参考。</div>')
+        cap_note = str(data.get("cap_note") or "").strip()
+        if cap_note:
+            warn += ('<div class="warnbar">'
+                     + "<br>".join(esc(x) for x in cap_note.splitlines())
+                     + '</div>')
         range_txt = (f"{_day(cov.get('record_start') or cov.get('start'))} ~ "
                      f"{_day(cov.get('record_end') or cov.get('end'))}"
                      if (cov.get("record_start") or cov.get("start")) else "暂无")
@@ -223,6 +274,7 @@ def html(data: dict, saved_at: int = 0) -> str:
             "EX_POOLS": str(int(s.get("excluded_pools") or 0)),
             "EX_DRAWS": f"{int(s.get('unverified_draws') or 0):,}",
             "EX_LIST": ex_list,
+            "PARTIAL_SECTION": _partial_section(data),
             "BEFORE": before_note,
             "SUM_GRID": _sum_grid(data),
             "POOLS": pools,
@@ -233,7 +285,7 @@ def html(data: dict, saved_at: int = 0) -> str:
         a = tpl.index('<div class="sec-h"><div class="bar"></div><div class="t">统计周期</div>')
         b = tpl.index('<div class="orn end">')
         tpl = tpl[:a] + f'<div class="empty">{EMPTY}</div>\n\n' + tpl[b:]
-        repl = {"WARN": "", "POOLS": "", "MORE": ""}
+        repl = {"WARN": "", "POOLS": "", "MORE": "", "PARTIAL_SECTION": ""}
 
     m_face = str(master.get("face") or "")
     m_img = (f'<img src="../assets/{esc(m_face)}">' if m_face

@@ -18,7 +18,7 @@ from pathlib import Path
 from . import db as _db
 from . import player_identity
 from . import gacha_featured as _gacha_featured
-from . import game_year, hist_store
+from . import game_year, hist_infer, hist_store
 from .gacha_types import (KIND_BAG, KIND_FRIEND, KIND_LIMITED, KIND_SPECIAL,
                           classify_pool, source_for)
 from .poolname import short as _short
@@ -278,6 +278,8 @@ def _pool_stats(pid: str, rows: list, num: int, base: dict | None,
                  ginfo.get("featured"), ginfo.get("available"))
     draws = len(cards)
     last_ts = max((c["ts"] for c in cards), default=0)
+    first_ts = min((c["ts"] for c in cards), default=0)
+    cap = hist_store.pool_cap_state(rows, num, base)
     return {
         "gid": pid,
         "num": num,
@@ -285,6 +287,7 @@ def _pool_stats(pid: str, rows: list, num: int, base: dict | None,
         "kind": kind,
         "started_at": int(ginfo.get("started_at") or 0),
         "last_ts": last_ts,
+        "first_ts": first_ts,
         "draws": draws,
         "five": five,
         "four": _tally(four),
@@ -299,6 +302,10 @@ def _pool_stats(pid: str, rows: list, num: int, base: dict | None,
         "incomplete": incomplete,
         "missing": int(health["missing"]),
         "partial": partial,
+        "cap_hit": bool(cap["cap_hit"]),
+        "near_cap": bool(cap["near_cap"]),
+        "cap_missing": int(cap["missing"]) if cap["cap_hit"] else 0,
+        "inferred_five": [],
         "unresolved": unresolved,
     }
 
@@ -343,10 +350,67 @@ def _verify(stats: dict, cards: int, num: int, coverage_start: int) -> tuple[boo
     if coverage_start and _day_key(started) < _day_key(coverage_start):
         return False, "未覆盖开池首日"
     if not num or cards != num:
+        if stats.get("cap_hit"):
+            return False, "官方单池履历约500条，已删除更早记录"
         return False, "记录有缺口"
     if stats.get("incomplete"):
         return False, "记录有缺口"
     return True, "已核实"
+
+
+def cap_warnings(meta: dict) -> list[dict]:
+    """当前档案中接近 / 已超过官方单池 500 条上限的卡池提醒。"""
+    sync = (meta or {}).get("sync") or {}
+    hist = sync.get("hist") or {}
+    nums = sync.get("nums") or {}
+    bases = sync.get("hist_base") or {}
+    gacha = gacha_table_for(meta)
+    out: list[dict] = []
+    for pid, rows in hist.items():
+        ginfo = gacha.get(int(pid)) or {}
+        if str(ginfo.get("gtype") or "") == "friendPoint":
+            continue
+        try:
+            num = int(nums.get(pid) or nums.get(int(pid)) or 0)
+        except (TypeError, ValueError):
+            num = 0
+        last_ts = max((hist_store._row_ts(r) for r in rows or []), default=0)
+        # 同步提醒只提示最近 30 天还有抽数的池，避免历史卡池长期刷屏
+        if last_ts and last_ts < int(time.time()) - 30 * 86400:
+            continue
+        st = hist_store.pool_cap_state(rows, num, (bases or {}).get(pid))
+        if not (st["cap_hit"] or st["near_cap"]):
+            continue
+        out.append({
+            "gid": str(pid), "name": ginfo.get("name") or f"卡池 {pid}",
+            "kind": "hit" if st["cap_hit"] else "near",
+            "cards": st["cards"], "num": st["num"],
+            "missing": st["missing"],
+        })
+    out.sort(key=lambda x: (0 if x["kind"] == "hit" else 1,
+                            -int(x.get("missing") or 0),
+                            -int(x.get("num") or 0)))
+    return out
+
+
+def cap_warning_text(meta: dict, limit: int = 3) -> str:
+    """同步完成消息 / 卡片顶部使用的提醒文本。"""
+    alerts = cap_warnings(meta)
+    if not alerts:
+        return ""
+    lines: list[str] = []
+    for a in alerts[:limit]:
+        if a["kind"] == "hit":
+            lines.append(
+                f"⚠ {a['name']}：官方已删除最早 {a['missing']} 抽"
+                f"（现存 {a['cards']}/{a['num']}），已保存部分保留，无法补回。")
+        else:
+            lines.append(
+                f"⚠ {a['name']}：已 {a['num']} 抽，官方单池履历约 "
+                f"{hist_store.OFFICIAL_CAP} 条上限；继续抽前先发 fgo刷新。")
+    if len(alerts) > limit:
+        lines.append(f"另有 {len(alerts) - limit} 个卡池接近/超过上限。")
+    return "\n".join(lines)
 
 
 def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
@@ -389,6 +453,7 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
         stats["short"] = _short(stats["name"], up_name, int(pid))
         all_stats.append(stats)
 
+    hist_infer.annotate(meta, all_stats, svt)
     verified = [p for p in all_stats if p["verified"]]
     # 有效统计起点 = 最早一个「覆盖开池首日且卡行==num」的卡池开池日。
     # 起点之前的卡池整体不计入（不算总抽、不算断档）。
@@ -411,6 +476,27 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
         else:
             item["reason"] = st["reason"]
             excluded.append(item)
+
+    # 官方上限截断池：不并入精确统计，但单独保留展示（已知部分 + 推定缺失五星）
+    partial_pools: list[dict] = []
+    for st in all_stats:
+        if not st.get("cap_hit") or st["verified"]:
+            continue
+        partial_pools.append({
+            "gid": st["gid"], "name": st["name"], "kind": st["kind"],
+            "draws": int(st["draws"] or 0), "num": int(st["num"] or 0),
+            "missing": max(0, int(st["num"] or 0) - int(st["draws"] or 0)),
+            "started_at": int(st.get("started_at") or 0),
+            "first_ts": int(st.get("first_ts") or 0),
+            "last_ts": int(st.get("last_ts") or 0),
+            "five": st.get("five") or [],
+            "four": st.get("four") or [],
+            "inferred_five": list(st.get("inferred_five") or []),
+            "time": st.get("time") or "",
+            "short": st.get("short") or "",
+            "reason": st.get("reason") or "",
+        })
+    partial_pools.sort(key=lambda p: -int(p.get("last_ts") or 0))
 
     # 统计周期：有效起点 ~ 统计范围内最后一条记录
     start = eff_start
@@ -575,6 +661,8 @@ def build(meta: dict, model: dict | None = None, uid: int | str | None = None,
                      "up_rate": sum_stat["up_rate"]},
         "bag_times": bag_times, "bag_four": bag_four,
         "before": before,
+        "partial_pools": partial_pools,
+        "cap_note": cap_warning_text(meta),
         "pools": detail,
         "more_limited": max(0, more),
         "quiet": {"pools": len(quiet),
@@ -599,6 +687,8 @@ def text(data: dict) -> str:
             f"出货率 {s['rate']:.2f}% · 平均 {s['avg']:.1f} 抽/五星")
     if data.get("incomplete"):
         head += "\n⚠ 抽卡记录不完整，统计仅供参考"
+    if data.get("cap_note"):
+        head += "\n" + str(data["cap_note"])
     lines = [head]
     for p in data["pools"]:
         names = "、".join(
@@ -606,7 +696,22 @@ def text(data: dict) -> str:
                              if p["kind"] in (KIND_LIMITED, KIND_SPECIAL) else "")
             for f in p["five"][:3]) or "无五星"
         lines.append(f"· {p['name']}　{p['draws']} 抽（已核实）　{names}")
+    partial_ids = {str(p.get("gid")) for p in data.get("partial_pools") or []}
+    for p in data.get("partial_pools") or []:
+        cnt = Counter(f.get("name") or "未知" for f in (p.get("five") or []))
+        names = "、".join(f"{name}×{n}" for name, n in cnt.items()) or "无"
+        lines.append(
+            f"◐ {p['name']}　已记录 {p['draws']}/{p['num']} 抽"
+            f"　官方已删 {p['missing']} 抽　已知五星 {names}")
+        inferred = p.get("inferred_five") or []
+        if inferred:
+            items = "、".join(
+                f"{x['name']}×{int(x.get('count') or 0)}"
+                for x in inferred)
+            lines.append(f"　推定缺失五星：{items}")
     for x in data.get("excluded") or []:
+        if str(x.get("gid")) in partial_ids:
+            continue
         lines.append(f"✗ {x['name']}　{x['draws']} 抽　{x['reason']}（未纳入）")
     return "\n".join(lines)
 

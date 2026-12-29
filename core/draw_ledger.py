@@ -12,7 +12,7 @@ from __future__ import annotations
 import time
 from datetime import datetime
 
-from . import hist_store
+from . import hist_infer
 from .gacha_types import KIND_UNKNOWN, classify_pool
 from .recent_record import (_cards, _day_key, gacha_table_for, _card_tables,
                             _pool_stats, _verify)
@@ -116,6 +116,8 @@ def _pool_entries(meta: dict, model: dict | None = None) -> list[dict]:
         stats["date_ts"] = last_ts
         entries.append(stats)
 
+    hist_infer.annotate(meta, [e for e in entries if e.get("has_hist")], svt)
+
     # userGacha 里有抽数、但没留下逐抽记录的池：也展示，标「无逐抽记录」
     hist_ids = {str(pid) for pid in hist}
     for gid, n in (nums or {}).items():
@@ -200,7 +202,9 @@ def _pool_entries(meta: dict, model: dict | None = None) -> list[dict]:
             continue
         e["counted"] = False
         started = int(e.get("started_at") or 0)
-        if not eff_start:
+        if e.get("cap_hit"):
+            e["reason"] = e.get("reason") or "官方单池履历约500条，已删除更早记录"
+        elif not eff_start:
             e["reason"] = "暂无有效统计起点"
         elif not started:
             e["reason"] = "开池时间未知"
@@ -209,6 +213,14 @@ def _pool_entries(meta: dict, model: dict | None = None) -> list[dict]:
         else:
             e["reason"] = e["reason"] or "记录不完整"
     return entries
+
+
+def _cap_note(meta: dict) -> str:
+    try:
+        from .recent_record import cap_warning_text
+        return cap_warning_text(meta)
+    except Exception:
+        return ""
 
 
 def build(meta: dict, limit: int = DEFAULT_LIMIT, uid: int | str | None = None,
@@ -229,6 +241,9 @@ def build(meta: dict, limit: int = DEFAULT_LIMIT, uid: int | str | None = None,
             "period": e.get("period") or "开池时间未知",
             "draws": num,
             "recorded": cards,
+            "cap_hit": bool(e.get("cap_hit")),
+            "missing": max(0, num - cards),
+            "inferred_five": list(e.get("inferred_five") or []),
             "has_hist": bool(e.get("has_hist", True)),
             "date": _fmt_md(e.get("date_ts")),
             "counted": bool(e.get("counted")),
@@ -258,6 +273,7 @@ def build(meta: dict, limit: int = DEFAULT_LIMIT, uid: int | str | None = None,
         "master": master,
         "verified_draws": ver_draws,
         "gap_draws": gap_draws,
+        "cap_note": _cap_note(meta),
     }
 
 
@@ -275,7 +291,14 @@ def text(data: dict) -> str:
         return "暂无逐抽记录（游戏端只保留最近约 60 天）。"
     lines = [f"抽卡明细（显示最近 {data['shown']} / 共 {data['total']} 个有明细的卡池）",
              f"已统计 {data['counted']} · 未统计 {data['uncounted']}"]
+    if data.get("cap_note"):
+        lines.append(str(data["cap_note"]))
     for p in data.get("pools") or []:
         mark = "已统计" if p["counted"] else f"未统计·{p['reason']}"
         lines.append(f"{p['date']}  {p['name']}  {p['draws']}抽  [{mark}]")
+        inferred = p.get("inferred_five") or []
+        if inferred:
+            items = "、".join(f"{x['name']}×{int(x.get('count') or 0)}"
+                              for x in inferred)
+            lines.append(f"    推定缺失五星：{items}")
     return "\n".join(lines)

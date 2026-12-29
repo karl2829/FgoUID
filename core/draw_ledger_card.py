@@ -43,12 +43,19 @@ def _rows(data: dict) -> str:
         else:
             status = '<span class="badge no">未统计</span>'
             reason = f'<span class="reason">{esc(p.get("reason") or "记录不完整")}</span>'
+        inferred = p.get("inferred_five") or []
+        pnote = ""
+        if inferred:
+            items = "、".join(
+                f'{esc(str(x.get("name") or ""))}×{int(x.get("count") or 0)}'
+                for x in inferred)
+            pnote = f'<div class="pnote">推定缺失五星：{items}</div>'
         out.append(
             f'<div class="row {"ok" if p.get("counted") else "no"}">'
             f'<div class="date">{esc(str(p.get("date") or "未知"))}</div>'
             f'<div class="body"><div class="nm">{tag}{esc(str(p.get("name") or ""))}</div>'
             f'<div class="sub">ID {esc(str(p.get("gid") or ""))} · '
-            f'{esc(str(p.get("period") or "开池时间未知"))}</div></div>'
+            f'{esc(str(p.get("period") or "开池时间未知"))}</div>{pnote}</div>'
             f'<div class="num">{num_html}{rec_html}</div>'
             f'<div class="st">{status}{reason}</div></div>')
     return "".join(out) or '<div class="empty">暂无逐抽记录（游戏端只保留最近约 60 天）。</div>'
@@ -61,6 +68,12 @@ def html(data: dict, saved_at: int = 0) -> str:
     m_face = str(master.get("face") or "")
     m_img = (f'<img src="../assets/{_html.escape(m_face)}">' if m_face
              else '<div class="noimg"></div>')
+    cap_note = str(data.get("cap_note") or "").strip()
+    warn_block = ""
+    if cap_note:
+        warn_block = ('<div class="warnbar">'
+                      + "<br>".join(_html.escape(x) for x in cap_note.splitlines())
+                      + '</div>')
     repl = {
         "TODAY": _html.escape(today),
         "DATA_AT": _html.escape(data_at),
@@ -70,6 +83,7 @@ def html(data: dict, saved_at: int = 0) -> str:
         "NO": str(int(data.get("uncounted") or 0)),
         "LIMIT": str(int(data.get("limit") or 0)),
         "ROWS": _rows(data),
+        "WARN_BLOCK": warn_block,
         "MASTER_IMG": m_img,
         "MASTER_NAME": player_identity.name_html(master),
         "MASTER_LV": str(int(master.get("lv") or 0)),

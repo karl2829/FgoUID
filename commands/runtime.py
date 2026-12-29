@@ -2098,6 +2098,13 @@ async def _refresh_job(bot: Bot, ev: Event, info: dict, account: str | None,
         _save_session(ev.user_id, info["sess"], latest_usk)
         region_cn = {"android": "安卓", "ios": "苹果", "uo": "渠道"}.get(region, region)
         await bot.send(f"刷新完成（{region_cn}区）：{model['five_owned']} 骑五星 · {get_year_span(model)}")
+        try:
+            from ..core.recent_record import cap_warning_text
+            cap_note = cap_warning_text(meta)
+        except Exception:
+            cap_note = ""
+        if cap_note:
+            await bot.send(cap_note)
         if image_on(ev):
             from ..core.recent_record import build as _recent_build, text as _recent_text
             from ..core.recent_record_card import get_png as _recent_png
@@ -2320,6 +2327,13 @@ async def _login_sync_job(bot: Bot | None, ev: Event | None, qq: str, sess: dict
         _LOGIN_LOCK[qq] = time.time()          # 全部成功后才计冷却
         await _send(f"同步完成（{region_cn}区）：{model['five_owned']} 骑五星 · "
                        f"已导出全部抽卡记录")
+        try:
+            from ..core.recent_record import cap_warning_text
+            cap_note = cap_warning_text(meta)
+        except Exception:
+            cap_note = ""
+        if cap_note:
+            await _send(cap_note)
         if model.get("_no_hist"):
             await _send(
                 "ℹ️ 这次没取到逐抽记录：游戏端只保留最近约 60 天的抽卡明细。\n"
