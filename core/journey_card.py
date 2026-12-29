@@ -105,6 +105,7 @@ def journey_html(model: dict, fallback: dict | None = None, art_override: dict |
         "PUSH": _push_block(j.get("push") or model.get("push") or {}, model.get("gender")),
         "MAIN_TITLE": _esc(main_title),
         "GRAND": _grand_block(grand, art_override),
+        "GRAND_CSS": grand_view.BOARD_CSS,
         "SOURCES": _esc("・".join(sources)),
         "STALE": stale,
         "TODAY": _esc(today),

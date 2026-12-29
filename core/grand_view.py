@@ -277,6 +277,72 @@ def cards_html_tall(grand) -> str:
 # ---------------------------------------------------------------------------
 # 棋盘版（1:1 复刻游戏内「冠位编队」）：职阶大徽记 + 全身立绘 + 技能 + 3 礼装 + Lv
 # ---------------------------------------------------------------------------
+_BOARD_BACKS = {c: f"grand_{c}_select.png" for c in REGULAR_CLASSES}
+_EXTRA_BACKS = {"ex1": "grand_extra_class_select.png",
+                "ex2": "grand_extra_class_select_b.png"}
+BOARD_CARD_H = 338
+BOARD_CE_H = 44
+BOARD_CE_ROWS = 3
+
+BOARD_CSS = """
+/* 冠位棋盘版（档案 / 旅程共用；此样式由 core/grand_view.py::BOARD_CSS 注入） */
+.grow.board{display:flex;justify-content:center;gap:14px;padding:8px 6px}
+.gbs{width:98px;flex:0 0 98px}
+.gbc{position:relative;width:98px;height:342px;border-radius:8px;overflow:hidden;
+  background:linear-gradient(180deg,#eaf4ff,#cfe2f7 40%,#b9d3f0);
+  border:2px solid #7fb2e8;
+  box-shadow:0 3px 10px rgba(20,40,80,.35),inset 0 0 0 1px rgba(255,255,255,.65)}
+.gbc .gbback{position:absolute;left:0;top:0;width:94px;height:338px;max-width:none;
+  object-fit:cover;object-position:center;z-index:0}
+.gbart{position:absolute;left:0;top:0;width:94px;height:338px;object-fit:cover;object-position:center;z-index:1}
+.gic2{position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;overflow:hidden;
+  background:rgba(8,13,21,.80);box-shadow:inset 0 0 0 1px rgba(227,195,107,.65);z-index:3}
+.gic2 img{display:block;width:22px;height:22px}
+.gnp2{position:absolute;right:4px;top:4px;font-size:10px;color:#E9EFF8;
+  background:rgba(8,13,21,.78);padding:0 4px;border-radius:4px;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.28);line-height:1.55;z-index:3}
+.gnp2.max{color:#1d2330;background:linear-gradient(180deg,#F8EDCB,#C9A227);
+  box-shadow:none;font-weight:700}
+.gblv2{position:absolute;left:0;right:0;bottom:132px;height:19px;line-height:19px;text-align:center;
+  font-size:12px;color:#FFE9AE;letter-spacing:.04em;z-index:3;
+  background:radial-gradient(ellipse 62% 100% at 50% 50%,rgba(6,12,22,.6),rgba(6,12,22,0) 78%);
+  text-shadow:0 1px 2px rgba(0,0,0,.85)}
+.gbces{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:0;
+  padding:0;z-index:2}
+.gbce{position:relative;width:94px;height:44px;overflow:hidden}
+.gbce.gbempty{background:linear-gradient(160deg,#13203A,#0B1322)}
+.gbvac{background:linear-gradient(170deg,#16233C,#0A1120)}
+.gbce img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+.gbce .gbond{position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;z-index:3;
+  filter:drop-shadow(0 1px 1px rgba(0,0,0,.7))}
+.gbce .gbstar{position:absolute;right:2px;bottom:2px;width:14px;height:14px;z-index:2;
+  filter:drop-shadow(0 1px 1px rgba(0,0,0,.7))}
+"""
+
+
+def card_back_for(g: dict, idx: int = 0) -> str:
+    """该席位的冠位卡背文件名：常规七骑按席位，EX1/EX2 用两张额外职阶卡背。"""
+    slot = str(g.get("slot") or "")
+    cls = str(g.get("cls") or "").lower()
+    if slot in _BOARD_BACKS:
+        return _BOARD_BACKS[slot]
+    if cls in _BOARD_BACKS:
+        return _BOARD_BACKS[cls]
+    if slot in _EXTRA_BACKS:
+        return _EXTRA_BACKS[slot]
+    return "grand_extra_class_select.png" if idx % 2 == 0 else "grand_extra_class_select_b.png"
+
+
+def _back_img(back: str, slot_no: int | None = None) -> str:
+    if not back:
+        return ""
+    style = ""
+    if slot_no is not None:
+        top = BOARD_CARD_H - (BOARD_CE_ROWS - int(slot_no) + 1) * BOARD_CE_H
+        style = f' style="top:-{top}px"'
+    return f'<img class="gbback" src="{FRAME_DIR}/{_esc(back)}"{style}>'
+
+
 def ce_is_mb(c: dict) -> bool:
     """满破判定（渲染期统一计算）。
 
@@ -295,8 +361,9 @@ def ce_is_mb(c: dict) -> bool:
     return bool(c.get("mb"))
 
 
-def _ce_rows(g: dict) -> str:
-    """固定三行，按槽位号排；空槽留空行（不能把第 3 张顶到第 2 行）。"""
+def _ce_rows(g: dict, back: str = "") -> str:
+    """固定三行，按槽位号排；空槽留空行并显示卡背对应区域（不能把第 3 张顶到第 2 行）。"""
+    back = back or card_back_for(g)
     slots: dict[int, dict] = {}
     for i, c in enumerate(g.get("ces") or []):
         if isinstance(c, dict):
@@ -305,7 +372,7 @@ def _ce_rows(g: dict) -> str:
     for slot_no in (1, 2, 3):
         c = slots.get(slot_no)
         if not c:
-            out.append('<div class="gbce gbempty"></div>')
+            out.append(f'<div class="gbce gbempty">{_back_img(back, slot_no)}</div>')
             continue
         art = _esc(ce_art_for(c)[0])
         star = '<img class="gbstar" src="../assets/grand/ce_mb_star.png">' if ce_is_mb(c) else ""
@@ -313,18 +380,18 @@ def _ce_rows(g: dict) -> str:
         if art:
             out.append(f'<div class="gbce"><img src="../assets/{art}">{bond}{star}</div>')
         else:
-            out.append(f'<div class="gbce"><i class="noimg"></i>{bond}{star}</div>')
+            out.append(f'<div class="gbce gbempty">{_back_img(back, slot_no)}{bond}{star}</div>')
     return "".join(out)
 
 
 def _card_board(g: dict, idx: int, art_override: str = "") -> str:
+    back = card_back_for(g, idx)
     if g.get("empty"):
-        # 空席只放卡背，不显示职阶纹章/宝具/等级/礼装；必须套 .gbs 保持与实卡同宽，
-        # 否则直接作为 .grow 的 flex 子项会被压缩成窄条（看起来「卡背只有一半」）。
-        return '<div class="gbs"><div class="gbc gbvac"></div></div>'
-    cls = str(g.get("cls") or "").lower()
+        # 空席只放对应席位的完整卡背，不显示职阶纹章/宝具/等级/礼装；必须套 .gbs
+        # 保持与实卡同宽，否则直接作为 .grow 的 flex 子项会被压缩成窄条。
+        return (f'<div class="gbs"><div class="gbc gbvac">{_back_img(back)}</div></div>')
     art = _esc(art_override or art_for(g)[0])
-    pic = (f'<img class="gbart" src="../assets/{art}">' if art else '<i class="gbart noimg"></i>')
+    pic = f'<img class="gbart" src="../assets/{art}">' if art else ""
     icon, _ = icon_for(g)
     icon = _esc(icon)
     ico = f'<img src="../assets/{icon}">' if icon else ""
@@ -335,11 +402,12 @@ def _card_board(g: dict, idx: int, art_override: str = "") -> str:
     return (
         f'<div class="gbs">'
         f'<div class="gbc">'
+        f'{_back_img(back)}'
         f'{pic}'
         f'<div class="gic2">{ico}</div>'
         f'{np_html}'
         f'<div class="gblv2">{_esc(lv if lv is not None else "—")}</div>'
-        f'<div class="gbces">{_ce_rows(g)}</div>'
+        f'<div class="gbces">{_ce_rows(g, back)}</div>'
         f'</div></div>'
     )
 
