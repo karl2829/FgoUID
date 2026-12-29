@@ -121,6 +121,27 @@ def release_notice(now: datetime | None = None) -> str:
             "想看往年可以直接发：fgo年终总结 2025")
 
 
+def resolve_year(requested_year: int, model_year: int, explicit: bool = False) -> int:
+    """年终总结实际展示年份。
+
+    显式请求年份不回退；默认请求缺少窗口年份（如 2026）但当前模型已进入
+    更晚年度（如跨年后首次同步的新用户只有 2027）时，回退到当前年度模型。
+    """
+    try:
+        requested = int(requested_year or 0)
+        current = int(model_year or 0)
+    except (TypeError, ValueError):
+        return 0
+    if explicit:
+        return requested
+    return current if requested > 0 and current > requested else requested
+
+
+def no_data_text(year: int) -> str:
+    """年终总结无可用数据时的提示；只说明年份，不带额外说明或引导。"""
+    return f"没有 {int(year)} 年的抽卡数据"
+
+
 def _month_key(ts: int) -> str:
     """时间戳 → 统计月份键；按游戏年度归月（新年池开池后归次年 01 月）。"""
     return game_year.month_key(ts)
