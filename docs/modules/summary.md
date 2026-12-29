@@ -2,7 +2,7 @@
 module: summary
 title: 数据汇总
 status: stable
-updated: 2026-12-29
+updated: 2026-12-30
 code: [core/summary.py, core/summary_card.py, core/rating.py, core/summary_battles.py, core/account_card.py, core/player_identity.py, core/journey.py, core/journey_card.py, core/grand_view.py, core/nickname.py, commands/summary.py, commands/runtime.py]
 tests: [tests/test_master_avatar_fallback.py, tests/test_summary.py, tests/test_journey.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py]
 depends: [login-import, gacha-history, profile, wiki-data]
@@ -31,6 +31,8 @@ depends: [login-import, gacha-history, profile, wiki-data]
 | `fgo年度从者` | 当前年度模型 `grid_year` + `meta.annual_servant`（指定/清除） | 实时游戏接口；不改抽卡口径 |
 
 `fgo抽卡时间轴` 属于抽卡记录；`fgo我的图鉴` 属于个人数据；`fgo羁绊户口` 属于公共 wiki。
+
+`fgo年终总结` 直接读取年度模型与 `meta`，不直接读取 `meta.sync.hist`；逐抽明细只在同步计算 `pool_five` 等字段时作为可选证据参与。新用户没有上一年度的 `prev_model` 时，回退展示其当前年度模型即可，不需要补拉明细。
 
 ## 1. 需求背景与目标
 
@@ -106,7 +108,7 @@ depends: [login-import, gacha-history, profile, wiki-data]
 1. 开放窗口：年终总结 **12-27 ~ 次年 1-15**；2026 年度按安排**提前到 12-24 开放并已定版**
    （`summary._open_day(2026)=24`，其他年份仍 12-27），窗口外可查往年但需年份参数；
    旅程记录**不设窗口**，任何时候都可查。开放前统一返回带开池日的提示。
-2. 跨年数据取 `meta.prev_model`，不把上一年算进今年。
+2. 跨年数据取 `meta.prev_model`，不把上一年算进今年。默认请求窗口年份（如 2026）；如果用户没有该年模型且无 `prev_model`（例如跨年后首次同步的新用户只有 2027 当前模型），`fgo年终总结` 回退展示其当前年度模型。显式带年份不回退，也不重建缺失的往年模型。
 3. 福袋/自选/赠送按抽卡记录口径扣除或单列。
 4. 汇总维度可以跨模块取数，但**不重复实现**：抽卡明细用 gacha-history 的模型，
    档案用 profile 的模型。
@@ -321,6 +323,7 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-30 | 新用户跨年后可看年终总结：未找到默认窗口年份（2026）模型且无 `meta.prev_model` 时，非显式年份的 `fgo年终总结` 回退展示当前年度模型（如 2027）；显式年份不回退；无数据提示仅保留「没有 YYYY 年的抽卡数据」，去掉明细保留说明和当年的引导；确认年终总结直接读年度模型/`meta`，不直接依赖逐抽明细 | 本次 |
 | 2026-12-29 | 2027 跨年：年度总结沿用 `year` 驱动并接入 `core/game_year.py` 的 2027-01 月度边界；跨年清单/快照工具见 `docs/YEARLY-ROLLOVER.md`；本次口径未改玩家启程/签到规则 | 本次 |
 | 2026-12-29 | 年终总结时间口径改为玩家启程：主视觉「YYYY 启程 → 年份 / 第 N 年」与 `SINCE` 取 `model["start"]`，右侧日食环满签天数按启程日到当前日期动态计算（不再固定 3728）；顶部卷号/`2016—年份` 仍按游戏开服年；补 `today` 注入测试 | 本次 |
 | 2026-12-28 | 旅程卡时间轴连线随主线章节名动态伸缩：右侧「现在 + 章节」改内容自适应（max 440px），不再固定 440px 导致「终章」等短章节留下固定空线；补模板回归 | 本次 |
