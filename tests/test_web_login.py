@@ -192,5 +192,7 @@ def test_web_routes_and_command_wired():
         assert route in src
     assert "from gsuid_core.web_app import app as _fgo_web_app" in src
     assert '"redirect": web_login.redirect_url()' in src
+    assert "数据绑定QQ，仅限本人使用" in src
+    assert "更推荐fgo导入<链接>" in src
     runtime_src = (root / "commands" / "runtime.py").read_text(encoding="utf-8")
     assert "fgo_password_login" in runtime_src
