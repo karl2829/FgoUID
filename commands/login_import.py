@@ -322,7 +322,7 @@ async def fgo_password_login(bot: Bot, ev: Event):
         return await bot.send(f"登录太频繁了，请 {wait} 分钟后再试。")
     token = web_login.create_token(qq, bot=bot, quality=quality_of(ev))
     await bot.send(
-        "请打开下面的页面进行登录（数据绑定QQ，仅限本人使用）：\n"
+        "请打开下面的页面进行登录，10分钟内有效（数据绑定QQ，仅限本人使用）：\n"
         f"{web_login.link_for(token)}\n\n"
         "只限本次登录访问游戏服务器使用，请在信任的机器人登录，更推荐fgo导入<链接>。")
 
