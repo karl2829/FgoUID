@@ -53,13 +53,18 @@ def _pool_html(p: dict) -> str:
         faces.append(f'<div class="fc" title="{esc(f["name"])}">'
                      f'<img src="../assets/{esc(f["face"])}">{cost}</div>')
     if cap_hit:
-        draws_html = (f'已记录 {int(p.get("draws") or 0)}/'
-                      f'{int(p.get("num") or 0)} 抽')
+        draws_html = f'{int(p.get("num") or p.get("draws") or 0)} 抽'
+        inferred_n = sum(int(x.get("count") or 0)
+                         for x in p.get("inferred_five") or [])
+        stars_html = f'五星 {five_n + inferred_n} · 四星 {four_n}'
+        line1 = (f'当前记录{int(p.get("draws") or 0)}条达到官方500上限，'
+                 f'缺失记录{int(p.get("missing") or 0)}条。')
+        line2 = '因卡池记录缺失不参与当前卡片出货率统计。'
         note = (
-            f'<div class="pnote">{_ALERT_SVG}<span>官方单池明细记录上限500条，'
-            f'卡池前期记录被删除，<b>缺失条数{int(p.get("missing") or 0)}条</b><br>'
-            f'缺失卡池不参与当前卡片出货率统计。</span></div>')
-        stars_html = f'已记录五星 {five_n} · 四星 {four_n}'
+            '<div class="pnote">'
+            f'<div class="pline">{_ALERT_SVG}<span>{line1}</span></div>'
+            f'<div class="pline">{_ALERT_SVG}<span>{line2}</span></div>'
+            '</div>')
     else:
         draws_html = f'{int(p["draws"])} 抽'
         note = ""
@@ -105,8 +110,8 @@ def _sum_grid(data: dict) -> str:
                 cost = f'<span class="fcost">{int(c.get("cost") or 0)}抽</span>'
             else:
                 cost = ""
-            inferred = ('<span class="finfer">推定</span>'
-                        if c.get("inferred") else "")
+            inferred = ('<span class="finfer">记录缺失</span>'
+                        if c.get("record_missing") else "")
             cells.append(
                 f'<div class="ycell"><img src="../assets/{esc(c["face"])}">'
                 f'<span class="tg {cls}">{label}</span>{cost}{inferred}'
