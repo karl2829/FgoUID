@@ -2736,6 +2736,23 @@ def year_up_investment(model: dict, gacha_meta: dict | None = None,
             if cgid in groups[sid]["gids"] or (not cgid and egid in groups[sid]["gids"]):
                 target_cards[sid].append(c)
 
+    # 档案里的当前持有五星（含宝具等级）：用于区分「确实没获得」和「满宝后无法确认」。
+    grid = model.get("grid")
+    grid_ok = isinstance(grid, list)
+    grid_np: dict[int, int] = {}
+    if grid_ok:
+        for g in grid:
+            try:
+                sid = int(g.get("svt_id") or 0)
+            except (TypeError, ValueError):
+                continue
+            if not sid:
+                continue
+            try:
+                grid_np[sid] = int(g.get("np") or 0)
+            except (TypeError, ValueError):
+                grid_np[sid] = 0
+
     rows = []
     for sid, ent in groups.items():
         info = svt_meta.get(sid) or {}
@@ -2745,6 +2762,15 @@ def year_up_investment(model: dict, gacha_meta: dict | None = None,
             known = all(str(c.get("from") or "") == "coll" for c in cards)
             total = sum(max(1, int(c.get("count") or 1)) for c in cards)
             output = {"count": total if known else None}
+            obtain = "known"
+        elif not grid_ok:
+            obtain = "uncertain"          # 档案缺少持有信息，不能断言没获得
+        elif sid in grid_np and grid_np[sid] >= 5:
+            obtain = "uncertain"          # 已满宝，之后再出不会改变 NP/累计次数
+        elif sid in grid_np and grid_np[sid] <= 0:
+            obtain = "uncertain"          # 有记录但 NP 数据异常
+        else:
+            obtain = "no"                 # 未持有，或持有但未满宝且本年无新增
         rows.append({
             "svt_id": sid,
             "name": str(info.get("name") or ""),
@@ -2752,6 +2778,7 @@ def year_up_investment(model: dict, gacha_meta: dict | None = None,
             "face": f"face_{sid}.png",
             "face_url": FACE.format(sid),
             "output": output,
+            "obtain": obtain,
         })
     rows.sort(key=lambda r: (-int(r.get("draws") or 0), int(r.get("svt_id") or 0)))
     return rows
@@ -2989,12 +3016,18 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             face = esc(str(r.get("face") or ""))
             output = r.get("output")
             count = output.get("count") if isinstance(output, dict) else None
-            badge = (f'<span class="ucnt">×{int(count)}</span>'
-                     if count is not None else "")
-            # 未抽到 UP 也显示目标头像（低透明度占位），不标数量。
-            uo_cls = "uo" if output is not None else "uo miss"
-            out_html = (f'<div class="upout"><div class="{uo_cls}">'
-                        f'<img src="../assets/{face}"></div>{badge}</div>')
+            # 有明确记录 → 正常头像（数量可确认才标）；确认缺失 → 不显示；
+            # 确实没获得 → 低透明度头像占位、不标数量。
+            state = "known" if output is not None else str(r.get("obtain") or "uncertain")
+            out_html = ""
+            if state == "known":
+                badge = (f'<span class="ucnt">×{int(count)}</span>'
+                         if count is not None else "")
+                out_html = (f'<div class="upout"><div class="uo">'
+                            f'<img src="../assets/{face}"></div>{badge}</div>')
+            elif state == "no":
+                out_html = (f'<div class="upout"><div class="uo miss">'
+                            f'<img src="../assets/{face}"></div></div>')
             bits.append(
                 f'<div class="upr">'
                 f'<div class="upav"><img src="../assets/{face}"></div>'
