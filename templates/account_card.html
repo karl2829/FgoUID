@@ -177,31 +177,29 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .ypdraw s{font-size:10px;color:#B9C7DA;text-decoration:none;margin-left:1px}
 .yp.more .ypbox{box-shadow:inset 0 0 0 2px rgba(201,162,39,.75), 0 3px 16px rgba(0,0,0,.4)}
 
-/* ③.5 年度 UP 投入：横向圆柱进度条 + 目标 UP 产出 */
-.ups{margin:12px var(--pad-x) 0;display:flex;flex-direction:column;gap:8px}
-.upr{display:flex;align-items:center;gap:12px;min-height:56px}
-.upav{flex:0 0 56px;width:56px;height:56px;border-radius:11px;overflow:hidden;background:var(--slot);
-  box-shadow:0 0 0 1px rgba(201,162,39,.48)}
-.upav img{display:block;width:56px;height:56px}
-.upmid{flex:1 1 auto;min-width:0}
-.upname{font-size:12.5px;color:#D7E0ED;line-height:1.35;margin-bottom:5px;
+/* ③.5 年度 UP 投入：金色横向圆柱条 + 紧跟产出 */
+.ups{margin:10px var(--pad-x) 0;display:flex;flex-direction:column;gap:2px}
+.upr{display:flex;align-items:center;gap:12px;padding:5px 0}
+.upav{flex:0 0 50px;width:50px;height:50px;border-radius:10px;overflow:hidden;background:var(--slot);
+  box-shadow:0 0 0 1px rgba(201,162,39,.42)}
+.upav img{display:block;width:50px;height:50px}
+.upmain{flex:1 1 auto;min-width:0}
+.uphead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:4px}
+.upname{flex:1 1 auto;min-width:0;font-size:12.5px;color:#C9D5E5;line-height:1.35;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.upbar{height:20px;border-radius:10px;overflow:hidden;
-  background:linear-gradient(180deg,#0F1A2C,#192A44);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.06), inset 0 0 0 1px rgba(126,159,196,.20)}
-.upfill{display:block;height:20px;border-radius:10px;
-  background:linear-gradient(180deg,#D9F0FF 0%,#94C5F2 22%,#4D86BF 58%,#2F5E91 82%,#1D3D63 100%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(0,0,0,.28)}
-.updraw{flex:0 0 78px;text-align:right;font-size:16px;color:var(--num);
-  font-variant-numeric:tabular-nums;white-space:nowrap}
-.updraw s{font-size:11px;color:#A9B8CC;text-decoration:none;margin-left:2px}
-.upout{flex:0 0 54px;width:54px;height:54px;display:flex;align-items:center;justify-content:flex-end}
-.uo{position:relative;width:50px;height:50px;border-radius:10px;overflow:hidden;background:var(--slot);
-  box-shadow:0 0 0 1px rgba(201,162,39,.45)}
-.uo img{display:block;width:50px;height:50px}
-.ucnt{position:absolute;right:2px;top:2px;font-size:10px;line-height:1.5;padding:0 4px;
-  border-radius:4px;color:#1d2330;background:linear-gradient(180deg,#F8EDCB,#C9A227)}
-.uphint{margin:8px var(--pad-x) 0;font-size:11.5px;color:#8E9CB0;line-height:1.6}
+.updraw{flex:0 0 auto;font-size:13px;color:var(--num);font-variant-numeric:tabular-nums;white-space:nowrap}
+.updraw b{font-weight:400;color:#EAD9A6}
+.updraw s{font-size:10.5px;color:#9DABBE;text-decoration:none;margin-left:2px}
+.upline{display:flex;align-items:center;gap:8px;height:38px}
+.upfill{flex:0 0 auto;display:block;height:16px;border-radius:8px;
+  background:linear-gradient(180deg,#EAD9A6 0%,#CBA64E 32%,#98742A 68%,#5F491A 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28), inset 0 -1px 0 rgba(0,0,0,.25)}
+.upout{flex:0 0 auto;display:flex;align-items:center;gap:4px}
+.uo{width:36px;height:36px;border-radius:8px;overflow:hidden;background:var(--slot);
+  box-shadow:0 0 0 1px rgba(201,162,39,.38)}
+.uo img{display:block;width:36px;height:36px}
+.ucnt{font-size:11px;color:#EAD9A6;font-variant-numeric:tabular-nums;white-space:nowrap}
+.uphint{margin:6px var(--pad-x) 0;font-size:11px;color:#8491A5;line-height:1.6}
 
 /* ④ 近期卡池 */
 .pb{margin:10px var(--pad-x) 0;padding:13px 16px;border-radius:14px;
