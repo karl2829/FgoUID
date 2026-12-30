@@ -157,11 +157,14 @@ def _analysis(model: dict) -> str:
         items.append(("出货率评价", model["tier"], model.get("tier_desc", ""),
                       model.get("tier_style", "")))
     out = []
-    for it in items:
+    odd = len(items) % 2 == 1
+    for idx, it in enumerate(items):
         k, v, d = it[0], it[1], it[2]
         style = it[3] if len(it) > 3 else ""
         style_attr = f' style="{style}"' if style else ""
-        cls = "an wide" if k == "出货率评价" else "an"
+        # 只有奇数项时最后一张才横跨整行；有逐抽明细时有 6 项（含最常抽卡时段），
+        # 两两成行，避免「平均出货」孤零零占半行、评价卡又单独占一整行。
+        cls = "an wide" if odd and idx == len(items) - 1 else "an"
         out.append(f'<div class="{cls}"><div class="k">{k}</div>'
                    f'<div class="v"{style_attr}>{v}</div>'
                    f'<div class="d">{d}</div></div>')
