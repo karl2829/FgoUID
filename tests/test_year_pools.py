@@ -79,3 +79,14 @@ def test_gift_and_pick_are_separate_tiles():
     src = _src()
     assert 'kind = "自选" if g["src"] == "pick" else "赠送"' in src
     assert 'gkey = f"s:{kind}:{g.get(\'got\')}"' in src
+
+
+def test_normal_servant_category_maps_db_label():
+    """CN 库常驻分类是「圣晶石常驻」，来源判定必须归一成「常驻」。"""
+    from core.account_card import _normal_servant_category
+
+    assert _normal_servant_category("圣晶石常驻") == "常驻"
+    assert _normal_servant_category("剧情限定") == "剧情限定"
+    assert _normal_servant_category(None) == ""
+    src = _src()
+    assert 'return _normal_servant_category((svt.get(sid) or {}).get("gacha"))' in src

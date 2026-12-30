@@ -330,6 +330,16 @@ def fix_bag_attribution(yg: list[dict], gtype: dict, gacha_num: dict,
     return yg
 
 
+def _normal_servant_category(cat: object) -> str:
+    """把数据库里的从者获取分类归一成来源判定使用的短名。
+
+    CN 库的常驻五星 gacha 是「圣晶石常驻」，而歪池/自选逻辑统一按「常驻」比较；
+    原样比较会让常驻从者无法判成限定池歪，还会被当成赠送/自选候选漏掉。
+    """
+    text = str(cat or "")
+    return "常驻" if text == "圣晶石常驻" else text
+
+
 def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
                snapshots: dict | None = None, year: int | None = None) -> dict:
     """年度模型。``year`` 缺省取当前年；年终总结要回顾「上一年」时传入。"""
@@ -656,7 +666,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         return cands[0][0]
 
     def _category(sid: int) -> str:
-        return str((svt.get(sid) or {}).get("gacha") or "")
+        return _normal_servant_category((svt.get(sid) or {}).get("gacha"))
 
     # 手工指定某些卡池的歪池范围：overrides/pool_spook.json {gid: "常驻+剧情限定"}
     _SPOOK_OVERRIDE: dict[int, str] = {}
@@ -2403,8 +2413,89 @@ def _year_note(model: dict) -> str:
     return f"获得 {total} 只 / {uniq} 位"
 
 
+def _year_card_summary(model: dict) -> dict:
+    """年抽卡记录的「数据汇总」：只统计 card_model 的当年数据。
+
+    率/均抽沿用年终总结的年度口径：分母扣福袋抽数、按福袋次数补回；
+    分子扣实际福袋五星和自选/赠送。年份模式没有数据时显示 0/0.00%。
+    """
+    st = model.get("year_stat") or {}
+    year = str(model.get("year") or "")
+    draws = sum(int(v or 0) for k, v in (model.get("monthly_draws") or {}).items()
+                if str(k).startswith(year + "-"))
+    if not draws:
+        draws = sum(int(p.get("draws") or 0)
+                    for p in (model.get("year_pool_draws") or []))
+    bag_times = int(st.get("bag_times") or 0)
+    bag_draws = sum(int(p.get("draws") or 0)
+                    for p in (model.get("year_pool_draws") or [])
+                    if p.get("kind") == "福袋")
+    if not bag_draws and bag_times:
+        bag_draws = bag_times * 11
+    five = int(st.get("total") or 0)
+    bag_five = int(st.get("bag") or 0)
+    self_n = int(st.get("self") or 0)
+    pure_draws = max(draws - bag_draws + bag_times, 1)
+    pure_five = max(five - bag_five - self_n, 0)
+    if pure_five:
+        rate = pure_five / pure_draws * 100
+        avg = pure_draws / pure_five
+    else:
+        rate = 0.0
+        avg = 0.0
+    tier, _desc, _color = _rating_of(rate)
+    return {
+        "draws": draws, "five": five, "bag_times": bag_times,
+        "bag_five": bag_five, "self": self_n,
+        "rate": rate, "avg": avg, "tier": tier,
+        "tier_style": _rating_style(rate),
+    }
+
+
 def card_html(model: dict) -> str:
     esc = _html.escape
+    is_year = str(model.get("mode") or "year") != "all"
+    year_summary = _year_card_summary(model) if is_year else None
+    if year_summary is not None:
+        summary_title = "数据汇总"
+        summary_sub = "SUMMARY"
+        summary_tier = esc(year_summary["tier"])
+        summary_rate = f'{year_summary["rate"]:.2f}'
+        summary_avg = f'{year_summary["avg"]:.1f}'
+        summary_style = year_summary["tier_style"]
+        summary_kv = (
+            f'<div class="kv"><span class="k">总抽数</span><span class="dots"></span>'
+            f'<span class="v">{year_summary["draws"]:,}<s>抽</s></span></div>'
+            f'<div class="kv"><span class="k">五星从者</span><span class="dots"></span>'
+            f'<span class="v">{year_summary["five"]:,}<s>骑</s></span></div>'
+            f'<div class="kv"><span class="k">福袋次数</span><span class="dots"></span>'
+            f'<span class="v">{year_summary["bag_times"]:,}<s>次</s></span></div>'
+            f'<div class="kv"><span class="k">福袋产出</span><span class="dots"></span>'
+            f'<span class="v">{year_summary["bag_five"]:,}<s>骑</s></span></div>'
+            f'<div class="kv"><span class="k">自选 / 赠送</span><span class="dots"></span>'
+            f'<span class="v">{year_summary["self"]:,}<s>骑</s></span></div>')
+        grid_title = "抽卡总结"
+    else:
+        summary_title = "总记录"
+        summary_sub = "ALL TIME"
+        summary_tier = esc(model["tier"])
+        summary_rate = f'{model["rate"]:.2f}'
+        summary_avg = f'{model["avg"]:.1f}'
+        summary_style = model.get("tier_style") or f'color:{model["tier_color"]}'
+        bag_times_text = (f"≥{int(model['bag_times_min'])}"
+                          if int(model.get("bag_times_min") or 0) > int(model["bag_times"])
+                          else str(int(model["bag_times"])))
+        summary_kv = (
+            f'<div class="kv"><span class="k">总抽数</span><span class="dots"></span>'
+            f'<span class="v">{model["draws"]:,}<s>抽</s></span></div>'
+            f'<div class="kv"><span class="k">福袋</span><span class="dots"></span>'
+            f'<span class="v">{bag_times_text}<s>次</s></span></div>'
+            f'<div class="kv"><span class="k">五星 / 图鉴</span><span class="dots"></span>'
+            f'<span class="v">{model["five_owned"]}<s>/ {model["five"]}</s></span></div>'
+            f'<div class="kv"><span class="k">五星总数</span><span class="dots"></span>'
+            f'<span class="v">{model["coll_five"]}<s>个</s></span></div>')
+        grid_title = f'{model.get("title_year", str(model["year"]))} 记录'
+
     def _cell(g: dict) -> str:
         label = f'{g["pool_draws"]}抽' if g.get("pool_draws") else "未知"
         gone = '' if g.get("owned", True) else '<span class="gone">已变还</span>'
@@ -2546,20 +2637,6 @@ def card_html(model: dict) -> str:
     _pools_sorted = sorted(model.get("year_pools") or [],
                            key=lambda e: -int(e.get("ts") or 0))
     year_pools = _rows_html(_pools_sorted)
-    # 本年小结：单独一行放在汇总下面（不占网格格子），与近期卡池之间留白
-    _yd = sum(v for k, v in (model.get("monthly_draws") or {}).items()
-              if str(k).startswith(str(model.get("year") or "")))
-    _yn = int((model.get("year_stat") or {}).get("total") or 0)
-    year_tile = ""
-    if _yd or _yn:
-        _avg = (_yd / _yn) if (_yn and _yd) else 0
-        year_tile = (
-            '<div class="ysum ysum2"><span class="tot">本年小结</span>'
-            f'<b>{_yd:,}</b> 抽'
-            f'<span class="sep"></span><b>{_yn}</b> 骑'
-            + (f'<span class="sep"></span><span class="lf">平均 {_avg:.1f} 抽 / 骑</span>'
-               if _avg else "")
-            + '</div>')
     st = model.get("year_stat") or {}
     year_sum = ""
     if st.get("total"):
@@ -2624,9 +2701,9 @@ def card_html(model: dict) -> str:
         "FIVE": str(model["five_owned"]),
         "FIVE_COLL": str(model["five"]),
         "FOUR": str(model["four"]),
-        "AVG": f"{model['avg']:.1f}",
+        "AVG": summary_avg,
         "RATE_W": f"{min(100, max(4, model['ratio'] / 1.6 * 100)):.0f}",
-        "RATE": f"{model['rate']:.2f}",
+        "RATE": summary_rate,
         "HINT": ("角色对应抽数为估算数据，不一定准确（取该角色 UP 卡池累计抽数）"
                  if model.get("mode") == "year"
                  else "全部五星按实装顺序倒序 · 抽数为该角色 UP 卡池累计抽数（估算）"),
@@ -2638,11 +2715,15 @@ def card_html(model: dict) -> str:
         "BAG_FIVE": f"{model['bag_five']:.1f}",
         "COLL_FIVE": str(model['coll_five']),
         "FIVE_KIND": str(model["five"]),
-        "TIER": esc(model["tier"]),
+        "TIER": summary_tier,
         "TIER_DESC": esc(model["tier_desc"]),
         "TIER_COLOR": model["tier_color"],
-        "TIER_STYLE": model.get("tier_style") or f'color:{model["tier_color"]}',
-        "GRID": ((cells + year_sum + ("" if model.get("mode") == "all" else year_tile))
+        "TIER_STYLE": summary_style,
+        "SUMMARY_TITLE": summary_title,
+        "SUMMARY_SUB": summary_sub,
+        "SUMMARY_KV": summary_kv,
+        "GRID_TITLE": grid_title,
+        "GRID": ((cells + year_sum)
                  if cells
                  else '<div class="empty">今年还没有五星记录</div>'),
         "GRID_N": str(len(model["grid_year"])),
