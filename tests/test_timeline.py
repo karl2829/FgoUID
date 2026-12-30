@@ -349,3 +349,28 @@ def test_rate_subtracts_bag_times_and_keeps_double_bag_lucky():
     html = timeline_card.timeline_html(m)
     assert "（五星总数 8 − 福袋次数 7）" in html
     assert "= 1 ÷ 923 = 0.11%" in html
+
+
+def test_analysis_wide_last_card_only_for_odd_item_count():
+    """有逐抽明细时会多出「最常抽卡的时段」，共 6 项应两两成行、不出现半行空缺。"""
+    base = {
+        "best_draw_month": "2026-08", "best_draws": 1127,
+        "avg_monthly": 318, "draw_months": 12,
+        "five_month": "2026-07", "five_month_n": 8,
+        "hour_pref": "晚上", "hour_pct": 43,
+        "avg_per_five": 124.7,
+        "tier": "迦勒底非酋", "tier_desc": "每次出金都要先打一场圣杯战争。",
+        "tier_style": "color:#F08080",
+    }
+    six = timeline_card._analysis(base)
+    assert six.count('<div class="an') == 6
+    assert '<div class="an wide">' not in six
+    assert '<div class="k">最常抽卡的时段</div>' in six
+    assert '<div class="k">出货率评价</div>' in six
+
+    five = dict(base)
+    five.pop("hour_pref"); five.pop("hour_pct")
+    html = timeline_card._analysis(five)
+    assert html.count('<div class="an') == 5
+    assert html.count('<div class="an wide">') == 1
+    assert '<div class="an wide"><div class="k">出货率评价</div>' in html
