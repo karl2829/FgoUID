@@ -2593,9 +2593,176 @@ def _year_card_summary(model: dict) -> dict:
     }
 
 
-def card_html(model: dict) -> str:
+def _load_year_up_meta(gids: list[int]) -> tuple[dict[int, dict], dict[int, dict]]:
+    """读取年度 UP 投入所需的卡池 UP 名单和五星元数据（带人工补录）。"""
+    wanted = sorted({int(g) for g in gids if str(g).isdigit() and int(g) > 0})
+    if not wanted:
+        return {}, {}
+    try:
+        from .db import _conn
+
+        con = _conn()
+        try:
+            marks = ",".join("?" * len(wanted))
+            rows = con.execute(
+                "SELECT id, name, gacha_type, featured, available FROM gacha_names"
+                " WHERE COALESCE(region,'CN')='CN' AND id IN (%s)" % marks,
+                tuple(wanted)).fetchall()
+        finally:
+            con.close()
+    except Exception:
+        return {}, {}
+    if not rows:
+        return {}, {}
+    gmeta: dict[int, dict] = {}
+    for r in rows:
+        try:
+            gid = int(r[0])
+            name = str(r[1] or "").replace("\n", " ").strip()
+            typ = str(r[2] or "")
+            feats = _ids_set(r[3])
+            avail = _ids_set(r[4])
+        except (TypeError, ValueError, IndexError):
+            continue
+        gmeta[gid] = {
+            "name": name,
+            "kind": classify_pool(typ, name, feats, avail),
+            "featured": feats,
+        }
+    try:
+        from .gacha_featured import load as _load_featured_override
+
+        for gid, sids in _load_featured_override().items():
+            if int(gid) in gmeta:
+                gmeta[int(gid)]["featured"] = set(int(x) for x in sids)
+    except Exception:
+        pass
+    ids = sorted({int(sid) for info in gmeta.values() for sid in info["featured"]})
+    if not ids:
+        return gmeta, {}
+    try:
+        from .db import _conn
+
+        con = _conn()
+        try:
+            marks = ",".join("?" * len(ids))
+            rows = con.execute(
+                "SELECT id, name_cn AS name, rarity FROM servant_entities"
+                " WHERE id IN (%s)" % marks, tuple(ids)).fetchall()
+        finally:
+            con.close()
+    except Exception:
+        return gmeta, {}
+    smeta: dict[int, dict] = {}
+    for r in rows:
+        try:
+            smeta[int(r[0])] = {"name": str(r[1] or ""), "rarity": int(r[2] or 0)}
+        except (TypeError, ValueError, IndexError):
+            continue
+    return gmeta, smeta
+
+
+def year_up_investment(model: dict, gacha_meta: dict | None = None,
+                       svt_meta: dict | None = None) -> list[dict]:
+    """年度卡「年度 UP 投入」：按单五星 UP 角色合并所有复刻池的抽数。
+
+    只计普通石抽池里 5★ featured 恰好一名的池；福袋/常驻/特殊/多五星 UP 不参与。
+    产出只取该角色在关联 UP 池中明确归属的五星；数量仅在能确认时给出。
+    """
+    if not model or str(model.get("mode") or "year") == "all":
+        return []
+    pools = [p for p in (model.get("year_pool_draws") or []) if isinstance(p, dict)]
+    if not pools:
+        return []
+    if gacha_meta is None or svt_meta is None:
+        gids = []
+        for p in pools:
+            try:
+                gids.append(int(p.get("gid") or 0))
+            except (TypeError, ValueError):
+                continue
+        gacha_meta, svt_meta = _load_year_up_meta(gids)
+    if not gacha_meta or not svt_meta:
+        return []
+
+    groups: dict[int, dict] = {}
+    for p in pools:
+        try:
+            gid = int(p.get("gid") or 0)
+            draws = int(p.get("draws") or 0)
+        except (TypeError, ValueError):
+            continue
+        if not gid or draws <= 0:
+            continue
+        info = gacha_meta.get(gid) or {}
+        kind = str(info.get("kind") or p.get("kind") or "")
+        if kind in ("福袋", "常驻", "特殊"):
+            continue
+        five = []
+        for sid in info.get("featured") or []:
+            try:
+                sid = int(sid)
+            except (TypeError, ValueError):
+                continue
+            if int((svt_meta.get(sid) or {}).get("rarity") or 0) == 5:
+                five.append(sid)
+        if len(set(five)) != 1:
+            continue
+        sid = five[0]
+        ent = groups.setdefault(sid, {"draws": 0, "gids": set()})
+        ent["draws"] += draws
+        ent["gids"].add(gid)
+
+    if not groups:
+        return []
+
+    target_cards: dict[int, list[dict]] = {sid: [] for sid in groups}
+    for e in model.get("year_pools") or []:
+        try:
+            egid = int(e.get("gid") or 0)
+        except (TypeError, ValueError):
+            egid = 0
+        for c in e.get("cards") or []:
+            try:
+                sid = int(c.get("svt_id") or 0)
+            except (TypeError, ValueError):
+                continue
+            if sid not in groups:
+                continue
+            try:
+                cgid = int(c.get("pool_id") or 0)
+            except (TypeError, ValueError):
+                cgid = 0
+            if cgid in groups[sid]["gids"] or (not cgid and egid in groups[sid]["gids"]):
+                target_cards[sid].append(c)
+
+    rows = []
+    for sid, ent in groups.items():
+        info = svt_meta.get(sid) or {}
+        cards = target_cards.get(sid) or []
+        output = None
+        if cards:
+            known = all(str(c.get("from") or "") == "coll" for c in cards)
+            total = sum(max(1, int(c.get("count") or 1)) for c in cards)
+            output = {"count": total if known else None}
+        rows.append({
+            "svt_id": sid,
+            "name": str(info.get("name") or ""),
+            "draws": ent["draws"],
+            "face": f"face_{sid}.png",
+            "face_url": FACE.format(sid),
+            "output": output,
+        })
+    rows.sort(key=lambda r: (-int(r.get("draws") or 0), int(r.get("svt_id") or 0)))
+    return rows
+
+
+def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
     esc = _html.escape
     is_year = str(model.get("mode") or "year") != "all"
+    if is_year and up_rows is None:
+        up_rows = year_up_investment(model)
+    up_rows = up_rows or []
     year_summary = _year_card_summary(model) if is_year else None
     if year_summary is not None:
         summary_title = "数据汇总"
@@ -2808,6 +2975,37 @@ def card_html(model: dict) -> str:
     else:
         cells = ('<div class="grid">'
                  + "".join(_cell(g) for g in model["grid_year"]) + '</div>')
+    up_section = ""
+    if is_year and up_rows:
+        total = len(up_rows)
+        shown = up_rows[:15]
+        max_draws = max((int(r.get("draws") or 0) for r in shown), default=1) or 1
+        sub = f"TOP 15 / 共 {total} 位" if total > 15 else f"共 {total} 位"
+        bits = []
+        for r in shown:
+            draws = int(r.get("draws") or 0)
+            pct = max(3, min(100, round(draws / max_draws * 100))) if max_draws else 0
+            face = esc(str(r.get("face") or ""))
+            output = r.get("output")
+            out_html = ""
+            if output is not None:
+                count = output.get("count") if isinstance(output, dict) else None
+                badge = (f'<span class="ucnt">×{int(count)}</span>'
+                         if count is not None else "")
+                out_html = f'<div class="uo"><img src="../assets/{face}">{badge}</div>'
+            bits.append(
+                f'<div class="upr">'
+                f'<div class="upav"><img src="../assets/{face}"></div>'
+                f'<div class="upmid"><div class="upname">{esc(str(r.get("name") or ""))}</div>'
+                f'<div class="upbar"><span class="upfill" style="width:{pct}%"></span></div></div>'
+                f'<div class="updraw"><b>{draws:,}</b><s>抽</s></div>'
+                f'<div class="upout">{out_html}</div></div>')
+        up_section = (
+            '<div class="sec-h"><div class="bar"></div><div class="t">年度 UP 投入</div>'
+            f'<div class="line"></div><div class="n">{sub}</div></div>'
+            f'<div class="ups">{"".join(bits)}</div>'
+            '<div class="uphint">仅统计单一五星 UP 的普通石抽池；多 UP / 特殊 / 福袋 / 常驻不计；'
+            '产出只计目标 UP，数量无法确认时不标数字。</div>')
     pool_title = "历史卡池 TOP 10" if model.get("mode") == "all" else "近期卡池"
     pool_sub = "BY DRAWS" if model.get("mode") == "all" else "RECENT BANNERS"
     pool_rows = "".join(
@@ -2892,9 +3090,10 @@ def card_html(model: dict) -> str:
                  if model.get("_incomplete") else ""),
         "POOLS": pool_rows,
         "POOL_SECTION": (
-            f'<div class="sec-h"><div class="bar"></div><div class="t">{pool_title}</div>'
-            f'<div class="line"></div><div class="n">{pool_sub}</div></div>{pool_rows}'
-            if pool_rows else ''),
+            up_section if is_year else
+            (f'<div class="sec-h"><div class="bar"></div><div class="t">{pool_title}</div>'
+             f'<div class="line"></div><div class="n">{pool_sub}</div></div>{pool_rows}'
+             if pool_rows else '')),
     }.items():
         html = html.replace("{{%s}}" % key, val)
     left = [m for m in html.split("{{") if "}}" in m and m.split("}}")[0].isupper()]
@@ -2909,7 +3108,8 @@ async def get_card_png(model: dict, quality: str = "std") -> bytes | None:
     # 全部记录卡（上百骑五星平铺）hd PNG 到 4~5MB，base64 有截断风险 → 同分辨率 WebP
     if quality == "hd" and model.get("mode") == "all" and len(model.get("grid_year") or []) >= 80:
         quality = "std"
-    html = card_html(model)
+    up_rows = year_up_investment(model) if str(model.get("mode") or "year") != "all" else []
+    html = card_html(model, up_rows=up_rows)
     key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]
     d = store.file("cards")
     d.mkdir(parents=True, exist_ok=True)
@@ -2929,6 +3129,9 @@ async def get_card_png(model: dict, quality: str = "std") -> bytes | None:
     for p in model["pools"]:
         for f in p["faces"]:
             mapping[f["face"]] = f["face_url"]
+    for r in up_rows:
+        if r.get("face"):
+            mapping[r["face"]] = r.get("face_url", "")
     if model.get("push"):
         mapping[model["push"]["face"]] = model["push"]["face_url"]
     images = await asyncio.to_thread(card_fetch.remote_images, mapping, 4)

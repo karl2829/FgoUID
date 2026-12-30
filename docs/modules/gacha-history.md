@@ -2,9 +2,9 @@
 module: gacha-history
 title: 抽卡记录
 status: stable
-updated: 2026-12-30
+updated: 2026-12-31
 code: [core/class_icons.py, core/login.py, core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/gacha_featured.py, core/gacha_types.py, core/rating.py, core/poolname.py, core/account_card.py, commands/gacha_history.py, commands/runtime.py]
-tests: [tests/test_master_avatar_fallback.py, tests/test_class_icons.py, tests/test_hist_store.py, tests/test_hist_infer.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_pool_window.py, tests/test_gacha_types.py]
+tests: [tests/test_master_avatar_fallback.py, tests/test_class_icons.py, tests/test_hist_store.py, tests/test_hist_infer.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_year_up_investment.py, tests/test_pool_window.py, tests/test_gacha_types.py]
 depends: [login-import, gacha-event]
 ---
 
@@ -74,7 +74,7 @@ depends: [login-import, gacha-event]
 |---|---|---|
 | 抽卡记录 | PNG/文字 | 御主身份卡 → 统计周期 → 数据汇总 → 抽卡总结 → 最近抽卡明细（最多 9 个有输出的已核实池）|
 | 抽卡明细 | PNG/文字 | 有抽数记录的池逐条列出：抽数、是否计入统计、未统计原因（默认最近 30 个）|
-| 当年记录 | PNG/文字 | 数据汇总（当年数据）+ 抽卡总结（按池分框，标 UP/福袋/歪/自选/赠送）+ 近期卡池；全部记录仍为全量总记录 |
+| 当年记录 | PNG/文字 | 数据汇总（当年数据）+ 抽卡总结（按池分框，标 UP/福袋/歪/自选/赠送）+ 年度 UP 投入（前 15，单五星 UP 合并复刻池）；全部记录仍为全量总记录 + 历史卡池 TOP 10 |
 | 全部记录 | PNG/文字 | 已存档案 `grid` 按时间倒序 + 历史卡池 TOP10 |
 | 时间轴 | PNG | 总览面板（御主身份 / 五星出货与来源胶囊 / 近一年出货率与算式 / 近一年新增图鉴 / 总抽数 / 福袋次数）+ 近 12 个月五星·抽数双柱图 + 数据分析区；右上角日期 + 数据截至（`core/card_time.py`）|
 | 抽卡排行 | PNG/文字 | 动态群头像欧/非横幅 + 金框单行榜：总抽数 > 3000 的已绑定玩家，按累计出货率排序，前 10 + 榜外自己卡/状态卡 |
@@ -372,7 +372,7 @@ CN 数据库五星常驻的 `gacha` 原值是「圣晶石常驻」，而歪池�
 
 ### 8.2.1 年抽卡记录（fgo年抽卡记录 / fgoYYYY抽卡记录）
 
-- 卡片结构：页眉（召唤记录 + 年份角标）→ 御主 → **数据汇总** → **抽卡总结** → 近期卡池。
+- 卡片结构：页眉（召唤记录 + 年份角标）→ 御主 → **数据汇总** → **抽卡总结** → **年度 UP 投入**。
 - **数据汇总（当年，不是账号全量）**：
   - 左：当年评级 / 出货率 / 平均抽；右：`总抽数`、`五星从者`、`福袋次数`、`福袋产出`、`自选 / 赠送`。
   - 计算与年终总结年度口径一致：`draws` 取 `monthly_draws` 中该年合计；`bag_draws` 取
@@ -387,6 +387,15 @@ CN 数据库五星常驻的 `gacha` 原值是「圣晶石常驻」，而歪池�
   按池分框、池名、`UP / 歪 / 福袋 / 自选 / 赠送` 标签、×获得数量、获得日期；保留底部
   `总计 / UP / 歪 / 福袋 / 自选 / UP 命中率 / 最近出金` 来源条；区块标题由 `{年份} 记录`
   改为 `抽卡总结`。
+- **年度 UP 投入**（替代年卡旧的「近期卡池」；全部记录仍是历史卡池 TOP 10）：
+  - 用 `year_pool_draws` 里的每个池抽数，按 **5★ UP 角色**合并所有复刻/日替池；同一 `svt_id` 跨多个 gachaId 累加抽数。
+  - 只统计**单一五星 UP 的普通石抽池**：`featured` 按 `servant_entities.rarity=5` 过滤后恰好 1 名（4★ UP 不算第二名）。
+  - 不统计：福袋池、常驻/剧情池、特殊池（无 UP 仅有可获得名单）、同一 gacha 内多五星 UP 池、无法映射的池。
+  - 日替/轮换池（如新年、全骑推荐召唤）是不同 gachaId，各自只有一名五星 UP 时正常合并；并不是多 UP 池。
+  - 排序按累计抽数从高到低，初版只展示前 15 位（超过时右上角标 `TOP 15 / 共 N 位`）；不显示圣晶石折算，只显示抽数。
+  - 行结构：左侧目标 UP 头像 → 上方角色名 + 横向圆柱进度条 → 抽数 → 右侧目标 UP 产出头像。
+  - 产出只取该角色在**关联 UP 池**中明确归属的五星；数量仅在能确认时标 `×N`（初版仅 `from=coll` 的今年首次获得记录），否则只显示头像；未在关联池中获得则不显示头像。不显示歪出的其他五星。
+  - 行尾不显示「未获得」占位；底部小字说明排除范围与数量口径。数据来自 `year_pool_draws` + `year_pools`，不新增登录字段。
 - 全部记录（`mode=all`）保持原结构：`总记录 / ALL TIME` + `全部 记录` + 历史卡池 TOP 10。
 - **旧年卡读档自愈**：已落盘的年份模型里，`year_pools` 的赠送/未知组中若有被旧口径误标的常驻五星，
   读档时 `refresh_year_pool_attribution` 会按获得时间找当时抽过、可歪出它的石抽池
@@ -569,6 +578,7 @@ CN 数据库五星常驻的 `gacha` 原值是「圣晶石常驻」，而歪池�
 | 2026-12-30 | 时间轴文档收口：同步总览面板、新增图鉴的 `from=coll`/全局去重口径、旧档回退、hist 与新增图鉴的关系、输出/归属表；帮助同步到 fgo-wiki | 本次 |
 | 2026-12-30 | 年抽卡记录改版：总记录→当年数据汇总（年度纯抽口径），2027 记录→抽卡总结（原 year_pools 展示不变），本年小结并入数据汇总；修正「圣晶石常驻」分类未归一致使限定池歪卡被标赠送；全部记录保持原结构 | 本次 |
 | 2026-12-30 | 年卡读档自愈：旧年卡赠送/未知组里被误标的常驻五星，按获得时抽过且可歪的石抽池（排除福袋/常驻/剧情）迁回并重算汇总；保存的 2027 卡无需重新同步 | 本次 |
+| 2026-12-31 | 年卡底部「近期卡池」改「年度 UP 投入」：按单五星 UP 角色合并复刻/日替池抽数，横向圆柱进度条，前 15；产出只显示目标 UP 五星，数量可确认才标；不含福袋/特殊/多UP/常驻；只显示抽数不做圣晶石折算；全部记录保留历史卡池 TOP 10 | 本次 |
 | 2026-12-29 | 官方单池 500 条上限：新增 `hist_store.pool_cap_state`、同步/卡片提醒；新增 `core/hist_infer.py` 用图鉴累计/上一年度快照/获得时间逆推缺失五星并标「推定」；补 `test_hist_infer.py` 等回归；抓包确认接口只有 `gachaId`、无分页 | 本次 |
 | 2026-12-29 | 部分记录展示调整：抽卡记录卡去掉单独「部分记录」区和御主下方重复提示；部分池并入最近抽卡明细标准卡池块，整块红框注明官方限制缺失 N 条；抽卡总结纳入部分池，界面只显示可核实抽数，推定缺失五星标「推定」不显示抽数 | 本次 |
 | 2026-12-29 | 抽卡明细卡也去掉顶部额外上限提示，只在各池行内保留原因（保持原有列表展示） | 本次 |
