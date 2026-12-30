@@ -34,10 +34,12 @@ def test_stale_grand_records_are_skipped_and_keep_nine_seats():
 
 def test_account_card_rate_uses_unified_tier_color():
     from core.account_card import card_html, card_model
+    from core.rating import style as rating_style
 
     m = card_model(_rep(), {}, "year")
     html = card_html(m)
-    assert f'<p class="verdict-line" style="{m["tier_style"]}">' in html
+    # 年卡的数据汇总用当年口径；空档也为 0.00%，仍走统一评级样式。
+    assert f'<p class="verdict-line" style="{rating_style(0)}">' in html
     assert '<span class="tier-name">' in html and '<br>' in html
     assert '<span class="rate-num">' in html
     assert 'class="rate-num" style="' not in html
@@ -198,3 +200,39 @@ def test_card_model_no_longer_builds_quest_top():
     m = card_model(_rep(userQuest=[{"questId": 93000001, "clearNum": 11}]),
                    {}, "year")
     assert "quest_top" not in m
+
+
+def test_year_card_uses_year_summary_and_draw_summary_sections():
+    """年卡：总记录→数据汇总（当年数据），2027记录→抽卡总结；本年小结并入汇总。"""
+    from core.account_card import card_html, card_model
+
+    m = card_model(_rep(), {}, "year")
+    m["year"] = 2027
+    m["monthly_draws"] = {"2027-01": 628}
+    m["year_pool_draws"] = [
+        {"kind": "限定", "draws": 606},
+        {"kind": "福袋", "draws": 22},
+    ]
+    m["year_stat"] = {"total": 9, "up": 5, "off": 1, "bag": 3,
+                      "self": 0, "bag_times": 2, "rate": 83.3}
+    html = card_html(m)
+    assert "数据汇总" in html and "SUMMARY" in html
+    assert "抽卡总结" in html
+    assert '<div class="t">总记录</div>' not in html
+    assert '<div class="n">ALL TIME</div>' not in html
+    assert "本年小结" not in html
+    # 6 / (628 - 22 + 2) = 0.9868% → 0.99%；平均 608 / 6 = 101.3
+    assert "0.99" in html and "101.3" in html
+    assert "福袋产出" in html and "自选 / 赠送" in html
+    assert "628" in html
+
+
+def test_all_record_card_keeps_total_record_section():
+    from core.account_card import card_html, card_model
+
+    m = card_model(_rep(), {}, "all")
+    html = card_html(m)
+    assert '<div class="t">总记录</div>' in html
+    assert '<div class="n">ALL TIME</div>' in html
+    assert '<div class="t">数据汇总</div>' not in html
+    assert '<div class="t">抽卡总结</div>' not in html

@@ -66,7 +66,7 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .who .kv i{font-style:normal;font-size:12px;color:#93A2B6;letter-spacing:.12em;display:block}
 .who .kv b{font-weight:400;font-size:17px;color:#FFFFFF;display:block;margin-top:4px}
 
-/* ② 总记录：左侧评级 + 右侧键值列表 */
+/* ② 数据汇总（年度）/ 总记录（全部）：左侧评级 + 右侧键值列表 */
 .statwrap{margin:12px var(--pad-x) 0;display:flex;align-items:stretch;padding:18px 22px;border-radius:16px;
   background:linear-gradient(180deg,#1E2F4D,#172540);
   box-shadow:inset 0 0 0 1px rgba(201,162,39,.26)}
@@ -235,22 +235,17 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 
 <div class="warnline">{{WARN}}</div>
 
-<div class="sec-h"><div class="bar"></div><div class="t">总记录</div>
-  <div class="line"></div><div class="n">ALL TIME</div></div>
+<div class="sec-h"><div class="bar"></div><div class="t">{{SUMMARY_TITLE}}</div>
+  <div class="line"></div><div class="n">{{SUMMARY_SUB}}</div></div>
 <div class="statwrap">
   <div class="verdict">
     <p class="verdict-line" style="{{TIER_STYLE}}"><span class="tier-name">{{TIER}}</span><br><span class="rate-num">{{RATE}}<s>%</s></span></p>
     <div class="avg">平均 {{AVG}} 抽 / 五星</div>
   </div>
-  <div class="kvlist">
-    <div class="kv"><span class="k">总抽数</span><span class="dots"></span><span class="v">{{DRAWS}}<s>抽</s></span></div>
-    <div class="kv"><span class="k">福袋</span><span class="dots"></span><span class="v">{{BAG_TIMES}}<s>次</s></span></div>
-    <div class="kv"><span class="k">五星 / 图鉴</span><span class="dots"></span><span class="v">{{FIVE}}<s>/ {{FIVE_KIND}}</s></span></div>
-    <div class="kv"><span class="k">五星总数</span><span class="dots"></span><span class="v">{{COLL_FIVE}}<s>个</s></span></div>
-  </div>
+  <div class="kvlist">{{SUMMARY_KV}}</div>
 </div>
 
-<div class="sec-h"><div class="bar"></div><div class="t">{{TITLE_YEAR}} 记录</div>
+<div class="sec-h"><div class="bar"></div><div class="t">{{GRID_TITLE}}</div>
   <div class="line"></div><div class="n">{{GRID_NOTE}}</div></div>
 {{GRID}}
 <div class="hint"><!--HINT--></div>
