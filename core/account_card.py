@@ -2984,7 +2984,8 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         bits = []
         for r in shown:
             draws = int(r.get("draws") or 0)
-            pct = max(3, min(100, round(draws / max_draws * 100))) if max_draws else 0
+            # 只保留填充柱本身，不留空轨道；最大 84% 给产出头像留位置。
+            pct = max(2, min(84, round(draws / max_draws * 84))) if max_draws else 0
             face = esc(str(r.get("face") or ""))
             output = r.get("output")
             out_html = ""
@@ -2992,14 +2993,16 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 count = output.get("count") if isinstance(output, dict) else None
                 badge = (f'<span class="ucnt">×{int(count)}</span>'
                          if count is not None else "")
-                out_html = f'<div class="uo"><img src="../assets/{face}">{badge}</div>'
+                out_html = (f'<div class="upout"><div class="uo">'
+                            f'<img src="../assets/{face}"></div>{badge}</div>')
             bits.append(
                 f'<div class="upr">'
                 f'<div class="upav"><img src="../assets/{face}"></div>'
-                f'<div class="upmid"><div class="upname">{esc(str(r.get("name") or ""))}</div>'
-                f'<div class="upbar"><span class="upfill" style="width:{pct}%"></span></div></div>'
-                f'<div class="updraw"><b>{draws:,}</b><s>抽</s></div>'
-                f'<div class="upout">{out_html}</div></div>')
+                f'<div class="upmain">'
+                f'<div class="uphead"><div class="upname">{esc(str(r.get("name") or ""))}</div>'
+                f'<div class="updraw"><b>{draws:,}</b><s>抽</s></div></div>'
+                f'<div class="upline"><span class="upfill" style="width:{pct}%"></span>'
+                f'{out_html}</div></div></div>')
         up_section = (
             '<div class="sec-h"><div class="bar"></div><div class="t">年度 UP 投入</div>'
             f'<div class="line"></div><div class="n">{sub}</div></div>'

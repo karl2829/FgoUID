@@ -73,7 +73,7 @@ def test_year_up_card_shows_top15_and_hides_recent_pool_section():
     assert "TOP 15 / 共 16 位" in html
     assert "UP15" in html and "UP16" not in html
     assert '<div class="t">近期卡池</div>' not in html
-    assert "upfill" in html
+    assert "upfill" in html and "upbar" not in html
 
 
 def test_year_up_output_count_only_when_confirmed():
