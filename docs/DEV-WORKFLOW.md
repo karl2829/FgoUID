@@ -140,7 +140,8 @@ python3 tools/check_sensitive.py --staged    # pre-commit 已自动执行；本�
 3. 生成的 `data/*.json`、`entities/*.md`、`references/*` 等作为独立 `data:` 提交；不要混入功能代码提交。
 4. 契约/字段变更完成并推送 wiki 后，再在 FGOUID 改读取代码/表结构；用 `tools/sync_all.py` 从 wiki 重建 `data/fgo.db`（临时），表结构变化需提升 `core/db_version.py::DB_SCHEMA_VERSION`；每日由 fgo-wiki `scripts/daily_sync.py` 发布数据到 `main`，再由 FGOUID `tools/daily_sync.py` 只读已发布 `main` 构建并发布 GitHub Release、更新服务器运行时 DB，不提交 FGOUID master。
 5. 跨仓库功能顺序：**wiki 文档/契约 → wiki 代码+测试 → wiki 数据提交 → FGOUID 文档 → FGOUID 代码+测试 → DB 产物发布**。
-6. 不兼容契约提升 `schema_version`，在发布说明中写明迁移/回滚。
+6. Mila 帮助源在 `docs/mila-help/`，导出到 fgo-wiki 的 `help/fgouid/`；改用户可见指令、别名、帮助卡、设置、管理员/安装说明时同步更新源并跑 `tests/test_mila_help.py`，发布时用 `tools/export_mila_help.py --write/--check <fgo-wiki-root>`。help 导出属于普通文档改动，不并入 `data:`/每日同步，流程见 [MILA-HELP.md](MILA-HELP.md)。
+7. 不兼容契约提升 `schema_version`，在发布说明中写明迁移/回滚。
 
 ## 7. 版本、发布与回滚
 
