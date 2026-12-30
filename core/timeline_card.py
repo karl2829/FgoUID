@@ -125,9 +125,9 @@ def _kpi(model: dict) -> str:
             f'<div class="v"{rate_style}>{w["rate"]:.2f}<s>%</s></div>'
             f'<div class="formula">{_rate_formula(w)}</div></div>')
     strip = (f'<div class="kpi-strip">'
-             f'<div class="strip-item"><div class="k">近一年图鉴</div>'
+             f'<div class="strip-item"><div class="k">近一年新增图鉴</div>'
              f'<div class="v">{w["unique"]:,}<s>位</s></div>'
-             f'<div class="d">不重复五星</div></div>'
+             f'<div class="d">首次获得</div></div>'
              f'<div class="strip-item"><div class="k">总 抽 数</div>'
              f'<div class="v">{w["draws"]:,}<s>抽</s></div>'
              f'<div class="d">{_draws_formula(w)}</div></div>'

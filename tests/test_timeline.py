@@ -53,8 +53,9 @@ def test_html_renders_without_missing_keys():
                         "monthly_bag": {"2026-08": 1},
                         "coll_five": 480, "draws": 39275, "rate": 1.1563})
     html = timeline_card.timeline_html(m)
-    for label in ("五 星 出 货", "近一年图鉴", "总 抽 数", "福 袋"):
+    for label in ("五 星 出 货", "近一年新增图鉴", "总 抽 数", "福 袋"):
         assert label in html
+    assert "首次获得" in html and "不重复五星" not in html
     assert "{{" not in html
     assert 'class="nf">0</div>' in html   # 没五星显示 0，不是破折号
     assert f'<div class="v" style="color:{m["tier_color"]}">{m["window"]["rate"]:.2f}<s>%</s></div>' in html
@@ -374,3 +375,27 @@ def test_analysis_wide_last_card_only_for_odd_item_count():
     assert html.count('<div class="an') == 5
     assert html.count('<div class="an wide">') == 1
     assert '<div class="an wide"><div class="k">出货率评价</div>' in html
+
+
+def test_new_collection_first_ever_only_and_global_dedup():
+    """近一年新增图鉴 = 首次获得在窗口内的五星（含赠送/自选），按全窗口去重。
+
+    from=svt 是往年已持有、今年又抽到的老从者，不能算新增图鉴；
+    自选/赠送等首次获得算图鉴新增，但不进五星出货与来源。
+    """
+    now = int(time.time())
+    mo = timeline._month_of(now)
+    gy = [
+        {"ts": now, "count": 1, "src": "up", "svt_id": 1, "from": "coll"},
+        {"ts": now, "count": 1, "src": "up", "svt_id": 1, "from": "coll"},   # 重复条目只算一次
+        {"ts": now, "count": 1, "src": "up", "svt_id": 2, "from": "svt"},    # 往年已有、复抽
+        {"ts": now, "count": 3, "src": "up", "svt_id": 4, "from": "coll"},   # 多宝只算一个图鉴
+        {"ts": now, "count": 1, "src": "gift", "svt_id": 5, "from": "coll"}, # 赠送首次获得
+        {"ts": now, "count": 1, "src": "self", "svt_id": 6, "from": "coll"}, # 自选首次获得
+        {"ts": now, "count": 1, "src": "off", "svt_id": 7, "from": "coll"},  # 歪出的新从者
+    ]
+    m = timeline.build({"grid_year": gy, "monthly_draws": {mo: 300}})
+    assert m["window"]["five"] == 7        # 抽到的 up 6 + off 1；送礼/自选不入出货
+    assert m["window"]["unique"] == 5      # new ids: 1,4,5,6,7（id2 是旧从者复抽）
+    assert m["window"]["sources"] == {
+        "up": 6, "off": 1, "bag": 0, "normal": 0, "unknown": 0}
