@@ -220,3 +220,70 @@ def test_timeline_merges_previous_year_monthly_five_fallback(monkeypatch):
     assert rows["2026-11"]["five"] == 3
     assert rows["2026-11"]["unique"] == 2
     assert rows["2027-01"]["five"] == 1
+
+
+def test_source_breakdown_from_grid_and_total():
+    """每月/窗口的五星星来源必须与总数对账；自选/赠送/未定不进时间轴。"""
+    now = int(time.time())
+    month = timeline._month_of(now)
+    gy = [
+        {"ts": now, "count": 1, "src": "up", "svt_id": 1},
+        {"ts": now, "count": 2, "src": "up", "svt_id": 2},
+        {"ts": now, "count": 1, "src": "off", "svt_id": 3},
+        {"ts": now, "count": 1, "src": "bag", "svt_id": 4},
+        {"ts": now, "count": 9, "src": "self", "svt_id": 5},
+    ]
+    m = timeline.build({"grid_year": gy, "monthly_draws": {month: 300}})
+    row = next(r for r in m["rows"] if r["month"] == month)
+    assert row["five"] == 5
+    assert row["sources"] == {"up": 3, "off": 1, "bag": 1, "normal": 0, "unknown": 0}
+    assert sum(row["sources"].values()) == row["five"]
+    assert m["window"]["sources"] == row["sources"]
+
+
+def test_hist_source_breakdown_uses_pool_featured(monkeypatch):
+    """近 60 天逐抽比图鉴多算时，按卡池 UP 名单给出来源，不只写未定。"""
+    from core import recent_record
+
+    monkeypatch.setattr(
+        recent_record, "gacha_table_for",
+        lambda meta: {1: {"gtype": "stone", "name": "测试限定池",
+                          "featured": {705100}, "available": set()}})
+    now = int(time.time())
+    mo = timeline._month_of(now)
+    meta = {"sync": {"hist": {"1": [[1, 705100, now - 10],
+                                    [1, 705100, now - 9]]}}}
+    m = timeline.build({"monthly_draws": {mo: 2}}, meta)
+    row = next(r for r in m["rows"] if r["month"] == mo)
+    assert row["five"] == 2
+    assert row["sources"] == {"up": 2, "off": 0, "bag": 0, "normal": 0, "unknown": 0}
+    assert row["unique"] == 1
+
+
+def test_timeline_card_shows_sources_and_rate_formula():
+    """示例：3000 抽、7 个福袋、30 个五星 → 展示带具体数量的算式与来源。"""
+    now = int(time.time())
+    month = timeline._month_of(now)
+    gy = ([{"ts": now, "count": 1, "src": "up", "svt_id": i}
+           for i in range(23)]
+          + [{"ts": now, "count": 1, "src": "bag", "svt_id": 100 + i}
+             for i in range(7)])
+    m = timeline.build({
+        "grid_year": gy,
+        "monthly_draws": {month: 3000},
+        "monthly_bag": {month: 7},
+        "year": time.localtime().tm_year,
+    })
+    assert m["window"]["five"] == 30
+    assert m["window"]["bag"] == 7
+    assert m["window"]["bag_times"] == 7
+    assert m["window"]["sources"]["up"] == 23
+    assert m["window"]["sources"]["bag"] == 7
+    html = timeline_card.timeline_html(m)
+    assert "(30−7) ÷ (3000−7×11)" in html
+    assert "= 23 ÷ 2923 = 0.79%" in html
+    # KPI 来源与柱状图每月来源都要出现
+    assert '<div class="srcline s-up">UP 23</div>' in html
+    assert '<div class="srcline s-bag">福袋 7</div>' in html
+    assert '<div class="ns s-up">UP 23</div>' in html
+    assert '<div class="ns s-bag">福袋 7</div>' in html
