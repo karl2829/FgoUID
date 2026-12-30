@@ -27,21 +27,34 @@ def _empty_sources() -> dict[str, int]:
     return {key: 0 for key in SOURCE_KEYS}
 
 
-def _promote_bag(sources: dict[str, int], missing: int) -> int:
-    """把福袋次数下限的缺口从其他来源补到 bag，返回仍未补足的缺口。
+def _unlocated_bag_by_month(model: dict, prev_model: dict | None,
+                            axis: list[str]) -> dict[str, int]:
+    """福袋池的「未定位」五星（只知道中了一个五星，星名没匹配到）。
 
-    每个福袋至少出 1 个五星，因此「福袋次数」是福袋五星数的可信下限；
-    双黄等真实多出的福袋五星不在这里削减。优先从未定/常驻/歪/UP补。
+    这些是实际抽到的福袋五星，来源明确是 bag，不能因为星级身份未知就从时间轴消失；
+    从年度模型的 year_pools 取出，按卡片时间戳归月。只统计窗口内、无 svt_id 的
+    福袋卡，不增加「近一年图鉴」的不重复从者数。
     """
-    for key in ("unknown", "normal", "off", "up"):
-        if missing <= 0:
-            break
-        take = min(int(sources.get(key) or 0), int(missing))
-        if take:
-            sources[key] = int(sources[key]) - take
-            sources["bag"] = int(sources.get("bag") or 0) + take
-            missing -= take
-    return missing
+    wanted = set(axis)
+    out: dict[str, int] = {}
+    for mm in (prev_model or {}, model or {}):
+        for entry in (mm or {}).get("year_pools") or []:
+            if entry.get("kind") != "福袋":
+                continue
+            for card in entry.get("cards") or []:
+                if str(card.get("src") or "") != "bag":
+                    continue
+                if int(card.get("svt_id") or 0):
+                    continue
+                ts = int(card.get("ts") or 0)
+                if not ts:
+                    continue
+                mo = _month_of(ts)
+                if mo in wanted:
+                    out[mo] = out.get(mo, 0) + int(card.get("count") or 1)
+    return out
+
+
 
 
 def _month_of(ts: int, starts: dict[int, int] | None = None) -> str:
@@ -235,6 +248,7 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
                 slot[2] += n
             bucket = src if src in ("up", "off", "bag") else "unknown"
             gy_sources.setdefault(mo, _empty_sources())[bucket] += n
+    unlocated_bag = _unlocated_bag_by_month(model, prev_model, axis)
     rows, five_total, five_unique = [], 0, 0
     for mo in axis:
         v = gy_months.get(mo)
@@ -262,6 +276,11 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
             sources = _empty_sources()
             sources["bag"] = b
             sources["unknown"] = max(0, int(tot) - b)
+        extra_bag = int(unlocated_bag.get(mo) or 0)
+        if extra_bag:
+            tot += extra_bag
+            bag += extra_bag
+            sources["bag"] = int(sources.get("bag") or 0) + extra_bag
         rows.append({"month": mo, "five": tot, "unique": uniq,
                      "draws": draws, "bag": bag, "sources": sources,
                      "rate": (tot / draws * 100) if draws else None})
@@ -354,13 +373,6 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
                 if not take:
                     break
 
-    # 每个福袋至少出 1 个五星，福袋次数是当月福袋五星数的下限。
-    # 来源归属少算时从其他来源补足；双黄等真实多出的五星仍保留（不把上限写死）。
-    for r in rows:
-        want = int(mb.get(r["month"]) or 0)
-        have = int(r["sources"].get("bag") or 0)
-        _promote_bag(r["sources"], want - have)
-
     if not five_total and not any(r["draws"] for r in rows):
         return {}
 
@@ -415,19 +427,6 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
             and axis and axis[0].startswith(f"{cur_year}-")):
         bag_five_win = max(bag_five_win, int(ys.get("bag") or 0))
         bag_times_win = max(bag_times_win, int(ys.get("bag_times") or 0))
-    # 月归属错位（跨年/开池月与获得月不同）时，还要保证窗口福袋五星数不低于
-    # 窗口福袋次数；否则就出现「卡片 7 次、算式却扣 6 个」的对不上。
-    if source_known and bag_times_win > int(window_sources["bag"]):
-        missing = int(bag_times_win) - int(window_sources["bag"])
-        for r in rows:
-            if missing <= 0:
-                break
-            missing = _promote_bag(r["sources"], missing)
-        window_sources = _empty_sources()
-        for r in rows:
-            for key in SOURCE_KEYS:
-                window_sources[key] += int((r.get("sources") or {}).get(key) or 0)
-        bag_five_win = int(window_sources["bag"])
     bag_draws_win = bag_times_win * 11
     pure_five_win = max(five_total - bag_five_win, 0)
     pure_draws_win = max(draws_total - bag_draws_win, 1)

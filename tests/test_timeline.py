@@ -117,8 +117,7 @@ def test_hist_counts_recent_months_including_duplicates():
 
 
 def test_window_rate_uses_window_five_and_bag_times():
-    """回归：不能拿 year_stat 的 up/off（可能少算）除窗口抽数；福袋分母按次数×11，
-    且福袋五星数不能低于福袋次数（每袋至少 1 个五星）。"""
+    """回归：不能拿 year_stat 的 up/off（可能少算）除窗口抽数；福袋分母按次数×11。"""
     now = time.localtime()
     mo = f"{now.tm_year}-{now.tm_mon:02d}"
     ts = int(time.time())
@@ -136,11 +135,11 @@ def test_window_rate_uses_window_five_and_bag_times():
     }
     m = timeline.build(model)
     assert m["window"]["five"] == 20
-    assert m["window"]["bag"] == 7
+    assert m["window"]["bag"] == 6
     assert m["window"]["bag_times"] == 7
-    assert m["window"]["sources"]["bag"] == 7
-    assert m["window"]["sources"]["up"] == 13
-    assert abs(m["window"]["rate"] - 13 / (1347 - 77) * 100) < 1e-9
+    assert m["window"]["sources"]["bag"] == 6
+    assert m["window"]["sources"]["up"] == 14
+    assert abs(m["window"]["rate"] - 14 / (1347 - 77) * 100) < 1e-9
 
 
 def test_pool_window_excludes_friend_point(monkeypatch):
@@ -298,24 +297,29 @@ def test_timeline_card_shows_sources_and_rate_formula():
     assert "每月五星" in html and "u-draw" in html
 
 
-def test_bag_five_floor_matches_bag_times():
-    """福袋次数 7、图鉴只定位到 6 个福袋五星时，按下限补足，不能出现 35−6。"""
+def test_unlocated_bag_five_is_counted_without_stealing_up():
+    """福袋池的未定位五星计入 bag/总数，不能把已定位的 UP 五星挪去补福袋次数。"""
     now = int(time.time())
     mo = timeline._month_of(now)
     gy = ([{"ts": now, "count": 1, "src": "up", "svt_id": i}
-           for i in range(29)]
+           for i in range(5)]
           + [{"ts": now, "count": 1, "src": "bag", "svt_id": 100 + i}
-             for i in range(6)])
+             for i in range(2)])
     m = timeline.build({
         "grid_year": gy,
         "monthly_draws": {mo: 3000},
-        "monthly_bag": {mo: 7},
+        "monthly_bag": {mo: 3},
+        "year_pools": [{
+            "kind": "福袋",
+            "cards": [{"src": "bag", "svt_id": 0, "count": 1, "ts": now}],
+        }],
     })
-    assert m["window"]["five"] == 35
-    assert m["window"]["bag_times"] == 7
-    assert m["window"]["bag"] == 7
-    assert m["window"]["sources"]["bag"] == 7
-    assert m["window"]["sources"]["up"] == 28
-    assert abs(m["window"]["rate"] - 28 / (3000 - 77) * 100) < 1e-9
-    html = timeline_card.timeline_html(m)
-    assert "（五星总数 35 − 福袋五星 7）" in html
+    assert m["window"]["five"] == 8
+    assert m["window"]["unique"] == 7       # 未定位只计数量，不当成新从者
+    assert m["window"]["bag_times"] == 3
+    assert m["window"]["bag"] == 3
+    assert m["window"]["sources"]["up"] == 5
+    assert m["window"]["sources"]["bag"] == 3
+    assert abs(m["window"]["rate"] - 5 / (3000 - 33) * 100) < 1e-9
+    row = next(r for r in m["rows"] if r["month"] == mo)
+    assert row["five"] == 8 and row["sources"]["up"] == 5 and row["sources"]["bag"] == 3
