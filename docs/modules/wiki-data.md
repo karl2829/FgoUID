@@ -129,7 +129,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 | 输出 | 位置 | 说明 |
 |---|---|---|
 | 从者资料细分卡 | `data/FGOUID/cards/*.img`、PNG 1080 宽 | 上图：身份头（头像/名称/职阶/星级/编号/套号）；下图：单一维度详情（3 技能 / 1 宝具 / 5 追加技能）。失败降级文字。 |
-| 从者主数据 | `servant_entities`（489，单行 + `cn_released`）| 名称/职阶/星级/属性/特性/卡池/进度 |
+| 从者主数据 | `servant_entities`（489，单行 + `cn_released`）| 名称/职阶/星级/属性/特性/卡池/进度；另含 `cn_release_at` / `jp_release_at` / `jp_release_estimated` / `updated_at`（首次可获得日期与 wiki 资料最近更新时间） |
 | **官网活动** | `official_events` | 官网公告清洗后的活动（title/start/end/kind/url）|
 | **官网卡池** | `official_gacha` | 官网公告清洗后的卡池（title/start/end/banner）|
 | 从者卡模型 | `servant_card_entities`（489，`current_data`/`latest_data`）| zlib JSON；含 `art_urls`（四再临+灵衣，来自 raw），玛修手工注入 |
@@ -265,7 +265,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 ### 6.2 `sync_from_wiki.py`
 
 - 基础表全部从 wiki `data/*.json` 契约读取，FGOUID 不再解析 wiki MD/raw：
-  - `data/servants_base.json` → `servant_entities` + `aliases`（别名由 wiki `gen_db_contracts.py::build_servants_base` 按正式名/自身 cno 过滤；CN 实装写 CN/JP 两行，否则只写 JP）；
+  - `data/servants_base.json` → `servant_entities` + `aliases`（别名由 wiki `gen_db_contracts.py::build_servants_base` 按正式名/自身 cno 过滤；CN 实装写 CN/JP 两行，否则只写 JP）；国服/日服实装日期与资料最近更新时间随该表落入 `cn_release_at` / `jp_release_at` / `jp_release_estimated` / `updated_at`；
   - `data/craft_essences.json` → `craft_essences`（单行；效果取中文，未实装取日文）；
   - `data/events_gacha.json` → `events` / `gacha`（含 raw banner/UP 回填，按 ID+region 各存一行）。
 - 立绘：`sync_cards_all` 直接使用 wiki `servant_cards.json` 契约里的 `art_urls`（wiki 生成时从 raw 提取；CN_TL 用 JP 桶）；不再读 wiki raw；

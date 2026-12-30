@@ -5,7 +5,7 @@
 发布期使用：加 --freeze，产物固化进 data/，插件运行时不再依赖 wiki。
 
 基础表全部来自 wiki 契约（不再解析 entities/*.md 或 raw/*）：
-- data/servants_base.json（schema_version=1）
+- data/servants_base.json（schema_version=1；含从者国服/日服实装日期与最近更新时间）
 - data/craft_essences.json（schema_version=1）
 - data/events_gacha.json（schema_version=1）
 """
@@ -72,7 +72,8 @@ def build(wiki: Path, out_db: Path) -> dict:
         servant_class TEXT, rarity INT, cost INT, alignment TEXT, camp TEXT,
         gender TEXT, gacha TEXT, traits TEXT, atk_base INT, atk_max INT,
         hp_base INT, hp_max INT, max_level INT, star_rate TEXT, death_rate TEXT,
-        cn_released INT, file TEXT);
+        cn_released INT, cn_release_at TEXT, jp_release_at TEXT,
+        jp_release_estimated INT, updated_at TEXT, file TEXT);
     CREATE TABLE craft_essences(
         id TEXT PRIMARY KEY, name TEXT, name_jp TEXT, rarity INT, cost INT,
         ce_type TEXT, effect TEXT, cn_released INT, file TEXT);
@@ -91,7 +92,7 @@ def build(wiki: Path, out_db: Path) -> dict:
         aliases = [str(a) for a in (s.get("aliases") or []) if a]
         db.execute(
             "INSERT OR REPLACE INTO servant_entities VALUES "
-            "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (sid, s.get("name_cn", ""), s.get("name_jp", ""), "、".join(aliases),
              s.get("servant_class", ""), s.get("rarity") or 0, s.get("cost"),
              s.get("alignment", ""), s.get("camp", ""), s.get("gender", ""),
@@ -99,7 +100,9 @@ def build(wiki: Path, out_db: Path) -> dict:
              s.get("atk_max"), s.get("hp_base"), s.get("hp_max"),
              s.get("max_level") or 90, s.get("star_rate", ""),
              s.get("death_rate", ""), 1 if s.get("cn_released") else 0,
-             s.get("file", "")))
+             s.get("cn_release_at", ""), s.get("jp_release_at", ""),
+             1 if s.get("jp_release_estimated") else 0,
+             s.get("updated_at", ""), s.get("file", "")))
         released = bool(s.get("cn_released"))
         for alias in aliases:
             if released:

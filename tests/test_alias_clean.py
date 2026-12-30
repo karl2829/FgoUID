@@ -74,7 +74,9 @@ def test_sync_from_wiki_loads_contract_aliases(tmp_path):
         "schema_version": 1,
         "items": {
             "1": {"name_cn": "测试从者", "name_jp": "テスト", "aliases": ["测试别名"],
-                  "cn_released": 1},
+                  "cn_released": 1, "cn_release_at": "2019-05-06",
+                  "jp_release_at": "2018-04-04", "jp_release_estimated": 1,
+                  "updated_at": "2026-12-30"},
             "2": {"name_cn": "未实装", "name_jp": "未実装", "aliases": ["未实装别名"],
                   "cn_released": 0},
         }}, ensure_ascii=False), encoding="utf-8")
@@ -89,5 +91,9 @@ def test_sync_from_wiki_loads_contract_aliases(tmp_path):
             "SELECT alias, entity_id, region FROM aliases ORDER BY entity_id, region").fetchall()
         assert rows == [("测试别名", "1", "CN"), ("测试别名", "1", "JP"),
                         ("未实装别名", "2", "JP")]
+        dates = con.execute(
+            "SELECT cn_release_at, jp_release_at, jp_release_estimated, updated_at "
+            "FROM servant_entities WHERE id='1'").fetchone()
+        assert dates == ("2019-05-06", "2018-04-04", 1, "2026-12-30")
     finally:
         con.close()

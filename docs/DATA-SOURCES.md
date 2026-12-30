@@ -244,7 +244,7 @@ fgo<功能>
 
 | 表 | 来源 | 生成方 |
 |---|---|---|
-| `servant_entities` | **wiki `data/servants_base.json`**（canonical MD 解析、别名已过滤、单行 + `cn_released`）| `tools/sync_from_wiki.py` |
+| `servant_entities` | **wiki `data/servants_base.json`**（canonical MD 解析、别名已过滤、单行 + `cn_released`；含国服/日服首次可获得日期与资料最近更新时间）| `tools/sync_from_wiki.py` |
 | `servant_card_entities` | **wiki `data/servant_cards.json`**（CN/JP 两投影；JP-only 可选 `CN_TL` 试译投影；单行 `current_data`/`latest_data`；含 `art_urls` 与特殊从者 `skill_modules`/`np_variants`）| `tools/sync_cards_all.py`（旧 `sync_cards*.py` 仅转调）|
 | `trait_entities` / `trait_meta` | **wiki `data/traits.json`**（特性索引+成员；`trait_meta` 存 counts/generated_at）| `tools/sync_traits.py` |
 | `tokou_entities` / `tokou_targets` | **wiki `data/tokou.json`**（特攻从者/目标集合；含状态与条件目标）| `tools/sync_tokou.py` |
