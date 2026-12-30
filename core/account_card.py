@@ -2133,6 +2133,147 @@ def refresh_sources(model: dict) -> dict:
     return model
 
 
+def refresh_year_pool_attribution(model: dict, meta: dict | None = None,
+                                  pool_rows: list[dict] | None = None,
+                                  categories: dict[int, str] | None = None) -> dict:
+    """老年度档案读档自愈：把被误标为赠送/未知的常驻五星归回可歪的抽卡池。
+
+    旧版把 CN 常驻分类「圣晶石常驻」当成不可歪，限定池复抽时 attribute_pool
+    返回 0，恰好附近又没有逐抽记录时就会被判成赠送。这个迁移只在读档时自愈：
+    仅处理 year_pools 里「赠送/未知」组的 gift/unknown 五星，且仅当获得时确实
+    有抽过、可歪出它的石抽池（排除福袋/常驻/剧情池）；按抽数最多的池归属。
+    """
+    if not model or not isinstance(meta, dict):
+        return model
+    pools = model.get("year_pools") or []
+    if not pools:
+        return model
+    nums = (meta.get("sync") or {}).get("nums") or {}
+    if not nums:
+        return model
+    pending: list[tuple[dict, dict]] = []
+    for e in pools:
+        if e.get("kind") not in ("赠送", "未知"):
+            continue
+        for c in e.get("cards") or []:
+            if c.get("src") in ("gift", "unknown"):
+                pending.append((e, c))
+    if not pending:
+        return model
+
+    if pool_rows is None or categories is None:
+        try:
+            from .db import _conn
+
+            con = _conn()
+            try:
+                if pool_rows is None:
+                    pool_rows = [dict(r) for r in con.execute(
+                        "SELECT id, name, gacha_type, started_at, ended_at, featured, available"
+                        " FROM gacha_names WHERE COALESCE(region,'CN')='CN'")]
+                if categories is None:
+                    categories = {int(r[0]): str(r[1] or "") for r in con.execute(
+                        "SELECT id, gacha FROM servant_entities")}
+            finally:
+                con.close()
+        except Exception:
+            return model
+    if not pool_rows:
+        return model
+    cats = {int(k): str(v or "") for k, v in (categories or {}).items()}
+    prepared: list[tuple[int, int, int, int, str, str, set[int], set[int], str]] = []
+    for raw in pool_rows:
+        try:
+            gid = int(raw.get("id") if isinstance(raw, dict) else raw["id"])
+            typ = str(raw.get("gacha_type") if isinstance(raw, dict) else raw["gacha_type"] or "")
+            st = int((raw.get("started_at") if isinstance(raw, dict) else raw["started_at"]) or 0)
+            ed = int((raw.get("ended_at") if isinstance(raw, dict) else raw["ended_at"]) or 0) or 2 ** 31
+            nm = str((raw.get("name") if isinstance(raw, dict) else raw["name"]) or "")
+            feats = _ids_set(raw.get("featured") if isinstance(raw, dict) else raw["featured"])
+            avail = _ids_set(raw.get("available") if isinstance(raw, dict) else raw["available"])
+        except Exception:
+            continue
+        n = int(nums.get(str(gid)) or nums.get(gid) or 0)
+        if not n or not st:
+            continue
+        kind = classify_pool(typ, nm, feats, avail)
+        prepared.append((n, gid, st, ed, typ, nm, feats, avail, kind))
+
+    moved: list[tuple[dict, dict, tuple[int, int, str, str, str]]] = []
+    for old_group, card in pending:
+        try:
+            sid = int(card.get("svt_id") or 0)
+            ts = int(card.get("ts") or 0)
+        except (TypeError, ValueError):
+            continue
+        if not sid or not ts:
+            continue
+        if _normal_servant_category(cats.get(sid)) != "常驻":
+            continue
+        best = None
+        for n, gid, st, ed, typ, nm, feats, avail, kind in prepared:
+            if typ in ("friendPoint", "chargeStone"):
+                continue
+            if kind == "福袋" or not (st <= ts <= ed):
+                continue
+            if st < ts - ATTRIBUTE_WINDOW:
+                continue
+            if is_story_pool(nm) or any(k in nm for k in ("常驻", "新手教程")):
+                continue
+            if sid in feats:
+                src = "up"
+            elif kind == KIND_SPECIAL:
+                if sid not in avail:
+                    continue
+                src = source_for(kind, feats, avail, sid)
+            else:
+                src = source_for(kind, feats, avail, sid)
+                if src not in ("up", "off"):
+                    continue
+            if best is None or n > best[0]:
+                best = (n, gid, src, kind, nm)
+        if best is not None:
+            moved.append((old_group, card, best))
+    if not moved:
+        return model
+
+    for old_group, card, (n, gid, src, kind, nm) in moved:
+        if card in (old_group.get("cards") or []):
+            old_group["cards"].remove(card)
+        card["pool_id"] = gid
+        card["src"] = src
+        target = next((e for e in pools if int(e.get("gid") or 0) == gid), None)
+        if target is None:
+            target = next((e for e in pools
+                           if e.get("kind") == kind and e.get("name") == nm), None)
+        if target is None:
+            target = {"gid": gid, "name": nm, "kind": kind, "draws": n,
+                      "cards": [], "ts": int(card.get("ts") or 0)}
+            pools.append(target)
+        elif not int(target.get("draws") or 0):
+            target["draws"] = n
+        target["cards"].append(card)
+        target["ts"] = max(int(target.get("ts") or 0), int(card.get("ts") or 0))
+    for e in list(pools):
+        if not e.get("cards"):
+            pools.remove(e)
+    pools.sort(key=lambda e: -int(e.get("ts") or 0))
+    counts = Counter()
+    for e in pools:
+        for c in e.get("cards") or []:
+            counts[c.get("src", "unknown")] += int(c.get("count") or 1)
+    st = model.get("year_stat") or {}
+    st["total"] = sum(counts.values())
+    st["up"], st["off"], st["bag"] = counts["up"], counts["off"], counts["bag"]
+    st["self"] = counts["self"] + counts["gift"] + counts["pick"]
+    st["unknown"] = counts["unknown"]
+    st["draws"] = st["up"] + st["off"]
+    st["rate"] = (st["up"] / st["draws"] * 100) if st["draws"] else 0.0
+    model["year_stat"] = st
+    model["year_pools"] = pools
+    return model
+
+
 def refresh_first_obtain(model: dict, usv: dict | None = None) -> dict:
     """用 userSvt 修正 grid 里的「首次获取时间」。
 
