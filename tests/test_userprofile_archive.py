@@ -51,3 +51,14 @@ def test_load_returns_model_unchanged(users_dir):
     m = userprofile.load("42")
     assert m["year"] == 2026 and m["name"] == "a"
     assert "_saved_at" in m
+
+
+def test_load_prev_returns_archived_copy(users_dir):
+    userprofile.save("42", {"year": 2026, "name": "old", "nested": {"x": 1}}, {})
+    userprofile.save("42", {"year": 2027, "name": "new"}, {})
+    prev = userprofile.load_prev("42", 2026)
+    assert prev and prev["year"] == 2026 and prev["name"] == "old"
+    assert userprofile.load_prev("42", 2027) is None
+    assert userprofile.load_prev("42", 2025) is None
+    prev["nested"]["x"] = 2
+    assert (userprofile.load_meta("42").get("prev_model") or {})["nested"]["x"] == 1

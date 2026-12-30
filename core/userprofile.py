@@ -155,6 +155,32 @@ def load(uid: int | str) -> dict | None:
     return model
 
 
+def load_prev(uid: int | str, year: int | str) -> dict | None:
+    """读取跨年保留的上一年度详细年卡模型（返回副本，避免污染归档）。"""
+    try:
+        want = int(year)
+    except (TypeError, ValueError):
+        return None
+    if not want:
+        return None
+    meta = load_meta(uid) or {}
+    prev = meta.get("prev_model")
+    if not isinstance(prev, dict):
+        return None
+    try:
+        if int(prev.get("year") or 0) != want:
+            return None
+    except (TypeError, ValueError):
+        return None
+    out = json.loads(json.dumps(prev))
+    if not out.get("_saved_at") and meta.get("prev_saved_at"):
+        try:
+            out["_saved_at"] = int(meta["prev_saved_at"])
+        except (TypeError, ValueError):
+            pass
+    return out
+
+
 def load_meta(uid: int | str) -> dict:
     """读取 meta（日常数据等）。"""
     doc = _read(uid) or {}
