@@ -111,29 +111,32 @@ def _kpi(model: dict) -> str:
     m_face = str(m.get("face") or "")
     m_img = (f'<img src="../assets/{_html.escape(m_face)}">' if m_face
              else '<div class="noimg"></div>')
-    master = (f'<div class="b master"><div class="mpic">{m_img}</div>'
-              f'<div class="mtx"><div class="mname">{player_identity.name_html(m)}</div>'
-              f'<div class="muid">UID {_html.escape(str(m.get("uid") or ""))}</div></div></div>')
-    src_detail = "".join(
-        f'<div class="srcitem s-{key}">{esc(label)} {n}</div>'
+    who = (f'<div class="who"><div class="mpic">{m_img}</div>'
+           f'<div class="mtx"><div class="mname">{player_identity.name_html(m)}</div>'
+           f'<div class="muid">UID {_html.escape(str(m.get("uid") or ""))}</div></div></div>')
+    chips = "".join(
+        f'<span class="srcitem s-{key}">{esc(label)} {n}</span>'
         for key, label, n in _source_lines(w.get("sources")))
-    five = (f'<div class="b five-card"><div class="k">五 星 出 货</div>'
-            f'<div class="vrow"><div class="v">{w["five"]:,}<s>骑</s></div>'
-            f'<div class="comp">{src_detail}</div></div></div>')
-    collection = (f'<div class="b collection"><div class="k">近一年图鉴</div>'
-                  f'<div class="v">{w["unique"]:,}<s>位</s></div></div>')
-    total = (f'<div class="b total-card"><div class="k">总 抽 数</div>'
-             f'<div class="v">{w["draws"]:,}<s>抽</s></div>'
-             f'<div class="d">{_draws_formula(w)}</div></div>')
+    five = (f'<div class="hero-stat five"><div class="k">五 星 出 货</div>'
+            f'<div class="five-line"><div class="v">{w["five"]:,}<s>骑</s></div>'
+            f'<div class="chips">{chips}</div></div></div>')
     rate_style = f' style="{model.get("tier_style") or ""}"' if model.get("tier_style") else ""
-    rate = (f'<div class="b rate-card"><div class="k">近一年出货率</div>'
+    rate = (f'<div class="hero-stat rate"><div class="k">近一年出货率</div>'
             f'<div class="v"{rate_style}>{w["rate"]:.2f}<s>%</s></div>'
-            f'<div class="d"><div class="rate-formula">{_rate_formula(w)}</div></div></div>')
-    bag = (f'<div class="b bag-card"><div class="k">福 袋</div>'
-           f'<div class="v">{w.get("bag_times", w["bag"])}<s>次</s></div>'
-           f'<div class="d">{_bag_formula(w)}</div></div>')
-    return (f'<div class="kpi">{master}{five}{collection}'
-            f'{total}{rate}{bag}</div>')
+            f'<div class="formula">{_rate_formula(w)}</div></div>')
+    strip = (f'<div class="kpi-strip">'
+             f'<div class="strip-item"><div class="k">近一年图鉴</div>'
+             f'<div class="v">{w["unique"]:,}<s>位</s></div>'
+             f'<div class="d">不重复五星</div></div>'
+             f'<div class="strip-item"><div class="k">总 抽 数</div>'
+             f'<div class="v">{w["draws"]:,}<s>抽</s></div>'
+             f'<div class="d">{_draws_formula(w)}</div></div>'
+             f'<div class="strip-item"><div class="k">福 袋</div>'
+             f'<div class="v">{w.get("bag_times", w["bag"])}<s>次</s></div>'
+             f'<div class="d">{_bag_formula(w)}</div></div>'
+             f'</div>')
+    return (f'<div class="kpi-panel"><div class="kpi-hero">{who}{five}{rate}</div>'
+            f'{strip}</div>')
 
 
 def _analysis(model: dict) -> str:
