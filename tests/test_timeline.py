@@ -139,7 +139,8 @@ def test_window_rate_uses_window_five_and_bag_times():
     assert m["window"]["bag_times"] == 7
     assert m["window"]["sources"]["bag"] == 6
     assert m["window"]["sources"]["up"] == 14
-    assert abs(m["window"]["rate"] - 14 / (1347 - 77) * 100) < 1e-9
+    # 统一口径：分子扣福袋次数 7，不扣实际定位到的 6 个福袋五星。
+    assert abs(m["window"]["rate"] - 13 / (1347 - 77) * 100) < 1e-9
 
 
 def test_pool_window_excludes_friend_point(monkeypatch):
@@ -282,7 +283,7 @@ def test_timeline_card_shows_sources_and_rate_formula():
     assert m["window"]["sources"]["up"] == 23
     assert m["window"]["sources"]["bag"] == 7
     html = timeline_card.timeline_html(m)
-    assert "（五星总数 30 − 福袋五星 7）" in html
+    assert "（五星总数 30 − 福袋次数 7）" in html
     assert "（总抽数 3,000 − 福袋次数 7×11）" in html
     assert "= 23 ÷ 2,923 = 0.79%" in html
     # KPI 来源（五星出货右侧）与柱状图每月来源都要出现
@@ -292,7 +293,7 @@ def test_timeline_card_shows_sources_and_rate_formula():
     assert '<div class="ns s-bag">福袋 7</div>' in html
     # 三张公式卡说明与去掉右上角图例、柱形标题配色
     assert "（非福袋抽数 2,923 + 福袋次数 7×11）" in html
-    assert "（每袋 11 抽，共 77 抽；福袋五星 7）" in html
+    assert "（每袋 11 抽，共 77 抽）" in html
     assert "金＝五星（柱上标来源" not in html
     assert "每月五星" in html and "u-draw" in html
 
@@ -323,3 +324,25 @@ def test_unlocated_bag_five_is_counted_without_stealing_up():
     assert abs(m["window"]["rate"] - 5 / (3000 - 33) * 100) < 1e-9
     row = next(r for r in m["rows"] if r["month"] == mo)
     assert row["five"] == 8 and row["sources"]["up"] == 5 and row["sources"]["bag"] == 3
+
+
+def test_rate_subtracts_bag_times_and_keeps_double_bag_lucky():
+    """福袋双黄多出的五星留在分子里：7 次福袋出 8 个五星，按 7 扣。"""
+    now = int(time.time())
+    mo = timeline._month_of(now)
+    gy = [{"ts": now, "count": 1, "src": "bag", "svt_id": 100 + i}
+          for i in range(8)]
+    m = timeline.build({
+        "grid_year": gy,
+        "monthly_draws": {mo: 1000},
+        "monthly_bag": {mo: 7},
+    })
+    assert m["window"]["five"] == 8
+    assert m["window"]["bag"] == 8
+    assert m["window"]["bag_times"] == 7
+    # 分子 8-7=1，分母 1000-77=923；双黄那 1 个算玩家欧。
+    assert abs(m["window"]["rate"] - 1 / 923 * 100) < 1e-9
+    assert m["avg_per_five"] == 923.0
+    html = timeline_card.timeline_html(m)
+    assert "（五星总数 8 − 福袋次数 7）" in html
+    assert "= 1 ÷ 923 = 0.11%" in html
