@@ -67,20 +67,19 @@ def _bars(model: dict) -> tuple[str, str]:
 def _rate_formula(w: dict) -> str:
     """近一年出货率的具体数字算式（和 _pure_rate 同口径，数字带中文描述）。"""
     five = int(w.get("five") or 0)
-    bag = int(w.get("bag") or 0)
     draws = int(w.get("draws") or 0)
     times = int(w.get("bag_times") or 0)
-    pure = max(five - bag, 0)
+    pure = max(five - times, 0)
     bag_draws = max(times, 0) * 11
     stone = max(draws - bag_draws, 1)
     rate = float(w.get("rate") or 0)
     if draws <= 0 or draws <= bag_draws:
         return "抽数不足，暂不计算"
-    if bag == 0 and times == 0:
+    if times == 0:
         return (f"（五星总数 {five:,}） ÷ （总抽数 {draws:,}）<br>"
                 f"= {pure:,} ÷ {stone:,} = {rate:.2f}%")
-    return (f"（五星总数 {five:,} − 福袋五星 {bag:,}） ÷ "
-            f"（总抽数 {draws:,} − 福袋次数 {times}×11）<br>"
+    return (f"（五星总数 {five:,} − 福袋次数 {times:,}） ÷ "
+            f"（总抽数 {draws:,} − 福袋次数 {times:,}×11）<br>"
             f"= {pure:,} ÷ {stone:,} = {rate:.2f}%")
 
 
@@ -98,12 +97,11 @@ def _draws_formula(w: dict) -> str:
 
 
 def _bag_formula(w: dict) -> str:
-    """福袋次数的说明：每袋 11 抽，并标出实际定位到的福袋五星。"""
+    """福袋次数的说明：每袋 11 抽。"""
     times = int(w.get("bag_times") or 0)
-    bag = int(w.get("bag") or 0)
     if times <= 0:
         return "（本期未开福袋池）"
-    return f"（每袋 11 抽，共 {times * 11:,} 抽；福袋五星 {bag:,}）"
+    return f"（每袋 11 抽，共 {times * 11:,} 抽）"
 
 
 def _kpi(model: dict) -> str:

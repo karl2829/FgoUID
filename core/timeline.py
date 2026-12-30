@@ -133,14 +133,15 @@ def _pool_window(meta: dict | None) -> tuple[dict[str, int], dict[str, int]] | N
     return draws, bags
 
 
-def _pure_rate(five_total: int, draws_total: int,
-               bag_five: int, bag_times: int) -> float:
-    """近一年出货率：只算石抽池，福袋从分子和分母同时剔除。
+def _pure_rate(five_total: int, draws_total: int, bag_times: int) -> float:
+    """近一年出货率：福袋统一按「次数」从分子和分母各扣一份。
 
-    出货率 = (五星总数 - 福袋五星) / (总抽数 - 福袋抽数) × 100。
-    福袋抽数按「福袋次数 × 11」计（国服 2020-08 后福袋是 11 连）。
+    出货率 = (五星总数 - 福袋次数) / (总抽数 - 福袋次数×11) × 100。
+    福袋只保证至少 1 个五星，不能逐袋核实实际出了几个；双黄多出来的
+    五星留在分子里，作为玩家的运气加成。福袋抽数按国服 2020-08 后
+    的 11 连计。
     """
-    gacha_five = max(int(five_total) - int(bag_five), 0)
+    gacha_five = max(int(five_total) - int(bag_times), 0)
     bag_draws = max(int(bag_times), 0) * 11
     stone = max(int(draws_total) - bag_draws, 1)
     return gacha_five / stone * 100
@@ -428,9 +429,9 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
         bag_five_win = max(bag_five_win, int(ys.get("bag") or 0))
         bag_times_win = max(bag_times_win, int(ys.get("bag_times") or 0))
     bag_draws_win = bag_times_win * 11
-    pure_five_win = max(five_total - bag_five_win, 0)
+    pure_five_win = max(five_total - bag_times_win, 0)
     pure_draws_win = max(draws_total - bag_draws_win, 1)
-    win_rate = _pure_rate(five_total, draws_total, bag_five_win, bag_times_win)
+    win_rate = _pure_rate(five_total, draws_total, bag_times_win)
     tier, tier_desc, tier_color = _rating_of(win_rate)
     tier_style = _rating_style(win_rate)
     # 福袋按「开池时间」归年：有些福袋是跟着主线进度慢慢放出来的，
