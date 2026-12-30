@@ -65,7 +65,7 @@ def _bars(model: dict) -> tuple[str, str]:
 
 
 def _rate_formula(w: dict) -> str:
-    """近一年出货率的具体数字算式（和 _pure_rate 同口径）。"""
+    """近一年出货率的具体数字算式（和 _pure_rate 同口径，数字带中文描述）。"""
     five = int(w.get("five") or 0)
     bag = int(w.get("bag") or 0)
     draws = int(w.get("draws") or 0)
@@ -77,9 +77,33 @@ def _rate_formula(w: dict) -> str:
     if draws <= 0 or draws <= bag_draws:
         return "抽数不足，暂不计算"
     if bag == 0 and times == 0:
-        return f"{five} ÷ {draws} = {pure} ÷ {stone} = {rate:.2f}%"
-    return (f"({five}−{bag}) ÷ ({draws}−{times}×11)<br>"
-            f"= {pure} ÷ {stone} = {rate:.2f}%")
+        return (f"（五星总数 {five:,}） ÷ （总抽数 {draws:,}）<br>"
+                f"= {pure:,} ÷ {stone:,} = {rate:.2f}%")
+    return (f"（五星总数 {five:,} − 福袋五星 {bag:,}） ÷ "
+            f"（总抽数 {draws:,} − 福袋次数 {times}×11）<br>"
+            f"= {pure:,} ÷ {stone:,} = {rate:.2f}%")
+
+
+def _draws_formula(w: dict) -> str:
+    """总抽数的构成：非福袋抽数 + 福袋次数×11。"""
+    draws = int(w.get("draws") or 0)
+    times = int(w.get("bag_times") or 0)
+    bag_draws = max(times, 0) * 11
+    nonbag = max(draws - bag_draws, 0)
+    if times <= 0:
+        return f"（非福袋抽数 {nonbag:,}）"
+    if draws < bag_draws:
+        return "（抽数数据不足）"
+    return f"（非福袋抽数 {nonbag:,} + 福袋次数 {times}×11）"
+
+
+def _bag_formula(w: dict) -> str:
+    """福袋次数的说明：每袋 11 抽，并标出实际定位到的福袋五星。"""
+    times = int(w.get("bag_times") or 0)
+    bag = int(w.get("bag") or 0)
+    if times <= 0:
+        return "（本期未开福袋池）"
+    return f"（每袋 11 抽，共 {times * 11:,} 抽；福袋五星 {bag:,}）"
 
 
 def _kpi(model: dict) -> str:
@@ -93,24 +117,25 @@ def _kpi(model: dict) -> str:
               f'<div class="mtx"><div class="mname">{player_identity.name_html(m)}</div>'
               f'<div class="muid">UID {_html.escape(str(m.get("uid") or ""))}</div></div></div>')
     src_detail = "".join(
-        f'<div class="srcline s-{key}">{esc(label)} {n}</div>'
+        f'<div class="srcitem s-{key}">{esc(label)} {n}</div>'
         for key, label, n in _source_lines(w.get("sources")))
-    items = [
-        ("五 星 出 货", f'{w["five"]:,}<s>骑</s>', src_detail, ""),
-        ("近一年图鉴", f'{w["unique"]:,}<s>位</s>', "", ""),
-        ("总 抽 数", f'{w["draws"]:,}<s>抽</s>', "", ""),
-        ("近一年出货率", f'{w["rate"]:.2f}<s>%</s>',
-         f'<div class="rate-formula">{_rate_formula(w)}</div>',
-         model.get("tier_style") or ""),
-        ("福 袋", f'{w.get("bag_times", w["bag"])}<s>次</s>', "", ""),
-    ]
-    out = []
-    for k, v, d, style in items:
-        style_attr = f' style="{style}"' if style else ""
-        detail = f'<div class="d">{d}</div>' if d else ""
-        out.append(f'<div class="b"><div class="k">{k}</div>'
-                   f'<div class="v"{style_attr}>{v}</div>{detail}</div>')
-    return master + "".join(out)
+    five = (f'<div class="b five-card"><div class="k">五 星 出 货</div>'
+            f'<div class="vrow"><div class="v">{w["five"]:,}<s>骑</s></div>'
+            f'<div class="comp">{src_detail}</div></div></div>')
+    collection = (f'<div class="b collection"><div class="k">近一年图鉴</div>'
+                  f'<div class="v">{w["unique"]:,}<s>位</s></div></div>')
+    total = (f'<div class="b total-card"><div class="k">总 抽 数</div>'
+             f'<div class="v">{w["draws"]:,}<s>抽</s></div>'
+             f'<div class="d">{_draws_formula(w)}</div></div>')
+    rate_style = f' style="{model.get("tier_style") or ""}"' if model.get("tier_style") else ""
+    rate = (f'<div class="b rate-card"><div class="k">近一年出货率</div>'
+            f'<div class="v"{rate_style}>{w["rate"]:.2f}<s>%</s></div>'
+            f'<div class="d"><div class="rate-formula">{_rate_formula(w)}</div></div></div>')
+    bag = (f'<div class="b bag-card"><div class="k">福 袋</div>'
+           f'<div class="v">{w.get("bag_times", w["bag"])}<s>次</s></div>'
+           f'<div class="d">{_bag_formula(w)}</div></div>')
+    return (f'<div class="kpi">{master}{five}{collection}</div>'
+            f'<div class="kpi kpi2">{total}{rate}{bag}</div>')
 
 
 def _analysis(model: dict) -> str:
