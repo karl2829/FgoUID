@@ -29,34 +29,32 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .stamp .when{font-size:12.5px;color:var(--gold);letter-spacing:.08em}
 .stamp .at{font-size:11px;color:var(--text-3)}
 .stamp .at.warn{color:#E8C877}
-.kpi{display:flex;gap:8px;margin:18px var(--pad-x) 0}
-.kpi+.kpi{margin-top:8px}
-.kpi .b{flex:1 1 0;min-width:0;padding:12px 14px;border-radius:12px;
-  background:linear-gradient(180deg,#1B2A45,#16223A);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.kpi{display:grid;grid-template-columns:1.05fr 1.35fr .9fr;gap:10px;margin:18px var(--pad-x) 0}
+.kpi .b{min-width:0;padding:12px 14px;border-radius:14px;
+  background:linear-gradient(180deg,#1B2A45,#16223A);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),inset 0 1px 0 rgba(255,255,255,.04)}
 .kpi .k{font-size:11.5px;color:var(--text-3);letter-spacing:.10em}
 .kpi .v{font-size:24px;color:var(--num);margin-top:6px}
 .kpi .v s{font-size:12px;color:var(--text-3);text-decoration:none;margin-left:6px}
 .kpi .d{font-size:10px;color:var(--text-3);margin-top:5px;letter-spacing:.02em;line-height:1.35}
-.kpi .d .rate-formula{font-size:9px;line-height:1.35;letter-spacing:0;color:var(--text-2)}
-.kpi .five-card{flex:1.45 1 0}
-.kpi .collection{flex:1 1 0}
-.kpi .total-card{flex:1.05 1 0}
-.kpi .rate-card{flex:1.75 1 0}
-.kpi .bag-card{flex:.9 1 0}
-.kpi .vrow{display:flex;align-items:flex-start;gap:12px;margin-top:6px}
+.kpi .d .rate-formula{font-size:9.5px;line-height:1.42;letter-spacing:0;color:var(--text-2)}
+.kpi .vrow{display:flex;align-items:flex-start;gap:10px;margin-top:6px}
 .kpi .vrow .v{margin-top:0}
-.kpi .comp{display:flex;flex-direction:column;gap:1px;padding-top:2px;min-width:0}
-.kpi .comp .srcitem{font-size:9px;line-height:1.25;white-space:nowrap;letter-spacing:0}
+.kpi .comp{display:flex;flex-direction:column;gap:1px;padding:2px 0 0 10px;min-width:0;
+  border-left:1px solid rgba(255,255,255,.10)}
+.kpi .comp .srcitem{font-size:9.5px;line-height:1.28;white-space:nowrap;letter-spacing:0}
 .kpi .comp .s-up{color:#F5E3AE}
 .kpi .comp .s-off{color:#A9B8CC}
 .kpi .comp .s-bag{color:#FFB07A}
 .kpi .comp .s-normal{color:#8ED0F0}
 .kpi .comp .s-unknown{color:#7C8AA0}
-.kpi .master{flex:1.25 1 0;display:flex;align-items:center;gap:10px;padding:10px 12px}
-.kpi .master .mpic{position:relative;width:46px;height:46px;border-radius:10px;overflow:hidden;flex:0 0 46px;
+.kpi .master{display:flex;align-items:center;gap:11px;padding:10px 13px;
+  background:linear-gradient(135deg,#1E3050 0%,#172540 58%,#152036 100%);
+  box-shadow:inset 0 0 0 1px rgba(227,195,107,.18),inset 0 1px 0 rgba(255,255,255,.05)}
+.kpi .master .mpic{position:relative;width:50px;height:50px;border-radius:11px;overflow:hidden;flex:0 0 50px;
   background:var(--slot);box-shadow:0 0 0 1.5px rgba(11,18,32,.72), 0 0 0 2.5px rgba(201,162,39,.5)}
 
-.kpi .master .mpic img{display:block;width:46px;height:46px}
+.kpi .master .mpic img{display:block;width:50px;height:50px}
 .kpi .master .mpic .noimg{display:block;width:100%;height:100%;background:#16233A}
 .kpi .master .mtx{min-width:0}
 .kpi .master .mname{font-size:18px;color:var(--gold-hi);line-height:1.25;white-space:nowrap;
@@ -64,9 +62,11 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .kpi .master .muid{font-size:10.5px;color:var(--text-3);letter-spacing:.02em;margin-top:4px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-.an-grid{display:flex;flex-wrap:wrap;gap:10px;margin:12px var(--pad-x) 0}
-.an{width:calc(50% - 5px);padding:13px 16px;border-radius:12px;
-  background:linear-gradient(180deg,#1B2A45,#16223A);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.an-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px var(--pad-x) 0}
+.an{padding:13px 16px;border-radius:14px;
+  background:linear-gradient(180deg,#1B2A45,#16223A);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),inset 0 1px 0 rgba(255,255,255,.04)}
+.an.wide{grid-column:1/-1}
 .an .k{font-size:11px;color:var(--text-3);letter-spacing:.10em}
 .an .v{font-size:19px;color:var(--num);margin-top:6px;letter-spacing:.02em}
 .an .d{font-size:10.5px;color:var(--text-3);margin-top:5px;letter-spacing:.02em}

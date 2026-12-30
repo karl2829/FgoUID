@@ -291,6 +291,9 @@ def test_timeline_card_shows_sources_and_rate_formula():
     assert '<div class="srcitem s-bag">福袋 7</div>' in html
     assert '<div class="ns s-up">UP 23</div>' in html
     assert '<div class="ns s-bag">福袋 7</div>' in html
+    # 两行三列对齐的 KPI 网格与横跨整行的出货率评价卡
+    assert '<div class="kpi">' in html
+    assert '<div class="an wide">' in html
     # 三张公式卡说明与去掉右上角图例、柱形标题配色
     assert "（非福袋抽数 2,923 + 福袋次数 7×11）" in html
     assert "（每袋 11 抽，共 77 抽）" in html
