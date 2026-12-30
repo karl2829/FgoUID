@@ -140,7 +140,7 @@ def _kpi(model: dict) -> str:
 
 
 def _analysis(model: dict) -> str:
-    """底部数据分析：最活跃月份 / 月均 / 五星最多 / 时段偏好 / 平均出货 / 活跃月数。"""
+    """底部数据分析：最活跃月份 / 月均 / 五星最多 / 时段偏好 / 平均出货 / 出货率评价。"""
     items = []
     if model.get("best_draw_month"):
         items.append(("最活跃的月份", f'{model["best_draw_month"]}',
