@@ -287,12 +287,12 @@ def test_timeline_card_shows_sources_and_rate_formula():
     assert "（总抽数 3,000 − 福袋次数 7×11）" in html
     assert "= 23 ÷ 2,923 = 0.79%" in html
     # KPI 来源（五星出货右侧）与柱状图每月来源都要出现
-    assert '<div class="srcitem s-up">UP 23</div>' in html
-    assert '<div class="srcitem s-bag">福袋 7</div>' in html
+    assert '<span class="srcitem s-up">UP 23</span>' in html
+    assert '<span class="srcitem s-bag">福袋 7</span>' in html
     assert '<div class="ns s-up">UP 23</div>' in html
     assert '<div class="ns s-bag">福袋 7</div>' in html
     # 两行三列对齐的 KPI 网格与横跨整行的出货率评价卡
-    assert '<div class="kpi">' in html
+    assert '<div class="kpi-panel">' in html
     assert '<div class="an wide">' in html
     # 三张公式卡说明与去掉右上角图例、柱形标题配色
     assert "（非福袋抽数 2,923 + 福袋次数 7×11）" in html
