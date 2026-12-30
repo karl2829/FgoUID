@@ -15,10 +15,16 @@ from __future__ import annotations
 import time
 
 from . import game_year, player_identity
+from .gacha_types import classify_pool, source_for
 
 # 展示最近 12 个月（含当月）
 MONTHS = 12
 NON_GACHA_FIVE = 4   # 非抽卡获得的五星（自选/赠送/兑换），和抽卡记录同口径
+SOURCE_KEYS = ("up", "off", "bag", "normal", "unknown")
+
+
+def _empty_sources() -> dict[str, int]:
+    return {key: 0 for key in SOURCE_KEYS}
 
 
 def _month_of(ts: int, starts: dict[int, int] | None = None) -> str:
@@ -192,21 +198,26 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
     if prev_model:
         gy = list(prev_model.get("grid_year") or []) + gy
     gy_months: dict[str, list[int]] = {}
+    gy_sources: dict[str, dict[str, int]] = {}
     if gy:
         has_src = any("src" in g for g in gy)
         for g in gy:
             # 只统计实际抽到的五星：卡池 UP/歪、福袋；自选/赠送/未定不进入时间轴
-            if has_src and str(g.get("src") or "") not in ("up", "off", "bag"):
+            src = str(g.get("src") or "")
+            if has_src and src not in ("up", "off", "bag"):
                 continue
             ts = int(g.get("ts") or 0)
             if not ts:
                 continue
             mo = _month_of(ts)
+            n = int(g.get("count") or 1)
             slot = gy_months.setdefault(mo, [0, 0, 0])
-            slot[1] += int(g.get("count") or 1)          # 总数（含重复）
+            slot[1] += n                                 # 总数（含重复）
             slot[0] += 1                                  # 不重复角色数
-            if str(g.get("src") or "") == "bag":
-                slot[2] += int(g.get("count") or 1)
+            if src == "bag":
+                slot[2] += n
+            bucket = src if src in ("up", "off", "bag") else "unknown"
+            gy_sources.setdefault(mo, _empty_sources())[bucket] += n
     rows, five_total, five_unique = [], 0, 0
     for mo in axis:
         v = gy_months.get(mo)
@@ -223,8 +234,19 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
         draws = int(md.get(mo) or 0)
         v3 = gy_months.get(mo, [0, 0, 0]) if gy_months else None
         bag = int(v3[2] or 0) if v3 else int(mb.get(mo) or 0)
+        sources = dict(gy_sources.get(mo) or {})
+        if not sources:
+            sources = _empty_sources()
+            sources["unknown"] = tot
+        # 老档案 / 月度回退没有来源字段：已知的福袋次数单列，其余记未定，
+        # 保证各来源之和等于本月总数；不把未知来源猜成 UP/歪。
+        if bag and not any(sources.get(k) for k in ("up", "off", "bag")):
+            b = min(int(bag), int(tot))
+            sources = _empty_sources()
+            sources["bag"] = b
+            sources["unknown"] = max(0, int(tot) - b)
         rows.append({"month": mo, "five": tot, "unique": uniq,
-                     "draws": draws, "bag": bag,
+                     "draws": draws, "bag": bag, "sources": sources,
                      "rate": (tot / draws * 100) if draws else None})
         five_total += tot
         five_unique += uniq
@@ -234,36 +256,96 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
     hist = ((meta or {}).get("sync") or {}).get("hist") or {}
     if hist:
         try:
-            from .recent_record import _card_tables, _cards, _resolve
+            from .recent_record import _card_tables, _cards, _resolve, gacha_table_for
 
             svt, ce = _card_tables()
+            try:
+                gacha = gacha_table_for(meta)
+            except Exception:
+                gacha = {}
             hist_months: dict[str, dict] = {}
-            for hrows in hist.values():
+
+            def _known(sources: dict[str, int]) -> int:
+                return sum(int(v or 0) for k, v in sources.items() if k != "unknown")
+
+            for pid, hrows in hist.items():
+                try:
+                    gid = int(pid)
+                except (TypeError, ValueError):
+                    gid = 0
+                ginfo = gacha.get(gid) if gid else None
+                if ginfo:
+                    kind = classify_pool(
+                        str(ginfo.get("gtype") or ""),
+                        str(ginfo.get("name") or ""),
+                        ginfo.get("featured") or (),
+                        ginfo.get("available") or ())
+                    feats = ginfo.get("featured") or ()
+                    avail = ginfo.get("available") or ()
+                else:
+                    kind, feats, avail = "", (), ()
                 for c in _cards(hrows):
                     mo = _month_of(int(c.get("ts") or 0))
                     if not mo:
                         continue
-                    slot = hist_months.setdefault(mo, {"five": 0, "ids": set()})
+                    slot = hist_months.setdefault(
+                        mo, {"five": 0, "ids": set(), "sources": _empty_sources()})
                     info = _resolve(c, svt, ce)
                     if (info and info.get("kind") == "servant"
                             and int(info.get("rarity") or 0) == 5):
+                        sid = int(info.get("id") or 0)
                         slot["five"] += 1
-                        slot["ids"].add(int(info.get("id") or 0))
+                        slot["ids"].add(sid)
+                        src = source_for(kind, feats, avail, sid)
+                        bucket = src if src in SOURCE_KEYS else "unknown"
+                        slot["sources"][bucket] += 1
             if hist_months:
                 for r in rows:
                     slot = hist_months.get(r["month"])
                     if slot is not None:
                         # 逐抽记录可能只覆盖这个月的一部分（约 60 天窗口），
                         # 不能把整月 grid 数直接替换成部分 hist 数，否则会少算。
-                        r["five"] = max(int(r["five"]), int(slot["five"]))
+                        old_five = int(r["five"])
+                        hist_five = int(slot["five"])
+                        r["five"] = max(old_five, hist_five)
                         r["unique"] = max(int(r["unique"]), len(slot["ids"]))
+                        # 逐抽比图鉴多出五星（常见于重复获得）时，用逐抽的来源分类；
+                        # 旧图鉴完全没有来源字段时也优先用逐抽分类。
+                        if (hist_five > old_five
+                                or (hist_five == old_five
+                                    and not _known(r["sources"])
+                                    and _known(slot["sources"]))):
+                            r["sources"] = dict(slot["sources"])
                 five_total = sum(r["five"] for r in rows)
                 five_unique = sum(r["unique"] for r in rows)
         except Exception:
             pass
 
+    # 来源计数必须能和每月总数对账；任何未覆盖的差额记未定，不猜来源。
+    for r in rows:
+        diff = int(r["five"]) - sum(int(v or 0) for v in r["sources"].values())
+        if diff > 0:
+            r["sources"]["unknown"] = int(r["sources"].get("unknown") or 0) + diff
+        elif diff < 0:
+            take = -diff
+            for key in ("unknown", "normal", "off", "up", "bag"):
+                have = int(r["sources"].get(key) or 0)
+                use = min(have, take)
+                if use:
+                    r["sources"][key] = have - use
+                    take -= use
+                if not take:
+                    break
+
     if not five_total and not any(r["draws"] for r in rows):
         return {}
+
+    window_sources = _empty_sources()
+    for r in rows:
+        for key in SOURCE_KEYS:
+            window_sources[key] += int((r.get("sources") or {}).get(key) or 0)
+    source_known = any(window_sources[k]
+                       for k in ("up", "off", "bag", "normal"))
 
     push = model.get("push") or {}
     master_face, master_face_url = player_identity.push_face(model)
@@ -298,11 +380,14 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
             bag_times_win = bag_five_win
     else:
         bag_five_win = bag_times_win
+    if source_known:
+        # 来源拆分能对上每月总数时，福袋五数以同一套来源为准，公式与图例一致。
+        bag_five_win = int(window_sources["bag"])
     # 只在窗口完全落在当前自然年（12 月）时，才用 year_stat 的全年福袋数兜底，
-    # 避免 1 月/年中把上一年/下一年算进来。
+    # 避免 1 月/年中把上一年/下一年算进来；有来源拆分后不再覆盖来源数。
     ys = model.get("year_stat") or {}
     cur_year = game_year.current_year()
-    if (ys and int(model.get("year") or 0) == cur_year
+    if (not source_known and ys and int(model.get("year") or 0) == cur_year
             and axis and axis[0].startswith(f"{cur_year}-")):
         bag_five_win = max(bag_five_win, int(ys.get("bag") or 0))
         bag_times_win = max(bag_times_win, int(ys.get("bag_times") or 0))
@@ -327,6 +412,7 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
             "bag": bag_five_win,
             "bag_times": bag_times_win,
             "rate": win_rate,
+            "sources": window_sources,
         },
         "max_five": max([r["five"] for r in rows] + [1]),
         "best_draw_month": best_draw["month"],

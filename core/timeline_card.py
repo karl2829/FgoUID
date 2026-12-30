@@ -18,6 +18,19 @@ PKG = Path(__file__).resolve().parent.parent
 TEMPLATE = PKG / "templates" / "timeline_card.html"
 WIDTH, BLEED, MARGIN = 1080, 40, 8
 BAR_H = 320
+SOURCE_LABELS = (
+    ("up", "UP"), ("off", "歪"), ("bag", "福袋"),
+    ("normal", "常驻"), ("unknown", "未定"),
+)
+
+
+def _source_lines(sources: dict | None) -> list[tuple[str, str, int]]:
+    out = []
+    for key, label in SOURCE_LABELS:
+        n = int((sources or {}).get(key) or 0)
+        if n > 0:
+            out.append((key, label, n))
+    return out
 
 
 def _bars(model: dict) -> tuple[str, str]:
@@ -34,10 +47,13 @@ def _bars(model: dict) -> tuple[str, str]:
         d_lab = f'{r["draws"]:,}' if r["draws"] else "—"
         cls_f = ""                       # 0 也用正常颜色，避免看不清
         cls_d = "" if r["draws"] else " dim"
+        src_lines = "".join(
+            f'<div class="ns s-{key}">{esc(label)} {n}</div>'
+            for key, label, n in _source_lines(r.get("sources")))
         bars.append(
             f'<div class="col">'
             f'<div class="pair">'
-            f'<div class="bcol"><div class="nf{cls_f}">{f_lab}</div>'
+            f'<div class="bcol"><div class="nf{cls_f}">{f_lab}</div>{src_lines}'
             f'<div class="bar fs" style="height:{hf}px"></div></div>'
             f'<div class="bcol"><div class="nd{cls_d}">{d_lab}</div>'
             f'<div class="bar qz" style="height:{hd}px"></div></div>'
@@ -48,7 +64,26 @@ def _bars(model: dict) -> tuple[str, str]:
     return "".join(bars), "".join(axis)
 
 
+def _rate_formula(w: dict) -> str:
+    """近一年出货率的具体数字算式（和 _pure_rate 同口径）。"""
+    five = int(w.get("five") or 0)
+    bag = int(w.get("bag") or 0)
+    draws = int(w.get("draws") or 0)
+    times = int(w.get("bag_times") or 0)
+    pure = max(five - bag, 0)
+    bag_draws = max(times, 0) * 11
+    stone = max(draws - bag_draws, 1)
+    rate = float(w.get("rate") or 0)
+    if draws <= 0 or draws <= bag_draws:
+        return "抽数不足，暂不计算"
+    if bag == 0 and times == 0:
+        return f"{five} ÷ {draws} = {pure} ÷ {stone} = {rate:.2f}%"
+    return (f"({five}−{bag}) ÷ ({draws}−{times}×11)<br>"
+            f"= {pure} ÷ {stone} = {rate:.2f}%")
+
+
 def _kpi(model: dict) -> str:
+    esc = _html.escape
     w = model["window"]
     m = model.get("master") or {}
     m_face = str(m.get("face") or "")
@@ -57,19 +92,24 @@ def _kpi(model: dict) -> str:
     master = (f'<div class="b master"><div class="mpic">{m_img}</div>'
               f'<div class="mtx"><div class="mname">{player_identity.name_html(m)}</div>'
               f'<div class="muid">UID {_html.escape(str(m.get("uid") or ""))}</div></div></div>')
+    src_detail = "".join(
+        f'<div class="srcline s-{key}">{esc(label)} {n}</div>'
+        for key, label, n in _source_lines(w.get("sources")))
     items = [
-        ("五 星 出 货", f'{w["five"]:,}<s>骑</s>', "含重复，只算实际抽到", ""),
-        ("近一年图鉴", f'{w["unique"]:,}<s>位</s>', "不重复的五星从者", ""),
-        ("总 抽 数", f'{w["draws"]:,}<s>抽</s>', "按卡池开卡时间归入近一年", ""),
-        ("近一年出货率", f'{w["rate"]:.2f}<s>%</s>', "（五星−福袋）÷（抽数−福袋抽数）",
+        ("五 星 出 货", f'{w["five"]:,}<s>骑</s>', src_detail, ""),
+        ("近一年图鉴", f'{w["unique"]:,}<s>位</s>', "", ""),
+        ("总 抽 数", f'{w["draws"]:,}<s>抽</s>', "", ""),
+        ("近一年出货率", f'{w["rate"]:.2f}<s>%</s>',
+         f'<div class="rate-formula">{_rate_formula(w)}</div>',
          model.get("tier_style") or ""),
-        ("福 袋", f'{w.get("bag_times", w["bag"])}<s>次</s>', "本期开出次数", ""),
+        ("福 袋", f'{w.get("bag_times", w["bag"])}<s>次</s>', "", ""),
     ]
     out = []
     for k, v, d, style in items:
         style_attr = f' style="{style}"' if style else ""
+        detail = f'<div class="d">{d}</div>' if d else ""
         out.append(f'<div class="b"><div class="k">{k}</div>'
-                   f'<div class="v"{style_attr}>{v}</div></div>')
+                   f'<div class="v"{style_attr}>{v}</div>{detail}</div>')
     return master + "".join(out)
 
 

@@ -36,6 +36,13 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .kpi .v{font-size:24px;color:var(--num);margin-top:6px}
 .kpi .v s{font-size:12px;color:var(--text-3);text-decoration:none;margin-left:6px}
 .kpi .d{font-size:10px;color:var(--text-3);margin-top:5px;letter-spacing:.02em;line-height:1.35}
+.kpi .d .srcline{white-space:nowrap}
+.kpi .d .rate-formula{font-size:9px;line-height:1.35;letter-spacing:0;color:var(--text-2)}
+.kpi .d .s-up{color:#F5E3AE}
+.kpi .d .s-off{color:#A9B8CC}
+.kpi .d .s-bag{color:#FFB07A}
+.kpi .d .s-normal{color:#8ED0F0}
+.kpi .d .s-unknown{color:#7C8AA0}
 .kpi .master{flex:1.55 1 0;display:flex;align-items:center;gap:10px;padding:10px 12px}
 .kpi .master .mpic{position:relative;width:46px;height:46px;border-radius:10px;overflow:hidden;flex:0 0 46px;
   background:var(--slot);box-shadow:0 0 0 1.5px rgba(11,18,32,.72), 0 0 0 2.5px rgba(201,162,39,.5)}
@@ -60,7 +67,7 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .cap{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px}
 .cap .u{font-size:13px;color:var(--gold);letter-spacing:.10em}
 .cap .unit{font-size:10.5px;color:var(--text-3);letter-spacing:.06em}
-.bars{display:flex;align-items:flex-end;gap:10px;height:320px}
+.bars{display:flex;align-items:flex-end;gap:10px;height:420px}
 .col{flex:1 1 0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px}
 .col .pair{display:flex;gap:4px;width:100%;align-items:flex-end;justify-content:center}
 .col .bcol{flex:1 1 0;display:flex;flex-direction:column;justify-content:flex-end;
@@ -70,6 +77,12 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .col .nf{color:var(--num)}
 .col .nd{color:#8ED0F0}
 .col .nf.dim,.col .nd.dim{color:#4A5464}
+.col .ns{font-size:8px;line-height:1.12;white-space:nowrap}
+.col .ns.s-up{color:#F5E3AE}
+.col .ns.s-off{color:#A9B8CC}
+.col .ns.s-bag{color:#FFB07A}
+.col .ns.s-normal{color:#8ED0F0}
+.col .ns.s-unknown{color:#7C8AA0}
 .col .bar{border-radius:4px 4px 2px 2px}
 /* 五星：金 */
 .col .bar.fs{background:linear-gradient(180deg,#FFF3CF,#E3C36B 45%,#C9A227 72%,#8A6E1A)}
@@ -127,7 +140,7 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 <div class="kpi">{{KPI}}</div>
 
 <div class="chart">
-  <div class="cap"><span class="u">每月五星 / 抽数</span><span class="unit">金＝五星（UP/歪/福袋，含重复）　蓝＝抽数（按开池月）</span></div>
+  <div class="cap"><span class="u">每月五星 / 抽数</span><span class="unit">金＝五星（柱上标来源，含重复）　蓝＝抽数（按开池月）</span></div>
   <div class="bars">{{BARS}}</div>
   <div class="axis">{{AXIS}}</div>
 </div>
