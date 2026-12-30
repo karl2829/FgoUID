@@ -2,7 +2,7 @@
 module: bond-bonus
 title: 礼装羁绊加成
 status: stable
-updated: 2026-12-30
+updated: 2026-12-31
 code: [core/class_icons.py, core/bond_rank.py, core/bond_rank_card.py, core/bond_card.py, core/db.py, tools/sync_bond_bonus.py, tools/sync_bond_bonus_svt.py, tools/verify_bond_bonus.py, tools/sync_ascension.py, commands/bond_bonus.py, commands/runtime.py]
 tests: [tests/test_class_icons.py, tests/test_bond_cond.py, tests/test_bond_card.py, tests/test_bond_card_pages.py, tests/test_parse_bond.py, tests/test_bond_rank_card.py, tests/test_servant_card.py]
 depends: [wiki-data]
@@ -204,3 +204,4 @@ bond_rank.build（条件 + 逐战斗形象特性）→ 卡片
 | 2026-12-20 | 共享 `commands/runtime.py` 的安全/异步/落盘修复，本模块行为未变 | 本次 |
 | 2026-12-22 | 共享 `commands/runtime.py` 的 `usv_raw` 多副本合并修复（`core/usv.py`），本模块行为未变 | 本次 |
 | 2026-12-29 | 共享 `commands/runtime.py` 登记账号密码网页登录 handler（`fgo_password_login`），登录同步支持无 bot；本模块行为未变 | 本次 |
+| 2026-12-31 | 共享 `commands/runtime.py` 支持读取上一年度年卡；本模块行为未变 | 本次 |

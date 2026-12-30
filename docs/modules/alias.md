@@ -2,7 +2,7 @@
 module: alias
 title: 别名系统
 status: stable
-updated: 2026-12-30
+updated: 2026-12-31
 code: [core/class_icons.py, core/aliases.py, core/alias_card.py, core/db.py, tools/fix_default_aliases.py, tools/sync_from_wiki.py, commands/alias.py, commands/runtime.py]
 tests: [tests/test_class_icons.py, tests/test_aliases.py, tests/test_alias_card.py, tests/test_query_rules.py, tests/test_alias_clean.py]
 depends: [wiki-data, search-routing]
@@ -174,3 +174,4 @@ wiki alias_map.json → sync_from_wiki → aliases 表 → alias_targets/alias_t
 | 2026-12-20 | 共享 `commands/runtime.py` 的安全/异步/落盘修复，本模块行为未变 | 本次 |
 | 2026-12-22 | 共享 `commands/runtime.py` 的 `usv_raw` 多副本合并修复（`core/usv.py`），本模块行为未变 | 本次 |
 | 2026-12-29 | 共享 `commands/runtime.py` 登记账号密码网页登录 handler（`fgo_password_login`），登录同步支持无 bot；本模块行为未变 | 本次 |
+| 2026-12-31 | 共享 `commands/runtime.py` 支持读取上一年度年卡；本模块行为未变 | 本次 |

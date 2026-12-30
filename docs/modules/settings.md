@@ -2,7 +2,7 @@
 module: settings
 title: 设置相关
 status: stable
-updated: 2026-12-30
+updated: 2026-12-31
 code: [core/settings.py, core/settings_card.py, core/news.py, core/news_card.py, commands/settings.py, commands/runtime.py]
 tests: [tests/test_settings.py, tests/test_news.py]
 depends: []
@@ -127,3 +127,4 @@ depends: []
 | 2026-12-20 | `fgo公告测试/推送测试` 增加 `@admin_only`，与会触发外部同步的设置类测试指令权限一致 | 本次 |
 | 2026-12-22 | 共享 `commands/runtime.py` 的 `usv_raw` 多副本合并修复（`core/usv.py`），本模块行为未变 | 本次 |
 | 2026-12-29 | 共享 `commands/runtime.py` 登记账号密码网页登录 handler（`fgo_password_login`），登录同步支持无 bot；本模块行为未变 | 本次 |
+| 2026-12-31 | 共享 `commands/runtime.py` 支持读取上一年度年卡；本模块行为未变 | 本次 |
