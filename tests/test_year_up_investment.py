@@ -58,6 +58,35 @@ def test_year_up_investment_aggregates_reruns_excludes_non_up_pools():
     assert b["draws"] == 80 and b["output"] == {"count": 1}
 
 
+def test_year_up_obtain_states_from_archive_grid():
+    from core.account_card import year_up_investment
+
+    model = {
+        "mode": "year",
+        "grid": [{"svt_id": 100, "np": 4}, {"svt_id": 200, "np": 5}],
+        "year_pool_draws": [
+            {"gid": 1, "draws": 10},
+            {"gid": 2, "draws": 20},
+            {"gid": 3, "draws": 5},
+        ],
+        "year_pools": [],
+    }
+    gacha = {
+        1: {"kind": "限定", "featured": {100}},
+        2: {"kind": "限定", "featured": {200}},
+        3: {"kind": "限定", "featured": {300}},
+    }
+    svt = {i: {"name": f"目标{i}", "rarity": 5} for i in (100, 200, 300)}
+    rows = {r["svt_id"]: r for r in year_up_investment(model, gacha, svt)}
+    assert rows[100]["output"] is None and rows[100]["obtain"] == "no"
+    assert rows[200]["output"] is None and rows[200]["obtain"] == "uncertain"
+    assert rows[300]["output"] is None and rows[300]["obtain"] == "no"
+    no_grid = dict(model)
+    no_grid.pop("grid")
+    rows = {r["svt_id"]: r for r in year_up_investment(no_grid, gacha, svt)}
+    assert rows[100]["obtain"] == "uncertain"
+
+
 def test_year_up_card_shows_top15_and_hides_recent_pool_section():
     from core.account_card import card_html, card_model
 
@@ -86,12 +115,18 @@ def test_year_up_output_count_only_when_confirmed():
         {"svt_id": 102, "name": "数量不明", "draws": 20, "face": "face_102.png",
          "face_url": "https://example.invalid/b.png", "output": {"count": None}},
         {"svt_id": 103, "name": "未抽到目标", "draws": 10, "face": "face_103.png",
-         "face_url": "https://example.invalid/c.png", "output": None},
+         "face_url": "https://example.invalid/c.png", "output": None, "obtain": "no"},
+        {"svt_id": 104, "name": "确认缺失", "draws": 5, "face": "face_104.png",
+         "face_url": "https://example.invalid/d.png", "output": None, "obtain": "uncertain"},
     ]
     html = card_html(m, up_rows=rows)
     assert '<span class="ucnt">×2</span>' in html
     assert '<div class="uo"><img src="../assets/face_102.png"></div>' in html
     assert '<div class="uo miss"><img src="../assets/face_103.png"></div>' in html
+    assert '<div class="upout"><div class="uo"' not in html.split("face_104.png", 1)[0][-40:]
+    assert 'face_104.png' in html                      # 左侧目标头像仍显示
+    assert '<div class="uo miss"><img src="../assets/face_104.png"></div>' not in html
+    assert '<div class="uo"><img src="../assets/face_104.png"></div>' not in html
 
 
 def test_all_record_card_does_not_render_up_investment():
