@@ -20,6 +20,7 @@ from .runtime import (
     _renew_self_session,
     _save_session,
     _session_left,
+    _schedule_year_rebuild,
     _spawn_sync,
     _summon_text,
     _wait_scan,
@@ -450,6 +451,7 @@ async def fgo_import(bot: Bot, ev: Event):
         except Exception as e:
             logger.warning(f"[FGOUID] 导入旅程数据计算失败：{e}")
         userprofile.save(account, model, meta)
+        _schedule_year_rebuild(account)
         profile_store.bind(ev.user_id, uid, region)
     except Exception as e:
         logger.warning(f"[FGOUID] 导入建档失败：{e}")

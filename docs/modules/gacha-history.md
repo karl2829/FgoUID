@@ -3,8 +3,8 @@ module: gacha-history
 title: 抽卡记录
 status: stable
 updated: 2026-12-31
-code: [core/class_icons.py, core/login.py, core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/gacha_featured.py, core/gacha_types.py, core/rating.py, core/poolname.py, core/account_card.py, commands/gacha_history.py, commands/runtime.py]
-tests: [tests/test_master_avatar_fallback.py, tests/test_class_icons.py, tests/test_hist_store.py, tests/test_hist_infer.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_year_up_investment.py, tests/test_pool_window.py, tests/test_gacha_types.py]
+code: [core/class_icons.py, core/login.py, core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/gacha_featured.py, core/gacha_types.py, core/rating.py, core/poolname.py, core/account_card.py, core/year_rebuild.py, commands/gacha_history.py, commands/runtime.py]
+tests: [tests/test_master_avatar_fallback.py, tests/test_class_icons.py, tests/test_hist_store.py, tests/test_hist_infer.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_year_up_investment.py, tests/test_year_rebuild.py, tests/test_pool_window.py, tests/test_gacha_types.py]
 depends: [login-import, gacha-event]
 ---
 
@@ -412,6 +412,33 @@ CN 数据库五星常驻的 `gacha` 原值是「圣晶石常驻」，而歪池�
   （排除福袋/常驻/剧情池；按抽数最多者），迁回对应池并重算 `year_stat`；不改真正的自选/赠送。
   因此用户旧档不用重新同步，`fgo年抽卡记录` / `fgo2027抽卡记录` 读一次就修复。
 
+### 8.2.2 年度历史重建（首次接入后台分析）
+
+- **目标**：首次接入（扫码、密码登录或导入建档）后，后台生成 2020～接入时刻的历史五星重建结果，
+  用累计获得数做锚点、把无法定位的副本按抽数最多的合格 UP 池补足；**不改写正式年度快照**。
+- **区间**：动态 `2020`～`as_of` 所在游戏年度，当前年度标 `partial_end=true`。2027 年才接入的新用户
+  无法得到已结束 2026 年的年末精确数，只能按接入时累计数/推定结果；真实年末快照出现后再更新未来年份。
+- **保存位置**：独立侧车 `data/FGOUID/year_rebuild/<region>/<uid>.json.gz`（核心逻辑 `core/year_rebuild.py`）。
+  不放到用户 meta，也不写入 `meta.snapshots`；`snapshots` 只保留真实登录观测值。
+- **锚点规则**：
+  - 用户入坑年份 ≥ 2020：所有五星用接入时 `coll_raw` 累计数锚定（数量取
+    `max(totalGetNum, getNum, treasureDeviceLv1)`，与年卡的赠送 5 宝口径一致）；
+  - 用户入坑年份 < 2020：仅首次获得时间（`usv_raw.createdAt`）≥ 2020 的从者可锚定；
+  - 无首次时间、累计数为 0 或「已确认数 > 锚点」的从者不强行锚定，后者记 `conflict`；
+  - 入坑年份取 `model.start`；首次获得时间不取图鉴 `createdAt`（实装日）。
+- **已确认记录**：当前年/上一年 `grid_year`、接入前的 `prev_model.grid_year`、逐抽记录窗口；
+  按从者/年度取模型计数与逐抽计数的**较大值**，避免重复；当前 `userSvt` 首次副本只在当年没有已知数时补 1。
+- **差额分配**：仅在该从者作为五星 `featured` 的普通石抽池（排除福袋/特殊/友情/剧情池）中，
+  按用户该池抽数最多、开池时间较早稳定排序；全部差额归入该池所在游戏年度并标 `inferred`。
+  无候选池的差额进入 `unlocated`，不伪造年份。
+- **数据字段**：`servants` 保存每只从者的 anchor/known/inferred/unlocated/assigned_pool；
+  `years` 保存每年 confirmed/inferred/total；`bind_baseline` 保存首次接入时观测累计数（非年末快照）。
+- **任务**：`commands/runtime.py` 在登录/刷新/导入保存成功后调用后台单用户任务；同一账号不并发；
+  分析失败不影响登录，下次成功同步重试；年末或版本变化时按需重建。
+- **诊断**：`fgo诊断` 显示重建状态、区间、锚定/未锚定数、确认/推定/未定位数。
+- **一期边界**：先只生成侧车数据与诊断，不改年卡/时间轴展示；年卡、时间轴接入时需明确标出
+  `已确认 / 推定 / 未定位`，推定部分不参与精确 UP 命中率。
+
 ## 8.3 抽卡明细（fgo抽卡明细）
 
 - 数据源：`meta.sync.hist` ∪ `meta.sync.nums`（`userGacha.num > 0`）。
@@ -593,6 +620,7 @@ CN 数据库五星常驻的 `gacha` 原值是「圣晶石常驻」，而歪池�
 | 2026-12-31 | 年卡 UP 投入视觉收敛：进度条改卡片同色系金色、移除空轨道、产出头像紧跟柱尾并缩小，抽数移到上排右侧；不再用蓝色霓虹柱和固定最右产出列 | 本次 |
 | 2026-12-31 | 年卡 UP 投入微调：抽数紧跟角色名左侧，不再贴最右；产出头像改圆形与左侧方形区分；未抽到目标 UP 也显示低透明度圆形头像占位（不标数量） | 本次 |
 | 2026-12-31 | 年卡 UP 投入产出三态：有明确记录显示正常头像（数量可确认才标）；无记录/确认缺失（NP5 副本不可见或缺少持有信息）不显示产出头像；确实没获得（未满宝/未持有且无记录）显示低透明度头像 | 本次 |
+| 2026-12-31 | 新增首次接入年度历史重建一期：后台按 2020～接入年度锚定累计五星、补确认/推定/未定位到独立侧车；不写正式年度快照；登录/导入/刷新触发；`fgo诊断`显示状态 | 本次 |
 | 2026-12-29 | 官方单池 500 条上限：新增 `hist_store.pool_cap_state`、同步/卡片提醒；新增 `core/hist_infer.py` 用图鉴累计/上一年度快照/获得时间逆推缺失五星并标「推定」；补 `test_hist_infer.py` 等回归；抓包确认接口只有 `gachaId`、无分页 | 本次 |
 | 2026-12-29 | 部分记录展示调整：抽卡记录卡去掉单独「部分记录」区和御主下方重复提示；部分池并入最近抽卡明细标准卡池块，整块红框注明官方限制缺失 N 条；抽卡总结纳入部分池，界面只显示可核实抽数，推定缺失五星标「推定」不显示抽数 | 本次 |
 | 2026-12-29 | 抽卡明细卡也去掉顶部额外上限提示，只在各池行内保留原因（保持原有列表展示） | 本次 |

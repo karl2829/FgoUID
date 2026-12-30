@@ -1,0 +1,537 @@
+# -*- coding: utf-8 -*-
+"""年度历史重建（2020 → 接入时刻）。
+
+首次接入时按「累计锚点 + 已确认记录 + 推定补足」生成一份独立的重建结果，
+不写回 ``meta.snapshots``（那里只保存真实登录观测值），也不改写年度模型。
+
+锚点：
+* 用户入坑年份 ≥ 2020：所有五星都可以用接入时的累计获得数锚定；
+* 用户入坑年份 < 2020：只有首次获得时间在 2020 年及之后的从者可以锚定；
+* 无可靠首次时间或数据冲突的从者不强行锚定。
+
+年度分配：
+* 先统计模型 / 历史记录 / userSvt 中已确认的年度获得数；
+* 锚定总数与已确认数的差额优先补到该从者作为五星 UP 的普通石抽池
+  （按用户该池抽数最多、开池时间稳定排序），并标记 ``inferred``；
+* 没有候选池的差额进入 ``unlocated``，不再硬塞到某个年份。
+"""
+from __future__ import annotations
+
+import gzip
+import json
+import re
+import time
+from pathlib import Path
+
+from . import atomic, game_year, store, userprofile
+from .gacha_featured import load as load_featured
+from .gacha_types import (
+    KIND_BAG,
+    KIND_FRIEND,
+    KIND_SPECIAL,
+    classify_pool,
+    is_story_pool,
+)
+
+REBUILD_VERSION = 1
+PERIOD_START = 2020
+_START_RE = re.compile(r"^\s*(\d{4})")
+
+
+def _root():
+    return store.data_dir() / "year_rebuild"
+
+
+def path_for(uid) -> Path:
+    """按账号键定位重建结果侧车文件（与用户汇总档同目录树）。"""
+    region, num = userprofile.split_account(uid)
+    num = userprofile._safe_name(num)
+    if region:
+        return _root() / userprofile._safe_name(region) / f"{num}.json.gz"
+    return _root() / f"{num}.json.gz"
+
+
+def load(uid) -> dict | None:
+    try:
+        raw = path_for(uid).read_bytes()
+        data = json.loads(gzip.decompress(raw))
+        return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
+def save(uid, data: dict) -> None:
+    path = path_for(uid)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    blob = gzip.compress(json.dumps(data, ensure_ascii=False,
+                                    separators=(",", ":")).encode("utf-8"), 6)
+    atomic.write_bytes(path, blob)
+
+
+def needs_rebuild(uid, now: int | None = None) -> bool:
+    """是否需要/可以重新执行首次接入分析。"""
+    data = load(uid)
+    if not data or data.get("version") != REBUILD_VERSION:
+        return True
+    if data.get("status") != "done":
+        return True
+    try:
+        end_year = int((data.get("period") or {}).get("end") or 0)
+    except (TypeError, ValueError):
+        return True
+    return end_year != int(game_year.current_year(now))
+
+
+def summary(uid) -> str:
+    data = load(uid)
+    if not data:
+        return "年度重建：未生成"
+    period = data.get("period") or {}
+    totals = data.get("totals") or {}
+    partial = "（当前年度 partial）" if period.get("partial_end") else ""
+    return (
+        f"年度重建：v{data.get('version', '?')} · "
+        f"{period.get('start', PERIOD_START)}-{period.get('end', '?')}{partial} · "
+        f"锚定 {int(totals.get('anchored_servants') or 0)} / "
+        f"未锚定 {int(totals.get('unanchored_servants') or 0)} · "
+        f"确认 {int(totals.get('confirmed') or 0)} / "
+        f"推定 {int(totals.get('inferred') or 0)} / "
+        f"未定位 {int(totals.get('unlocated') or 0)}")
+
+
+def _int(value, default: int = 0) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _ids(value) -> set[int]:
+    if isinstance(value, (set, list, tuple)):
+        raw = value
+    else:
+        try:
+            raw = json.loads(value or "[]")
+        except (TypeError, ValueError):
+            return set()
+    if not isinstance(raw, (list, tuple, set)):
+        return set()
+    out = set()
+    for x in raw:
+        try:
+            out.add(int(x))
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def _total_count(row: dict | None) -> int:
+    """与年度卡一致的获得数量口径：图鉴累计、持有数量、宝具等级取最大。"""
+    if not isinstance(row, dict):
+        return 0
+    return max(
+        _int(row.get("totalGetNum")),
+        _int(row.get("getNum")),
+        _int(row.get("treasureDeviceLv1")),
+    )
+
+
+def _start_year(model: dict) -> int:
+    m = _START_RE.match(str((model or {}).get("start") or ""))
+    if not m:
+        return 0
+    try:
+        return int(m.group(1))
+    except ValueError:
+        return 0
+
+
+def _load_context() -> tuple[dict[int, str], list[dict], dict[int, int]]:
+    """读取五星名称、CN 卡池元数据和游戏年度起点。"""
+    from .db import _conn
+
+    five: dict[int, str] = {}
+    pools: list[dict] = []
+    con = _conn()
+    try:
+        for r in con.execute(
+                "SELECT id, name_cn FROM servant_entities WHERE rarity=5"):
+            try:
+                five[int(r["id"])] = str(r["name_cn"] or "")
+            except (TypeError, ValueError, KeyError):
+                continue
+        rows = con.execute(
+            "SELECT id, name, gacha_type, started_at, ended_at, featured, available"
+            " FROM gacha_names WHERE COALESCE(region,'CN')='CN'").fetchall()
+        for r in rows:
+            try:
+                gid = int(r["id"])
+            except (TypeError, ValueError):
+                continue
+            feats = _ids(r["featured"])
+            avail = _ids(r["available"])
+            pools.append({
+                "id": gid,
+                "name": str(r["name"] or ""),
+                "gacha_type": str(r["gacha_type"] or ""),
+                "started_at": _int(r["started_at"]),
+                "ended_at": _int(r["ended_at"]),
+                "featured": feats,
+                "available": avail,
+            })
+    finally:
+        con.close()
+    try:
+        for gid, sids in load_featured().items():
+            for p in pools:
+                if int(p["id"]) == int(gid):
+                    p["featured"] = {int(x) for x in sids}
+                    break
+    except Exception:
+        pass
+    return five, pools, game_year.newyear_starts()
+
+
+def _gacha_nums(meta: dict) -> dict[int, int]:
+    sync = (meta or {}).get("sync") or {}
+    out: dict[int, int] = {}
+    for k, v in (sync.get("nums") or {}).items():
+        try:
+            gid, n = int(k), int(v or 0)
+        except (TypeError, ValueError):
+            continue
+        if gid and n > 0:
+            out[gid] = n
+    for row in sync.get("gacha_raw") or []:
+        if not isinstance(row, dict):
+            continue
+        try:
+            gid = int(row.get("gachaId") or 0)
+            n = int(row.get("num") or 0)
+        except (TypeError, ValueError):
+            continue
+        if gid and n > 0:
+            out.setdefault(gid, n)
+    return out
+
+
+def _raw_pool_times(meta: dict) -> dict[int, int]:
+    out: dict[int, int] = {}
+    for row in ((meta or {}).get("sync") or {}).get("gacha_raw") or []:
+        if not isinstance(row, dict):
+            continue
+        try:
+            gid = int(row.get("gachaId") or 0)
+            ts = int(row.get("createdAt") or row.get("openedAt") or 0)
+        except (TypeError, ValueError):
+            continue
+        if gid and ts > 0:
+            out.setdefault(gid, ts)
+    return out
+
+
+def _row_fields(row) -> tuple[int, int, int]:
+    """兼容逐抽字典行和压缩三元组，返回 (giftType, objectId, createdAt)。"""
+    if isinstance(row, dict):
+        return (_int(row.get("giftType")), _int(row.get("objectId")),
+                _int(row.get("createdAt")))
+    if isinstance(row, (list, tuple)) and len(row) >= 3:
+        return _int(row[0]), _int(row[1]), _int(row[2])
+    return 0, 0, 0
+
+
+def build(meta: dict, model: dict, *, now: int | None = None,
+          five_names: dict[int, str] | None = None,
+          pools: list[dict] | None = None,
+          starts: dict[int, int] | None = None) -> dict:
+    """生成可写入侧车的重建结果（不修改 meta / model）。"""
+    meta = meta or {}
+    model = model or {}
+    if starts is None:
+        starts = game_year.newyear_starts()
+    if five_names is None or pools is None:
+        _five, _pools, _starts = _load_context()
+        five_names = _five if five_names is None else five_names
+        pools = _pools if pools is None else pools
+        if starts is None:
+            starts = _starts
+    five_names = {int(k): str(v) for k, v in (five_names or {}).items()}
+    now = int(time.time() if now is None else now)
+    end_year = int(game_year.current_year(now, starts) or 0)
+    if end_year < PERIOD_START:
+        end_year = PERIOD_START
+    period_lo = int(game_year.year_start(PERIOD_START, starts))
+
+    # 当前累计获得数：优先 coll_raw，缺失时退回当前/上一年快照或 grid。
+    current_total: dict[int, int] = {}
+    coll = meta.get("coll_raw") or {}
+    if isinstance(coll, dict):
+        for k, v in coll.items():
+            try:
+                sid = int(k)
+            except (TypeError, ValueError):
+                continue
+            if sid not in five_names:
+                continue
+            n = _total_count(v if isinstance(v, dict) else {})
+            if n > 0:
+                current_total[sid] = n
+    if not current_total:
+        snaps = meta.get("snapshots") or {}
+        snap = snaps.get(str(end_year)) if isinstance(snaps, dict) else None
+        if not isinstance(snap, dict):
+            snap = {}
+        for k, v in snap.items():
+            try:
+                sid, n = int(k), int(v or 0)
+            except (TypeError, ValueError):
+                continue
+            if n > 0 and sid in five_names:
+                current_total[sid] = n
+    if not current_total:
+        for g in model.get("grid") or []:
+            try:
+                sid = int(g.get("svt_id") or 0)
+                n = int(g.get("count") or g.get("np") or 0)
+            except (TypeError, ValueError):
+                continue
+            if sid in five_names and n > 0:
+                current_total[sid] = max(current_total.get(sid, 0), n)
+
+    # 首次获得时间：userSvt 的 createdAt 比图鉴实装日更可信。
+    first_ts: dict[int, int] = {}
+    for k, v in (meta.get("usv_raw") or {}).items():
+        try:
+            sid = int(k)
+        except (TypeError, ValueError):
+            continue
+        if sid not in five_names:
+            continue
+        ts = _int((v or {}).get("createdAt"))
+        if ts > 0:
+            first_ts[sid] = ts
+    for g in model.get("grid") or []:
+        try:
+            sid, ts = int(g.get("svt_id") or 0), int(g.get("ts") or 0)
+        except (TypeError, ValueError):
+            continue
+        if sid in five_names and ts > 0 and sid not in first_ts:
+            first_ts[sid] = ts
+
+    # 已确认的年度获得数。
+    known: dict[int, dict[int, int]] = {}
+
+    def add_known(sid: int, year: int, n: int) -> None:
+        if sid not in five_names or n <= 0:
+            return
+        if year < PERIOD_START or year > end_year:
+            return
+        known.setdefault(sid, {})
+        known[sid][year] = known[sid].get(year, 0) + int(n)
+
+    for m in (meta.get("prev_model"), model):
+        if not isinstance(m, dict):
+            continue
+        for g in m.get("grid_year") or []:
+            try:
+                sid = int(g.get("svt_id") or 0)
+                ts = int(g.get("ts") or 0)
+                n = max(1, int(g.get("count") or 1))
+            except (TypeError, ValueError):
+                continue
+            year = int(game_year.year_of(ts, starts) or 0) if ts else 0
+            add_known(sid, year, n)
+
+    # 逐抽记录（保留窗口内）：按从者/年度计数，与模型计数取较大值，避免重复。
+    hist_counts: dict[tuple[int, int], int] = {}
+    for rows in (((meta.get("sync") or {}).get("hist") or {}).values()):
+        for row in rows or []:
+            gift, sid, ts = _row_fields(row)
+            if gift != 1 or sid not in five_names or ts <= 0:
+                continue
+            year = int(game_year.year_of(ts, starts) or 0)
+            if PERIOD_START <= year <= end_year:
+                hist_counts[(sid, year)] = hist_counts.get((sid, year), 0) + 1
+    for (sid, year), n in hist_counts.items():
+        known.setdefault(sid, {})
+        known[sid][year] = max(known[sid].get(year, 0), int(n))
+
+    # 当前持有副本的首次获得时间：作为缺少模型/逐抽记录时的一条确认记录。
+    for sid, ts in first_ts.items():
+        year = int(game_year.year_of(ts, starts) or 0)
+        if PERIOD_START <= year <= end_year and not known.get(sid, {}).get(year):
+            add_known(sid, year, 1)
+
+    # 该从者作为五星 UP 的普通石抽池，按用户在该池的抽数从多到少排序。
+    nums = _gacha_nums(meta)
+    raw_times = _raw_pool_times(meta)
+    candidates: dict[int, list[tuple[int, int, int, dict]]] = {}
+    for p in pools or []:
+        if not isinstance(p, dict):
+            continue
+        try:
+            gid = int(p.get("id") or 0)
+        except (TypeError, ValueError):
+            continue
+        if not gid:
+            continue
+        name = str(p.get("name") or "")
+        gtype = str(p.get("gacha_type") or "")
+        feats = set(p.get("featured") or ())
+        avail = set(p.get("available") or ())
+        kind = classify_pool(gtype, name, feats, avail)
+        if kind in (KIND_BAG, KIND_SPECIAL, KIND_FRIEND) or is_story_pool(name):
+            continue
+        draws = int(nums.get(gid) or 0)
+        if draws <= 0:
+            continue
+        started = int(p.get("started_at") or 0) or int(raw_times.get(gid) or 0)
+        year = int(game_year.year_of(started, starts) or 0) if started else 0
+        if year < PERIOD_START or year > end_year:
+            continue
+        for sid in feats:
+            try:
+                sid = int(sid)
+            except (TypeError, ValueError):
+                continue
+            if sid not in five_names:
+                continue
+            candidates.setdefault(sid, []).append(
+                (-draws, started, gid, {
+                    "gacha_id": gid,
+                    "name": name,
+                    "year": year,
+                    "draws": draws,
+                    "started_at": started,
+                }))
+
+    account_start_year = _start_year(model)
+    account_anchor = account_start_year >= PERIOD_START
+    sids = sorted(set(current_total) | set(known) | set(first_ts))
+    servants: dict[str, dict] = {}
+    years: dict[str, dict] = {
+        str(y): {"confirmed": 0, "inferred": 0, "total": 0,
+                 "partial": bool(y == end_year)}
+        for y in range(PERIOD_START, end_year + 1)
+    }
+    anchored = unanchored = conflicts = 0
+    anchor_total = confirmed_total = inferred_total = unlocated_total = 0
+    unanchored_known = 0
+
+    for sid in sids:
+        total = int(current_total.get(sid) or 0)
+        first = int(first_ts.get(sid) or 0)
+        if account_anchor:
+            exact, basis = True, "account_start>=2020"
+        elif first and first >= period_lo:
+            exact, basis = True, "first_obtained>=2020"
+        else:
+            exact, basis = False, "unanchored"
+
+        known_sid = {int(y): int(n) for y, n in (known.get(sid) or {}).items()
+                     if int(n) > 0}
+        known_sum = sum(known_sid.values())
+        conflict = False
+        if exact and total <= 0:
+            exact, basis = False, "no_current_total"
+        if exact and known_sum > total:
+            exact, basis = False, "conflict:known>anchor"
+            conflict = True
+        residual = max(total - known_sum, 0) if exact else 0
+        inferred_sid: dict[int, int] = {}
+        unlocated = 0
+        assigned_pool = None
+        if residual > 0:
+            cands = sorted(candidates.get(sid) or [], key=lambda x: (x[0], x[1], x[2]))
+            if cands:
+                pick = cands[0]
+                pool = dict(pick[3])
+                ry = int(pool.get("year") or 0)
+                if PERIOD_START <= ry <= end_year:
+                    inferred_sid[ry] = residual
+                    assigned_pool = pool
+                else:
+                    unlocated = residual
+            else:
+                unlocated = residual
+
+        if exact:
+            anchored += 1
+            anchor_total += total
+            confirmed_total += known_sum
+            inferred_total += sum(inferred_sid.values())
+            unlocated_total += unlocated
+        else:
+            unanchored += 1
+            unanchored_known += known_sum
+        if conflict:
+            conflicts += 1
+
+        for y, n in known_sid.items():
+            if str(y) in years:
+                years[str(y)]["confirmed"] += n
+        for y, n in inferred_sid.items():
+            if str(y) in years:
+                years[str(y)]["inferred"] += n
+        servants[str(sid)] = {
+            "name": five_names.get(sid, ""),
+            "current_total": total,
+            "first_obtained": first,
+            "anchor_total": total if exact else None,
+            "anchor_exact": exact,
+            "anchor_basis": basis,
+            "known": {str(y): n for y, n in sorted(known_sid.items())},
+            "inferred": {str(y): n for y, n in sorted(inferred_sid.items())},
+            "unlocated": unlocated,
+            "assigned_pool": assigned_pool,
+        }
+
+    for row in years.values():
+        row["total"] = int(row["confirmed"]) + int(row["inferred"])
+    years_sum = sum(int(r["total"]) for r in years.values())
+    reconciles = (conflicts == 0 and
+                  confirmed_total + inferred_total + unlocated_total == anchor_total)
+    return {
+        "version": REBUILD_VERSION,
+        "method": "year-rebuild-v1",
+        "status": "done",
+        "as_of": now,
+        "source_sync_at": _int((meta.get("sync") or {}).get("at")),
+        "period": {"start": PERIOD_START, "end": end_year, "partial_end": True},
+        "account_start": str(model.get("start") or ""),
+        "account_start_year": account_start_year,
+        "bind_baseline": {
+            "as_of": now,
+            "year": end_year,
+            "partial": True,
+            "observed_total": {str(sid): n for sid, n in sorted(current_total.items())},
+        },
+        "years": years,
+        "servants": servants,
+        "totals": {
+            "anchored_servants": anchored,
+            "unanchored_servants": unanchored,
+            "anchor_total": anchor_total,
+            "confirmed": confirmed_total,
+            "inferred": inferred_total,
+            "unlocated": unlocated_total,
+            "unanchored_known": unanchored_known,
+            "years_sum": years_sum,
+            "conflicts": conflicts,
+            "reconciles": bool(reconciles),
+        },
+    }
+
+
+def build_for_account(account, now: int | None = None) -> dict | None:
+    """后台任务入口：读取当前汇总档，生成并保存重建侧车。"""
+    meta = userprofile.load_meta(account) or {}
+    model = userprofile.load(account) or {}
+    if not meta or not model:
+        return None
+    data = build(meta, model, now=now)
+    old = load(account)
+    if isinstance(old, dict) and old.get("bind_baseline"):
+        data["bind_baseline"] = old["bind_baseline"]
+    save(account, data)
+    return data

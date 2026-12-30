@@ -1,0 +1,197 @@
+# -*- coding: utf-8 -*-
+"""年度历史重建：锚点、确认/推定/未定位与侧车存储。"""
+from __future__ import annotations
+
+from datetime import datetime
+
+from core import game_year, year_rebuild
+
+STARTS = {y: int(datetime(y, 1, 1).timestamp()) for y in range(2019, 2029)}
+NOW = int(datetime(2027, 6, 1).timestamp())
+FIVE = {100: "从者A", 200: "从者B", 300: "从者C"}
+
+
+def _ts(y, m=6, d=1):
+    return int(datetime(y, m, d).timestamp())
+
+
+def _pool(gid, name, featured=(), draws=10, year=2022, gtype="limited"):
+    return {
+        "id": gid, "name": name, "gacha_type": gtype,
+        "started_at": _ts(year), "ended_at": _ts(year + 1),
+        "featured": set(featured), "available": set(),
+    }
+
+
+def _run(meta, model, pools=()):
+    return year_rebuild.build(
+        meta, model, now=NOW, five_names=FIVE, pools=list(pools), starts=STARTS)
+
+
+def _base_meta(**kw):
+    meta = {"sync": {"nums": {}, "hist": {}, "gacha_raw": []}}
+    meta.update(kw)
+    return meta
+
+
+def test_account_start_anchor_and_up_pool_inference():
+    meta = _base_meta(
+        coll_raw={"100": {"totalGetNum": 3}},
+        usv_raw={"100": {"createdAt": _ts(2022)}},
+        sync={"nums": {"1": 100, "2": 200},
+              "hist": {},
+              "gacha_raw": []},
+    )
+    model = {"start": "2021-01-02", "year": 2027, "grid_year": []}
+    pools = [
+        _pool(1, "从者A推荐召唤", {100}, draws=100, year=2021),
+        _pool(2, "从者B推荐召唤", {200}, draws=999, year=2022),
+    ]
+    data = _run(meta, model, pools)
+    row = data["servants"]["100"]
+    assert row["anchor_exact"] is True
+    assert row["anchor_basis"] == "account_start>=2020"
+    assert row["anchor_total"] == 3
+    assert row["known"] == {"2022": 1}
+    assert row["inferred"] == {"2021": 2}
+    assert row["assigned_pool"]["gacha_id"] == 1
+    assert sum(row["known"].values()) + sum(row["inferred"].values()) == 3
+    assert data["totals"]["reconciles"] is True
+    assert data["period"] == {"start": 2020, "end": 2027, "partial_end": True}
+
+
+def test_first_obtained_after_2020_anchors_old_account_and_excludes_bag():
+    meta = _base_meta(
+        coll_raw={"100": {"totalGetNum": 4}},
+        usv_raw={"100": {"createdAt": _ts(2021)}},
+        sync={"nums": {"1": 10, "2": 50, "3": 999},
+              "hist": {}, "gacha_raw": []},
+    )
+    model = {"start": "2016-10-15", "year": 2027, "grid_year": []}
+    pools = [
+        _pool(1, "普通UP池", {100}, draws=10, year=2022),
+        _pool(2, "较高抽数UP池", {100}, draws=50, year=2024),
+        _pool(3, "福袋", {100}, draws=999, year=2023, gtype="chargeStone"),
+    ]
+    data = _run(meta, model, pools)
+    row = data["servants"]["100"]
+    assert row["anchor_basis"] == "first_obtained>=2020"
+    assert row["known"] == {"2021": 1}
+    assert row["inferred"] == {"2024": 3}
+    assert row["assigned_pool"]["gacha_id"] == 2
+
+
+def test_pre_2020_first_obtained_is_not_anchored():
+    meta = _base_meta(
+        coll_raw={"100": {"totalGetNum": 5}},
+        usv_raw={"100": {"createdAt": _ts(2019)}},
+        sync={"nums": {"1": 100}, "hist": {}, "gacha_raw": []},
+    )
+    model = {"start": "2016-10-15", "year": 2027, "grid_year": []}
+    data = _run(meta, model, [_pool(1, "UP池", {100}, year=2022)])
+    row = data["servants"]["100"]
+    assert row["anchor_exact"] is False
+    assert row["anchor_total"] is None
+    assert "inferred" not in row or row["inferred"] == {}
+    assert data["totals"]["unanchored_servants"] == 1
+
+
+def test_known_count_takes_max_of_grid_and_history():
+    hist = [{"giftType": 1, "objectId": 100, "createdAt": _ts(2026)}
+            for _ in range(2)]
+    meta = _base_meta(
+        coll_raw={"100": {"totalGetNum": 5}},
+        usv_raw={"100": {"createdAt": _ts(2026)}},
+        sync={"nums": {"1": 100}, "hist": {"1": hist}, "gacha_raw": []},
+    )
+    model = {
+        "start": "2021-01-02", "year": 2027,
+        "grid_year": [{"svt_id": 100, "count": 3, "ts": _ts(2026)}],
+    }
+    data = _run(meta, model, [_pool(1, "UP池", {100}, year=2024)])
+    row = data["servants"]["100"]
+    assert row["known"] == {"2026": 3}
+    assert row["inferred"] == {"2024": 2}
+    assert sum(row["known"].values()) + sum(row["inferred"].values()) == 5
+
+
+def test_known_greater_than_anchor_flags_conflict():
+    meta = _base_meta(
+        coll_raw={"100": {"totalGetNum": 2}},
+        usv_raw={"100": {"createdAt": _ts(2026)}},
+        sync={"nums": {"1": 100}, "hist": {}, "gacha_raw": []},
+    )
+    model = {
+        "start": "2021-01-02", "year": 2027,
+        "grid_year": [{"svt_id": 100, "count": 5, "ts": _ts(2026)}],
+    }
+    data = _run(meta, model, [_pool(1, "UP池", {100}, year=2024)])
+    row = data["servants"]["100"]
+    assert row["anchor_exact"] is False
+    assert row["anchor_basis"].startswith("conflict")
+    assert row["inferred"] == {}
+    assert data["totals"]["conflicts"] == 1
+    assert data["totals"]["reconciles"] is False
+
+
+def test_no_candidate_pool_goes_to_unlocated_and_reconciles():
+    meta = _base_meta(
+        coll_raw={"100": {"totalGetNum": 3}},
+        usv_raw={"100": {"createdAt": _ts(2022)}},
+        sync={"nums": {"1": 100}, "hist": {}, "gacha_raw": []},
+    )
+    model = {"start": "2021-01-02", "year": 2027, "grid_year": []}
+    data = _run(meta, model, [_pool(1, "别的UP池", {200}, year=2022)])
+    row = data["servants"]["100"]
+    assert row["inferred"] == {}
+    assert row["unlocated"] == 2
+    assert data["totals"]["unlocated"] == 2
+    assert data["totals"]["confirmed"] == 1
+    assert data["totals"]["years_sum"] == 1
+    assert data["totals"]["reconciles"] is True
+
+
+def test_gift_np_uses_max_count_like_annual_cards():
+    meta = _base_meta(
+        coll_raw={"100": {"totalGetNum": 1, "treasureDeviceLv1": 5}},
+        usv_raw={"100": {"createdAt": _ts(2026)}},
+        sync={"nums": {}, "hist": {}, "gacha_raw": []},
+    )
+    model = {
+        "start": "2021-01-02", "year": 2027,
+        "grid_year": [{"svt_id": 100, "count": 5, "ts": _ts(2026)}],
+    }
+    data = _run(meta, model, [])
+    row = data["servants"]["100"]
+    assert row["anchor_total"] == 5
+    assert row["known"] == {"2026": 5}
+    assert row["inferred"] == {}
+
+
+def test_sidecar_save_load_summary_and_snapshot_isolation(tmp_path, monkeypatch):
+    monkeypatch.setattr(year_rebuild.store, "data_dir", lambda: tmp_path)
+    data = _run(
+        _base_meta(coll_raw={"100": {"totalGetNum": 1}},
+                   usv_raw={"100": {"createdAt": _ts(2021)}}),
+        {"start": "2021-01-02", "year": 2027, "grid_year": []},
+        [],
+    )
+    year_rebuild.save("android:100", data)
+    loaded = year_rebuild.load("android:100")
+    assert loaded["totals"]["anchored_servants"] == 1
+    assert "锚定 1" in year_rebuild.summary("android:100")
+    assert year_rebuild.needs_rebuild("android:100", now=NOW) is False
+    future = dict(loaded)
+    future["period"] = {"start": 2020, "end": 2028, "partial_end": True}
+    assert year_rebuild.needs_rebuild("android:100", now=_ts(2028)) is True
+
+
+def test_build_does_not_modify_snapshots():
+    meta = _base_meta(
+        coll_raw={"100": {"totalGetNum": 2}},
+        usv_raw={"100": {"createdAt": _ts(2021)}},
+        snapshots={"2026": {"100": 2}},
+    )
+    before = dict(meta["snapshots"])
+    _run(meta, {"start": "2021-01-02", "year": 2027, "grid_year": []}, [])
+    assert meta["snapshots"] == before
