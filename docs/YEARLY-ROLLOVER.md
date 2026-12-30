@@ -62,6 +62,13 @@ python3 tools/annual_snapshot.py --year 2026 --apply
 - [ ] 跑 `tests/test_game_year.py`、`test_snapshot.py`、`test_recent_record.py`、`test_timeline.py`、`test_summary.py`、`test_userprofile_archive.py`，以及全量门禁。
 - [ ] 如需改代码：按 `DEV-WORKFLOW.md` 走 worktree 分支、门禁、合并推送；数据类改动先在 wiki/DB 发布。
 
+### 1.4 首次接入的历史重建（不改写年度快照）
+
+- 首次接入（或缺少重建结果）时，后台生成 `data/FGOUID/year_rebuild/<region>/<uid>.json.gz`；
+- 锚点、确认、推定补足与未定位规则见 `docs/modules/gacha-history.md` §8.2.2；
+- 重建结果不写入 `meta.snapshots`，不能当成真实年末快照；
+- 正式 `snapshots` 仍只由真实登录观测值更新。
+
 ## 2. 开池后验证（当天 / 第一次同步后）
 
 - [ ] `fgo抽卡记录` / `fgo年抽卡记录` 应把新年池及 12-29 之后的抽卡归入新年度；`fgo2027抽卡记录` 有数据。

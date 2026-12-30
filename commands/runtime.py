@@ -2120,6 +2120,7 @@ async def _refresh_job(bot: Bot, ev: Event, info: dict, account: str | None,
             account = userprofile.account_key(region, account)
             profile_store.bind(ev.user_id, fgo_uid, region)
         userprofile.save(account, model, meta)
+        _schedule_year_rebuild(account)
         _save_session(ev.user_id, info["sess"], latest_usk)
         region_cn = {"android": "安卓", "ios": "苹果", "uo": "渠道"}.get(region, region)
         await bot.send(f"刷新完成（{region_cn}区）：{model['five_owned']} 骑五星 · {get_year_span(model)}")
@@ -2186,6 +2187,43 @@ def _spawn_sync(coro) -> None:
     task = asyncio.create_task(coro)
     _SYNC_TASKS.add(task)
     task.add_done_callback(_SYNC_TASKS.discard)
+
+_REBUILD_TASKS: set = set()
+_REBUILD_ACTIVE: set[str] = set()
+
+def _schedule_year_rebuild(account) -> None:
+    """首次接入/旧档补跑：后台生成年度历史重建侧车，不阻塞登录。"""
+    if not account:
+        return
+    key = str(account)
+    if key in _REBUILD_ACTIVE:
+        return
+    try:
+        from ..core import year_rebuild
+        if not year_rebuild.needs_rebuild(key):
+            return
+    except Exception:
+        return
+    _REBUILD_ACTIVE.add(key)
+
+    async def _run():
+        try:
+            data = await asyncio.to_thread(year_rebuild.build_for_account, key)
+            if data is not None:
+                logger.info(
+                    "[FGOUID] 年度历史重建完成："
+                    f"锚定 {data.get('totals', {}).get('anchored_servants', 0)} 只，"
+                    f"确认 {data.get('totals', {}).get('confirmed', 0)}，"
+                    f"推定 {data.get('totals', {}).get('inferred', 0)}，"
+                    f"未定位 {data.get('totals', {}).get('unlocated', 0)}")
+        except Exception as e:
+            logger.warning(f"[FGOUID] 年度历史重建失败：{e}")
+        finally:
+            _REBUILD_ACTIVE.discard(key)
+
+    task = asyncio.create_task(_run())
+    _REBUILD_TASKS.add(task)
+    task.add_done_callback(_REBUILD_TASKS.discard)
 
 _PENDING_CONFIRM: dict[str, float] = {}
 
@@ -2347,6 +2385,7 @@ async def _login_sync_job(bot: Bot | None, ev: Event | None, qq: str, sess: dict
         region = str(sess.get("region") or "")
         account = userprofile.account_key(region, fgo_uid)
         userprofile.save(account, model, meta)
+        _schedule_year_rebuild(account)
         profile_store.bind(qq, fgo_uid, region)
         _save_session(qq, sess, latest_usk)
         _LOGIN_LOCK[qq] = time.time()          # 全部成功后才计冷却
