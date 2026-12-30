@@ -2579,21 +2579,27 @@ async def _send_summon_card(bot: Bot, ev: Event, mode: str = "year",
     if not model:
         return await bot.send("账号数据读取失败，请重新 fgo登录。")
     try:
+        from ..core import game_year as _gy
         from ..core import userprofile as _up
         from ..core import hist_store as _hs
 
-        _sync = ((_up.load_meta(uid) or {}).get("sync") or {})
-        _gaps = _hs.visible_gaps(_sync)
-        if _hs.is_incomplete(_sync):
-            model["_incomplete"] = True
-            model["_gap_days"] = int((_gaps[-1] or {}).get("days") or 0) if _gaps else 0
+        # 上一年的 prev_model 不带当代断档信息，只在当前年度卡上套用当前 sync 警示。
+        if not year or int(model.get("year") or 0) == int(_gy.current_year()):
+            _sync = ((_up.load_meta(uid) or {}).get("sync") or {})
+            _gaps = _hs.visible_gaps(_sync)
+            if _hs.is_incomplete(_sync):
+                model["_incomplete"] = True
+                model["_gap_days"] = int((_gaps[-1] or {}).get("days") or 0) if _gaps else 0
     except Exception:
         pass
     if year and str(model.get("year") or "") != str(year):
-        # 老账号只存了当前年度模型，没有原始快照就无法还原指定年份
+        # 只有当前年度与跨年保留的上一年度有完整详细模型
+        from ..core import game_year as _gy
+        prev_year = int(_gy.current_year()) - 1
         return await bot.send(
             f"{year} 年没有可用的详细抽卡记录。\n"
             "· 当前年度：fgo年抽卡记录\n"
+            f"· 上一年度：fgo{prev_year}抽卡记录\n"
             "· 历史五星：fgo全部抽卡记录")
     if not image_on(ev):
         return await bot.send(_summon_text(model, mode))
@@ -2606,6 +2612,13 @@ def userprofile_load(uid, mode: str = "year", year: int | None = None):
     from ..core import userprofile
     from ..core.account_card import card_model, load_payload
     import json as _json
+
+    if mode != "all" and year is not None:
+        stored = userprofile.load(uid)
+        if not stored or int(stored.get("year") or 0) != int(year):
+            prev = userprofile.load_prev(uid, year)
+            if prev is not None:
+                return prev
 
     if mode == "all":
         from ..core.account_card import build_all
