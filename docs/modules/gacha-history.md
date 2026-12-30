@@ -286,7 +286,7 @@ depends: [login-import, gacha-event]
 | 全部记录 | `core/account_card.py::build_all` | 档案 grid + TOP10 |
 | 归属 | `_match_pool` / `_attribute_pool` / `_spook_ok` / `_destiny_group` | 见规则 |
 | 福袋 | `fix_bag_attribution` | 容量与双黄 |
-| 时间轴 | `core/timeline.py` + `timeline_card.py` | `meta.monthly` 或现算 |
+| 时间轴 | `core/timeline.py` + `timeline_card.py` | 当前 `model.grid_year` + 上一游戏年度 `meta.prev_model.grid_year`；老模型回退 `monthly_five` 或现算 |
 | 存储 | `core/hist_store.py` | 历史快照/逐抽 |
 | 最近记录 | `core/recent_record.py` | 核实池筛选 + 有效统计起点 + 统计汇总 + 部分记录/上限提醒 |
 | 缺失五星 | `core/hist_infer.py` | 图鉴累计 + 上一年快照 + 获得时间 → 逆推的缺失五星（仅官方上限池，界面标「记录缺失」） |
@@ -408,7 +408,9 @@ depends: [login-import, gacha-event]
 - 近 12 个月柱状：左柱五星、右柱抽数；图例在右上角（金＝五星 UP/歪/福袋，
   蓝＝抽数按开池月）；没有五星的月份柱顶显示 **0**，没有抽数的月份显示 `—`。
 - 有逐抽记录的月份直接按 `meta.hist` 明细计数（能统计重复抽到已持有的五星），
-  更早月份按 `grid_year` 的获得月份归月；
+  更早月份按 `grid_year` 的获得月份归月；近 12 个月跨游戏年度时，合并
+  `meta.prev_model.grid_year`（仅上一游戏年度，`mode=all` 不合并），
+  没有 `grid_year` 的老模型同时合并 `monthly_five` 回退；
   KPI「近一年图鉴」统计不重复五星角色数，不写「首次获得」；
   「五星出货」单位用「骑」，没有五星的月份柱顶显示 **0**（不是破折号）。
 - **只统计实际抽到的五星**：`src in (up, off, bag)`；自选（self/pick）、赠送（gift）、
@@ -487,6 +489,7 @@ depends: [login-import, gacha-event]
 
 | 日期 | 变更 | 提交 |
 |---|---|---|
+| 2026-12-30 | 修复跨年后抽卡时间轴近 12 个月前半段五星显示 0：当前 `model.grid_year` 只有本年度，改为合并 `meta.prev_model.grid_year`（仅上一游戏年度，`mode=all` 不合并），并补 `monthly_five` 跨年回退与回归测试 | 本次 |
 | 2026-12-29 | 官方单池 500 条上限：新增 `hist_store.pool_cap_state`、同步/卡片提醒；新增 `core/hist_infer.py` 用图鉴累计/上一年度快照/获得时间逆推缺失五星并标「推定」；补 `test_hist_infer.py` 等回归；抓包确认接口只有 `gachaId`、无分页 | 本次 |
 | 2026-12-29 | 部分记录展示调整：抽卡记录卡去掉单独「部分记录」区和御主下方重复提示；部分池并入最近抽卡明细标准卡池块，整块红框注明官方限制缺失 N 条；抽卡总结纳入部分池，界面只显示可核实抽数，推定缺失五星标「推定」不显示抽数 | 本次 |
 | 2026-12-29 | 抽卡明细卡也去掉顶部额外上限提示，只在各池行内保留原因（保持原有列表展示） | 本次 |

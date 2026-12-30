@@ -169,3 +169,54 @@ def test_pool_window_excludes_friend_point(monkeypatch):
     mo = timeline._month_of(ts)
     assert draws == {mo: 111}
     assert bags == {mo: 1}
+
+
+def test_timeline_merges_previous_year_grid(monkeypatch):
+    """跨年后近 12 个月窗口前半段从 meta.prev_model.grid_year 补五星。"""
+    now_ts = time.mktime((2027, 1, 15, 12, 0, 0, 0, 0, -1))
+    monkeypatch.setattr(timeline.time, "time", lambda: now_ts)
+    monkeypatch.setattr(
+        timeline.game_year, "month_key",
+        lambda ts, starts=None: time.strftime("%Y-%m", time.localtime(int(ts))))
+    prev = {
+        "year": 2026,
+        "grid_year": [
+            {"ts": time.mktime((2026, 11, 10, 12, 0, 0, 0, 0, -1)),
+             "count": 2, "src": "up", "svt_id": 1},
+            {"ts": time.mktime((2026, 12, 20, 12, 0, 0, 0, 0, -1)),
+             "count": 1, "src": "gift", "svt_id": 2},
+        ],
+    }
+    model = {
+        "year": 2027,
+        "grid_year": [
+            {"ts": time.mktime((2027, 1, 10, 12, 0, 0, 0, 0, -1)),
+             "count": 1, "src": "up", "svt_id": 3},
+        ],
+        "monthly_draws": {"2026-11": 10, "2027-01": 20},
+    }
+    m = timeline.build(model, {"prev_model": prev})
+    rows = {r["month"]: r for r in m["rows"]}
+    assert m["rows"][0]["month"] == "2026-02"
+    assert rows["2026-11"]["five"] == 2
+    assert rows["2026-12"]["five"] == 0          # 上一年的赠送不计入
+    assert rows["2027-01"]["five"] == 1
+    assert m["window"]["five"] == 3
+
+
+def test_timeline_merges_previous_year_monthly_five_fallback(monkeypatch):
+    """没有 grid_year 的老模型也按月份从上一游戏年度补 monthly_five。"""
+    now_ts = time.mktime((2027, 1, 15, 12, 0, 0, 0, 0, -1))
+    monkeypatch.setattr(timeline.time, "time", lambda: now_ts)
+    monkeypatch.setattr(
+        timeline.game_year, "month_key",
+        lambda ts, starts=None: time.strftime("%Y-%m", time.localtime(int(ts))))
+    model = {"year": 2027, "monthly_five": {"2027-01": [1, 1]},
+             "monthly_draws": {"2027-01": 20}}
+    meta = {"prev_model": {"year": 2026,
+                           "monthly_five": {"2026-11": [2, 3]}}}
+    m = timeline.build(model, meta)
+    rows = {r["month"]: r for r in m["rows"]}
+    assert rows["2026-11"]["five"] == 3
+    assert rows["2026-11"]["unique"] == 2
+    assert rows["2027-01"]["five"] == 1

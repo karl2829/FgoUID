@@ -161,17 +161,36 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
     model = model or {}
     axis = _recent_months(months)
 
-    mf = model.get("monthly_five") or {}
-    md = model.get("monthly_draws") or {}
-    mb = model.get("monthly_bag") or {}
+    # 近 12 个月经常跨游戏年度：当前 model 只保存本年度 grid_year，
+    # 上一游戏年度（尤其 1 月）的五星在 meta.prev_model.grid_year 里。
+    # 不把两者合并，跨年后窗口前半段会全部显示 0。
+    prev_model = None
+    if isinstance(meta, dict) and str(model.get("mode") or "") != "all":
+        candidate = meta.get("prev_model")
+        if isinstance(candidate, dict):
+            model_year = int(model.get("year") or 0)
+            prev_year = int(candidate.get("year") or 0)
+            if prev_year and (not model_year or prev_year == model_year - 1):
+                prev_model = candidate
+
+    # 抽数/福袋模型里通常已是全部年份的按月汇总；旧档只用本年度时用上一年补缺。
+    md = dict((prev_model or {}).get("monthly_draws") or {})
+    md.update(model.get("monthly_draws") or {})
+    mb = dict((prev_model or {}).get("monthly_bag") or {})
+    mb.update(model.get("monthly_bag") or {})
     # 展示时重算一次：排除旧模型里可能混进来的友情点池
     pools = _pool_window(meta)
     if pools is not None:
         md, mb = pools
 
+    mf = dict((prev_model or {}).get("monthly_five") or {})
+    mf.update(model.get("monthly_five") or {})
+
     # 五星按 grid_year 逐只统计（和「抽卡记录」同口径：含今年重复获得的），
-    # 没有 grid_year 的老档案才退回 monthly_five
-    gy = model.get("grid_year") or []
+    # 没有 grid_year 的老档案才退回 monthly_five；跨年时合并上一游戏年度。
+    gy = list(model.get("grid_year") or [])
+    if prev_model:
+        gy = list(prev_model.get("grid_year") or []) + gy
     gy_months: dict[str, list[int]] = {}
     if gy:
         has_src = any("src" in g for g in gy)
@@ -190,7 +209,9 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
                 slot[2] += int(g.get("count") or 1)
     rows, five_total, five_unique = [], 0, 0
     for mo in axis:
-        v = (gy_months.get(mo, [0, 0])[:2] if gy_months else mf.get(mo))
+        v = gy_months.get(mo)
+        if v is None:
+            v = mf.get(mo)
         if isinstance(v, list) and len(v) >= 2:
             uniq, tot = int(v[0] or 0), int(v[1] or 0)
         elif isinstance(v, list):
