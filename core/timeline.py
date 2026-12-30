@@ -191,8 +191,9 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
     """最近一年的抽卡汇总：五星出货 / 新增图鉴 / 抽数 / 出货率 / 福袋。
 
     口径：
-      * 五星出货 = coll 里 createdAt 落在窗口内的五星，按 totalGetNum 累加（含重复）
-      * 新增图鉴 = 同一批里的**不重复**个数
+      * 五星出货 = 窗口内实际抽到的五星（UP/歪/福袋），按 totalGetNum 累加（含重复）
+      * 近一年新增图鉴 = 首次获得时间落在窗口内的五星从者，按 svt_id 全局去重；
+        自选/赠送等首次获得也算（图鉴新增），旧模型缺 from 字段时退回旧按月去重
       * 抽数 / 福袋 = 卡池开卡时间落在窗口内的卡池汇总（卡池级，跨月略有偏差）
     """
     model = model or {}
@@ -228,6 +229,30 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
     gy = list(model.get("grid_year") or [])
     if prev_model:
         gy = list(prev_model.get("grid_year") or []) + gy
+    # 近一年新增图鉴：grid_year 里 from=coll 是当年首次获得（①）；from=svt/hist/usv
+    # 是往年已持有、后来再抽到。跨游戏年度合并后按 svt_id 全局去重，避免同一从者
+    # 在两个年度各算一次；自选/赠送首次获得也属于图鉴新增。
+    has_from = any("from" in g for g in gy)
+    new_by_month: dict[str, int] = {}
+    if has_from:
+        wanted = set(axis)
+        new_seen: set[int] = set()
+        for g in gy:
+            if str(g.get("from") or "") != "coll":
+                continue
+            try:
+                sid = int(g.get("svt_id") or 0)
+                ts = int(g.get("ts") or 0)
+            except (TypeError, ValueError):
+                continue
+            if not sid or not ts:
+                continue
+            mo = _month_of(ts)
+            # 按 svt_id 全局去重：同一从者跨年度/重复出现也只算一次。
+            if mo not in wanted or sid in new_seen:
+                continue
+            new_seen.add(sid)
+            new_by_month[mo] = new_by_month.get(mo, 0) + 1
     gy_months: dict[str, list[int]] = {}
     gy_sources: dict[str, dict[str, int]] = {}
     if gy:
@@ -263,6 +288,8 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
             uniq, tot = v, v
         else:
             uniq = tot = 0
+        if has_from:
+            uniq = int(new_by_month.get(mo, 0))
         draws = int(md.get(mo) or 0)
         v3 = gy_months.get(mo, [0, 0, 0]) if gy_months else None
         bag = int(v3[2] or 0) if v3 else int(mb.get(mo) or 0)
@@ -345,7 +372,8 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
                         old_five = int(r["five"])
                         hist_five = int(slot["five"])
                         r["five"] = max(old_five, hist_five)
-                        r["unique"] = max(int(r["unique"]), len(slot["ids"]))
+                        if not has_from:
+                            r["unique"] = max(int(r["unique"]), len(slot["ids"]))
                         # 逐抽比图鉴多出五星（常见于重复获得）时，用逐抽的来源分类；
                         # 旧图鉴完全没有来源字段时也优先用逐抽分类。
                         if (hist_five > old_five
