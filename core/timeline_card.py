@@ -132,8 +132,8 @@ def _kpi(model: dict) -> str:
     bag = (f'<div class="b bag-card"><div class="k">福 袋</div>'
            f'<div class="v">{w.get("bag_times", w["bag"])}<s>次</s></div>'
            f'<div class="d">{_bag_formula(w)}</div></div>')
-    return (f'<div class="kpi">{master}{five}{collection}</div>'
-            f'<div class="kpi kpi2">{total}{rate}{bag}</div>')
+    return (f'<div class="kpi">{master}{five}{collection}'
+            f'{total}{rate}{bag}</div>')
 
 
 def _analysis(model: dict) -> str:
@@ -161,7 +161,8 @@ def _analysis(model: dict) -> str:
         k, v, d = it[0], it[1], it[2]
         style = it[3] if len(it) > 3 else ""
         style_attr = f' style="{style}"' if style else ""
-        out.append(f'<div class="an"><div class="k">{k}</div>'
+        cls = "an wide" if k == "出货率评价" else "an"
+        out.append(f'<div class="{cls}"><div class="k">{k}</div>'
                    f'<div class="v"{style_attr}>{v}</div>'
                    f'<div class="d">{d}</div></div>')
     return "".join(out)
