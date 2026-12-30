@@ -85,10 +85,13 @@ def test_year_up_output_count_only_when_confirmed():
          "face_url": "https://example.invalid/a.png", "output": {"count": 2}},
         {"svt_id": 102, "name": "数量不明", "draws": 20, "face": "face_102.png",
          "face_url": "https://example.invalid/b.png", "output": {"count": None}},
+        {"svt_id": 103, "name": "未抽到目标", "draws": 10, "face": "face_103.png",
+         "face_url": "https://example.invalid/c.png", "output": None},
     ]
     html = card_html(m, up_rows=rows)
     assert '<span class="ucnt">×2</span>' in html
     assert '<div class="uo"><img src="../assets/face_102.png"></div>' in html
+    assert '<div class="uo miss"><img src="../assets/face_103.png"></div>' in html
 
 
 def test_all_record_card_does_not_render_up_investment():

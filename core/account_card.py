@@ -2988,13 +2988,13 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             pct = max(2, min(84, round(draws / max_draws * 84))) if max_draws else 0
             face = esc(str(r.get("face") or ""))
             output = r.get("output")
-            out_html = ""
-            if output is not None:
-                count = output.get("count") if isinstance(output, dict) else None
-                badge = (f'<span class="ucnt">×{int(count)}</span>'
-                         if count is not None else "")
-                out_html = (f'<div class="upout"><div class="uo">'
-                            f'<img src="../assets/{face}"></div>{badge}</div>')
+            count = output.get("count") if isinstance(output, dict) else None
+            badge = (f'<span class="ucnt">×{int(count)}</span>'
+                     if count is not None else "")
+            # 未抽到 UP 也显示目标头像（低透明度占位），不标数量。
+            uo_cls = "uo" if output is not None else "uo miss"
+            out_html = (f'<div class="upout"><div class="{uo_cls}">'
+                        f'<img src="../assets/{face}"></div>{badge}</div>')
             bits.append(
                 f'<div class="upr">'
                 f'<div class="upav"><img src="../assets/{face}"></div>'
