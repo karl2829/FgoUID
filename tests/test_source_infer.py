@@ -68,3 +68,12 @@ def test_normal_servant_is_not_forced_to_bag():
     m = refresh_inferred_sources(_model(), [_pool(5003417)],
                                  {100: "圣晶石常驻"})
     assert m["year_pools"][0]["cards"][0]["src"] == "unknown"
+
+
+def test_clearance_reward_is_gift_even_without_pool_rows():
+    m = refresh_inferred_sources(_model(), [], {100: "通关报酬"})
+    card = m["year_pools"][0]["cards"][0]
+    assert card["src"] == "gift" and card["pool_id"] == 0
+    assert card["source_evidence"] == "servant_category_gift"
+    assert m["year_pools"][0]["kind"] == "赠送"
+    assert m["year_stat"]["self"] == 1 and m["year_stat"]["unknown"] == 0

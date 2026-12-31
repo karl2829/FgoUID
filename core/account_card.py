@@ -2342,7 +2342,7 @@ def refresh_inferred_sources(model: dict, pool_rows: list[dict] | None = None,
                 con.close()
         except Exception:
             return model
-    if not pool_rows or not categories:
+    if not categories:
         return model
     cats = {int(k): str(v or "") for k, v in (categories or {}).items()}
     prepared = []
@@ -2364,8 +2364,6 @@ def refresh_inferred_sources(model: dict, pool_rows: list[dict] | None = None,
             continue
         prepared.append({"gid": gid, "name": nm, "kind": kind, "st": st, "ed": ed,
                          "feats": feats, "avail": avail})
-    if not prepared:
-        return model
     draw_counts: dict[int, int] = {}
     for k, v in (draws or {}).items():
         try:
@@ -2387,6 +2385,29 @@ def refresh_inferred_sources(model: dict, pool_rows: list[dict] | None = None,
                 continue
             cat = _normal_servant_category(cats.get(sid))
             if not cat or cat == "常驻":
+                continue
+            if cat == "通关报酬":
+                # 通关报酬类五星没有对应抽卡池，按赠送处理，不拿抽数硬凑。
+                if card in (old_group.get("cards") or []):
+                    old_group["cards"].remove(card)
+                card["src"] = "gift"
+                card["source_inferred"] = True
+                card["source_evidence"] = "servant_category_gift"
+                target = next((e for e in pools if e.get("kind") == "赠送"
+                               and e.get("name") == "赠送"), None)
+                if target is None:
+                    target = {"gid": 0, "kind": "赠送", "name": "赠送",
+                              "draws": 0, "cards": [], "ts": ts,
+                              "source_inferred": True}
+                    pools.append(target)
+                target.setdefault("cards", []).append(card)
+                target["ts"] = max(int(target.get("ts") or 0), ts)
+                if "unknown" in stat:
+                    stat["unknown"] = max(0, int(stat.get("unknown") or 0)
+                                          - max(1, int(card.get("count") or 1)))
+                stat["self"] = int(stat.get("self") or 0) + max(
+                    1, int(card.get("count") or 1))
+                moved += 1
                 continue
             cands = {}
             for p in prepared:
