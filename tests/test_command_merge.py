@@ -307,7 +307,8 @@ def test_year_rebuild_attached_only_to_year_cards_and_text_has_labels():
     body = src[i:src.index("def userprofile_load", i)]
     assert 'if mode != "all":' in body
     assert "year_rebuild.load(uid)" in body
-    assert "年度重建（" in src
+    assert "年度重建（" not in src
+    assert "未定位 {rb['unlocated']}" in src
     gsrc = (ROOT / "commands" / "gacha_history.py").read_text(encoding="utf-8")
     assert "data['window']['five']" in gsrc
-    assert "年度重建" in gsrc
+    assert "年度重建" not in gsrc

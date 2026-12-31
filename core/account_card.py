@@ -2805,6 +2805,98 @@ def year_up_investment(model: dict, gacha_meta: dict | None = None,
     return rows
 
 
+def _rebuild_event_text(cands, esc) -> str:
+    vals = []
+    for c in cands or []:
+        if not isinstance(c, dict):
+            continue
+        year = str(c.get("year") or "").strip()
+        camp = str(c.get("campaign") or "").strip()
+        vals.append(esc((year + " " + camp).strip()))
+    return " / ".join(v for v in vals if v)
+
+
+def _rebuild_item_html(name: str, count: int, extra: str, esc) -> str:
+    out = f'<div class="ybi"><span class="nm">{esc(name)}</span>'
+    out += f'<span class="ct">×{int(count):,}</span>'
+    if extra:
+        out += f'<span class="ex">{esc(extra)}</span>'
+    return out + '</div>'
+
+
+def _year_rebuild_summary_html(rb: dict, year, esc) -> str:
+    """无逐抽明细时，把多年度重建结果重排成年度抽卡总结。"""
+    br = year_rebuild.year_breakdown(rb, year)
+    if not br:
+        return ''
+    known = br.get("known_items") or []
+    inferred = br.get("inferred_items") or []
+    unloc = br.get("unlocated_items") or []
+    top = (
+        '<div class="ybs-top">'
+        f'<span class="yb ok">确定 <b>{int(br.get("confirmed") or 0):,}</b></span>'
+        f'<span class="yb est">推定 <b>{int(br.get("inferred") or 0):,}</b></span>'
+        f'<span class="yb unk">未定位 <b>{int(br.get("unlocated") or 0):,}</b></span>'
+        '</div>'
+    )
+    parts = []
+    if known:
+        parts.append(
+            '<div class="ybs-g"><div class="ybs-h"><span class="dot ok"></span>确定</div>'
+            + "".join(_rebuild_item_html(it.get("name") or "", it.get("count") or 0,
+                                         "", esc) for it in known)
+            + '</div>')
+    if inferred:
+        parts.append(
+            '<div class="ybs-g"><div class="ybs-h"><span class="dot est"></span>推定</div>'
+            + "".join(_rebuild_item_html(it.get("name") or "", it.get("count") or 0,
+                                         str(it.get("pool") or ""), esc) for it in inferred)
+            + '</div>')
+    if unloc:
+        rows = []
+        for it in unloc:
+            cs = it.get("candidates") or []
+            extra = _rebuild_event_text(cs, esc)
+            if not extra:
+                extra = ("赠送" if it.get("reason") == "gift" else
+                         ("来源不可考" if it.get("reason") == "other" else ""))
+            rows.append(_rebuild_item_html(it.get("name") or "", it.get("count") or 0,
+                                           extra, esc))
+        parts.append(
+            '<div class="ybs-g"><div class="ybs-h"><span class="dot unk"></span>未定位（全期）</div>'
+            + "".join(rows) + '</div>')
+    if not parts:
+        parts.append('<div class="ybs-empty">本年度没有可展示的重建记录</div>')
+    note = ("无逐抽明细；按图鉴累计、首次获得与卡池资格整理。"
+            "未定位为全期候选，不分配到具体年份。")
+    if br.get("partial"):
+        note += " 当前年度尚未结束。"
+    return ('<div class="ybs">' + top + "".join(parts)
+            + f'<div class="ybs-note">{esc(note)}</div></div>')
+
+
+def _year_rebuild_unlocated_html(rb: dict, esc) -> str:
+    items = (year_rebuild.display_summary(rb).get("unlocated_items") or [])
+    if not items:
+        return ''
+    rows = []
+    for it in items:
+        cs = it.get("candidates") or []
+        extra = _rebuild_event_text(cs, esc)
+        if not extra:
+            extra = ("赠送" if it.get("reason") == "gift" else
+                     ("来源不可考" if it.get("reason") == "other" else ""))
+        rows.append(_rebuild_item_html(it.get("name") or "", it.get("count") or 0,
+                                       extra, esc))
+    return (
+        '<div class="ybs ybs-unloc">'
+        '<div class="ybs-h"><span class="dot unk"></span>未定位'
+        f' <span class="ybs-n">无法确认来源的副本</span></div>'
+        + "".join(rows)
+        + '<div class="ybs-note">未定位副本没有独立获得时间，不进入年度/月度统计。</div>'
+        '</div>')
+
+
 def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
     esc = _html.escape
     is_year = str(model.get("mode") or "year") != "all"
@@ -3014,69 +3106,20 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                   if model["last_five"].get("after") else "")
                + '</span>' if model.get("last_five") else "")
             + '</div>')
-    # 年度重建：独立侧车中的确认/推定/未定位，不混入抽卡总结与 UP 命中率。
-    rebuild_section = ""
-    if is_year:
-        rb = year_rebuild.display_summary(model.get("_year_rebuild"), model.get("year"))
-        if rb and rb.get("period_end"):
-            rb_rows = []
-            y = rb.get("year")
-            if y:
-                partial = "（partial）" if y.get("partial") else ""
-                rb_rows.append(
-                    f'<div class="rbr"><span class="k">{y["year"]} 年度{partial}</span>'
-                    f'<span class="c">确认 <b>{y["confirmed"]:,}</b></span>'
-                    f'<span class="i">推定 <b>{y["inferred"]:,}</b></span>'
-                    f'<span class="t">合计 <b>{y["total"]:,}</b></span></div>')
-            rb_rows.append(
-                f'<div class="rbr"><span class="k">{rb["period_start"]}-{rb["period_end"]} 全期</span>'
-                f'<span class="c">确认 <b>{rb["confirmed"]:,}</b></span>'
-                f'<span class="i">推定 <b>{rb["inferred"]:,}</b></span>'
-                f'<span class="u">未定位 <b>{rb["unlocated"]:,}</b></span></div>')
-            note = ("确认来自登录快照与逐抽记录；推定为 UP 池补足；"
-                    "未定位为无法匹配年份/UP 池的副本，未计入年度合计。"
-                    "重建为全来源口径（含常驻/剧情池），与数据汇总/抽卡总结的"
-                    "常驻/剧情池排除口径可能不同。")
-            if rb.get("unlocated"):
-                note += (f" 未定位中：自选候选 {rb.get('unlocated_self_select', 0)}、"
-                         f"赠送 {rb.get('unlocated_gift', 0)}、其他 {rb.get('unlocated_other', 0)}。")
-            cand_html = ""
-            items = rb.get("unlocated_items") or []
-            if items:
-                cand_rows = []
-                for it in items:
-                    if not isinstance(it, dict):
-                        continue
-                    name = _html.escape(str(it.get("name") or ""))
-                    count = int(it.get("count") or 0)
-                    cs = it.get("candidates") or []
-                    if cs:
-                        ev = " / ".join(
-                            f'{_html.escape(str(c.get("year") or ""))} '
-                            f'{_html.escape(str(c.get("campaign") or ""))}'
-                            for c in cs if isinstance(c, dict))
-                    else:
-                        reason = str(it.get("reason") or "")
-                        ev = "赠送" if reason == "gift" else (
-                            "来源不可考" if reason == "other" else "未确认")
-                    cand_rows.append(
-                        f'<div class="rbr cand"><span class="k">{name} '
-                        f'<b>×{count:,}</b></span><span class="c">{ev}</span></div>')
-                cand_html = ('<div class="rbch">未定位候选（未确认；不进入年度/月度统计）</div>'
-                             + "".join(cand_rows))
-                if rb.get("detail_available"):
-                    note += " 候选已结合逐抽明细；候选副本没有独立时间，不进入月度/UP 统计。"
-                else:
-                    note += " 当前账户无逐抽明细；候选仅按图鉴累计、首次获得与卡池资格列出。"
-            if rb.get("partial_end"):
-                note += " 当前年度尚未结束。"
-            rebuild_section = (
-                '<div class="sec-h"><div class="bar"></div><div class="t">年度重建</div>'
-                '<div class="line"></div><div class="n">HISTORY REBUILD</div></div>'
-                '<div class="rbs">' + "".join(rb_rows) + cand_html
-                + f'<div class="rbnote">{note}</div></div>')
+    # 展示层按数据可靠性选择：有逐抽明细用精确年度模型；无明细时用重建结果重排抽卡总结。
+    rebuild_summary_html = ""
+    rebuild_unlocated_html = ""
+    rb = model.get("_year_rebuild") if is_year else None
+    if isinstance(rb, dict):
+        if rb.get("detail_available") is False:
+            rebuild_summary_html = _year_rebuild_summary_html(rb, model.get("year"), esc)
+        else:
+            rebuild_unlocated_html = _year_rebuild_unlocated_html(rb, esc)
     # year_pools 是拼好的字符串（空列表也会得到一个空 div），所以按列表判断
-    if model.get("year_pools"):
+    if rebuild_summary_html:
+        cells = rebuild_summary_html
+        year_sum = ""
+    elif model.get("year_pools"):
         cells = year_pools
     elif model.get("mode") == "all":
         cells = ('<div class="agrid">'
@@ -3180,10 +3223,9 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         "SUMMARY_SUB": summary_sub,
         "SUMMARY_KV": summary_kv,
         "GRID_TITLE": grid_title,
-        "GRID": ((cells + year_sum)
-                 if cells
+        "GRID": ((cells + year_sum + rebuild_unlocated_html)
+                 if (cells or rebuild_unlocated_html)
                  else '<div class="empty">今年还没有五星记录</div>'),
-        "REBUILD_SECTION": rebuild_section,
         "GRID_N": str(len(model["grid_year"])),
         "GRID_ALL": str(model.get("year_all", 0)),
         "GRID_NOTE": (f'{len(model["grid_year"])} 骑（仅当前持有）'

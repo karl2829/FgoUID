@@ -78,11 +78,6 @@ async def fgo_timeline(bot: Bot, ev: Event):
     lines = [f"抽卡时间轴（{data['span']}）",
              f"五星 {cum['five']:,} · 累计出货率 {cum['rate']:.2f}% · "
              f"近一年 {data['window']['five']} 个"]
-    rb = data.get("rebuild") or {}
-    if rb:
-        lines.append(
-            f"年度重建（{rb['period_start']}-{rb['period_end']}）："
-            f"确认 {rb['confirmed']} / 推定 {rb['inferred']} / 未定位 {rb['unlocated']}")
     for r in data["rows"][-6:]:
         if r["five"]:
             lines.append(f"· {r['month']}　{r['five']} 个五星")

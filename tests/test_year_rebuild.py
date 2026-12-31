@@ -406,12 +406,54 @@ def test_year_card_shows_unlocated_candidates_and_detail_note():
     }
     m["_year_rebuild"] = rb
     html = card_html(m, up_rows=[])
-    assert "未定位候选" in html
-    assert "阿尔托莉雅·潘德拉贡" in html and "2024 FSN" in html
-    assert "候选已结合逐抽明细" in html
-    rb["detail_available"] = False
+    assert "年度重建" not in html
+    assert "未定位" in html and "阿尔托莉雅·潘德拉贡" in html
+    assert "2024 FSN" in html and "不进入年度/月度统计" in html
+
+
+def test_year_card_without_detail_uses_rebuild_summary():
+    from core.account_card import card_html, card_model
+
+    rep = {
+        "userGame": [{"userId": 1, "name": "测试", "lv": 1}],
+        "userItem": [], "userSvt": [], "userSvtCollection": [],
+        "userGacha": [], "userQuest": [], "userDeck": [],
+    }
+    m = card_model(rep, {}, "year")
+    m["year"] = 2027
+    m["mode"] = "year"
+    m["_year_rebuild"] = {
+        "period": {"start": 2020, "end": 2027, "partial_end": True},
+        "detail_available": False,
+        "years": {"2027": {"confirmed": 1, "inferred": 1, "total": 2,
+                           "partial": True}},
+        "totals": {"confirmed": 2, "inferred": 1, "unlocated": 2,
+                   "unlocated_self_select": 2, "unlocated_gift": 0,
+                   "unlocated_other": 0, "anchored_servants": 3,
+                   "unanchored_servants": 0},
+        "servants": {
+            "100100": {"name": "阿尔托莉雅·潘德拉贡", "known": {"2027": 1},
+                       "inferred": {}, "unlocated": 0},
+            "402900": {"name": "阿喀琉斯", "known": {},
+                       "inferred": {"2027": 1},
+                       "assigned_pool": {"name": "UP卡池", "year": 2027},
+                       "unlocated": 0},
+            "500300": {"name": "玉藻前", "known": {}, "inferred": {},
+                       "unlocated": 2,
+                       "unlocated_reason": "self_select_candidate",
+                       "unlocated_candidates": [
+                           {"year": 2025, "campaign": "3000万下载突破纪念"},
+                           {"year": 2026, "campaign": "1亿下载"},
+                       ]},
+        },
+    }
     html = card_html(m, up_rows=[])
-    assert "当前账户无逐抽明细" in html
+    assert "年度重建" not in html
+    assert "确定" in html and "推定" in html and "未定位" in html
+    assert "阿尔托莉雅·潘德拉贡" in html and "阿喀琉斯" in html
+    assert "UP卡池" in html and "玉藻前" in html
+    assert "3000万下载突破纪念" in html
+    assert "未定位 <b>2</b>" in html
 
 
 def test_sidecar_save_load_summary_and_snapshot_isolation(tmp_path, monkeypatch):
@@ -506,7 +548,7 @@ def test_display_summary_exposes_confirmed_inferred_unlocated():
     assert year_rebuild.display_summary(None, 2027) == {}
 
 
-def test_year_card_shows_rebuild_labels():
+def test_year_card_precise_data_has_no_rebuild_panel():
     from core.account_card import card_html, card_model
 
     rep = {
@@ -519,16 +561,14 @@ def test_year_card_shows_rebuild_labels():
     m["mode"] = "year"
     m["_year_rebuild"] = {
         "period": {"start": 2020, "end": 2027, "partial_end": True},
-        "years": {
-            "2026": {"confirmed": 38, "inferred": 3, "total": 41, "partial": False},
-            "2027": {"confirmed": 9, "inferred": 0, "total": 9, "partial": True},
-        },
-        "totals": {"confirmed": 47, "inferred": 3, "unlocated": 1,
+        "years": {"2026": {"confirmed": 38, "inferred": 3, "total": 41,
+                           "partial": False},
+                  "2027": {"confirmed": 9, "inferred": 0, "total": 9,
+                           "partial": True}},
+        "totals": {"confirmed": 47, "inferred": 3, "unlocated": 0,
                    "anchored_servants": 1, "unanchored_servants": 0},
+        "detail_available": True,
     }
     html = card_html(m, up_rows=[])
-    assert "年度重建" in html
-    assert "2027 年度" in html and "2020-2027 全期" in html
-    assert "确认" in html and "推定" in html and "未定位" in html
-    assert "2027 年度（partial）" in html
-    assert "全来源口径" in html and "常驻/剧情池" in html
+    assert "年度重建" not in html
+    assert "抽卡总结" in html

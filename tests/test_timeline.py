@@ -175,54 +175,39 @@ def test_pool_window_excludes_friend_point(monkeypatch):
     assert bags == {mo: 1}
 
 
-def test_timeline_shows_rebuild_labels_without_mixing_totals():
+def test_timeline_ignores_rebuild_and_keeps_monthly_stats():
+    """时间轴只保留月度统计，不展示年度重建摘要或候选。"""
     rb = {
         "period": {"start": 2020, "end": 2027, "partial_end": True},
-        "years": {
-            "2026": {"confirmed": 38, "inferred": 3, "total": 41, "partial": False},
-            "2027": {"confirmed": 9, "inferred": 0, "total": 9, "partial": True},
-        },
-        "totals": {"confirmed": 47, "inferred": 3, "unlocated": 1},
+        "years": {"2027": {"confirmed": 9, "inferred": 0, "total": 9, "partial": True}},
+        "totals": {"confirmed": 47, "inferred": 3, "unlocated": 1,
+                   "unlocated_self_select": 1, "unlocated_gift": 0,
+                   "unlocated_other": 0, "anchored_servants": 1,
+                   "unanchored_servants": 0},
+        "servants": {"100100": {
+            "name": "阿尔托莉雅·潘德拉贡", "unlocated": 1,
+            "unlocated_reason": "self_select_candidate",
+            "unlocated_candidates": [{"year": 2024, "campaign": "FSN"}],
+        }},
+        "detail_available": False,
     }
     now = time.time()
     mo = time.strftime("%Y-%m", time.localtime(now))
-    m = timeline.build({
-        "monthly_five": {mo: [1, 1]},
-        "_year_rebuild": rb,
-    })
+    m = timeline.build({"monthly_five": {mo: [1, 1]},
+                        "_year_rebuild": rb})
+    assert "rebuild" not in m
     assert m["window"]["five"] == 1
-    assert m["rebuild"]["confirmed"] == 47
-    assert m["rebuild"]["inferred"] == 3
-    assert m["rebuild"]["unlocated"] == 1
     html = timeline_card.timeline_html(m)
-    assert "年度重建" in html and "确认" in html and "推定" in html and "未定位" in html
-    assert "2020-2027 全期" in html
-    assert "全来源口径" in html
-    # 候选只在重建区块展示，不改变时间轴窗口统计。
-    rb["servants"] = {"100100": {
-        "name": "阿尔托莉雅·潘德拉贡", "unlocated": 1,
-        "unlocated_reason": "self_select_candidate",
-        "unlocated_candidates": [{"year": 2024, "campaign": "FSN"}],
-    }}
-    rb["detail_available"] = False
-    m2 = timeline.build({"monthly_five": {mo: [1, 1]}, "_year_rebuild": rb})
-    html2 = timeline_card.timeline_html(m2)
-    assert "未定位候选" in html2 and "不参与时间轴统计" in html2
-    assert "2024 FSN" in html2 and "无逐抽明细" in html2
-    assert m2["window"]["five"] == m["window"]["five"]
+    assert "年度重建" not in html and "未定位候选" not in html
+    assert "每月五星" in html
 
 
-def test_timeline_loads_rebuild_from_meta_account(monkeypatch):
-    rb = {
-        "period": {"start": 2020, "end": 2027, "partial_end": True},
-        "years": {}, "totals": {"confirmed": 2, "inferred": 3, "unlocated": 4},
-    }
-    monkeypatch.setattr(timeline.year_rebuild, "load", lambda _acct: rb)
+def test_timeline_does_not_load_rebuild_from_meta_account():
     now = time.time()
     mo = time.strftime("%Y-%m", time.localtime(now))
     m = timeline.build({"monthly_five": {mo: [1, 1]}},
                        {"account": "android:1"})
-    assert m["rebuild"]["unlocated"] == 4
+    assert "rebuild" not in m
 
 
 def test_timeline_merges_previous_year_grid(monkeypatch):
