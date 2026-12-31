@@ -35,7 +35,7 @@ from .gacha_types import (
     is_story_pool,
 )
 
-REBUILD_VERSION = 12
+REBUILD_VERSION = 13
 PERIOD_START = 2020
 _START_RE = re.compile(r"^\s*(\d{4})")
 
@@ -432,7 +432,8 @@ def supplement_year_model(model: dict | None, data: dict | None) -> dict:
     for x in items:
         n = _int(x.get("count"))
         src = str(x.get("src") or "unknown")
-        key = {"bag": "bag", "self": "self", "normal": "normal",
+        key = {"bag": "bag", "self": "self", "gift": "self",
+               "pick": "self", "normal": "normal",
                "up": "up"}.get(src, "unknown")
         st["total"] = _int(st.get("total")) + n
         st[key] = _int(st.get(key)) + n
@@ -440,11 +441,13 @@ def supplement_year_model(model: dict | None, data: dict | None) -> dict:
     gy = list(out.get("grid_year") or [])
     for x in items:
         month = str(x.get("month") or "")
-        try:
-            yy, mm = int(month[:4]), int(month[5:7])
-            ts = int(time.mktime((yy, mm, 1, 12, 0, 0, 0, 0, -1)))
-        except (TypeError, ValueError, OverflowError):
-            ts = 0
+        ts = _int(x.get("ts"))
+        if not ts:
+            try:
+                yy, mm = int(month[:4]), int(month[5:7])
+                ts = int(time.mktime((yy, mm, 1, 12, 0, 0, 0, 0, -1)))
+            except (TypeError, ValueError, OverflowError):
+                ts = 0
         gy.append({
             "svt_id": _int(x.get("svt_id")),
             "name": str(x.get("name") or "未定位"),
@@ -737,11 +740,12 @@ def build(meta: dict, model: dict, *, now: int | None = None,
     supplement_seen = set()
 
     def add_supp(year: int, month: str, count: int, src: str,
-                 svt_id: int = 0, name: str = "") -> None:
+                 svt_id: int = 0, name: str = "", ts: int = 0) -> None:
         if count <= 0 or year < PERIOD_START or year > end_year:
             return
+        ts = int(ts or 0)
         key = (int(year), str(month or ""), str(src), int(svt_id or 0),
-               str(name or ""), int(count))
+               str(name or ""), int(count), ts)
         if key in supplement_seen:
             return
         supplement_seen.add(key)
@@ -749,12 +753,14 @@ def build(meta: dict, model: dict, *, now: int | None = None,
             "year": int(year), "month": str(month or f"{int(year)}-01"),
             "count": int(count), "src": str(src),
             "svt_id": int(svt_id or 0), "name": str(name or ""),
+            "ts": ts,
         })
 
     # 精确年度模型（year_pools）里的具名卡，用于找出重建额外补入的「已知但不在
     # 年卡抽卡总结内」的副本（如剧情召唤），并记录赠送卡所在月份。
     exact_counts: dict[tuple[int, int], int] = {}
     gift_month: dict[tuple[int, int], str] = {}
+    gift_ts: dict[tuple[int, int], int] = {}
     for m in known_models:
         if not isinstance(m, dict):
             continue
@@ -779,6 +785,7 @@ def build(meta: dict, model: dict, *, now: int | None = None,
                 if ts and (str(c.get("src") or "") == "gift"
                            or str(e.get("kind") or "") == "赠送"):
                     gift_month.setdefault((sid, myy), game_year.month_key(ts, starts))
+                    gift_ts.setdefault((sid, myy), ts)
     # 历史福袋卡如果没带回 svt_id（超过逐抽保留期后很常见），它仍是已发生的
     # 5★；单独记在各年度，供展示为“推定（福袋未定位）”，不改写锚点账本。
     bag_unknown: dict[int, int] = {}
@@ -813,7 +820,7 @@ def build(meta: dict, model: dict, *, now: int | None = None,
                 bag_unknown[my] = bag_unknown.get(my, 0) + _cnt
                 _raw = gacha_created.get(str(e.get("gid") or "")) or _int(c.get("ts") or e.get("ts"))
                 _month = game_year.month_key(_raw, starts) if _raw else f"{my}-01"
-                add_supp(my, _month, _cnt, "bag", 0, "福袋未定位")
+                add_supp(my, _month, _cnt, "bag", 0, "福袋未定位", _raw or 0)
     for m in known_models:
         if not isinstance(m, dict):
             continue
@@ -831,10 +838,12 @@ def build(meta: dict, model: dict, *, now: int | None = None,
                 gift_counts[sid][year] = gift_counts[sid].get(year, 0) + int(n)
                 if ts:
                     gift_month.setdefault((sid, year), game_year.month_key(ts, starts))
+                    gift_ts.setdefault((sid, year), ts)
 
     # 逐抽记录（保留窗口内）：按从者/年度计数，与模型计数取较大值，避免重复。
     hist_counts: dict[tuple[int, int], int] = {}
     hist_month: dict[tuple[int, int], str] = {}
+    hist_ts: dict[tuple[int, int], int] = {}
     for rows in (((meta.get("sync") or {}).get("hist") or {}).values()):
         for row in rows or []:
             gift, sid, ts = _row_fields(row)
@@ -844,6 +853,7 @@ def build(meta: dict, model: dict, *, now: int | None = None,
             if PERIOD_START <= year <= end_year:
                 hist_counts[(sid, year)] = hist_counts.get((sid, year), 0) + 1
                 hist_month.setdefault((sid, year), game_year.month_key(ts, starts))
+                hist_ts.setdefault((sid, year), ts)
     for (sid, year), n in hist_counts.items():
         known.setdefault(sid, {})
         known[sid][year] = max(known[sid].get(year, 0), int(n))
@@ -1071,16 +1081,19 @@ def build(meta: dict, model: dict, *, now: int | None = None,
                 for iy, inn in inferred_sid.items():
                     kind = str((assigned_pool or {}).get("kind") or "")
                     if kind == "gift":
-                        month = gift_month.get((sid, int(iy))) or f"{int(iy)}-01"
-                        add_supp(int(iy), month, int(inn), "self", sid,
-                                 five_names.get(sid, ""))
+                        gts = _int(gift_ts.get((sid, int(iy))))
+                        month = (gift_month.get((sid, int(iy)))
+                                 or (game_year.month_key(gts, starts) if gts
+                                     else f"{int(iy)}-01"))
+                        add_supp(int(iy), month, int(inn), "gift", sid,
+                                 five_names.get(sid, ""), gts)
                     else:
                         started = _int((assigned_pool or {}).get("started_at"))
                         month = (game_year.month_key(started, starts) if started
                                  else f"{int(iy)}-01")
                         add_supp(int(iy), month, int(inn),
                                  "bag" if kind == "bag_double" else "up",
-                                 sid, five_names.get(sid, ""))
+                                 sid, five_names.get(sid, ""), started)
         unlocated_candidates = []
         unlocated_reason = ""
         if unlocated > 0:
@@ -1144,13 +1157,15 @@ def build(meta: dict, model: dict, *, now: int | None = None,
             diff = nn - exact_counts.get((sid_i, yy), 0)
             if diff <= 0:
                 continue
+            hts = _int(hist_ts.get((sid_i, yy)))
             month = hist_month.get((sid_i, yy))
             if not month:
                 fts = _int(row_s.get("first_obtained"))
                 if fts and game_year.year_of(fts, starts) == yy:
                     month = game_year.month_key(fts, starts)
+                    hts = hts or fts
             add_supp(yy, month or f"{yy}-01", diff, "normal", sid_i,
-                     row_s.get("name") or "")
+                     row_s.get("name") or "", hts)
     for y, n in bag_unknown.items():
         if str(y) in years:
             years[str(y)]["bag_unknown"] = int(n)
