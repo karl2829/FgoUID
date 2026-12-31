@@ -2113,7 +2113,8 @@ def refresh_sources(model: dict) -> dict:
         try:
             gtype = {}
             for r in con.execute(
-                    "SELECT id, name, gacha_type, featured, available FROM gacha_names"
+                    "SELECT id, name, gacha_type, featured, available, started_at, ended_at"
+                " FROM gacha_names"
                     " WHERE COALESCE(region,'CN')='CN'"):
                 gtype[int(r[0])] = {
                     "name": str(r[1] or ""),
@@ -2657,12 +2658,16 @@ def _load_year_up_meta(gids: list[int]) -> tuple[dict[int, dict], dict[int, dict
             typ = str(r[2] or "")
             feats = _ids_set(r[3])
             avail = _ids_set(r[4])
+            started_at = int(r[5] or 0)
+            ended_at = int(r[6] or 0)
         except (TypeError, ValueError, IndexError):
             continue
         gmeta[gid] = {
             "name": name,
             "kind": classify_pool(typ, name, feats, avail),
             "featured": feats,
+            "started_at": started_at,
+            "ended_at": ended_at,
         }
     try:
         from .gacha_featured import load as _load_featured_override
@@ -2751,6 +2756,19 @@ def year_up_investment(model: dict, gacha_meta: dict | None = None,
     if not groups:
         return []
 
+    def _in_target_window(sid: int, ts: int) -> bool:
+        if not ts:
+            return False
+        for gid in groups[sid]["gids"]:
+            info = gacha_meta.get(gid) or {}
+            st = int(info.get("started_at") or 0)
+            en = int(info.get("ended_at") or 0)
+            if not st:
+                continue
+            if st <= ts <= (en or 2 ** 31):
+                return True
+        return False
+
     target_cards: dict[int, list[dict]] = {sid: [] for sid in groups}
     for e in model.get("year_pools") or []:
         try:
@@ -2768,7 +2786,10 @@ def year_up_investment(model: dict, gacha_meta: dict | None = None,
                 cgid = int(c.get("pool_id") or 0)
             except (TypeError, ValueError):
                 cgid = 0
-            if cgid in groups[sid]["gids"] or (not cgid and egid in groups[sid]["gids"]):
+            ts = int(c.get("ts") or 0)
+            if (cgid in groups[sid]["gids"]
+                    or (not cgid and egid in groups[sid]["gids"])
+                    or (not cgid and _in_target_window(sid, ts))):
                 target_cards[sid].append(c)
 
     # 档案里的当前持有五星（含宝具等级）：用于区分「确实没获得」和「满宝后无法确认」。
@@ -3076,13 +3097,15 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             if row is None:
                 row = bucket[sid] = {
                     "svt_id": sid, "name": name or str(sid), "count": 0,
-                    "first_ts": 0,
+                    "first_ts": 0, "has_up": False,
                 }
             row["count"] += int(count)
             if ts and (not row["first_ts"] or ts < row["first_ts"]):
                 row["first_ts"] = int(ts)
             if name and (not row["name"] or row["name"] == str(sid)):
                 row["name"] = name
+            if src == "up":
+                row["has_up"] = True
 
         unknown_pools: dict[tuple[str, int], dict] = {}
 
@@ -3144,14 +3167,17 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
 
         def _card(row: dict, show_draws: bool) -> str:
             sid = int(row.get("svt_id") or 0)
-            draws = inv.get(sid, 0) if show_draws else 0
-            return ('<div class="ysitem">'
-                    f'<div class="ysimg"><img src="../assets/face_{sid}.png">'
-                    f'<span class="yscount">×{int(row.get("count") or 1)}</span>'
-                    + (f'<span class="ysdraw">{draws:,}抽</span>' if draws else "")
-                    + '</div>'
-                    f'<div class="ysname">{esc(str(row.get("name") or ""))}</div>'
-                    + '</div>')
+            draws = (inv.get(sid, 0)
+                     if (show_draws and row.get("has_up")) else 0)
+            out = ('<div class="ysitem">'
+                   f'<div class="ysimg"><img src="../assets/face_{sid}.png">'
+                   f'<span class="yscount">×{int(row.get("count") or 1)}</span>'
+                   '</div>'
+                   f'<div class="ysname">{esc(str(row.get("name") or ""))}</div>')
+            if show_draws:
+                out += (f'<div class="yssub">投入 {draws:,}抽</div>'
+                        if draws else '<div class="yssub"></div>')
+            return out + '</div>'
 
         note_parts = []
         missing_total = 0

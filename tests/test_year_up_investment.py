@@ -2,6 +2,12 @@
 """年卡 UP 投入聚合；年卡已改为紧凑五星统计，不再单独画年度 UP 投入区。"""
 from __future__ import annotations
 
+import time
+
+
+def _ts(y, m, d=15):
+    return int(time.mktime((y, m, d, 12, 0, 0, 0, 0, -1)))
+
 
 def _rep(**kw):
     base = {"userGame": [{"userId": 1, "name": "测试", "lv": 1}], "userItem": [],
@@ -125,7 +131,7 @@ def test_compact_up_group_shows_merged_draws():
     assert '<div class="ysgrid">' in html
     assert '<div class="ysitem">' in html
     assert '<span class="yscount">×2</span>' in html
-    assert '<span class="ysdraw">30抽</span>' in html
+    assert '<div class="yssub">投入 30抽</div>' in html
     assert '<div class="t">年度 UP 投入</div>' in html
 
 
@@ -146,6 +152,51 @@ def test_year_up_card_shows_share_and_hides_explainer():
     assert 'class="upout"' not in html
     assert "仅统计单一五星" not in html
     assert "数据汇总有" not in html
+
+
+def test_unknown_source_card_does_not_claim_up_output():
+    """来源未识别的从者不能把 UP 池投入硬套到这张卡上；年度 UP 仍未出。"""
+    from core.account_card import card_html, card_model
+
+    m = card_model(_rep(), {}, "year")
+    m["year"] = 2026
+    m["mode"] = "year"
+    m["year_pools"] = [{
+        "kind": "未知", "gid": 0, "name": "来源未确定", "draws": 0,
+        "ts": _ts(2026, 8, 4), "cards": [{
+            "svt_id": 901900, "name": "梅塔特隆·贞德", "count": 1,
+            "face": "face_901900.png", "ts": _ts(2026, 8, 4),
+            "src": "unknown", "from": "coll",
+        }],
+    }]
+    html = card_html(m, up_rows=[{
+        "svt_id": 901900, "name": "梅塔特隆·贞德", "draws": 374,
+        "face": "face_901900.png", "output": None, "obtain": "no",
+    }])
+    assert "投入 374抽" not in html
+    assert ">374<" in html                    # 年度 UP 投入仍显示 374 抽
+    assert "未出" in html
+    assert "梅塔特隆·贞德" in html
+
+
+def test_up_output_matches_unassigned_card_by_pool_window():
+    from core.account_card import year_up_investment
+
+    model = {
+        "mode": "year",
+        "year_pool_draws": [{"gid": 1, "draws": 30}],
+        "year_pools": [{
+            "gid": 0, "cards": [{
+                "svt_id": 100, "count": 1, "ts": _ts(2026, 4, 15),
+                "from": "coll", "pool_id": 0,
+            }],
+        }],
+    }
+    gacha = {1: {"kind": "限定", "featured": {100},
+                 "started_at": _ts(2026, 4, 1), "ended_at": _ts(2026, 4, 30)}}
+    svt = {100: {"name": "目标", "rarity": 5}}
+    rows = year_up_investment(model, gacha, svt)
+    assert rows[0]["output"] == {"count": 1}
 
 
 def test_all_record_card_does_not_render_up_investment():
