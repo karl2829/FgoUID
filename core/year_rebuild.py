@@ -34,7 +34,7 @@ from .gacha_types import (
     is_story_pool,
 )
 
-REBUILD_VERSION = 2
+REBUILD_VERSION = 3
 PERIOD_START = 2020
 _START_RE = re.compile(r"^\s*(\d{4})")
 
@@ -389,7 +389,18 @@ def build(meta: dict, model: dict, *, now: int | None = None,
         known.setdefault(sid, {})
         known[sid][year] = known[sid].get(year, 0) + int(n)
 
-    for m in (meta.get("prev_model"), model):
+    # 同一自然年内同步过的旧档，prev_model 可能和当前 model 同年度（都还是未跨年的
+    # 上一年模型）；相同年度的 prev_model 与 model 是同一批记录，只取 model，避免重复计数。
+    known_models = []
+    prev = meta.get("prev_model")
+    if isinstance(prev, dict):
+        try:
+            if int(prev.get("year") or 0) != int(model.get("year") or 0):
+                known_models.append(prev)
+        except (TypeError, ValueError):
+            known_models.append(prev)
+    known_models.append(model)
+    for m in known_models:
         if not isinstance(m, dict):
             continue
         for g in m.get("grid_year") or []:
