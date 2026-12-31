@@ -191,7 +191,7 @@ def test_full_chinese_class_names_parse():
 
 
 def test_year_pick_config_exists():
-    """年度自选：国服四次自选（2000万/6周年永久/3000万/1亿），并记录可选范围。"""
+    """年度自选：国服五次可自选机会（2000万/6周年永久/FSN/3000万/1亿），并记录可选范围。"""
     import json
     from pathlib import Path
 
@@ -200,6 +200,7 @@ def test_year_pick_config_exists():
     expected = {
         "2021": (25, "2000万下载"),
         "2022": (32, "六周年"),
+        "2024": (7, "Fate/stay night"),
         "2025": (41, "3000万下载"),
         "2026": (43, "1亿下载"),
     }
@@ -209,6 +210,8 @@ def test_year_pick_config_exists():
         assert y.get("start") and campaign in str(y.get("campaign") or "")
         assert len(y.get("eligible") or []) == n
     assert d["2022"].get("end") == "" and d["2022"].get("permanent") is True
+    assert 100100 in d["2024"]["eligible"]
+    assert 200100 in d["2024"]["eligible"]
     assert d["2026"].get("end")
     assert 2801200 in (d["2026"].get("gift_servants") or [])
     assert 2801200 not in (d["2026"].get("eligible") or [])
