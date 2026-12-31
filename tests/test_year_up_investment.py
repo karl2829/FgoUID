@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""年卡「年度 UP 投入」：单五星 UP 聚合、排除规则与前 15 展示。"""
+"""年卡 UP 投入聚合；年卡已改为紧凑五星统计，不再单独画年度 UP 投入区。"""
 from __future__ import annotations
 
 
@@ -87,7 +87,7 @@ def test_year_up_obtain_states_from_archive_grid():
     assert rows[100]["obtain"] == "uncertain"
 
 
-def test_year_up_card_shows_top15_and_hides_recent_pool_section():
+def test_year_card_has_no_separate_up_section():
     from core.account_card import card_html, card_model
 
     m = card_model(_rep(), {}, "year")
@@ -98,35 +98,33 @@ def test_year_up_card_shows_top15_and_hides_recent_pool_section():
         for i in range(16)
     ]
     html = card_html(m, up_rows=rows)
-    assert '<div class="t">年度 UP 投入</div>' in html
-    assert "TOP 15 / 共 16 位" in html
-    assert "UP15" in html and "UP16" not in html
+    assert '<div class="t">年度 UP 投入</div>' not in html
     assert '<div class="t">近期卡池</div>' not in html
-    assert "upfill" in html and "upbar" not in html
+    assert "upfill" not in html and "upbar" not in html
 
 
-def test_year_up_output_count_only_when_confirmed():
+def test_compact_up_group_shows_merged_draws():
     from core.account_card import card_html, card_model
 
     m = card_model(_rep(), {}, "year")
-    rows = [
-        {"svt_id": 101, "name": "确认数量", "draws": 30, "face": "face_101.png",
-         "face_url": "https://example.invalid/a.png", "output": {"count": 2}},
-        {"svt_id": 102, "name": "数量不明", "draws": 20, "face": "face_102.png",
-         "face_url": "https://example.invalid/b.png", "output": {"count": None}},
-        {"svt_id": 103, "name": "未抽到目标", "draws": 10, "face": "face_103.png",
-         "face_url": "https://example.invalid/c.png", "output": None, "obtain": "no"},
-        {"svt_id": 104, "name": "确认缺失", "draws": 5, "face": "face_104.png",
-         "face_url": "https://example.invalid/d.png", "output": None, "obtain": "uncertain"},
-    ]
-    html = card_html(m, up_rows=rows)
-    assert '<span class="ucnt">×2</span>' in html
-    assert '<div class="uo"><img src="../assets/face_102.png"></div>' in html
-    assert '<div class="uo miss"><img src="../assets/face_103.png"></div>' in html
-    assert '<div class="upout"><div class="uo"' not in html.split("face_104.png", 1)[0][-40:]
-    assert 'face_104.png' in html                      # 左侧目标头像仍显示
-    assert '<div class="uo miss"><img src="../assets/face_104.png"></div>' not in html
-    assert '<div class="uo"><img src="../assets/face_104.png"></div>' not in html
+    m["year"] = 2026
+    m["mode"] = "year"
+    m["year_pools"] = [{
+        "kind": "限定", "gid": 1, "name": "池", "draws": 30,
+        "ts": 1, "cards": [{
+            "svt_id": 101, "name": "确认数量", "count": 2,
+            "face": "face_101.png", "ts": 1, "src": "up", "from": "coll",
+        }],
+    }]
+    html = card_html(m, up_rows=[
+        {"svt_id": 101, "name": "确认数量", "draws": 30,
+         "face": "face_101.png", "output": {"count": 2}},
+    ])
+    assert '<div class="ysgrid">' in html
+    assert '<div class="ysitem">' in html
+    assert '<span class="yscount">×2</span>' in html
+    assert '<span class="ysdraw">30抽</span>' in html
+    assert '<div class="t">年度 UP 投入</div>' not in html
 
 
 def test_all_record_card_does_not_render_up_investment():

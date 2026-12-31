@@ -3130,29 +3130,16 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             if sid and draws > 0:
                 inv[sid] = max(inv.get(sid, 0), draws)
 
-        def _date(ts: int) -> str:
-            if not ts:
-                return ""
-            try:
-                return datetime.fromtimestamp(ts).strftime("%Y-%m-%d")
-            except (TypeError, ValueError, OverflowError, OSError):
-                return ""
-
         def _card(row: dict, show_draws: bool) -> str:
             sid = int(row.get("svt_id") or 0)
-            ts = int(row.get("first_ts") or 0)
-            date = _date(ts)
             draws = inv.get(sid, 0) if show_draws else 0
-            out = ('<div class="aw">'
-                   f'<div class="ypname">{esc(str(row.get("name") or ""))}</div>'
-                   f'<div class="ycell"><img src="../assets/face_{sid}.png">'
-                   f'<span class="cnt">×{int(row.get("count") or 1)}</span>'
-                   + (f'<span class="cd">{date}</span>' if date else "")
-                   + '</div>')
-            if show_draws:
-                out += (f'<div class="ydraw">{draws:,}抽</div>' if draws else
-                        '<div class="ydraw"></div>')
-            return out + '</div>'
+            return ('<div class="ysitem">'
+                    f'<div class="ysimg"><img src="../assets/face_{sid}.png">'
+                    f'<span class="yscount">×{int(row.get("count") or 1)}</span>'
+                    + (f'<span class="ysdraw">{draws:,}抽</span>' if draws else "")
+                    + '</div>'
+                    f'<div class="ysname">{esc(str(row.get("name") or ""))}</div>'
+                    + '</div>')
 
         note_parts = []
         missing_total = 0
@@ -3186,7 +3173,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             parts.append(
                 '<div class="ysgroup">'
                 f'<div class="ysgh"><b>{label}</b><span>{total:,} 骑</span></div>'
-                + (f'<div class="agrid yserv">{cards}</div>' if rows else "")
+                + (f'<div class="ysgrid">{cards}</div>' if rows else "")
                 + note
                 + '</div>')
         return "".join(parts)
@@ -3329,45 +3316,6 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         cells = ('<div class="grid">'
                  + "".join(_cell(g) for g in model["grid_year"]) + '</div>')
     up_section = ""
-    if is_year and up_rows:
-        total = len(up_rows)
-        shown = up_rows[:15]
-        max_draws = max((int(r.get("draws") or 0) for r in shown), default=1) or 1
-        sub = f"TOP 15 / 共 {total} 位" if total > 15 else f"共 {total} 位"
-        bits = []
-        for r in shown:
-            draws = int(r.get("draws") or 0)
-            # 只保留填充柱本身，不留空轨道；最大 84% 给产出头像留位置。
-            pct = max(2, min(84, round(draws / max_draws * 84))) if max_draws else 0
-            face = esc(str(r.get("face") or ""))
-            output = r.get("output")
-            count = output.get("count") if isinstance(output, dict) else None
-            # 有明确记录 → 正常头像（数量可确认才标）；确认缺失 → 不显示；
-            # 确实没获得 → 低透明度头像占位、不标数量。
-            state = "known" if output is not None else str(r.get("obtain") or "uncertain")
-            out_html = ""
-            if state == "known":
-                badge = (f'<span class="ucnt">×{int(count)}</span>'
-                         if count is not None else "")
-                out_html = (f'<div class="upout"><div class="uo">'
-                            f'<img src="../assets/{face}"></div>{badge}</div>')
-            elif state == "no":
-                out_html = (f'<div class="upout"><div class="uo miss">'
-                            f'<img src="../assets/{face}"></div></div>')
-            bits.append(
-                f'<div class="upr">'
-                f'<div class="upav"><img src="../assets/{face}"></div>'
-                f'<div class="upmain">'
-                f'<div class="uphead"><div class="upname">{esc(str(r.get("name") or ""))}</div>'
-                f'<div class="updraw"><b>{draws:,}</b><s>抽</s></div></div>'
-                f'<div class="upline"><span class="upfill" style="width:{pct}%"></span>'
-                f'{out_html}</div></div></div>')
-        up_section = (
-            '<div class="sec-h"><div class="bar"></div><div class="t">年度 UP 投入</div>'
-            f'<div class="line"></div><div class="n">{sub}</div></div>'
-            f'<div class="ups">{"".join(bits)}</div>'
-            '<div class="uphint">仅统计单一五星 UP 的普通石抽池；多 UP / 特殊 / 福袋 / 常驻不计；'
-            '产出只计目标 UP，数量无法确认时不标数字。</div>')
     pool_title = "历史卡池 TOP 10" if model.get("mode") == "all" else "近期卡池"
     pool_sub = "BY DRAWS" if model.get("mode") == "all" else "RECENT BANNERS"
     pool_rows = "".join(
