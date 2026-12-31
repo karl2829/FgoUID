@@ -591,9 +591,11 @@ def test_year_five_star_stats_group_by_source_and_missing_note():
     assert "？" not in html                 # 未识别不再用问号占位卡
     assert "未识别 1 张福袋五星" in html
     assert "10周年福袋" in html
-    # 行顺序：UP → 福袋 → 赠送 / 自选
-    assert html.index("<b>UP</b>") < html.index("<b>福袋</b>")
+    # 行顺序：UP / 常驻 → 福袋 → 赠送 / 自选
+    assert html.index("<b>UP / 常驻</b>") < html.index("<b>福袋</b>")
     assert html.index("<b>福袋</b>") < html.index("<b>赠送 / 自选</b>")
+    assert "+ <span class=\"est\">推定 1 骑</span>" in html
+    assert "实验性功能，数据仅供参考" in html
 
 
 def test_supplement_year_model_adds_extra_cards_to_month_and_totals():
