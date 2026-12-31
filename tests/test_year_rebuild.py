@@ -191,6 +191,25 @@ def test_gift_np_uses_max_count_like_annual_cards():
     assert row["inferred"] == {}
 
 
+def test_gift_np5_residual_goes_to_gift_year():
+    """赠送 NP5：模型只记 1 条但宝具为 5 时，差额归入同一年赠送而不是未定位。"""
+    meta = _base_meta(coll_raw={"100": {"totalGetNum": 1, "getNum": 1,
+                                        "treasureDeviceLv1": 5}},
+                      usv_raw={"100": {"createdAt": _ts(2026)}})
+    model = {
+        "start": "2021-01-02", "year": 2026,
+        "grid_year": [{"svt_id": 100, "count": 1, "ts": _ts(2026),
+                       "src": "gift"}],
+    }
+    data = _run(meta, model, [])
+    row = data["servants"]["100"]
+    assert row["known"] == {"2026": 1}
+    assert row["inferred"] == {"2026": 4}
+    assert row["unlocated"] == 0
+    assert row["assigned_pool"] == {"kind": "gift", "name": "赠送", "year": 2026}
+    assert data["totals"]["unlocated"] == 0
+
+
 def test_sidecar_save_load_summary_and_snapshot_isolation(tmp_path, monkeypatch):
     monkeypatch.setattr(year_rebuild.store, "data_dir", lambda: tmp_path)
     data = _run(
