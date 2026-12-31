@@ -175,6 +175,43 @@ def test_pool_window_excludes_friend_point(monkeypatch):
     assert bags == {mo: 1}
 
 
+def test_timeline_shows_rebuild_labels_without_mixing_totals():
+    rb = {
+        "period": {"start": 2020, "end": 2027, "partial_end": True},
+        "years": {
+            "2026": {"confirmed": 38, "inferred": 3, "total": 41, "partial": False},
+            "2027": {"confirmed": 9, "inferred": 0, "total": 9, "partial": True},
+        },
+        "totals": {"confirmed": 47, "inferred": 3, "unlocated": 1},
+    }
+    now = time.time()
+    mo = time.strftime("%Y-%m", time.localtime(now))
+    m = timeline.build({
+        "monthly_five": {mo: [1, 1]},
+        "_year_rebuild": rb,
+    })
+    assert m["window"]["five"] == 1
+    assert m["rebuild"]["confirmed"] == 47
+    assert m["rebuild"]["inferred"] == 3
+    assert m["rebuild"]["unlocated"] == 1
+    html = timeline_card.timeline_html(m)
+    assert "年度重建" in html and "确认" in html and "推定" in html and "未定位" in html
+    assert "2020-2027 全期" in html
+
+
+def test_timeline_loads_rebuild_from_meta_account(monkeypatch):
+    rb = {
+        "period": {"start": 2020, "end": 2027, "partial_end": True},
+        "years": {}, "totals": {"confirmed": 2, "inferred": 3, "unlocated": 4},
+    }
+    monkeypatch.setattr(timeline.year_rebuild, "load", lambda _acct: rb)
+    now = time.time()
+    mo = time.strftime("%Y-%m", time.localtime(now))
+    m = timeline.build({"monthly_five": {mo: [1, 1]}},
+                       {"account": "android:1"})
+    assert m["rebuild"]["unlocated"] == 4
+
+
 def test_timeline_merges_previous_year_grid(monkeypatch):
     """跨年后近 12 个月窗口前半段从 meta.prev_model.grid_year 补五星。"""
     now_ts = time.mktime((2027, 1, 15, 12, 0, 0, 0, 0, -1))

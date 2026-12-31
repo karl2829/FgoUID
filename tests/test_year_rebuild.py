@@ -25,7 +25,8 @@ def _pool(gid, name, featured=(), draws=10, year=2022, gtype="limited"):
 
 def _run(meta, model, pools=()):
     return year_rebuild.build(
-        meta, model, now=NOW, five_names=FIVE, pools=list(pools), starts=STARTS)
+        meta, model, now=NOW, five_names=FIVE, pools=list(pools), starts=STARTS,
+        gacha_version="v1")
 
 
 def _base_meta(**kw):
@@ -180,10 +181,11 @@ def test_sidecar_save_load_summary_and_snapshot_isolation(tmp_path, monkeypatch)
     loaded = year_rebuild.load("android:100")
     assert loaded["totals"]["anchored_servants"] == 1
     assert "锚定 1" in year_rebuild.summary("android:100")
-    assert year_rebuild.needs_rebuild("android:100", now=NOW) is False
+    assert year_rebuild.needs_rebuild("android:100", now=NOW, gacha_version="v1") is False
+    assert year_rebuild.needs_rebuild("android:100", now=NOW, gacha_version="v2") is True
     future = dict(loaded)
     future["period"] = {"start": 2020, "end": 2028, "partial_end": True}
-    assert year_rebuild.needs_rebuild("android:100", now=_ts(2028)) is True
+    assert year_rebuild.needs_rebuild("android:100", now=_ts(2028), gacha_version="v1") is True
 
 
 def test_build_does_not_modify_snapshots():
@@ -195,3 +197,72 @@ def test_build_does_not_modify_snapshots():
     before = dict(meta["snapshots"])
     _run(meta, {"start": "2021-01-02", "year": 2027, "grid_year": []}, [])
     assert meta["snapshots"] == before
+
+
+def test_gacha_data_version_changes_with_featured(monkeypatch):
+    from core import db
+
+    rows = [(1, "池A", "stone", 1, 2, "[]", "[]")]
+
+    class _Cur:
+        def __iter__(self):
+            return iter(rows)
+
+    class _Con:
+        def execute(self, _sql):
+            return _Cur()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(db, "_conn", lambda: _Con())
+    v1 = year_rebuild.gacha_data_version()
+    assert v1
+    rows = [(1, "池A", "stone", 1, 2, "[100]", "[]")]
+    v2 = year_rebuild.gacha_data_version()
+    assert v1 != v2
+    # 与顺序无关的稳定结果
+    rows = [(1, "池A", "stone", 1, 2, "[100]", "[]")]
+    assert year_rebuild.gacha_data_version() == v2
+
+
+def test_display_summary_exposes_confirmed_inferred_unlocated():
+    data = _run(
+        _base_meta(coll_raw={"100": {"totalGetNum": 3}},
+                   usv_raw={"100": {"createdAt": _ts(2022)}},
+                   sync={"nums": {"1": 100}, "hist": {}, "gacha_raw": []}),
+        {"start": "2021-01-02", "year": 2027, "grid_year": []},
+        [_pool(1, "UP池", {100}, year=2024)],
+    )
+    view = year_rebuild.display_summary(data, 2024)
+    assert view["confirmed"] == 1 and view["inferred"] == 2 and view["unlocated"] == 0
+    assert view["year"] == {"year": 2024, "confirmed": 0, "inferred": 2,
+                            "total": 2, "partial": False}
+    assert year_rebuild.display_summary(None, 2027) == {}
+
+
+def test_year_card_shows_rebuild_labels():
+    from core.account_card import card_html, card_model
+
+    rep = {
+        "userGame": [{"userId": 1, "name": "测试", "lv": 1}],
+        "userItem": [], "userSvt": [], "userSvtCollection": [],
+        "userGacha": [], "userQuest": [], "userDeck": [],
+    }
+    m = card_model(rep, {}, "year")
+    m["year"] = 2027
+    m["mode"] = "year"
+    m["_year_rebuild"] = {
+        "period": {"start": 2020, "end": 2027, "partial_end": True},
+        "years": {
+            "2026": {"confirmed": 38, "inferred": 3, "total": 41, "partial": False},
+            "2027": {"confirmed": 9, "inferred": 0, "total": 9, "partial": True},
+        },
+        "totals": {"confirmed": 47, "inferred": 3, "unlocated": 1,
+                   "anchored_servants": 1, "unanchored_servants": 0},
+    }
+    html = card_html(m, up_rows=[])
+    assert "年度重建" in html
+    assert "2027 年度" in html and "2020-2027 全期" in html
+    assert "确认" in html and "推定" in html and "未定位" in html
+    assert "2027 年度（partial）" in html

@@ -67,7 +67,8 @@ python3 tools/annual_snapshot.py --year 2026 --apply
 - 首次接入（或缺少重建结果）时，后台生成 `data/FGOUID/year_rebuild/<region>/<uid>.json.gz`；
 - 锚点、确认、推定补足与未定位规则见 `docs/modules/gacha-history.md` §8.2.2；
 - 重建结果不写入 `meta.snapshots`，不能当成真实年末快照；
-- 正式 `snapshots` 仍只由真实登录观测值更新。
+- 正式 `snapshots` 仍只由真实登录观测值更新；
+- 侧车记录 `source_gacha_version`，旧池 UP 名单等卡池数据更新后会自动重算；年卡和时间轴展示确认/推定/未定位摘要，推定不混入月度统计与命中率。
 
 ## 2. 开池后验证（当天 / 第一次同步后）
 

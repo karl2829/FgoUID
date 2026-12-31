@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
 import re
 import time
@@ -33,7 +34,7 @@ from .gacha_types import (
     is_story_pool,
 )
 
-REBUILD_VERSION = 1
+REBUILD_VERSION = 2
 PERIOD_START = 2020
 _START_RE = re.compile(r"^\s*(\d{4})")
 
@@ -68,7 +69,32 @@ def save(uid, data: dict) -> None:
     atomic.write_bytes(path, blob)
 
 
-def needs_rebuild(uid, now: int | None = None) -> bool:
+def gacha_data_version() -> str:
+    """卡池表内容版本：id/名称/类型/时间/UP/可获得名单的稳定哈希。
+
+    用于在 fgo-wiki 补数据或运行时 DB 更新后，让已生成的侧车自动重算。
+    """
+    try:
+        from .db import _conn
+
+        con = _conn()
+        try:
+            h = hashlib.sha1()
+            for row in con.execute(
+                    "SELECT id, name, COALESCE(gacha_type,''), COALESCE(started_at,0),"
+                    " COALESCE(ended_at,0), COALESCE(featured,'[]'), COALESCE(available,'[]')"
+                    " FROM gacha_names WHERE COALESCE(region,'CN')='CN' ORDER BY id"):
+                h.update(repr(tuple(str(x) if x is not None else "" for x in row)).encode("utf-8"))
+                h.update(b"\n")
+            return h.hexdigest()
+        finally:
+            con.close()
+    except Exception:
+        return ""
+
+
+def needs_rebuild(uid, now: int | None = None,
+                  gacha_version: str | None = None) -> bool:
     """是否需要/可以重新执行首次接入分析。"""
     data = load(uid)
     if not data or data.get("version") != REBUILD_VERSION:
@@ -79,7 +105,40 @@ def needs_rebuild(uid, now: int | None = None) -> bool:
         end_year = int((data.get("period") or {}).get("end") or 0)
     except (TypeError, ValueError):
         return True
-    return end_year != int(game_year.current_year(now))
+    if end_year != int(game_year.current_year(now)):
+        return True
+    current = gacha_data_version() if gacha_version is None else str(gacha_version)
+    return str(data.get("source_gacha_version") or "") != current
+
+
+def display_summary(data: dict | None, year=None) -> dict:
+    """给年卡/时间轴用的展示口径：只读结构，不改变原始重建数据。"""
+    if not isinstance(data, dict):
+        return {}
+    period = data.get("period") or {}
+    totals = data.get("totals") or {}
+    out = {
+        "period_start": _int(period.get("start"), PERIOD_START),
+        "period_end": _int(period.get("end")),
+        "partial_end": bool(period.get("partial_end")),
+        "confirmed": _int(totals.get("confirmed")),
+        "inferred": _int(totals.get("inferred")),
+        "unlocated": _int(totals.get("unlocated")),
+        "anchored_servants": _int(totals.get("anchored_servants")),
+        "unanchored_servants": _int(totals.get("unanchored_servants")),
+        "year": None,
+    }
+    if year is not None:
+        row = (data.get("years") or {}).get(str(year))
+        if isinstance(row, dict):
+            out["year"] = {
+                "year": int(year),
+                "confirmed": _int(row.get("confirmed")),
+                "inferred": _int(row.get("inferred")),
+                "total": _int(row.get("total")),
+                "partial": bool(row.get("partial")),
+            }
+    return out
 
 
 def summary(uid) -> str:
@@ -243,7 +302,8 @@ def _row_fields(row) -> tuple[int, int, int]:
 def build(meta: dict, model: dict, *, now: int | None = None,
           five_names: dict[int, str] | None = None,
           pools: list[dict] | None = None,
-          starts: dict[int, int] | None = None) -> dict:
+          starts: dict[int, int] | None = None,
+          gacha_version: str | None = None) -> dict:
     """生成可写入侧车的重建结果（不修改 meta / model）。"""
     meta = meta or {}
     model = model or {}
@@ -497,6 +557,7 @@ def build(meta: dict, model: dict, *, now: int | None = None,
         "status": "done",
         "as_of": now,
         "source_sync_at": _int((meta.get("sync") or {}).get("at")),
+        "source_gacha_version": str(gacha_version or ""),
         "period": {"start": PERIOD_START, "end": end_year, "partial_end": True},
         "account_start": str(model.get("start") or ""),
         "account_start_year": account_start_year,
@@ -529,7 +590,8 @@ def build_for_account(account, now: int | None = None) -> dict | None:
     model = userprofile.load(account) or {}
     if not meta or not model:
         return None
-    data = build(meta, model, now=now)
+    version = gacha_data_version()
+    data = build(meta, model, now=now, gacha_version=version)
     old = load(account)
     if isinstance(old, dict) and old.get("bind_baseline"):
         data["bind_baseline"] = old["bind_baseline"]

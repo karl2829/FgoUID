@@ -123,6 +123,22 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   background:linear-gradient(180deg,#FFF3CF,#E3C36B 45%,#C9A227 72%,#8A6E1A)}
 
 .note{margin:8px var(--pad-x) 0;font-size:10.5px;color:#7C8AA0;letter-spacing:.02em}
+.rebuild{margin:16px var(--pad-x) 0;padding:12px 16px;border-radius:14px;
+  background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.rebuild .rbh{display:flex;align-items:baseline;gap:10px;margin-bottom:5px}
+.rebuild .rbt{font-size:16px;color:var(--gold-hi);letter-spacing:.10em}
+.rebuild .rbn{font-size:10px;color:var(--text-3);letter-spacing:.12em}
+.rebuild .rbr{display:flex;align-items:baseline;flex-wrap:wrap;gap:14px;padding:4px 0;
+  font-size:12px;color:var(--text-2);border-top:1px solid rgba(255,255,255,.055)}
+.rebuild .rbr:first-of-type{border-top:0}
+.rebuild .rbr .y{flex:0 0 150px;color:#8E9CB0;letter-spacing:.03em}
+.rebuild .rbr b{font-weight:400;color:var(--gold);font-size:15px}
+.rebuild .rbr .c{color:#EAD9A6}
+.rebuild .rbr .i{color:#9CC8E8}
+.rebuild .rbr .u{color:#FF9FBE}
+.rebuild .rbr .t{color:#FFFFFF}
+.rebuild .rbnote{font-size:10.5px;line-height:1.55;color:#8491A5;margin-top:5px}
+
 .sec{display:flex;align-items:center;gap:12px;margin:22px var(--pad-x) 0}
 .sec .bar{width:5px;height:22px;border-radius:2px;
   background:linear-gradient(180deg,#F8EDCB,#C9A227 52%,#8A6E1A)}
@@ -155,6 +171,7 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 </div>
 
 {{KPI}}
+{{REBUILD}}
 
 <div class="chart">
   <div class="cap"><span class="u"><span class="u-five">每月五星</span><span class="u-sep"> / </span><span class="u-draw">抽数</span></span></div>

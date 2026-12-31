@@ -20,7 +20,7 @@ from pathlib import Path
 
 from .class_icons import icon_name
 from . import item_icons
-from . import card_time, game_year, player_identity, render, store
+from . import card_time, game_year, player_identity, render, store, year_rebuild
 from .db import DB_PATH
 from . import grand_view
 from .gacha_types import (KIND_SPECIAL, classify_pool, is_story_pool,
@@ -2993,6 +2993,34 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                   if model["last_five"].get("after") else "")
                + '</span>' if model.get("last_five") else "")
             + '</div>')
+    # 年度重建：独立侧车中的确认/推定/未定位，不混入抽卡总结与 UP 命中率。
+    rebuild_section = ""
+    if is_year:
+        rb = year_rebuild.display_summary(model.get("_year_rebuild"), model.get("year"))
+        if rb and rb.get("period_end"):
+            rb_rows = []
+            y = rb.get("year")
+            if y:
+                partial = "（partial）" if y.get("partial") else ""
+                rb_rows.append(
+                    f'<div class="rbr"><span class="k">{y["year"]} 年度{partial}</span>'
+                    f'<span class="c">确认 <b>{y["confirmed"]:,}</b></span>'
+                    f'<span class="i">推定 <b>{y["inferred"]:,}</b></span>'
+                    f'<span class="t">合计 <b>{y["total"]:,}</b></span></div>')
+            rb_rows.append(
+                f'<div class="rbr"><span class="k">{rb["period_start"]}-{rb["period_end"]} 全期</span>'
+                f'<span class="c">确认 <b>{rb["confirmed"]:,}</b></span>'
+                f'<span class="i">推定 <b>{rb["inferred"]:,}</b></span>'
+                f'<span class="u">未定位 <b>{rb["unlocated"]:,}</b></span></div>')
+            note = ("确认来自登录快照与逐抽记录；推定为 UP 池补足；"
+                    "未定位为无法匹配年份/UP 池的副本，未计入年度合计。")
+            if rb.get("partial_end"):
+                note += " 当前年度尚未结束。"
+            rebuild_section = (
+                '<div class="sec-h"><div class="bar"></div><div class="t">年度重建</div>'
+                '<div class="line"></div><div class="n">HISTORY REBUILD</div></div>'
+                '<div class="rbs">' + "".join(rb_rows)
+                + f'<div class="rbnote">{note}</div></div>')
     # year_pools 是拼好的字符串（空列表也会得到一个空 div），所以按列表判断
     if model.get("year_pools"):
         cells = year_pools
@@ -3101,6 +3129,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         "GRID": ((cells + year_sum)
                  if cells
                  else '<div class="empty">今年还没有五星记录</div>'),
+        "REBUILD_SECTION": rebuild_section,
         "GRID_N": str(len(model["grid_year"])),
         "GRID_ALL": str(model.get("year_all", 0)),
         "GRID_NOTE": (f'{len(model["grid_year"])} 骑（仅当前持有）'
