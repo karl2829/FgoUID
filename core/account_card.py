@@ -2641,7 +2641,7 @@ def _load_year_up_meta(gids: list[int]) -> tuple[dict[int, dict], dict[int, dict
         try:
             marks = ",".join("?" * len(wanted))
             rows = con.execute(
-                "SELECT id, name, gacha_type, featured, available FROM gacha_names"
+                "SELECT id, name, gacha_type, featured, available, started_at, ended_at FROM gacha_names"
                 " WHERE COALESCE(region,'CN')='CN' AND id IN (%s)" % marks,
                 tuple(wanted)).fetchall()
         finally:
