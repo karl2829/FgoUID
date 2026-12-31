@@ -3325,32 +3325,34 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         total_draws = (int(year_summary.get("draws") or 0)
                        if isinstance(year_summary, dict) else 0)
         bits = []
-        for r in shown:
+        for rank, r in enumerate(shown, 1):
             draws = int(r.get("draws") or 0)
-            pct = max(2, min(84, round(draws / max_draws * 84))) if max_draws else 0
+            pct = max(3, min(62, round(draws / max_draws * 62))) if max_draws else 0
             share = (draws / total_draws * 100) if total_draws else 0
             face = esc(str(r.get("face") or ""))
             output = r.get("output")
             count = output.get("count") if isinstance(output, dict) else None
             state = "known" if output is not None else str(r.get("obtain") or "uncertain")
-            out_html = ""
+            av_cls = "upav"
+            badge = ""
             if state == "known":
-                badge = (f'<span class="ucnt">×{int(count)}</span>'
-                         if count is not None else "")
-                out_html = (f'<div class="upout"><div class="uo">'
-                            f'<img src="../assets/{face}"></div>{badge}</div>')
+                badge = (f'×{int(count)}' if count is not None else "已出")
             elif state == "no":
-                out_html = (f'<div class="upout"><div class="uo miss">'
-                            f'<img src="../assets/{face}"></div></div>')
+                av_cls += " miss"
+                badge = "未出"
+            else:
+                badge = "未确认"
             bits.append(
                 f'<div class="upr">'
-                f'<div class="upav"><img src="../assets/{face}"></div>'
+                f'<div class="uprank">{rank}</div>'
+                f'<div class="{av_cls}"><img src="../assets/{face}">'
+                f'<span class="ucnt">{badge}</span></div>'
                 f'<div class="upmain">'
                 f'<div class="uphead"><div class="upname">{esc(str(r.get("name") or ""))}</div>'
-                f'<div class="updraw"><b>{draws:,}</b><s>抽</s>'
-                f'<span class="uppct">{share:.1f}%</span></div></div>'
+                f'<div class="updraw"><b>{draws:,}</b><s>抽</s></div></div>'
                 f'<div class="upline"><span class="upfill" style="width:{pct}%"></span>'
-                f'{out_html}</div></div></div>')
+                f'<span class="uppct">占总抽 {share:.1f}%</span></div>'
+                f'</div></div>')
         up_section = (
             '<div class="sec-h"><div class="bar"></div><div class="t">年度 UP 投入</div>'
             f'<div class="line"></div><div class="n">{sub}</div></div>'

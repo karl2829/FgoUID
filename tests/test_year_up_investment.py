@@ -140,7 +140,10 @@ def test_year_up_card_shows_share_and_hides_explainer():
         {"svt_id": 101, "name": "目标A", "draws": 500,
          "face": "face_101.png", "output": None, "obtain": "uncertain"},
     ])
-    assert '<span class="uppct">25.0%</span>' in html
+    assert '<span class="uppct">占总抽 25.0%</span>' in html
+    assert '<div class="uprank">1</div>' in html
+    assert '<span class="ucnt">未确认</span>' in html
+    assert 'class="upout"' not in html
     assert "仅统计单一五星" not in html
     assert "数据汇总有" not in html
 
