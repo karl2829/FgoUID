@@ -2,7 +2,7 @@
 module: settings
 title: 设置相关
 status: stable
-updated: 2026-12-31
+updated: 2027-01-01
 code: [core/settings.py, core/settings_card.py, core/news.py, core/news_card.py, commands/settings.py, commands/runtime.py]
 tests: [tests/test_settings.py, tests/test_news.py]
 depends: []
