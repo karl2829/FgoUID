@@ -2312,7 +2312,8 @@ def refresh_year_pool_attribution(model: dict, meta: dict | None = None,
 
 def refresh_inferred_sources(model: dict, pool_rows: list[dict] | None = None,
                              categories: dict[int, str] | None = None,
-                             draws: dict | None = None) -> dict:
+                             draws: dict | None = None,
+                             classes: dict[int, str] | None = None) -> dict:
     """数据层自愈：用获得时间 + 当时开放池反推缺失记录的限定从者来源。
 
     仅处理 ``src=unknown`` 且无 pool_id 的卡；要求从者类别不是常驻，且获得时间
@@ -2325,7 +2326,7 @@ def refresh_inferred_sources(model: dict, pool_rows: list[dict] | None = None,
     pools = model.get("year_pools") or []
     if not pools:
         return model
-    if pool_rows is None or categories is None:
+    if pool_rows is None or categories is None or classes is None:
         try:
             from .db import _conn
 
@@ -2335,9 +2336,13 @@ def refresh_inferred_sources(model: dict, pool_rows: list[dict] | None = None,
                     pool_rows = [dict(r) for r in con.execute(
                         "SELECT id, name, gacha_type, started_at, ended_at, featured, available"
                         " FROM gacha_names WHERE COALESCE(region,'CN')='CN'")]
-                if categories is None:
-                    categories = {int(r[0]): str(r[1] or "") for r in con.execute(
-                        "SELECT id, gacha FROM servant_entities")}
+                if categories is None or classes is None:
+                    rows = con.execute(
+                        "SELECT id, gacha, servant_class FROM servant_entities").fetchall()
+                    if categories is None:
+                        categories = {int(r[0]): str(r[1] or "") for r in rows}
+                    if classes is None:
+                        classes = {int(r[0]): str(r[2] or "") for r in rows}
             finally:
                 con.close()
         except Exception:
@@ -2345,6 +2350,7 @@ def refresh_inferred_sources(model: dict, pool_rows: list[dict] | None = None,
     if not categories:
         return model
     cats = {int(k): str(v or "") for k, v in (categories or {}).items()}
+    clsmap = {int(k): str(v or "").lower() for k, v in (classes or {}).items()}
     prepared = []
     for raw in pool_rows:
         try:
@@ -2363,7 +2369,8 @@ def refresh_inferred_sources(model: dict, pool_rows: list[dict] | None = None,
         if is_story_pool(nm):
             continue
         prepared.append({"gid": gid, "name": nm, "kind": kind, "st": st, "ed": ed,
-                         "feats": feats, "avail": avail})
+                         "feats": feats, "avail": avail,
+                         "destiny": _destiny_group(nm)})
     draw_counts: dict[int, int] = {}
     for k, v in (draws or {}).items():
         try:
@@ -2413,7 +2420,14 @@ def refresh_inferred_sources(model: dict, pool_rows: list[dict] | None = None,
             for p in prepared:
                 if not (p["st"] <= ts <= p["ed"]):
                     continue
-                if sid in p["feats"]:
+                if p["destiny"]:
+                    cls = clsmap.get(sid, "")
+                    if draw_counts.get(p["gid"], 0) <= 0:
+                        continue
+                    if (p["destiny"] == "normal7") != (cls in NORMAL7_CLS):
+                        continue
+                    src = "bag"
+                elif sid in p["feats"]:
                     src = source_for(p["kind"], p["feats"], p["avail"], sid)
                 elif p["kind"] == KIND_SPECIAL and sid in p["avail"]:
                     src = source_for(p["kind"], p["feats"], p["avail"], sid)
