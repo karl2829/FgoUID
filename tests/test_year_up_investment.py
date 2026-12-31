@@ -317,3 +317,29 @@ def test_two_normal_chars_from_same_pool_share_source_draw_count():
     }]
     html = card_html(m, up_rows=[])
     assert html.count('<div class="ysdraw">池100抽</div>') == 2
+
+
+def test_up_pool_chips_show_first_three_and_aggregate_rest():
+    from core.account_card import card_html, card_model
+
+    m = card_model(_rep(), {}, "year")
+    m["year"] = 2026
+    m["mode"] = "year"
+    rows = [{
+        "svt_id": 101, "name": "目标", "draws": 150,
+        "face": "face_101.png", "output": {"count": 1},
+        "pool_draws": [
+            {"gid": 900001, "name": "池一", "draws": 10, "ts": _ts(2026, 2, 1)},
+            {"gid": 900002, "name": "池二", "draws": 20, "ts": _ts(2026, 3, 1)},
+            {"gid": 900003, "name": "池三", "draws": 30, "ts": _ts(2026, 4, 1)},
+            {"gid": 900004, "name": "池四", "draws": 40, "ts": _ts(2026, 5, 1)},
+            {"gid": 900005, "name": "池五", "draws": 50, "ts": _ts(2026, 6, 1)},
+        ],
+    }]
+    html = card_html(m, up_rows=rows)
+    assert '池一</span><b>10</b><s>抽</s>' in html
+    assert '池二</span><b>20</b><s>抽</s>' in html
+    assert '池三</span><b>30</b><s>抽</s>' in html
+    assert '池四' not in html and '池五' not in html
+    assert '…等2个卡池90抽' in html
+    assert 10 + 20 + 30 + 90 == 150

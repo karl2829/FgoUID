@@ -230,7 +230,7 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .uphead{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
 .upname{flex:1 1 auto;min-width:0;font-size:12.5px;color:#C9D5E5;line-height:1.4;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.updraw{flex:0 0 auto;font-size:12.5px;color:var(--num);font-variant-numeric:tabular-nums;white-space:nowrap}
+.updraw{flex:0 0 auto;font-size:15px;color:var(--num);font-variant-numeric:tabular-nums;white-space:nowrap}
 .updraw b{font-weight:400;color:#EAD9A6}
 .updraw s{font-size:10px;color:#9DABBE;text-decoration:none;margin-left:2px}
 .upline{display:flex;align-items:center;gap:6px;height:13px}
@@ -247,6 +247,8 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .uppool .up_pn{max-width:260px;overflow:hidden;text-overflow:ellipsis}
 .uppool b{font-weight:400;color:#EAD9A6;font-variant-numeric:tabular-nums}
 .uppool s{font-size:9px;color:#8796AA;text-decoration:none}
+.uppool.more{color:#C9D5E5;background:rgba(201,162,39,.10);
+  box-shadow:inset 0 0 0 1px rgba(201,162,39,.22)}
 
 /* ④ 近期卡池 */
 /* ④ 近期卡池 */
@@ -345,8 +347,8 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   <div class="line"></div><div class="n">{{SUMMARY_SUB}}</div></div>
 <div class="statwrap">
   <div class="verdict">
-    <p class="verdict-line" style="{{TIER_STYLE}}"><span class="tier-name">{{TIER}}</span><br><span class="rate-num">{{RATE}}<s>%</s></span></p>
-    <div class="avg">平均 {{AVG}} 抽 / 五星</div>
+    <p class="verdict-line" style="{{TIER_STYLE}}"><span class="tier-name">{{TIER}}</span><br><span class="rate-num">{{RATE}}{{RATE_SUFFIX}}</span></p>
+    <div class="avg">{{AVG_LINE}}</div>
   </div>
   <div class="kvlist">{{SUMMARY_KV}}</div>
 </div>

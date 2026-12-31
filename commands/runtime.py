@@ -2617,12 +2617,25 @@ async def _send_summon_card(bot: Bot, ev: Event, mode: str = "year",
     model = reconcile(userprofile_load(uid, mode, year))
     if not model:
         return await bot.send("账号数据读取失败，请重新 fgo登录。")
+    if mode != "all" and year:
+        try:
+            if int(model.get("year") or 0) != int(year):
+                from ..core import year_rebuild as _year_rebuild
+
+                rb = _year_rebuild.load(uid)
+                if rb and str(int(year)) in (rb.get("years") or {}):
+                    model = _year_rebuild.history_model(model, rb, int(year))
+        except Exception:
+            pass
     if mode != "all":
         try:
             from ..core import year_rebuild as _year_rebuild
 
             _rb = _year_rebuild.load(uid)
             if _rb:
+                if model.get("_historical_rebuild"):
+                    _rb = dict(_rb)
+                    _rb["detail_available"] = False
                 model["_year_rebuild"] = _rb
         except Exception:
             pass
@@ -2645,15 +2658,20 @@ async def _send_summon_card(bot: Bot, ev: Event, mode: str = "year",
         from ..core import game_year as _gy
         prev_year = int(_gy.current_year()) - 1
         return await bot.send(
-            f"{year} 年没有可用的详细抽卡记录。\n"
+            f"{year} 年没有可用的抽卡记录。\n"
             "· 当前年度：fgo年抽卡记录\n"
             f"· 上一年度：fgo{prev_year}抽卡记录\n"
+            "· 2020 年起的历史年度：fgo2020抽卡记录 ～ fgo2025抽卡记录（历史重建）\n"
             "· 历史五星：fgo全部抽卡记录")
     if not image_on(ev):
+        if model.get("_historical_rebuild"):
+            return await bot.send(_historical_year_text(model, year))
         return await bot.send(_summon_text(model, mode))
     png = await get_card_png(model, quality_of(ev))
     if png:
         return await bot.send(MessageSegment.image(png))
+    if model.get("_historical_rebuild"):
+        return await bot.send(_historical_year_text(model, year))
     await bot.send(_summon_text(model, mode))
 
 def userprofile_load(uid, mode: str = "year", year: int | None = None):
@@ -2780,6 +2798,27 @@ def _self_heal_bag(uid, model):
     except Exception:
         pass
     return model
+
+def _historical_year_text(model: dict, year) -> str:
+    """历史年度无完整模型时的文字兜底（重建口径）。"""
+    from ..core import year_rebuild as _year_rebuild
+
+    rb = model.get("_year_rebuild") or {}
+    br = _year_rebuild.year_breakdown(rb, year)
+    lines = [
+        f"{year} 年抽卡记录（历史重建）",
+        f"确认 {int(br.get('display_confirmed') or 0)} 骑 · "
+        f"推定 {int(br.get('display_inferred') or 0)} 骑 · "
+        f"未定位 {int(br.get('unlocated') or 0)} 骑",
+    ]
+    items = []
+    for it in (br.get("confirmed_items") or [])[:8]:
+        items.append(f"{it.get('name')}×{it.get('count')}")
+    if items:
+        lines.append("确认：" + "、".join(items))
+    lines.append("无逐抽明细，抽数/出货率不可用；可用 fgo全部抽卡记录 查看历史五星。")
+    return "\n".join(lines)
+
 
 def _summon_text(model: dict, mode: str) -> str:
     head = f"{model['name']} Lv.{model['lv']} · UID {model['friend_code']}"
