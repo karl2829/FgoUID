@@ -101,6 +101,8 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
 .aw .ycell img{width:90px;height:90px}
 .aw .ycell .cnt{font-size:11px;padding:0 4px}
 .aw .ycell .cd{font-size:10px;padding:0 3px;letter-spacing:.01em}
+.aw .ydraw{height:16px;margin-top:3px;font-size:11px;line-height:16px;
+  color:var(--gold);text-align:center;letter-spacing:.01em}
 .grid.compact{gap:8px}
 .grid.compact .cell{width:68px;height:68px;border-radius:9px}
 .grid.compact .cell img{width:68px;height:68px}
@@ -131,11 +133,13 @@ body{padding:40px;background:#080d15;font-family:"WenQuanYi Zen Hei","WenQuanYi 
   box-shadow:inset 0 0 0 2px rgba(201,162,39,.35)}
 .ycell.unk img{width:76px;height:76px;opacity:.9}
 .ycell .tg{position:absolute;left:2px;top:2px;font-size:12px;line-height:1.45;padding:0 5px;
-  border-radius:4px;color:#131E33;letter-spacing:.02em}
+  border-radius:4px;color:#131E33;letter-spacing:.02em;max-width:86px;
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .ycell .tg.up{background:linear-gradient(180deg,#F8EDCB,#C9A227)}
 .ycell .tg.bag{background:linear-gradient(180deg,#F5D3AE,#C98A4B)}
 .ycell .tg.off{background:linear-gradient(180deg,#CBD8E8,#8AA2BE)}
 .ycell .tg.self{background:linear-gradient(180deg,#DED0F2,#9C86C8)}
+.ycell .tg.normal{background:linear-gradient(180deg,#CBD8E8,#8AA2BE)}
 .ycell .tg.unknown{background:linear-gradient(180deg,#CBD0D9,#9AA3B2)}
 .ycell .cnt{position:absolute;right:2px;top:2px;font-size:12px;line-height:1.45;padding:0 5px;
   border-radius:5px;color:#13233B;background:linear-gradient(180deg,#F8EDCB,#C9A227)}

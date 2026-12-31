@@ -535,6 +535,61 @@ def test_year_card_detail_status_includes_bag_unknown_and_gift():
     assert "确定 <b>38</b>" in html
 
 
+def test_year_five_star_stats_group_by_servant_and_sort_by_first_time():
+    from core.account_card import card_html, card_model
+
+    rep = {
+        "userGame": [{"userId": 1, "name": "测试", "lv": 1}],
+        "userItem": [], "userSvt": [], "userSvtCollection": [],
+        "userGacha": [], "userQuest": [], "userDeck": [],
+    }
+    m = card_model(rep, {}, "year")
+    m["year"] = 2026
+    m["mode"] = "year"
+    m["year_pools"] = [
+        {"kind": "限定", "gid": 1, "name": "老池", "draws": 1,
+         "ts": _ts(2026, 1, 2), "cards": [
+             {"svt_id": 100, "name": "旧从者", "count": 1, "face": "face_100.png",
+              "ts": _ts(2026, 1, 2), "src": "up", "from": "coll"}]},
+        {"kind": "限定", "gid": 2, "name": "新池", "draws": 1,
+         "ts": _ts(2026, 12, 5), "cards": [
+             {"svt_id": 200, "name": "新从者", "count": 1, "face": "face_200.png",
+              "ts": _ts(2026, 12, 5), "src": "up", "from": "coll"}]},
+        {"kind": "福袋", "gid": 3, "name": "福袋", "draws": 1,
+         "ts": _ts(2026, 7, 29), "cards": [
+             {"svt_id": 0, "name": "福袋未定位", "count": 1,
+              "face": "face_0.png", "unknown": True,
+              "ts": _ts(2026, 7, 29), "src": "bag"}]},
+    ]
+    m["_year_rebuild"] = {
+        "version": 13, "detail_available": True,
+        "period": {"start": 2020, "end": 2027, "partial_end": True},
+        "years": {"2026": {"confirmed": 3, "inferred": 0, "total": 3,
+                           "bag_unknown": 3, "partial": False}},
+        "totals": {"confirmed": 3, "inferred": 0, "unlocated": 0,
+                   "bag_unknown": 3},
+        "servants": {},
+        "supplement": [
+            {"year": 2026, "month": "2026-12", "count": 4, "src": "gift",
+             "svt_id": 200, "name": "新从者", "ts": _ts(2026, 12, 5)},
+            {"year": 2026, "month": "2026-07", "count": 1, "src": "bag",
+             "svt_id": 0, "name": "福袋未定位", "ts": _ts(2026, 7, 29)},
+            {"year": 2026, "month": "2026-02", "count": 1, "src": "bag",
+             "svt_id": 0, "name": "福袋未定位", "ts": _ts(2026, 2, 12)},
+        ],
+    }
+    html = card_html(m, up_rows=[
+        {"svt_id": 100, "name": "旧从者", "draws": 699},
+    ])
+    assert "五星统计" in html
+    assert "新池" not in html and "老池" not in html
+    assert "699抽" in html
+    # 新从者按 12 月首次获得排最前；旧从者在 1 月之后；未定位按 7/2 月时间参与排序。
+    assert html.index("新从者") < html.index("旧从者")
+    assert "×5" in html                     # 精确 1 + 赠送 4
+    assert "？" in html
+
+
 def test_supplement_year_model_adds_extra_cards_to_month_and_totals():
     model = {
         "year": 2026, "mode": "year",
@@ -714,6 +769,6 @@ def test_year_card_precise_data_has_no_rebuild_panel():
     }
     html = card_html(m, up_rows=[])
     assert "年度重建" not in html
-    assert "抽卡总结" in html
+    assert "五星统计" in html
     assert "确定 <b>9</b>" in html and "推定 <b>0</b>" in html
     assert "未定位 <b>0</b>" in html

@@ -253,7 +253,7 @@ def test_year_card_uses_year_summary_and_draw_summary_sections():
                       "self": 0, "bag_times": 2, "rate": 83.3}
     html = card_html(m)
     assert "数据汇总" in html and "SUMMARY" in html
-    assert "抽卡总结" in html
+    assert "五星统计" in html
     assert '<div class="t">总记录</div>' not in html
     assert '<div class="n">ALL TIME</div>' not in html
     assert "本年小结" not in html

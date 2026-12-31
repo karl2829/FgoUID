@@ -2950,7 +2950,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             f'<span class="v">{year_summary["bag_five"]:,}<s>骑</s></span></div>'
             f'<div class="kv"><span class="k">自选 / 赠送</span><span class="dots"></span>'
             f'<span class="v">{year_summary["self"]:,}<s>骑</s></span></div>')
-        grid_title = "抽卡总结"
+        grid_title = "五星统计"
     else:
         summary_title = "总记录"
         summary_sub = "ALL TIME"
@@ -2992,7 +2992,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
 
     TAG = {"up": ("UP", "up"), "bag": ("福袋", "bag"), "off": ("歪", "off"),
            "self": ("自选", "self"), "pick": ("自选", "self"), "gift": ("赠送", "self"),
-           "unknown": ("未定", "unknown")}
+           "normal": ("常驻", "normal"), "unknown": ("未定", "unknown")}
     _new_from = int(model.get("year_new_cno") or 0)     # 图鉴号 >= 它 = 今年新实装
 
     def _ycell(g: dict, show_date: bool = False) -> str:
@@ -3023,6 +3023,140 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             up = up or next((c.get("name") for c in (cards or [])
                              if not c.get("unknown")), "")
         return _short(name, up, gid or None)
+
+    def _year_servant_stats_html() -> str:
+        """五星统计：按从者合并当年所有副本，按首次获得时间倒序。
+
+        不从卡池分框推断归属；未具名福袋只显示 ？ 占位。来源标签保留，
+        赠送/自选/福袋的副本数合并进对应从者。
+        """
+        year = str(model.get("year") or "")
+        supp = []
+        if isinstance(rb, dict):
+            supp = [x for x in (rb.get("supplement") or [])
+                    if isinstance(x, dict) and str(x.get("year") or "") == year]
+        # 侧车 v13 起 supplement 自带未具名福袋；有则不用 year_pools 的重复占位。
+        skip_pool_unknown = any(not int(x.get("svt_id") or 0) for x in supp)
+
+        def _month_ts(month: str) -> int:
+            try:
+                return int(time.mktime((int(month[:4]), int(month[5:7]),
+                                        1, 12, 0, 0, 0, 0, -1)))
+            except (TypeError, ValueError, OverflowError):
+                return 0
+
+        groups: dict[int, dict] = {}
+        unknown: list[dict] = []
+
+        def add_known(sid: int, name: str, count: int, ts: int, src: str) -> None:
+            if not sid or count <= 0:
+                return
+            row = groups.get(sid)
+            if row is None:
+                row = groups[sid] = {
+                    "svt_id": sid, "name": name or str(sid), "count": 0,
+                    "first_ts": 0, "sources": set(), "unknown": False,
+                }
+            row["count"] += int(count)
+            if ts and (not row["first_ts"] or ts < row["first_ts"]):
+                row["first_ts"] = int(ts)
+            if name and (not row["name"] or row["name"] == str(sid)):
+                row["name"] = name
+            if src:
+                row["sources"].add(str(src))
+
+        def add_unknown(count: int, ts: int) -> None:
+            if count <= 0:
+                return
+            unknown.append({
+                "svt_id": 0, "name": "？", "count": int(count),
+                "first_ts": int(ts or 0), "sources": {"__unknown__"},
+                "unknown": True,
+            })
+
+        for e in model.get("year_pools") or []:
+            for c in e.get("cards") or []:
+                try:
+                    sid = int(c.get("svt_id") or 0)
+                except (TypeError, ValueError):
+                    sid = 0
+                count = max(1, int(c.get("count") or 1))
+                ts = int(c.get("ts") or 0)
+                src = str(c.get("src") or e.get("kind") or "unknown")
+                if not sid:
+                    if not skip_pool_unknown:
+                        add_unknown(count, ts)
+                    continue
+                add_known(sid, str(c.get("name") or ""), count, ts, src)
+        for x in supp:
+            try:
+                sid = int(x.get("svt_id") or 0)
+            except (TypeError, ValueError):
+                sid = 0
+            count = max(1, int(x.get("count") or 1))
+            ts = int(x.get("ts") or 0) or _month_ts(str(x.get("month") or ""))
+            src = str(x.get("src") or "unknown")
+            if not sid:
+                add_unknown(count, ts)
+            else:
+                add_known(sid, str(x.get("name") or ""), count, ts, src)
+
+        inv: dict[int, int] = {}
+        for r in up_rows or []:
+            try:
+                sid = int(r.get("svt_id") or 0)
+                draws = int(r.get("draws") or 0)
+            except (TypeError, ValueError):
+                continue
+            if sid and draws > 0:
+                inv[sid] = max(inv.get(sid, 0), draws)
+
+        def _tag(srcs) -> str:
+            labels = []
+            cls = "unknown"
+            for src in sorted(srcs):
+                if src == "__unknown__":
+                    tag, c = "未定位", "unknown"
+                else:
+                    tag, c = TAG.get(src, ("未定", "unknown"))
+                if tag not in labels:
+                    labels.append(tag)
+                if cls == "unknown" and c != "unknown":
+                    cls = c
+            if not labels:
+                return ""
+            return f'<span class="tg {cls}">{esc("/".join(labels))}</span>'
+
+        entries = list(groups.values()) + unknown
+        entries.sort(key=lambda r: (-int(r.get("first_ts") or 0),
+                                    0 if not r.get("unknown") else 1,
+                                    str(r.get("name") or "")))
+        parts = []
+        for r in entries:
+            unknown_row = bool(r.get("unknown"))
+            sid = int(r.get("svt_id") or 0)
+            face = "cls_unknown.png" if unknown_row else f"face_{sid}.png"
+            cell_cls = "ycell unk" if unknown_row else "ycell"
+            ts = int(r.get("first_ts") or 0)
+            date = ""
+            if ts:
+                try:
+                    date = datetime.fromtimestamp(ts).strftime("%m-%d")
+                except (TypeError, ValueError, OverflowError, OSError):
+                    date = ""
+            draws = 0 if unknown_row else inv.get(sid, 0)
+            parts.append(
+                '<div class="aw">'
+                f'<div class="ypname">{esc(str(r.get("name") or ""))}</div>'
+                f'<div class="{cell_cls}"><img src="../assets/{face}">'
+                + _tag(r.get("sources") or set())
+                + f'<span class="cnt">×{int(r.get("count") or 1)}</span>'
+                + (f'<span class="cd">{date}</span>' if date else "")
+                + '</div>'
+                + (f'<div class="ydraw">{draws:,}抽</div>' if draws else
+                   '<div class="ydraw"></div>')
+                + '</div>')
+        return '<div class="agrid yserv">' + "".join(parts) + '</div>'
 
     def _ypool_inner(e: dict) -> str:
         """一个卡池 = 一个带标题的框：池名 + 每张卡（带 UP/歪 标记）+ 底部抽数。"""
@@ -3150,6 +3284,9 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
     if rebuild_summary_html:
         cells = rebuild_summary_html
         year_sum = ""
+    elif is_year:
+        # 有逐抽明细：五星统计按从者合并，不再按卡池分框。
+        cells = _year_servant_stats_html() or year_pools
     elif model.get("year_pools"):
         cells = year_pools
     elif model.get("mode") == "all":
