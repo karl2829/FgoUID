@@ -34,7 +34,7 @@ from .gacha_types import (
     is_story_pool,
 )
 
-REBUILD_VERSION = 5
+REBUILD_VERSION = 6
 PERIOD_START = 2020
 _START_RE = re.compile(r"^\s*(\d{4})")
 
@@ -93,6 +93,35 @@ def gacha_data_version() -> str:
         return ""
 
 
+def _pick_events() -> list[dict]:
+    """读取国服自选机会配置，用于给未定位副本标注候选来源。"""
+    path = Path(__file__).resolve().parent.parent / "overrides" / "year_pick.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    out = []
+    for key, val in (data or {}).items():
+        if not str(key).isdigit() or not isinstance(val, dict):
+            continue
+        try:
+            count = int(val.get("count") or 0)
+        except (TypeError, ValueError):
+            continue
+        if count <= 0:
+            continue
+        eligible = {int(x) for x in (val.get("eligible") or []) if str(x).isdigit()}
+        gifts = {int(x) for x in (val.get("gift_servants") or []) if str(x).isdigit()}
+        out.append({
+            "year": int(key),
+            "campaign": str(val.get("campaign") or ""),
+            "eligible": eligible,
+            "gift_servants": gifts,
+        })
+    out.sort(key=lambda e: e["year"])
+    return out
+
+
 def needs_rebuild(uid, now: int | None = None,
                   gacha_version: str | None = None) -> bool:
     """是否需要/可以重新执行首次接入分析。"""
@@ -124,6 +153,9 @@ def display_summary(data: dict | None, year=None) -> dict:
         "confirmed": _int(totals.get("confirmed")),
         "inferred": _int(totals.get("inferred")),
         "unlocated": _int(totals.get("unlocated")),
+        "unlocated_self_select": _int(totals.get("unlocated_self_select")),
+        "unlocated_gift": _int(totals.get("unlocated_gift")),
+        "unlocated_other": _int(totals.get("unlocated_other")),
         "anchored_servants": _int(totals.get("anchored_servants")),
         "unanchored_servants": _int(totals.get("unanchored_servants")),
         "year": None,
@@ -155,7 +187,11 @@ def summary(uid) -> str:
         f"未锚定 {int(totals.get('unanchored_servants') or 0)} · "
         f"确认 {int(totals.get('confirmed') or 0)} / "
         f"推定 {int(totals.get('inferred') or 0)} / "
-        f"未定位 {int(totals.get('unlocated') or 0)}")
+        f"未定位 {int(totals.get('unlocated') or 0)}"
+        + (f"（自选候选 {int(totals.get('unlocated_self_select') or 0)} / "
+           f"赠送 {int(totals.get('unlocated_gift') or 0)} / "
+           f"其他 {int(totals.get('unlocated_other') or 0)}）"
+           if int(totals.get("unlocated") or 0) else ""))
 
 
 def _int(value, default: int = 0) -> int:
@@ -529,7 +565,9 @@ def build(meta: dict, model: dict, *, now: int | None = None,
     }
     anchored = unanchored = conflicts = 0
     anchor_total = confirmed_total = inferred_total = unlocated_total = 0
+    unlocated_self_select = unlocated_gift = unlocated_other = 0
     unanchored_known = 0
+    pick_events = _pick_events()
 
     for sid in sids:
         total = int(current_total.get(sid) or 0)
@@ -581,6 +619,23 @@ def build(meta: dict, model: dict, *, now: int | None = None,
                 else:
                     unlocated = residual
 
+        unlocated_candidates = []
+        unlocated_reason = ""
+        if unlocated > 0:
+            unlocated_candidates = [
+                {"year": e["year"], "campaign": e["campaign"]}
+                for e in pick_events if int(sid) in (e.get("eligible") or set())
+            ]
+            if unlocated_candidates:
+                unlocated_reason = "self_select_candidate"
+                unlocated_self_select += unlocated
+            elif any(int(sid) in (e.get("gift_servants") or set()) for e in pick_events):
+                unlocated_reason = "gift"
+                unlocated_gift += unlocated
+            else:
+                unlocated_reason = "other"
+                unlocated_other += unlocated
+
         if exact:
             anchored += 1
             anchor_total += total
@@ -609,6 +664,8 @@ def build(meta: dict, model: dict, *, now: int | None = None,
             "known": {str(y): n for y, n in sorted(known_sid.items())},
             "inferred": {str(y): n for y, n in sorted(inferred_sid.items())},
             "unlocated": unlocated,
+            "unlocated_reason": unlocated_reason,
+            "unlocated_candidates": unlocated_candidates,
             "assigned_pool": assigned_pool,
         }
 
@@ -642,6 +699,9 @@ def build(meta: dict, model: dict, *, now: int | None = None,
             "confirmed": confirmed_total,
             "inferred": inferred_total,
             "unlocated": unlocated_total,
+            "unlocated_self_select": unlocated_self_select,
+            "unlocated_gift": unlocated_gift,
+            "unlocated_other": unlocated_other,
             "unanchored_known": unanchored_known,
             "years_sum": years_sum,
             "conflicts": conflicts,

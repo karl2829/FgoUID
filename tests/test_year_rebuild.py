@@ -23,10 +23,10 @@ def _pool(gid, name, featured=(), draws=10, year=2022, gtype="limited"):
     }
 
 
-def _run(meta, model, pools=()):
+def _run(meta, model, pools=(), five_names=None):
     return year_rebuild.build(
-        meta, model, now=NOW, five_names=FIVE, pools=list(pools), starts=STARTS,
-        gacha_version="v1")
+        meta, model, now=NOW, five_names=(five_names or FIVE), pools=list(pools),
+        starts=STARTS, gacha_version="v1")
 
 
 def _base_meta(**kw):
@@ -251,6 +251,40 @@ def test_gift_np5_residual_goes_to_gift_year():
     assert row["unlocated"] == 0
     assert row["assigned_pool"] == {"kind": "gift", "name": "赠送", "year": 2026}
     assert data["totals"]["unlocated"] == 0
+
+
+def test_unlocated_self_select_candidate_classification():
+    """未定位副本区分：自选候选 / 赠送 / 其他，不改未定位总数。"""
+    names = {"100100": "阿尔托莉雅·潘德拉贡", "105900": "大和武尊", "2801200": "所罗门"}
+    meta = _base_meta(
+        coll_raw={"100100": {"totalGetNum": 2}, "105900": {"totalGetNum": 2},
+                  "2801200": {"totalGetNum": 5}},
+        usv_raw={"100100": {"createdAt": _ts(2024)},
+                 "105900": {"createdAt": _ts(2025)},
+                 "2801200": {"createdAt": _ts(2026)}},
+        sync={"nums": {}, "hist": {}, "gacha_raw": []},
+    )
+    model = {
+        "start": "2021-01-02", "year": 2027,
+        "grid_year": [
+            {"svt_id": 100100, "count": 1, "ts": _ts(2024)},
+            {"svt_id": 105900, "count": 1, "ts": _ts(2025)},
+            {"svt_id": 2801200, "count": 1, "ts": _ts(2026)},
+        ],
+    }
+    data = _run(meta, model, [], five_names=names)
+    a = data["servants"]["100100"]
+    b = data["servants"]["105900"]
+    c = data["servants"]["2801200"]
+    assert a["unlocated"] == 1
+    assert a["unlocated_reason"] == "self_select_candidate"
+    assert {x["year"] for x in a["unlocated_candidates"]} >= {2024, 2025, 2026}
+    assert b["unlocated_reason"] == "other"
+    assert c["unlocated_reason"] == "gift" and c["unlocated"] == 4
+    assert data["totals"]["unlocated"] == 6
+    assert data["totals"]["unlocated_self_select"] == 1
+    assert data["totals"]["unlocated_gift"] == 4
+    assert data["totals"]["unlocated_other"] == 1
 
 
 def test_sidecar_save_load_summary_and_snapshot_isolation(tmp_path, monkeypatch):
