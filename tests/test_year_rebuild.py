@@ -535,7 +535,7 @@ def test_year_card_detail_status_includes_bag_unknown_and_gift():
     assert "确定 <b>38</b>" in html
 
 
-def test_year_five_star_stats_group_by_servant_and_sort_by_first_time():
+def test_year_five_star_stats_group_by_source_and_missing_note():
     from core.account_card import card_html, card_model
 
     rep = {
@@ -555,7 +555,11 @@ def test_year_five_star_stats_group_by_servant_and_sort_by_first_time():
          "ts": _ts(2026, 12, 5), "cards": [
              {"svt_id": 200, "name": "新从者", "count": 1, "face": "face_200.png",
               "ts": _ts(2026, 12, 5), "src": "up", "from": "coll"}]},
-        {"kind": "福袋", "gid": 3, "name": "福袋", "draws": 1,
+        {"kind": "赠送", "gid": 4, "name": "赠送", "draws": 0,
+         "ts": _ts(2026, 12, 5), "cards": [
+             {"svt_id": 300, "name": "赠送从者", "count": 1, "face": "face_300.png",
+              "ts": _ts(2026, 12, 5), "src": "gift", "from": "coll"}]},
+        {"kind": "福袋", "gid": 3, "name": "10周年福袋", "draws": 1,
          "ts": _ts(2026, 7, 29), "cards": [
              {"svt_id": 0, "name": "福袋未定位", "count": 1,
               "face": "face_0.png", "unknown": True,
@@ -565,17 +569,15 @@ def test_year_five_star_stats_group_by_servant_and_sort_by_first_time():
         "version": 13, "detail_available": True,
         "period": {"start": 2020, "end": 2027, "partial_end": True},
         "years": {"2026": {"confirmed": 3, "inferred": 0, "total": 3,
-                           "bag_unknown": 3, "partial": False}},
+                           "bag_unknown": 1, "partial": False}},
         "totals": {"confirmed": 3, "inferred": 0, "unlocated": 0,
-                   "bag_unknown": 3},
+                   "bag_unknown": 1},
         "servants": {},
         "supplement": [
             {"year": 2026, "month": "2026-12", "count": 4, "src": "gift",
-             "svt_id": 200, "name": "新从者", "ts": _ts(2026, 12, 5)},
+             "svt_id": 300, "name": "赠送从者", "ts": _ts(2026, 12, 5)},
             {"year": 2026, "month": "2026-07", "count": 1, "src": "bag",
              "svt_id": 0, "name": "福袋未定位", "ts": _ts(2026, 7, 29)},
-            {"year": 2026, "month": "2026-02", "count": 1, "src": "bag",
-             "svt_id": 0, "name": "福袋未定位", "ts": _ts(2026, 2, 12)},
         ],
     }
     html = card_html(m, up_rows=[
@@ -584,10 +586,14 @@ def test_year_five_star_stats_group_by_servant_and_sort_by_first_time():
     assert "五星统计" in html
     assert "新池" not in html and "老池" not in html
     assert "699抽" in html
-    # 新从者按 12 月首次获得排最前；旧从者在 1 月之后；未定位按 7/2 月时间参与排序。
     assert html.index("新从者") < html.index("旧从者")
-    assert "×5" in html                     # 精确 1 + 赠送 4
-    assert "？" in html
+    assert "×5" in html                     # 赠送从者精确 1 + 赠送 4
+    assert "？" not in html                 # 未识别不再用问号占位卡
+    assert "未识别 1 张福袋五星" in html
+    assert "10周年福袋" in html
+    # 行顺序：UP → 福袋 → 赠送 / 自选
+    assert html.index("<b>UP</b>") < html.index("<b>福袋</b>")
+    assert html.index("<b>福袋</b>") < html.index("<b>赠送 / 自选</b>")
 
 
 def test_supplement_year_model_adds_extra_cards_to_month_and_totals():

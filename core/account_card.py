@@ -3025,18 +3025,16 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         return _short(name, up, gid or None)
 
     def _year_servant_stats_html() -> str:
-        """五星统计：按从者合并当年所有副本，按首次获得时间倒序。
+        """五星统计：按 UP / 福袋 / 赠送·自选 / 常驻·其他 分行。
 
-        不从卡池分框推断归属；未具名福袋只显示 ？ 占位。来源标签保留，
-        赠送/自选/福袋的副本数合并进对应从者。
+        每组内按从者合并，按该组首次获得时间倒序。未具名福袋不显示问号，
+        在福袋组下注释缺失的卡池；自选/赠送未定位由下方未定位注释列出活动。
         """
         year = str(model.get("year") or "")
         supp = []
         if isinstance(rb, dict):
             supp = [x for x in (rb.get("supplement") or [])
                     if isinstance(x, dict) and str(x.get("year") or "") == year]
-        # 侧车 v13 起 supplement 自带未具名福袋；有则不用 year_pools 的重复占位。
-        skip_pool_unknown = any(not int(x.get("svt_id") or 0) for x in supp)
 
         def _month_ts(month: str) -> int:
             try:
@@ -3045,34 +3043,44 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             except (TypeError, ValueError, OverflowError):
                 return 0
 
-        groups: dict[int, dict] = {}
-        unknown: list[dict] = []
+        def _cat(src: str) -> str:
+            if src == "up":
+                return "up"
+            if src == "bag":
+                return "bag"
+            if src in ("gift", "pick", "self"):
+                return "gift"
+            return "other"
+
+        groups: dict[str, dict[int, dict]] = {
+            "up": {}, "bag": {}, "gift": {}, "other": {},
+        }
 
         def add_known(sid: int, name: str, count: int, ts: int, src: str) -> None:
             if not sid or count <= 0:
                 return
-            row = groups.get(sid)
+            bucket = groups[_cat(src)]
+            row = bucket.get(sid)
             if row is None:
-                row = groups[sid] = {
+                row = bucket[sid] = {
                     "svt_id": sid, "name": name or str(sid), "count": 0,
-                    "first_ts": 0, "sources": set(), "unknown": False,
+                    "first_ts": 0,
                 }
             row["count"] += int(count)
             if ts and (not row["first_ts"] or ts < row["first_ts"]):
                 row["first_ts"] = int(ts)
             if name and (not row["name"] or row["name"] == str(sid)):
                 row["name"] = name
-            if src:
-                row["sources"].add(str(src))
 
-        def add_unknown(count: int, ts: int) -> None:
+        unknown_pools: dict[tuple[str, int], dict] = {}
+
+        def add_unknown_pool(name: str, count: int, gid: int = 0) -> None:
             if count <= 0:
                 return
-            unknown.append({
-                "svt_id": 0, "name": "？", "count": int(count),
-                "first_ts": int(ts or 0), "sources": {"__unknown__"},
-                "unknown": True,
-            })
+            key = (str(name or "福袋未识别"), int(gid or 0))
+            row = unknown_pools.setdefault(key, {"name": str(name or "福袋未识别"),
+                                                 "count": 0, "gid": int(gid or 0)})
+            row["count"] += int(count)
 
         for e in model.get("year_pools") or []:
             for c in e.get("cards") or []:
@@ -3084,8 +3092,9 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 ts = int(c.get("ts") or 0)
                 src = str(c.get("src") or e.get("kind") or "unknown")
                 if not sid:
-                    if not skip_pool_unknown:
-                        add_unknown(count, ts)
+                    if src == "bag" or str(e.get("kind") or "") == "福袋":
+                        add_unknown_pool(str(e.get("name") or "福袋未识别"),
+                                         count, int(e.get("gid") or 0))
                     continue
                 add_known(sid, str(c.get("name") or ""), count, ts, src)
         for x in supp:
@@ -3097,9 +3106,19 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             ts = int(x.get("ts") or 0) or _month_ts(str(x.get("month") or ""))
             src = str(x.get("src") or "unknown")
             if not sid:
-                add_unknown(count, ts)
-            else:
-                add_known(sid, str(x.get("name") or ""), count, ts, src)
+                # year_pools 有卡池信息时已在上面记录；仅侧车额外未具名时兜底。
+                continue
+            add_known(sid, str(x.get("name") or ""), count, ts, src)
+
+        if not unknown_pools:
+            for x in supp:
+                try:
+                    sid = int(x.get("svt_id") or 0)
+                except (TypeError, ValueError):
+                    sid = 0
+                if not sid:
+                    add_unknown_pool(str(x.get("name") or "福袋未识别"),
+                                     max(1, int(x.get("count") or 1)))
 
         inv: dict[int, int] = {}
         for r in up_rows or []:
@@ -3111,52 +3130,66 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             if sid and draws > 0:
                 inv[sid] = max(inv.get(sid, 0), draws)
 
-        def _tag(srcs) -> str:
-            labels = []
-            cls = "unknown"
-            for src in sorted(srcs):
-                if src == "__unknown__":
-                    tag, c = "未定位", "unknown"
-                else:
-                    tag, c = TAG.get(src, ("未定", "unknown"))
-                if tag not in labels:
-                    labels.append(tag)
-                if cls == "unknown" and c != "unknown":
-                    cls = c
-            if not labels:
+        def _date(ts: int) -> str:
+            if not ts:
                 return ""
-            return f'<span class="tg {cls}">{esc("/".join(labels))}</span>'
+            try:
+                return datetime.fromtimestamp(ts).strftime("%Y-%m-%d")
+            except (TypeError, ValueError, OverflowError, OSError):
+                return ""
 
-        entries = list(groups.values()) + unknown
-        entries.sort(key=lambda r: (-int(r.get("first_ts") or 0),
-                                    0 if not r.get("unknown") else 1,
-                                    str(r.get("name") or "")))
+        def _card(row: dict, show_draws: bool) -> str:
+            sid = int(row.get("svt_id") or 0)
+            ts = int(row.get("first_ts") or 0)
+            date = _date(ts)
+            draws = inv.get(sid, 0) if show_draws else 0
+            out = ('<div class="aw">'
+                   f'<div class="ypname">{esc(str(row.get("name") or ""))}</div>'
+                   f'<div class="ycell"><img src="../assets/face_{sid}.png">'
+                   f'<span class="cnt">×{int(row.get("count") or 1)}</span>'
+                   + (f'<span class="cd">{date}</span>' if date else "")
+                   + '</div>')
+            if show_draws:
+                out += (f'<div class="ydraw">{draws:,}抽</div>' if draws else
+                        '<div class="ydraw"></div>')
+            return out + '</div>'
+
+        note_parts = []
+        missing_total = 0
+        if unknown_pools:
+            miss_rows = []
+            for row in sorted(unknown_pools.values(),
+                              key=lambda r: (-int(r.get("count") or 1),
+                                             str(r.get("name") or ""))):
+                missing_total += int(row.get("count") or 0)
+                miss_rows.append(
+                    f'<div class="ysmiss">· {esc(str(row.get("name") or ""))}'
+                    f' ×{int(row.get("count") or 1)}</div>')
+            note_parts.append(
+                f'<div class="ysnote"><b>未识别 {missing_total} 张福袋五星'
+                '（无法确认从者）：</b>' + "".join(miss_rows) + '</div>')
+
+        labels = [("up", "UP"), ("bag", "福袋"), ("gift", "赠送 / 自选"),
+                  ("other", "常驻 / 其他")]
         parts = []
-        for r in entries:
-            unknown_row = bool(r.get("unknown"))
-            sid = int(r.get("svt_id") or 0)
-            face = "cls_unknown.png" if unknown_row else f"face_{sid}.png"
-            cell_cls = "ycell unk" if unknown_row else "ycell"
-            ts = int(r.get("first_ts") or 0)
-            date = ""
-            if ts:
-                try:
-                    date = datetime.fromtimestamp(ts).strftime("%Y-%m-%d")
-                except (TypeError, ValueError, OverflowError, OSError):
-                    date = ""
-            draws = 0 if unknown_row else inv.get(sid, 0)
+        for cat, label in labels:
+            rows = list(groups[cat].values())
+            rows.sort(key=lambda r: (-int(r.get("first_ts") or 0),
+                                     str(r.get("name") or "")))
+            note = ""
+            if cat == "bag" and note_parts:
+                note = "".join(note_parts)
+            if not rows and not note:
+                continue
+            total = sum(int(r.get("count") or 0) for r in rows)
+            cards = "".join(_card(r, show_draws=(cat == "up")) for r in rows)
             parts.append(
-                '<div class="aw">'
-                f'<div class="ypname">{esc(str(r.get("name") or ""))}</div>'
-                f'<div class="{cell_cls}"><img src="../assets/{face}">'
-                + _tag(r.get("sources") or set())
-                + f'<span class="cnt">×{int(r.get("count") or 1)}</span>'
-                + (f'<span class="cd">{date}</span>' if date else "")
-                + '</div>'
-                + (f'<div class="ydraw">{draws:,}抽</div>' if draws else
-                   '<div class="ydraw"></div>')
+                '<div class="ysgroup">'
+                f'<div class="ysgh"><b>{label}</b><span>{total:,} 骑</span></div>'
+                + (f'<div class="agrid yserv">{cards}</div>' if rows else "")
+                + note
                 + '</div>')
-        return '<div class="agrid yserv">' + "".join(parts) + '</div>'
+        return "".join(parts)
 
     def _ypool_inner(e: dict) -> str:
         """一个卡池 = 一个带标题的框：池名 + 每张卡（带 UP/歪 标记）+ 底部抽数。"""
