@@ -3097,7 +3097,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             if row is None:
                 row = bucket[sid] = {
                     "svt_id": sid, "name": name or str(sid), "count": 0,
-                    "first_ts": 0, "has_up": False,
+                    "first_ts": 0, "has_up": False, "has_off": False,
                 }
             row["count"] += int(count)
             if ts and (not row["first_ts"] or ts < row["first_ts"]):
@@ -3106,6 +3106,8 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 row["name"] = name
             if src == "up":
                 row["has_up"] = True
+            elif src == "off":
+                row["has_off"] = True
 
         unknown_pools: dict[tuple[str, int], dict] = {}
 
@@ -3170,14 +3172,14 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             draws = (inv.get(sid, 0)
                      if (show_draws and row.get("has_up")) else 0)
             out = ('<div class="ysitem">'
+                   f'<div class="ysname">{esc(str(row.get("name") or ""))}</div>'
                    f'<div class="ysimg"><img src="../assets/face_{sid}.png">'
-                   f'<span class="yscount">×{int(row.get("count") or 1)}</span>'
-                   '</div>'
-                   f'<div class="ysname">{esc(str(row.get("name") or ""))}</div>')
-            if show_draws:
-                out += (f'<div class="yssub">投入 {draws:,}抽</div>'
-                        if draws else '<div class="yssub"></div>')
-            return out + '</div>'
+                   f'<span class="yscount">×{int(row.get("count") or 1)}</span>')
+            if draws:
+                out += f'<span class="ysdraw">UP {draws:,}抽</span>'
+            if row.get("has_off"):
+                out += '<span class="ysoff">歪</span>'
+            return out + '</div></div>'
 
         note_parts = []
         missing_total = 0
