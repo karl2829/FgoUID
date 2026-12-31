@@ -618,8 +618,8 @@ fgo从者特攻对象 <从者> [类别]   → find_servants + tokou.combo_groups
 
 | 层 | 文件 / 函数 | 说明 |
 |---|---|---|
-| wiki 契约 | `<wiki>/data/gacha_probability.json` | 全局概率/保底规则；`rules/gacha_probability.md`；`schema_version=1`；单 UP 概率、10 连=11 抽、330 抽保底、福袋/友情点 |
-| 同步 | `tools/sync_gacha_probability.py` | 校验 schema 与关键字段，写入 `gacha_probability(id=1, schema_version, verified_at, data, synced_at)`；挂到 `sync_all.STEPS`；缺文件/坏契约报错，不静默 |
+| wiki 契约 | `<wiki>/data/gacha_probability.json` | 全局概率/保底规则；`rules/gacha_probability.md`；`schema_version=2`（新增 `pity.history` 国服三阶段）；单 UP 概率、10 连=11 抽、当前 330 抽保底、福袋/友情点 |
+| 同步 | `tools/sync_gacha_probability.py` | 校验 schema 与关键字段（含 `pity.history` 阶段）、写入 `gacha_probability(id=1, schema_version, verified_at, data, synced_at)`；挂到 `sync_all.STEPS`；缺文件/坏契约报错，不静默 |
 | 模型 | `core/gacha_expectation.py` | 读 `gacha_probability`；计算 1~6 份（五星）或 1~10 份（四星）的分位、100%、期望抽数与全十连期望圣晶石；提供文字降级 `format_text`；不依赖登录快照 |
 | 卡片 | `core/gacha_expectation_card.py`、`templates/gacha_expectation_card.html` | 1080 暗金表格式卡；标题/副标题/目标行；`{{BODY}}`/`{{NOTE}}`/`{{FOOT}}` 等占位符；HTML 哈希缓存；失败由入口降级文字 |
 | 入口 | `commands/wiki_data.py::fgo_gacha_expectation` | `@sv.on_command("抽卡期望", block=True)`；参数解析 `五星/四星`；登记 `_HANDLER_ORDER` 且位于 `fgo_any` 前；`KNOWN_SUBCOMMANDS` 加 `抽卡期望` |
@@ -632,7 +632,7 @@ fgo从者特攻对象 <从者> [类别]   → find_servants + tokou.combo_groups
   - 五星 N=6：分位 `395/523/682/854/1017/1117/1307/1980`，期望 `697.04` 抽，期望圣晶石约 `1914.7`；
   - 四星 N=1：分位 `5/14/33/66/109/142/217/—`，期望 `47.62` 抽，期望圣晶石约 `144.1`；
   - 四星 N=10：分位 `298/369/461/566/674/745/890/—`，期望 `476.19` 抽，期望圣晶石约 `1312.3`。
-- **异常**：`gacha_probability` 表/行缺失、JSON 损坏或 schema 不匹配 → 入口回「抽卡概率数据尚未同步……」；参数不认识 → 用法提示；不抛异常到用户侧。
+- **异常**：`gacha_probability` 表/行缺失、JSON 损坏或 schema 不匹配 → 入口回「抽卡概率数据尚未同步……」；参数不认识 → 用法提示；不抛异常到用户侧。历史阶段由 `core/pity_history.py` 消费，用于年度 UP 单池校验。
 - **缓存/手工**：`tools/deploy.sh` 清 `cards/*.img` 与根目录 `*.img`；手工验证前先保证 DB 已同步该表。
 
 ## 7. 配置与开关
@@ -829,3 +829,4 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 | 2026-12-22 | 共享 `commands/runtime.py` 的 `usv_raw` 多副本合并修复（`core/usv.py`），本模块行为未变 | 本次 |
 | 2026-12-29 | 共享 `commands/runtime.py` 登记账号密码网页登录 handler（`fgo_password_login`），登录同步支持无 bot；本模块行为未变 | 本次 |
 | 2026-12-31 | 共享 `commands/runtime.py` 支持读取上一年度年卡；本模块行为未变 | 本次 |
+| 2027-01-01 | 抽卡概率契约升级 schema v2：新增 `pity.history` 国服三阶段（无保底 / 单池1次 / 单池每330抽1个）；FGOUID 兼容旧 schema1 并新增 `core/pity_history.py` 供年度 UP 单池校验 | 本次 |

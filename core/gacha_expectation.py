@@ -18,7 +18,8 @@ import sqlite3
 
 from .db import DB_PATH
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+SUPPORTED_SCHEMA_VERSIONS = (1, 2)
 PROBABILITIES = (0.10, 0.25, 0.50, 0.75, 0.90, 0.95, 0.99)
 PROBABILITY_LABELS = ("10%", "25%", "50%", "75%", "90%", "95%", "99%")
 TARGET_COPIES = {5: 6, 4: 10}
@@ -71,7 +72,7 @@ def load_contract() -> dict:
         schema_version = int(row[0])
     except (TypeError, ValueError):
         schema_version = 0
-    if schema_version != SCHEMA_VERSION:
+    if schema_version not in SUPPORTED_SCHEMA_VERSIONS:
         raise GachaExpectationError("抽卡概率数据版本不兼容，请稍后重试")
     try:
         contract = json.loads(row[1])
