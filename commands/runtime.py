@@ -2618,6 +2618,14 @@ async def _send_summon_card(bot: Bot, ev: Event, mode: str = "year",
     if not model:
         return await bot.send("账号数据读取失败，请重新 fgo登录。")
     try:
+        from ..core import year_rebuild as _year_rebuild
+
+        _rb = _year_rebuild.load(uid)
+        if _rb:
+            model["_year_rebuild"] = _rb
+    except Exception:
+        pass
+    try:
         from ..core import game_year as _gy
         from ..core import userprofile as _up
         from ..core import hist_store as _hs
@@ -2759,7 +2767,18 @@ def _summon_text(model: dict, mode: str) -> str:
     tail = f"平均 {model['avg']:.1f} 抽/五星 · {model['tier']}"
     names = "、".join(g["name"] for g in model["grid_year"][:12])
     title = "全部五星" if mode == "all" else f"{model['year']} 年五星"
-    return f"{head}\n{stat}\n{tail}\n{title}：{names}"
+    text = f"{head}\n{stat}\n{tail}\n{title}：{names}"
+    try:
+        from ..core import year_rebuild
+
+        rb = year_rebuild.display_summary(model.get("_year_rebuild"), model.get("year"))
+        if rb and rb.get("period_end"):
+            text += (f"\n年度重建（{rb['period_start']}-{rb['period_end']}）："
+                     f"确认 {rb['confirmed']} / 推定 {rb['inferred']} / "
+                     f"未定位 {rb['unlocated']}")
+    except Exception:
+        pass
+    return text
 
 async def fgo_set_notice(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
