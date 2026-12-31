@@ -2829,13 +2829,14 @@ def _year_rebuild_summary_html(rb: dict, year, esc) -> str:
     br = year_rebuild.year_breakdown(rb, year)
     if not br:
         return ''
-    known = br.get("known_items") or []
+    known = br.get("confirmed_items") or br.get("known_items") or []
     inferred = br.get("inferred_items") or []
     unloc = br.get("unlocated_items") or []
+    bag_unknown = int(br.get("bag_unknown") or 0)
     top = (
         '<div class="ybs-top">'
-        f'<span class="yb ok">确定 <b>{int(br.get("confirmed") or 0):,}</b></span>'
-        f'<span class="yb est">推定 <b>{int(br.get("inferred") or 0):,}</b></span>'
+        f'<span class="yb ok">确定 <b>{int(br.get("display_confirmed") or 0):,}</b></span>'
+        f'<span class="yb est">推定 <b>{int(br.get("display_inferred") or 0):,}</b></span>'
         f'<span class="yb unk">未定位 <b>{int(br.get("unlocated") or 0):,}</b></span>'
         '</div>'
     )
@@ -2846,12 +2847,15 @@ def _year_rebuild_summary_html(rb: dict, year, esc) -> str:
             + "".join(_rebuild_item_html(it.get("name") or "", it.get("count") or 0,
                                          "", esc) for it in known)
             + '</div>')
-    if inferred:
+    if inferred or bag_unknown:
+        inferred_rows = "".join(
+            _rebuild_item_html(it.get("name") or "", it.get("count") or 0,
+                               str(it.get("pool") or ""), esc) for it in inferred)
+        if bag_unknown:
+            inferred_rows += _rebuild_item_html("福袋未定位", bag_unknown, "", esc)
         parts.append(
             '<div class="ybs-g"><div class="ybs-h"><span class="dot est"></span>推定</div>'
-            + "".join(_rebuild_item_html(it.get("name") or "", it.get("count") or 0,
-                                         str(it.get("pool") or ""), esc) for it in inferred)
-            + '</div>')
+            + inferred_rows + '</div>')
     if unloc:
         rows = []
         for it in unloc:
@@ -2880,13 +2884,15 @@ def _year_rebuild_status_html(rb: dict, year, esc) -> str:
     br = year_rebuild.year_breakdown(rb, year)
     if not br:
         return ''
-    total = int(br.get("confirmed") or 0) + int(br.get("inferred") or 0) + int(br.get("unlocated") or 0)
+    total = (int(br.get("display_confirmed") or 0)
+             + int(br.get("display_inferred") or 0)
+             + int(br.get("unlocated") or 0))
     if not total:
         return ''
     return (
         '<div class="ystat">'
-        f'<span class="yb ok">确定 <b>{int(br.get("confirmed") or 0):,}</b></span>'
-        f'<span class="yb est">推定 <b>{int(br.get("inferred") or 0):,}</b></span>'
+        f'<span class="yb ok">确定 <b>{int(br.get("display_confirmed") or 0):,}</b></span>'
+        f'<span class="yb est">推定 <b>{int(br.get("display_inferred") or 0):,}</b></span>'
         f'<span class="yb unk">未定位 <b>{int(br.get("unlocated") or 0):,}</b></span>'
         '</div>'
     )

@@ -456,6 +456,85 @@ def test_year_card_without_detail_uses_rebuild_summary():
     assert "未定位 <b>2</b>" in html
 
 
+def test_year_breakdown_restores_gift_as_confirmed_and_bag_unknown_as_inferred():
+    data = {
+        "period": {"start": 2020, "end": 2027, "partial_end": True},
+        "years": {"2026": {"confirmed": 1, "inferred": 4, "total": 5,
+                           "bag_unknown": 3, "partial": False}},
+        "totals": {"confirmed": 1, "inferred": 4, "unlocated": 0,
+                   "bag_unknown": 3},
+        "servants": {
+            "2801200": {
+                "name": "所罗门", "known": {"2026": 1},
+                "inferred": {"2026": 4}, "unlocated": 0,
+                "assigned_pool": {"kind": "gift", "name": "赠送", "year": 2026},
+            },
+        },
+    }
+    br = year_rebuild.year_breakdown(data, 2026)
+    assert br["display_confirmed"] == 5
+    assert br["display_inferred"] == 3
+    assert br["display_total"] == 8
+    assert br["confirmed_items"] == [
+        {"svt_id": 2801200, "name": "所罗门", "count": 5}]
+    assert br["inferred_items"] == []
+    assert br["bag_unknown"] == 3
+
+
+def test_build_counts_historical_bag_unknown_cards():
+    ts = _ts(2026)
+    meta = _base_meta(
+        coll_raw={"100": {"totalGetNum": 1}},
+        usv_raw={"100": {"createdAt": ts}},
+        sync={"nums": {}, "hist": {}, "gacha_raw": []},
+    )
+    model = {
+        "year": 2026, "grid_year": [],
+        "year_pools": [{
+            "gid": 59000003, "kind": "福袋", "ts": ts,
+            "cards": [{"svt_id": 0, "unknown": True, "count": 1,
+                       "ts": ts, "pool_id": 59000003}],
+        }],
+    }
+    data = _run(meta, model, [])
+    assert data["bag_unknown"]["2026"] == 1
+    assert data["years"]["2026"]["bag_unknown"] == 1
+    assert data["totals"]["bag_unknown"] == 1
+
+
+def test_year_card_detail_status_includes_bag_unknown_and_gift():
+    from core.account_card import card_html, card_model
+
+    rep = {
+        "userGame": [{"userId": 1, "name": "测试", "lv": 1}],
+        "userItem": [], "userSvt": [], "userSvtCollection": [],
+        "userGacha": [], "userQuest": [], "userDeck": [],
+    }
+    m = card_model(rep, {}, "year")
+    m["year"] = 2027
+    m["mode"] = "year"
+    m["_year_rebuild"] = {
+        "period": {"start": 2020, "end": 2027, "partial_end": True},
+        "detail_available": True,
+        "years": {"2026": {"confirmed": 34, "inferred": 4, "total": 38,
+                           "bag_unknown": 3, "partial": False}},
+        "totals": {"confirmed": 34, "inferred": 4, "unlocated": 0,
+                   "bag_unknown": 3},
+        "servants": {
+            "2801200": {
+                "name": "所罗门", "known": {"2026": 1},
+                "inferred": {"2026": 4}, "unlocated": 0,
+                "assigned_pool": {"kind": "gift", "name": "赠送", "year": 2026},
+            },
+        },
+    }
+    m["year"] = 2026
+    html = card_html(m, up_rows=[])
+    assert "未定位 <b>0</b>" in html
+    assert "推定 <b>3</b>" in html
+    assert "确定 <b>38</b>" in html
+
+
 def test_sidecar_save_load_summary_and_snapshot_isolation(tmp_path, monkeypatch):
     monkeypatch.setattr(year_rebuild.store, "data_dir", lambda: tmp_path)
     data = _run(
@@ -544,7 +623,7 @@ def test_display_summary_exposes_confirmed_inferred_unlocated():
     view = year_rebuild.display_summary(data, 2024)
     assert view["confirmed"] == 1 and view["inferred"] == 2 and view["unlocated"] == 0
     assert view["year"] == {"year": 2024, "confirmed": 0, "inferred": 2,
-                            "total": 2, "partial": False}
+                            "total": 2, "bag_unknown": 0, "partial": False}
     assert year_rebuild.display_summary(None, 2027) == {}
 
 
