@@ -129,6 +129,32 @@ def _rebuild_html(model: dict) -> str:
     if rb.get("unlocated"):
         note += (f" 未定位中：自选候选 {rb.get('unlocated_self_select', 0)}、"
                  f"赠送 {rb.get('unlocated_gift', 0)}、其他 {rb.get('unlocated_other', 0)}。")
+    items = rb.get("unlocated_items") or []
+    if items:
+        rows.append(
+            '<div class="rbch">未定位候选（不确认；不参与时间轴统计）</div>')
+        for it in items:
+            if not isinstance(it, dict):
+                continue
+            name = esc(str(it.get("name") or ""))
+            count = int(it.get("count") or 0)
+            cs = it.get("candidates") or []
+            if cs:
+                ev = " / ".join(
+                    f'{esc(str(c.get("year") or ""))} '
+                    f'{esc(str(c.get("campaign") or ""))}'
+                    for c in cs if isinstance(c, dict))
+            else:
+                reason = str(it.get("reason") or "")
+                ev = "赠送" if reason == "gift" else (
+                    "来源不可考" if reason == "other" else "未确认")
+            rows.append(
+                f'<div class="rbr cand"><span class="y">{name} '
+                f'<b>×{count:,}</b></span><span class="c">{ev}</span></div>')
+        if rb.get("detail_available"):
+            note += " 有逐抽明细；候选副本没有独立时间，不进入月度/UP/福袋/常驻统计。"
+        else:
+            note += " 无逐抽明细；候选仅按图鉴累计、首次获得与卡池资格列出。"
     if rb.get("partial_end"):
         note += " 当前年度尚未结束。"
     return (

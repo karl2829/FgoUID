@@ -198,6 +198,18 @@ def test_timeline_shows_rebuild_labels_without_mixing_totals():
     assert "年度重建" in html and "确认" in html and "推定" in html and "未定位" in html
     assert "2020-2027 全期" in html
     assert "全来源口径" in html
+    # 候选只在重建区块展示，不改变时间轴窗口统计。
+    rb["servants"] = {"100100": {
+        "name": "阿尔托莉雅·潘德拉贡", "unlocated": 1,
+        "unlocated_reason": "self_select_candidate",
+        "unlocated_candidates": [{"year": 2024, "campaign": "FSN"}],
+    }}
+    rb["detail_available"] = False
+    m2 = timeline.build({"monthly_five": {mo: [1, 1]}, "_year_rebuild": rb})
+    html2 = timeline_card.timeline_html(m2)
+    assert "未定位候选" in html2 and "不参与时间轴统计" in html2
+    assert "2024 FSN" in html2 and "无逐抽明细" in html2
+    assert m2["window"]["five"] == m["window"]["five"]
 
 
 def test_timeline_loads_rebuild_from_meta_account(monkeypatch):
