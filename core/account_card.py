@@ -2875,6 +2875,23 @@ def _year_rebuild_summary_html(rb: dict, year, esc) -> str:
             + f'<div class="ybs-note">{esc(note)}</div></div>')
 
 
+def _year_rebuild_status_html(rb: dict, year, esc) -> str:
+    """有逐抽明细时也展示数据状态：确定/推定/未定位。"""
+    br = year_rebuild.year_breakdown(rb, year)
+    if not br:
+        return ''
+    total = int(br.get("confirmed") or 0) + int(br.get("inferred") or 0) + int(br.get("unlocated") or 0)
+    if not total:
+        return ''
+    return (
+        '<div class="ystat">'
+        f'<span class="yb ok">确定 <b>{int(br.get("confirmed") or 0):,}</b></span>'
+        f'<span class="yb est">推定 <b>{int(br.get("inferred") or 0):,}</b></span>'
+        f'<span class="yb unk">未定位 <b>{int(br.get("unlocated") or 0):,}</b></span>'
+        '</div>'
+    )
+
+
 def _year_rebuild_unlocated_html(rb: dict, esc) -> str:
     items = (year_rebuild.display_summary(rb).get("unlocated_items") or [])
     if not items:
@@ -3109,11 +3126,13 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
     # 展示层按数据可靠性选择：有逐抽明细用精确年度模型；无明细时用重建结果重排抽卡总结。
     rebuild_summary_html = ""
     rebuild_unlocated_html = ""
+    detail_status_html = ""
     rb = model.get("_year_rebuild") if is_year else None
     if isinstance(rb, dict):
         if rb.get("detail_available") is False:
             rebuild_summary_html = _year_rebuild_summary_html(rb, model.get("year"), esc)
         else:
+            detail_status_html = _year_rebuild_status_html(rb, model.get("year"), esc)
             rebuild_unlocated_html = _year_rebuild_unlocated_html(rb, esc)
     # year_pools 是拼好的字符串（空列表也会得到一个空 div），所以按列表判断
     if rebuild_summary_html:
@@ -3223,8 +3242,8 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         "SUMMARY_SUB": summary_sub,
         "SUMMARY_KV": summary_kv,
         "GRID_TITLE": grid_title,
-        "GRID": ((cells + year_sum + rebuild_unlocated_html)
-                 if (cells or rebuild_unlocated_html)
+        "GRID": ((detail_status_html + cells + year_sum + rebuild_unlocated_html)
+                 if (cells or rebuild_unlocated_html or detail_status_html)
                  else '<div class="empty">今年还没有五星记录</div>'),
         "GRID_N": str(len(model["grid_year"])),
         "GRID_ALL": str(model.get("year_all", 0)),

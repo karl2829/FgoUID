@@ -572,3 +572,5 @@ def test_year_card_precise_data_has_no_rebuild_panel():
     html = card_html(m, up_rows=[])
     assert "年度重建" not in html
     assert "抽卡总结" in html
+    assert "确定 <b>9</b>" in html and "推定 <b>0</b>" in html
+    assert "未定位 <b>0</b>" in html
