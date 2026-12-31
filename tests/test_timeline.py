@@ -197,6 +197,7 @@ def test_timeline_shows_rebuild_labels_without_mixing_totals():
     html = timeline_card.timeline_html(m)
     assert "年度重建" in html and "确认" in html and "推定" in html and "未定位" in html
     assert "2020-2027 全期" in html
+    assert "全来源口径" in html
 
 
 def test_timeline_loads_rebuild_from_meta_account(monkeypatch):
