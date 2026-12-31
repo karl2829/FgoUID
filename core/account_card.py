@@ -757,6 +757,18 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
     snap_prev = _snap_map((snapshots or {}).get(str(int(year) - 1)))
     snap_this = _snap_map((snapshots or {}).get(str(year)))
     is_historical = year < current_game_year
+    # 往年已持有的从者在本年新增的副本。满宝后的额外副本会在 userSvt 里单独
+    # 占一行，createdAt 才是本次获得时间；没有上年快照时不能用「当前累计 - 1」
+    # 倒推，否则会把历史副本全部算进本年（如 2026 福袋的狄俄斯库里被算成 5 只）。
+    usv_year_rows: dict[int, int] = {}
+    for r in rep.get("userSvt") or []:
+        try:
+            _sid = int(r.get("svtId") or 0)
+            _ts = int(r.get("createdAt") or 0)
+        except (TypeError, ValueError, KeyError):
+            continue
+        if _sid and _ts and year_start <= _ts < year_end:
+            usv_year_rows[_sid] = usv_year_rows.get(_sid, 0) + 1
 
     def gained_this_year(sid: int) -> int:
         """今年获得几只。
@@ -850,7 +862,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             "svt_id": sid, "name": s_meta.get("name", ""), "cno": cno.get(sid, 0),
             "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "ts": ts,
             "pool_id": gid, "src": src,
-            "count": gained_this_year(sid) or 1,
+            "count": ((gained_this_year(sid)
+                       if sid in snap_prev else usv_year_rows.get(sid, 1)) or 1),
             "from": "svt",
             "owned": sid in owned_ids,
             "face": f"face_{sid}.png", "face_url": FACE.format(sid),
@@ -887,7 +900,8 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             "svt_id": sid, "name": s_meta.get("name", ""), "cno": cno.get(sid, 0),
             "got": datetime.fromtimestamp(ts).strftime("%m-%d"), "ts": ts,
             "pool_id": gid, "src": src,
-            "count": gained_this_year(sid) or len(recs),
+            "count": ((gained_this_year(sid)
+                       if sid in snap_prev else len(recs)) or len(recs) or 1),
             "from": "hist",
             "owned": sid in owned_ids,
             "face": f"face_{sid}.png", "face_url": FACE.format(sid),

@@ -124,6 +124,24 @@ def test_year_card_shows_incomplete_warning():
     assert "抽卡记录不完整" in html and "90 天" in html
 
 
+def test_old_servant_extra_copy_without_prev_snapshot_counts_one(monkeypatch):
+    """无上年快照时，满宝后的新副本不能按「当前累计 - 1」把历史副本算进本年。"""
+    from core import game_year
+    monkeypatch.setattr(game_year, "current_year", lambda *a, **k: 2026)
+    sid = 104200  # 狄俄斯库里
+    rep = _rep(
+        userSvt=[
+            {"svtId": sid, "createdAt": _ts(2021, 4, 9), "treasureDeviceLv1": 5},
+            {"svtId": sid, "createdAt": _ts(2026, 7, 29), "treasureDeviceLv1": 1},
+        ],
+        userSvtCollection=[{"svtId": sid, "totalGetNum": 6, "getNum": 6,
+                            "treasureDeviceLv1": 5}],
+    )
+    m = card_model(rep, {}, "year", year=2026)
+    row = next((g for g in m["grid_year"] if int(g["svt_id"]) == sid), None)
+    assert row is not None and int(row["count"]) == 1
+
+
 def test_historical_first_acquire_uses_year_end_snapshot(monkeypatch):
     """复建历史年度：首次获得数量用年末快照，不能拿后来副本的当前累计。"""
     from core import game_year
