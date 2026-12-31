@@ -2809,18 +2809,30 @@ def _historical_year_text(model: dict, year) -> str:
 
     rb = model.get("_year_rebuild") or {}
     br = _year_rebuild.year_breakdown(rb, year)
-    lines = [
-        f"{year} 年抽卡记录（历史重建）",
+    lines = [f"{year} 年抽卡记录（历史重建）"]
+    if model.get("_history_model"):
+        try:
+            from ..core.account_card import _year_card_summary
+
+            ys = _year_card_summary(model)
+            lines.append(
+                f"总抽 {ys['draws']:,} · 五星 {ys['five']} 骑 · "
+                f"出货率 {ys['rate']:.2f}% · 平均 {ys['avg']:.1f} 抽/五星（推定）")
+        except Exception:
+            pass
+    lines.append(
         f"确认 {int(br.get('display_confirmed') or 0)} 骑 · "
         f"推定 {int(br.get('display_inferred') or 0)} 骑 · "
-        f"未定位 {int(br.get('unlocated') or 0)} 骑",
-    ]
+        f"未定位 {int(br.get('unlocated') or 0)} 骑")
     items = []
     for it in (br.get("confirmed_items") or [])[:8]:
         items.append(f"{it.get('name')}×{it.get('count')}")
     if items:
         lines.append("确认：" + "、".join(items))
-    lines.append("无逐抽明细，抽数/出货率不可用；可用 fgo全部抽卡记录 查看历史五星。")
+    if model.get("_history_model"):
+        lines.append("历史重建：总抽数来自历史卡池累计，五星与来源为推定；可用 fgo全部抽卡记录 查看历史五星。")
+    else:
+        lines.append("无逐抽明细，抽数/出货率不可用；可用 fgo全部抽卡记录 查看历史五星。")
     return "\n".join(lines)
 
 

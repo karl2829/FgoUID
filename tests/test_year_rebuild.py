@@ -820,6 +820,9 @@ def test_historical_year_model_uses_rebuild_summary_without_fake_draws():
     assert hm["year"] == 2023 and hm["_historical_rebuild"] is True
     assert hm["_year_rebuild"]["detail_available"] is False
     html = card_html(hm, up_rows=[])
+    assert hm["year_pools"]
+    assert sum(max(1, int(c.get("count") or 1))
+               for g in hm["year_pools"] for c in g.get("cards") or []) == 3
     assert "历史重建" in html
     assert "五星统计" in html
     assert "阿尔托莉雅" not in html and "阿喀琉斯" not in html
