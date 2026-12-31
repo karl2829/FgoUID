@@ -191,16 +191,27 @@ def test_full_chinese_class_names_parse():
 
 
 def test_year_pick_config_exists():
-    """年度自选：2026 = 1 次，绑定 1 亿下载纪念活动的时间窗。"""
+    """年度自选：国服四次自选（2000万/6周年永久/3000万/1亿），并记录可选范围。"""
     import json
     from pathlib import Path
 
     p = Path(__file__).resolve().parent.parent / "overrides" / "year_pick.json"
     d = json.loads(p.read_text(encoding="utf-8"))
-    y = d.get("2026") or {}
-    assert isinstance(y, dict) and int(y.get("count") or 0) == 1
-    assert y.get("start") and y.get("end")
-    assert "1亿下载" in str(y.get("campaign") or "")
+    expected = {
+        "2021": (25, "2000万下载"),
+        "2022": (32, "六周年"),
+        "2025": (41, "3000万下载"),
+        "2026": (43, "1亿下载"),
+    }
+    for year, (n, campaign) in expected.items():
+        y = d.get(year) or {}
+        assert isinstance(y, dict) and int(y.get("count") or 0) == 1
+        assert y.get("start") and campaign in str(y.get("campaign") or "")
+        assert len(y.get("eligible") or []) == n
+    assert d["2022"].get("end") == "" and d["2022"].get("permanent") is True
+    assert d["2026"].get("end")
+    assert 2801200 in (d["2026"].get("gift_servants") or [])
+    assert 2801200 not in (d["2026"].get("eligible") or [])
 
 
 def test_login_shows_all_records_by_default():

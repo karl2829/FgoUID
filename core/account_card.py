@@ -996,13 +996,13 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
                 continue
         return 0
 
-    def _pick_conf(y: int) -> tuple[int, int, int, set[int]]:
-        """返回 (次数, 窗开始, 窗结束, 活动固定赠送的从者)；窗为 0 表示不限。"""
+    def _pick_conf(y: int) -> tuple[int, int, int, set[int], set[int]]:
+        """返回 (次数, 窗开始, 窗结束, 活动固定赠送, 可选范围)；范围/窗为空表示不限。"""
         p = PKG / "overrides" / "year_pick.json"
         try:
             d = json.loads(p.read_text(encoding="utf-8"))
         except Exception:
-            return 0, 0, 0, set()
+            return 0, 0, 0, set(), set()
         v = d.get(str(y), d.get("default", 0))
         if isinstance(v, dict):
             n = max(int(v.get("count") or 0), 0)
@@ -1022,19 +1022,21 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
                 except Exception:
                     pass
             gifts = {int(x) for x in (v.get("gift_servants") or []) if str(x).isdigit()}
-            return n, lo, hi, gifts
+            eligible = {int(x) for x in (v.get("eligible") or []) if str(x).isdigit()}
+            return n, lo, hi, gifts, eligible
         try:
-            return max(int(v or 0), 0), 0, 0, set()
+            return max(int(v or 0), 0), 0, 0, set(), set()
         except Exception:
             return 0, 0, 0, set()
 
     def _apply_year_pick(rows: list[dict], y: int) -> None:
-        quota, lo, hi, gift_servants = _pick_conf(y)
+        quota, lo, hi, gift_servants, eligible = _pick_conf(y)
         if quota <= 0:
             return
         cand = [g for g in rows
                 if g.get("src") in ("gift", "off", "unknown")
                 and int(g["svt_id"]) not in gift_servants
+                and (not eligible or int(g["svt_id"]) in eligible)
                 and _category(int(g["svt_id"])) in ("常驻", "剧情限定")
                 and (not lo or int(g.get("ts") or 0) >= lo)
                 and (not hi or int(g.get("ts") or 0) <= hi)]
