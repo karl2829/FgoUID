@@ -2838,6 +2838,7 @@ def _year_rebuild_summary_html(rb: dict, year, esc) -> str:
         f'<span class="yb ok">确定 <b>{int(br.get("display_confirmed") or 0):,}</b></span>'
         f'<span class="yb est">推定 <b>{int(br.get("display_inferred") or 0):,}</b></span>'
         f'<span class="yb unk">未定位 <b>{int(br.get("unlocated") or 0):,}</b></span>'
+        f'<span class="yb tot">合计 <b>{int(br.get("display_total") or 0):,}</b></span>'
         '</div>'
     )
     parts = []
@@ -2894,6 +2895,7 @@ def _year_rebuild_status_html(rb: dict, year, esc) -> str:
         f'<span class="yb ok">确定 <b>{int(br.get("display_confirmed") or 0):,}</b></span>'
         f'<span class="yb est">推定 <b>{int(br.get("display_inferred") or 0):,}</b></span>'
         f'<span class="yb unk">未定位 <b>{int(br.get("unlocated") or 0):,}</b></span>'
+        f'<span class="yb tot">合计 <b>{int(br.get("display_total") or 0):,}</b></span>'
         '</div>'
     )
 
