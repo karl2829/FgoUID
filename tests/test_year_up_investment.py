@@ -131,7 +131,8 @@ def test_compact_up_group_shows_merged_draws():
     assert '<div class="ysgrid">' in html
     assert '<div class="ysitem">' in html
     assert '<span class="yscount">×2</span>' in html
-    assert '<div class="yssub">投入 30抽</div>' in html
+    assert '<span class="ysdraw">UP 30抽</span>' in html
+    assert html.index('class="ysname"') < html.index('class="ysimg"')
     assert '<div class="t">年度 UP 投入</div>' in html
 
 
@@ -173,10 +174,54 @@ def test_unknown_source_card_does_not_claim_up_output():
         "svt_id": 901900, "name": "梅塔特隆·贞德", "draws": 374,
         "face": "face_901900.png", "output": None, "obtain": "no",
     }])
-    assert "投入 374抽" not in html
+    assert "UP 374抽" not in html
     assert ">374<" in html                    # 年度 UP 投入仍显示 374 抽
     assert "未出" in html
     assert "梅塔特隆·贞德" in html
+
+
+def test_off_banner_gets_wai_badge_without_fake_up_draws():
+    from core.account_card import card_html, card_model
+
+    m = card_model(_rep(), {}, "year")
+    m["year"] = 2026
+    m["mode"] = "year"
+    m["year_pools"] = [{
+        "kind": "限定", "gid": 2, "name": "别的池", "draws": 20,
+        "ts": 1, "cards": [{
+            "svt_id": 102, "name": "歪出来的", "count": 1,
+            "face": "face_102.png", "ts": 1, "src": "off", "from": "coll",
+        }],
+    }]
+    html = card_html(m, up_rows=[{
+        "svt_id": 102, "name": "歪出来的", "draws": 100,
+        "face": "face_102.png", "output": None, "obtain": "no",
+    }])
+    assert '<span class="ysoff">歪</span>' in html
+    assert "UP 100抽" not in html
+
+
+def test_mixed_up_and_off_copies_keep_both_markers():
+    from core.account_card import card_html, card_model
+
+    m = card_model(_rep(), {}, "year")
+    m["year"] = 2026
+    m["mode"] = "year"
+    m["year_pools"] = [{
+        "kind": "限定", "gid": 1, "name": "UP池", "draws": 30,
+        "ts": 1, "cards": [
+            {"svt_id": 103, "name": "混合", "count": 1,
+             "face": "face_103.png", "ts": 1, "src": "up", "from": "coll"},
+            {"svt_id": 103, "name": "混合", "count": 1,
+             "face": "face_103.png", "ts": 2, "src": "off", "from": "coll"},
+        ],
+    }]
+    html = card_html(m, up_rows=[{
+        "svt_id": 103, "name": "混合", "draws": 30,
+        "face": "face_103.png", "output": {"count": 1},
+    }])
+    assert '<span class="ysdraw">UP 30抽</span>' in html
+    assert '<span class="ysoff">歪</span>' in html
 
 
 def test_up_output_matches_unassigned_card_by_pool_window():
