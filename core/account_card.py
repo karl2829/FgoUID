@@ -3098,16 +3098,15 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 row = bucket[sid] = {
                     "svt_id": sid, "name": name or str(sid), "count": 0,
                     "first_ts": 0, "has_up": False, "has_off": False,
+                    "has_normal": False, "has_unknown": False,
                 }
             row["count"] += int(count)
             if ts and (not row["first_ts"] or ts < row["first_ts"]):
                 row["first_ts"] = int(ts)
             if name and (not row["name"] or row["name"] == str(sid)):
                 row["name"] = name
-            if src == "up":
-                row["has_up"] = True
-            elif src == "off":
-                row["has_off"] = True
+            if src in ("up", "off", "normal", "unknown"):
+                row["has_" + src] = True
 
         unknown_pools: dict[tuple[str, int], dict] = {}
 
@@ -3175,10 +3174,22 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                    f'<div class="ysname">{esc(str(row.get("name") or ""))}</div>'
                    f'<div class="ysimg"><img src="../assets/face_{sid}.png">'
                    f'<span class="yscount">×{int(row.get("count") or 1)}</span>')
-            if draws:
-                out += f'<span class="ysdraw">UP {draws:,}抽</span>'
-            if row.get("has_off"):
-                out += '<span class="ysoff">歪</span>'
+            if show_draws:
+                label = ""
+                cls = ""
+                if row.get("has_up"):
+                    label = f"UP {draws:,}抽" if draws else "UP"
+                    cls = "up"
+                elif row.get("has_off"):
+                    label, cls = "歪", "off"
+                elif row.get("has_normal"):
+                    label, cls = "常驻", "normal"
+                elif row.get("has_unknown"):
+                    label, cls = "未定", "unknown"
+                if label:
+                    out += f'<span class="yssrc {cls}">{label}</span>'
+                if row.get("has_off") and row.get("has_up"):
+                    out += '<span class="ysoff">歪</span>'
             return out + '</div></div>'
 
         note_parts = []
