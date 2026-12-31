@@ -323,6 +323,30 @@ def test_repair_model_counts_from_snapshots():
     assert model2["year_stat"]["total"] == 2 and model2["year_stat"]["off"] == 2
 
 
+def test_bag_double_yellow_resolves_only_with_same_second_evidence():
+    """福袋双黄：首次/更新同秒且唯一命中已抽福袋时，剩余副本归入该福袋。"""
+    ts = _ts(2025, 6, 1)
+    meta = _base_meta(
+        coll_raw={"604700": {"totalGetNum": 2}},
+        usv_raw={"604700": {"createdAt": ts, "updatedAt": ts}},
+        snapshots={"2025": {"604700": 2}},
+        sync={"nums": {"9001": 11}, "hist": {},
+              "gacha_raw": [{"gachaId": "9001", "createdAt": ts}]},
+    )
+    model = {"start": "2021-01-02", "year": 2027, "grid_year": []}
+    pools = [_pool(9001, "福袋召唤2025（白·A全体宝具【贰】）",
+                   gtype="chargeStone", year=2025)]
+    data = _run(meta, model, pools,
+                five_names={604700: "特斯卡特利波卡"})
+    row = data["servants"]["604700"]
+    assert row["known"] == {"2025": 1}
+    assert row["inferred"] == {"2025": 1}
+    assert row["unlocated"] == 0
+    assert row["assigned_pool"]["kind"] == "bag_double"
+    assert row["assigned_pool"]["gacha_id"] == 9001
+    assert data["totals"]["unlocated"] == 0
+
+
 def test_sidecar_save_load_summary_and_snapshot_isolation(tmp_path, monkeypatch):
     monkeypatch.setattr(year_rebuild.store, "data_dir", lambda: tmp_path)
     data = _run(

@@ -451,6 +451,9 @@ CN 数据库五星常驻的 `gacha` 原值是「圣晶石常驻」，而歪池�
   当前宝具等级/累计更高（赠送 NP5 只记 1 条），差额归入该赠送年度并标 `inferred`（`kind=gift`）。
   活动固定赠送从者（`year_pick.gift_servants`）即使旧档没有 gift 行，也按赠送给定年度归入
   `inferred`（不猜普通卡池）。
+  福袋双黄仅在严格证据下推定：`total=2`、`known=1`、`userSvt` 的 `createdAt=updatedAt`
+  且与已抽的 chargeStone 福袋抽取时间同秒（唯一命中）时，差额归入该福袋，`assigned_pool.kind`
+  记 `bag_double`；不把“福袋必有五星”单独当作双黄证据。
 - **数据字段**：`servants` 保存每只从者的 anchor/known/inferred/unlocated/assigned_pool；
   `years` 保存每年 confirmed/inferred/total；`bind_baseline` 保存首次接入时观测累计数（非年末快照）。
 - **任务**：`commands/runtime.py` 在登录/刷新/导入保存成功后调用后台单用户任务；同一账号不并发；
@@ -459,7 +462,7 @@ CN 数据库五星常驻的 `gacha` 原值是「圣晶石常驻」，而歪池�
   id/名称/类型/时间/`featured`/`available` 稳定 SHA-1）；`needs_rebuild` 发现卡池数据版本
   变化时自动重算（例如补齐旧池 UP 名单后），不需要用户重新登录；`gacha_data_version`
   也包含 `overrides/gacha_featured.json` 的内容哈希。`source_year_pick_version`
-  记录 `overrides/year_pick.json` 的内容哈希，自选规则变更也会触发重算。当前结构版本为 8；
+  记录 `overrides/year_pick.json` 的内容哈希，自选规则变更也会触发重算。当前结构版本为 9；
   同年度 `prev_model` 与当前 `model` 重复时只计一次；跨年冲突按快照回正模型重复计数。
   存量年度模型可用 `year_rebuild.repair_model_counts(model, meta)` 按快照只减不增地回正。
   未定位副本进一步标注 `unlocated_reason`（`self_select_candidate` / `gift` / `other`）与
@@ -663,6 +666,7 @@ CN 数据库五星常驻的 `gacha` 原值是「圣晶石常驻」，而歪池�
 | 2026-12-31 | 未定位副本增加自选候选分类：`unlocated_reason` + `unlocated_candidates`，并汇总 `unlocated_self_select/gift/other`；年卡/时间轴提示分类数，不改变未定位总数与快照；结构版本升到 v6 | 本次 |
 | 2026-12-31 | 存量年度模型按快照回正（只减不增，不改 snapshots）；活动固定赠送从者即使旧档无 gift 行也归入赠送；重建感知 `year_pick.json` 内容哈希；结构版本升到 v7 | 本次 |
 | 2026-12-31 | 补录 5002744 新年2025 大和武尊推荐召唤的 UP 名单（15 骑）；卡池数据版本纳入 `gacha_featured.json` 哈希；结构版本升到 v8 | 本次 |
+| 2026-12-31 | 福袋双黄严格推定：同秒唯一命中已抽福袋且首次/更新同秒时归入 `bag_double`；结构版本升到 v9 | 本次 |
 | 2026-12-29 | 官方单池 500 条上限：新增 `hist_store.pool_cap_state`、同步/卡片提醒；新增 `core/hist_infer.py` 用图鉴累计/上一年度快照/获得时间逆推缺失五星并标「推定」；补 `test_hist_infer.py` 等回归；抓包确认接口只有 `gachaId`、无分页 | 本次 |
 | 2026-12-29 | 部分记录展示调整：抽卡记录卡去掉单独「部分记录」区和御主下方重复提示；部分池并入最近抽卡明细标准卡池块，整块红框注明官方限制缺失 N 条；抽卡总结纳入部分池，界面只显示可核实抽数，推定缺失五星标「推定」不显示抽数 | 本次 |
 | 2026-12-29 | 抽卡明细卡也去掉顶部额外上限提示，只在各池行内保留原因（保持原有列表展示） | 本次 |

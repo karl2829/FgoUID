@@ -34,7 +34,7 @@ from .gacha_types import (
     is_story_pool,
 )
 
-REBUILD_VERSION = 8
+REBUILD_VERSION = 9
 PERIOD_START = 2020
 _START_RE = re.compile(r"^\s*(\d{4})")
 
@@ -609,6 +609,19 @@ def build(meta: dict, model: dict, *, now: int | None = None,
     # 该从者作为五星 UP 的普通石抽池，按用户在该池的抽数从多到少排序。
     nums = _gacha_nums(meta)
     raw_times = _raw_pool_times(meta)
+    bag_pools: list[tuple[int, int, str, int, int]] = []
+    for p in pools or []:
+        if not isinstance(p, dict) or str(p.get("gacha_type") or "") != "chargeStone":
+            continue
+        try:
+            gid = int(p.get("id") or 0)
+        except (TypeError, ValueError):
+            continue
+        draws = int(nums.get(gid) or 0)
+        t = int(raw_times.get(gid) or 0)
+        if not gid or draws <= 0 or not t:
+            continue
+        bag_pools.append((t, gid, str(p.get("name") or ""), draws, t))
     candidates: dict[int, list[tuple[int, int, int, dict]]] = {}
     for p in pools or []:
         if not isinstance(p, dict):
@@ -702,6 +715,41 @@ def build(meta: dict, model: dict, *, now: int | None = None,
     unanchored_known = 0
     pick_events = _pick_events()
 
+    def _bag_double_pool(sid: int, first: int, total: int,
+                          known_sum: int) -> dict | None:
+        """福袋双黄推定：同一 11 连同时给出两副本的严格证据组合。
+
+        仅在 total=2、known=1、首次/更新同秒、且该秒唯一对应已抽的同秒
+        chargeStone 福袋时启用；不凭「福袋必有五星」单独推断。
+        """
+        if total != 2 or known_sum != 1 or not first:
+            return None
+        usv = (meta.get("usv_raw") or {}).get(str(sid))
+        if not isinstance(usv, dict):
+            return None
+        try:
+            created = int(usv.get("createdAt") or 0)
+            updated = int(usv.get("updatedAt") or 0)
+        except (TypeError, ValueError):
+            return None
+        if created != first or updated != first:
+            return None
+        matches = [b for b in bag_pools if abs(b[0] - first) <= 1]
+        if len(matches) != 1:
+            return None
+        t, gid, name, draws, started = matches[0]
+        year = int(game_year.year_of(t, starts) or 0)
+        if year < PERIOD_START or year > end_year:
+            return None
+        return {
+            "gacha_id": gid,
+            "name": name,
+            "year": year,
+            "draws": draws,
+            "started_at": started,
+            "kind": "bag_double",
+        }
+
     for sid in sids:
         total = int(current_total.get(sid) or 0)
         first = int(first_ts.get(sid) or 0)
@@ -762,7 +810,13 @@ def build(meta: dict, model: dict, *, now: int | None = None,
                         else:
                             unlocated = residual
                     else:
-                        unlocated = residual
+                        bag_double = _bag_double_pool(sid, first, total, known_sum)
+                        if bag_double:
+                            by = int(bag_double["year"])
+                            inferred_sid[by] = residual
+                            assigned_pool = bag_double
+                        else:
+                            unlocated = residual
 
         unlocated_candidates = []
         unlocated_reason = ""
