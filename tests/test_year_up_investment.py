@@ -129,6 +129,22 @@ def test_compact_up_group_shows_merged_draws():
     assert '<div class="t">年度 UP 投入</div>' in html
 
 
+def test_year_up_card_shows_share_and_hides_explainer():
+    from core.account_card import card_html, card_model
+
+    m = card_model(_rep(), {}, "year")
+    m["year"] = 2026
+    m["mode"] = "year"
+    m["monthly_draws"] = {"2026-01": 2000}
+    html = card_html(m, up_rows=[
+        {"svt_id": 101, "name": "目标A", "draws": 500,
+         "face": "face_101.png", "output": None, "obtain": "uncertain"},
+    ])
+    assert '<span class="uppct">25.0%</span>' in html
+    assert "仅统计单一五星" not in html
+    assert "数据汇总有" not in html
+
+
 def test_all_record_card_does_not_render_up_investment():
     from core.account_card import card_html, card_model
 
