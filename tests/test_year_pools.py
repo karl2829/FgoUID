@@ -130,3 +130,30 @@ def test_stored_year_gift_regular_is_reattributed_to_drawn_banner():
     assert st["self"] == 0 and st["draws"] == 6
     assert abs(st["rate"] - 5 / 6 * 100) < 1e-9
     assert model["year_pools"][0]["draws"] == 606
+
+
+def test_historical_normal_unknown_is_attributed_from_drawn_pool():
+    """往年读档也应按当时抽过的石抽池归属常驻五星，与当年口径一致。"""
+    from core.account_card import refresh_year_pool_attribution
+
+    ts = 1770000000
+    model = {
+        "year": 2026,
+        "year_pools": [{
+            "gid": 0, "kind": "未知", "name": "来源未确定", "draws": 0, "ts": ts,
+            "cards": [{"svt_id": 501900, "src": "unknown", "count": 1,
+                       "pool_id": 0, "ts": ts}],
+        }],
+        "year_stat": {"total": 1, "up": 0, "off": 0, "bag": 0, "self": 0,
+                      "unknown": 1, "draws": 0, "rate": 0.0},
+    }
+    rows = [{"id": 5004000, "name": "2026 推荐召唤", "gacha_type": "stone",
+             "started_at": ts - 3600, "ended_at": ts + 86400,
+             "featured": [999999], "available": []}]
+    meta = {"sync": {"nums": {"5004000": 120}}}
+    refresh_year_pool_attribution(
+        model, meta, pool_rows=rows, categories={501900: "圣晶石常驻"})
+    card = model["year_pools"][0]["cards"][0]
+    assert card["src"] == "off" and int(card["pool_id"]) == 5004000
+    assert model["year_stat"]["unknown"] == 0
+    assert model["year_stat"]["off"] == 1

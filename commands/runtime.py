@@ -2667,11 +2667,13 @@ def userprofile_load(uid, mode: str = "year", year: int | None = None):
             prev = userprofile.load_prev(uid, year)
             if prev is not None:
                 try:
-                    from ..core.account_card import refresh_inferred_sources
+                    from ..core.account_card import (refresh_inferred_sources,
+                                                    refresh_year_pool_attribution)
 
                     meta = userprofile.load_meta(uid) or {}
                     nums = (meta.get("sync") or {}).get("nums") or {}
                     prev = refresh_inferred_sources(prev, draws=nums)
+                    prev = refresh_year_pool_attribution(prev, meta)
                 except Exception:
                     pass
                 return prev
@@ -2720,11 +2722,13 @@ def userprofile_load(uid, mode: str = "year", year: int | None = None):
         model = userprofile.load(uid)
     model = _self_heal_bag(uid, model)
     try:
-        from ..core.account_card import refresh_inferred_sources
+        from ..core.account_card import (refresh_inferred_sources,
+                                        refresh_year_pool_attribution)
 
         meta = userprofile.load_meta(uid) or {}
         nums = (meta.get("sync") or {}).get("nums") or {}
         model = refresh_inferred_sources(model, draws=nums)
+        model = refresh_year_pool_attribution(model, meta)
     except Exception:
         pass
     try:
