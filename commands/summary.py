@@ -105,6 +105,14 @@ async def fgo_year_summary(bot: Bot, ev: Event):
             annual_svt_id = int(annual.get("svt_id") or 0) or None
     except (TypeError, ValueError, AttributeError):
         annual_svt_id = None
+    try:
+        from ..core import year_rebuild as _year_rebuild
+
+        _rb = _year_rebuild.load(uid)
+        if _rb:
+            model = _year_rebuild.supplement_year_model(model, _rb)
+    except Exception:
+        pass
     data = summary_mod.build(model, saved_at=saved_at, region=region_cn,
                              uid=display_uid, annual_svt_id=annual_svt_id,
                              meta=meta)

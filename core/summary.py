@@ -1315,8 +1315,12 @@ def build(model: dict, saved_at: int | None = None,
     # 五星墙：重复多的、早获得的排前面；头像名/地址在这里定死，不依赖记录卡的字段
     wall = []
     for g in sorted(gy, key=lambda g: (-int(g.get("count") or 1),
-                                       int(g.get("ts") or 0)))[:30]:
+                                       int(g.get("ts") or 0))):
+        if len(wall) >= 30:
+            break
         sid = int(g.get("svt_id") or 0)
+        if sid <= 0:
+            continue
         wall.append({
             "svt_id": sid, "name": g.get("name") or "",
             "count": int(g.get("count") or 1),

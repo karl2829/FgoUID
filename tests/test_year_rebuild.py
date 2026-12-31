@@ -535,6 +535,70 @@ def test_year_card_detail_status_includes_bag_unknown_and_gift():
     assert "确定 <b>38</b>" in html
 
 
+def test_supplement_year_model_adds_extra_cards_to_month_and_totals():
+    model = {
+        "year": 2026, "mode": "year",
+        "year_stat": {"total": 1, "up": 1, "off": 0, "bag": 0,
+                      "self": 0, "unknown": 0, "bag_times": 0},
+        "grid_year": [{"svt_id": 1, "name": "A", "count": 1,
+                       "ts": _ts(2026, 1), "src": "up"}],
+    }
+    data = {"supplement": [
+        {"year": 2026, "month": "2026-01", "count": 1, "src": "bag",
+         "svt_id": 0, "name": "福袋未定位"},
+        {"year": 2026, "month": "2026-12", "count": 4, "src": "self",
+         "svt_id": 2, "name": "Gift"},
+        {"year": 2026, "month": "2026-10", "count": 1, "src": "normal",
+         "svt_id": 3, "name": "Story"},
+    ]}
+    out = year_rebuild.supplement_year_model(model, data)
+    st = out["year_stat"]
+    assert st["total"] == 7
+    assert st["bag"] == 1 and st["self"] == 4 and st["normal"] == 1
+    assert sum(int(g.get("count") or 1) for g in out["grid_year"]) == 7
+    assert len(out["grid_year"]) == 4
+
+
+def test_year_card_data_summary_uses_rebuild_supplement():
+    from core.account_card import card_html, card_model
+
+    rep = {
+        "userGame": [{"userId": 1, "name": "测试", "lv": 1}],
+        "userItem": [], "userSvt": [], "userSvtCollection": [],
+        "userGacha": [], "userQuest": [], "userDeck": [],
+    }
+    m = card_model(rep, {}, "year")
+    m["year"] = 2026
+    m["mode"] = "year"
+    m["year_stat"] = {"total": 33, "up": 25, "off": 0, "bag": 5,
+                      "self": 3, "unknown": 0, "bag_times": 7}
+    m["_year_rebuild"] = {
+        "version": 12, "detail_available": True,
+        "period": {"start": 2020, "end": 2027, "partial_end": True},
+        "years": {"2026": {"confirmed": 34, "inferred": 4, "total": 38,
+                           "bag_unknown": 3, "partial": False}},
+        "totals": {"confirmed": 34, "inferred": 4, "unlocated": 0,
+                   "bag_unknown": 3},
+        "servants": {"2801200": {
+            "name": "所罗门", "known": {"2026": 1},
+            "inferred": {"2026": 4}, "unlocated": 0,
+            "assigned_pool": {"kind": "gift", "name": "赠送", "year": 2026},
+        }},
+        "supplement": [
+            {"year": 2026, "month": "2026-01", "count": 1, "src": "bag",
+             "svt_id": 0, "name": "福袋未定位"},
+            {"year": 2026, "month": "2026-12", "count": 4, "src": "self",
+             "svt_id": 2801200, "name": "所罗门"},
+            {"year": 2026, "month": "2026-10", "count": 1, "src": "normal",
+             "svt_id": 2300300, "name": "吉娜可"},
+        ],
+    }
+    html = card_html(m, up_rows=[])
+    assert "五星从者" in html and "41" in html
+    assert "合计 <b>41</b>" in html
+    assert "常驻" in html
+
+
 def test_sidecar_save_load_summary_and_snapshot_isolation(tmp_path, monkeypatch):
     monkeypatch.setattr(year_rebuild.store, "data_dir", lambda: tmp_path)
     data = _run(
