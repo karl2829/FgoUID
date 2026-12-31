@@ -586,7 +586,8 @@ def test_year_five_star_stats_group_by_source_and_missing_note():
     assert "五星统计" in html
     assert "新池" not in html and "老池" not in html
     assert "699抽" in html
-    assert html.index("新从者") < html.index("旧从者")
+    assert html.index("face_200.png") < html.index("face_100.png")
+    assert "赠送从者" in html
     assert "×5" in html                     # 赠送从者精确 1 + 赠送 4
     assert "？" not in html                 # 未识别不再用问号占位卡
     assert "未识别 1 张福袋五星" in html
@@ -595,7 +596,7 @@ def test_year_five_star_stats_group_by_source_and_missing_note():
     assert html.index("<b>UP / 常驻</b>") < html.index("<b>福袋</b>")
     assert html.index("<b>福袋</b>") < html.index("<b>赠送 / 自选</b>")
     assert "+ <span class=\"est\">推定 1 骑</span>" in html
-    assert "实验性功能，数据仅供参考" in html
+    assert "实验性功能，数据不一定准确" in html
 
 
 def test_supplement_year_model_adds_extra_cards_to_month_and_totals():

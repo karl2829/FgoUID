@@ -269,6 +269,8 @@ def test_year_card_uses_year_summary_and_draw_summary_sections():
     ]
     m["year_stat"] = {"total": 9, "up": 5, "off": 1, "bag": 3,
                       "self": 0, "bag_times": 2, "rate": 83.3}
+    m["year_mine"] = 4
+    m["year_all"] = 20
     html = card_html(m)
     assert "数据汇总" in html and "SUMMARY" in html
     assert "五星统计" in html
@@ -277,7 +279,11 @@ def test_year_card_uses_year_summary_and_draw_summary_sections():
     assert "本年小结" not in html
     # 6 / (628 - 22 + 2) = 0.9868% → 0.99%；平均 608 / 6 = 101.3
     assert "0.99" in html and "101.3" in html
-    assert "福袋产出" in html and "自选 / 赠送" in html
+    assert "新增图鉴" in html and "自选 / 赠送" in html
+    assert '新增图鉴</span><span class="dots"></span><span class="v">4<s>骑</s>' in html
+    assert "福袋产出" not in html
+    assert "实验性功能，数据不一定准确" in html
+    assert "今年图鉴 4/20" in html
     assert "628" in html
 
 
