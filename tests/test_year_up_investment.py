@@ -87,7 +87,7 @@ def test_year_up_obtain_states_from_archive_grid():
     assert rows[100]["obtain"] == "uncertain"
 
 
-def test_year_card_has_no_separate_up_section():
+def test_year_card_shows_top10_up_investment():
     from core.account_card import card_html, card_model
 
     m = card_model(_rep(), {}, "year")
@@ -98,9 +98,11 @@ def test_year_card_has_no_separate_up_section():
         for i in range(16)
     ]
     html = card_html(m, up_rows=rows)
-    assert '<div class="t">年度 UP 投入</div>' not in html
+    assert '<div class="t">年度 UP 投入</div>' in html
+    assert "TOP 10 / 共 16 位" in html
+    assert "UP10" in html and "UP11" not in html
     assert '<div class="t">近期卡池</div>' not in html
-    assert "upfill" not in html and "upbar" not in html
+    assert "upfill" in html and "upbar" not in html
 
 
 def test_compact_up_group_shows_merged_draws():
@@ -124,7 +126,7 @@ def test_compact_up_group_shows_merged_draws():
     assert '<div class="ysitem">' in html
     assert '<span class="yscount">×2</span>' in html
     assert '<span class="ysdraw">30抽</span>' in html
-    assert '<div class="t">年度 UP 投入</div>' not in html
+    assert '<div class="t">年度 UP 投入</div>' in html
 
 
 def test_all_record_card_does_not_render_up_investment():

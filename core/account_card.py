@@ -3044,16 +3044,14 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 return 0
 
         def _cat(src: str) -> str:
-            if src == "up":
-                return "up"
             if src == "bag":
                 return "bag"
             if src in ("gift", "pick", "self"):
                 return "gift"
-            return "other"
+            return "up"
 
         groups: dict[str, dict[int, dict]] = {
-            "up": {}, "bag": {}, "gift": {}, "other": {},
+            "up": {}, "bag": {}, "gift": {},
         }
 
         def add_known(sid: int, name: str, count: int, ts: int, src: str) -> None:
@@ -3156,8 +3154,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 f'<div class="ysnote"><b>未识别 {missing_total} 张福袋五星'
                 '（无法确认从者）：</b>' + "".join(miss_rows) + '</div>')
 
-        labels = [("up", "UP"), ("bag", "福袋"), ("gift", "赠送 / 自选"),
-                  ("other", "常驻 / 其他")]
+        labels = [("up", "UP / 常驻"), ("bag", "福袋"), ("gift", "赠送 / 自选")]
         parts = []
         for cat, label in labels:
             rows = list(groups[cat].values())
@@ -3169,10 +3166,14 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             if not rows and not note:
                 continue
             total = sum(int(r.get("count") or 0) for r in rows)
+            est = missing_total if cat == "bag" else 0
+            count_html = f'{total:,} 骑'
+            if est:
+                count_html += f' + <span class="est">推定 {est:,} 骑</span>'
             cards = "".join(_card(r, show_draws=(cat == "up")) for r in rows)
             parts.append(
                 '<div class="ysgroup">'
-                f'<div class="ysgh"><b>{label}</b><span>{total:,} 骑</span></div>'
+                f'<div class="ysgh"><b>{label}</b><span>{count_html}</span></div>'
                 + (f'<div class="ysgrid">{cards}</div>' if rows else "")
                 + note
                 + '</div>')
@@ -3316,6 +3317,42 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         cells = ('<div class="grid">'
                  + "".join(_cell(g) for g in model["grid_year"]) + '</div>')
     up_section = ""
+    if is_year and up_rows:
+        total = len(up_rows)
+        shown = up_rows[:10]
+        max_draws = max((int(r.get("draws") or 0) for r in shown), default=1) or 1
+        sub = f"TOP 10 / 共 {total} 位" if total > 10 else f"共 {total} 位"
+        bits = []
+        for r in shown:
+            draws = int(r.get("draws") or 0)
+            pct = max(2, min(84, round(draws / max_draws * 84))) if max_draws else 0
+            face = esc(str(r.get("face") or ""))
+            output = r.get("output")
+            count = output.get("count") if isinstance(output, dict) else None
+            state = "known" if output is not None else str(r.get("obtain") or "uncertain")
+            out_html = ""
+            if state == "known":
+                badge = (f'<span class="ucnt">×{int(count)}</span>'
+                         if count is not None else "")
+                out_html = (f'<div class="upout"><div class="uo">'
+                            f'<img src="../assets/{face}"></div>{badge}</div>')
+            elif state == "no":
+                out_html = (f'<div class="upout"><div class="uo miss">'
+                            f'<img src="../assets/{face}"></div></div>')
+            bits.append(
+                f'<div class="upr">'
+                f'<div class="upav"><img src="../assets/{face}"></div>'
+                f'<div class="upmain">'
+                f'<div class="uphead"><div class="upname">{esc(str(r.get("name") or ""))}</div>'
+                f'<div class="updraw"><b>{draws:,}</b><s>抽</s></div></div>'
+                f'<div class="upline"><span class="upfill" style="width:{pct}%"></span>'
+                f'{out_html}</div></div></div>')
+        up_section = (
+            '<div class="sec-h"><div class="bar"></div><div class="t">年度 UP 投入</div>'
+            f'<div class="line"></div><div class="n">{sub}</div></div>'
+            f'<div class="ups">{"".join(bits)}</div>'
+            '<div class="uphint">仅统计单一五星 UP 的普通石抽池；多 UP / 特殊 / 福袋 / 常驻不计；'
+            '产出只计目标 UP，数量无法确认时不标数字。</div>')
     pool_title = "历史卡池 TOP 10" if model.get("mode") == "all" else "近期卡池"
     pool_sub = "BY DRAWS" if model.get("mode") == "all" else "RECENT BANNERS"
     pool_rows = "".join(
@@ -3336,6 +3373,9 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         f'<span class="pool">{esc(e["pool"][:18])}</span></div>'
         for e in model["events"])
     card_push_face, _card_push_url = player_identity.push_face(model)
+    grid_footer = ""
+    if detail_status_html or year_sum:
+        grid_footer = ('<div class="yfoot">' + detail_status_html + year_sum + '</div>')
     html = TEMPLATE.read_text(encoding="utf-8")
     for key, val in {
         "NAME": player_identity.name_html(model["name"]),
@@ -3372,8 +3412,8 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         "SUMMARY_SUB": summary_sub,
         "SUMMARY_KV": summary_kv,
         "GRID_TITLE": grid_title,
-        "GRID": ((detail_status_html + cells + year_sum + rebuild_unlocated_html)
-                 if (cells or rebuild_unlocated_html or detail_status_html)
+        "GRID": ((cells + grid_footer + rebuild_unlocated_html)
+                 if (cells or rebuild_unlocated_html or grid_footer)
                  else '<div class="empty">今年还没有五星记录</div>'),
         "GRID_N": str(len(model["grid_year"])),
         "GRID_ALL": str(model.get("year_all", 0)),
@@ -3384,6 +3424,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         "POOL_DRAWS": f"{model['pool_draws']:,}",
         "YEAR": str(model["year"]),
         "TITLE_YEAR": model.get("title_year", str(model["year"])),
+        "EXP_NOTE": ("实验性功能，数据仅供参考" if is_year else ""),
         "TODAY": _stamp(model)[0],
         "DATA_AT": _stamp(model)[1],
         "DATA_CLS": "warn" if _stamp(model)[2] else "",
