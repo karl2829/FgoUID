@@ -126,6 +126,9 @@ def _rebuild_html(model: dict) -> str:
         f'<span class="u">未定位 <b>{int(rb.get("unlocated") or 0):,}</b></span></div>')
     note = ("重建是独立的历史校准（全来源口径，含常驻/剧情池）：确认来自登录快照/逐抽记录，"
             "推定为 UP 池补足，未定位无法匹配年份与 UP 池；不混入上方逐抽/月度统计与 UP 命中率。")
+    if rb.get("unlocated"):
+        note += (f" 未定位中：自选候选 {rb.get('unlocated_self_select', 0)}、"
+                 f"赠送 {rb.get('unlocated_gift', 0)}、其他 {rb.get('unlocated_other', 0)}。")
     if rb.get("partial_end"):
         note += " 当前年度尚未结束。"
     return (

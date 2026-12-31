@@ -3037,6 +3037,9 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                     "未定位为无法匹配年份/UP 池的副本，未计入年度合计。"
                     "重建为全来源口径（含常驻/剧情池），与数据汇总/抽卡总结的"
                     "常驻/剧情池排除口径可能不同。")
+            if rb.get("unlocated"):
+                note += (f" 未定位中：自选候选 {rb.get('unlocated_self_select', 0)}、"
+                         f"赠送 {rb.get('unlocated_gift', 0)}、其他 {rb.get('unlocated_other', 0)}。")
             if rb.get("partial_end"):
                 note += " 当前年度尚未结束。"
             rebuild_section = (
