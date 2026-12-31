@@ -2310,6 +2310,128 @@ def refresh_year_pool_attribution(model: dict, meta: dict | None = None,
     return model
 
 
+def refresh_inferred_sources(model: dict, pool_rows: list[dict] | None = None,
+                             categories: dict[int, str] | None = None) -> dict:
+    """数据层自愈：用获得时间 + 当时开放池反推缺失记录的限定从者来源。
+
+    仅处理 ``src=unknown`` 且无 pool_id 的卡；要求从者类别不是常驻，且获得时间
+    只落在一个「当时开放、UP/可用名单包含该从者」的卡池中。唯一候选才归属；
+    多候选/常驻/找不到候选都保持 unknown，不猜。归属写回 year_pools 的卡与
+    year_stat 来源计数，但**不伪造抽数或福袋次数**（新条目 draws=0）。
+    """
+    if not model:
+        return model
+    pools = model.get("year_pools") or []
+    if not pools:
+        return model
+    if pool_rows is None or categories is None:
+        try:
+            from .db import _conn
+
+            con = _conn()
+            try:
+                if pool_rows is None:
+                    pool_rows = [dict(r) for r in con.execute(
+                        "SELECT id, name, gacha_type, started_at, ended_at, featured, available"
+                        " FROM gacha_names WHERE COALESCE(region,'CN')='CN'")]
+                if categories is None:
+                    categories = {int(r[0]): str(r[1] or "") for r in con.execute(
+                        "SELECT id, gacha FROM servant_entities")}
+            finally:
+                con.close()
+        except Exception:
+            return model
+    if not pool_rows or not categories:
+        return model
+    cats = {int(k): str(v or "") for k, v in (categories or {}).items()}
+    prepared = []
+    for raw in pool_rows:
+        try:
+            gid = int(raw.get("id") if isinstance(raw, dict) else raw["id"])
+            typ = str(raw.get("gacha_type") if isinstance(raw, dict) else raw["gacha_type"] or "")
+            nm = str((raw.get("name") if isinstance(raw, dict) else raw["name"]) or "")
+            st = int((raw.get("started_at") if isinstance(raw, dict) else raw["started_at"]) or 0)
+            ed = int((raw.get("ended_at") if isinstance(raw, dict) else raw["ended_at"]) or 0) or 2 ** 31
+            feats = _ids_set(raw.get("featured") if isinstance(raw, dict) else raw["featured"])
+            avail = _ids_set(raw.get("available") if isinstance(raw, dict) else raw["available"])
+        except Exception:
+            continue
+        if not gid or not st or typ == "friendPoint":
+            continue
+        kind = classify_pool(typ, nm, feats, avail)
+        if is_story_pool(nm):
+            continue
+        prepared.append({"gid": gid, "name": nm, "kind": kind, "st": st, "ed": ed,
+                         "feats": feats, "avail": avail})
+    if not prepared:
+        return model
+    stat = model.get("year_stat") or {}
+    moved = 0
+    for old_group in list(pools):
+        for card in list(old_group.get("cards") or []):
+            if card.get("src") != "unknown" or int(card.get("pool_id") or 0):
+                continue
+            try:
+                sid = int(card.get("svt_id") or 0)
+                ts = int(card.get("ts") or 0)
+            except (TypeError, ValueError):
+                continue
+            if not sid or not ts:
+                continue
+            cat = _normal_servant_category(cats.get(sid))
+            if not cat or cat == "常驻":
+                continue
+            cands = {}
+            for p in prepared:
+                if not (p["st"] <= ts <= p["ed"]):
+                    continue
+                if sid in p["feats"]:
+                    src = source_for(p["kind"], p["feats"], p["avail"], sid)
+                elif p["kind"] == KIND_SPECIAL and sid in p["avail"]:
+                    src = source_for(p["kind"], p["feats"], p["avail"], sid)
+                else:
+                    continue
+                if src in ("unknown", "normal"):
+                    continue
+                cands[p["gid"]] = (p, src)
+            if len(cands) != 1:
+                continue
+            p, src = next(iter(cands.values()))
+            gid = p["gid"]
+            if card in (old_group.get("cards") or []):
+                old_group["cards"].remove(card)
+            card["pool_id"] = gid
+            card["src"] = src
+            card["source_inferred"] = True
+            card["source_evidence"] = "active_pool_window"
+            target = next((e for e in pools if int(e.get("gid") or 0) == gid), None)
+            if target is None:
+                target = {"gid": gid, "name": p["name"], "kind": p["kind"],
+                          "draws": 0, "cards": [], "ts": ts, "source_inferred": True}
+                pools.append(target)
+            target.setdefault("cards", []).append(card)
+            target["ts"] = max(int(target.get("ts") or 0), ts)
+            old_bucket = "unknown"
+            new_bucket = ("self" if src in ("self", "gift", "pick") else src)
+            if old_bucket in stat:
+                stat[old_bucket] = max(0, int(stat.get(old_bucket) or 0)
+                                       - max(1, int(card.get("count") or 1)))
+            if new_bucket in stat:
+                stat[new_bucket] = int(stat.get(new_bucket) or 0) + max(1, int(card.get("count") or 1))
+            if src in ("up", "off"):
+                stat["draws"] = int(stat.get("up") or 0) + int(stat.get("off") or 0)
+                stat["rate"] = (int(stat.get("up") or 0) / stat["draws"] * 100
+                                if stat.get("draws") else 0.0)
+            moved += 1
+    if not moved:
+        return model
+    pools[:] = [e for e in pools if e.get("cards")]
+    pools.sort(key=lambda e: -int(e.get("ts") or 0))
+    model["year_pools"] = pools
+    model["year_stat"] = stat
+    return model
+
+
 def refresh_first_obtain(model: dict, usv: dict | None = None) -> dict:
     """用 userSvt 修正 grid 里的「首次获取时间」。
 

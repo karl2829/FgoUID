@@ -2666,6 +2666,12 @@ def userprofile_load(uid, mode: str = "year", year: int | None = None):
         if not stored or int(stored.get("year") or 0) != int(year):
             prev = userprofile.load_prev(uid, year)
             if prev is not None:
+                try:
+                    from ..core.account_card import refresh_inferred_sources
+
+                    prev = refresh_inferred_sources(prev)
+                except Exception:
+                    pass
                 return prev
 
     if mode == "all":
@@ -2711,6 +2717,12 @@ def userprofile_load(uid, mode: str = "year", year: int | None = None):
     else:
         model = userprofile.load(uid)
     model = _self_heal_bag(uid, model)
+    try:
+        from ..core.account_card import refresh_inferred_sources
+
+        model = refresh_inferred_sources(model)
+    except Exception:
+        pass
     try:
         from ..core.account_card import apply_owned_counts
 
