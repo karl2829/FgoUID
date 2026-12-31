@@ -77,3 +77,14 @@ def test_clearance_reward_is_gift_even_without_pool_rows():
     assert card["source_evidence"] == "servant_category_gift"
     assert m["year_pools"][0]["kind"] == "赠送"
     assert m["year_stat"]["self"] == 1 and m["year_stat"]["unknown"] == 0
+
+
+def test_destiny_order_uses_class_when_draw_record_exists():
+    row = {"id": 5003427, "name": "Destiny Order召唤（额外职阶）",
+           "gacha_type": "chargeStone", "started_at": 50, "ended_at": 150,
+           "featured": "[]", "available": "[]"}
+    m = refresh_inferred_sources(
+        _model(), [row], {100: "期间限定"}, draws={5003427: 30},
+        classes={100: "pretender"})
+    card = m["year_pools"][0]["cards"][0]
+    assert card["src"] == "bag" and card["pool_id"] == 5003427
