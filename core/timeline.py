@@ -28,7 +28,7 @@ def _empty_sources() -> dict[str, int]:
 
 
 def _unlocated_bag_by_month(model: dict, prev_model: dict | None,
-                            axis: list[str]) -> dict[str, int]:
+                            axis: list[str], meta: dict | None = None) -> dict[str, int]:
     """福袋池的「未定位」五星（只知道中了一个五星，星名没匹配到）。
 
     这些是实际抽到的福袋五星，来源明确是 bag，不能因为星级身份未知就从时间轴消失；
@@ -37,6 +37,17 @@ def _unlocated_bag_by_month(model: dict, prev_model: dict | None,
     """
     wanted = set(axis)
     out: dict[str, int] = {}
+    raw_created = {}
+    for g in (((meta or {}).get("sync") or {}).get("gacha_raw") or []):
+        if not isinstance(g, dict):
+            continue
+        try:
+            gid = str(int(g.get("gachaId") or 0))
+            ts = int(g.get("createdAt") or 0)
+        except (TypeError, ValueError):
+            continue
+        if gid and ts:
+            raw_created[gid] = ts
     for mm in (prev_model or {}, model or {}):
         for entry in (mm or {}).get("year_pools") or []:
             if entry.get("kind") != "福袋":
@@ -46,7 +57,8 @@ def _unlocated_bag_by_month(model: dict, prev_model: dict | None,
                     continue
                 if int(card.get("svt_id") or 0):
                     continue
-                ts = int(card.get("ts") or 0)
+                gid = str(entry.get("gid") or entry.get("gacha_id") or "")
+                ts = int(raw_created.get(gid) or card.get("ts") or 0)
                 if not ts:
                     continue
                 mo = _month_of(ts)
@@ -274,7 +286,7 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
                 slot[2] += n
             bucket = src if src in ("up", "off", "bag") else "unknown"
             gy_sources.setdefault(mo, _empty_sources())[bucket] += n
-    unlocated_bag = _unlocated_bag_by_month(model, prev_model, axis)
+    unlocated_bag = _unlocated_bag_by_month(model, prev_model, axis, meta)
     rows, five_total, five_unique = [], 0, 0
     for mo in axis:
         v = gy_months.get(mo)
