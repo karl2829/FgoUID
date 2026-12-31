@@ -131,7 +131,7 @@ def test_compact_up_group_shows_merged_draws():
     assert '<div class="ysgrid">' in html
     assert '<div class="ysitem">' in html
     assert '<span class="yscount">×2</span>' in html
-    assert '<span class="ysdraw">UP 30抽</span>' in html
+    assert '<span class="yssrc up">UP 30抽</span>' in html
     assert html.index('class="ysname"') < html.index('class="ysimg"')
     assert '<div class="t">年度 UP 投入</div>' in html
 
@@ -175,6 +175,7 @@ def test_unknown_source_card_does_not_claim_up_output():
         "face": "face_901900.png", "output": None, "obtain": "no",
     }])
     assert "UP 374抽" not in html
+    assert '<span class="yssrc unknown">未定</span>' in html
     assert ">374<" in html                    # 年度 UP 投入仍显示 374 抽
     assert "未出" in html
     assert "梅塔特隆·贞德" in html
@@ -197,7 +198,29 @@ def test_off_banner_gets_wai_badge_without_fake_up_draws():
         "svt_id": 102, "name": "歪出来的", "draws": 100,
         "face": "face_102.png", "output": None, "obtain": "no",
     }])
-    assert '<span class="ysoff">歪</span>' in html
+    assert '<span class="yssrc off">歪</span>' in html
+    assert '<span class="ysoff">歪</span>' not in html
+    assert "UP 100抽" not in html
+
+
+def test_normal_source_gets_changzhu_badge():
+    from core.account_card import card_html, card_model
+
+    m = card_model(_rep(), {}, "year")
+    m["year"] = 2026
+    m["mode"] = "year"
+    m["year_pools"] = [{
+        "kind": "常驻", "gid": 3, "name": "剧情召唤", "draws": 10,
+        "ts": 1, "cards": [{
+            "svt_id": 104, "name": "大象神", "count": 1,
+            "face": "face_104.png", "ts": 1, "src": "normal", "from": "coll",
+        }],
+    }]
+    html = card_html(m, up_rows=[{
+        "svt_id": 104, "name": "大象神", "draws": 100,
+        "face": "face_104.png", "output": None, "obtain": "no",
+    }])
+    assert '<span class="yssrc normal">常驻</span>' in html
     assert "UP 100抽" not in html
 
 
@@ -220,7 +243,7 @@ def test_mixed_up_and_off_copies_keep_both_markers():
         "svt_id": 103, "name": "混合", "draws": 30,
         "face": "face_103.png", "output": {"count": 1},
     }])
-    assert '<span class="ysdraw">UP 30抽</span>' in html
+    assert '<span class="yssrc up">UP 30抽</span>' in html
     assert '<span class="ysoff">歪</span>' in html
 
 
