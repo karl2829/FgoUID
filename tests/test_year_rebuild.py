@@ -587,7 +587,7 @@ def test_year_five_star_stats_group_by_source_and_missing_note():
     assert "新池" not in html and "老池" not in html
     assert "699抽" in html
     assert html.index("face_200.png") < html.index("face_100.png")
-    assert "赠送从者" in html
+    assert 'class="ysname"' not in html
     assert '<span class="yscount ysctop">×5</span>' in html  # 赠送数量也在右上角
     assert "？" not in html                 # 未识别不再用问号占位卡
     assert "未识别 1 张福袋五星" in html
@@ -781,3 +781,40 @@ def test_year_card_precise_data_has_no_rebuild_panel():
     assert "五星统计" in html
     assert "确定 <b>9</b>" in html and "推定 <b>0</b>" in html
     assert "未定位 <b>0</b>" in html
+
+
+def test_historical_year_model_uses_rebuild_summary_without_fake_draws():
+    from core.account_card import card_html, card_model
+
+    rep = {
+        "userGame": [{"userId": 1, "name": "历史测试", "lv": 1}],
+        "userItem": [], "userSvt": [], "userSvtCollection": [],
+        "userGacha": [], "userQuest": [], "userDeck": [],
+    }
+    base = card_model(rep, {}, "year")
+    rb = {
+        "period": {"start": 2020, "end": 2027, "partial_end": True},
+        "detail_available": True,
+        "years": {"2023": {"confirmed": 2, "inferred": 1, "total": 3,
+                           "bag_unknown": 0, "partial": False}},
+        "totals": {"confirmed": 2, "inferred": 1, "unlocated": 0,
+                   "bag_unknown": 0},
+        "servants": {
+            "100100": {"name": "阿尔托莉雅", "known": {"2023": 2},
+                       "inferred": {}, "unlocated": 0},
+            "402900": {"name": "阿喀琉斯", "known": {},
+                       "inferred": {"2023": 1},
+                       "assigned_pool": {"kind": "up", "name": "池", "year": 2023},
+                       "unlocated": 0},
+        },
+    }
+    hm = year_rebuild.history_model(base, rb, 2023)
+    assert hm["year"] == 2023 and hm["_historical_rebuild"] is True
+    assert hm["_year_rebuild"]["detail_available"] is False
+    html = card_html(hm, up_rows=[])
+    assert "历史重建" in html
+    assert "确认" in html and "推定" in html and "未定位" in html
+    assert "阿尔托莉雅" in html and "阿喀琉斯" in html
+    assert "抽数/出货率不可用" in html
+    assert "最近出金" not in html
+    assert "{{" not in html

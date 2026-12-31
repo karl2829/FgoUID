@@ -273,6 +273,7 @@ def test_year_card_uses_year_summary_and_draw_summary_sections():
     m["year_all"] = 20
     m["grid_year"] = [{"svt_id": i, "from": "coll", "count": 1}
                       for i in range(1, 5)]
+    m["last_five"] = {"days": 1, "after": 2}
     html = card_html(m)
     assert "数据汇总" in html and "SUMMARY" in html
     assert "五星统计" in html
@@ -286,6 +287,7 @@ def test_year_card_uses_year_summary_and_draw_summary_sections():
     assert "福袋产出" not in html
     assert "实验性功能，数据不一定准确" in html
     assert "今年图鉴 4/20" in html
+    assert "最近出金" not in html and "之后约" not in html
     assert "628" in html
 
 

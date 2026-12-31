@@ -460,6 +460,40 @@ def supplement_year_model(model: dict | None, data: dict | None) -> dict:
     return out
 
 
+def history_model(base_model: dict | None, data: dict | None,
+                  year: int) -> dict:
+    """用年度重建侧车为没有完整模型的往年生成展示模型（仅重建口径）。
+
+    不伪造抽数/出货率：数据汇总改显示确认/推定/未定位，五星统计走重建摘要；
+    身份等基础信息沿用当前汇总档。只在侧车已覆盖该年度时返回非空。
+    """
+    if not isinstance(base_model, dict) or not isinstance(data, dict):
+        return {}
+    try:
+        want = int(year)
+    except (TypeError, ValueError):
+        return {}
+    if str(want) not in (data.get("years") or {}):
+        return {}
+    out = copy.deepcopy(base_model)
+    out["mode"] = "year"
+    out["year"] = want
+    out["title_year"] = str(want)
+    out["grid_year"] = []
+    out["year_pools"] = []
+    out["year_pool_draws"] = []
+    out["monthly_draws"] = {}
+    out["year_stat"] = {}
+    out["_historical_rebuild"] = True
+    rb = dict(data)
+    rb["detail_available"] = False
+    out["_year_rebuild"] = rb
+    out.pop("last_five", None)
+    out.pop("_incomplete", None)
+    out.pop("_gap_days", None)
+    return out
+
+
 def summary(uid) -> str:
     data = load(uid)
     if not data:
