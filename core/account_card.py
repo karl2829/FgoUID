@@ -2985,8 +2985,11 @@ def year_up_investment(model: dict, gacha_meta: dict | None = None,
                 if not phase:
                     continue
                 pool_cards = target_by_gid[sid].get(gid) or []
-                known = all(str(c.get("from") or "") == "coll"
-                            for c in pool_cards)
+                # 只有“确实没获得”或“输出数量已知”时才能判 mismatch；
+                # 目标已满宝/缺持有信息时，空池可能只是副本不可见，只能 unverified。
+                row_certain = (output is not None) or (obtain == "no")
+                known = row_certain and all(str(c.get("from") or "") == "coll"
+                                            for c in pool_cards)
                 actual = sum(max(1, int(c.get("count") or 1))
                              for c in pool_cards)
                 minimum = min_guaranteed_outputs(
