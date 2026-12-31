@@ -51,6 +51,21 @@ def test_phase_boundaries_and_minimum_outputs():
     assert pity_history.min_guaranteed_outputs(repeat, 660) == 2
 
 
+def test_uncertain_target_is_unverified_not_mismatch():
+    model = {
+        "mode": "year",   # 没有 grid：不能断言未持有
+        "year_pool_draws": [{"gid": 1, "draws": 330}],
+        "year_pools": [],
+    }
+    gacha = {1: {"kind": "限定", "featured": {100},
+                 "started_at": 1725000000, "ended_at": 1728000000}}
+    svt = {100: {"rarity": 5, "name": "满宝不可见"}}
+    row = year_up_investment(model, gacha, svt, _phases())[0]
+    assert row["pity"]["unverified"] is True
+    assert row["pity"]["mismatch"] is False
+    assert row["pity"]["minimum"] == 1
+
+
 def _model():
     return {
         "mode": "year", "grid": [],
