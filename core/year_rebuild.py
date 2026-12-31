@@ -34,7 +34,7 @@ from .gacha_types import (
     is_story_pool,
 )
 
-REBUILD_VERSION = 6
+REBUILD_VERSION = 7
 PERIOD_START = 2020
 _START_RE = re.compile(r"^\s*(\d{4})")
 
@@ -122,8 +122,129 @@ def _pick_events() -> list[dict]:
     return out
 
 
+def year_pick_version() -> str:
+    """自选规则配置版本：year_pick.json 内容变化后触发重建分类。"""
+    path = Path(__file__).resolve().parent.parent / "overrides" / "year_pick.json"
+    try:
+        return hashlib.sha1(path.read_bytes()).hexdigest()
+    except Exception:
+        return ""
+
+
+def repair_model_counts(model: dict, meta: dict,
+                        starts: dict[int, int] | None = None) -> bool:
+    """用年度末快照回正已有年度模型里被多记的年度计数（只减不增）。
+
+    修复旧版历史年度模型把“生成时当前累计”写进首次获得年度的问题，
+    同时缩减 ``grid_year`` 与 ``year_pools`` 内的数量并重算 ``year_stat``；
+    不修改 ``meta.snapshots``。返回是否发生变化。
+    """
+    if not isinstance(model, dict) or not isinstance(meta, dict):
+        return False
+    try:
+        year = int(model.get("year") or 0)
+    except (TypeError, ValueError):
+        return False
+    if not year or model.get("mode") == "all":
+        return False
+    snaps = meta.get("snapshots") or {}
+    if not isinstance(snaps, dict):
+        return False
+    snap_this = snaps.get(str(year)) or {}
+    snap_prev = snaps.get(str(year - 1)) or {}
+    if not isinstance(snap_this, dict) or not snap_this:
+        return False
+    if not isinstance(snap_prev, dict):
+        snap_prev = {}
+    try:
+        year_start = game_year.year_start(year, starts)
+    except Exception:
+        return False
+    usv = meta.get("usv_raw") or {}
+    first_ts: dict[int, int] = {}
+    if isinstance(usv, dict):
+        for key, val in usv.items():
+            try:
+                if str(key).isdigit():
+                    first_ts[int(key)] = int((val or {}).get("createdAt") or 0)
+            except (TypeError, ValueError, AttributeError):
+                continue
+
+    targets: dict[int, int] = {}
+    for key, val in snap_this.items():
+        if not str(key).isdigit():
+            continue
+        sid = int(key)
+        try:
+            target_total = int(val or 0)
+        except (TypeError, ValueError):
+            continue
+        prev = snap_prev.get(str(sid))
+        base = int(prev) if prev is not None else 0
+        if first_ts.get(sid, 0) and first_ts[sid] < year_start:
+            base = max(base, 1)
+        targets[sid] = max(target_total - max(base, 0), 0)
+
+    changed = False
+
+    def _reduce(rows: list, by_sid: dict[int, int]) -> None:
+        nonlocal changed
+        for sid, target in by_sid.items():
+            group = [r for r in rows if isinstance(r, dict)
+                     and int(r.get("svt_id") or 0) == sid]
+            if not group:
+                continue
+            total = sum(max(int(r.get("count") or 1), 0) for r in group)
+            excess = total - target
+            if excess <= 0:
+                continue
+            for r in reversed(group):
+                if excess <= 0:
+                    break
+                c = max(int(r.get("count") or 1), 0)
+                take = min(c, excess)
+                r["count"] = c - take
+                excess -= take
+            changed = True
+
+    grid = model.get("grid_year")
+    if isinstance(grid, list):
+        _reduce(grid, targets)
+        model["grid_year"] = [r for r in grid
+                              if isinstance(r, dict) and int(r.get("count") or 0) > 0]
+    pools = model.get("year_pools")
+    if isinstance(pools, list):
+        cards = []
+        for p in pools:
+            if isinstance(p, dict) and isinstance(p.get("cards"), list):
+                cards.extend(p["cards"])
+        _reduce(cards, targets)
+        for p in pools:
+            if isinstance(p, dict) and isinstance(p.get("cards"), list):
+                p["cards"] = [c for c in p["cards"] if isinstance(c, dict)
+                              and int(c.get("count") or 0) > 0]
+
+    if changed:
+        counts: dict[str, int] = {}
+        for g in model.get("grid_year") or []:
+            src = str(g.get("src") or "unknown")
+            counts[src] = counts.get(src, 0) + int(g.get("count") or 1)
+        st = dict(model.get("year_stat") or {})
+        st["total"] = sum(counts.values())
+        st["up"] = counts.get("up", 0)
+        st["off"] = counts.get("off", 0)
+        st["bag"] = counts.get("bag", 0)
+        st["self"] = counts.get("self", 0) + counts.get("gift", 0) + counts.get("pick", 0)
+        st["unknown"] = counts.get("unknown", 0)
+        st["draws"] = st["up"] + st["off"]
+        st["rate"] = (st["up"] / st["draws"] * 100) if st["draws"] else 0.0
+        model["year_stat"] = st
+    return changed
+
+
 def needs_rebuild(uid, now: int | None = None,
-                  gacha_version: str | None = None) -> bool:
+                 gacha_version: str | None = None,
+                 pick_version: str | None = None) -> bool:
     """是否需要/可以重新执行首次接入分析。"""
     data = load(uid)
     if not data or data.get("version") != REBUILD_VERSION:
@@ -137,7 +258,10 @@ def needs_rebuild(uid, now: int | None = None,
     if end_year != int(game_year.current_year(now)):
         return True
     current = gacha_data_version() if gacha_version is None else str(gacha_version)
-    return str(data.get("source_gacha_version") or "") != current
+    if str(data.get("source_gacha_version") or "") != current:
+        return True
+    current_pick = year_pick_version() if pick_version is None else str(pick_version)
+    return str(data.get("source_year_pick_version") or "") != current_pick
 
 
 def display_summary(data: dict | None, year=None) -> dict:
@@ -339,7 +463,8 @@ def build(meta: dict, model: dict, *, now: int | None = None,
           five_names: dict[int, str] | None = None,
           pools: list[dict] | None = None,
           starts: dict[int, int] | None = None,
-          gacha_version: str | None = None) -> dict:
+          gacha_version: str | None = None,
+          pick_version: str | None = None) -> dict:
     """生成可写入侧车的重建结果（不修改 meta / model）。"""
     meta = meta or {}
     model = model or {}
@@ -617,7 +742,19 @@ def build(meta: dict, model: dict, *, now: int | None = None,
                     inferred_sid[gy] = residual
                     assigned_pool = {"kind": "gift", "name": "赠送", "year": gy}
                 else:
-                    unlocated = residual
+                    # 活动固定赠送（如所罗门）：旧档里连 gift 行都没有时，仍可按
+                    # year_pick 的 gift_servants 认回赠送年度；不猜普通抽卡池。
+                    gift_years = sorted({int(e["year"]) for e in pick_events
+                                         if int(sid) in (e.get("gift_servants") or set())})
+                    if not gift and gift_years:
+                        gy = gift_years[-1]
+                        if PERIOD_START <= gy <= end_year:
+                            inferred_sid[gy] = residual
+                            assigned_pool = {"kind": "gift", "name": "赠送", "year": gy}
+                        else:
+                            unlocated = residual
+                    else:
+                        unlocated = residual
 
         unlocated_candidates = []
         unlocated_reason = ""
@@ -681,6 +818,8 @@ def build(meta: dict, model: dict, *, now: int | None = None,
         "as_of": now,
         "source_sync_at": _int((meta.get("sync") or {}).get("at")),
         "source_gacha_version": str(gacha_version or ""),
+        "source_year_pick_version": str(pick_version if pick_version is not None
+                                        else year_pick_version()),
         "period": {"start": PERIOD_START, "end": end_year, "partial_end": True},
         "account_start": str(model.get("start") or ""),
         "account_start_year": account_start_year,
@@ -717,7 +856,9 @@ def build_for_account(account, now: int | None = None) -> dict | None:
     if not meta or not model:
         return None
     version = gacha_data_version()
-    data = build(meta, model, now=now, gacha_version=version)
+    pick_version = year_pick_version()
+    data = build(meta, model, now=now, gacha_version=version,
+                 pick_version=pick_version)
     old = load(account)
     if isinstance(old, dict) and old.get("bind_baseline"):
         data["bind_baseline"] = old["bind_baseline"]

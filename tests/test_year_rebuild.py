@@ -280,11 +280,47 @@ def test_unlocated_self_select_candidate_classification():
     assert a["unlocated_reason"] == "self_select_candidate"
     assert {x["year"] for x in a["unlocated_candidates"]} >= {2024, 2025, 2026}
     assert b["unlocated_reason"] == "other"
-    assert c["unlocated_reason"] == "gift" and c["unlocated"] == 4
-    assert data["totals"]["unlocated"] == 6
+    assert c["inferred"] == {"2026": 4} and c["unlocated"] == 0
+    assert data["totals"]["unlocated"] == 2
     assert data["totals"]["unlocated_self_select"] == 1
-    assert data["totals"]["unlocated_gift"] == 4
+    assert data["totals"]["unlocated_gift"] == 0
     assert data["totals"]["unlocated_other"] == 1
+
+
+def test_repair_model_counts_from_snapshots():
+    """存量年度模型：按年末快照缩减多记的首次年/本年计数。"""
+    meta = {
+        "snapshots": {"2026": {"704700": 1}, "2027": {"704700": 2}},
+        "usv_raw": {"704700": {"createdAt": _ts(2026)}},
+    }
+    model = {
+        "year": 2026, "mode": "year",
+        "grid_year": [{"svt_id": 704700, "src": "up", "count": 2}],
+        "year_pools": [{"cards": [{"svt_id": 704700, "src": "up", "count": 2}]}],
+        "year_stat": {"total": 2, "up": 2, "off": 0, "bag": 0,
+                      "self": 0, "unknown": 0, "draws": 2, "rate": 100.0},
+    }
+    before = dict(meta["snapshots"])
+    assert year_rebuild.repair_model_counts(model, meta, starts=STARTS) is True
+    assert model["grid_year"][0]["count"] == 1
+    assert model["year_pools"][0]["cards"][0]["count"] == 1
+    assert model["year_stat"]["total"] == 1 and model["year_stat"]["up"] == 1
+    assert meta["snapshots"] == before
+
+    meta2 = {
+        "snapshots": {"2026": {"404300": 0}, "2027": {"404300": 3}},
+        "usv_raw": {"404300": {"createdAt": _ts(2025)}},
+    }
+    model2 = {
+        "year": 2027, "mode": "year",
+        "grid_year": [{"svt_id": 404300, "src": "off", "count": 3}],
+        "year_pools": [{"cards": [{"svt_id": 404300, "src": "off", "count": 3}]}],
+        "year_stat": {"total": 3, "up": 0, "off": 3, "bag": 0,
+                      "self": 0, "unknown": 0, "draws": 3, "rate": 0.0},
+    }
+    assert year_rebuild.repair_model_counts(model2, meta2, starts=STARTS) is True
+    assert model2["grid_year"][0]["count"] == 2
+    assert model2["year_stat"]["total"] == 2 and model2["year_stat"]["off"] == 2
 
 
 def test_sidecar_save_load_summary_and_snapshot_isolation(tmp_path, monkeypatch):
@@ -301,6 +337,8 @@ def test_sidecar_save_load_summary_and_snapshot_isolation(tmp_path, monkeypatch)
     assert "锚定 1" in year_rebuild.summary("android:100")
     assert year_rebuild.needs_rebuild("android:100", now=NOW, gacha_version="v1") is False
     assert year_rebuild.needs_rebuild("android:100", now=NOW, gacha_version="v2") is True
+    assert year_rebuild.needs_rebuild("android:100", now=NOW,
+                                      gacha_version="v1", pick_version="changed") is True
     future = dict(loaded)
     future["period"] = {"start": 2020, "end": 2028, "partial_end": True}
     assert year_rebuild.needs_rebuild("android:100", now=_ts(2028), gacha_version="v1") is True
