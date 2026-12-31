@@ -2,7 +2,7 @@
 module: login-import
 title: 登录 / 导入
 status: stable
-updated: 2026-12-31
+updated: 2027-01-01
 code: [core/login.py, core/passport.py, core/web_login.py, web/, core/import_json.py, core/import_stage.py, core/import_meta.py, core/journey.py, core/snapshot.py, core/userprofile.py, core/profile_store.py, core/usv.py, commands/login_import.py, commands/runtime.py]
 tests: [tests/test_passport.py, tests/test_web_login.py, tests/test_master_avatar_fallback.py, tests/test_hist_store.py, tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py, tests/test_account_region.py, tests/test_import_stage.py, tests/test_usv_raw.py]
 depends: []
