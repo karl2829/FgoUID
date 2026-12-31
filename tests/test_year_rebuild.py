@@ -783,9 +783,16 @@ def test_year_card_precise_data_has_no_rebuild_panel():
     assert "未定位 <b>0</b>" in html
 
 
-def test_historical_year_model_uses_rebuild_summary_without_fake_draws():
+def test_historical_year_model_uses_rebuild_summary_without_fake_draws(monkeypatch):
     from core.account_card import card_html, card_model
 
+    monkeypatch.setattr(year_rebuild, "_load_context", lambda: (
+        {100100: "阿尔托莉雅", 402900: "阿喀琉斯"},
+        [{"id": 5002329, "name": "池", "gacha_type": "limited",
+          "started_at": _ts(2023, 1, 1), "ended_at": _ts(2024, 1, 1),
+          "featured": {402900}, "available": set()}],
+        STARTS,
+    ))
     rep = {
         "userGame": [{"userId": 1, "name": "历史测试", "lv": 1}],
         "userItem": [], "userSvt": [], "userSvtCollection": [],
@@ -816,14 +823,21 @@ def test_historical_year_model_uses_rebuild_summary_without_fake_draws():
                        "unlocated": 0},
         },
     }
-    hm = year_rebuild.history_model(base, rb, 2023)
+    meta = {
+        "snapshots": {"2026": {"100100": 2, "402900": 1}},
+        "usv_raw": {"100100": {"createdAt": _ts(2023, 2, 1)},
+                    "402900": {"createdAt": _ts(2023, 5, 1)}},
+        "sync": {"nums": {"5002329": 44}},
+    }
+    hm = year_rebuild.history_model(base, rb, 2023, meta=meta)
     assert hm["year"] == 2023 and hm["_historical_rebuild"] is True
     assert hm["_year_rebuild"]["detail_available"] is False
+    assert hm["_target_total"] == hm["_allocated_total"] == 3
     html = card_html(hm, up_rows=[])
     assert hm["year_pools"]
     assert sum(max(1, int(c.get("count") or 1))
                for g in hm["year_pools"] for c in g.get("cards") or []) == 3
-    assert "历史重建" in html
+    assert "历史重建" in html and "估算准确率" in html
     assert "五星统计" in html
     assert "阿尔托莉雅" not in html and "阿喀琉斯" not in html
     assert "抽数/出货率不可用" not in html

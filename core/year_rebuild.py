@@ -464,12 +464,12 @@ def supplement_year_model(model: dict | None, data: dict | None) -> dict:
 
 def history_model(base_model: dict | None, data: dict | None,
                   year: int, meta: dict | None = None) -> dict:
-    """用年度重建侧车 + 历史卡池抽数生成完整展示模型（历史重建口径）。
+    """按目标快照闭合地生成历史年度卡模型。
 
-    把该年度侧车里的全部五星生成 year_pools 卡片，并按 assigned_pool /
-    当年 UP 候选归到具体卡池；找不到唯一候选的归到“来源未确定”组。
-    year_pool_draws、monthly_draws、福袋次数来自 ``sync.nums``；显示上仍按
-    实验性推定，不保证与真实逐抽一致。
+    目标集合：首次获得在 2020-2026 的五星；总账优先使用 2026 年度快照，
+    没有 2026 快照（如 2027 新接入）则使用接入时的当前累计快照。
+    年度重建侧车的 known 作为硬年份证据、assigned_pool/gift 作为候选先验；
+    其余副本在 2020+ 候选卡池间按抽数与来源加权分配，不输出未识别占位。
     """
     if not isinstance(base_model, dict) or not isinstance(data, dict):
         return {}
@@ -480,23 +480,94 @@ def history_model(base_model: dict | None, data: dict | None,
     if str(want) not in (data.get("years") or {}):
         return {}
 
-    def _try_context():
+    def _context():
         try:
             return _load_context()
         except Exception:
             return {}, [], {}
 
-    five_names, pools, starts = _try_context()
+    five_names, pools, starts = _context()
     meta = meta if isinstance(meta, dict) else {}
-    nums = _gacha_nums(meta)
-    try:
-        year_start, year_end = game_year.year_bounds(want, starts)
-    except Exception:
-        year_start, year_end = 0, 0
+    totals: dict[int, int] = {}
+    snaps = meta.get("snapshots") or {}
+    snapshot_year = 0
+    snap26 = snaps.get("2026") if isinstance(snaps, dict) else None
+    if isinstance(snap26, dict) and snap26:
+        snapshot_year = 2026
+        for k, v in snap26.items():
+            try:
+                totals[int(k)] = int(v or 0)
+            except (TypeError, ValueError):
+                continue
+    else:
+        coll = meta.get("coll_raw") or {}
+        if isinstance(coll, dict):
+            for k, v in coll.items():
+                try:
+                    totals[int(k)] = _total_count(v if isinstance(v, dict) else {})
+                except (TypeError, ValueError):
+                    continue
+        try:
+            snapshot_year = int(game_year.current_year(starts=starts or None))
+        except Exception:
+            snapshot_year = 0
+        if snapshot_year <= 0:
+            for k in snaps if isinstance(snaps, dict) else ():
+                if str(k).isdigit():
+                    snapshot_year = max(snapshot_year, int(k))
+        if snapshot_year <= 0:
+            snapshot_year = 2026
 
+    first_ts: dict[int, int] = {}
+    usv = meta.get("usv_raw") or {}
+    if isinstance(usv, dict):
+        for k, v in usv.items():
+            try:
+                sid = int(k)
+                ts = int((v or {}).get("createdAt") or 0)
+            except (TypeError, ValueError, AttributeError):
+                continue
+            if sid and ts:
+                first_ts[sid] = ts
+    for g in (base_model.get("grid") or []):
+        try:
+            sid, ts = int(g.get("svt_id") or 0), int(g.get("ts") or 0)
+        except (TypeError, ValueError):
+            continue
+        if sid and ts and sid not in first_ts:
+            first_ts[sid] = ts
+
+    target: dict[int, int] = {}
+    first_year_of: dict[int, int] = {}
+    for sid, total in totals.items():
+        if total <= 0:
+            continue
+        if five_names and sid not in five_names:
+            continue
+        ts = int(first_ts.get(sid) or 0)
+        if not ts:
+            continue
+        try:
+            fy = int(game_year.year_of(ts, starts or None) or 0)
+        except Exception:
+            fy = 0
+        if 2020 <= fy <= 2026:
+            target[sid] = int(total)
+            first_year_of[sid] = fy
+    if not target:
+        return {}
+
+    ymax = max([snapshot_year] + [int(x) for x in (2020, 2026, want)])
+    try:
+        year_start, _ = game_year.year_bounds(2020, starts or None)
+    except Exception:
+        year_start = 0
+
+    nums = _gacha_nums(meta)
     pool_rows: list[dict] = []
+    draws_by_year: dict[int, list[dict]] = {}
+    monthly_by_year: dict[int, dict[str, int]] = {}
     pool_info: dict[int, dict] = {}
-    monthly_draws: dict[str, int] = {}
     for p in pools:
         if not isinstance(p, dict):
             continue
@@ -505,7 +576,7 @@ def history_model(base_model: dict | None, data: dict | None,
             st = int(p.get("started_at") or 0)
         except (TypeError, ValueError):
             continue
-        if not gid or not st or not (year_start <= st < year_end):
+        if not gid or not st:
             continue
         gtype = str(p.get("gacha_type") or "")
         if gtype == "friendPoint":
@@ -513,250 +584,413 @@ def history_model(base_model: dict | None, data: dict | None,
         draws = int(nums.get(gid) or 0)
         if draws <= 0:
             continue
-        name = str(p.get("name") or "").replace("\n", " ").strip()
+        try:
+            py = int(game_year.year_of(st, starts or None) or 0)
+        except Exception:
+            py = 0
+        if not (2020 <= py <= ymax):
+            continue
+        name = str(p.get("name") or "").replace("\n", " ").strip() or f"#{gid}"
         feats = p.get("featured") or set()
         avail = p.get("available") or set()
         kind = classify_pool(gtype, name, feats, avail)
         if kind == KIND_FRIEND:
             continue
         row = {
-            "gid": gid,
-            "name": name or f"#{gid}",
-            "kind": kind,
-            "draws": draws,
-            "ts": st,
-            "_type": gtype,
-            "_featured": set(feats),
-            "_available": set(avail),
+            "gid": gid, "name": name, "kind": kind, "draws": draws,
+            "ts": st, "year": py, "gtype": gtype,
+            "featured": set(feats), "available": set(avail),
+            "ended_at": int(p.get("ended_at") or 0),
         }
         pool_rows.append(row)
         pool_info[gid] = row
+        draws_by_year.setdefault(py, []).append({
+            "gid": gid, "name": name, "kind": kind, "draws": draws, "ts": st,
+        })
         try:
-            month = game_year.month_key(st, starts)
+            mo = game_year.month_key(st, starts or None)
         except Exception:
-            month = ""
-        if month:
-            monthly_draws[month] = monthly_draws.get(month, 0) + draws
+            mo = ""
+        if mo:
+            monthly_by_year.setdefault(py, {})[mo] = (
+                monthly_by_year.setdefault(py, {}).get(mo, 0) + draws)
 
-    # 该年度内以该从者为五星 UP 的候选池，按抽数从多到少；用于给缺失池的确认卡找候选。
-    candidates: dict[int, list[dict]] = {}
-    for row in pool_rows:
-        for sid in row.get("_featured") or set():
+    # 以重建侧车作为证据：known 年数量作为硬约束，assigned_pool 作为池先验，
+    # gift 作为独立赠送事件；其余不动。
+    servants = data.get("servants") or {}
+    gift_counts: dict[tuple[int, int], int] = {}
+    for x in data.get("supplement") or []:
+        if not isinstance(x, dict):
+            continue
+        try:
+            sid = int(x.get("svt_id") or 0)
+            yy = int(x.get("year") or 0)
+            cnt = int(x.get("count") or 0)
+        except (TypeError, ValueError):
+            continue
+        if sid and 2020 <= yy <= ymax and cnt > 0 and str(x.get("src") or "") == "gift":
+            gift_counts[(sid, yy)] = gift_counts.get((sid, yy), 0) + cnt
+
+    target_set = set(target)
+    candidates: dict[int, dict[tuple[int, int, str], dict]] = {}
+    fallback_events: dict[tuple[int, int], dict] = {}
+
+    def _event(sid: int, row: dict, src: str, factor: float,
+               prior: float = 1.0, cap: int = 0, cap_min: int = 0) -> dict:
+        cap = max(int(cap or 0), int(cap_min or 0))
+        if cap <= 0:
+            cap = max(1, int(row.get("draws") or 1))
+        return {
+            "sid": sid, "year": int(row.get("year") or 0),
+            "gid": int(row.get("gid") or 0), "name": str(row.get("name") or ""),
+            "kind": str(row.get("kind") or "未知"), "source": src,
+            "ts": int(row.get("ts") or 0), "cap": cap,
+            "weight": max(1e-6, float(row.get("draws") or 1) * factor * prior),
+            "taken": 0, "prior": prior > 1.0,
+        }
+
+    for sid in target:
+        ts = first_ts.get(sid) or 0
+        fy = first_year_of[sid]
+        row_s = servants.get(str(sid)) if isinstance(servants, dict) else None
+        ap = (row_s or {}).get("assigned_pool") if isinstance(row_s, dict) else None
+        evs: dict[tuple[int, int, str], dict] = {}
+        for row in pool_rows:
+            if int(row["year"]) < fy or int(row["year"]) > ymax:
+                continue
+            ended = int(row.get("ended_at") or 0)
+            if ts and ended and ended < ts:
+                continue
+            if sid not in row["featured"] and sid not in row["available"]:
+                continue
             try:
-                sid = int(sid)
+                src = source_for(str(row["kind"]), row["featured"],
+                                 row["available"], sid)
+            except Exception:
+                src = "unknown"
+            if src == "unknown":
+                continue
+            factor = {"up": 1.0, "bag": 1.0, "off": 0.15,
+                      "normal": 0.05}.get(src, 0.05)
+            prior = 1.0
+            if isinstance(ap, dict):
+                try:
+                    if int(ap.get("year") or 0) == int(row["year"]) and int(ap.get("gacha_id") or 0) == int(row["gid"]):
+                        prior = 8.0
+                except (TypeError, ValueError):
+                    pass
+            ev = _event(sid, row, src, factor, prior, int(row["draws"]))
+            evs[(int(row["year"]), int(row["gid"]), src)] = ev
+        # assigned_pool 即使不在当年池列表中，也作为候选事件并提高先验。
+        if isinstance(ap, dict):
+            try:
+                ay = int(ap.get("year") or 0)
+                agid = int(ap.get("gacha_id") or 0)
+            except (TypeError, ValueError):
+                ay, agid = 0, 0
+            if ay and 2020 <= ay <= ymax and agid:
+                kind = str(ap.get("kind") or "")
+                src = "gift" if kind == "gift" else ("bag" if kind in ("bag", "bag_double") else "up")
+                key = (ay, agid, src)
+                if key not in evs:
+                    row = pool_info.get(agid) or {
+                        "gid": agid, "name": str(ap.get("name") or f"#{agid}"),
+                        "kind": "福袋" if src == "bag" else ("赠送" if src == "gift" else "限定"),
+                        "draws": int(ap.get("draws") or 1), "year": ay,
+                        "ts": int(ap.get("started_at") or 0), "ended_at": 0,
+                    }
+                    evs[key] = _event(sid, row, src, 1.0, 12.0,
+                                      int(ap.get("draws") or row.get("draws") or 1))
+        # 赠送候选
+        for yy in range(fy, ymax + 1):
+            cnt = int(gift_counts.get((sid, yy)) or 0)
+            if cnt <= 0:
+                continue
+            key = (yy, 0, "gift")
+            if key in evs:
+                continue
+            evs[key] = {
+                "sid": sid, "year": yy, "gid": 0, "name": "赠送",
+                "kind": "赠送", "source": "gift", "ts": 0,
+                "cap": max(cnt, 1), "weight": max(8.0, cnt * 8.0),
+                "taken": 0, "prior": True,
+            }
+        if not evs:
+            evs[(fy, 0, "unknown")] = {
+                "sid": sid, "year": fy, "gid": 0, "name": "来源未确定",
+                "kind": "未知", "source": "unknown", "ts": ts,
+                "cap": max(1, int(target[sid])), "weight": 1.0,
+                "taken": 0, "prior": False,
+            }
+        candidates[sid] = evs
+
+    def _take(n: int, evs: list[dict]) -> list[tuple[dict, int]]:
+        """按权重把 n 张副本分配进事件，保持整数和容量上限。"""
+        rem = int(n)
+        out: list[tuple[dict, int]] = []
+        while rem > 0:
+            elig = [e for e in evs if e["taken"] < e["cap"] and e["weight"] > 0]
+            if not elig:
+                break
+            tw = sum(float(e["weight"]) for e in elig) or float(len(elig))
+            quotas = [(rem * float(e["weight"]) / tw, e) for e in elig]
+            adds: dict[int, int] = {}
+            used = 0
+            for q, e in quotas:
+                add = min(int(q), e["cap"] - e["taken"])
+                if add > 0:
+                    adds[id(e)] = add
+                    used += add
+            if used == 0:
+                e = max(elig, key=lambda x: (float(x["weight"]),
+                                             x["cap"] - x["taken"]))
+                adds[id(e)] = 1
+                used = 1
+            else:
+                left = rem - used
+                if left > 0:
+                    fracs = sorted(
+                        ((q - int(q), e) for q, e in quotas),
+                        key=lambda z: (-z[0], -float(z[1]["weight"]))
+                    )
+                    for _frac, e in fracs:
+                        if left <= 0:
+                            break
+                        room = e["cap"] - e["taken"] - adds.get(id(e), 0)
+                        if room > 0:
+                            adds[id(e)] = adds.get(id(e), 0) + 1
+                            left -= 1
+                    used = sum(adds.values())
+            if used <= 0:
+                break
+            for q, e in quotas:
+                add = adds.get(id(e), 0)
+                if add > 0:
+                    e["taken"] += add
+                    out.append((e, add))
+            rem -= used
+        return out
+
+    def _event_confidence(ev: dict) -> float:
+        src = str(ev.get("source") or "unknown")
+        if ev.get("prior"):
+            return 0.80
+        if src == "gift":
+            return 0.80
+        if src == "bag":
+            return 0.60
+        if src in ("up", "off", "normal"):
+            return 0.65
+        return 0.25
+
+    alloc_by_year: dict[int, list[dict]] = {}
+    alloc_all: list[dict] = []
+
+    def _record(sid: int, ev: dict, count: int, confidence: float,
+                evidence: str) -> None:
+        if count <= 0:
+            return
+        item = {
+            "sid": int(sid), "year": int(ev.get("year") or 0),
+            "gid": int(ev.get("gid") or 0), "name": str(ev.get("name") or ""),
+            "kind": str(ev.get("kind") or "未知"), "source": str(ev.get("source") or "unknown"),
+            "count": int(count), "confidence": float(confidence),
+            "evidence": evidence, "ts": int(ev.get("ts") or 0),
+        }
+        alloc_by_year.setdefault(item["year"], []).append(item)
+        alloc_all.append(item)
+
+    for sid, total in target.items():
+        total = int(total)
+        fy = first_year_of[sid]
+        row_s = servants.get(str(sid)) if isinstance(servants, dict) else None
+        known = (row_s or {}).get("known") if isinstance(row_s, dict) else {}
+        evs = candidates[sid]
+        remaining = total
+        # known 年份先按硬约束分配；数量不超过目标总数。
+        for y_s, k_s in sorted((known or {}).items(),
+                               key=lambda kv: int(kv[0]) if str(kv[0]).isdigit() else 0):
+            try:
+                yy, kk = int(y_s), int(k_s or 0)
             except (TypeError, ValueError):
                 continue
-            candidates.setdefault(sid, []).append(row)
-
-    def _pool_from_assigned(sid: int, ap: dict | None) -> dict | None:
-        if not isinstance(ap, dict):
-            return None
-        try:
-            ay = int(ap.get("year") or 0)
-            gid = int(ap.get("gacha_id") or 0)
-        except (TypeError, ValueError):
-            return None
-        if ay != want or not gid:
-            return None
-        info = pool_info.get(gid)
-        if info:
-            return info
-        name = str(ap.get("name") or "").replace("\n", " ").strip() or f"#{gid}"
-        kind = str(ap.get("kind") or "")
-        if kind == "bag_double":
-            kind = KIND_BAG
-        if kind not in (KIND_BAG, KIND_NORMAL, KIND_SPECIAL, "限定"):
-            kind = "限定"
-        row = {
-            "gid": gid, "name": name, "kind": kind,
-            "draws": int(ap.get("draws") or 0),
-            "ts": int(ap.get("started_at") or 0),
-            "_featured": set(), "_available": set(), "_type": "",
-        }
-        pool_info[gid] = row
-        pool_rows.append(row)
-        return row
-
-    def _candidate(sid: int, ts: int) -> dict | None:
-        cands = candidates.get(sid) or []
-        if not cands:
-            return None
-        if ts:
-            dated = [r for r in cands if int(r.get("ts") or 0) <= ts]
-            if dated:
-                cands = dated
-        return max(cands, key=lambda r: (int(r.get("draws") or 0),
-                                         int(r.get("ts") or 0)))
-
-    def _month_ts(month: str) -> int:
-        try:
-            return int(time.mktime((int(month[:4]), int(month[5:7]),
-                                    1, 12, 0, 0, 0, 0, -1)))
-        except (TypeError, ValueError, OverflowError):
-            return 0
-
-    # 先把侧车里该年度全部五星生成卡片。supplement 已包含确认差额 + 推定副本；
-    # 对早期年份没有完整模型，它是该年度全部五星的来源。
-    raw_items = [x for x in (data.get("supplement") or [])
-                 if isinstance(x, dict) and _int(x.get("year")) == want
-                 and _int(x.get("count")) > 0]
-    servants = data.get("servants") or {}
-    first_collection = 0
-    for sid_s, row_s in servants.items():
-        if not isinstance(row_s, dict):
-            continue
-        try:
-            sid = int(sid_s)
-        except (TypeError, ValueError):
-            continue
-        fts = _int(row_s.get("first_obtained"))
-        if fts and game_year.year_of(fts, starts) == want:
-            first_collection += 1
-
-    cards_by_group: dict[str, dict] = {}
-
-    def _group(key: str, **kw) -> dict:
-        ent = cards_by_group.get(key)
-        if ent is None:
-            ent = cards_by_group[key] = {
-                "gid": int(kw.get("gid") or 0),
-                "name": kw.get("name") or key,
-                "kind": kw.get("kind") or "未知",
-                "draws": int(kw.get("draws") or 0),
-                "ts": int(kw.get("ts") or 0),
-                "cards": [],
+            if kk <= 0 or yy < fy or yy < 2020 or yy > ymax:
+                continue
+            kk = min(kk, remaining)
+            if kk <= 0:
+                break
+            yevs = [e for e in evs.values() if int(e["year"]) == yy]
+            if not yevs:
+                yevs = [{
+                    "sid": sid, "year": yy, "gid": 0, "name": "来源未确定",
+                    "kind": "未知", "source": "unknown", "ts": first_ts.get(sid, 0),
+                    "cap": max(1, kk), "weight": 1.0, "taken": 0, "prior": False,
+                }]
+                evs[(yy, 0, "unknown")] = yevs[0]
+            parts = _take(kk, yevs)
+            used = sum(c for _, c in parts)
+            for ev, c in parts:
+                _record(sid, ev, c, 0.95, "known_year")
+            remaining -= used
+        # 第一张必须在首次获得年份；没有硬证据时强制一张。
+        if remaining > 0 and not any(a["sid"] == sid and a["year"] == fy
+                                     for a in alloc_all):
+            fevs = [e for e in evs.values() if int(e["year"]) == fy]
+            if not fevs:
+                ev = {
+                    "sid": sid, "year": fy, "gid": 0, "name": "来源未确定",
+                    "kind": "未知", "source": "unknown", "ts": first_ts.get(sid, 0),
+                    "cap": max(1, total), "weight": 1.0, "taken": 0, "prior": False,
+                }
+                evs[(fy, 0, "unknown")] = ev
+                fevs = [ev]
+            first_ev = None
+            ts = first_ts.get(sid) or 0
+            if ts:
+                fit = [e for e in fevs if int(e.get("ts") or 0) and
+                       int(e["ts"]) <= ts and
+                       (not int(e.get("ts") or 0) or True)]
+                if fit:
+                    first_ev = max(fit, key=lambda e: (float(e["weight"]), -int(e["ts"] or 0)))
+            if first_ev is None:
+                first_ev = max(fevs, key=lambda e: float(e["weight"]))
+            parts = _take(1, [first_ev])
+            if not parts:
+                ev = {
+                    "sid": sid, "year": fy, "gid": 0, "name": "来源未确定",
+                    "kind": "未知", "source": "unknown", "ts": ts,
+                    "cap": max(1, total), "weight": 1.0, "taken": 0, "prior": False,
+                }
+                evs[(fy, 0, "unknown")] = ev
+                parts = _take(1, [ev])
+            for ev, c in parts:
+                _record(sid, ev, c, 0.90, "first_obtained")
+                remaining -= c
+        if remaining > 0:
+            parts = _take(remaining, list(evs.values()))
+            for ev, c in parts:
+                _record(sid, ev, c, _event_confidence(ev), "weighted")
+                remaining -= c
+        if remaining > 0:
+            ev = {
+                "sid": sid, "year": fy, "gid": 0, "name": "来源未确定",
+                "kind": "未知", "source": "unknown", "ts": first_ts.get(sid, 0),
+                "cap": remaining, "weight": 1.0, "taken": 0, "prior": False,
             }
-        return ent
+            evs[(fy, 0, "unknown")] = ev
+            parts = _take(remaining, [ev])
+            for ev, c in parts:
+                _record(sid, ev, c, 0.20, "fallback")
+                remaining -= c
 
-    def _add_card(x: dict) -> None:
-        sid = _int(x.get("svt_id"))
-        cnt = max(1, _int(x.get("count")))
-        raw_src = str(x.get("src") or "unknown")
-        name = str(x.get("name") or (five_names.get(sid) if sid else "") or "")
-        ts = _int(x.get("ts")) or _month_ts(str(x.get("month") or ""))
-        row_s = servants.get(str(sid)) if sid else None
-        ap = (row_s or {}).get("assigned_pool") if isinstance(row_s, dict) else None
-        info = None
-        src = raw_src
-        if raw_src == "gift":
-            src = "gift"
-            grp = _group("gift", name="赠送", kind="赠送", ts=ts)
-        elif raw_src == "bag":
-            src = "bag"
-            info = _pool_from_assigned(sid, ap)
-            if info is not None:
-                grp = _group(f"g:{info['gid']}", gid=info["gid"],
-                             name=info["name"], kind=info.get("kind") or KIND_BAG,
-                             draws=info.get("draws") or 0, ts=info.get("ts") or ts)
-            else:
-                grp = _group("bag_unknown", name="福袋未定位", kind="福袋", ts=ts)
-        elif raw_src in ("up", "normal"):
-            info = _pool_from_assigned(sid, ap)
-            if info is None and sid:
-                info = _candidate(sid, ts)
-            if info is not None:
-                if raw_src == "up":
-                    src = "up"
-                else:
-                    src = source_for(str(info.get("kind") or ""),
-                                     info.get("_featured"), info.get("_available"), sid)
-                    if src not in ("up", "off", "normal", "unknown"):
-                        src = "unknown"
-                    if src == "bag":
-                        src = "bag"
-                grp = _group(f"g:{info['gid']}", gid=info["gid"],
-                             name=info["name"], kind=info.get("kind") or "任意",
-                             draws=info.get("draws") or 0, ts=info.get("ts") or ts)
-            else:
-                src = "unknown" if raw_src == "normal" else "unknown"
-                grp = _group("unknown", name="来源未确定", kind="未知", ts=ts)
+    # 兜底闭合：任何从者分配数与快照不等时，用未确定事件补齐（正常不应触发）。
+    for sid, total in target.items():
+        got = sum(int(a["count"]) for a in alloc_all if int(a["sid"]) == sid)
+        diff = int(total) - got
+        if diff > 0:
+            ev = {"year": first_year_of.get(sid, 2020), "gid": 0,
+                  "name": "来源未确定", "kind": "未知", "source": "unknown",
+                  "ts": first_ts.get(sid, 0)}
+            for _ in range(diff):
+                _record(sid, ev, 1, 0.20, "fallback")
+    if want < 2020 or want > ymax:
+        return {}
+    year_allocs = alloc_by_year.get(want) or []
+    by_sid: dict[int, int] = {}
+    for a in alloc_all:
+        by_sid[int(a["sid"])] = by_sid.get(int(a["sid"]), 0) + int(a["count"])
+
+    # 该年度池抽数（所有池，不只含五星的池）。
+    ypd = list(draws_by_year.get(want) or [])
+    ypd.sort(key=lambda x: (-int(x.get("ts") or 0), int(x.get("gid") or 0)))
+    ypd_by_gid = {int(x["gid"]): x for x in ypd}
+    monthly = dict(monthly_by_year.get(want) or {})
+
+    groups: dict[str, dict] = {}
+    for a in year_allocs:
+        sid = int(a["sid"])
+        gid = int(a["gid"])
+        src = str(a["source"])
+        if gid > 0:
+            key = f"g:{gid}"
+            info = pool_info.get(gid) or {}
+            name = str(a.get("name") or info.get("name") or f"#{gid}")
+            kind = str(a.get("kind") or info.get("kind") or "限定")
+            draws = int((ypd_by_gid.get(gid) or {}).get("draws") or info.get("draws") or 0)
+            ts = int(info.get("ts") or a.get("ts") or 0)
+        elif src == "gift":
+            key = "gift"
+            name, kind, draws, ts = "赠送", "赠送", 0, int(a.get("ts") or 0)
+        elif src == "bag":
+            key = "bag_unknown"
+            name, kind, draws, ts = "福袋未定位", "福袋", 0, int(a.get("ts") or 0)
         else:
-            src = "unknown"
-            grp = _group("unknown", name="来源未确定", kind="未知", ts=ts)
-        card = {
+            key = "unknown"
+            name, kind, draws, ts = "来源未确定", "未知", 0, int(a.get("ts") or 0)
+        ent = groups.get(key)
+        if ent is None:
+            ent = groups[key] = {
+                "gid": gid, "name": name, "kind": kind, "draws": draws,
+                "ts": ts, "cards": [],
+            }
+        ent["cards"].append({
             "svt_id": sid,
-            "name": name,
-            "count": cnt,
-            "ts": ts,
-            "pool_id": int(info.get("gid") or 0) if info is not None else 0,
+            "name": str(five_names.get(sid) or a.get("name") or sid),
+            "count": int(a["count"]),
+            "ts": int(a.get("ts") or 0),
+            "pool_id": gid,
             "src": src,
             "from": "coll",
-            "face": f"face_{sid}.png" if sid else "",
-            "face_url": (f"https://static.atlasacademy.io/JP/Faces/f_{sid}0.png"
-                         if sid else ""),
+            "face": f"face_{sid}.png",
+            "face_url": f"https://static.atlasacademy.io/JP/Faces/f_{sid}0.png",
             "owned": True,
-        }
-        if not sid:
-            card["name"] = name or "福袋未定位"
-            card["unknown"] = True
-        grp["cards"].append(card)
-        if ts and (not grp["ts"] or ts < grp["ts"]):
-            grp["ts"] = grp["ts"] or ts
-
-    for x in raw_items:
-        _add_card(x)
-
-    # 若侧车有未具名福袋但 supplement 没带出来，也补一张未定位卡。
-    bag_unknown = _int((data.get("bag_unknown") or {}).get(str(want)))
-    if bag_unknown:
-        have_unknown = sum(
-            max(1, int(c.get("count") or 1))
-            for g in cards_by_group.values() for c in g.get("cards") or []
-            if not int(c.get("svt_id") or 0))
-        if have_unknown < bag_unknown:
-            grp = _group("bag_unknown", name="福袋未定位", kind="福袋")
-            grp["cards"].append({
-                "svt_id": 0, "name": "福袋未定位", "count": bag_unknown - have_unknown,
-                "ts": 0, "pool_id": 0, "src": "bag", "from": "coll",
-                "face": "", "face_url": "", "owned": True, "unknown": True,
-            })
-
-    year_pools = list(cards_by_group.values())
-    # 卡片组按时间倒序；没有时间的排最后。
+        })
+    year_pools = list(groups.values())
     year_pools.sort(key=lambda e: (-int(e.get("ts") or 0), -int(e.get("gid") or 0)))
 
-    year_pool_draws = [
-        {k: v for k, v in row.items() if not k.startswith("_")}
-        for row in pool_rows
-    ]
-    year_pool_draws.sort(key=lambda p: (-int(p.get("ts") or 0), int(p.get("gid") or 0)))
-
-    total = sum(max(1, int(c.get("count") or 1))
-                for g in year_pools for c in g.get("cards") or [])
     counts = {"up": 0, "off": 0, "normal": 0, "unknown": 0,
               "bag": 0, "gift": 0}
-    for g in year_pools:
-        for c in g.get("cards") or []:
-            src = str(c.get("src") or "unknown")
-            if src in counts:
-                counts[src] += max(1, int(c.get("count") or 1))
-            else:
-                counts["unknown"] += max(1, int(c.get("count") or 1))
-    bag_times = sum(1 for p in year_pool_draws if p.get("kind") == KIND_BAG)
+    total = 0
+    conf_weighted = 0.0
+    for a in year_allocs:
+        c = int(a["count"])
+        total += c
+        src = str(a["source"])
+        if src in counts:
+            counts[src] += c
+        else:
+            counts["unknown"] += c
+        conf_weighted += c * float(a["confidence"])
+    accuracy = (conf_weighted / total) if total else 0.0
+    bag_times = sum(1 for p in ypd if p.get("kind") == KIND_BAG)
+    fc = 0
+    for sid, fy in first_year_of.items():
+        if int(fy) == want and int(target.get(sid) or 0) > 0:
+            fc += 1
+
     out = copy.deepcopy(base_model)
     out["mode"] = "year"
     out["year"] = want
     out["title_year"] = str(want)
     out["grid_year"] = []
     out["year_pools"] = year_pools
-    out["year_pool_draws"] = year_pool_draws
-    out["monthly_draws"] = monthly_draws
+    out["year_pool_draws"] = ypd
+    out["monthly_draws"] = monthly
     out["year_stat"] = {
         "total": total,
-        "up": counts["up"],
-        "off": counts["off"],
-        "normal": counts["normal"],
-        "unknown": counts["unknown"],
-        "bag": counts["bag"],
-        "self": counts["gift"],
-        "bag_times": bag_times,
-        "bag_unknown": bag_unknown,
+        "up": counts["up"], "off": counts["off"], "normal": counts["normal"],
+        "unknown": counts["unknown"], "bag": counts["bag"],
+        "self": counts["gift"], "bag_times": bag_times,
     }
     out["year_mine"] = 0
     out["year_all"] = 0
-    out["_first_collection"] = first_collection
+    out["_first_collection"] = fc
     out["_historical_rebuild"] = True
     out["_history_model"] = True
+    out["_accuracy"] = accuracy
+    out["_target_snapshot_year"] = snapshot_year
+    out["_target_total"] = sum(int(v) for v in target.values())
+    out["_allocated_total"] = sum(int(a["count"]) for a in alloc_all)
     rb = dict(data)
     rb["detail_available"] = False
     out["_year_rebuild"] = rb
