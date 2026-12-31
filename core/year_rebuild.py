@@ -646,8 +646,29 @@ def history_model(base_model: dict | None, data: dict | None,
             "kind": str(row.get("kind") or "未知"), "source": src,
             "ts": int(row.get("ts") or 0), "cap": cap,
             "weight": max(1e-6, float(row.get("draws") or 1) * factor * prior),
-            "taken": 0, "prior": prior > 1.0,
+            "taken": 0, "prior": prior > 1.0, "fallback": False,
         }
+
+    def _fallback_pool_event(sid: int, yy: int) -> dict | None:
+        """没有可验证候选池时，用当年实际抽过的池中最大抽数兜底（低置信度）。"""
+        cand = [r for r in pool_rows if int(r["year"]) == int(yy)]
+        if not cand:
+            return None
+        ts = int(first_ts.get(sid) or 0)
+        if ts and int(yy) == int(first_year_of.get(sid) or 0):
+            live = [r for r in cand
+                    if int(r.get("ts") or 0) <= ts
+                    and (not int(r.get("ended_at") or 0)
+                         or int(r["ended_at"]) >= ts)]
+            if live:
+                cand = live
+        row = max(cand, key=lambda r: (int(r.get("draws") or 0),
+                                       int(r.get("ts") or 0)))
+        kind = str(row.get("kind") or "")
+        src = "normal" if kind == KIND_NORMAL else "off"
+        ev = _event(sid, row, src, 0.01, 1.0, int(row.get("draws") or 1))
+        ev["fallback"] = True
+        return ev
 
     for sid in target:
         ts = first_ts.get(sid) or 0
@@ -716,12 +737,16 @@ def history_model(base_model: dict | None, data: dict | None,
                 "taken": 0, "prior": True,
             }
         if not evs:
-            evs[(fy, 0, "unknown")] = {
-                "sid": sid, "year": fy, "gid": 0, "name": "来源未确定",
-                "kind": "未知", "source": "unknown", "ts": ts,
-                "cap": max(1, int(target[sid])), "weight": 1.0,
-                "taken": 0, "prior": False,
-            }
+            fb = _fallback_pool_event(sid, fy)
+            if fb is not None:
+                evs[(fy, fb["gid"], fb["source"])] = fb
+            else:
+                evs[(fy, 0, "unknown")] = {
+                    "sid": sid, "year": fy, "gid": 0, "name": "来源未确定",
+                    "kind": "未知", "source": "unknown", "ts": ts,
+                    "cap": max(1, int(target[sid])), "weight": 1.0,
+                    "taken": 0, "prior": False, "fallback": True,
+                }
         candidates[sid] = evs
 
     def _take(n: int, evs: list[dict]) -> list[tuple[dict, int]]:
@@ -772,6 +797,8 @@ def history_model(base_model: dict | None, data: dict | None,
         return out
 
     def _event_confidence(ev: dict) -> float:
+        if ev.get("fallback"):
+            return 0.25
         src = str(ev.get("source") or "unknown")
         if ev.get("prior"):
             return 0.80
@@ -821,29 +848,42 @@ def history_model(base_model: dict | None, data: dict | None,
                 break
             yevs = [e for e in evs.values() if int(e["year"]) == yy]
             if not yevs:
-                yevs = [{
-                    "sid": sid, "year": yy, "gid": 0, "name": "来源未确定",
-                    "kind": "未知", "source": "unknown", "ts": first_ts.get(sid, 0),
-                    "cap": max(1, kk), "weight": 1.0, "taken": 0, "prior": False,
-                }]
-                evs[(yy, 0, "unknown")] = yevs[0]
+                fb = _fallback_pool_event(sid, yy)
+                if fb is not None:
+                    yevs = [fb]
+                    evs[(yy, fb["gid"], fb["source"])] = fb
+                else:
+                    yevs = [{
+                        "sid": sid, "year": yy, "gid": 0, "name": "来源未确定",
+                        "kind": "未知", "source": "unknown", "ts": first_ts.get(sid, 0),
+                        "cap": max(1, kk), "weight": 1.0, "taken": 0,
+                        "prior": False, "fallback": True,
+                    }]
+                    evs[(yy, 0, "unknown")] = yevs[0]
             parts = _take(kk, yevs)
             used = sum(c for _, c in parts)
             for ev, c in parts:
-                _record(sid, ev, c, 0.95, "known_year")
+                _record(sid, ev, c, 0.55 if ev.get("fallback") else 0.95,
+                        "known_year")
             remaining -= used
         # 第一张必须在首次获得年份；没有硬证据时强制一张。
         if remaining > 0 and not any(a["sid"] == sid and a["year"] == fy
                                      for a in alloc_all):
             fevs = [e for e in evs.values() if int(e["year"]) == fy]
             if not fevs:
-                ev = {
-                    "sid": sid, "year": fy, "gid": 0, "name": "来源未确定",
-                    "kind": "未知", "source": "unknown", "ts": first_ts.get(sid, 0),
-                    "cap": max(1, total), "weight": 1.0, "taken": 0, "prior": False,
-                }
-                evs[(fy, 0, "unknown")] = ev
-                fevs = [ev]
+                fb = _fallback_pool_event(sid, fy)
+                if fb is not None:
+                    evs[(fy, fb["gid"], fb["source"])] = fb
+                    fevs = [fb]
+                else:
+                    ev = {
+                        "sid": sid, "year": fy, "gid": 0, "name": "来源未确定",
+                        "kind": "未知", "source": "unknown", "ts": first_ts.get(sid, 0),
+                        "cap": max(1, total), "weight": 1.0, "taken": 0,
+                        "prior": False, "fallback": True,
+                    }
+                    evs[(fy, 0, "unknown")] = ev
+                    fevs = [ev]
             first_ev = None
             ts = first_ts.get(sid) or 0
             if ts:
@@ -864,7 +904,8 @@ def history_model(base_model: dict | None, data: dict | None,
                 evs[(fy, 0, "unknown")] = ev
                 parts = _take(1, [ev])
             for ev, c in parts:
-                _record(sid, ev, c, 0.90, "first_obtained")
+                _record(sid, ev, c, 0.35 if ev.get("fallback") else 0.90,
+                        "first_obtained")
                 remaining -= c
         if remaining > 0:
             parts = _take(remaining, list(evs.values()))
@@ -872,12 +913,18 @@ def history_model(base_model: dict | None, data: dict | None,
                 _record(sid, ev, c, _event_confidence(ev), "weighted")
                 remaining -= c
         if remaining > 0:
-            ev = {
-                "sid": sid, "year": fy, "gid": 0, "name": "来源未确定",
-                "kind": "未知", "source": "unknown", "ts": first_ts.get(sid, 0),
-                "cap": remaining, "weight": 1.0, "taken": 0, "prior": False,
-            }
-            evs[(fy, 0, "unknown")] = ev
+            fb = _fallback_pool_event(sid, fy)
+            if fb is not None:
+                fb["cap"] = max(int(fb.get("cap") or 1), remaining)
+                ev = fb
+            else:
+                ev = {
+                    "sid": sid, "year": fy, "gid": 0, "name": "来源未确定",
+                    "kind": "未知", "source": "unknown", "ts": first_ts.get(sid, 0),
+                    "cap": remaining, "weight": 1.0, "taken": 0,
+                    "prior": False, "fallback": True,
+                }
+            evs[(ev["year"], int(ev.get("gid") or 0), ev["source"])] = ev
             parts = _take(remaining, [ev])
             for ev, c in parts:
                 _record(sid, ev, c, 0.20, "fallback")

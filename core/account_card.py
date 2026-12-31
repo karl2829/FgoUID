@@ -3783,6 +3783,25 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         f'<span class="pool">{esc(e["pool"][:18])}</span></div>'
         for e in model["events"])
     card_push_face, _card_push_url = player_identity.push_face(model)
+    year_accuracy = None
+    if is_year:
+        try:
+            if model.get("_accuracy") is not None:
+                year_accuracy = float(model.get("_accuracy"))
+            else:
+                rb_acc = model.get("_year_rebuild") or rb
+                if isinstance(rb_acc, dict):
+                    br_acc = year_rebuild.year_breakdown(rb_acc, model.get("year"))
+                    total_acc = int(br_acc.get("display_total") or 0)
+                    if total_acc > 0:
+                        conf_acc = int(br_acc.get("display_confirmed") or 0)
+                        inf_acc = int(br_acc.get("display_inferred") or 0)
+                        bag_acc = int(br_acc.get("bag_unknown") or 0)
+                        year_accuracy = (
+                            conf_acc * 0.95 + inf_acc * 0.65 + bag_acc * 0.40
+                        ) / total_acc
+        except Exception:
+            year_accuracy = None
     grid_footer = ""
     if detail_status_html or year_sum:
         grid_footer = ('<div class="yfoot">' + detail_status_html + year_sum + '</div>')
@@ -3834,12 +3853,14 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         "GRID_ALL": str(model.get("year_all", 0)),
         "GRID_NOTE": (
             (("历史重建 · 估算准确率 "
-              f'{float(model.get("_accuracy") or 0) * 100:.0f}%')
-             if model.get("_accuracy") is not None else "历史重建")
+              f'{year_accuracy * 100:.0f}%')
+             if year_accuracy is not None else "历史重建")
             if historical else
             (f'{len(model["grid_year"])} 骑（仅当前持有）'
              if model.get("mode") == "all"
-             else f'今年图鉴 {model.get("year_mine", 0)}/{model.get("year_all", 0)}')),
+             else (f'今年图鉴 {model.get("year_mine", 0)}/{model.get("year_all", 0)}'
+                   + (f' · 估算准确率 {year_accuracy * 100:.0f}%'
+                      if year_accuracy is not None else "")))),
         "GRID_TOTAL": str(model["grid_total"]),
         "POOL_DRAWS": f"{model['pool_draws']:,}",
         "YEAR": str(model["year"]),
