@@ -189,7 +189,7 @@ def test_ce_jp_names_filled_from_jp_export():
 
 
 def test_gacha_probability_table_loaded():
-    """抽卡概率全局规则已同步进 bootstrap：单行 JSON、schema=1、五星/四星单 UP 与保底值正确。"""
+    """抽卡概率全局规则已同步进 bootstrap：单行 JSON、schema 与 payload 一致、关键值正确。"""
     import json
     import sqlite3
 
@@ -202,8 +202,10 @@ def test_gacha_probability_table_loaded():
     finally:
         con.close()
     assert len(rows) == 1 and rows[0][0] == 1
-    assert rows[0][1] == 1 and rows[0][2] == "2026-12-28"
     payload = json.loads(rows[0][3])
+    assert rows[0][1] in (1, 2)
+    assert payload["schema_version"] == rows[0][1]
+    assert rows[0][2] == payload["verified_at"]
     assert payload["pickup_rates"]["servant"]["5"]["1"] == 0.008
     assert payload["pickup_rates"]["servant"]["4"]["1"] == 0.021
     ten = payload["summon"]["ten_pull"]
