@@ -104,65 +104,6 @@ def _bag_formula(w: dict) -> str:
     return f"（每袋 11 抽，共 {times * 11:,} 抽）"
 
 
-def _rebuild_html(model: dict) -> str:
-    """年度重建摘要：明确写出 确认 / 推定 / 未定位，不混入逐抽统计。"""
-    rb = model.get("rebuild") or {}
-    if not rb:
-        return ""
-    esc = _html.escape
-    period = f'{rb.get("period_start", 2020)}-{rb.get("period_end", "?")}'
-    rows = []
-    for y in rb.get("years") or []:
-        name = f'{y.get("year")}{"（partial）" if y.get("partial") else ""}'
-        rows.append(
-            f'<div class="rbr"><span class="y">{name}</span>'
-            f'<span class="c">确认 <b>{int(y.get("confirmed") or 0):,}</b></span>'
-            f'<span class="i">推定 <b>{int(y.get("inferred") or 0):,}</b></span>'
-            f'<span class="t">合计 <b>{int(y.get("total") or 0):,}</b></span></div>')
-    rows.append(
-        f'<div class="rbr"><span class="y">{period} 全期</span>'
-        f'<span class="c">确认 <b>{int(rb.get("confirmed") or 0):,}</b></span>'
-        f'<span class="i">推定 <b>{int(rb.get("inferred") or 0):,}</b></span>'
-        f'<span class="u">未定位 <b>{int(rb.get("unlocated") or 0):,}</b></span></div>')
-    note = ("重建是独立的历史校准（全来源口径，含常驻/剧情池）：确认来自登录快照/逐抽记录，"
-            "推定为 UP 池补足，未定位无法匹配年份与 UP 池；不混入上方逐抽/月度统计与 UP 命中率。")
-    if rb.get("unlocated"):
-        note += (f" 未定位中：自选候选 {rb.get('unlocated_self_select', 0)}、"
-                 f"赠送 {rb.get('unlocated_gift', 0)}、其他 {rb.get('unlocated_other', 0)}。")
-    items = rb.get("unlocated_items") or []
-    if items:
-        rows.append(
-            '<div class="rbch">未定位候选（不确认；不参与时间轴统计）</div>')
-        for it in items:
-            if not isinstance(it, dict):
-                continue
-            name = esc(str(it.get("name") or ""))
-            count = int(it.get("count") or 0)
-            cs = it.get("candidates") or []
-            if cs:
-                ev = " / ".join(
-                    f'{esc(str(c.get("year") or ""))} '
-                    f'{esc(str(c.get("campaign") or ""))}'
-                    for c in cs if isinstance(c, dict))
-            else:
-                reason = str(it.get("reason") or "")
-                ev = "赠送" if reason == "gift" else (
-                    "来源不可考" if reason == "other" else "未确认")
-            rows.append(
-                f'<div class="rbr cand"><span class="y">{name} '
-                f'<b>×{count:,}</b></span><span class="c">{ev}</span></div>')
-        if rb.get("detail_available"):
-            note += " 有逐抽明细；候选副本没有独立时间，不进入月度/UP/福袋/常驻统计。"
-        else:
-            note += " 无逐抽明细；候选仅按图鉴累计、首次获得与卡池资格列出。"
-    if rb.get("partial_end"):
-        note += " 当前年度尚未结束。"
-    return (
-        '<div class="rebuild"><div class="rbh"><span class="rbt">年度重建</span>'
-        '<span class="rbn">HISTORY REBUILD</span></div>'
-        + "".join(rows) + f'<div class="rbnote">{esc(note)}</div></div>')
-
-
 def _kpi(model: dict) -> str:
     esc = _html.escape
     w = model["window"]
@@ -262,7 +203,6 @@ def timeline_html(model: dict) -> str:
         "NOTE2": esc("分月抽数无法统计——游戏只保留约 60 天的逐抽记录，"
                      "所以分月出货率不提供；近一年出货率见上方。"),
         "KPI": _kpi(model),
-        "REBUILD": _rebuild_html(model),
         "MASTER_IMG": m_img,
         "MASTER_NAME": player_identity.name_html(master),
         "MASTER_LV": str(int(master.get("lv") or 0)),

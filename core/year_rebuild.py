@@ -335,6 +335,55 @@ def display_summary(data: dict | None, year=None) -> dict:
     return out
 
 
+def year_breakdown(data: dict | None, year) -> dict:
+    """按指定游戏年度整理重建明细，供无逐抽明细的年卡重排抽卡总结。"""
+    if not isinstance(data, dict):
+        return {}
+    try:
+        want = int(year)
+    except (TypeError, ValueError):
+        return {}
+    yrow = (data.get("years") or {}).get(str(want)) or {}
+    known_items = []
+    inferred_items = []
+    for sid, row in (data.get("servants") or {}).items():
+        if not isinstance(row, dict):
+            continue
+        try:
+            svt_id = int(sid)
+        except (TypeError, ValueError):
+            svt_id = 0
+        name = str(row.get("name") or "")
+        k = _int((row.get("known") or {}).get(str(want)))
+        if k > 0:
+            known_items.append({"svt_id": svt_id, "name": name, "count": k})
+        n = _int((row.get("inferred") or {}).get(str(want)))
+        if n > 0:
+            pool = row.get("assigned_pool")
+            pool_name = ""
+            if isinstance(pool, dict) and _int(pool.get("year")) == want:
+                pool_name = str(pool.get("name") or "").replace("\n", " ").strip()
+            inferred_items.append({
+                "svt_id": svt_id, "name": name, "count": n,
+                "pool": pool_name,
+            })
+    key = lambda x: (-x["count"], x["name"], x["svt_id"])
+    known_items.sort(key=key)
+    inferred_items.sort(key=key)
+    unlocated = (display_summary(data).get("unlocated_items") or [])
+    return {
+        "year": want,
+        "confirmed": _int(yrow.get("confirmed")),
+        "inferred": _int(yrow.get("inferred")),
+        "total": _int(yrow.get("total")),
+        "partial": bool(yrow.get("partial")),
+        "known_items": known_items,
+        "inferred_items": inferred_items,
+        "unlocated_items": unlocated,
+        "unlocated": sum(int(x.get("count") or 0) for x in unlocated),
+    }
+
+
 def summary(uid) -> str:
     data = load(uid)
     if not data:

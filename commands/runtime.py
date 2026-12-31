@@ -2775,9 +2775,11 @@ def _summon_text(model: dict, mode: str) -> str:
 
             rb = year_rebuild.display_summary(model.get("_year_rebuild"), model.get("year"))
             if rb and rb.get("period_end"):
-                text += (f"\n年度重建（{rb['period_start']}-{rb['period_end']}）："
-                         f"确认 {rb['confirmed']} / 推定 {rb['inferred']} / "
-                         f"未定位 {rb['unlocated']}")
+                if rb.get("detail_available") is False:
+                    text += (f"\n确定 {rb['confirmed']} / 推定 {rb['inferred']} / "
+                             f"未定位 {rb['unlocated']}")
+                elif rb.get("unlocated"):
+                    text += f"\n未定位 {rb['unlocated']}"
         except Exception:
             pass
     return text

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import time
 
-from . import game_year, player_identity, year_rebuild
+from . import game_year, player_identity
 from .gacha_types import classify_pool, source_for
 
 # 展示最近 12 个月（含当月）
@@ -462,22 +462,6 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
     win_rate = _pure_rate(five_total, draws_total, bag_times_win)
     tier, tier_desc, tier_color = _rating_of(win_rate)
     tier_style = _rating_style(win_rate)
-    # 年度历史重建（独立侧车）：只做展示摘要，不混入上方逐抽/月度统计与命中率。
-    rebuild = model.get("_year_rebuild")
-    if not rebuild and isinstance(meta, dict) and meta.get("account"):
-        try:
-            rebuild = year_rebuild.load(meta["account"])
-        except Exception:
-            rebuild = None
-    rebuild_view = year_rebuild.display_summary(rebuild) if rebuild else {}
-    if rebuild_view:
-        rebuild_view["years"] = []
-        for yy in sorted({int(r["month"][:4]) for r in rows
-                          if str(r.get("month") or "")[:4].isdigit()}):
-            yv = year_rebuild.display_summary(rebuild, yy).get("year")
-            if yv:
-                rebuild_view["years"].append(yv)
-
     # 福袋按「开池时间」归年：有些福袋是跟着主线进度慢慢放出来的，
     # ended_at 是 2038 这种占位值，不能用；按官方开池日期算，
     # 等价于按「已经打完主线的玩家」的进度。
@@ -486,7 +470,6 @@ def build(model: dict, meta: dict | None = None, months: int = MONTHS) -> dict:
         "rows": rows,
         "master": master,
         "span": f"{axis[0]} ~ {axis[-1]}",
-        "rebuild": rebuild_view,
         "window": {
             "five": five_total,
             "unique": five_unique,
