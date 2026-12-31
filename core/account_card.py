@@ -2311,7 +2311,8 @@ def refresh_year_pool_attribution(model: dict, meta: dict | None = None,
 
 
 def refresh_inferred_sources(model: dict, pool_rows: list[dict] | None = None,
-                             categories: dict[int, str] | None = None) -> dict:
+                             categories: dict[int, str] | None = None,
+                             draws: dict | None = None) -> dict:
     """数据层自愈：用获得时间 + 当时开放池反推缺失记录的限定从者来源。
 
     仅处理 ``src=unknown`` 且无 pool_id 的卡；要求从者类别不是常驻，且获得时间
@@ -2365,6 +2366,12 @@ def refresh_inferred_sources(model: dict, pool_rows: list[dict] | None = None,
                          "feats": feats, "avail": avail})
     if not prepared:
         return model
+    draw_counts: dict[int, int] = {}
+    for k, v in (draws or {}).items():
+        try:
+            draw_counts[int(k)] = int(v or 0)
+        except (TypeError, ValueError):
+            continue
     stat = model.get("year_stat") or {}
     moved = 0
     for old_group in list(pools):
@@ -2394,6 +2401,12 @@ def refresh_inferred_sources(model: dict, pool_rows: list[dict] | None = None,
                 if src in ("unknown", "normal"):
                     continue
                 cands[p["gid"]] = (p, src)
+            multi = len(cands) > 1
+            if multi and draw_counts:
+                drawn = {gid: item for gid, item in cands.items()
+                         if draw_counts.get(gid, 0) > 0}
+                if len(drawn) == 1:
+                    cands = drawn
             if len(cands) != 1:
                 continue
             p, src = next(iter(cands.values()))
@@ -2403,7 +2416,8 @@ def refresh_inferred_sources(model: dict, pool_rows: list[dict] | None = None,
             card["pool_id"] = gid
             card["src"] = src
             card["source_inferred"] = True
-            card["source_evidence"] = "active_pool_window"
+            card["source_evidence"] = ("active_pool_window+draw_record"
+                                       if multi else "active_pool_window")
             target = next((e for e in pools if int(e.get("gid") or 0) == gid), None)
             if target is None:
                 target = {"gid": gid, "name": p["name"], "kind": p["kind"],

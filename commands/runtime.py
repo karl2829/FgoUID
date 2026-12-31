@@ -2669,7 +2669,9 @@ def userprofile_load(uid, mode: str = "year", year: int | None = None):
                 try:
                     from ..core.account_card import refresh_inferred_sources
 
-                    prev = refresh_inferred_sources(prev)
+                    meta = userprofile.load_meta(uid) or {}
+                    nums = (meta.get("sync") or {}).get("nums") or {}
+                    prev = refresh_inferred_sources(prev, draws=nums)
                 except Exception:
                     pass
                 return prev
@@ -2720,7 +2722,9 @@ def userprofile_load(uid, mode: str = "year", year: int | None = None):
     try:
         from ..core.account_card import refresh_inferred_sources
 
-        model = refresh_inferred_sources(model)
+        meta = userprofile.load_meta(uid) or {}
+        nums = (meta.get("sync") or {}).get("nums") or {}
+        model = refresh_inferred_sources(model, draws=nums)
     except Exception:
         pass
     try:

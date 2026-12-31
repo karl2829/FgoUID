@@ -48,6 +48,22 @@ def test_multiple_active_pools_are_not_guessed():
     assert m["year_stat"]["unknown"] == 1 and m["year_stat"]["bag"] == 0
 
 
+def test_multiple_active_pools_disambiguated_by_draw_record():
+    m = refresh_inferred_sources(
+        _model(), [_pool(5003416), _pool(5003417)], {100: "期间限定"},
+        draws={5003417: 11})
+    card = m["year_pools"][0]["cards"][0]
+    assert card["src"] == "bag" and card["pool_id"] == 5003417
+    assert card["source_evidence"].endswith("draw_record")
+
+
+def test_multiple_drawn_pools_still_not_guessed():
+    m = refresh_inferred_sources(
+        _model(), [_pool(5003416), _pool(5003417)], {100: "期间限定"},
+        draws={5003416: 11, 5003417: 11})
+    assert m["year_pools"][0]["cards"][0]["src"] == "unknown"
+
+
 def test_normal_servant_is_not_forced_to_bag():
     m = refresh_inferred_sources(_model(), [_pool(5003417)],
                                  {100: "圣晶石常驻"})
