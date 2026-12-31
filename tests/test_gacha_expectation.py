@@ -13,8 +13,8 @@ from core import gacha_expectation as ge
 
 ROOT = Path(__file__).resolve().parent.parent
 CONTRACT = {
-    "schema_version": 1,
-    "verified_at": "2026-12-28",
+    "schema_version": 2,
+    "verified_at": "2027-01-01",
     "sources": [{"id": "test"}],
     "unverified": [],
     "pickup_rates": {
@@ -31,6 +31,17 @@ CONTRACT = {
         "target": "featured_5star_servant",
         "threshold_summons": 330,
         "equivalent_cost_quartz_at_ten_pull": 900,
+        "history": [
+            {"id": "no_pity", "mode": "none", "max_guarantees": 0,
+             "source_ids": ["test"]},
+            {"id": "once_per_pool", "mode": "once_per_pool",
+             "threshold_summons": 330, "max_guarantees": 1,
+             "first_gacha_id": 5002666, "source_ids": ["test"]},
+            {"id": "repeat_every_330", "mode": "repeat_every_330",
+             "threshold_summons": 330, "max_guarantees": None,
+             "effective_from": "2025-07-28T14:00:00+08:00",
+             "first_gacha_id": 5002906, "source_ids": ["test"]},
+        ],
     },
 }
 
@@ -44,7 +55,8 @@ def _db(path: Path, contract: dict = CONTRACT) -> None:
         data TEXT NOT NULL,
         synced_at INTEGER)""")
     con.execute("INSERT INTO gacha_probability VALUES (1,?,?,?,?)",
-                (1, "2026-12-28", json.dumps(contract), 0))
+                (contract["schema_version"], contract["verified_at"],
+                 json.dumps(contract), 0))
     con.commit()
     con.close()
 
@@ -91,6 +103,14 @@ def test_four_star_quantiles_and_no_pity():
     assert round(model["rows"][9]["expected_stones"], 1) == 1312.3
     assert model["notes"][0].startswith("满配硬币 900")
     assert "限定 4★" in model["notes"][0]
+
+
+def test_legacy_schema1_contract_still_reads():
+    legacy = json.loads(json.dumps(CONTRACT))
+    legacy["schema_version"] = 1
+    legacy["pity"].pop("history", None)
+    model = ge.build(5, contract=legacy)
+    assert model["rows"][0]["certain"] == 330
 
 
 def test_reads_db_contract_and_missing_table(tmp_path, monkeypatch):
@@ -149,7 +169,7 @@ def test_sync_script_writes_row(tmp_path, monkeypatch):
         ).fetchone()
     finally:
         con.close()
-    assert row[0] == 1 and row[1] == "2026-12-28"
+    assert row[0] == 2 and row[1] == "2027-01-01"
     assert json.loads(row[2])["pickup_rates"]["servant"]["5"]["1"] == 0.008
 
 

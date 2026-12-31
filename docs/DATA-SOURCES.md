@@ -268,7 +268,7 @@ fgo<功能>
 | `item_names` | **wiki `data/material_drops.json`**（CN 物品名优先，JP 兜底；含 type/icon/background/priority/farmable 与起止时间 `started_at`/`ended_at`）| `tools/sync_material_drops.py` |
 | `material_drop_quests` | **wiki `data/material_drops.json`**（JP 常驻自由本/白纸化/常驻戴冠战掉落样本；含 category/enemies）| `tools/sync_material_drops.py` |
 | `servant_materials` | **wiki `data/servant_materials.json`**（从者三组素材阶段 + QP；逐字段 CN 优先/JP 回退；`schema_version=1`）| `tools/sync_servant_materials.py` |
-| `gacha_probability` | **wiki `data/gacha_probability.json`**（全局抽卡概率/保底规则，单行 JSON；带来源与核对日期；`schema_version=1`）| `tools/sync_gacha_probability.py` |
+| `gacha_probability` | **wiki `data/gacha_probability.json`**（全局抽卡概率/保底规则，单行 JSON；带来源与核对日期；`schema_version=2`，含 `pity.history` 三阶段历史）| `tools/sync_gacha_probability.py` |
 | `weekly_sets` | 历史脚本（当前流水线未更新）| — |
 
 ## 六、请求与缓存策略

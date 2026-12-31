@@ -2703,11 +2703,13 @@ def _load_year_up_meta(gids: list[int]) -> tuple[dict[int, dict], dict[int, dict
 
 
 def year_up_investment(model: dict, gacha_meta: dict | None = None,
-                       svt_meta: dict | None = None) -> list[dict]:
+                       svt_meta: dict | None = None,
+                       pity_phases: list[dict] | None = None) -> list[dict]:
     """年度卡「年度 UP 投入」：按单五星 UP 角色合并所有复刻池的抽数。
 
     只计普通石抽池里 5★ featured 恰好一名的池；福袋/常驻/特殊/多五星 UP 不参与。
     产出只取该角色在关联 UP 池中明确归属的五星；数量仅在能确认时给出。
+    每行附带按单池、按国服 330 抽阶段计算的 ``pity`` 校验（见 core/pity_history.py）。
     """
     if not model or str(model.get("mode") or "year") == "all":
         return []
@@ -2749,27 +2751,27 @@ def year_up_investment(model: dict, gacha_meta: dict | None = None,
         if len(set(five)) != 1:
             continue
         sid = five[0]
-        ent = groups.setdefault(sid, {"draws": 0, "gids": set()})
+        ent = groups.setdefault(sid, {"draws": 0, "gids": set(), "pool_draws": {}})
         ent["draws"] += draws
         ent["gids"].add(gid)
+        ent["pool_draws"][gid] = int(ent["pool_draws"].get(gid, 0)) + draws
 
     if not groups:
         return []
 
-    def _in_target_window(sid: int, ts: int) -> bool:
+    def _window_gid(sid: int, ts: int) -> int:
         if not ts:
-            return False
-        for gid in groups[sid]["gids"]:
+            return 0
+        for gid in sorted(groups[sid]["gids"]):
             info = gacha_meta.get(gid) or {}
             st = int(info.get("started_at") or 0)
             en = int(info.get("ended_at") or 0)
-            if not st:
-                continue
-            if st <= ts <= (en or 2 ** 31):
-                return True
-        return False
+            if st and st <= ts <= (en or 2 ** 31):
+                return gid
+        return 0
 
     target_cards: dict[int, list[dict]] = {sid: [] for sid in groups}
+    target_by_gid: dict[int, dict[int, list[dict]]] = {sid: {} for sid in groups}
     for e in model.get("year_pools") or []:
         try:
             egid = int(e.get("gid") or 0)
@@ -2787,10 +2789,24 @@ def year_up_investment(model: dict, gacha_meta: dict | None = None,
             except (TypeError, ValueError):
                 cgid = 0
             ts = int(c.get("ts") or 0)
-            if (cgid in groups[sid]["gids"]
-                    or (not cgid and egid in groups[sid]["gids"])
-                    or (not cgid and _in_target_window(sid, ts))):
+            matched_gid = 0
+            if cgid in groups[sid]["gids"]:
+                matched_gid = cgid
+            elif not cgid and egid in groups[sid]["gids"]:
+                matched_gid = egid
+            elif not cgid:
+                matched_gid = _window_gid(sid, ts)
+            if matched_gid:
                 target_cards[sid].append(c)
+                target_by_gid[sid].setdefault(matched_gid, []).append(c)
+
+    if pity_phases is None:
+        try:
+            from .pity_history import load_phases
+
+            pity_phases = load_phases()
+        except Exception:
+            pity_phases = []
 
     # 档案里的当前持有五星（含宝具等级）：用于区分「确实没获得」和「满宝后无法确认」。
     grid = model.get("grid")
@@ -2827,7 +2843,7 @@ def year_up_investment(model: dict, gacha_meta: dict | None = None,
             obtain = "uncertain"          # 有记录但 NP 数据异常
         else:
             obtain = "no"                 # 未持有，或持有但未满宝且本年无新增
-        rows.append({
+        row = {
             "svt_id": sid,
             "name": str(info.get("name") or ""),
             "draws": ent["draws"],
@@ -2835,7 +2851,42 @@ def year_up_investment(model: dict, gacha_meta: dict | None = None,
             "face_url": FACE.format(sid),
             "output": output,
             "obtain": obtain,
-        })
+        }
+        if pity_phases:
+            from .pity_history import min_guaranteed_outputs, phase_for_pool
+
+            audits = []
+            for gid in sorted(ent["gids"]):
+                gmeta = gacha_meta.get(gid) or {}
+                phase = phase_for_pool(pity_phases, gid,
+                                        int(gmeta.get("started_at") or 0))
+                if not phase:
+                    continue
+                pool_cards = target_by_gid[sid].get(gid) or []
+                known = all(str(c.get("from") or "") == "coll"
+                            for c in pool_cards)
+                actual = sum(max(1, int(c.get("count") or 1))
+                             for c in pool_cards)
+                minimum = min_guaranteed_outputs(
+                    phase, ent["pool_draws"].get(gid, 0))
+                audits.append({
+                    "gid": gid,
+                    "phase": phase.get("id") or phase.get("mode"),
+                    "mode": phase.get("mode"),
+                    "draws": int(ent["pool_draws"].get(gid, 0)),
+                    "minimum": minimum,
+                    "output": actual if known else None,
+                    "mismatch": bool(known and actual < minimum),
+                    "unverified": bool(not known and actual < minimum),
+                })
+            if audits:
+                row["pity"] = {
+                    "minimum": sum(a["minimum"] for a in audits),
+                    "mismatch": any(a["mismatch"] for a in audits),
+                    "unverified": any(a["unverified"] for a in audits),
+                    "pools": audits,
+                }
+        rows.append(row)
     rows.sort(key=lambda r: (-int(r.get("draws") or 0), int(r.get("svt_id") or 0)))
     return rows
 

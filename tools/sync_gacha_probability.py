@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """抽卡概率规则同步（来自 fgo-wiki 机器契约，不直连 Atlas/Mooncell）。
 
-数据源：``<wiki>/data/gacha_probability.json``（schema_version=1）
+数据源：``<wiki>/data/gacha_probability.json``（schema_version=2）
 
 写入：
   * ``gacha_probability``：单行 JSON（id=1）+ schema_version/verified_at/synced_at
@@ -19,7 +19,7 @@ from pathlib import Path
 
 DB = Path(__file__).resolve().parent.parent / "data" / "fgo.db"
 DEFAULT_WIKI = Path(os.environ.get("FGO_WIKI", "~/fgo-wiki")).expanduser()
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def _validate(payload: dict) -> None:
@@ -52,6 +52,25 @@ def _validate(payload: dict) -> None:
         raise ValueError("缺少 sources/verified_at")
     if not isinstance(payload.get("unverified"), list):
         raise ValueError("缺少 unverified")
+    history = pity.get("history")
+    if not isinstance(history, list) or not history:
+        raise ValueError("缺少 pity.history（国服保底历史阶段）")
+    for phase in history:
+        if not isinstance(phase, dict):
+            raise ValueError("pity.history 项必须是对象")
+        mode = phase.get("mode")
+        if mode not in ("none", "once_per_pool", "repeat_every_330"):
+            raise ValueError(f"pity.history mode 非法：{mode}")
+        if mode != "none":
+            try:
+                threshold = int(phase.get("threshold_summons") or 0)
+            except (TypeError, ValueError):
+                threshold = 0
+            if threshold <= 0:
+                raise ValueError("pity.history 缺少数值 threshold_summons")
+        ids = phase.get("source_ids")
+        if not isinstance(ids, list) or not ids:
+            raise ValueError("pity.history 缺少 source_ids")
 
 
 def main() -> int:
