@@ -266,3 +266,4 @@ def test_year_card_shows_rebuild_labels():
     assert "2027 年度" in html and "2020-2027 全期" in html
     assert "确认" in html and "推定" in html and "未定位" in html
     assert "2027 年度（partial）" in html
+    assert "全来源口径" in html and "常驻/剧情池" in html

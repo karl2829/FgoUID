@@ -3013,7 +3013,9 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 f'<span class="i">推定 <b>{rb["inferred"]:,}</b></span>'
                 f'<span class="u">未定位 <b>{rb["unlocated"]:,}</b></span></div>')
             note = ("确认来自登录快照与逐抽记录；推定为 UP 池补足；"
-                    "未定位为无法匹配年份/UP 池的副本，未计入年度合计。")
+                    "未定位为无法匹配年份/UP 池的副本，未计入年度合计。"
+                    "重建为全来源口径（含常驻/剧情池），与数据汇总/抽卡总结的"
+                    "常驻/剧情池排除口径可能不同。")
             if rb.get("partial_end"):
                 note += " 当前年度尚未结束。"
             rebuild_section = (

@@ -284,3 +284,16 @@ def test_gacha_rank_alias_and_known_subcommands():
     space = src[src.index("_SPACE_CMD = {"):src.index("_SPACE_TOKENS", src.index("_SPACE_CMD = {"))]
     assert '"抽卡排行": "fgo_gacha_rank"' in space
     assert '"抽卡群排行": "fgo_gacha_rank"' in space
+
+
+def test_year_rebuild_attached_only_to_year_cards_and_text_has_labels():
+    """年卡命令链路：非全部模式挂侧车；全部记录不带重建摘要。"""
+    src = _src()
+    i = src.index("async def _send_summon_card")
+    body = src[i:src.index("def userprofile_load", i)]
+    assert 'if mode != "all":' in body
+    assert "year_rebuild.load(uid)" in body
+    assert "年度重建（" in src
+    gsrc = (ROOT / "commands" / "gacha_history.py").read_text(encoding="utf-8")
+    assert "data['window']['five']" in gsrc
+    assert "年度重建" in gsrc
