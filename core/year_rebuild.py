@@ -34,7 +34,7 @@ from .gacha_types import (
     is_story_pool,
 )
 
-REBUILD_VERSION = 3
+REBUILD_VERSION = 4
 PERIOD_START = 2020
 _START_RE = re.compile(r"^\s*(\d{4})")
 
@@ -378,8 +378,9 @@ def build(meta: dict, model: dict, *, now: int | None = None,
         if sid in five_names and ts > 0 and sid not in first_ts:
             first_ts[sid] = ts
 
-    # 已确认的年度获得数。
+    # 已确认的年度获得数；赠送记录单独记下，用于处理赠送 5 宝的宝具数差额。
     known: dict[int, dict[int, int]] = {}
+    gift_counts: dict[int, dict[int, int]] = {}
 
     def add_known(sid: int, year: int, n: int) -> None:
         if sid not in five_names or n <= 0:
@@ -412,6 +413,9 @@ def build(meta: dict, model: dict, *, now: int | None = None,
                 continue
             year = int(game_year.year_of(ts, starts) or 0) if ts else 0
             add_known(sid, year, n)
+            if str(g.get("src") or "") == "gift":
+                gift_counts.setdefault(sid, {})
+                gift_counts[sid][year] = gift_counts[sid].get(year, 0) + int(n)
 
     # 逐抽记录（保留窗口内）：按从者/年度计数，与模型计数取较大值，避免重复。
     hist_counts: dict[tuple[int, int], int] = {}
@@ -524,7 +528,15 @@ def build(meta: dict, model: dict, *, now: int | None = None,
                 else:
                     unlocated = residual
             else:
-                unlocated = residual
+                gift = gift_counts.get(sid) or {}
+                if gift and sum(gift.values()) == known_sum:
+                    # 赠送的 5 宝从者：模型有时只记 1 条（getNum=1），但宝具等级
+                    # /当前累计把 NP5 记为 5；没有其他来源时，差额仍是同一赠送年度。
+                    gy = max(gift)
+                    inferred_sid[gy] = residual
+                    assigned_pool = {"kind": "gift", "name": "赠送", "year": gy}
+                else:
+                    unlocated = residual
 
         if exact:
             anchored += 1
