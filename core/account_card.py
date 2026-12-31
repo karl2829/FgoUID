@@ -3322,10 +3322,13 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         shown = up_rows[:10]
         max_draws = max((int(r.get("draws") or 0) for r in shown), default=1) or 1
         sub = f"TOP 10 / 共 {total} 位" if total > 10 else f"共 {total} 位"
+        total_draws = (int(year_summary.get("draws") or 0)
+                       if isinstance(year_summary, dict) else 0)
         bits = []
         for r in shown:
             draws = int(r.get("draws") or 0)
             pct = max(2, min(84, round(draws / max_draws * 84))) if max_draws else 0
+            share = (draws / total_draws * 100) if total_draws else 0
             face = esc(str(r.get("face") or ""))
             output = r.get("output")
             count = output.get("count") if isinstance(output, dict) else None
@@ -3344,15 +3347,14 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 f'<div class="upav"><img src="../assets/{face}"></div>'
                 f'<div class="upmain">'
                 f'<div class="uphead"><div class="upname">{esc(str(r.get("name") or ""))}</div>'
-                f'<div class="updraw"><b>{draws:,}</b><s>抽</s></div></div>'
+                f'<div class="updraw"><b>{draws:,}</b><s>抽</s>'
+                f'<span class="uppct">{share:.1f}%</span></div></div>'
                 f'<div class="upline"><span class="upfill" style="width:{pct}%"></span>'
                 f'{out_html}</div></div></div>')
         up_section = (
             '<div class="sec-h"><div class="bar"></div><div class="t">年度 UP 投入</div>'
             f'<div class="line"></div><div class="n">{sub}</div></div>'
-            f'<div class="ups">{"".join(bits)}</div>'
-            '<div class="uphint">仅统计单一五星 UP 的普通石抽池；多 UP / 特殊 / 福袋 / 常驻不计；'
-            '产出只计目标 UP，数量无法确认时不标数字。</div>')
+            f'<div class="ups">{"".join(bits)}</div>')
     pool_title = "历史卡池 TOP 10" if model.get("mode") == "all" else "近期卡池"
     pool_sub = "BY DRAWS" if model.get("mode") == "all" else "RECENT BANNERS"
     pool_rows = "".join(
