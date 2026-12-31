@@ -30,9 +30,11 @@ from .gacha_featured import load as load_featured
 from .gacha_types import (
     KIND_BAG,
     KIND_FRIEND,
+    KIND_NORMAL,
     KIND_SPECIAL,
     classify_pool,
     is_story_pool,
+    source_for,
 )
 
 REBUILD_VERSION = 13
@@ -461,11 +463,13 @@ def supplement_year_model(model: dict | None, data: dict | None) -> dict:
 
 
 def history_model(base_model: dict | None, data: dict | None,
-                  year: int) -> dict:
-    """用年度重建侧车为没有完整模型的往年生成展示模型（仅重建口径）。
+                  year: int, meta: dict | None = None) -> dict:
+    """用年度重建侧车 + 历史卡池抽数生成完整展示模型（历史重建口径）。
 
-    不伪造抽数/出货率：数据汇总改显示确认/推定/未定位，五星统计走重建摘要；
-    身份等基础信息沿用当前汇总档。只在侧车已覆盖该年度时返回非空。
+    把该年度侧车里的全部五星生成 year_pools 卡片，并按 assigned_pool /
+    当年 UP 候选归到具体卡池；找不到唯一候选的归到“来源未确定”组。
+    year_pool_draws、monthly_draws、福袋次数来自 ``sync.nums``；显示上仍按
+    实验性推定，不保证与真实逐抽一致。
     """
     if not isinstance(base_model, dict) or not isinstance(data, dict):
         return {}
@@ -475,16 +479,284 @@ def history_model(base_model: dict | None, data: dict | None,
         return {}
     if str(want) not in (data.get("years") or {}):
         return {}
+
+    def _try_context():
+        try:
+            return _load_context()
+        except Exception:
+            return {}, [], {}
+
+    five_names, pools, starts = _try_context()
+    meta = meta if isinstance(meta, dict) else {}
+    nums = _gacha_nums(meta)
+    try:
+        year_start, year_end = game_year.year_bounds(want, starts)
+    except Exception:
+        year_start, year_end = 0, 0
+
+    pool_rows: list[dict] = []
+    pool_info: dict[int, dict] = {}
+    monthly_draws: dict[str, int] = {}
+    for p in pools:
+        if not isinstance(p, dict):
+            continue
+        try:
+            gid = int(p.get("id") or 0)
+            st = int(p.get("started_at") or 0)
+        except (TypeError, ValueError):
+            continue
+        if not gid or not st or not (year_start <= st < year_end):
+            continue
+        gtype = str(p.get("gacha_type") or "")
+        if gtype == "friendPoint":
+            continue
+        draws = int(nums.get(gid) or 0)
+        if draws <= 0:
+            continue
+        name = str(p.get("name") or "").replace("\n", " ").strip()
+        feats = p.get("featured") or set()
+        avail = p.get("available") or set()
+        kind = classify_pool(gtype, name, feats, avail)
+        if kind == KIND_FRIEND:
+            continue
+        row = {
+            "gid": gid,
+            "name": name or f"#{gid}",
+            "kind": kind,
+            "draws": draws,
+            "ts": st,
+            "_type": gtype,
+            "_featured": set(feats),
+            "_available": set(avail),
+        }
+        pool_rows.append(row)
+        pool_info[gid] = row
+        try:
+            month = game_year.month_key(st, starts)
+        except Exception:
+            month = ""
+        if month:
+            monthly_draws[month] = monthly_draws.get(month, 0) + draws
+
+    # 该年度内以该从者为五星 UP 的候选池，按抽数从多到少；用于给缺失池的确认卡找候选。
+    candidates: dict[int, list[dict]] = {}
+    for row in pool_rows:
+        for sid in row.get("_featured") or set():
+            try:
+                sid = int(sid)
+            except (TypeError, ValueError):
+                continue
+            candidates.setdefault(sid, []).append(row)
+
+    def _pool_from_assigned(sid: int, ap: dict | None) -> dict | None:
+        if not isinstance(ap, dict):
+            return None
+        try:
+            ay = int(ap.get("year") or 0)
+            gid = int(ap.get("gacha_id") or 0)
+        except (TypeError, ValueError):
+            return None
+        if ay != want or not gid:
+            return None
+        info = pool_info.get(gid)
+        if info:
+            return info
+        name = str(ap.get("name") or "").replace("\n", " ").strip() or f"#{gid}"
+        kind = str(ap.get("kind") or "")
+        if kind == "bag_double":
+            kind = KIND_BAG
+        if kind not in (KIND_BAG, KIND_NORMAL, KIND_SPECIAL, "限定"):
+            kind = "限定"
+        row = {
+            "gid": gid, "name": name, "kind": kind,
+            "draws": int(ap.get("draws") or 0),
+            "ts": int(ap.get("started_at") or 0),
+            "_featured": set(), "_available": set(), "_type": "",
+        }
+        pool_info[gid] = row
+        pool_rows.append(row)
+        return row
+
+    def _candidate(sid: int, ts: int) -> dict | None:
+        cands = candidates.get(sid) or []
+        if not cands:
+            return None
+        if ts:
+            dated = [r for r in cands if int(r.get("ts") or 0) <= ts]
+            if dated:
+                cands = dated
+        return max(cands, key=lambda r: (int(r.get("draws") or 0),
+                                         int(r.get("ts") or 0)))
+
+    def _month_ts(month: str) -> int:
+        try:
+            return int(time.mktime((int(month[:4]), int(month[5:7]),
+                                    1, 12, 0, 0, 0, 0, -1)))
+        except (TypeError, ValueError, OverflowError):
+            return 0
+
+    # 先把侧车里该年度全部五星生成卡片。supplement 已包含确认差额 + 推定副本；
+    # 对早期年份没有完整模型，它是该年度全部五星的来源。
+    raw_items = [x for x in (data.get("supplement") or [])
+                 if isinstance(x, dict) and _int(x.get("year")) == want
+                 and _int(x.get("count")) > 0]
+    servants = data.get("servants") or {}
+    first_collection = 0
+    for sid_s, row_s in servants.items():
+        if not isinstance(row_s, dict):
+            continue
+        try:
+            sid = int(sid_s)
+        except (TypeError, ValueError):
+            continue
+        fts = _int(row_s.get("first_obtained"))
+        if fts and game_year.year_of(fts, starts) == want:
+            first_collection += 1
+
+    cards_by_group: dict[str, dict] = {}
+
+    def _group(key: str, **kw) -> dict:
+        ent = cards_by_group.get(key)
+        if ent is None:
+            ent = cards_by_group[key] = {
+                "gid": int(kw.get("gid") or 0),
+                "name": kw.get("name") or key,
+                "kind": kw.get("kind") or "未知",
+                "draws": int(kw.get("draws") or 0),
+                "ts": int(kw.get("ts") or 0),
+                "cards": [],
+            }
+        return ent
+
+    def _add_card(x: dict) -> None:
+        sid = _int(x.get("svt_id"))
+        cnt = max(1, _int(x.get("count")))
+        raw_src = str(x.get("src") or "unknown")
+        name = str(x.get("name") or (five_names.get(sid) if sid else "") or "")
+        ts = _int(x.get("ts")) or _month_ts(str(x.get("month") or ""))
+        row_s = servants.get(str(sid)) if sid else None
+        ap = (row_s or {}).get("assigned_pool") if isinstance(row_s, dict) else None
+        info = None
+        src = raw_src
+        if raw_src == "gift":
+            src = "gift"
+            grp = _group("gift", name="赠送", kind="赠送", ts=ts)
+        elif raw_src == "bag":
+            src = "bag"
+            info = _pool_from_assigned(sid, ap)
+            if info is not None:
+                grp = _group(f"g:{info['gid']}", gid=info["gid"],
+                             name=info["name"], kind=info.get("kind") or KIND_BAG,
+                             draws=info.get("draws") or 0, ts=info.get("ts") or ts)
+            else:
+                grp = _group("bag_unknown", name="福袋未定位", kind="福袋", ts=ts)
+        elif raw_src in ("up", "normal"):
+            info = _pool_from_assigned(sid, ap)
+            if info is None and sid:
+                info = _candidate(sid, ts)
+            if info is not None:
+                if raw_src == "up":
+                    src = "up"
+                else:
+                    src = source_for(str(info.get("kind") or ""),
+                                     info.get("_featured"), info.get("_available"), sid)
+                    if src not in ("up", "off", "normal", "unknown"):
+                        src = "unknown"
+                    if src == "bag":
+                        src = "bag"
+                grp = _group(f"g:{info['gid']}", gid=info["gid"],
+                             name=info["name"], kind=info.get("kind") or "任意",
+                             draws=info.get("draws") or 0, ts=info.get("ts") or ts)
+            else:
+                src = "unknown" if raw_src == "normal" else "unknown"
+                grp = _group("unknown", name="来源未确定", kind="未知", ts=ts)
+        else:
+            src = "unknown"
+            grp = _group("unknown", name="来源未确定", kind="未知", ts=ts)
+        card = {
+            "svt_id": sid,
+            "name": name,
+            "count": cnt,
+            "ts": ts,
+            "pool_id": int(info.get("gid") or 0) if info is not None else 0,
+            "src": src,
+            "from": "coll",
+            "face": f"face_{sid}.png" if sid else "",
+            "face_url": (f"https://static.atlasacademy.io/JP/Faces/f_{sid}0.png"
+                         if sid else ""),
+            "owned": True,
+        }
+        if not sid:
+            card["name"] = name or "福袋未定位"
+            card["unknown"] = True
+        grp["cards"].append(card)
+        if ts and (not grp["ts"] or ts < grp["ts"]):
+            grp["ts"] = grp["ts"] or ts
+
+    for x in raw_items:
+        _add_card(x)
+
+    # 若侧车有未具名福袋但 supplement 没带出来，也补一张未定位卡。
+    bag_unknown = _int((data.get("bag_unknown") or {}).get(str(want)))
+    if bag_unknown:
+        have_unknown = sum(
+            max(1, int(c.get("count") or 1))
+            for g in cards_by_group.values() for c in g.get("cards") or []
+            if not int(c.get("svt_id") or 0))
+        if have_unknown < bag_unknown:
+            grp = _group("bag_unknown", name="福袋未定位", kind="福袋")
+            grp["cards"].append({
+                "svt_id": 0, "name": "福袋未定位", "count": bag_unknown - have_unknown,
+                "ts": 0, "pool_id": 0, "src": "bag", "from": "coll",
+                "face": "", "face_url": "", "owned": True, "unknown": True,
+            })
+
+    year_pools = list(cards_by_group.values())
+    # 卡片组按时间倒序；没有时间的排最后。
+    year_pools.sort(key=lambda e: (-int(e.get("ts") or 0), -int(e.get("gid") or 0)))
+
+    year_pool_draws = [
+        {k: v for k, v in row.items() if not k.startswith("_")}
+        for row in pool_rows
+    ]
+    year_pool_draws.sort(key=lambda p: (-int(p.get("ts") or 0), int(p.get("gid") or 0)))
+
+    total = sum(max(1, int(c.get("count") or 1))
+                for g in year_pools for c in g.get("cards") or [])
+    counts = {"up": 0, "off": 0, "normal": 0, "unknown": 0,
+              "bag": 0, "gift": 0}
+    for g in year_pools:
+        for c in g.get("cards") or []:
+            src = str(c.get("src") or "unknown")
+            if src in counts:
+                counts[src] += max(1, int(c.get("count") or 1))
+            else:
+                counts["unknown"] += max(1, int(c.get("count") or 1))
+    bag_times = sum(1 for p in year_pool_draws if p.get("kind") == KIND_BAG)
     out = copy.deepcopy(base_model)
     out["mode"] = "year"
     out["year"] = want
     out["title_year"] = str(want)
     out["grid_year"] = []
-    out["year_pools"] = []
-    out["year_pool_draws"] = []
-    out["monthly_draws"] = {}
-    out["year_stat"] = {}
+    out["year_pools"] = year_pools
+    out["year_pool_draws"] = year_pool_draws
+    out["monthly_draws"] = monthly_draws
+    out["year_stat"] = {
+        "total": total,
+        "up": counts["up"],
+        "off": counts["off"],
+        "normal": counts["normal"],
+        "unknown": counts["unknown"],
+        "bag": counts["bag"],
+        "self": counts["gift"],
+        "bag_times": bag_times,
+        "bag_unknown": bag_unknown,
+    }
+    out["year_mine"] = 0
+    out["year_all"] = 0
+    out["_first_collection"] = first_collection
     out["_historical_rebuild"] = True
+    out["_history_model"] = True
     rb = dict(data)
     rb["detail_available"] = False
     out["_year_rebuild"] = rb
@@ -492,7 +764,6 @@ def history_model(base_model: dict | None, data: dict | None,
     out.pop("_incomplete", None)
     out.pop("_gap_days", None)
     return out
-
 
 def summary(uid) -> str:
     data = load(uid)

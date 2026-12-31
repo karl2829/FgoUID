@@ -2763,6 +2763,11 @@ def _year_note(model: dict) -> str:
 
 def _year_first_collection(model: dict) -> int:
     """今年第一次获得的五星从者数（图鉴新增，不限今年新实装）。"""
+    if model.get("_first_collection") is not None:
+        try:
+            return max(0, int(model.get("_first_collection") or 0))
+        except (TypeError, ValueError):
+            pass
     seen: set[int] = set()
     for g in model.get("grid_year") or []:
         if str(g.get("from") or "") == "coll":
@@ -3222,17 +3227,21 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
     esc = _html.escape
     is_year = str(model.get("mode") or "year") != "all"
     historical = bool(model.get("_historical_rebuild")) if is_year else False
+    history_model = bool(model.get("_history_model")) if is_year else False
+    legacy_historical = historical and not history_model
     if is_year and up_rows is None:
         up_rows = year_up_investment(model)
     up_rows = up_rows or []
-    rb = model.get("_year_rebuild") if is_year else None
+    rb = (model.get("_year_rebuild")
+          if is_year and not history_model else None)
     sum_model = (model if historical else
                  (year_rebuild.supplement_year_model(model, rb)
                   if isinstance(rb, dict) else model))
-    year_summary = None if historical else (_year_card_summary(sum_model) if is_year else None)
+    year_summary = (None if legacy_historical
+                    else (_year_card_summary(sum_model) if is_year else None))
     rate_suffix = "<s>%</s>"
     avg_line = ""
-    if historical:
+    if legacy_historical:
         br = year_rebuild.year_breakdown(rb, model.get("year"))
         summary_title = "数据汇总"
         summary_sub = "RECONSTRUCTION"
@@ -3254,7 +3263,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         grid_title = "五星统计"
     elif year_summary is not None:
         summary_title = "数据汇总"
-        summary_sub = "SUMMARY"
+        summary_sub = "RECONSTRUCTION" if history_model else "SUMMARY"
         summary_tier = esc(year_summary["tier"])
         summary_rate = f'{year_summary["rate"]:.2f}'
         summary_avg = f'{year_summary["avg"]:.1f}'
@@ -3314,7 +3323,8 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
 
     TAG = {"up": ("UP", "up"), "bag": ("福袋", "bag"), "off": ("歪", "off"),
            "self": ("自选", "self"), "pick": ("自选", "self"), "gift": ("赠送", "self"),
-           "normal": ("常驻", "normal"), "unknown": ("未定", "unknown")}
+           "normal": ("常驻", "normal"), "unknown": ("未定", "unknown"),
+           "known": ("确定", "normal")}
     _new_from = int(model.get("year_new_cno") or 0)     # 图鉴号 >= 它 = 今年新实装
 
     def _ycell(g: dict, show_date: bool = False) -> str:
@@ -3394,7 +3404,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 row["first_ts"] = int(ts)
             if name and (not row["name"] or row["name"] == str(sid)):
                 row["name"] = name
-            if src in ("up", "off", "normal", "unknown"):
+            if src in ("up", "off", "normal", "unknown", "known"):
                 row["has_" + src] = True
             if gid and pool_draws > 0:
                 row["source_pool_draws"][gid] = max(
@@ -3470,7 +3480,14 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                     pdraws = sum(int(v or 0) for v in
                                  (row.get("source_pool_draws") or {}).values())
                     draw_text = f"池{pdraws:,}抽" if pdraws else "—"
-                label, cls = (("UP", "up") if is_up else ("常驻", "normal"))
+                if is_up:
+                    label, cls = "UP", "up"
+                elif history_model and row.get("has_unknown") and not row.get("has_normal"):
+                    label, cls = "未定", "normal"
+                elif row.get("has_known"):
+                    label, cls = "确定", "normal"
+                else:
+                    label, cls = "常驻", "normal"
                 return ('<div class="ysitem">'
                         f'<div class="ysimg"><img src="../assets/face_{sid}.png">'
                         f'<span class="yssrc {cls}">{label}</span>'
@@ -3644,8 +3661,9 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                if st.get("normal") else "")
             + f'<span class="sep"></span>{_b("bag", st.get("bag_times", st.get("bag", 0)))}<s>次</s>'
             f'<span class="sep"></span>{_b("self", st.get("self", 0))}'
-            f'<span class="sep"></span><span class="rate">UP 命中率 '
-            f'{st.get("rate", 0):.1f}%</span>'
+            f'<span class="sep"></span><span class="rate">'
+            + ("UP 推定命中率 " if history_model else "UP 命中率 ")
+            + f'{st.get("rate", 0):.1f}%</span>'
             + '</div>')
     # 展示层按数据可靠性选择：有逐抽明细用精确年度模型；无明细时用重建结果重排抽卡总结。
     rebuild_summary_html = ""
@@ -3787,10 +3805,12 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         "RATE_W": f"{min(100, max(4, model['ratio'] / 1.6 * 100)):.0f}",
         "RATE": summary_rate,
         "RATE_SUFFIX": rate_suffix,
-        "HINT": ("" if historical else
-                 ("角色对应抽数为估算数据，不一定准确（取该角色 UP 卡池累计抽数）"
-                  if model.get("mode") == "year"
-                  else "全部五星按实装顺序倒序 · 抽数为该角色 UP 卡池累计抽数（估算）")),
+        "HINT": ("历史重建：总抽数来自历史卡池累计，五星数量与来源为推定"
+                 if history_model else
+                 ("" if historical else
+                  ("角色对应抽数为估算数据，不一定准确（取该角色 UP 卡池累计抽数）"
+                   if model.get("mode") == "year"
+                   else "全部五星按实装顺序倒序 · 抽数为该角色 UP 卡池累计抽数（估算）"))),
         "RATIO": f"{model['ratio']:.2f}",
         "STONE_DRAWS": f"{model['stone_draws']:,}",
         "BAG_TIMES": (f"≥{int(model['bag_times_min'])}"
