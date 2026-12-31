@@ -97,6 +97,28 @@ def test_pre_2020_first_obtained_is_not_anchored():
     assert data["totals"]["unanchored_servants"] == 1
 
 
+def test_same_year_prev_model_not_double_counted():
+    """未跨年的旧档 prev_model 与 model 同年度时只计一次。"""
+    meta = _base_meta(
+        coll_raw={"100": {"totalGetNum": 2}},
+        usv_raw={"100": {"createdAt": _ts(2026)}},
+        sync={"nums": {}, "hist": {}, "gacha_raw": []},
+    )
+    model = {
+        "start": "2021-01-02", "year": 2026,
+        "grid_year": [{"svt_id": 100, "count": 2, "ts": _ts(2026)}],
+    }
+    meta["prev_model"] = {
+        "year": 2026,
+        "grid_year": [{"svt_id": 100, "count": 2, "ts": _ts(2026)}],
+    }
+    data = _run(meta, model, [])
+    row = data["servants"]["100"]
+    assert row["known"] == {"2026": 2}
+    assert row["anchor_exact"] is True
+    assert data["totals"]["conflicts"] == 0
+
+
 def test_known_count_takes_max_of_grid_and_history():
     hist = [{"giftType": 1, "objectId": 100, "createdAt": _ts(2026)}
             for _ in range(2)]
