@@ -3832,10 +3832,14 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                  else '<div class="empty">今年还没有五星记录</div>'),
         "GRID_N": str(len(model["grid_year"])),
         "GRID_ALL": str(model.get("year_all", 0)),
-        "GRID_NOTE": ("历史重建" if historical else
-                      (f'{len(model["grid_year"])} 骑（仅当前持有）'
-                       if model.get("mode") == "all"
-                       else f'今年图鉴 {model.get("year_mine", 0)}/{model.get("year_all", 0)}')),
+        "GRID_NOTE": (
+            (("历史重建 · 估算准确率 "
+              f'{float(model.get("_accuracy") or 0) * 100:.0f}%')
+             if model.get("_accuracy") is not None else "历史重建")
+            if historical else
+            (f'{len(model["grid_year"])} 骑（仅当前持有）'
+             if model.get("mode") == "all"
+             else f'今年图鉴 {model.get("year_mine", 0)}/{model.get("year_all", 0)}')),
         "GRID_TOTAL": str(model["grid_total"]),
         "POOL_DRAWS": f"{model['pool_draws']:,}",
         "YEAR": str(model["year"]),
