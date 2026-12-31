@@ -2624,7 +2624,11 @@ async def _send_summon_card(bot: Bot, ev: Event, mode: str = "year",
 
                 rb = _year_rebuild.load(uid)
                 if rb and str(int(year)) in (rb.get("years") or {}):
-                    model = _year_rebuild.history_model(model, rb, int(year))
+                    from ..core import userprofile as _profile
+
+                    meta = _profile.load_meta(uid) or {}
+                    model = _year_rebuild.history_model(model, rb, int(year),
+                                                        meta=meta)
         except Exception:
             pass
     if mode != "all":

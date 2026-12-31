@@ -799,12 +799,20 @@ def test_historical_year_model_uses_rebuild_summary_without_fake_draws():
                            "bag_unknown": 0, "partial": False}},
         "totals": {"confirmed": 2, "inferred": 1, "unlocated": 0,
                    "bag_unknown": 0},
+        "supplement": [
+            {"year": 2023, "month": "2023-02", "count": 2, "src": "normal",
+             "svt_id": 100100, "name": "阿尔托莉雅", "ts": 1675922400},
+            {"year": 2023, "month": "2023-05", "count": 1, "src": "up",
+             "svt_id": 402900, "name": "阿喀琉斯", "ts": 1683968400},
+        ],
         "servants": {
             "100100": {"name": "阿尔托莉雅", "known": {"2023": 2},
                        "inferred": {}, "unlocated": 0},
             "402900": {"name": "阿喀琉斯", "known": {},
                        "inferred": {"2023": 1},
-                       "assigned_pool": {"kind": "up", "name": "池", "year": 2023},
+                       "assigned_pool": {"gacha_id": 5002329, "kind": "up",
+                                         "name": "池", "year": 2023,
+                                         "draws": 44, "started_at": 1675922400},
                        "unlocated": 0},
         },
     }
@@ -813,8 +821,8 @@ def test_historical_year_model_uses_rebuild_summary_without_fake_draws():
     assert hm["_year_rebuild"]["detail_available"] is False
     html = card_html(hm, up_rows=[])
     assert "历史重建" in html
-    assert "确认" in html and "推定" in html and "未定位" in html
-    assert "阿尔托莉雅" in html and "阿喀琉斯" in html
-    assert "抽数/出货率不可用" in html
+    assert "五星统计" in html
+    assert "阿尔托莉雅" not in html and "阿喀琉斯" not in html
+    assert "抽数/出货率不可用" not in html
     assert "最近出金" not in html
     assert "{{" not in html
