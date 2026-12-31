@@ -97,6 +97,49 @@ def test_pre_2020_first_obtained_is_not_anchored():
     assert data["totals"]["unanchored_servants"] == 1
 
 
+def test_known_overcount_normalized_from_snapshots():
+    """旧模型把次年副本算进首次获得年：按快照回正后不应再冲突。"""
+    meta = _base_meta(
+        coll_raw={"100": {"totalGetNum": 2}},
+        usv_raw={"100": {"createdAt": _ts(2026)}},
+        snapshots={"2026": {"100": 1}, "2027": {"100": 2}},
+        sync={"nums": {}, "hist": {}, "gacha_raw": []},
+    )
+    model = {
+        "start": "2021-01-02", "year": 2027,
+        "grid_year": [{"svt_id": 100, "count": 1, "ts": _ts(2027)}],
+    }
+    meta["prev_model"] = {
+        "year": 2026,
+        "grid_year": [{"svt_id": 100, "count": 2, "ts": _ts(2026)}],
+    }
+    data = _run(meta, model, [])
+    row = data["servants"]["100"]
+    assert row["known"] == {"2026": 1, "2027": 1}
+    assert row["anchor_exact"] is True
+    assert row["anchor_basis"] == "account_start>=2020"
+    assert data["totals"]["conflicts"] == 0
+
+
+def test_known_overcount_normalized_with_stale_zero_snapshot():
+    """上年快照为 0 但首次获取更早：至少保留 1 只既有副本，再修正本年新增。"""
+    meta = _base_meta(
+        coll_raw={"100": {"totalGetNum": 3}},
+        usv_raw={"100": {"createdAt": _ts(2025)}},
+        snapshots={"2026": {"100": 0}, "2027": {"100": 3}},
+        sync={"nums": {}, "hist": {}, "gacha_raw": []},
+    )
+    model = {
+        "start": "2021-01-02", "year": 2027,
+        "grid_year": [{"svt_id": 100, "count": 3, "ts": _ts(2027)}],
+    }
+    data = _run(meta, model, [])
+    row = data["servants"]["100"]
+    assert row["known"] == {"2025": 1, "2027": 2}
+    assert row["anchor_exact"] is True
+    assert data["totals"]["conflicts"] == 0
+
+
 def test_same_year_prev_model_not_double_counted():
     """未跨年的旧档 prev_model 与 model 同年度时只计一次。"""
     meta = _base_meta(

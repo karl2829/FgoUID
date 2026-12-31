@@ -34,7 +34,7 @@ from .gacha_types import (
     is_story_pool,
 )
 
-REBUILD_VERSION = 4
+REBUILD_VERSION = 5
 PERIOD_START = 2020
 _START_RE = re.compile(r"^\s*(\d{4})")
 
@@ -480,6 +480,44 @@ def build(meta: dict, model: dict, *, now: int | None = None,
                     "started_at": started,
                 }))
 
+    def _normalize_known_by_snapshots(sid: int, known_sid: dict[int, int]) -> dict[int, int]:
+        """用年度末快照纠正模型里的历史年度重复计数。
+
+        旧模型在“首次获得”分支用了生成时的当前累计，跨年后再获得副本时会把
+        后续副本写进首次获得年度。只有在现有 known 超过锚点时才会调用；只缩减
+        现有年度，不新增年份，也不修改 snapshots。
+        """
+        snaps = meta.get("snapshots") or {}
+        if not isinstance(snaps, dict):
+            return {}
+        out = {int(y): int(n) for y, n in known_sid.items() if int(n) > 0}
+        years = sorted({int(y) for y in out}
+                       | {int(y) for y in snaps if str(y).isdigit()})
+        cum_known = 0
+        prev_snap = 0
+        any_snap = False
+        for y in years:
+            raw = snaps.get(str(y))
+            if not isinstance(raw, dict):
+                cum_known += int(out.get(y, 0))
+                continue
+            raw_target = raw.get(str(sid))
+            if raw_target is None:
+                # 快照缺这只从者时不臆测，保留原年度记录；但仍把已知累计带下去。
+                cum_known += int(out.get(y, 0))
+                continue
+            target = int(raw_target or 0)
+            base = max(prev_snap, cum_known)
+            gain = max(target - base, 0)
+            if y in out:
+                out[y] = min(int(out[y]), gain)
+            cum_known += int(out.get(y, 0))
+            prev_snap = target
+            any_snap = True
+        if not any_snap:
+            return {}
+        return {y: n for y, n in out.items() if n > 0}
+
     account_start_year = _start_year(model)
     account_anchor = account_start_year >= PERIOD_START
     sids = sorted(set(current_total) | set(known) | set(first_ts))
@@ -510,8 +548,13 @@ def build(meta: dict, model: dict, *, now: int | None = None,
         if exact and total <= 0:
             exact, basis = False, "no_current_total"
         if exact and known_sum > total:
-            exact, basis = False, "conflict:known>anchor"
-            conflict = True
+            normalized = _normalize_known_by_snapshots(sid, known_sid)
+            if normalized and sum(normalized.values()) <= total:
+                known_sid = normalized
+                known_sum = sum(normalized.values())
+            else:
+                exact, basis = False, "conflict:known>anchor"
+                conflict = True
         residual = max(total - known_sum, 0) if exact else 0
         inferred_sid: dict[int, int] = {}
         unlocated = 0
