@@ -199,6 +199,16 @@ def test_up_output_matches_unassigned_card_by_pool_window():
     assert rows[0]["output"] == {"count": 1}
 
 
+def test_load_year_up_meta_keeps_pool_windows():
+    from core import account_card
+
+    gmeta, _ = account_card._load_year_up_meta([5003266])
+    info = gmeta.get(5003266)
+    assert info is not None
+    assert int(info.get("started_at") or 0) > 0
+    assert int(info.get("ended_at") or 0) > 0
+
+
 def test_all_record_card_does_not_render_up_investment():
     from core.account_card import card_html, card_model
 
