@@ -34,7 +34,7 @@ from .gacha_types import (
     is_story_pool,
 )
 
-REBUILD_VERSION = 7
+REBUILD_VERSION = 8
 PERIOD_START = 2020
 _START_RE = re.compile(r"^\s*(\d{4})")
 
@@ -86,6 +86,14 @@ def gacha_data_version() -> str:
                     " FROM gacha_names WHERE COALESCE(region,'CN')='CN' ORDER BY id"):
                 h.update(repr(tuple(str(x) if x is not None else "" for x in row)).encode("utf-8"))
                 h.update(b"\n")
+            # 人工补录的 UP 名单也是卡池数据的一部分；改动后侧车自动重算。
+            try:
+                ov = (Path(__file__).resolve().parent.parent / "overrides"
+                      / "gacha_featured.json")
+                h.update(b"\nfeatured-overrides\n")
+                h.update(ov.read_bytes())
+            except OSError:
+                pass
             return h.hexdigest()
         finally:
             con.close()
