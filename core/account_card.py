@@ -3141,7 +3141,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             date = ""
             if ts:
                 try:
-                    date = datetime.fromtimestamp(ts).strftime("%m-%d")
+                    date = datetime.fromtimestamp(ts).strftime("%Y-%m-%d")
                 except (TypeError, ValueError, OverflowError, OSError):
                     date = ""
             draws = 0 if unknown_row else inv.get(sid, 0)
