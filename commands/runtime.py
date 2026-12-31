@@ -2777,7 +2777,8 @@ def _summon_text(model: dict, mode: str) -> str:
             if rb and rb.get("period_end"):
                 if (rb.get("detail_available") is False
                         or rb.get("confirmed") or rb.get("inferred") or rb.get("unlocated")):
-                    text += (f"\n确定 {rb['confirmed']} / 推定 {rb['inferred']} / "
+                    text += (f"\n确定 {rb.get('display_confirmed', rb['confirmed'])} / "
+                             f"推定 {rb.get('display_inferred', rb['inferred'])} / "
                              f"未定位 {rb['unlocated']}")
         except Exception:
             pass

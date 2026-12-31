@@ -456,15 +456,16 @@ CN 数据库五星常驻的 `gacha` 原值是「圣晶石常驻」，而歪池�
   且与已抽的 chargeStone 福袋抽取时间同秒（唯一命中）时，差额归入该福袋，`assigned_pool.kind`
   记 `bag_double`；不把“福袋必有五星”单独当作双黄证据。
 - **数据字段**：`servants` 保存每只从者的 anchor/known/inferred/unlocated/assigned_pool；
-  `years` 保存每年 confirmed/inferred/total；`detail_available` 标记该账户是否有逐抽明细；
-  `bind_baseline` 保存首次接入时观测累计数（非年末快照）。
+  `years` 保存每年 confirmed/inferred/total/bag_unknown；`detail_available` 标记该账户是否有逐抽明细；
+  `bag_unknown` 保存历史年度中未带回 `svt_id` 的福袋 5★ 卡张数（独立于锚点账本，不计入
+  `confirmed+inferred+unlocated` 的年度对账）；`bind_baseline` 保存首次接入时观测累计数（非年末快照）。
 - **任务**：`commands/runtime.py` 在登录/刷新/导入保存成功后调用后台单用户任务；同一账号不并发；
   分析失败不影响登录，下次成功同步重试；年末变化时按需重建。
 - **数据版本**：侧车保存 `source_gacha_version`（CN `gacha_names` 的
   id/名称/类型/时间/`featured`/`available` 稳定 SHA-1）；`needs_rebuild` 发现卡池数据版本
   变化时自动重算（例如补齐旧池 UP 名单后），不需要用户重新登录；`gacha_data_version`
   也包含 `overrides/gacha_featured.json` 的内容哈希。`source_year_pick_version`
-  记录 `overrides/year_pick.json` 的内容哈希，自选规则变更也会触发重算。当前结构版本为 10；
+  记录 `overrides/year_pick.json` 的内容哈希，自选规则变更也会触发重算。当前结构版本为 11；
   同年度 `prev_model` 与当前 `model` 重复时只计一次；跨年冲突按快照回正模型重复计数。
   存量年度模型可用 `year_rebuild.repair_model_counts(model, meta)` 按快照只减不增地回正。
   未定位副本进一步标注 `unlocated_reason`（`self_select_candidate` / `gift` / `other`）与
@@ -473,7 +474,8 @@ CN 数据库五星常驻的 `gacha` 原值是「圣晶石常驻」，而歪池�
 - **年卡/时间轴接入**：年卡不再单列“年度重建”区块。
   - `detail_available=true`（有逐抽明细）：抽卡总结继续使用精确年度模型，顶部保留“确定 / 推定 /
     未定位”状态条；未定位副本以“未定位”状态块嵌入抽卡总结，列出从者、数量和命中的自选活动
-    （`other` 显示来源不可考，`gift` 显示赠送）。
+    （`other` 显示来源不可考，`gift` 显示赠送）。状态条中赠送 NP5 的额外副本计入“确定”，
+    历史未知名的福袋卡计入“推定（福袋未定位）”。
   - `detail_available=false`（无逐抽明细）：年卡抽卡总结改由 `year_rebuild.year_breakdown()`
     重新排版，按“确定 / 推定 / 未定位”分组列出从者与数量；推定显示补足池名，未定位显示自选候选活动。
     这是唯一使用重建结果作为年卡总结数据源的情况。
@@ -678,6 +680,7 @@ CN 数据库五星常驻的 `gacha` 原值是「圣晶石常驻」，而歪池�
 | 2026-12-31 | 展示层一期：年卡/时间轴年度重建下增加未定位候选列表（从者×数量、命中自选活动、明细/无明细标注），不参与年度合计/月度柱/UP/福袋/常驻统计；`detail_available` 入侧车；结构版本升到 v10 | 本次 |
 | 2026-12-31 | 展示层调整：去掉年卡/时间轴的“年度重建”独立区块；有逐抽明细的年卡保留精确抽卡总结并内嵌未定位状态，无明细年卡用重建结果按确定/推定/未定位重排抽卡总结；时间轴只保留月度/累计统计，不展示重建与候选 | 本次 |
 | 2026-12-31 | 有逐抽明细的年卡也在抽卡总结顶部显示“确定 / 推定 / 未定位”状态条，避免精确数据账户看起来没有状态标识；文本降级同步 | 本次 |
+| 2026-12-31 | 恢复历史年度未具名福袋 5★ 的口径：侧车记录各年 `bag_unknown`，状态块把赠送 NP5 额外副本计“确定”、未具名福袋计“推定（福袋未定位）”；已具名福袋仍保留来源标签；结构版本升到 v11 | 本次 |
 | 2026-12-29 | 官方单池 500 条上限：新增 `hist_store.pool_cap_state`、同步/卡片提醒；新增 `core/hist_infer.py` 用图鉴累计/上一年度快照/获得时间逆推缺失五星并标「推定」；补 `test_hist_infer.py` 等回归；抓包确认接口只有 `gachaId`、无分页 | 本次 |
 | 2026-12-29 | 部分记录展示调整：抽卡记录卡去掉单独「部分记录」区和御主下方重复提示；部分池并入最近抽卡明细标准卡池块，整块红框注明官方限制缺失 N 条；抽卡总结纳入部分池，界面只显示可核实抽数，推定缺失五星标「推定」不显示抽数 | 本次 |
 | 2026-12-29 | 抽卡明细卡也去掉顶部额外上限提示，只在各池行内保留原因（保持原有列表展示） | 本次 |

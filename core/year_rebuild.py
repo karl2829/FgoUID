@@ -34,7 +34,7 @@ from .gacha_types import (
     is_story_pool,
 )
 
-REBUILD_VERSION = 10
+REBUILD_VERSION = 11
 PERIOD_START = 2020
 _START_RE = re.compile(r"^\s*(\d{4})")
 
@@ -322,6 +322,16 @@ def display_summary(data: dict | None, year=None) -> dict:
     items.sort(key=lambda x: (-x["count"], x["name"], x["svt_id"]))
     out["unlocated_items"] = items
     out["detail_available"] = bool(data.get("detail_available"))
+    bag_by_year = data.get("bag_unknown") or {}
+    out["bag_unknown"] = sum(_int(v) for v in bag_by_year.values()) if isinstance(bag_by_year, dict) else 0
+    out["gift_inferred"] = sum(
+        _int(v) for sid, row in (data.get("servants") or {}).items()
+        if isinstance(row, dict)
+        and isinstance(row.get("assigned_pool"), dict)
+        and str(row["assigned_pool"].get("kind") or "") == "gift"
+        for v in (row.get("inferred") or {}).values())
+    out["display_confirmed"] = out["confirmed"] + out["gift_inferred"]
+    out["display_inferred"] = out["inferred"] - out["gift_inferred"] + out["bag_unknown"]
     if year is not None:
         row = (data.get("years") or {}).get(str(year))
         if isinstance(row, dict):
@@ -330,6 +340,7 @@ def display_summary(data: dict | None, year=None) -> dict:
                 "confirmed": _int(row.get("confirmed")),
                 "inferred": _int(row.get("inferred")),
                 "total": _int(row.get("total")),
+                "bag_unknown": _int(row.get("bag_unknown")),
                 "partial": bool(row.get("partial")),
             }
     return out
@@ -361,26 +372,44 @@ def year_breakdown(data: dict | None, year) -> dict:
         if n > 0:
             pool = row.get("assigned_pool")
             pool_name = ""
-            if isinstance(pool, dict) and _int(pool.get("year")) == want:
-                pool_name = str(pool.get("name") or "").replace("\n", " ").strip()
+            kind = ""
+            if isinstance(pool, dict):
+                kind = str(pool.get("kind") or "")
+                if _int(pool.get("year")) == want:
+                    pool_name = str(pool.get("name") or "").replace("\n", " ").strip()
             inferred_items.append({
                 "svt_id": svt_id, "name": name, "count": n,
-                "pool": pool_name,
+                "pool": pool_name, "kind": kind,
             })
     key = lambda x: (-x["count"], x["name"], x["svt_id"])
     known_items.sort(key=key)
     inferred_items.sort(key=key)
     unlocated = (display_summary(data).get("unlocated_items") or [])
+    gift_items = [x for x in inferred_items if x.get("kind") == "gift"]
+    normal_inferred = [x for x in inferred_items if x.get("kind") != "gift"]
+    by_id = {}
+    for x in known_items + gift_items:
+        cur = by_id.setdefault(x["svt_id"], {"svt_id": x["svt_id"],
+                                             "name": x["name"], "count": 0})
+        cur["count"] += int(x["count"])
+    confirmed_items = sorted(by_id.values(), key=key)
+    bag_unknown = _int(yrow.get("bag_unknown"))
     return {
         "year": want,
         "confirmed": _int(yrow.get("confirmed")),
         "inferred": _int(yrow.get("inferred")),
         "total": _int(yrow.get("total")),
+        "bag_unknown": bag_unknown,
         "partial": bool(yrow.get("partial")),
         "known_items": known_items,
-        "inferred_items": inferred_items,
+        "confirmed_items": confirmed_items,
+        "inferred_items": normal_inferred,
         "unlocated_items": unlocated,
         "unlocated": sum(int(x.get("count") or 0) for x in unlocated),
+        "gift_inferred": sum(int(x.get("count") or 0) for x in gift_items),
+        "display_confirmed": _int(yrow.get("confirmed")) + sum(int(x.get("count") or 0) for x in gift_items),
+        "display_inferred": _int(yrow.get("inferred")) - sum(int(x.get("count") or 0) for x in gift_items) + bag_unknown,
+        "display_total": _int(yrow.get("confirmed")) + _int(yrow.get("inferred")) + bag_unknown,
     }
 
 
@@ -649,6 +678,37 @@ def build(meta: dict, model: dict, *, now: int | None = None,
         except (TypeError, ValueError):
             known_models.append(prev)
     known_models.append(model)
+    # 历史福袋卡如果没带回 svt_id（超过逐抽保留期后很常见），它仍是已发生的
+    # 5★；单独记在各年度，供展示为“推定（福袋未定位）”，不改写锚点账本。
+    bag_unknown: dict[int, int] = {}
+    bag_seen = set()
+    for m in known_models:
+        if not isinstance(m, dict):
+            continue
+        try:
+            my = int(m.get("year") or 0)
+        except (TypeError, ValueError):
+            my = 0
+        if my < PERIOD_START or my > end_year:
+            continue
+        for e in m.get("year_pools") or []:
+            if not isinstance(e, dict) or str(e.get("kind") or "") != "福袋":
+                continue
+            for c in e.get("cards") or []:
+                if not isinstance(c, dict):
+                    continue
+                try:
+                    sid = int(c.get("svt_id") or 0)
+                except (TypeError, ValueError):
+                    sid = 0
+                if sid and not c.get("unknown"):
+                    continue
+                key = (e.get("gid"), c.get("ts"), c.get("pool_id"), c.get("got"),
+                       c.get("name"))
+                if key in bag_seen:
+                    continue
+                bag_seen.add(key)
+                bag_unknown[my] = bag_unknown.get(my, 0) + max(1, _int(c.get("count") or 1))
     for m in known_models:
         if not isinstance(m, dict):
             continue
@@ -947,7 +1007,11 @@ def build(meta: dict, model: dict, *, now: int | None = None,
             "assigned_pool": assigned_pool,
         }
 
+    for y, n in bag_unknown.items():
+        if str(y) in years:
+            years[str(y)]["bag_unknown"] = int(n)
     for row in years.values():
+        row.setdefault("bag_unknown", 0)
         row["total"] = int(row["confirmed"]) + int(row["inferred"])
     years_sum = sum(int(r["total"]) for r in years.values())
     reconciles = (conflicts == 0 and
@@ -977,6 +1041,7 @@ def build(meta: dict, model: dict, *, now: int | None = None,
             "observed_total": {str(sid): n for sid, n in sorted(current_total.items())},
         },
         "years": years,
+        "bag_unknown": {str(y): int(n) for y, n in sorted(bag_unknown.items())},
         "servants": servants,
         "totals": {
             "anchored_servants": anchored,
@@ -988,6 +1053,7 @@ def build(meta: dict, model: dict, *, now: int | None = None,
             "unlocated_self_select": unlocated_self_select,
             "unlocated_gift": unlocated_gift,
             "unlocated_other": unlocated_other,
+            "bag_unknown": sum(int(v) for v in bag_unknown.values()),
             "unanchored_known": unanchored_known,
             "years_sum": years_sum,
             "conflicts": conflicts,
