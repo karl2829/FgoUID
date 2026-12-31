@@ -347,6 +347,73 @@ def test_bag_double_yellow_resolves_only_with_same_second_evidence():
     assert data["totals"]["unlocated"] == 0
 
 
+def test_display_summary_exposes_unlocated_candidates():
+    data = {
+        "period": {"start": 2020, "end": 2027, "partial_end": True},
+        "years": {"2027": {"confirmed": 1, "inferred": 0, "total": 1,
+                           "partial": True}},
+        "totals": {"confirmed": 1, "inferred": 0, "unlocated": 1,
+                   "unlocated_self_select": 1, "unlocated_gift": 0,
+                   "unlocated_other": 0, "anchored_servants": 1,
+                   "unanchored_servants": 0},
+        "servants": {
+            "100100": {
+                "name": "阿尔托莉雅·潘德拉贡", "unlocated": 1,
+                "unlocated_reason": "self_select_candidate",
+                "unlocated_candidates": [
+                    {"year": 2026, "campaign": "1亿下载"},
+                    {"year": 2024, "campaign": "FSN"},
+                ],
+            },
+            "402900": {"name": "阿喀琉斯", "unlocated": 0},
+        },
+        "detail_available": True,
+    }
+    view = year_rebuild.display_summary(data)
+    assert view["detail_available"] is True
+    assert view["unlocated_items"] == [{
+        "svt_id": 100100, "name": "阿尔托莉雅·潘德拉贡", "count": 1,
+        "reason": "self_select_candidate",
+        "candidates": [{"year": 2024, "campaign": "FSN"},
+                       {"year": 2026, "campaign": "1亿下载"}],
+    }]
+    assert year_rebuild.display_summary(None) == {}
+
+
+def test_year_card_shows_unlocated_candidates_and_detail_note():
+    from core.account_card import card_html, card_model
+
+    rep = {
+        "userGame": [{"userId": 1, "name": "测试", "lv": 1}],
+        "userItem": [], "userSvt": [], "userSvtCollection": [],
+        "userGacha": [], "userQuest": [], "userDeck": [],
+    }
+    m = card_model(rep, {}, "year")
+    m["year"] = 2027
+    m["mode"] = "year"
+    rb = {
+        "period": {"start": 2020, "end": 2027, "partial_end": True},
+        "years": {}, "detail_available": True,
+        "totals": {"confirmed": 1, "inferred": 0, "unlocated": 1,
+                   "unlocated_self_select": 1, "unlocated_gift": 0,
+                   "unlocated_other": 0, "anchored_servants": 1,
+                   "unanchored_servants": 0},
+        "servants": {"100100": {
+            "name": "阿尔托莉雅·潘德拉贡", "unlocated": 1,
+            "unlocated_reason": "self_select_candidate",
+            "unlocated_candidates": [{"year": 2024, "campaign": "FSN"}],
+        }},
+    }
+    m["_year_rebuild"] = rb
+    html = card_html(m, up_rows=[])
+    assert "未定位候选" in html
+    assert "阿尔托莉雅·潘德拉贡" in html and "2024 FSN" in html
+    assert "候选已结合逐抽明细" in html
+    rb["detail_available"] = False
+    html = card_html(m, up_rows=[])
+    assert "当前账户无逐抽明细" in html
+
+
 def test_sidecar_save_load_summary_and_snapshot_isolation(tmp_path, monkeypatch):
     monkeypatch.setattr(year_rebuild.store, "data_dir", lambda: tmp_path)
     data = _run(
@@ -366,6 +433,24 @@ def test_sidecar_save_load_summary_and_snapshot_isolation(tmp_path, monkeypatch)
     future = dict(loaded)
     future["period"] = {"start": 2020, "end": 2028, "partial_end": True}
     assert year_rebuild.needs_rebuild("android:100", now=_ts(2028), gacha_version="v1") is True
+
+
+def test_build_records_detail_availability():
+    base = _base_meta(coll_raw={"100": {"totalGetNum": 1}},
+                      usv_raw={"100": {"createdAt": _ts(2022)}},
+                      sync={"nums": {}, "hist": {}, "gacha_raw": []})
+    without = _run(base, {"start": "2021-01-02", "year": 2027, "grid_year": []}, [])
+    assert without["detail_available"] is False
+    with_hist = _base_meta(
+        coll_raw={"100": {"totalGetNum": 1}},
+        usv_raw={"100": {"createdAt": _ts(2022)}},
+        sync={"nums": {}, "hist": {"1": [{"giftType": 1, "objectId": 100,
+                                           "createdAt": _ts(2026)}]},
+              "gacha_raw": []},
+    )
+    with_detail = _run(with_hist,
+                       {"start": "2021-01-02", "year": 2027, "grid_year": []}, [])
+    assert with_detail["detail_available"] is True
 
 
 def test_build_does_not_modify_snapshots():

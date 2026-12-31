@@ -34,7 +34,7 @@ from .gacha_types import (
     is_story_pool,
 )
 
-REBUILD_VERSION = 9
+REBUILD_VERSION = 10
 PERIOD_START = 2020
 _START_RE = re.compile(r"^\s*(\d{4})")
 
@@ -292,6 +292,36 @@ def display_summary(data: dict | None, year=None) -> dict:
         "unanchored_servants": _int(totals.get("unanchored_servants")),
         "year": None,
     }
+    items = []
+    for sid, row in (data.get("servants") or {}).items():
+        if not isinstance(row, dict):
+            continue
+        n = _int(row.get("unlocated"))
+        if n <= 0:
+            continue
+        try:
+            svt_id = int(sid)
+        except (TypeError, ValueError):
+            svt_id = 0
+        candidates = []
+        for c in row.get("unlocated_candidates") or []:
+            if not isinstance(c, dict):
+                continue
+            candidates.append({
+                "year": _int(c.get("year")),
+                "campaign": str(c.get("campaign") or ""),
+            })
+        candidates.sort(key=lambda x: (x["year"], x["campaign"]))
+        items.append({
+            "svt_id": svt_id,
+            "name": str(row.get("name") or ""),
+            "count": n,
+            "reason": str(row.get("unlocated_reason") or ""),
+            "candidates": candidates,
+        })
+    items.sort(key=lambda x: (-x["count"], x["name"], x["svt_id"]))
+    out["unlocated_items"] = items
+    out["detail_available"] = bool(data.get("detail_available"))
     if year is not None:
         row = (data.get("years") or {}).get(str(year))
         if isinstance(row, dict):
@@ -873,6 +903,11 @@ def build(meta: dict, model: dict, *, now: int | None = None,
     years_sum = sum(int(r["total"]) for r in years.values())
     reconciles = (conflicts == 0 and
                   confirmed_total + inferred_total + unlocated_total == anchor_total)
+    _sync = meta.get("sync") or {}
+    _hist = _sync.get("hist") or {}
+    _hist_rows = sum(len(v or []) for v in _hist.values()) if isinstance(_hist, dict) else 0
+    _range_rows = _int((_sync.get("hist_range") or {}).get("rows"))
+    detail_available = bool(_hist_rows or _range_rows)
     return {
         "version": REBUILD_VERSION,
         "method": "year-rebuild-v1",
@@ -882,6 +917,7 @@ def build(meta: dict, model: dict, *, now: int | None = None,
         "source_gacha_version": str(gacha_version or ""),
         "source_year_pick_version": str(pick_version if pick_version is not None
                                         else year_pick_version()),
+        "detail_available": detail_available,
         "period": {"start": PERIOD_START, "end": end_year, "partial_end": True},
         "account_start": str(model.get("start") or ""),
         "account_start_year": account_start_year,

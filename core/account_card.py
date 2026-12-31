@@ -3040,12 +3040,40 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             if rb.get("unlocated"):
                 note += (f" 未定位中：自选候选 {rb.get('unlocated_self_select', 0)}、"
                          f"赠送 {rb.get('unlocated_gift', 0)}、其他 {rb.get('unlocated_other', 0)}。")
+            cand_html = ""
+            items = rb.get("unlocated_items") or []
+            if items:
+                cand_rows = []
+                for it in items:
+                    if not isinstance(it, dict):
+                        continue
+                    name = _html.escape(str(it.get("name") or ""))
+                    count = int(it.get("count") or 0)
+                    cs = it.get("candidates") or []
+                    if cs:
+                        ev = " / ".join(
+                            f'{_html.escape(str(c.get("year") or ""))} '
+                            f'{_html.escape(str(c.get("campaign") or ""))}'
+                            for c in cs if isinstance(c, dict))
+                    else:
+                        reason = str(it.get("reason") or "")
+                        ev = "赠送" if reason == "gift" else (
+                            "来源不可考" if reason == "other" else "未确认")
+                    cand_rows.append(
+                        f'<div class="rbr cand"><span class="k">{name} '
+                        f'<b>×{count:,}</b></span><span class="c">{ev}</span></div>')
+                cand_html = ('<div class="rbch">未定位候选（未确认；不进入年度/月度统计）</div>'
+                             + "".join(cand_rows))
+                if rb.get("detail_available"):
+                    note += " 候选已结合逐抽明细；候选副本没有独立时间，不进入月度/UP 统计。"
+                else:
+                    note += " 当前账户无逐抽明细；候选仅按图鉴累计、首次获得与卡池资格列出。"
             if rb.get("partial_end"):
                 note += " 当前年度尚未结束。"
             rebuild_section = (
                 '<div class="sec-h"><div class="bar"></div><div class="t">年度重建</div>'
                 '<div class="line"></div><div class="n">HISTORY REBUILD</div></div>'
-                '<div class="rbs">' + "".join(rb_rows)
+                '<div class="rbs">' + "".join(rb_rows) + cand_html
                 + f'<div class="rbnote">{note}</div></div>')
     # year_pools 是拼好的字符串（空列表也会得到一个空 div），所以按列表判断
     if model.get("year_pools"):
