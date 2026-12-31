@@ -56,7 +56,7 @@ def test_year_stat_fields():
 def test_collection_summary_uses_full_server_denominator():
     src = _src()
     assert 'year_mine = len(new_ids & have)' in src
-    assert '图鉴 {model.get("year_mine", 0)} / {model.get("year_all", 0)}' in src
+    assert '今年图鉴 {model.get("year_mine", 0)}/{model.get("year_all", 0)}' in src
 
 
 def test_hist_source_checks_featured_list():

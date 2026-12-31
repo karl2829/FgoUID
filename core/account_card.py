@@ -2795,6 +2795,7 @@ def _year_card_summary(model: dict) -> dict:
     return {
         "draws": draws, "five": five, "bag_times": bag_times,
         "bag_five": bag_five, "self": self_n,
+        "new_collection": int(model.get("year_mine") or 0),
         "rate": rate, "avg": avg, "tier": tier,
         "tier_style": _rating_style(rate),
     }
@@ -3014,10 +3015,20 @@ def year_up_investment(model: dict, gacha_meta: dict | None = None,
             obtain = "uncertain"          # 有记录但 NP 数据异常
         else:
             obtain = "no"                 # 未持有，或持有但未满宝且本年无新增
+        pool_rows = []
+        for gid, n in sorted(ent["pool_draws"].items(),
+                             key=lambda kv: (int((gacha_meta.get(kv[0]) or {}).get("started_at") or 0), kv[0])):
+            ginfo = gacha_meta.get(gid) or {}
+            pool_rows.append({
+                "gid": gid,
+                "name": str(ginfo.get("name") or gid),
+                "draws": int(n),
+            })
         row = {
             "svt_id": sid,
             "name": str(info.get("name") or ""),
             "draws": ent["draws"],
+            "pool_draws": pool_rows,
             "face": f"face_{sid}.png",
             "face_url": FACE.format(sid),
             "output": output,
@@ -3204,10 +3215,10 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             f'<span class="v">{year_summary["draws"]:,}<s>抽</s></span></div>'
             f'<div class="kv"><span class="k">五星从者</span><span class="dots"></span>'
             f'<span class="v">{year_summary["five"]:,}<s>骑</s></span></div>'
+            f'<div class="kv"><span class="k">新增图鉴</span><span class="dots"></span>'
+            f'<span class="v">{year_summary["new_collection"]:,}<s>骑</s></span></div>'
             f'<div class="kv"><span class="k">福袋次数</span><span class="dots"></span>'
             f'<span class="v">{year_summary["bag_times"]:,}<s>次</s></span></div>'
-            f'<div class="kv"><span class="k">福袋产出</span><span class="dots"></span>'
-            f'<span class="v">{year_summary["bag_five"]:,}<s>骑</s></span></div>'
             f'<div class="kv"><span class="k">自选 / 赠送</span><span class="dots"></span>'
             f'<span class="v">{year_summary["self"]:,}<s>骑</s></span></div>')
         grid_title = "五星统计"
@@ -3391,10 +3402,20 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             if sid and draws > 0:
                 inv[sid] = max(inv.get(sid, 0), draws)
 
-        def _card(row: dict, show_draws: bool) -> str:
+        def _card(row: dict, show_draws: bool, up_layout: bool = False) -> str:
             sid = int(row.get("svt_id") or 0)
             draws = (inv.get(sid, 0)
-                     if (show_draws and row.get("has_up")) else 0)
+                     if (up_layout and row.get("has_up")) else 0)
+            if up_layout:
+                is_up = bool(row.get("has_up"))
+                label, cls = (("UP", "up") if is_up else ("常驻", "normal"))
+                return ('<div class="ysitem">'
+                        f'<div class="ysimg"><img src="../assets/face_{sid}.png">'
+                        f'<span class="yssrc {cls}">{label}</span>'
+                        f'<span class="yscount ysctop">×{int(row.get("count") or 1)}</span>'
+                        '</div>'
+                        f'<div class="ysdraw">{draws:,}抽</div>'
+                        '</div>')
             out = ('<div class="ysitem">'
                    f'<div class="ysname">{esc(str(row.get("name") or ""))}</div>'
                    f'<div class="ysimg"><img src="../assets/face_{sid}.png">'
@@ -3448,7 +3469,8 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             count_html = f'{total:,} 骑'
             if est:
                 count_html += f' + <span class="est">推定 {est:,} 骑</span>'
-            cards = "".join(_card(r, show_draws=(cat == "up")) for r in rows)
+            cards = "".join(_card(r, show_draws=(cat == "up"),
+                                 up_layout=(cat == "up")) for r in rows)
             parts.append(
                 '<div class="ysgroup">'
                 f'<div class="ysgh"><b>{label}</b><span>{count_html}</span></div>'
@@ -3620,6 +3642,20 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 badge = "未出"
             else:
                 badge = "未确认"
+            pool_bits = []
+            for pool in r.get("pool_draws") or []:
+                try:
+                    pgid = int(pool.get("gid") or 0)
+                    pdraws = int(pool.get("draws") or 0)
+                except (TypeError, ValueError):
+                    continue
+                if pdraws <= 0:
+                    continue
+                pname = _short_name(str(pool.get("name") or ""), None, pgid, "")
+                pool_bits.append(
+                    f'<span class="uppool"><span class="up_pn">{esc(pname)}</span>'
+                    f'<b>{pdraws:,}</b><s>抽</s></span>')
+            pools_html = f'<div class="uppools">{"".join(pool_bits)}</div>' if pool_bits else ""
             bits.append(
                 f'<div class="upr">'
                 f'<div class="uprank">{rank}</div>'
@@ -3630,6 +3666,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 f'<div class="updraw"><b>{draws:,}</b><s>抽</s></div></div>'
                 f'<div class="upline"><span class="upfill" style="width:{pct}%"></span>'
                 f'<span class="uppct">占总抽 {share:.1f}%</span></div>'
+                f'{pools_html}'
                 f'</div></div>')
         up_section = (
             '<div class="sec-h"><div class="bar"></div><div class="t">年度 UP 投入</div>'
@@ -3701,12 +3738,12 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         "GRID_ALL": str(model.get("year_all", 0)),
         "GRID_NOTE": (f'{len(model["grid_year"])} 骑（仅当前持有）'
                       if model.get("mode") == "all"
-                      else f'图鉴 {model.get("year_mine", 0)} / {model.get("year_all", 0)}'),
+                      else f'今年图鉴 {model.get("year_mine", 0)}/{model.get("year_all", 0)}'),
         "GRID_TOTAL": str(model["grid_total"]),
         "POOL_DRAWS": f"{model['pool_draws']:,}",
         "YEAR": str(model["year"]),
         "TITLE_YEAR": model.get("title_year", str(model["year"])),
-        "EXP_NOTE": ("实验性功能，数据仅供参考" if is_year else ""),
+        "EXP_NOTE": ("实验性功能，数据不一定准确" if is_year else ""),
         "TODAY": _stamp(model)[0],
         "DATA_AT": _stamp(model)[1],
         "DATA_CLS": "warn" if _stamp(model)[2] else "",

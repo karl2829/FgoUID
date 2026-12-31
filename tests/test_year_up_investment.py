@@ -41,8 +41,8 @@ def test_year_up_investment_aggregates_reruns_excludes_non_up_pools():
         ],
     }
     gacha = {
-        1: {"kind": "限定", "featured": {100}},
-        2: {"kind": "限定", "featured": {100, 201}},   # 201 是四星
+        1: {"kind": "限定", "featured": {100}, "name": "池一"},
+        2: {"kind": "限定", "featured": {100, 201}, "name": "池二"},   # 201 是四星
         3: {"kind": "福袋", "featured": {100, 400}},
         4: {"kind": "限定", "featured": {100, 101}},   # 两个五星 UP
         5: {"kind": "特殊", "featured": set()},
@@ -60,6 +60,8 @@ def test_year_up_investment_aggregates_reruns_excludes_non_up_pools():
     a = rows[0]
     assert a["draws"] == 160                       # 100 + 60；福袋/多UP/特殊/常驻不计
     assert a["output"] == {"count": None}          # 有一次数量不能确认
+    assert [(x["gid"], x["draws"], x["name"]) for x in a["pool_draws"]] == [
+        (1, 100, "池一"), (2, 60, "池二")]
     b = rows[1]
     assert b["draws"] == 80 and b["output"] == {"count": 1}
 
@@ -126,13 +128,21 @@ def test_compact_up_group_shows_merged_draws():
     }]
     html = card_html(m, up_rows=[
         {"svt_id": 101, "name": "确认数量", "draws": 30,
-         "face": "face_101.png", "output": {"count": 2}},
+         "face": "face_101.png", "output": {"count": 2},
+         "pool_draws": [
+             {"gid": 900001, "name": "池一", "draws": 20},
+             {"gid": 900002, "name": "池二", "draws": 10},
+         ]},
     ])
     assert '<div class="ysgrid">' in html
     assert '<div class="ysitem">' in html
-    assert '<span class="yscount">×2</span>' in html
-    assert '<span class="yssrc up">UP 30抽</span>' in html
-    assert html.index('class="ysname"') < html.index('class="ysimg"')
+    assert '<span class="yscount ysctop">×2</span>' in html
+    assert '<span class="yssrc up">UP</span>' in html
+    assert '<div class="ysdraw">30抽</div>' in html
+    assert 'class="ysname"' not in html
+    assert '<div class="uppools">' in html
+    assert '池一</span><b>20</b><s>抽</s>' in html
+    assert '池二</span><b>10</b><s>抽</s>' in html
     assert '<div class="t">年度 UP 投入</div>' in html
 
 
@@ -175,7 +185,8 @@ def test_unknown_source_card_does_not_claim_up_output():
         "face": "face_901900.png", "output": None, "obtain": "no",
     }])
     assert "UP 374抽" not in html
-    assert '<span class="yssrc unknown">未定</span>' in html
+    assert '<span class="yssrc normal">常驻</span>' in html
+    assert '<div class="ysdraw">0抽</div>' in html
     assert ">374<" in html                    # 年度 UP 投入仍显示 374 抽
     assert "未出" in html
     assert "梅塔特隆·贞德" in html
@@ -198,7 +209,8 @@ def test_off_banner_gets_wai_badge_without_fake_up_draws():
         "svt_id": 102, "name": "歪出来的", "draws": 100,
         "face": "face_102.png", "output": None, "obtain": "no",
     }])
-    assert '<span class="yssrc off">歪</span>' in html
+    assert '<span class="yssrc normal">常驻</span>' in html
+    assert '<div class="ysdraw">0抽</div>' in html
     assert '<span class="ysoff">歪</span>' not in html
     assert "UP 100抽" not in html
 
@@ -221,6 +233,7 @@ def test_normal_source_gets_changzhu_badge():
         "face": "face_104.png", "output": None, "obtain": "no",
     }])
     assert '<span class="yssrc normal">常驻</span>' in html
+    assert '<div class="ysdraw">0抽</div>' in html
     assert "UP 100抽" not in html
 
 
@@ -243,8 +256,10 @@ def test_mixed_up_and_off_copies_keep_both_markers():
         "svt_id": 103, "name": "混合", "draws": 30,
         "face": "face_103.png", "output": {"count": 1},
     }])
-    assert '<span class="yssrc up">UP 30抽</span>' in html
-    assert '<span class="ysoff">歪</span>' in html
+    assert '<span class="yssrc up">UP</span>' in html
+    assert '<span class="yscount ysctop">×2</span>' in html
+    assert '<div class="ysdraw">30抽</div>' in html
+    assert '<span class="ysoff">歪</span>' not in html
 
 
 def test_up_output_matches_unassigned_card_by_pool_window():
