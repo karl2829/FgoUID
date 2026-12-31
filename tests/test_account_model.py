@@ -124,6 +124,42 @@ def test_year_card_shows_incomplete_warning():
     assert "抽卡记录不完整" in html and "90 天" in html
 
 
+def test_historical_first_acquire_uses_year_end_snapshot(monkeypatch):
+    """复建历史年度：首次获得数量用年末快照，不能拿后来副本的当前累计。"""
+    from core import game_year
+    monkeypatch.setattr(game_year, "current_year", lambda *a, **k: 2027)
+    sid = 704700  # 阿尔托莉雅·卡斯特，期间限定
+    rep = _rep(
+        userSvt=[
+            {"svtId": sid, "createdAt": _ts(2026, 6, 19), "treasureDeviceLv1": 1},
+            {"svtId": sid, "createdAt": _ts(2026, 12, 29), "treasureDeviceLv1": 1},
+        ],
+        userSvtCollection=[{"svtId": sid, "totalGetNum": 2, "getNum": 2,
+                            "treasureDeviceLv1": 1}],
+    )
+    snaps = {"2026": {str(sid): 1}, "2027": {str(sid): 2}}
+    m = card_model(rep, {}, "year", snapshots=snaps, year=2026)
+    row = next((g for g in m["grid_year"] if int(g["svt_id"]) == sid), None)
+    assert row is not None and int(row["count"]) == 1
+
+
+def test_current_year_gain_uses_existing_copy_as_baseline(monkeypatch):
+    """上年快照漏记已持有从者时，也要至少按 1 只既有副本作为本年新增基线。"""
+    from core import game_year
+    monkeypatch.setattr(game_year, "current_year", lambda *a, **k: 2027)
+    sid = 404300  # 太公望，常驻
+    rep = _rep(
+        userSvt=[{"svtId": sid, "createdAt": _ts(2025, 10, 3), "treasureDeviceLv1": 3}],
+        userSvtCollection=[{"svtId": sid, "totalGetNum": 3, "getNum": 2,
+                            "treasureDeviceLv1": 3}],
+    )
+    hist = {"0": [{"giftType": 1, "objectId": sid, "createdAt": _ts(2027, 1, 15)}]}
+    snaps = {"2026": {str(sid): 0}, "2027": {str(sid): 3}}
+    m = card_model(rep, hist, "year", snapshots=snaps, year=2027)
+    row = next((g for g in m["grid_year"] if int(g["svt_id"]) == sid), None)
+    assert row is not None and int(row["count"]) == 2
+
+
 def test_grid_uses_user_svt_time_not_collection_release_day():
     """全部记录的日期用玩家实际获得时间，不能用图鉴 createdAt（实装日）。"""
     from core.account_card import card_model

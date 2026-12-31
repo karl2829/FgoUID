@@ -728,6 +728,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
     if mode == "all":
         year_start, year_end = 0, 10 ** 12
     year = int(year or game_year.current_year())
+    current_game_year = int(game_year.current_year())
     # 年度分界看「新年卡池」最早开池时间；无记录回退 12-29 00:00
     def _year_start(y: int) -> float:
         return float(game_year.year_start(y))
@@ -747,17 +748,32 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
             continue
         coll_total[_sid] = max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0))
 
-    # 上年末快照：{从者ID: 累计获得次数}，有它才能算出「今年新增几只」
-    snap_prev = (snapshots or {}).get(str(int(year) - 1)) or {}
-    snap_prev = {int(k): int(v) for k, v in snap_prev.items() if str(k).isdigit()} \
-        if isinstance(snap_prev, dict) else {}
+    # 上年末/当年度末快照：{从者ID: 累计获得次数}，有它才能算出年度新增。
+    def _snap_map(raw) -> dict[int, int]:
+        if not isinstance(raw, dict):
+            return {}
+        return {int(k): int(v) for k, v in raw.items() if str(k).isdigit()}
+
+    snap_prev = _snap_map((snapshots or {}).get(str(int(year) - 1)))
+    snap_this = _snap_map((snapshots or {}).get(str(year)))
+    is_historical = year < current_game_year
 
     def gained_this_year(sid: int) -> int:
-        """今年获得几只：有上年末快照就用差值，否则用累计次数兜底。"""
+        """今年获得几只。
+
+        历史年度以当年度末快照为准（否则复建上一年模型时会把后来的副本算进
+        上一年），再用上年末快照算增量。快照缺失时，若这只从者的首次获取早于
+        本年，至少按 1 只既有副本兜底，避免把老副本整批算成本年新增。
+        """
         prev = snap_prev.get(sid)
-        if prev is not None:
-            return max((coll_total.get(sid) or 0) - prev, 0)
-        return 0
+        base = int(prev) if prev is not None else 0
+        first = int(usv_first.get(sid) or 0)
+        if first and first < year_start:
+            base = max(base, 1)
+        cur = int(coll_total.get(sid) or 0)
+        if is_historical and sid in snap_this:
+            cur = int(snap_this.get(sid) or 0)
+        return max(cur - base, 0)
 
     def is_normal_pool(gid: int) -> bool:
         nm = str((gtype.get(gid) or {}).get("name") or "")
@@ -783,6 +799,9 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         # 数量标识取 max(累计获得, 宝具等级)
         got_n = max(int(r.get("totalGetNum") or 0), int(r.get("getNum") or 0),
                     int(r.get("treasureDeviceLv1") or 1), 1)
+        # 历史年度：年末快照才是当时真实累计；当前 coll 可能含下一年度的副本。
+        if is_historical and sid in snap_this:
+            got_n = max(1, int(snap_this.get(sid) or 0))
         gid, src = 0, "self"
         # 先按卡池归属找：逐抽记录精确匹配 → 当时的开放卡池推断。
         # 只有「两个都找不到、且那段时间确实没有抽卡记录」才算自选/赠送。
