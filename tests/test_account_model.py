@@ -271,6 +271,8 @@ def test_year_card_uses_year_summary_and_draw_summary_sections():
                       "self": 0, "bag_times": 2, "rate": 83.3}
     m["year_mine"] = 4
     m["year_all"] = 20
+    m["grid_year"] = [{"svt_id": i, "from": "coll", "count": 1}
+                      for i in range(1, 5)]
     html = card_html(m)
     assert "数据汇总" in html and "SUMMARY" in html
     assert "五星统计" in html
@@ -285,6 +287,25 @@ def test_year_card_uses_year_summary_and_draw_summary_sections():
     assert "实验性功能，数据不一定准确" in html
     assert "今年图鉴 4/20" in html
     assert "628" in html
+
+
+def test_year_first_collection_includes_old_servants():
+    from core.account_card import _year_first_collection
+
+    m = {
+        "grid_year": [
+            {"svt_id": 1, "from": "coll"},
+            {"svt_id": 2, "from": "svt"},
+            {"svt_id": 3, "from": "coll"},
+        ],
+        "year_pools": [{"cards": [
+            {"svt_id": 4, "from": "coll"},
+            {"svt_id": 1, "from": "coll"},
+            {"svt_id": 5, "from": "hist"},
+        ]}],
+    }
+    # 首次获得不限当年新实装；同一从者只算一次。
+    assert _year_first_collection(m) == 3
 
 
 def test_all_record_card_keeps_total_record_section():

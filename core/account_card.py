@@ -2761,6 +2761,30 @@ def _year_note(model: dict) -> str:
     return f"获得 {total} 只 / {uniq} 位"
 
 
+def _year_first_collection(model: dict) -> int:
+    """今年第一次获得的五星从者数（图鉴新增，不限今年新实装）。"""
+    seen: set[int] = set()
+    for g in model.get("grid_year") or []:
+        if str(g.get("from") or "") == "coll":
+            try:
+                sid = int(g.get("svt_id") or 0)
+            except (TypeError, ValueError):
+                sid = 0
+            if sid:
+                seen.add(sid)
+    for e in model.get("year_pools") or []:
+        for c in e.get("cards") or []:
+            if str(c.get("from") or "") != "coll":
+                continue
+            try:
+                sid = int(c.get("svt_id") or 0)
+            except (TypeError, ValueError):
+                sid = 0
+            if sid:
+                seen.add(sid)
+    return len(seen)
+
+
 def _year_card_summary(model: dict) -> dict:
     """年抽卡记录的「数据汇总」：只统计 card_model 的当年数据。
 
@@ -2795,7 +2819,7 @@ def _year_card_summary(model: dict) -> dict:
     return {
         "draws": draws, "five": five, "bag_times": bag_times,
         "bag_five": bag_five, "self": self_n,
-        "new_collection": int(model.get("year_mine") or 0),
+        "new_collection": _year_first_collection(model),
         "rate": rate, "avg": avg, "tier": tier,
         "tier_style": _rating_style(rate),
     }
@@ -3023,6 +3047,7 @@ def year_up_investment(model: dict, gacha_meta: dict | None = None,
                 "gid": gid,
                 "name": str(ginfo.get("name") or gid),
                 "draws": int(n),
+                "ts": int(ginfo.get("started_at") or 0),
             })
         row = {
             "svt_id": sid,
@@ -3325,7 +3350,8 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             "up": {}, "bag": {}, "gift": {},
         }
 
-        def add_known(sid: int, name: str, count: int, ts: int, src: str) -> None:
+        def add_known(sid: int, name: str, count: int, ts: int, src: str,
+                      gid: int = 0, pool_draws: int = 0) -> None:
             if not sid or count <= 0:
                 return
             bucket = groups[_cat(src)]
@@ -3335,6 +3361,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                     "svt_id": sid, "name": name or str(sid), "count": 0,
                     "first_ts": 0, "has_up": False, "has_off": False,
                     "has_normal": False, "has_unknown": False,
+                    "source_pool_draws": {},
                 }
             row["count"] += int(count)
             if ts and (not row["first_ts"] or ts < row["first_ts"]):
@@ -3343,6 +3370,9 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 row["name"] = name
             if src in ("up", "off", "normal", "unknown"):
                 row["has_" + src] = True
+            if gid and pool_draws > 0:
+                row["source_pool_draws"][gid] = max(
+                    int(row["source_pool_draws"].get(gid) or 0), int(pool_draws))
 
         unknown_pools: dict[tuple[str, int], dict] = {}
 
@@ -3368,7 +3398,8 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                         add_unknown_pool(str(e.get("name") or "福袋未识别"),
                                          count, int(e.get("gid") or 0))
                     continue
-                add_known(sid, str(c.get("name") or ""), count, ts, src)
+                add_known(sid, str(c.get("name") or ""), count, ts, src,
+                          int(e.get("gid") or 0), int(e.get("draws") or 0))
         for x in supp:
             try:
                 sid = int(x.get("svt_id") or 0)
@@ -3404,22 +3435,27 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
 
         def _card(row: dict, show_draws: bool, up_layout: bool = False) -> str:
             sid = int(row.get("svt_id") or 0)
-            draws = (inv.get(sid, 0)
-                     if (up_layout and row.get("has_up")) else 0)
             if up_layout:
                 is_up = bool(row.get("has_up"))
+                if is_up:
+                    pdraws = inv.get(sid, 0)
+                    draw_text = f"{pdraws:,}抽" if pdraws else "—"
+                else:
+                    pdraws = sum(int(v or 0) for v in
+                                 (row.get("source_pool_draws") or {}).values())
+                    draw_text = f"池{pdraws:,}抽" if pdraws else "—"
                 label, cls = (("UP", "up") if is_up else ("常驻", "normal"))
                 return ('<div class="ysitem">'
                         f'<div class="ysimg"><img src="../assets/face_{sid}.png">'
                         f'<span class="yssrc {cls}">{label}</span>'
                         f'<span class="yscount ysctop">×{int(row.get("count") or 1)}</span>'
                         '</div>'
-                        f'<div class="ysdraw">{draws:,}抽</div>'
+                        f'<div class="ysdraw">{draw_text}</div>'
                         '</div>')
             out = ('<div class="ysitem">'
                    f'<div class="ysname">{esc(str(row.get("name") or ""))}</div>'
                    f'<div class="ysimg"><img src="../assets/face_{sid}.png">'
-                   f'<span class="yscount">×{int(row.get("count") or 1)}</span>')
+                   f'<span class="yscount ysctop">×{int(row.get("count") or 1)}</span>')
             if show_draws:
                 label = ""
                 cls = ""
@@ -3652,8 +3688,16 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 if pdraws <= 0:
                     continue
                 pname = _short_name(str(pool.get("name") or ""), None, pgid, "")
+                try:
+                    pts = int(pool.get("ts") or 0)
+                except (TypeError, ValueError):
+                    pts = 0
+                when = (datetime.fromtimestamp(pts).strftime("%m-%d")
+                        if pts else "")
                 pool_bits.append(
-                    f'<span class="uppool"><span class="up_pn">{esc(pname)}</span>'
+                    '<span class="uppool">'
+                    + (f'<span class="up_date">{when}</span>' if when else "")
+                    + f'<span class="up_pn">{esc(pname)}</span>'
                     f'<b>{pdraws:,}</b><s>抽</s></span>')
             pools_html = f'<div class="uppools">{"".join(pool_bits)}</div>' if pool_bits else ""
             bits.append(

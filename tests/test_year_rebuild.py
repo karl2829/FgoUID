@@ -588,7 +588,7 @@ def test_year_five_star_stats_group_by_source_and_missing_note():
     assert "699抽" in html
     assert html.index("face_200.png") < html.index("face_100.png")
     assert "赠送从者" in html
-    assert "×5" in html                     # 赠送从者精确 1 + 赠送 4
+    assert '<span class="yscount ysctop">×5</span>' in html  # 赠送数量也在右上角
     assert "？" not in html                 # 未识别不再用问号占位卡
     assert "未识别 1 张福袋五星" in html
     assert "10周年福袋" in html

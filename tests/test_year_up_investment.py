@@ -186,7 +186,7 @@ def test_unknown_source_card_does_not_claim_up_output():
     }])
     assert "UP 374抽" not in html
     assert '<span class="yssrc normal">常驻</span>' in html
-    assert '<div class="ysdraw">0抽</div>' in html
+    assert '<div class="ysdraw">—</div>' in html
     assert ">374<" in html                    # 年度 UP 投入仍显示 374 抽
     assert "未出" in html
     assert "梅塔特隆·贞德" in html
@@ -210,7 +210,7 @@ def test_off_banner_gets_wai_badge_without_fake_up_draws():
         "face": "face_102.png", "output": None, "obtain": "no",
     }])
     assert '<span class="yssrc normal">常驻</span>' in html
-    assert '<div class="ysdraw">0抽</div>' in html
+    assert '<div class="ysdraw">池20抽</div>' in html
     assert '<span class="ysoff">歪</span>' not in html
     assert "UP 100抽" not in html
 
@@ -233,7 +233,7 @@ def test_normal_source_gets_changzhu_badge():
         "face": "face_104.png", "output": None, "obtain": "no",
     }])
     assert '<span class="yssrc normal">常驻</span>' in html
-    assert '<div class="ysdraw">0抽</div>' in html
+    assert '<div class="ysdraw">池10抽</div>' in html
     assert "UP 100抽" not in html
 
 
@@ -298,3 +298,22 @@ def test_all_record_card_does_not_render_up_investment():
     m = card_model(_rep(), {}, "all")
     html = card_html(m)
     assert '<div class="t">年度 UP 投入</div>' not in html
+
+
+def test_two_normal_chars_from_same_pool_share_source_draw_count():
+    from core.account_card import card_html, card_model
+
+    m = card_model(_rep(), {}, "year")
+    m["year"] = 2026
+    m["mode"] = "year"
+    m["year_pools"] = [{
+        "kind": "常驻", "gid": 3, "name": "剧情召唤", "draws": 100,
+        "ts": 1, "cards": [
+            {"svt_id": 104, "name": "常驻A", "count": 1,
+             "face": "face_104.png", "ts": 1, "src": "normal", "from": "coll"},
+            {"svt_id": 105, "name": "常驻B", "count": 1,
+             "face": "face_105.png", "ts": 2, "src": "normal", "from": "coll"},
+        ],
+    }]
+    html = card_html(m, up_rows=[])
+    assert html.count('<div class="ysdraw">池100抽</div>') == 2
