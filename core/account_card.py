@@ -2928,7 +2928,10 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
     if is_year and up_rows is None:
         up_rows = year_up_investment(model)
     up_rows = up_rows or []
-    year_summary = _year_card_summary(model) if is_year else None
+    rb = model.get("_year_rebuild") if is_year else None
+    sum_model = (year_rebuild.supplement_year_model(model, rb)
+                 if isinstance(rb, dict) else model)
+    year_summary = _year_card_summary(sum_model) if is_year else None
     if year_summary is not None:
         summary_title = "数据汇总"
         summary_sub = "SUMMARY"
@@ -3048,7 +3051,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
     _TAG_SPAN = {k: f'<span class="tg {c}">{t}</span>' for k, (t, c) in
                  {"up": ("UP", "up"), "bag": ("福袋", "bag"), "off": ("歪", "off"),
                   "self": ("自选", "self"), "pick": ("自选", "self"), "gift": ("赠送", "self"),
-                  "unknown": ("未定", "unknown")}.items()}
+                  "normal": ("常驻", "normal"), "unknown": ("未定", "unknown")}.items()}
     # 一行最多 8 个「格子」（多黄组按人数占位），显式分行而不是依赖 flex-wrap：
     # pytakumi 对 flex-wrap 的处理是「把条目平均分配」，11 项会被排成 6+5、每格被拉宽
     def _rows_html(pools: list[dict], content_w: int = 984, gap: int = 8,
@@ -3110,7 +3113,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
     _pools_sorted = sorted(model.get("year_pools") or [],
                            key=lambda e: -int(e.get("ts") or 0))
     year_pools = _rows_html(_pools_sorted)
-    st = model.get("year_stat") or {}
+    st = sum_model.get("year_stat") or {}
     year_sum = ""
     if st.get("total"):
         def _b(keys: str, n: int) -> str:
@@ -3121,7 +3124,9 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             f'<b>{st["total"]}</b> 骑'
             f'<span class="sep"></span>{_b("up", st.get("up", 0))}'
             f'<span class="sep"></span>{_b("off", st.get("off", 0))}'
-            f'<span class="sep"></span>{_b("bag", st.get("bag_times", st.get("bag", 0)))}<s>次</s>'
+            + (f'<span class="sep"></span>{_b("normal", st.get("normal", 0))}'
+               if st.get("normal") else "")
+            + f'<span class="sep"></span>{_b("bag", st.get("bag_times", st.get("bag", 0)))}<s>次</s>'
             f'<span class="sep"></span>{_b("self", st.get("self", 0))}'
             f'<span class="sep"></span><span class="rate">UP 命中率 '
             f'{st.get("rate", 0):.1f}%</span>'
@@ -3135,7 +3140,6 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
     rebuild_summary_html = ""
     rebuild_unlocated_html = ""
     detail_status_html = ""
-    rb = model.get("_year_rebuild") if is_year else None
     if isinstance(rb, dict):
         if rb.get("detail_available") is False:
             rebuild_summary_html = _year_rebuild_summary_html(rb, model.get("year"), esc)
