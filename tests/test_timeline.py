@@ -17,6 +17,20 @@ def test_five_total_vs_unique():
     assert m["window"]["unique"] == 3    # 图鉴
 
 
+def test_unlocated_bag_uses_actual_draw_month():
+    ts_open = time.mktime((2026, 8, 31, 23, 0, 0, 0, 0, -1))
+    ts_draw = time.mktime((2026, 9, 1, 1, 0, 0, 0, 0, -1))
+    model = {"year_pools": [{
+        "kind": "福袋", "gid": 5003034,
+        "cards": [{"svt_id": 0, "src": "bag", "ts": ts_open, "count": 1}],
+    }]}
+    meta = {"sync": {"gacha_raw": [
+        {"gachaId": 5003034, "createdAt": ts_draw, "num": 11}]}}
+    out = timeline._unlocated_bag_by_month(
+        model, None, ["2026-08", "2026-09"], meta)
+    assert out == {"2026-09": 1}
+
+
 def test_draws_and_bag_by_pool_month():
     m = timeline.build({"monthly_five": {"2026-08": [1, 1]},
                         "monthly_draws": {"2026-08": 300, "2026-09": 200},
