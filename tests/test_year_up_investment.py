@@ -134,11 +134,12 @@ def test_compact_up_group_shows_merged_draws():
              {"gid": 900002, "name": "池二", "draws": 10},
          ]},
     ])
-    assert '<div class="ysgrid">' in html
+    assert '<div class="yspools">' in html
+    assert '<div class="yspoolframe">' in html
     assert '<div class="ysitem">' in html
     assert '<span class="yscount ysctop">×2</span>' in html
     assert '<span class="yssrc up">UP</span>' in html
-    assert '<div class="ysdraw">30抽</div>' in html
+    assert '<div class="yspooldraw">30抽</div>' in html
     assert 'class="ysname"' not in html
     assert '<div class="uppools">' in html
     assert '池一</span><b>20</b><s>抽</s>' in html
@@ -210,7 +211,7 @@ def test_off_banner_gets_wai_badge_without_fake_up_draws():
         "face": "face_102.png", "output": None, "obtain": "no",
     }])
     assert '<span class="yssrc off">歪</span>' in html
-    assert '<div class="ysdraw">池20抽</div>' in html
+    assert '<div class="yspooldraw">20抽</div>' in html
     assert '<span class="ysoff">歪</span>' not in html
     assert "UP 100抽" not in html
 
@@ -233,7 +234,7 @@ def test_normal_source_gets_changzhu_badge():
         "face": "face_104.png", "output": None, "obtain": "no",
     }])
     assert '<span class="yssrc normal">常驻</span>' in html
-    assert '<div class="ysdraw">池10抽</div>' in html
+    assert '<div class="yspooldraw">10抽</div>' in html
     assert "UP 100抽" not in html
 
 
@@ -258,7 +259,7 @@ def test_mixed_up_and_off_copies_keep_both_markers():
     }])
     assert '<span class="yssrc up">UP</span>' in html
     assert '<span class="yscount ysctop">×2</span>' in html
-    assert '<div class="ysdraw">30抽</div>' in html
+    assert '<div class="yspooldraw">30抽</div>' in html
     assert '<span class="ysoff">歪</span>' not in html
 
 
@@ -316,7 +317,10 @@ def test_two_normal_chars_from_same_pool_share_source_draw_count():
         ],
     }]
     html = card_html(m, up_rows=[])
-    assert html.count('<div class="ysdraw">池100抽</div>') == 2
+    assert html.count('<div class="yspooldraw">100抽</div>') == 1
+    assert html.count('<div class="ysitem">') == 2
+    assert '<img src="../assets/face_104.png">' in html
+    assert '<img src="../assets/face_105.png">' in html
 
 
 def test_up_pool_chips_show_first_three_and_aggregate_rest():
@@ -415,3 +419,33 @@ def test_2025_missing_featured_overrides():
     assert ov.get(5002647) == {1101500}         # 尼托克丽丝 Alter
     assert len(ov.get(5001261, set())) >= 100   # 2020 福袋完整名单
     assert ov.get(5002454) == {901400}          # 处暑纪念：斯卡哈·斯卡蒂（Ruler）
+
+
+def test_same_pool_up_and_off_cards_share_one_boxed_footer():
+    """同一池的 UP 与歪卡要放进一个框，下面只写一次该池抽数。"""
+    from core.account_card import card_html, card_model
+
+    m = card_model(_rep(), {}, "year")
+    m["year"] = 2024
+    m["mode"] = "year"
+    m["year_pools"] = [{
+        "kind": "限定", "gid": 7001, "name": "德拉科推荐召唤", "draws": 299,
+        "ts": 1, "cards": [
+            {"svt_id": 1001900, "name": "德拉科", "count": 5,
+             "face": "face_1001900.png", "ts": 2, "src": "up", "from": "coll"},
+            {"svt_id": 403800, "name": "奥德修斯", "count": 1,
+             "face": "face_403800.png", "ts": 1, "src": "off", "from": "coll"},
+        ],
+    }]
+    html = card_html(m, up_rows=[
+        {"svt_id": 1001900, "name": "德拉科", "draws": 299,
+         "face": "face_1001900.png", "output": {"count": 5}},
+    ])
+    assert html.count('<div class="yspool">') == 1
+    assert html.count('<div class="yspooldraw">299抽</div>') == 1
+    assert '<span class="yssrc up">UP</span>' in html
+    assert '<span class="yssrc off">歪</span>' in html
+    assert '<span class="yscount ysctop">×5</span>' in html
+    assert '<span class="yscount ysctop">×1</span>' in html
+    assert '<div class="ysdraw">' not in html
+    assert '池299抽' not in html
