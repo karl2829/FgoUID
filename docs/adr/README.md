@@ -49,5 +49,6 @@
 | 0018 | 每日同步归属拆分：fgo-wiki 自同步/发布，FGOUID 只消费已发布 main | [0018-wiki-owned-daily-sync.md](0018-wiki-owned-daily-sync.md) |
 | 0019 | overrides 数据归属：数据源校正进 wiki，产品/用户配置留插件 | [0019-overrides-ownership.md](0019-overrides-ownership.md) |
 | 0020 | 白名单账号密码网页登录（游戏 SDK + geetest） | [0020-whitelist-web-password-login.md](0020-whitelist-web-password-login.md) |
+| 0021 | 历史卡池归属改为固定事实的概率重建 | [0021-probabilistic-history-allocation.md](0021-probabilistic-history-allocation.md) |
 
 > 新决策继续按 `NNNN-短横线标题.md` 增加，并更新本表。
