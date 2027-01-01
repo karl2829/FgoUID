@@ -3062,6 +3062,7 @@ def year_up_investment(model: dict, gacha_meta: dict | None = None,
             except (TypeError, ValueError):
                 grid_np[sid] = 0
 
+    closed_model = bool(model.get("_history_model") or model.get("_historical_rebuild"))
     rows = []
     for sid, ent in groups.items():
         info = svt_meta.get(sid) or {}
@@ -3072,6 +3073,10 @@ def year_up_investment(model: dict, gacha_meta: dict | None = None,
             total = sum(max(1, int(c.get("count") or 1)) for c in cards)
             output = {"count": total if known else None}
             obtain = "known"
+        elif closed_model:
+            # 闭合历史模型已经把快照里的累计副本全部分配到具体卡池；
+            # 这个 UP 池没有卡就是本年该池 0 个，不再显示“未确认”。
+            obtain = "no"
         elif not grid_ok:
             obtain = "uncertain"          # 档案缺少持有信息，不能断言没获得
         elif sid in grid_np and grid_np[sid] >= 5:
