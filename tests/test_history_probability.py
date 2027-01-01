@@ -125,3 +125,58 @@ def test_unplaceable_first_constraint_falls_back_to_later_pool():
     assert sum(result["allocations"].values()) == 2
     assert result["unallocated"] == {}
     assert result["first_fallback"]
+
+
+def test_copies_beyond_five_use_separate_excess_prior():
+    copies = {1: {"count": 6, "first_ts": 1}}
+    events = [
+        {"gid": 1, "draws": 478, "start": 1, "end": 100,
+         "rates": {1: 0.008}},
+        {"gid": 2, "draws": 11, "start": 2, "end": 100,
+         "kind": "福袋", "max_cards": 1,
+         "rates": {1: 0.25}},
+    ]
+
+    def extra(e, sid):
+        return 1000.0 if e["gid"] == 2 else 0.001
+
+    result = infer_allocations(copies, events, extra_weight=extra)
+    per = {}
+    for (sid, gid), n in result["allocations"].items():
+        per[gid] = per.get(gid, 0) + n
+    assert per.get(1, 0) == 5
+    assert per.get(2, 0) == 1
+
+
+def test_required_slots_swap_cards_to_keep_every_guarantee():
+    # 两个福袋和第 330 抽硬保底抢同一名从者；必须把另一个可用从者补进福袋，
+    # 再释放被抢的副本，不能留下一个空福袋或未满足的硬保底。
+    copies = {
+        1: {"count": 2, "first_ts": 50},
+        2: {"count": 2, "first_ts": 150},
+    }
+    events = [
+        {"gid": 20, "draws": 11, "max_cards": 1, "start": 10, "end": 100,
+         "kind": "福袋", "rates": {1: 0.25, 2: 0.25}},
+        {"gid": 30, "draws": 11, "max_cards": 1, "start": 200, "end": 300,
+         "kind": "福袋", "rates": {1: 0.25, 2: 0.25}},
+        {"gid": 60, "draws": 1000, "start": 100, "end": 1000,
+         "rates": {2: 0.008}},
+        {"gid": 50, "draws": 1, "max_cards": 1, "start": 400, "end": 500,
+         "rates": {1: 0.001}},
+    ]
+    required = [
+        {"gid": 20, "eligible": {1, 2}, "count": 1},
+        {"gid": 30, "eligible": {1, 2}, "count": 1},
+        {"gid": 50, "eligible": {1}, "count": 1},
+    ]
+    result = infer_allocations(copies, events, required=required)
+    by_gid = {}
+    for (sid, gid), n in result["allocations"].items():
+        by_gid[gid] = by_gid.get(gid, 0) + n
+        if gid == 30:
+            assert sid == 2
+    assert result["required_unmet"] == []
+    assert by_gid.get(30, 0) >= 1
+    assert by_gid.get(50, 0) >= 1
+    assert sum(result["allocations"].values()) == 4

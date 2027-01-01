@@ -28,6 +28,33 @@ def _first_year(ts: int, starts: dict) -> int:
             return 0
 
 
+# 国服 9 周年（2025-07-27 22:00）后追加技能/120 级使 NP6 有实际用途。
+NP6_START_TS = 1753624800
+
+
+def _extra_copy_weight(categories: dict[int, str], copies: dict[int, dict]):
+    def _weight(event: dict, sid: int) -> float:
+        row = copies.get(int(sid)) or {}
+        first_ts = int(row.get("first_ts") or 0)
+        if first_ts and first_ts >= NP6_START_TS:
+            # 9 周年后才可获得的从者，NP6 是正常追求目标，不强行归因福袋。
+            return 1.0
+        cat = str(categories.get(int(sid), "") or "")
+        limited = cat in ("期间限定", "圣晶石期间限定")
+        name = str(event.get("name") or "")
+        kind = str(event.get("kind") or "")
+        is_bag = kind == KIND_BAG or "福袋" in name
+        start = int(event.get("start") or 0)
+        if is_bag:
+            return 1000.0 if limited else 5.0
+        if start >= NP6_START_TS:
+            return 2.0
+        # 9 周年前，满宝后继续在普通池追到 NP6 的玩家极少；没有福袋/9 周后
+        # 普通池可用时仍保留基础权重，不人为制造空位。
+        return 1.0
+    return _weight
+
+
 def build_history_output(base_model, data, want: int, meta: dict, *,
                          five_names: dict, all_pools: list[dict], starts: dict,
                          categories: dict[int, str], nums: dict[int, int],
@@ -174,7 +201,9 @@ def build_history_output(base_model, data, want: int, meta: dict, *,
                      if int(x) in (e.get("rates") or {})}
             if need > 0 and feats:
                 required.append({"gid": gid, "eligible": feats, "count": need})
-    result = infer_allocations(gacha_copies, events, required=required)
+    result = infer_allocations(
+        gacha_copies, events, required=required,
+        extra_weight=_extra_copy_weight(categories, gacha_copies))
     by_gid = {int(e["gid"]): e for e in events}
     pool_year = {}
     for e in events:
