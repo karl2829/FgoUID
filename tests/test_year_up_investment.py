@@ -343,3 +343,40 @@ def test_up_pool_chips_show_first_three_and_aggregate_rest():
     assert '池四' not in html and '池五' not in html
     assert '…等2个卡池90抽' in html
     assert 10 + 20 + 30 + 90 == 150
+
+
+def test_year_up_investment_includes_multi_and_special_pools_with_cards():
+    """推断用到的多 UP / 特殊池也必须出现在年度 UP 投入，且只列实际出卡的角色。"""
+    from core.account_card import year_up_investment
+
+    model = {
+        "mode": "year",
+        "year_pool_draws": [
+            {"gid": 11, "draws": 57},
+            {"gid": 12, "draws": 30},
+        ],
+        "year_pools": [
+            {"gid": 11, "cards": [
+                {"svt_id": 100, "count": 1, "from": "coll", "pool_id": 11}]},
+            {"gid": 12, "cards": [
+                {"svt_id": 200, "count": 2, "from": "coll", "pool_id": 12}]},
+        ],
+    }
+    gacha = {
+        11: {"kind": "限定", "featured": {100, 101}, "name": "多UP池"},
+        12: {"kind": "特殊", "featured": set(), "available": {200, 201},
+             "name": "特殊池"},
+    }
+    svt = {
+        100: {"name": "目标A", "rarity": 5},
+        101: {"name": "多UP另一名", "rarity": 5},
+        200: {"name": "目标B", "rarity": 5},
+        201: {"name": "特殊池另一名", "rarity": 5},
+    }
+    rows = {r["svt_id"]: r for r in year_up_investment(model, gacha, svt)}
+    assert set(rows) == {100, 200}
+    assert rows[100]["draws"] == 57
+    assert rows[200]["draws"] == 30
+    assert rows[100]["output"] == {"count": 1}
+    assert rows[200]["output"] == {"count": 2}
+    assert [x["gid"] for x in rows[200]["pool_draws"]] == [12]
