@@ -22,7 +22,7 @@
 
 1. **fgo-wiki 自己负责每日同步与数据发布**：新增 `scripts/daily_sync.py`，cron 20:00 运行 `scripts/sync_all.py`，仅提交 `entities/ data/ references/`（提交信息 `data: 每日同步 YYYY-MM-DD`）并推送 `origin main`。
 2. **FGOUID 只消费已发布 wiki**：`tools/daily_sync.py` 不再运行 wiki 同步、不写 wiki。构建前必须满足：wiki 处于 `main`、数据路径干净、`HEAD == origin/main`。用 `~/.config/fgouid/last_wiki_commit` 记录上次已发布 DB 对应的 wiki 提交，无新提交且无待发布标记/`--force-db` 时跳过。
-3. **调度错峰**：wiki 标准 20:00，补跑 20:05 / 20:10 / 20:15 / 20:20；FGOUID 标准 20:30，补跑 21:00 / 21:30 / 22:00 / 22:30。FGOUID 20:30 发布仍落在运行时 DB 自动更新的 20:00–20:40 窗口内。
+3. **调度错峰**：wiki 标准 20:00，补跑 20:35 / 20:50 / 21:05 / 21:20（2027-01-02 调整，原 20:05–20:20 落在首轮可能耗时内，会导致补跑全部错过）；FGOUID 标准 20:30，补跑 21:00 / 21:30 / 22:00 / 22:30。FGOUID 20:30 发布仍落在运行时 DB 自动更新的 20:00–20:40 窗口内。
 4. **两侧各自失败补偿**：wiki 失败写 `~/.config/fgo-wiki/daily_sync_failed.json`，告警到 `~/fgo/logs/wiki_sync_alerts.log`（日志 `wiki_sync.log`）；FGOUID 仍写 `~/.config/fgouid/daily_sync_failed.json` 与 `~/fgo/logs/daily_sync_alerts.log`。FGOUID `--retry-if-failed` 在当天无失败标记时也会检测 wiki 是否发布了新提交并补拉，覆盖 wiki 晚于 20:30 才完成的情况。
 5. **手工语义**：FGOUID `--dry-run` 只检查 wiki 发布状态与上次构建记录，不再触发 wiki 同步；`--no-deploy` / `--force-db` 仍要求 wiki `main` 已发布。
 

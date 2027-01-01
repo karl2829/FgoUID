@@ -166,7 +166,7 @@ cd ~/fgo/FGOUID
 
 失败处理：
 
-- wiki 同步/提交/推送失败 → wiki 侧自动补跑（20:05/20:10/20:15/20:20）并告警；查看 `~/fgo/logs/wiki_sync.log` / `wiki_sync_alerts.log`；修复后重跑 `scripts/daily_sync.py`（脚本幂等）。FGOUID 不会消费未发布的 wiki `main`。
+- wiki 同步/提交/推送失败 → wiki 侧自动补跑（20:35/20:50/21:05/21:20）并告警；查看 `~/fgo/logs/wiki_sync.log` / `wiki_sync_alerts.log`；修复后重跑 `scripts/daily_sync.py`（脚本幂等）。FGOUID 不会消费未发布的 wiki `main`。
 - FGOUID 落库安全检查失败 → 自动回滚 `fgo.db`，不部署；查看 `~/fgo/logs/daily_sync.log`。
 - 不要只手工跑 `sync_from_wiki + sync_cards_all` 补单个新从者（会绕过保护/影响玛修手工卡）；
   统一走 wiki `scripts/daily_sync.py`（或单个 wiki 脚本生成后先在 wiki 提交推送 `main`），再走 FGOUID `tools/daily_sync.py`。

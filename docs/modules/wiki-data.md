@@ -293,7 +293,7 @@ wiki 实体卡的查询/展示都属于本模块（渲染技术细节见 [`../RE
 
 1. 要求当前 wiki 在 `main`；运行 `scripts/sync_all.py`（增量拉取 → canonical 从者/礼装/活动 + references + 卡契约；含 `official` 步骤抓官网公告 → `data/official_announcements.json`，与旧文件合并、按 365 天裁剪；soft 步骤失败沿用旧档）；
 2. 仅把 `entities/ data/ references/` 的变更提交为 `data: 每日同步 YYYY-MM-DD` 并推送 `origin main`；失败时保留本地提交供补跑继续推送；
-3. wiki 自己的失败补偿：标准 20:00 失败写 `~/.config/fgo-wiki/daily_sync_failed.json`，cron 20:05/20:10/20:15/20:20 运行 `--retry-if-failed`（最多 5 次），告警写 `~/fgo/logs/wiki_sync_alerts.log`（可选 webhook：`~/.config/fgo-wiki/alert_webhook` / `FGO_WIKI_ALERT_WEBHOOK`），日志 `~/fgo/logs/wiki_sync.log`。
+3. wiki 自己的失败补偿：标准 20:00 失败写 `~/.config/fgo-wiki/daily_sync_failed.json`，cron 20:35/20:50/21:05/21:20 运行 `--retry-if-failed`（最多 5 次），告警写 `~/fgo/logs/wiki_sync_alerts.log`（可选 webhook：`~/.config/fgo-wiki/alert_webhook` / `FGO_WIKI_ALERT_WEBHOOK`），日志 `~/fgo/logs/wiki_sync.log`。
 
 **FGOUID 侧 `tools/daily_sync.py`（20:30，cron；只消费已发布 main）**
 
@@ -735,7 +735,7 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 | 2026-12-28 | 第 3 项：wiki 移除 `card-render/`、`assets/`、render_* 展示脚本与素材拉取工具，只保留数据/契约；`scripts/servant_card_parser.py` 承接从者卡解析（旧 `card-render/build_data.py`），`gen_servant_cards.py` 改引该解析器，FGOUID 不再依赖 wiki 渲染模块 | 本次 |
 | 2026-12-28 | 第 4 项阶段 B：wiki 新增 `data/{servants_base,craft_essences,ce_details,mystic_codes}.json`；FGOUID `sync_from_wiki`/`sync_ce`/`sync_mystic` 改读契约，构建期工具不再直读 wiki `entities/`、`raw/`、`references/`，只读 `data/*.json` | 本次 |
 | 2026-12-28 | 第 4 项阶段 A：wiki 新增 `data/{voices,bond_bonus,bondce,events_gacha}.json` 契约与 `gen_db_contracts.py`；`servant_cards.json` 增加 `art_urls` 与特殊从者 `skill_modules`/`np_variants`；FGOUID `sync_voice`/`sync_bond_bonus`/`sync_bondce`/`sync_from_wiki`(events_gacha)/`sync_cards_all` 改读契约，删除 `sync_gacha.py`/`sync_special_servants.py`，`make_class_icons`/`make_card_assets` 不再默认读 wiki raw/APK；基础从者/礼装/御主礼装 MD 与 raw 读取留待阶段 B | 本次 |
-| 2026-12-28 | 每日同步拆分：fgo-wiki `scripts/daily_sync.py` 接管 wiki 同步+提交+推送（20:00；失败补偿 20:05/20:10/20:15/20:20）；FGOUID `tools/daily_sync.py` 只消费已发布 `main`（校验分支/干净/HEAD==origin/main，记录 `~/.config/fgouid/last_wiki_commit`），标准 20:30 + 21:00/21:30/22:00/22:30 补跑（含 wiki 新提交补拉）；FGOUID 移除 wiki 同步/提交/推送；新增 `fgo-wiki/scripts/test_daily_sync.py` | 本次 |
+| 2026-12-28 | 每日同步拆分：fgo-wiki `scripts/daily_sync.py` 接管 wiki 同步+提交+推送（20:00；失败补偿 20:35/20:50/21:05/21:20）；FGOUID `tools/daily_sync.py` 只消费已发布 `main`（校验分支/干净/HEAD==origin/main，记录 `~/.config/fgouid/last_wiki_commit`），标准 20:30 + 21:00/21:30/22:00/22:30 补跑（含 wiki 新提交补拉）；FGOUID 移除 wiki 同步/提交/推送；新增 `fgo-wiki/scripts/test_daily_sync.py` | 本次 |
 | 2026-12-28 | 移除遗留 `tools/update_ce.sh`（FGOUID 不再直连 Atlas/触发 wiki 生成；礼装更新统一走 fgo-wiki `scripts/sync_all.py`/`generate_ce.py`）；`tests/test_data_contract.py` 门禁扩展覆盖 `tools/*.sh` 并把官网 API 列入禁直连；同步 `DATA-SOURCES`/`ARCHITECTURE` §3.1 运行时例外与官网公告展示口径 | 本次 |
 | 2026-12-28 | `daily_sync.py` 失败补偿：失败标记 + cron 定时 `--retry-if-failed` 自动补跑（20:30/21:00/21:30/22:00，最多 5 次）+ 告警日志/可选 webhook + 恢复通知；手工模式不触发；新增 `tests/test_daily_sync.py` | 本次 |
 | 2026-12-28 | 官网公告抓取/清洗/写入迁到 fgo-wiki（`scripts/fetch_official_announcements.py` + `rules/official_announcements.md`）；FGOUID 删除 `tools/export_official.py`/`core/official.py`，`tools/sync_official.py` 只读 wiki 契约并校验 `schema_version=1`（缺失/坏契约失败）；`daily_sync` 去掉 ①.5 步 | 本次 |
@@ -831,3 +831,4 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 | 2026-12-31 | 共享 `commands/runtime.py` 支持读取上一年度年卡；本模块行为未变 | 本次 |
 | 2027-01-01 | 抽卡概率契约升级 schema v2：新增 `pity.history` 国服三阶段（无保底 / 单池1次 / 单池每330抽1个）；FGOUID 兼容旧 schema1 并新增 `core/pity_history.py` 供年度 UP 单池校验 | 本次 |
 | 2027-01-02 | 共享文件仅同步字段语义注释（首次遭遇≠获得时间，runtime/account_card/year_rebuild），本模块业务行为未变 | 本次 |
+| 2027-01-02 | 修复 wiki 自动同步：升级 fgo-api-types 至 2027.1.1.14.1.54，generate.py 为 Python 3.12 补 `Enum._add_alias_` 兼容垫片（校验 506200/JP 通过）；wiki 补跑窗口移到 20:35/20:50/21:05/21:20，重跑每日同步并发布数据 | 本次 |

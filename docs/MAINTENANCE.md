@@ -183,7 +183,7 @@ T0 全部头像（含 1–3★）+ 道具图标；T1 4/5★ 技能图标 + 五�
 - 所有 GsCore 机器人主人不需要手动执行 `fetch_db` 或改文件；更新插件代码并重启后自动迁移。
 - 本地需要用最新数据测试时，在 **已发布** wiki `main` 上跑 `python3 tools/daily_sync.py --no-deploy`（只构建+门禁，不改线上）或 `python3 tools/daily_sync.py`（会恢复 bootstrap），或从 GitHub Releases 手动下载当前产物。`--dry-run` 只检查 wiki 发布状态与上次构建记录，不运行任何同步。
 - **FGOUID 失败补偿**：标准 20:30 运行 exit != 0 时写失败标记 `~/.config/fgouid/daily_sync_failed.json`；crontab 另有 21:00 / 21:30 / 22:00 / 22:30 四条 `daily_sync.py --retry-if-failed`，当天有失败标记才补跑，最多 5 次（首次 + 4 次）；即使无失败标记，若检测到 wiki 发布了尚未消费的新提交也会补拉构建。成功清除标记。告警追加到 `~/fgo/logs/daily_sync_alerts.log`，另可在 `~/.config/fgouid/alert_webhook`（600，或环境变量 `FGOUID_ALERT_WEBHOOK`）配置通用 webhook（POST JSON `{"text": ...}`）；首次失败、补跑达上限、以及恢复成功都会告警。`--dry-run` / `--no-deploy` / `--force-db` 手工运行不写标记、不触发自动补跑。
-- **fgo-wiki 失败补偿**：标准 20:00 运行 `scripts/daily_sync.py` 失败时写 `~/.config/fgo-wiki/daily_sync_failed.json`；cron 在 20:05 / 20:10 / 20:15 / 20:20 运行 `--retry-if-failed`（最多 5 次），告警写 `~/fgo/logs/wiki_sync_alerts.log`（可选 webhook：`~/.config/fgo-wiki/alert_webhook` 或 `FGO_WIKI_ALERT_WEBHOOK`）；日志见 `~/fgo/logs/wiki_sync.log`。FGOUID 不负责 wiki 同步/提交/推送，wiki 未发布时 FGOUID 拒绝构建。
+- **fgo-wiki 失败补偿**：标准 20:00 运行 `scripts/daily_sync.py` 失败时写 `~/.config/fgo-wiki/daily_sync_failed.json`；cron 在 20:35 / 20:50 / 21:05 / 21:20 运行 `--retry-if-failed`（最多 5 次），告警写 `~/fgo/logs/wiki_sync_alerts.log`（可选 webhook：`~/.config/fgo-wiki/alert_webhook` 或 `FGO_WIKI_ALERT_WEBHOOK`）；日志见 `~/fgo/logs/wiki_sync.log`。FGOUID 不负责 wiki 同步/提交/推送，wiki 未发布时 FGOUID 拒绝构建。
 
 ### 2.2 新从者上线后
 
