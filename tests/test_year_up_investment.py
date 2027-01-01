@@ -419,6 +419,17 @@ def test_2025_missing_featured_overrides():
     assert ov.get(5002647) == {1101500}         # 尼托克丽丝 Alter
     assert len(ov.get(5001261, set())) >= 100   # 2020 福袋完整名单
     assert ov.get(5002454) == {901400}          # 处暑纪念：斯卡哈·斯卡蒂（Ruler）
+    # 2023 新年每日替换：每个池只保留当天 UP，不能用七日并集
+    assert ov.get(5002293) == {2500900}
+    assert ov.get(5002294) == {301300}
+    assert ov.get(5002295) == {102900}
+    assert ov.get(5002296) == {1101000}
+    assert ov.get(5002297) == {400200}
+    assert ov.get(5002298) == {500900}
+    assert ov.get(5002299) == {602500}
+    assert ov.get(5002546) == {1001500}         # 2024 新年：格里戈里·拉斯普京
+    assert ov.get(5002744) == {105900}          # 2025 新年：大和武尊（原为空）
+    assert ov.get(5002748) == {1001600}         # 2025 新年：幼体／提亚马特
 
 
 def test_same_pool_up_and_off_cards_share_one_boxed_footer():
