@@ -78,3 +78,18 @@ def test_missing_up_lists_can_use_a_principled_prior_only_when_enabled():
         copies=copies, allow_unobserved_up=True)
     assert prior["audit"]["pools_unobserved_up_fallback"] == 1
     assert prior["events"][0]["rates"] == {1: 0.01}
+
+
+def test_tutorial_pool_is_not_a_gacha_source():
+    pools = [
+        {"id": 101, "name": "新手教程用", "gacha_type": "stone",
+         "featured": set(), "available": set(),
+         "started_at": 1, "ended_at": 10**12},
+        {"id": 500, "name": "正式池", "gacha_type": "stone",
+         "featured": {10}, "available": set(),
+         "started_at": 1, "ended_at": 100},
+    ]
+    result = build_fact_events(
+        pools, {101: 1, 500: 10}, {10: "甲"}, {10: "期间限定"})
+    assert result["audit"]["tutorial_draws_excluded"] == 1
+    assert {e["gid"] for e in result["events"]} == {500}
