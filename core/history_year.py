@@ -241,8 +241,11 @@ def _mincost_transport(row_cap: dict[int, int], col_cap: dict[int, int],
     for i, s in enumerate(rows):
         add(src, rbase + i, row_cap[s], 0.0)
         for j, y in enumerate(cols):
-            cost = costs.get((s, y), 1e12)
-            add(rbase + i, cbase + j, row_cap[s], cost)
+            # 只给允许的年份建边：不能为了填满年度配额，把首次获得在
+            # 未来的从者提前分到 2020 等更早年份。
+            if (s, y) not in costs:
+                continue
+            add(rbase + i, cbase + j, row_cap[s], costs[(s, y)])
     for j, y in enumerate(cols):
         add(cbase + j, sink, col_cap[y], 0.0)
 
@@ -1018,6 +1021,7 @@ def history_model(base_model: dict | None, data: dict | None,
             choose_other = [a for a in alloc
                             if int(a["year"]) != y and int(a["count"]) > 0
                             and int(a["sid"]) in elig
+                            and y >= int(first_year.get(int(a["sid"]), 2020))
                             and a.get("source") in ("up", "off", "normal")]
             choose_other.sort(key=lambda a: (
                 0 if a.get("source") in ("up", "off", "normal") else 1,
@@ -1163,6 +1167,9 @@ def history_model(base_model: dict | None, data: dict | None,
                     s_up = int(ua["sid"])
                     if s_up == s_std:
                         continue
+                    # 不能把尚未首次获得的副本挪到更早的年份
+                    if other_y < int(first_year.get(s_up, 2020)):
+                        continue
                     # 如果 other_y 是精确年且没有其它歪，不从这里抽走
                     if c_other.get("off", 0) == 0 and c_other.get("up", 0) <= 1:
                         continue
@@ -1193,7 +1200,116 @@ def history_model(base_model: dict | None, data: dict | None,
                     break
             if done:
                 break
-        _ = done
+        if not done:
+            # 2b) 没有可互换的合法副本时，直接把某只常驻从者另一年的
+            #     副本移一张到本年歪池（年度总数会变化，但不会把首次
+            #     获得在今年的新卡挪到更早年份，也不会留下全年全 UP）。
+            fallbacks = [a for a in alloc
+                         if int(a["year"]) != y and int(a["count"]) > 0
+                         and int(a["sid"]) != 0
+                         and y >= int(first_year.get(int(a["sid"]), 2020))
+                         and a.get("source") in ("up", "off", "normal")
+                         and _normal_cat(cats.get(int(a["sid"]), "")) == "常驻"
+                         and _off_event(int(a["sid"]), y) is not None]
+            fallbacks.sort(key=lambda a: (
+                0 if a.get("source") == "up" else 1, -int(a["count"])))
+            if fallbacks:
+                sa = fallbacks[0]
+                off_ev = _off_event(int(sa["sid"]), y)
+                if off_ev is not None:
+                    sa["count"] = int(sa["count"]) - 1
+                    alloc.append({
+                        "sid": int(sa["sid"]), "year": y,
+                        "gid": int(off_ev["gid"]), "name": off_ev["name"],
+                        "kind": off_ev["kind"], "source": "off",
+                        "count": 1, "conf": 0.45,
+                        "ts": int(off_ev["ts"] or 0),
+                        "evidence": "off_banner_move",
+                    })
+    alloc = [a for a in alloc if int(a["count"]) > 0]
+
+    # ---------- 330 抽保底硬约束（单池按阶段） ----------
+    try:
+        from .pity_history import (load_phases, min_guaranteed_outputs,
+                                   phase_for_pool)
+
+        phases = load_phases()
+    except Exception:
+        phases = []
+    if phases:
+        for y in range(2020, snapshot_year + 1):
+            for p in pools_by_year.get(y, []):
+                if p["kind"] == KIND_BAG:
+                    continue
+                gid = int(p["gid"])
+                try:
+                    phase = phase_for_pool(phases, gid, int(p.get("ts") or 0))
+                    need = int(min_guaranteed_outputs(phase, int(p["draws"] or 0)))
+                except Exception:
+                    need = 0
+                if need <= 0:
+                    continue
+                cur = sum(int(a["count"]) for a in alloc
+                          if int(a["year"]) == y and int(a["gid"]) == gid)
+                if cur >= need:
+                    continue
+                feats5 = [sid for sid in (p.get("featured") or ())
+                          if sid in five_names]
+                if not feats5:
+                    continue
+                for _ in range(need - cur):
+                    moved = False
+                    # 先找没有任何副本在目标池的 featured 5★，优先同年其他池
+                    for sid in sorted(feats5, key=lambda x: (
+                            -sum(int(a["count"]) for a in alloc
+                                 if int(a["sid"]) == x and int(a["year"]) == y
+                                 and int(a["gid"]) == gid))):
+                        if y < int(first_year.get(sid, 2020)):
+                            continue
+                        cands = [a for a in alloc
+                                 if int(a["sid"]) == sid and int(a["count"]) > 0
+                                 and not (int(a["year"]) == y
+                                          and int(a["gid"]) == gid)
+                                 and a.get("source") in ("up", "off", "normal")]
+                        if not cands:
+                            continue
+                        cands.sort(key=lambda a: (
+                            0 if int(a["year"]) == y else 1,
+                            0 if a.get("source") == "up" else 1,
+                            -int(a["count"])))
+                        a = cands[0]
+                        a["count"] = int(a["count"]) - 1
+                        alloc.append({
+                            "sid": int(sid), "year": y, "gid": gid,
+                            "name": p["name"], "kind": p["kind"],
+                            "source": "up" if sid in (p.get("featured") or ())
+                            else ("normal" if p["kind"] == KIND_NORMAL else "off"),
+                            "count": 1, "conf": 0.70,
+                            "ts": int(p["ts"] or 0),
+                            "evidence": "pity_guarantee",
+                        })
+                        moved = True
+                        break
+                    if moved:
+                        continue
+                    # 没有 2020 后副本时，从老五星基线释放 1 张
+                    for sid in feats5:
+                        if int(first_year.get(sid, 2016)) < 2020 and \
+                                int(base_by_sid.get(sid, 0)) > 0:
+                            base_by_sid[sid] = int(base_by_sid.get(sid, 0)) - 1
+                            alloc.append({
+                                "sid": int(sid), "year": y, "gid": gid,
+                                "name": p["name"], "kind": p["kind"],
+                                "source": "up" if sid in (p.get("featured") or ())
+                                else ("normal" if p["kind"] == KIND_NORMAL else "off"),
+                                "count": 1, "conf": 0.55,
+                                "ts": int(p["ts"] or 0),
+                                "evidence": "pity_baseline",
+                            })
+                            moved = True
+                            break
+                    if not moved:
+                        break
     alloc = [a for a in alloc if int(a["count"]) > 0]
 
     allocated_total = sum(int(a["count"]) for a in alloc)
