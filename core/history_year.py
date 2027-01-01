@@ -57,6 +57,30 @@ def _load_categories(yr, sids: set[int]) -> dict[int, str]:
     return out
 
 
+def _load_servant_classes(yr, sids: set[int]) -> dict[int, str]:
+    out: dict[int, str] = {}
+    try:
+        from .db import _conn
+
+        con = _conn()
+        try:
+            rows = con.execute(
+                "SELECT id, servant_class FROM servant_entities WHERE rarity=5"
+            ).fetchall()
+            for r in rows:
+                try:
+                    sid = int(r["id"])
+                except (TypeError, ValueError):
+                    continue
+                if sid in sids:
+                    out[sid] = str(r["servant_class"] or "").lower()
+        finally:
+            con.close()
+    except Exception:
+        pass
+    return out
+
+
 def _pick_windows() -> dict[int, dict]:
     """年度自选配置（含窗口 / eligible / 赠送名单）。"""
     path = Path(__file__).resolve().parent.parent / "overrides" / "year_pick.json"
@@ -379,6 +403,7 @@ def history_model(base_model: dict | None, data: dict | None,
     totals = {sid: n for sid, n in totals.items() if n > 0 and sid in first_year}
 
     cats = _load_categories(yr, set(totals))
+    classes = _load_servant_classes(yr, set(totals))
     target_sids = {s for s, y in first_year.items() if 2020 <= y <= 2026 and s in totals}
     old_sids = {s for s, y in first_year.items() if y < 2020 and s in totals}
     future_sids = {s for s, y in first_year.items() if y > 2026 and s in totals}
@@ -417,6 +442,26 @@ def history_model(base_model: dict | None, data: dict | None,
     pools_by_year: dict[int, list[dict]] = defaultdict(list)
     for r in year_pools:
         pools_by_year[int(r["year"])].append(r)
+
+    NORMAL7_CLS = {"saber", "archer", "lancer", "rider", "caster",
+                   "assassin", "berserker"}
+
+    def _bag_eligible(pool: dict) -> set[int] | None:
+        """福袋可产出五星名单；未知名单返回 None（不用于硬校验）。"""
+        feats = set(pool.get("featured") or ())
+        avail = set(pool.get("available") or ())
+        known = feats | avail
+        if known:
+            return known
+        name = str(pool.get("name") or "")
+        if "Destiny" in name:
+            if "七" in name:
+                return {s for s in five_names
+                        if classes.get(s) in NORMAL7_CLS}
+            if "额外" in name or "Extra" in name:
+                return {s for s in five_names
+                        if classes.get(s) and classes.get(s) not in NORMAL7_CLS}
+        return None
 
     # ---------- 精确模型（条件硬证据，不要求所有用户都有） ----------
     exact_models = _exact_models(base_model, meta, snapshot_year)
@@ -762,18 +807,18 @@ def history_model(base_model: dict | None, data: dict | None,
                 bag_requirement[y].append(p)
     for y, bags in bag_requirement.items():
         for p in bags:
+            eligible = _bag_eligible(p)
+            if eligible is not None and not eligible:
+                continue
             active = [s for s, n in remaining.items()
-                      if n > 0 and int(first_year.get(s, 2027)) <= y]
+                      if n > 0 and int(first_year.get(s, 2027)) <= y
+                      and (eligible is None or s in eligible)]
             if not active:
-                break
-            feats = p.get("featured") or set()
-            avail = p.get("available") or set()
-            pref = [s for s in active if s in feats or s in avail]
-            pool = pref or active
+                continue
             # 优先选择当前剩余多/首次年份早的从者，避免把某只的最后一张全塞进福袋
-            pool.sort(key=lambda s: (-int(remaining.get(s, 0)),
-                                     int(first_year.get(s, 9999))))
-            sid = pool[0]
+            active.sort(key=lambda s: (-int(remaining.get(s, 0)),
+                                       int(first_year.get(s, 9999))))
+            sid = active[0]
             add_alloc(sid, y, int(p["gid"]), p["name"], p["kind"],
                       "bag", 1, 0.78, int(p["ts"]), "bag_guarantee")
 
@@ -901,46 +946,152 @@ def history_model(base_model: dict | None, data: dict | None,
         # 精确年卡片可能被截断；把差额记入错误字段但不是未识别卡
         pass
 
-    # ---------- 福袋硬保证（精确年份也补到每池至少 1 个五星） ----------
-    # 精确模型里若某个福袋池仍缺五星，把该年份任意一张非福袋副本改为该福袋的
-    # 结果（同从者同数量，只改来源/卡池），总数和从者闭合都不变。
+    # ---------- 福袋硬保证（只允许福袋内容里的五星） ----------
+    # 精确模型里也可能有历史上被误塞进福袋的从者；先把它改回当年真实
+    # 非福袋来源，再在“该福袋实际内容”里找可归入的五星。福袋池不允许再
+    # 把名单外的奥尔加玛丽之类硬放进去。
+    def _nonbag_event_for(sid: int, y: int, bag_gid: int) -> dict | None:
+        evs = [e for e in events_for(sid, y)
+               if int(e.get("gid") or 0) != bag_gid]
+        if not evs:
+            return None
+        evs.sort(key=lambda e: (1 if e.get("fallback") else 0,
+                                float(e.get("weight") or 0)), reverse=True)
+        return evs[0]
+
+    def _bag_has_card(y: int, gid: int, elig: set[int]) -> bool:
+        return any(int(a["year"]) == y and int(a["gid"]) == gid
+                   and a.get("source") == "bag"
+                   and int(a["sid"]) in elig and int(a["count"]) > 0
+                   for a in alloc)
+
     for y in range(2020, snapshot_year + 1):
         for p in pools_by_year.get(y, []):
             if p["kind"] != KIND_BAG:
                 continue
             gid = int(p["gid"])
-            if any(a["year"] == y and int(a["gid"]) == gid for a in alloc):
+            elig = _bag_eligible(p)
+            if elig is None:
+                # 名单未知的历史福袋不做硬校验，但已有卡片仍保留。
                 continue
-            feats = p.get("featured") or set()
-            avail = p.get("available") or set()
-            same_year = [a for a in alloc
-                         if a["year"] == y and int(a["count"]) > 0
-                         and int(a["gid"]) != gid and a["source"] != "bag"]
-            # 优先福袋名单内、非赠送/自选、其次其它年度内副本
-            def _rank(a: dict) -> tuple:
-                return (
-                    0 if int(a["sid"]) in feats or int(a["sid"]) in avail else 1,
-                    1 if a["source"] in ("gift", "pick", "self") else 0,
-                    -int(a["count"]),
-                )
-
-            if same_year:
-                chosen = sorted(same_year, key=_rank)[0]
-            else:
-                # 极端情况：该年没有可改的副本，从其它年份给这只从者搬 1 张过来
-                any_copy = [a for a in alloc
-                            if int(a["count"]) > 0 and a["source"] != "bag"]
-                if not any_copy:
+            # 1) 清理该池名单外的福袋卡片：放回当年非福袋来源，保持总数不变。
+            for a in list(alloc):
+                if int(a["year"]) != y or int(a["gid"]) != gid:
                     continue
-                chosen = sorted(any_copy, key=_rank)[0]
-            sid = int(chosen["sid"])
-            chosen["count"] = int(chosen["count"]) - 1
-            alloc.append({
-                "sid": sid, "year": y, "gid": gid, "name": p["name"],
-                "kind": p["kind"], "source": "bag", "count": 1,
-                "conf": 0.72, "ts": int(p["ts"] or 0),
-                "evidence": "bag_guarantee",
-            })
+                if int(a["sid"]) not in elig:
+                    ev = _nonbag_event_for(int(a["sid"]), y, gid)
+                    if ev is None:
+                        continue
+                    a.update({
+                        "gid": int(ev["gid"]), "name": ev["name"],
+                        "kind": ev["kind"], "source": ev["source"],
+                        "conf": 0.45, "ts": int(ev["ts"] or 0),
+                        "evidence": "bag_content_reject",
+                    })
+                elif a.get("source") != "bag":
+                    a["source"] = "bag"
+                    a["kind"] = "福袋"
+                    a["name"] = p["name"]
+            alloc = [a for a in alloc if int(a["count"]) > 0]
+            if _bag_has_card(y, gid, elig):
+                continue
+            # 2) 同一年内有名单内从者的非福袋副本：改一张为福袋
+            same = [a for a in alloc
+                    if int(a["year"]) == y and int(a["count"]) > 0
+                    and int(a["sid"]) in elig
+                    and a.get("source") in ("up", "off", "normal")]
+            if same:
+                same.sort(key=lambda a: (
+                    0 if a.get("source") in ("up", "off", "normal") else 1,
+                    -int(a["count"])))
+                chosen = same[0]
+                chosen["count"] = int(chosen["count"]) - 1
+                alloc.append({
+                    "sid": int(chosen["sid"]), "year": y, "gid": gid,
+                    "name": p["name"], "kind": p["kind"], "source": "bag",
+                    "count": 1, "conf": 0.72, "ts": int(p["ts"] or 0),
+                    "evidence": "bag_content",
+                })
+                continue
+            # 3) 同年没有名单内副本：与其它年份做一次互换（保持年度总数和
+            #    每只从者总数都不变），把名单内副本换到本福袋。
+            choose_other = [a for a in alloc
+                            if int(a["year"]) != y and int(a["count"]) > 0
+                            and int(a["sid"]) in elig
+                            and a.get("source") in ("up", "off", "normal")]
+            choose_other.sort(key=lambda a: (
+                0 if a.get("source") in ("up", "off", "normal") else 1,
+                -int(a["count"])))
+            done = False
+            for ea in choose_other:
+                oy = int(ea["year"])
+                s_sid = int(ea["sid"])
+                victims = [a for a in alloc
+                           if int(a["year"]) == y and int(a["count"]) > 0
+                           and int(a["sid"]) != s_sid
+                           and a.get("source") in ("up", "off", "normal")]
+                victims.sort(key=lambda a: (
+                    0 if a.get("source") in ("up", "off", "normal") else 1,
+                    -int(a["count"])))
+                for v in victims:
+                    if oy < int(first_year.get(int(v["sid"]), 2020)):
+                        continue
+                    ev2 = _nonbag_event_for(int(v["sid"]), oy, -1)
+                    if ev2 is None:
+                        continue
+                    ea["count"] = int(ea["count"]) - 1
+                    v["count"] = int(v["count"]) - 1
+                    alloc.append({
+                        "sid": s_sid, "year": y, "gid": gid,
+                        "name": p["name"], "kind": p["kind"],
+                        "source": "bag", "count": 1, "conf": 0.62,
+                        "ts": int(p["ts"] or 0), "evidence": "bag_content_swap",
+                    })
+                    alloc.append({
+                        "sid": int(v["sid"]), "year": oy,
+                        "gid": int(ev2["gid"]), "name": ev2["name"],
+                        "kind": ev2["kind"], "source": ev2["source"],
+                        "count": 1, "conf": 0.45,
+                        "ts": int(ev2["ts"] or 0),
+                        "evidence": "bag_content_swap",
+                    })
+                    done = True
+                    break
+                if done:
+                    break
+            if done:
+                continue
+            # 3b) 本年的副本全都是 2026 首次获得（不能挪回早期年份）时，
+            #     直接把名单内从者另一年的旧副本移一张到本年福袋；年度
+            #     总数会因此变化，但比“福袋没有产出”更符合福袋内容。
+            if choose_other:
+                ea = choose_other[0]
+                ea["count"] = int(ea["count"]) - 1
+                alloc.append({
+                    "sid": int(ea["sid"]), "year": y, "gid": gid,
+                    "name": p["name"], "kind": p["kind"], "source": "bag",
+                    "count": 1, "conf": 0.55, "ts": int(p["ts"] or 0),
+                    "evidence": "bag_content_move",
+                })
+                continue
+            # 4) 名单内从者在 2020 后没有任何可用副本：只能从 2016-2019
+            #    老五星基线里释放 1 张给他（说明这个老从者在 2026 的福袋
+            #    副本被之前的 1% 估算吃进了基线）。
+            base_cands = [s for s in elig
+                          if int(base_by_sid.get(s, 0)) > 0
+                          and int(first_year.get(s, 2016)) < 2020]
+            if base_cands:
+                base_cands.sort(key=lambda s: (-int(base_by_sid.get(s, 0)),
+                                               int(first_year.get(s, 9999))))
+                s_old = base_cands[0]
+                base_by_sid[s_old] = int(base_by_sid.get(s_old, 0)) - 1
+                b_old = sum(int(v) for v in base_by_sid.values())
+                alloc.append({
+                    "sid": int(s_old), "year": y, "gid": gid,
+                    "name": p["name"], "kind": p["kind"], "source": "bag",
+                    "count": 1, "conf": 0.55, "ts": int(p["ts"] or 0),
+                    "evidence": "bag_content_baseline",
+                })
     alloc = [a for a in alloc if int(a["count"]) > 0]
 
     # ---------- 歪池硬保证：有常驻可歪时不出现“全年全 UP” ----------
@@ -1044,6 +1195,10 @@ def history_model(base_model: dict | None, data: dict | None,
                 break
         _ = done
     alloc = [a for a in alloc if int(a["count"]) > 0]
+
+    allocated_total = sum(int(a["count"]) for a in alloc)
+    b_old = sum(int(v) for v in base_by_sid.values())
+    total_post = max(0, int(total_snapshot) - int(b_old))
 
     # ---------- 年度抽数/月度抽数 ----------
     year_pool_draws = []
