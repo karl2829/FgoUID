@@ -180,3 +180,19 @@ def test_required_slots_swap_cards_to_keep_every_guarantee():
     assert by_gid.get(30, 0) >= 1
     assert by_gid.get(50, 0) >= 1
     assert sum(result["allocations"].values()) == 4
+
+
+def test_weighted_rounding_prefers_larger_fractional_cells():
+    # 两行两列，所有期望都 <1；高小数格是 A-g2(0.9) 和 B-g1(0.8)。
+    # 不计权最大流可能按边顺序先取 A-g1/B-g2；加权整数化必须取 0.9/0.8。
+    copies = {1: {"count": 1, "first_ts": 0}, 2: {"count": 1, "first_ts": 0}}
+    events = [
+        {"gid": 10, "draws": 1000, "start": 0, "end": 0,
+         "rates": {1: 0.0001, 2: 0.0008}},
+        {"gid": 20, "draws": 1000, "start": 0, "end": 0,
+         "rates": {1: 0.0009, 2: 0.0002}},
+    ]
+    result = infer_allocations(copies, events)
+    assert result["allocations"] == {(1, 20): 1, (2, 10): 1}
+    assert result["expected"][(1, 20)] == 0.9
+    assert result["expected"][(2, 10)] == 0.8

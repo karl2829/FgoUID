@@ -237,10 +237,28 @@ def infer_allocations(copies: dict[int, dict], events: list[dict],
                   event_caps.get(gid, 1 << 30))
         col_cap[gid] = max(0, cap - used.get(gid, 0))
 
-    # 最大流：行需要多少，就通过分数量边给列；每格最多 +1，列不超过列容量。
+    # 加权整数化：先按小数部分从大到小分配，避免按边顺序把低概率格取整。
+    # 分数部分越接近 1，越应该向上取整；同一从者的多个候选池也按此优先级。
+    rounded: set[tuple[int, int]] = set()
+    weighted_cells = sorted(
+        ((f, sid, gid) for (sid, gid), f in fractions.items()
+         if f > 0 and row_need.get(sid, 0) > 0),
+        key=lambda x: (-x[0], -expected.get((x[1], x[2]), 0.0),
+                       x[1], x[2]))
+    for frac, sid, gid in weighted_cells:
+        if row_need.get(sid, 0) <= 0 or col_cap.get(gid, 0) <= 0:
+            continue
+        if used.get(gid, 0) >= event_caps.get(gid, 1 << 30):
+            continue
+        allocations[(sid, gid)] = allocations.get((sid, gid), 0) + 1
+        row_need[sid] -= 1
+        used[gid] += 1
+        col_cap[gid] -= 1
+        rounded.add((sid, gid))
+    # 最大流补剩余：仍按分数量边，每格最多 +1，列不超过列容量。
     rows = [sid for sid in sorted(row_need) if row_need[sid] > 0]
     cols = sorted({gid for (s, gid), f in fractions.items()
-                   if s in row_need and f > 0})
+                   if s in row_need and f > 0 and (s, gid) not in rounded})
     flow = _Flow()
     src = flow.node()
     row_node = {sid: flow.node() for sid in rows}
@@ -251,7 +269,8 @@ def infer_allocations(copies: dict[int, dict], events: list[dict],
     cell_edge: dict[tuple[int, int], list[int]] = {}
     for sid in rows:
         for gid in cols:
-            if fractions.get((sid, gid), 0.0) > 0:
+            if (fractions.get((sid, gid), 0.0) > 0
+                    and (sid, gid) not in rounded):
                 cell_edge[(sid, gid)] = flow.edge(
                     row_node[sid], col_node[gid], 1)
     for gid in cols:
@@ -264,6 +283,8 @@ def infer_allocations(copies: dict[int, dict], events: list[dict],
             allocations[(sid, gid)] = allocations.get((sid, gid), 0) + int(e[3])
             delivered[sid] = delivered.get(sid, 0) + int(e[3])
             used[gid] += int(e[3])
+            col_cap[gid] = max(0, col_cap.get(gid, 0) - int(e[3]))
+            rounded.add((sid, gid))
     repairs = capacity_repairs
     # 列容量不足时，仍要保住行和；但绝不向抽数已满的池塞五星。
     for sid in rows:
@@ -271,7 +292,8 @@ def infer_allocations(copies: dict[int, dict], events: list[dict],
         while left > 0:
             cand = [(f if f > 0 else expected.get((sid, gid), 0.0), gid)
                     for (s, gid), f in fractions.items()
-                    if s == sid and used[gid] < event_caps.get(gid, 1 << 30)]
+                    if s == sid and (s, gid) not in rounded
+                    and used[gid] < event_caps.get(gid, 1 << 30)]
             if not cand:
                 cand = [(expected.get((sid, gid), 0.0), gid)
                         for gid in {g for (s, g) in expected if s == sid}
