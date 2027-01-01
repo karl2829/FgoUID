@@ -585,7 +585,7 @@ def test_year_five_star_stats_group_by_source_and_missing_note():
     ])
     assert "五星统计" in html
     assert "新池" not in html and "老池" not in html
-    assert "699抽" in html
+    assert '<div class="yspooldraw">1抽</div>' in html
     assert html.index("face_200.png") < html.index("face_100.png")
     assert 'class="ysname"' not in html
     assert '<span class="yscount ysctop">×5</span>' in html  # 赠送数量也在右上角

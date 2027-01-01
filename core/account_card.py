@@ -3426,9 +3426,11 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         groups: dict[str, dict[int, dict]] = {
             "up": {}, "bag": {}, "gift": {},
         }
+        up_pools: dict[int, dict] = {}
 
         def add_known(sid: int, name: str, count: int, ts: int, src: str,
-                      gid: int = 0, pool_draws: int = 0) -> None:
+                      gid: int = 0, pool_draws: int = 0,
+                      pool_name: str = "", pool_ts: int = 0) -> None:
             if not sid or count <= 0:
                 return
             bucket = groups[_cat(src)]
@@ -3450,6 +3452,36 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             if gid and pool_draws > 0:
                 row["source_pool_draws"][gid] = max(
                     int(row["source_pool_draws"].get(gid) or 0), int(pool_draws))
+            if gid and _cat(src) == "up":
+                pg = up_pools.get(gid)
+                if pg is None:
+                    pg = up_pools[gid] = {
+                        "gid": gid, "name": pool_name or "",
+                        "draws": int(pool_draws or 0), "ts": int(pool_ts or 0),
+                        "cards": {},
+                    }
+                else:
+                    if pool_draws:
+                        pg["draws"] = max(int(pg.get("draws") or 0), int(pool_draws))
+                    if pool_ts and (not pg.get("ts") or pool_ts < int(pg["ts"])):
+                        pg["ts"] = int(pool_ts)
+                    if pool_name and not pg.get("name"):
+                        pg["name"] = pool_name
+                card = pg["cards"].get(sid)
+                if card is None:
+                    card = pg["cards"][sid] = {
+                        "svt_id": sid, "name": name or str(sid), "count": 0,
+                        "first_ts": 0, "has_up": False, "has_off": False,
+                        "has_normal": False, "has_unknown": False,
+                        "has_known": False,
+                    }
+                card["count"] += int(count)
+                if ts and (not card["first_ts"] or ts < card["first_ts"]):
+                    card["first_ts"] = int(ts)
+                if name and (not card["name"] or card["name"] == str(sid)):
+                    card["name"] = name
+                if src in ("up", "off", "normal", "unknown", "known"):
+                    card["has_" + src] = True
 
         unknown_pools: dict[tuple[str, int], dict] = {}
 
@@ -3476,7 +3508,8 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                                          count, int(e.get("gid") or 0))
                     continue
                 add_known(sid, str(c.get("name") or ""), count, ts, src,
-                          int(e.get("gid") or 0), int(e.get("draws") or 0))
+                          int(e.get("gid") or 0), int(e.get("draws") or 0),
+                          str(e.get("name") or ""), int(e.get("ts") or 0))
         for x in supp:
             try:
                 sid = int(x.get("svt_id") or 0)
@@ -3568,6 +3601,64 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                     out += '<span class="ysoff">歪</span>'
             return out + '</div></div>'
 
+        def _pool_card(card: dict) -> str:
+            sid = int(card.get("svt_id") or 0)
+            if card.get("has_up"):
+                label, cls = "UP", "up"
+            elif card.get("has_off"):
+                label, cls = "歪", "off"
+            elif card.get("has_normal"):
+                label, cls = "常驻", "normal"
+            elif history_model and card.get("has_unknown"):
+                label, cls = "未定", "normal"
+            elif card.get("has_known"):
+                label, cls = "确定", "normal"
+            else:
+                label, cls = "常驻", "normal"
+            return ('<div class="ysitem">'
+                    f'<div class="ysimg"><img src="../assets/face_{sid}.png">'
+                    f'<span class="yssrc {cls}">{label}</span>'
+                    f'<span class="yscount ysctop">×{int(card.get("count") or 1)}</span>'
+                    '</div></div>')
+
+        def _up_pool_units() -> tuple[str, str]:
+            units = []
+            for pg in up_pools.values():
+                cards = sorted(pg.get("cards", {}).values(),
+                               key=lambda r: (-int(r.get("first_ts") or 0),
+                                              str(r.get("name") or "")))
+                if not cards:
+                    continue
+                units.append((max(int(c.get("first_ts") or 0) for c in cards), pg, cards))
+            units.sort(key=lambda x: x[0], reverse=True)
+            pool_html = []
+            for _, pg, cards in units:
+                draws = int(pg.get("draws") or 0)
+                pool_html.append(
+                    '<div class="yspool">'
+                    '<div class="yspoolframe">'
+                    + "".join(_pool_card(c) for c in cards) + '</div>'
+                    f'<div class="yspooldraw">'
+                    + (f'{draws:,}抽' if draws else '—')
+                    + '</div></div>')
+            pooled: dict[int, int] = {}
+            for pg in up_pools.values():
+                for sid, c in (pg.get("cards") or {}).items():
+                    pooled[int(sid)] = pooled.get(int(sid), 0) + int(c.get("count") or 0)
+            orphans = []
+            for r in groups["up"].values():
+                left = int(r.get("count") or 0) - pooled.get(int(r.get("svt_id") or 0), 0)
+                if left <= 0:
+                    continue
+                rr = dict(r)
+                rr["count"] = left
+                orphans.append(rr)
+            orphans.sort(key=lambda r: (-int(r.get("first_ts") or 0),
+                                        str(r.get("name") or "")))
+            orphan_html = "".join(
+                _card(r, show_draws=True, up_layout=True) for r in orphans)
+            return ("".join(pool_html), orphan_html)
+
         note_parts = []
         missing_total = 0
         if unknown_pools:
@@ -3599,13 +3690,19 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             count_html = f'{total:,} 骑'
             if est:
                 count_html += f' + <span class="est">推定 {est:,} 骑</span>'
-            cards = "".join(_card(r, show_draws=(cat == "up"),
-                                 up_layout=(cat == "up")) for r in rows)
+            if cat == "up":
+                pool_html, orphan_html = _up_pool_units()
+                body = (f'<div class="yspools">{pool_html}</div>' if pool_html else "")
+                if orphan_html:
+                    body += f'<div class="ysgrid">{orphan_html}</div>'
+            else:
+                cards = "".join(_card(r, show_draws=False,
+                                     up_layout=False) for r in rows)
+                body = f'<div class="ysgrid">{cards}</div>' if rows else ""
             parts.append(
                 '<div class="ysgroup">'
                 f'<div class="ysgh"><b>{label}</b><span>{count_html}</span></div>'
-                + (f'<div class="ysgrid">{cards}</div>' if rows else "")
-                + note
+                + body + note
                 + '</div>')
         return "".join(parts)
 
