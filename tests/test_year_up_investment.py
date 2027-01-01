@@ -430,6 +430,10 @@ def test_2025_missing_featured_overrides():
     assert ov.get(5002546) == {1001500}         # 2024 新年：格里戈里·拉斯普京
     assert ov.get(5002744) == {105900}          # 2025 新年：大和武尊（原为空）
     assert ov.get(5002748) == {1001600}         # 2025 新年：幼体／提亚马特
+    assert ov.get(5002795) == {405500}          # 2025 情人节：安德洛墨达单独
+    assert ov.get(5002329) == {1001100}         # 2023 情人节：巴泽特单独
+    assert ov.get(5002332) == {302000}          # 2023 情人节：阿尔托莉雅（Lancer）
+    assert ov.get(5002346) == {100100}          # 2023 情人节：阿尔托莉雅（Saber）
 
 
 def test_same_pool_up_and_off_cards_share_one_boxed_footer():

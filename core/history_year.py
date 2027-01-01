@@ -34,6 +34,35 @@ def _normal_cat(value: object) -> str:
     return "常驻" if text in ("圣晶石常驻", "常驻") else text
 
 
+def _repair_invalid_off(alloc: list[dict], categories: dict[int, str],
+                        events_lookup) -> None:
+    """限定从者不能作为歪卡：改回同日真实 UP/常驻来源，否则降级为未定。"""
+    for a in alloc:
+        if a.get("source") != "off":
+            continue
+        sid = int(a.get("sid") or 0)
+        if _normal_cat(categories.get(sid, "")) == "常驻":
+            continue
+        y = int(a.get("year") or 0)
+        evs = [e for e in events_lookup(sid, y)
+               if not e.get("fallback")
+               and e.get("source") in ("up", "normal")]
+        if evs:
+            ev = max(evs, key=lambda e: (float(e.get("weight") or 0),
+                                          int(e.get("cap") or 0)))
+            a.update({
+                "source": ev["source"], "gid": int(ev["gid"]),
+                "name": ev["name"], "kind": ev["kind"],
+                "ts": int(ev.get("ts") or 0),
+                "evidence": "limited_off_repair",
+            })
+        else:
+            a.update({
+                "source": "unknown", "gid": 0, "name": "来源未确定",
+                "kind": "未知", "evidence": "limited_off_cleared",
+            })
+
+
 def _load_categories(yr, sids: set[int]) -> dict[int, str]:
     out: dict[int, str] = {}
     try:
@@ -1319,6 +1348,9 @@ def history_model(base_model: dict | None, data: dict | None,
                     if not moved:
                         break
     alloc = [a for a in alloc if int(a["count"]) > 0]
+
+    # ---------- 限定从者不能作为歪卡 ----------
+    _repair_invalid_off(alloc, cats, events_for)
 
     allocated_total = sum(int(a["count"]) for a in alloc)
     b_old = sum(int(v) for v in base_by_sid.values())

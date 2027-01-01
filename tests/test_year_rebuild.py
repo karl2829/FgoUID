@@ -535,6 +535,21 @@ def test_year_card_detail_status_includes_bag_unknown_and_gift():
     assert "确定 <b>38</b>" in html
 
 
+def test_repair_invalid_off_only_converts_non_standard_off():
+    from core.history_year import _repair_invalid_off
+
+    alloc = [
+        {"sid": 1, "year": 2025, "source": "off", "gid": 1, "name": "池",
+         "kind": "限定", "count": 1},
+        {"sid": 2, "year": 2025, "source": "off", "gid": 1, "name": "池",
+         "kind": "限定", "count": 1},
+    ]
+    _repair_invalid_off(alloc, {1: "期间限定", 2: "圣晶石常驻"},
+                        lambda sid, y: [])
+    assert alloc[0]["source"] == "unknown" and alloc[0]["gid"] == 0
+    assert alloc[1]["source"] == "off" and alloc[1]["gid"] == 1
+
+
 def test_history_model_title_year_follows_requested_year():
     """历史年度卡右上角必须显示请求年份，不能继承基础模型的当前年份。"""
     from core.history_year import history_model
