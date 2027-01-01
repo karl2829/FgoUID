@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""年卡 UP 投入聚合；年卡已改为紧凑五星统计，不再单独画年度 UP 投入区。"""
+"""年卡 UP 投入聚合；五星统计按从者合并，年度 UP 投入保留独立区块。"""
 from __future__ import annotations
 
 import time
@@ -113,7 +113,7 @@ def test_year_card_shows_top10_up_investment():
     assert "upfill" in html and "upbar" not in html
 
 
-def test_compact_up_group_shows_merged_draws():
+def test_merged_stats_and_up_investment_keep_draws():
     from core.account_card import card_html, card_model
 
     m = card_model(_rep(), {}, "year")
@@ -134,13 +134,10 @@ def test_compact_up_group_shows_merged_draws():
              {"gid": 900002, "name": "池二", "draws": 10},
          ]},
     ])
-    assert '<div class="yspools">' in html
-    assert '<div class="yspoolframe">' in html
-    assert '<div class="ysitem">' in html
+    assert '<div class="ysitem ystotal">' in html
     assert '<span class="yscount ysctop">×2</span>' in html
-    assert '<span class="yssrc up">UP</span>' in html
-    assert '<div class="yspooldraw">30抽</div>' in html
     assert 'class="ysname"' not in html
+    assert 'class="yssrc' not in html and 'class="yspooldraw"' not in html
     assert '<div class="uppools">' in html
     assert '池一</span><b>20</b><s>抽</s>' in html
     assert '池二</span><b>10</b><s>抽</s>' in html
@@ -186,14 +183,14 @@ def test_unknown_source_card_does_not_claim_up_output():
         "face": "face_901900.png", "output": None, "obtain": "no",
     }])
     assert "UP 374抽" not in html
-    assert '<span class="yssrc normal">常驻</span>' in html
-    assert '<div class="ysdraw">—</div>' in html
+    assert 'class="yssrc' not in html and '<div class="ysdraw"' not in html
+    assert '<div class="ysitem ystotal">' in html
     assert ">374<" in html                    # 年度 UP 投入仍显示 374 抽
     assert "未出" in html
     assert "梅塔特隆·贞德" in html
 
 
-def test_off_banner_gets_wai_badge_without_fake_up_draws():
+def test_off_source_card_does_not_claim_up_output():
     from core.account_card import card_html, card_model
 
     m = card_model(_rep(), {}, "year")
@@ -210,13 +207,13 @@ def test_off_banner_gets_wai_badge_without_fake_up_draws():
         "svt_id": 102, "name": "歪出来的", "draws": 100,
         "face": "face_102.png", "output": None, "obtain": "no",
     }])
-    assert '<span class="yssrc off">歪</span>' in html
-    assert '<div class="yspooldraw">20抽</div>' in html
-    assert '<span class="ysoff">歪</span>' not in html
+    assert 'class="yssrc' not in html and 'class="yspooldraw"' not in html
+    assert 'class="ysoff"' not in html
     assert "UP 100抽" not in html
+    assert '<div class="ysitem ystotal">' in html
 
 
-def test_normal_source_gets_changzhu_badge():
+def test_normal_source_card_merges_without_source_badge():
     from core.account_card import card_html, card_model
 
     m = card_model(_rep(), {}, "year")
@@ -233,12 +230,13 @@ def test_normal_source_gets_changzhu_badge():
         "svt_id": 104, "name": "大象神", "draws": 100,
         "face": "face_104.png", "output": None, "obtain": "no",
     }])
-    assert '<span class="yssrc normal">常驻</span>' in html
-    assert '<div class="yspooldraw">10抽</div>' in html
+    assert 'class="yssrc' not in html and 'class="yspooldraw"' not in html
     assert "UP 100抽" not in html
+    assert '<div class="ysitem ystotal">' in html
+    assert "face_104.png" in html
 
 
-def test_mixed_up_and_off_copies_keep_both_markers():
+def test_mixed_source_copies_merge_into_one_card():
     from core.account_card import card_html, card_model
 
     m = card_model(_rep(), {}, "year")
@@ -257,10 +255,10 @@ def test_mixed_up_and_off_copies_keep_both_markers():
         "svt_id": 103, "name": "混合", "draws": 30,
         "face": "face_103.png", "output": {"count": 1},
     }])
-    assert '<span class="yssrc up">UP</span>' in html
+    assert 'class="yssrc' not in html and 'class="yspooldraw"' not in html
+    assert html.count('<div class="ysitem ystotal">') == 1
     assert '<span class="yscount ysctop">×2</span>' in html
-    assert '<div class="yspooldraw">30抽</div>' in html
-    assert '<span class="ysoff">歪</span>' not in html
+    assert 'class="ysoff"' not in html
 
 
 def test_up_output_matches_unassigned_card_by_pool_window():
@@ -301,7 +299,7 @@ def test_all_record_card_does_not_render_up_investment():
     assert '<div class="t">年度 UP 投入</div>' not in html
 
 
-def test_two_normal_chars_from_same_pool_share_source_draw_count():
+def test_two_normal_chars_render_as_two_merged_cards():
     from core.account_card import card_html, card_model
 
     m = card_model(_rep(), {}, "year")
@@ -317,8 +315,8 @@ def test_two_normal_chars_from_same_pool_share_source_draw_count():
         ],
     }]
     html = card_html(m, up_rows=[])
-    assert html.count('<div class="yspooldraw">100抽</div>') == 1
-    assert html.count('<div class="ysitem">') == 2
+    assert 'class="yspooldraw"' not in html and '<div class="yspool' not in html
+    assert html.count('<div class="ysitem ystotal">') == 2
     assert '<img src="../assets/face_104.png">' in html
     assert '<img src="../assets/face_105.png">' in html
 
@@ -436,8 +434,8 @@ def test_2025_missing_featured_overrides():
     assert ov.get(5002346) == {100100}          # 2023 情人节：阿尔托莉雅（Saber）
 
 
-def test_same_pool_up_and_off_cards_share_one_boxed_footer():
-    """同一池的 UP 与歪卡要放进一个框，下面只写一次该池抽数。"""
+def test_same_pool_up_and_off_cards_merge_by_servant():
+    """同一池不同来源按从者合并，不再显示卡池框。"""
     from core.account_card import card_html, card_model
 
     m = card_model(_rep(), {}, "year")
@@ -456,10 +454,8 @@ def test_same_pool_up_and_off_cards_share_one_boxed_footer():
         {"svt_id": 1001900, "name": "德拉科", "draws": 299,
          "face": "face_1001900.png", "output": {"count": 5}},
     ])
-    assert html.count('<div class="yspool">') == 1
-    assert html.count('<div class="yspooldraw">299抽</div>') == 1
-    assert '<span class="yssrc up">UP</span>' in html
-    assert '<span class="yssrc off">歪</span>' in html
+    assert html.count('<div class="ysitem ystotal">') == 2
+    assert '<div class="yspool' not in html and 'class="yssrc' not in html
     assert '<span class="yscount ysctop">×5</span>' in html
     assert '<span class="yscount ysctop">×1</span>' in html
     assert '<div class="ysdraw">' not in html

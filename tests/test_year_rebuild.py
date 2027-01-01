@@ -411,7 +411,7 @@ def test_year_card_shows_unlocated_candidates_and_detail_note():
     assert "2024 FSN" in html and "不进入年度/月度统计" in html
 
 
-def test_year_card_without_detail_uses_rebuild_summary():
+def test_year_card_without_detail_uses_merged_stats_and_unlocated_note():
     from core.account_card import card_html, card_model
 
     rep = {
@@ -422,6 +422,17 @@ def test_year_card_without_detail_uses_rebuild_summary():
     m = card_model(rep, {}, "year")
     m["year"] = 2027
     m["mode"] = "year"
+    m["year_pools"] = [{
+        "kind": "限定", "gid": 1, "name": "UP卡池", "draws": 10,
+        "ts": _ts(2027, 1, 2), "cards": [
+            {"svt_id": 100100, "name": "阿尔托莉雅·潘德拉贡", "count": 1,
+             "face": "face_100100.png", "ts": _ts(2027, 1, 1),
+             "src": "up", "from": "coll"},
+            {"svt_id": 402900, "name": "阿喀琉斯", "count": 1,
+             "face": "face_402900.png", "ts": _ts(2027, 1, 2),
+             "src": "up", "from": "coll"},
+        ],
+    }]
     m["_year_rebuild"] = {
         "period": {"start": 2020, "end": 2027, "partial_end": True},
         "detail_available": False,
@@ -449,10 +460,11 @@ def test_year_card_without_detail_uses_rebuild_summary():
     }
     html = card_html(m, up_rows=[])
     assert "年度重建" not in html
+    assert '<div class="t">抽卡记录</div>' not in html
+    assert html.count('<div class="ysitem ystotal">') == 2
+    assert "2 位 · 2 骑" in html
     assert "确定" in html and "推定" in html and "未定位" in html
-    assert "阿尔托莉雅·潘德拉贡" in html and "阿喀琉斯" in html
-    assert "UP卡池" in html and "玉藻前" in html
-    assert "3000万下载突破纪念" in html
+    assert "玉藻前" in html and "3000万下载突破纪念" in html
     assert "未定位 <b>2</b>" in html
 
 
@@ -629,7 +641,7 @@ def test_history_model_title_year_follows_requested_year():
     assert out["title_year"] == "2023"
 
 
-def test_year_five_star_stats_group_by_source_and_missing_note():
+def test_year_five_star_stats_merge_by_servant_with_missing_note():
     from core.account_card import card_html, card_model
 
     rep = {
@@ -678,89 +690,21 @@ def test_year_five_star_stats_group_by_source_and_missing_note():
         {"svt_id": 100, "name": "旧从者", "draws": 699},
     ])
     assert "五星统计" in html
+    assert '<div class="t">抽卡记录</div>' not in html
     assert "新池" not in html and "老池" not in html
-    assert '<div class="yspooldraw">1抽</div>' in html
+    assert 'class="yspooldraw"' not in html and 'class="yspools"' not in html
+    assert 'class="yssrc' not in html and 'class="ysname"' not in html
     assert html.index("face_200.png") < html.index("face_100.png")
-    assert 'class="ysname"' not in html
-    assert '<span class="yscount ysctop">×5</span>' in html  # 赠送数量也在右上角
-    assert "？" not in html                 # 未识别不再用问号占位卡
+    assert html.count('<div class="ysitem ystotal">') == 3
+    assert html.count('face_100.png') == 1
+    assert html.count('face_200.png') == 1
+    assert html.count('face_300.png') == 1
+    assert '<span class="yscount ysctop">×5</span>' in html
+    assert "3 位 · 7 骑" in html
+    assert "？" not in html
     assert "未识别 1 张福袋五星" in html
     assert "10周年福袋" in html
-    # 行顺序：UP / 常驻 → 福袋 → 赠送 / 自选
-    assert html.index("<b>UP / 常驻</b>") < html.index("<b>福袋</b>")
-    assert html.index("<b>福袋</b>") < html.index("<b>赠送 / 自选</b>")
-    assert "+ <span class=\"est\">推定 1 骑</span>" in html
     assert "实验性功能，数据不一定准确" in html
-    # v14: 五星统计并入所有已知来源：旧1 + 新1 + 赠送1+4 = 7，未知福袋不计入。
-    stats = html[html.index('<div class="t">五星统计</div>'):
-                 html.index('<div class="t">抽卡记录</div>')]
-    assert stats.count('<div class="ysitem ystotal">') == 3
-    assert stats.count('face_300.png') == 1
-    assert '<span class="yscount ysctop">×5</span>' in stats
-    assert "3 位 · 7 骑" in stats
-    assert "未识别 1 张福袋五星" in stats
-
-
-def test_year_card_strictly_separates_merged_stats_and_source_record():
-    from core.account_card import card_html, card_model
-
-    rep = {
-        "userGame": [{"userId": 1, "name": "测试", "lv": 1}],
-        "userItem": [], "userSvt": [], "userSvtCollection": [],
-        "userGacha": [], "userQuest": [], "userDeck": [],
-    }
-    m = card_model(rep, {}, "year")
-    m["year"] = 2026
-    m["mode"] = "year"
-    m["year_pools"] = [
-        {"kind": "限定", "gid": 1, "name": "UP池", "draws": 10,
-         "ts": _ts(2026, 1, 2), "cards": [
-             {"svt_id": 100, "name": "甲", "count": 2, "face": "face_100.png",
-              "ts": _ts(2026, 1, 1), "src": "up", "from": "coll"},
-             {"svt_id": 200, "name": "乙", "count": 1, "face": "face_200.png",
-              "ts": _ts(2026, 2, 1), "src": "off", "from": "coll"}]},
-        {"kind": "福袋", "gid": 2, "name": "10周年福袋", "draws": 11,
-         "ts": _ts(2026, 7, 29), "cards": [
-             {"svt_id": 100, "name": "甲", "count": 1, "face": "face_100.png",
-              "ts": _ts(2026, 7, 29), "src": "bag", "from": "coll"},
-             {"svt_id": 0, "name": "福袋未定位", "count": 1,
-              "face": "face_0.png", "unknown": True,
-              "ts": _ts(2026, 7, 29), "src": "bag"}]},
-        {"kind": "赠送", "gid": 3, "name": "赠送", "draws": 0,
-         "ts": _ts(2026, 12, 5), "cards": [
-             {"svt_id": 300, "name": "丙", "count": 5, "face": "face_300.png",
-              "ts": _ts(2026, 12, 5), "src": "gift", "from": "coll"}]},
-    ]
-    html = card_html(m, up_rows=[])
-    stats_start = html.index('<div class="t">五星统计</div>')
-    record_start = html.index('<div class="t">抽卡记录</div>')
-    up_pos = html.find('<div class="t">年度 UP 投入</div>')
-    assert stats_start < record_start
-    assert up_pos == -1 or record_start < up_pos
-    stats = html[stats_start:record_start]
-    record = html[record_start:(up_pos if up_pos != -1 else len(html))]
-
-    # 五星统计：每个从者只出现一次，跨来源合并，带总副本数；不出现来源/抽数。
-    assert stats.count('<div class="ysitem ystotal">') == 3
-    assert stats.count('face_100.png') == 1
-    assert stats.count('face_200.png') == 1
-    assert stats.count('face_300.png') == 1
-    assert '<span class="yscount ysctop">×3</span>' in stats
-    assert '<span class="yscount ysctop">×5</span>' in stats
-    assert '<b>全部从者</b>' in stats and "3 位 · 9 骑" in stats
-    assert 'class="yssrc' not in stats and 'class="yspooldraw"' not in stats
-    assert "未识别 1 张福袋五星" in stats
-
-    # 抽卡记录：来源/卡池视图，同池共框、来源角标和抽数只在这里。
-    assert record.count('<div class="ysitem">') == 4
-    assert record.count('<div class="ysitem ystotal">') == 0
-    assert record.count('face_100.png') == 2
-    assert '<div class="yspooldraw">10抽</div>' in record
-    assert '<span class="yssrc up">UP</span>' in record
-    assert '<span class="yssrc off">歪</span>' in record
-    assert ("<b>UP / 常驻</b>" in record and "<b>福袋</b>" in record
-            and "<b>赠送 / 自选</b>" in record)
-    assert "未识别 1 张福袋五星" in record and "10周年福袋" in record
 
 
 def test_supplement_year_model_adds_extra_cards_to_month_and_totals():
