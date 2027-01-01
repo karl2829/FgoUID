@@ -75,9 +75,16 @@ def _normal_rates(pool: dict, five_names, categories) -> dict[int, float]:
     return rates
 
 
-def _bag_rates(pool: dict, draws: int, five_names) -> dict[int, float]:
+def _bag_rates(pool: dict, draws: int, five_names,
+               copies: dict[int, dict] | None = None) -> dict[int, float]:
     eligible = {int(s) for s in (pool.get("featured") or ()) if int(s) in five_names}
     eligible |= {int(s) for s in (pool.get("available") or ()) if int(s) in five_names}
+    if not eligible and copies:
+        end = int(pool.get("closed_at") or pool.get("ended_at") or 0)
+        eligible = {int(sid) for sid, row in copies.items()
+                    if sid in five_names
+                    and (not int((row or {}).get("first_ts") or 0)
+                         or not end or int((row or {}).get("first_ts") or 0) <= end)}
     if not eligible or draws <= 0:
         return {}
     bags = max(1, int(draws) // 11)
@@ -88,7 +95,9 @@ def _bag_rates(pool: dict, draws: int, five_names) -> dict[int, float]:
 
 def build_fact_events(pools: list[dict], draws: dict[int, int],
                       five_names: dict[int, str],
-                      categories: dict[int, str]) -> dict:
+                      categories: dict[int, str], *,
+                      copies: dict[int, dict] | None = None,
+                      allow_unobserved_up: bool = False) -> dict:
     """把卡池元数据 + 抽数固定成事件表，并返回审计计数。"""
     events: list[dict] = []
     audit = Counter()
@@ -111,16 +120,30 @@ def build_fact_events(pools: list[dict], draws: dict[int, int],
         if kind == "友情":
             audit["friend_draws_excluded"] += n
             continue
-        if (kind not in (KIND_NORMAL, "常驻")
-                and not is_story_pool(name) and not feats and not avail):
+        missing_up = (kind not in (KIND_NORMAL, "常驻")
+                      and not is_story_pool(name) and not feats and not avail)
+        if missing_up:
             audit["pools_missing_up_lists"] += 1
             audit["draws_missing_up_lists"] += n
         if "福袋" in name or kind == KIND_BAG:
-            rates = _bag_rates(pool, n, five_names)
+            rates = _bag_rates(pool, n, five_names, copies)
             audit["bag_pools"] += 1
             audit["bag_draws"] += n
         else:
             rates = _normal_rates(pool, five_names, categories)
+            if missing_up and allow_unobserved_up and copies:
+                end = int(pool.get("closed_at") or pool.get("ended_at") or 0)
+                eligible = {int(sid) for sid, row in copies.items()
+                            if sid in five_names
+                            and (not int((row or {}).get("first_ts") or 0)
+                                 or not end
+                                 or int((row or {}).get("first_ts") or 0) <= end)}
+                if eligible:
+                    # 缺 UP 名单时的先验：不虚构官方 UP，按 1% 总五星在已有时点上
+                    # 已可获得的持有从者上均匀铺开；审计会保留缺失标记。
+                    rates = {sid: 0.01 / len(eligible) for sid in eligible}
+                    audit["pools_unobserved_up_fallback"] += 1
+                    audit["draws_unobserved_up_fallback"] += n
         if not rates:
             audit["pools_without_rates"] += 1
             continue

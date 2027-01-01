@@ -58,3 +58,23 @@ def test_audit_counts_non_normal_pools_without_up_list():
         pools, {10: 100, 11: 20}, {10: "A"}, {10: "期间限定"})
     assert result["audit"]["pools_missing_up_lists"] == 1
     assert result["audit"]["draws_missing_up_lists"] == 100
+
+
+def test_missing_up_lists_can_use_a_principled_prior_only_when_enabled():
+    pools = [
+        {"id": 10, "name": "旧限定", "gacha_type": "stone",
+         "featured": set(), "available": set(),
+         "opened_at": 1, "closed_at": 100},
+    ]
+    copies = {1: {"count": 1, "first_ts": 10},
+              2: {"count": 1, "first_ts": 200}}
+    base = build_fact_events(
+        pools, {10: 100}, {1: "A", 2: "B"}, {1: "期间限定", 2: "期间限定"},
+        copies=copies)
+    assert base["audit"]["pools_missing_up_lists"] == 1
+    assert not base["events"] or not base["events"][0]["rates"]
+    prior = build_fact_events(
+        pools, {10: 100}, {1: "A", 2: "B"}, {1: "期间限定", 2: "期间限定"},
+        copies=copies, allow_unobserved_up=True)
+    assert prior["audit"]["pools_unobserved_up_fallback"] == 1
+    assert prior["events"][0]["rates"] == {1: 0.01}
