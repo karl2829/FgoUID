@@ -1268,7 +1268,7 @@ def build(meta: dict, model: dict, *, now: int | None = None,
             if sid in five_names and n > 0:
                 current_total[sid] = max(current_total.get(sid, 0), n)
 
-    # 首次获得时间：userSvt 的 createdAt 比图鉴实装日更可信。
+    # 首次获得时间：使用 userSvt.createdAt；图鉴 createdAt 是首次遭遇时间，不能当获得时间。
     first_ts: dict[int, int] = {}
     for k, v in (meta.get("usv_raw") or {}).items():
         try:

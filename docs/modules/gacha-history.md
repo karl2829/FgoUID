@@ -3,8 +3,8 @@ module: gacha-history
 title: 抽卡记录
 status: stable
 updated: 2027-01-02
-code: [core/class_icons.py, core/login.py, core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/gacha_featured.py, core/gacha_types.py, core/rating.py, core/poolname.py, core/account_card.py, core/year_rebuild.py, core/history_year.py, core/history_probability.py, core/history_facts.py, core/history_prob_model.py, commands/gacha_history.py, commands/runtime.py]
-tests: [tests/test_master_avatar_fallback.py, tests/test_class_icons.py, tests/test_hist_store.py, tests/test_hist_infer.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_year_up_investment.py, tests/test_year_rebuild.py, tests/test_history_probability.py, tests/test_history_facts.py, tests/test_history_prob_model.py, tests/test_pool_window.py, tests/test_gacha_types.py]
+code: [core/class_icons.py, core/login.py, core/timeline.py, core/timeline_card.py, core/hist_store.py, core/hist_infer.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/gacha_featured.py, core/gacha_types.py, core/rating.py, core/poolname.py, core/account_card.py, core/year_rebuild.py, core/history_year.py, core/history_probability.py, core/history_facts.py, core/history_prob_model.py, commands/gacha_history.py, commands/runtime.py]
+tests: [tests/test_master_avatar_fallback.py, tests/test_class_icons.py, tests/test_hist_store.py, tests/test_hist_infer.py, tests/test_audit_gacha_data.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_year_up_investment.py, tests/test_year_rebuild.py, tests/test_history_probability.py, tests/test_history_facts.py, tests/test_history_prob_model.py, tests/test_pool_window.py, tests/test_gacha_types.py]
 depends: [login-import, gacha-event]
 ---
 
@@ -88,7 +88,7 @@ depends: [login-import, gacha-event]
 
 ### 5.2 收录范围
 
-1. `userSvt` 当前副本的首次获得时间在今年（不能用图鉴 `createdAt`，那是实装日）；
+1. `userSvt` 当前副本的首次获得时间在今年（不能用图鉴 `createdAt`，那是首次遭遇/图鉴点亮时间，不是获得时间）；
 2. 往年获得、今年又抽到（`userSvt`）；
 3. 逐抽记录里今年出的。
 同一从者只取一次（`seen_sid`）。
@@ -213,7 +213,7 @@ CN 数据库五星常驻的 `gacha` 原值是「圣晶石常驻」，而歪池�
   - **抽卡总结**同样纳入部分池：部分池的已知五星保留可核实抽数，首个因前段缺失不可核实的五星不显示抽数；逆推缺失五星也不显示抽数。两者右上角统一显示「记录缺失」徽章（红框），不再使用「推定」；缺失五星只在确有图鉴/快照证据时展示。
 - 缺失五星逆推（`core/hist_infer.py::annotate`）：
   - 只用于 `cap_hit` 且卡池起止时间已知的池；用当前 `totalGetNum` − 上一年度快照 − 当前年度已保存逐抽中该五星数量，得到未入账数量。
-  - 时间候选取 `userSvt.updatedAt` / `userSvt.createdAt` / `userSvtCollection.createdAt` 中落在该池缺失窗口的值（避免首次获得在窗口内、后续重复获得把 updatedAt 推到窗口外）；候选池唯一且数量不超过缺失抽数时写入 `inferred_five`，界面统一标「记录缺失」。
+  - 时间候选取 `userSvt.updatedAt` / `userSvt.createdAt` 中落在该池缺失窗口的值（避免首次获得在窗口内、后续重复获得把 updatedAt 推到窗口外）；**不使用** `userSvtCollection.createdAt`，它只是首次遭遇/图鉴点亮时间，不能当获得时间。候选池唯一且数量不超过缺失抽数时写入 `inferred_five`，界面统一标「记录缺失」。
   - 若旧五星的时间全是历史旧时间（已持有后重复抽到）且同年度只有唯一一个被截断卡池，并且 `model.grid_year` 明确把这些缺口归属该池时，可按中等置信度归入缺失窗口，同样显示「记录缺失」；不改已知五星、不补非五星、不伪造逐抽行。
   - 没有上一年快照、时间不在窗口或存在多个候选池时不归属，宁可留空。
   - 实测样例：606 抽仅存 506 抽，图鉴/快照反推缺失 1 个领主洛格雷斯（18:31:53）+1 个诸葛孔明（18:37:00），与玩家实际 6 个五星一致；其余 98 张非五星无法确定。
@@ -334,7 +334,7 @@ CN 数据库五星常驻的 `gacha` 原值是「圣晶石常驻」，而歪池�
 
 ## 8. 验证
 
-- 测试：`tests/test_year_pools.py`、`tests/test_pool_window.py`、`tests/test_timeline.py`、`tests/test_hist_store.py`、`tests/test_hist_infer.py`、`tests/test_recent_record.py`、`tests/test_draw_ledger.py`、`tests/test_gacha_rank.py`、`tests/test_gacha_types.py`
+- 测试：`tests/test_year_pools.py`、`tests/test_pool_window.py`、`tests/test_timeline.py`、`tests/test_hist_store.py`、`tests/test_hist_infer.py`、`tests/test_audit_gacha_data.py`、`tests/test_recent_record.py`、`tests/test_draw_ledger.py`、`tests/test_gacha_rank.py`、`tests/test_gacha_types.py`
   - 逐抽混池：`tests/test_hist_store.py` 覆盖 `filter_hist_rows` 按行内 `gachaId` + 卡池开放窗口拆分无 `gachaId` 的轮换系列、`_hist_windows` 读库/`userGacha` 兜底、`fetch_histories` 落盘前按窗口过滤、`pools_needing_repair` / `apply_repairs` 重拉替换旧脏池；含 int 键 `live` 的回归用例。
 - 手工：`fgo抽卡记录`、`fgo抽卡明细`、`fgo年抽卡记录` / `fgo2026抽卡记录`、`fgo全部抽卡记录`、`fgo时间轴`、`fgo抽卡排行` / `fgo抽卡排行非`；与 Chaldea 对账（DATA-RULES 第五节）。
 
@@ -470,7 +470,7 @@ CN 数据库五星常驻的 `gacha` 原值是「圣晶石常驻」，而歪池�
     `max(totalGetNum, getNum, treasureDeviceLv1)`，与年卡的赠送 5 宝口径一致）；
   - 用户入坑年份 < 2020：仅首次获得时间（`usv_raw.createdAt`）≥ 2020 的从者可锚定；
   - 无首次时间、累计数为 0 或「已确认数 > 锚点」的从者不强行锚定，后者记 `conflict`；
-  - 入坑年份取 `model.start`；首次获得时间不取图鉴 `createdAt`（实装日）。
+  - 入坑年份取 `model.start`；首次获得时间不取图鉴 `createdAt`（首次遭遇/图鉴点亮时间，不是获得时间）。
 - **已确认记录**：当前年/上一年 `grid_year`、接入前的 `prev_model.grid_year`、逐抽记录窗口；
   按从者/年度取模型计数与逐抽计数的**较大值**，避免重复；当前 `userSvt` 首次副本只在当年没有已知数时补 1。
   若 `known > anchor`，先按 `meta.snapshots` 的年度末累计只减不增地回正模型重复计数（例如首次年
@@ -844,7 +844,7 @@ CN 数据库五星常驻的 `gacha` 原值是「圣晶石常驻」，而歪池�
 | 2026-12-12 | 数据汇总强化统计周期并补齐五星/四星/福袋字段；五星记录改为年卡同款「抽卡总结」（短名/UP/歪/福袋/常驻/数量/抽数/日期/总计）| 本次 |
 | 2026-12-12 | 页眉改「抽卡记录」；周期标核实池数；去说明文字；未核实抽数；总结一抽一头像并按五星数自适应；明细去礼装名称| 本次 |
 | 2026-12-12 | 数据汇总重排为仪表盘（评级卡 + 抽取构成条 + 指标卡）；去掉明细底部说明 | 本次 |
-| 2026-12-12 | 修正字段语义：`userSvtCollection.createdAt` 是实装/图鉴登记日；全部记录改用 `userSvt.createdAt` 排序与显示 | 本次 |
+| 2026-12-12 | 修正字段语义：`userSvtCollection.createdAt` 是首次遭遇/图鉴点亮时间（2027-01-02 更正原“实装/图鉴登记日”表述）；全部记录改用 `userSvt.createdAt` 排序与显示 | 本次 |
 | 2026-12-12 | 新增 `fgo抽卡明细`：有逐抽记录的池逐条列出，标注是否计入统计及原因，默认最近 30 个 | 本次 |
 | 2026-12-12 | 抽卡明细：友情点召唤整条不展示；未收录 gachaId 出现经验卡时按友情池剔除；区分累计抽数与明细记录数 | 本次 |
 | 2026-12-12 | 抽卡明细：改为 hist ∪ userGacha；有抽数无逐抽记录的池也展示（未统计·无逐抽记录）| 本次 |
@@ -896,3 +896,4 @@ CN 数据库五星常驻的 `gacha` 原值是「圣晶石常驻」，而歪池�
 | 2027-01-02 | 概率默认引擎补齐：池名 UP 提示、历史截止/福袋/自选/赠送硬分配、330 保底必需量审计、首获容量回退；48 账号 2020–2026 年度全部库存闭合、无未分配 | 本次 |
 | 2027-01-02 | 修复概率引擎福袋/330 硬约束互相抢占：保护必需槽，目标被别的硬约束占用时递归补位（如 704700 从福袋释放给 330 池后再补袋）；福袋至少 1 产出不再被后续硬约束偷走，48 账号全年度无 unmet | 本次 |
 | 2027-01-02 | 概率引擎加入 5 宝满宝行为先验：前 5 张按普通概率，超过 5 张优先福袋、9 周年后普通池也视为 NP6 来源；Archetype:Earth 6 宝拆成 2023 池 5 + 2024 女性福袋 1，2 个福袋不再漏产出 | 本次 |
+| 2027-01-02 | 字段语义更正：`userSvtCollection.createdAt` 是首次遭遇/图鉴点亮时间，不是实装/获得时间；`hist_infer` 不再把遭遇时间当获得时间；新增只读数据审计工具与 `docs/GACHA-DATA-AUDIT.md`；模型/展示未改 | 本次 |

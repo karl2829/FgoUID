@@ -2,7 +2,7 @@
 module: profile
 title: 个人数据
 status: stable
-updated: 2027-01-01
+updated: 2027-01-02
 code: [core/class_icons.py, core/item_icons.py, core/account_card.py, core/collection_card.py, core/bond_list.py, core/bond_list_card.py, core/servant_levels.py, core/servant_levels_card.py, core/item_list.py, core/item_list_card.py, core/quest_clear.py, core/quest_clear_card.py, core/servant_material.py, core/servant_material_card.py, templates/servant_material_card.html, core/player_identity.py, core/coins_card.py, core/daily.py, core/daily_card.py, core/grand_view.py, core/usv.py, core/nickname.py, commands/profile.py, commands/runtime.py]
 tests: [tests/test_master_avatar_fallback.py, tests/test_item_icons.py, tests/test_class_icons.py, tests/test_account_model.py, tests/test_bond_list.py, tests/test_bond_card_pages.py, tests/test_servant_levels.py, tests/test_servant_levels_card.py, tests/test_item_list.py, tests/test_item_list_card.py, tests/test_quest_clear.py, tests/test_quest_clear_card.py, tests/test_servant_material_card.py, tests/test_servant_material_plan.py, tests/test_usv_raw.py, tests/test_personal_identity_cards.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py, tests/test_daily.py]
 depends: [login-import, wiki-data]
@@ -561,7 +561,7 @@ depends: [login-import, wiki-data]
 | 2026-12-14 | 档案卡冠位区改用**九席竖卡版式**（与旅程卡同一套 `grand_view.cards_html_board`），含空席卡背/礼装槽位/满破星标/羁绊礼装图标；宝具等级仅满级金色 | 本次 |
 | 2026-12-14 | grand 条目新增 `art`/`art_url`（全身立绘 `CharaGraph/{id}/{id}a@1.png`）、`skills`（`skillLvs`）、礼装 `art`/`art_url`/`mb`（`limitCount>=4`）；供旅程卡竖卡版使用，档案卡版式不变 | 本次 |
 | 2026-12-09 | 去掉等级上方横线；礼装 36px，三行同宽 116px | 本次 |
-| 2026-12-12 | 全部/年度记录改用 `userSvt.createdAt` 作为玩家获得时间；`userSvtCollection.createdAt` 是实装/图鉴登记日，不再冒充首次获得 | 本次 |
+| 2026-12-12 | 全部/年度记录改用 `userSvt.createdAt` 作为玩家获得时间；`userSvtCollection.createdAt` 是首次遭遇/图鉴点亮时间（2027-01-02 更正原“实装/图鉴登记日”表述），不再冒充首次获得 | 本次 |
 | 2026-12-09 | 头像/昵称/礼装三行同轴左对齐，修正右侧偏移 | 本次 |
 | 2026-12-09 | 图鉴/我的羁绊补右上角数据截至；全模块 24h 琥珀提示 | 本次 |
 | 2026-12-10 | 新增 `fgo我的从者` / `fgo我的百级从者`（100+，最多 100 位，等级卡；两条同输出）| 本次 |
@@ -586,3 +586,4 @@ depends: [login-import, wiki-data]
 | 2026-12-28 | `usv_raw` 合并新增 `np_max`（单只最高宝具等级，满宝=5，不是累加）与 `np_lv`（最高宝具副本的等级，同宝具取等级最高）；总持有仍用 `treasureDeviceLv1` 累加，我的从者仍用 `lv` 最高；旧档需 `fgo刷新` 重建；补 `tests/test_usv_raw.py` 覆盖 | 本次 |
 | 2026-12-29 | 共享 `commands/runtime.py` 登记账号密码网页登录 handler（`fgo_password_login`），登录同步支持无 bot；本模块行为未变 | 本次 |
 | 2026-12-31 | 共享 `core/account_card.py` 新增年卡 UP 投入榜；个人数据/档案卡行为不变 | 本次 |
+| 2027-01-02 | 字段语义更正：`userSvtCollection.createdAt` 是首次遭遇/图鉴点亮时间，不是实装/获得时间；全部/年度记录仍只用 `userSvt.createdAt` | 本次 |

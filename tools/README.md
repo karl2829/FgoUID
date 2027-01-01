@@ -60,6 +60,7 @@ git config core.hooksPath .githooks         # 安装本地 pre-commit 钩子（�
 
 | 文件 | 作用 |
 |---|---|
+| `audit_gacha_data.py` | 只读审计卡池/福袋基础数据：有效 featured、补录覆盖、缺失名单、池名/同名候选；见 `docs/GACHA-DATA-AUDIT.md` |
 | `asset_manifest.py` | 统计所有从者卡引用了哪些素材（决定什么随包、什么按需拉） |
 | `fix_default_aliases.py` | 把「同名从者」里指错本体的默认别名挪回编号最小的那位 |
 | `rebuild_pools.py` | 一次性迁移：用已存的 meta.sync.hist 重建「按池聚合」的卡池结构 |

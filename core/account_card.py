@@ -504,9 +504,9 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         except (TypeError, ValueError):
             pass
 
-    # 注意：userSvtCollection.createdAt 是「从者实装 / 图鉴登记日」（全服统一），
-    # 不是玩家首次获得时间。首次获得只能用 userSvt 当前副本的 min(createdAt)；
-    # 副本全卖掉时无法还原真实首次时间，这里也不拿图鉴日期去冒充。
+    # 注意：userSvtCollection.createdAt 是「首次遭遇 / 图鉴点亮时间」，
+    # 不是玩家首次获得时间，也不是全服实装日。首次获得只能用 userSvt 当前副本的 min(createdAt)；
+    # 副本全卖掉时无法还原真实首次时间，这里也不拿遭遇日期去冒充。
 
     coll_by_id = {}
     for r in coll:
@@ -2484,9 +2484,9 @@ def refresh_inferred_sources(model: dict, pool_rows: list[dict] | None = None,
 def refresh_first_obtain(model: dict, usv: dict | None = None) -> dict:
     """用 userSvt 修正 grid 里的「首次获取时间」。
 
-    老档案曾把图鉴的 createdAt（实装/图鉴登记日）当成首次获得，显示成实装日期；
+    老档案曾把图鉴的 createdAt（首次遭遇/图鉴点亮时间）当成首次获得，显示成遭遇日期；
     userSvt 的 createdAt 才是玩家实际获得时间，老档案读档时用这里覆盖。
-    没有 userSvt 记录的（已卖掉）置 0，宁可显示未知也不拿实装日期冒充。
+    没有 userSvt 记录的（已卖掉）置 0，宁可显示未知也不拿遭遇日期冒充。
     """
     if not model or not isinstance(usv, dict):
         return model
