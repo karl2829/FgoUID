@@ -1,0 +1,60 @@
+# -*- coding: utf-8 -*-
+"""固定事实适配层：库存/首次时间/抽数/卡池概率。"""
+from core.history_facts import build_fact_events, fixed_copies
+
+
+def test_fixed_copies_reads_current_inventory_and_earliest_time():
+    meta = {
+        "coll_raw": {"1": {"totalGetNum": 3}, "2": {"totalGetNum": 0}},
+        "usv_raw": {"1": {"createdAt": 123}, "2": {"createdAt": 456}},
+    }
+    out = fixed_copies(meta, {1: "甲", 2: "乙", 3: "丙"})
+    assert out == {1: {"count": 3, "first_ts": 123}}
+
+
+def test_fact_events_exclude_friend_point_and_keep_bag_expected_counts():
+    pools = [
+        {"id": 1, "name": "友情点召唤", "gacha_type": "friendPoint",
+         "featured": set(), "available": set(), "started_at": 1, "ended_at": 2},
+        {"id": 2, "name": "福袋", "gacha_type": "chargeStone",
+         "featured": {10, 20}, "available": set(), "started_at": 1, "ended_at": 2},
+        {"id": 3, "name": "UP池", "gacha_type": "stone",
+         "featured": {10}, "available": set(), "started_at": 1, "ended_at": 2},
+    ]
+    result = build_fact_events(
+        pools, {1: 1000, 2: 11, 3: 305},
+        {10: "A", 20: "B", 30: "C"}, {10: "期间限定", 20: "常驻", 30: "常驻"})
+    audit = result["audit"]
+    assert audit["friend_draws_excluded"] == 1000
+    assert audit["events"] == 2
+    events = {e["gid"]: e for e in result["events"]}
+    # 一个 11 抽福袋 = 1 个保底五星，期望被摊在袋内两名 eligible 上。
+    assert abs(sum(events[2]["rates"].values()) * events[2]["draws"] - 1.0) < 1e-9
+    assert set(events[2]["rates"]) == {10, 20}
+    # 限定池：UP 0.8%，常驻可歪 0.2% 分摊。
+    assert events[3]["rates"][10] > events[3]["rates"][30]
+
+
+def test_fact_events_bag_uses_contents_and_handles_missing_rates():
+    pools = [
+        {"id": 2, "name": "福袋", "gacha_type": "chargeStone",
+         "featured": set(), "available": set(), "started_at": 1, "ended_at": 2},
+    ]
+    result = build_fact_events(pools, {2: 11}, {10: "A"}, {10: "期间限定"})
+    assert result["events"] == []
+    assert result["audit"]["pools_without_rates"] == 1
+
+
+def test_audit_counts_non_normal_pools_without_up_list():
+    pools = [
+        {"id": 10, "name": "旧限定", "gacha_type": "stone",
+         "featured": set(), "available": set(),
+         "started_at": 1, "ended_at": 2},
+        {"id": 11, "name": "剧情召唤", "gacha_type": "stone",
+         "featured": set(), "available": set(),
+         "started_at": 1, "ended_at": 2},
+    ]
+    result = build_fact_events(
+        pools, {10: 100, 11: 20}, {10: "A"}, {10: "期间限定"})
+    assert result["audit"]["pools_missing_up_lists"] == 1
+    assert result["audit"]["draws_missing_up_lists"] == 100

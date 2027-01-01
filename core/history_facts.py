@@ -1,0 +1,134 @@
+"""历史概率重建的固定事实适配层。
+
+只做「读取固定输入 → 事件表」，不负责分配，也不依赖年度配额。
+真实数据库字段由调用方传入或由上层加载，本模块保持可单测。
+"""
+from __future__ import annotations
+
+from collections import Counter
+
+from .gacha_types import (KIND_BAG, KIND_LIMITED, KIND_NORMAL, KIND_SPECIAL,
+                          classify_pool, is_story_pool)
+
+
+def _normal_cat(value: object) -> str:
+    text = str(value or "")
+    return "常驻" if text in ("圣晶石常驻", "常驻") else text
+
+
+def fixed_copies(meta: dict, five_names: dict[int, str]) -> dict[int, dict]:
+    """当前五星仓库副本数与首次获得时间（最早 createdAt）。"""
+    out: dict[int, dict] = {}
+    coll = (meta or {}).get("coll_raw") or {}
+    usv = (meta or {}).get("usv_raw") or {}
+    for sid_s, row in coll.items():
+        try:
+            sid = int(sid_s)
+        except (TypeError, ValueError):
+            continue
+        if sid not in five_names or not isinstance(row, dict):
+            continue
+        try:
+            count = int(row.get("totalGetNum") or 0)
+        except (TypeError, ValueError):
+            count = 0
+        if count <= 0:
+            continue
+        first_ts = 0
+        row_usv = usv.get(str(sid))
+        if isinstance(row_usv, dict):
+            try:
+                first_ts = int(row_usv.get("createdAt") or 0)
+            except (TypeError, ValueError):
+                first_ts = 0
+        out[sid] = {"count": count, "first_ts": first_ts}
+    return out
+
+
+def _normal_rates(pool: dict, five_names, categories) -> dict[int, float]:
+    feats = {int(s) for s in (pool.get("featured") or ()) if int(s) in five_names}
+    avail = {int(s) for s in (pool.get("available") or ()) if int(s) in five_names}
+    kind = classify_pool(str(pool.get("gacha_type") or ""),
+                         str(pool.get("name") or ""), feats, avail)
+    name = str(pool.get("name") or "")
+    nfeat = max(1, len(feats))
+    navail = max(1, len(avail))
+    std_count = max(1, sum(1 for s in five_names
+                           if _normal_cat(categories.get(s, "")) == "常驻"))
+    rates: dict[int, float] = {}
+    for sid in five_names:
+        cat = _normal_cat(categories.get(sid, ""))
+        if kind == KIND_LIMITED:
+            if sid in feats:
+                rates[sid] = 0.008 / nfeat
+            elif sid in avail:
+                noff = max(1, sum(1 for s in avail if s not in feats))
+                rates[sid] = 0.002 / noff
+            elif cat == "常驻":
+                rates[sid] = 0.002 / std_count
+        elif kind == KIND_SPECIAL:
+            if sid in avail:
+                rates[sid] = 0.008 / navail
+        elif kind == KIND_NORMAL or is_story_pool(name):
+            if sid in avail or cat in ("常驻", "剧情限定"):
+                rates[sid] = 0.01 / (navail if avail else std_count)
+    return rates
+
+
+def _bag_rates(pool: dict, draws: int, five_names) -> dict[int, float]:
+    eligible = {int(s) for s in (pool.get("featured") or ()) if int(s) in five_names}
+    eligible |= {int(s) for s in (pool.get("available") or ()) if int(s) in five_names}
+    if not eligible or draws <= 0:
+        return {}
+    bags = max(1, int(draws) // 11)
+    # 福袋每袋 1 个保底五星；按每抽折算到 eligible 上，供全局期望分配。
+    per_pull = float(bags) / (float(draws) * len(eligible))
+    return {sid: per_pull for sid in eligible}
+
+
+def build_fact_events(pools: list[dict], draws: dict[int, int],
+                      five_names: dict[int, str],
+                      categories: dict[int, str]) -> dict:
+    """把卡池元数据 + 抽数固定成事件表，并返回审计计数。"""
+    events: list[dict] = []
+    audit = Counter()
+    for pool in pools or []:
+        try:
+            gid = int(pool.get("id") or 0)
+        except (TypeError, ValueError):
+            continue
+        try:
+            n = int((draws or {}).get(gid) or 0)
+        except (TypeError, ValueError):
+            n = 0
+        if gid <= 0 or n <= 0:
+            continue
+        ptype = str(pool.get("gacha_type") or "")
+        name = str(pool.get("name") or "")
+        feats = {int(s) for s in (pool.get("featured") or ()) if int(s) in five_names}
+        avail = {int(s) for s in (pool.get("available") or ()) if int(s) in five_names}
+        kind = classify_pool(ptype, name, feats, avail)
+        if kind == "友情":
+            audit["friend_draws_excluded"] += n
+            continue
+        if (kind not in (KIND_NORMAL, "常驻")
+                and not is_story_pool(name) and not feats and not avail):
+            audit["pools_missing_up_lists"] += 1
+            audit["draws_missing_up_lists"] += n
+        if "福袋" in name or kind == KIND_BAG:
+            rates = _bag_rates(pool, n, five_names)
+            audit["bag_pools"] += 1
+            audit["bag_draws"] += n
+        else:
+            rates = _normal_rates(pool, five_names, categories)
+        if not rates:
+            audit["pools_without_rates"] += 1
+            continue
+        start = int(pool.get("started_at") or 0)
+        end = int(pool.get("ended_at") or 0)
+        events.append({
+            "gid": gid, "draws": n, "start": start, "end": end,
+            "rates": rates, "kind": kind, "name": name,
+        })
+        audit["events"] += 1
+    return {"events": events, "audit": dict(audit)}

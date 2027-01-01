@@ -3,8 +3,8 @@ module: gacha-history
 title: 抽卡记录
 status: stable
 updated: 2027-01-01
-code: [core/class_icons.py, core/login.py, core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/gacha_featured.py, core/gacha_types.py, core/rating.py, core/poolname.py, core/account_card.py, core/year_rebuild.py, core/history_year.py, core/history_probability.py, commands/gacha_history.py, commands/runtime.py]
-tests: [tests/test_master_avatar_fallback.py, tests/test_class_icons.py, tests/test_hist_store.py, tests/test_hist_infer.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_year_up_investment.py, tests/test_year_rebuild.py, tests/test_history_probability.py, tests/test_pool_window.py, tests/test_gacha_types.py]
+code: [core/class_icons.py, core/login.py, core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/gacha_featured.py, core/gacha_types.py, core/rating.py, core/poolname.py, core/account_card.py, core/year_rebuild.py, core/history_year.py, core/history_probability.py, core/history_facts.py, commands/gacha_history.py, commands/runtime.py]
+tests: [tests/test_master_avatar_fallback.py, tests/test_class_icons.py, tests/test_hist_store.py, tests/test_hist_infer.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_year_up_investment.py, tests/test_year_rebuild.py, tests/test_history_probability.py, tests/test_history_facts.py, tests/test_pool_window.py, tests/test_gacha_types.py]
 depends: [login-import, gacha-event]
 ---
 
@@ -534,7 +534,15 @@ CN 数据库五星常驻的 `gacha` 原值是「圣晶石常驻」，而歪池�
 - 整数化按每池期望五星总数设置上限，避免多个单副本从者同时挤进抽数最大的池；
 - 输出 `unresolved_first` 和整数化/首获修正次数，供数据审计与影子对比使用。
 
-当前尚未接入 `history_model`/生产显示；先与旧模型做影子对比并补齐福袋、保底、赠送/自选和旧年份数据后，再替换旧分配器。
+阶段二新增 `core/history_facts.py`，只构造固定事实事件：
+
+- 当前五星库存取 `coll_raw.totalGetNum`，首次获得时间取 `usv_raw.createdAt`（最早）；
+- 抽数只按 `sync.nums` 的卡池 ID 读，友情点按 `gacha_type` 排除；
+- 福袋以「每 11 抽 1 个保底五星、在袋内 eligible 上分摊期望」进入事件表；
+- 输出审计计数：友情抽数排除量、福袋池/抽数、无概率池、缺失 `featured/available` 的限定池。
+- 分配原型改用最大流做受控整数化：行和守恒、列总数不超期望上限且不超该池实际抽数；无法满足的副本进入 `unallocated`，不静默硬塞。
+
+当前尚未接入 `history_model`/生产显示；影子对比显示旧池缺少 `featured` 会造成首获无法定位，必须先补齐旧卡池事实，再接入显示。
 
 ## 8.3 抽卡明细（fgo抽卡明细）
 
@@ -869,3 +877,4 @@ CN 数据库五星常驻的 `gacha` 原值是「圣晶石常驻」，而歪池�
 | 2026-12-22 | 最近抽卡记录与年度记录统一读取 `overrides/gacha_featured.json` UP 名单补录（抽出 `core/gacha_featured.py`）；空名单不生效，修复补录表只对年记录生效的问题；补回归测试 | 本次 |
 | 2026-12-29 | 共享 `commands/runtime.py` 登记账号密码网页登录 handler（`fgo_password_login`），登录同步支持无 bot；本模块行为未变 | 本次 |
 | 2027-01-01 | 新增概率重建 ADR 0021 与阶段一原型 `core/history_probability.py`：使用固定库存/首获时间/池概率做全局期望分配，无年度配额；尚未接入生产显示 | 本次 |
+| 2027-01-01 | 概率重建阶段二：新增 `core/history_facts.py` 固定事实适配与审计（友情点/福袋/缺失 UP 名单）；分配原型改最大流受控整数化并保留未分配项；未接生产 | 本次 |
