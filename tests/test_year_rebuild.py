@@ -535,6 +535,18 @@ def test_year_card_detail_status_includes_bag_unknown_and_gift():
     assert "确定 <b>38</b>" in html
 
 
+def test_history_model_title_year_follows_requested_year():
+    """历史年度卡右上角必须显示请求年份，不能继承基础模型的当前年份。"""
+    from core.history_year import history_model
+
+    base = {"title_year": "2027", "year": 2027}
+    rb = {"years": {"2023": {"confirmed": 0, "inferred": 0, "total": 0}},
+          "servants": {}, "supplement": []}
+    out = history_model(base, rb, 2023, meta={})
+    assert out["year"] == 2023
+    assert out["title_year"] == "2023"
+
+
 def test_year_five_star_stats_group_by_source_and_missing_note():
     from core.account_card import card_html, card_model
 

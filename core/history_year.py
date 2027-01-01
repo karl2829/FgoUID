@@ -1450,6 +1450,7 @@ def history_model(base_model: dict | None, data: dict | None,
     out = copy.deepcopy(base_model) if isinstance(base_model, dict) else {}
     out.update({
         "year": want,
+        "title_year": str(want),
         "mode": "year",
         "year_pools": yp,
         "year_pool_draws": [p for p in year_pool_draws if int(p["year"]) == want],
