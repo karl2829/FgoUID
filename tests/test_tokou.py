@@ -73,7 +73,7 @@ def test_tokou_categories_index_and_universal_group():
     assert sum(len(rows) for _, rows in groups) == 89
     # 文字版索引
     text = tokou.format_index(cats)
-    assert "【特攻索引】共 89 个特攻" in text and "228 位特攻从者" in text
+    assert "【特攻索引】共 89 个特攻" in text and "229 位特攻从者" in text
     assert "魔性（24）" in text and "万物（32）" in text and "爱炎（1）" in text
 
 
@@ -141,7 +141,7 @@ def test_artoria_caster_exact_combo_groups_and_cap():
     # 默认整卡合计只展示 100 个头像；只允许省略单重（单类别）组合，
     # 二重/三重组合必须完整展示（混沌+神性 50 位不能被省略）
     assert sum(len(g["shown"]) for g in groups) == 100
-    assert sum(g["omitted"] for g in groups) == 287 - 100
+    assert sum(g["omitted"] for g in groups) == 288 - 100
     assert all(len(g["shown"]) >= 1 for g in groups)
     for g in groups:
         if len(g["keys"]) >= 2:
@@ -157,7 +157,7 @@ def test_artoria_caster_exact_combo_groups_and_cap():
     assert len(one["groups"]) == 1
     g = one["groups"][0]
     assert g["label"] == "特攻从者--混沌"
-    assert g["total"] == len(g["shown"]) == 192 and g["omitted"] == 0
+    assert g["total"] == len(g["shown"]) == 193 and g["omitted"] == 0
     # 从者没有的类别
     assert tokou.combo_groups(model, tokou.find_category("秩序"))["error"] == "not_for_servant"
     # 用户常省略间隔号 + 星级/职阶前缀也能找到从者
@@ -176,7 +176,7 @@ def test_target_object_cards_and_text_fallback():
     # 头像数量：1 身份 + 100 目标（含 class 图标，不再截断二重组合）
     assert html.count("../assets/face_") == 1 + 100
     assert html.count('class="cic"') == 1 + 100
-    assert 'class="more"' in html and "等 116 位" in html and "等 71 位" in html
+    assert 'class="more"' in html and "等 117 位" in html and "等 71 位" in html
     assert "等 22 位" not in html
     assert '<div class="grid">' in html
     assert 'class="note"' not in html
@@ -191,8 +191,8 @@ def test_target_object_cards_and_text_fallback():
     html = tokou_card.target_html(model, category=chaos)
     assert "筛选类别：混沌" in html
     assert "特攻从者--混沌" in html
-    assert html.count("../assets/face_") == 1 + 192
-    assert html.count('class="cic"') == 1 + 192
+    assert html.count("../assets/face_") == 1 + 193
+    assert html.count('class="cic"') == 1 + 193
     assert "省略" not in html and 'class="more"' not in html
     assert "../assets/cls_saber.png" in html
     # 职阶图标按星级着色：3 星银、1/2 星铜

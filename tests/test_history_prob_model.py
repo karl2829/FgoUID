@@ -138,7 +138,7 @@ def test_bag_times_counts_purchases_and_bag_double_supplement_is_kept():
     out = build_history_output(
         {}, side, 2025, {}, five_names={100: "甲"},
         all_pools=[bag, big], starts={}, categories={100: "期间限定"},
-        nums={9001: 11, 9002: 1000},
+        nums={9001: 11, 9002: 300},
         copies={100: {"count": 2, "first_ts": ts + 1}}, rb=side)
     bag_cards = [c for g in out["year_pools"] for c in g["cards"]
                  if c["src"] == "bag"]
