@@ -411,3 +411,7 @@ def test_2025_missing_featured_overrides():
     assert 1001500 in ov.get(5002776, set())  # 言峰绮礼（福袋 2025 白·A全体宝具②）
     assert len(ov.get(5002776, set())) >= 3   # 福袋完整 5★ 名单，不是只补一张
     assert 205000 in ov.get(5002931, set())   # Destiny Order 2025 全量
+    assert ov.get(5001401) == {203200}          # 2020 Serva 每日替换：弓贞
+    assert ov.get(5002647) == {1101500}         # 尼托克丽丝 Alter
+    assert len(ov.get(5001261, set())) >= 100   # 2020 福袋完整名单
+    assert ov.get(5002454) == {901400}          # 处暑纪念：斯卡哈·斯卡蒂（Ruler）
