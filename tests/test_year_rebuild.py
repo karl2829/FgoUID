@@ -691,6 +691,76 @@ def test_year_five_star_stats_group_by_source_and_missing_note():
     assert html.index("<b>福袋</b>") < html.index("<b>赠送 / 自选</b>")
     assert "+ <span class=\"est\">推定 1 骑</span>" in html
     assert "实验性功能，数据不一定准确" in html
+    # v14: 五星统计并入所有已知来源：旧1 + 新1 + 赠送1+4 = 7，未知福袋不计入。
+    stats = html[html.index('<div class="t">五星统计</div>'):
+                 html.index('<div class="t">抽卡记录</div>')]
+    assert stats.count('<div class="ysitem ystotal">') == 3
+    assert stats.count('face_300.png') == 1
+    assert '<span class="yscount ysctop">×5</span>' in stats
+    assert "3 位 · 7 骑" in stats
+    assert "未识别 1 张福袋五星" in stats
+
+
+def test_year_card_strictly_separates_merged_stats_and_source_record():
+    from core.account_card import card_html, card_model
+
+    rep = {
+        "userGame": [{"userId": 1, "name": "测试", "lv": 1}],
+        "userItem": [], "userSvt": [], "userSvtCollection": [],
+        "userGacha": [], "userQuest": [], "userDeck": [],
+    }
+    m = card_model(rep, {}, "year")
+    m["year"] = 2026
+    m["mode"] = "year"
+    m["year_pools"] = [
+        {"kind": "限定", "gid": 1, "name": "UP池", "draws": 10,
+         "ts": _ts(2026, 1, 2), "cards": [
+             {"svt_id": 100, "name": "甲", "count": 2, "face": "face_100.png",
+              "ts": _ts(2026, 1, 1), "src": "up", "from": "coll"},
+             {"svt_id": 200, "name": "乙", "count": 1, "face": "face_200.png",
+              "ts": _ts(2026, 2, 1), "src": "off", "from": "coll"}]},
+        {"kind": "福袋", "gid": 2, "name": "10周年福袋", "draws": 11,
+         "ts": _ts(2026, 7, 29), "cards": [
+             {"svt_id": 100, "name": "甲", "count": 1, "face": "face_100.png",
+              "ts": _ts(2026, 7, 29), "src": "bag", "from": "coll"},
+             {"svt_id": 0, "name": "福袋未定位", "count": 1,
+              "face": "face_0.png", "unknown": True,
+              "ts": _ts(2026, 7, 29), "src": "bag"}]},
+        {"kind": "赠送", "gid": 3, "name": "赠送", "draws": 0,
+         "ts": _ts(2026, 12, 5), "cards": [
+             {"svt_id": 300, "name": "丙", "count": 5, "face": "face_300.png",
+              "ts": _ts(2026, 12, 5), "src": "gift", "from": "coll"}]},
+    ]
+    html = card_html(m, up_rows=[])
+    stats_start = html.index('<div class="t">五星统计</div>')
+    record_start = html.index('<div class="t">抽卡记录</div>')
+    up_pos = html.find('<div class="t">年度 UP 投入</div>')
+    assert stats_start < record_start
+    assert up_pos == -1 or record_start < up_pos
+    stats = html[stats_start:record_start]
+    record = html[record_start:(up_pos if up_pos != -1 else len(html))]
+
+    # 五星统计：每个从者只出现一次，跨来源合并，带总副本数；不出现来源/抽数。
+    assert stats.count('<div class="ysitem ystotal">') == 3
+    assert stats.count('face_100.png') == 1
+    assert stats.count('face_200.png') == 1
+    assert stats.count('face_300.png') == 1
+    assert '<span class="yscount ysctop">×3</span>' in stats
+    assert '<span class="yscount ysctop">×5</span>' in stats
+    assert '<b>全部从者</b>' in stats and "3 位 · 9 骑" in stats
+    assert 'class="yssrc' not in stats and 'class="yspooldraw"' not in stats
+    assert "未识别 1 张福袋五星" in stats
+
+    # 抽卡记录：来源/卡池视图，同池共框、来源角标和抽数只在这里。
+    assert record.count('<div class="ysitem">') == 4
+    assert record.count('<div class="ysitem ystotal">') == 0
+    assert record.count('face_100.png') == 2
+    assert '<div class="yspooldraw">10抽</div>' in record
+    assert '<span class="yssrc up">UP</span>' in record
+    assert '<span class="yssrc off">歪</span>' in record
+    assert ("<b>UP / 常驻</b>" in record and "<b>福袋</b>" in record
+            and "<b>赠送 / 自选</b>" in record)
+    assert "未识别 1 张福袋五星" in record and "10周年福袋" in record
 
 
 def test_supplement_year_model_adds_extra_cards_to_month_and_totals():
@@ -934,6 +1004,8 @@ def test_historical_year_model_uses_rebuild_summary_without_fake_draws(monkeypat
     assert "历史重建" in html and "估算准确率" in html
     assert "五星统计" in html
     assert "太公望" not in html and "阿喀琉斯" not in html
+    assert html.count('<div class="ysitem ystotal">') == 2
+    assert "2 位 · 3 骑" in html
     assert "抽数/出货率不可用" not in html
     assert "最近出金" not in html
     assert "{{" not in html

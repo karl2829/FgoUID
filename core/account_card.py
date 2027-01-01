@@ -3404,11 +3404,12 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                              if not c.get("unknown")), "")
         return _short(name, up, gid or None)
 
-    def _year_servant_stats_html() -> str:
-        """五星统计：按 UP / 福袋 / 赠送·自选 / 常驻·其他 分行。
+    def _year_servant_stats_html(include_supplement: bool = True) -> tuple[str, str]:
+        """返回 ``(抽卡记录来源视图, 五星统计从者视图)``。
 
-        每组内按从者合并，按该组首次获得时间倒序。未具名福袋不显示问号，
-        在福袋组下注释缺失的卡池；自选/赠送未定位由下方未定位注释列出活动。
+        抽卡记录按 UP/常驻、福袋、赠送·自选分行，保留来源角标与抽数；
+        五星统计把全部已知五星按从者合并，每位从者只出现一次并显示总副本数。
+        两个视图只共享底层数据，不在标记或统计上混用。
         """
         year = str(model.get("year") or "")
         supp = []
@@ -3517,7 +3518,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 add_known(sid, str(c.get("name") or ""), count, ts, src,
                           int(e.get("gid") or 0), int(e.get("draws") or 0),
                           str(e.get("name") or ""), int(e.get("ts") or 0))
-        for x in supp:
+        for x in (supp if include_supplement else []):
             try:
                 sid = int(x.get("svt_id") or 0)
             except (TypeError, ValueError):
@@ -3531,7 +3532,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             add_known(sid, str(x.get("name") or ""), count, ts, src)
 
         if not unknown_pools:
-            for x in supp:
+            for x in (supp if include_supplement else []):
                 try:
                     sid = int(x.get("svt_id") or 0)
                 except (TypeError, ValueError):
@@ -3711,7 +3712,41 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 f'<div class="ysgh"><b>{label}</b><span>{count_html}</span></div>'
                 + body + note
                 + '</div>')
-        return "".join(parts)
+        # 五星统计：跨所有来源按从者合并；不展示来源、卡池或抽数。
+        merged: dict[int, dict] = {}
+        for bucket in groups.values():
+            for sid, row in bucket.items():
+                m = merged.get(int(sid))
+                if m is None:
+                    m = merged[int(sid)] = {
+                        "svt_id": int(sid), "name": str(row.get("name") or sid),
+                        "count": 0, "first_ts": 0,
+                    }
+                m["count"] += int(row.get("count") or 0)
+                ts = int(row.get("first_ts") or 0)
+                if ts and (not m["first_ts"] or ts < int(m["first_ts"])):
+                    m["first_ts"] = ts
+        merged_rows = sorted(merged.values(),
+                             key=lambda r: (-int(r.get("first_ts") or 0),
+                                            str(r.get("name") or "")))
+        stat_parts = []
+        if merged_rows:
+            total = sum(int(r.get("count") or 0) for r in merged_rows)
+            cards = "".join(
+                '<div class="ysitem ystotal">'
+                f'<div class="ysimg"><img src="../assets/face_{int(r["svt_id"])}.png">'
+                f'<span class="yscount ysctop">×{int(r.get("count") or 1)}</span>'
+                '</div></div>'
+                for r in merged_rows)
+            stat_parts.append(
+                '<div class="ysgroup"><div class="ysgh"><b>全部从者</b>'
+                f'<span>{len(merged_rows)} 位 · {total:,} 骑</span></div>'
+                f'<div class="ysgrid">{cards}</div></div>')
+        if missing_total:
+            stat_parts.append(
+                f'<div class="ysnote"><b>未识别 {missing_total} 张福袋五星'
+                '（无法确认从者），未计入五星统计。</b></div>')
+        return "".join(parts), "".join(stat_parts)
 
     def _ypool_inner(e: dict) -> str:
         """一个卡池 = 一个带标题的框：池名 + 每张卡（带 UP/歪 标记）+ 底部抽数。"""
@@ -3832,12 +3867,23 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             detail_status_html = _year_rebuild_status_html(rb, model.get("year"), esc)
             rebuild_unlocated_html = _year_rebuild_unlocated_html(rb, esc)
     # year_pools 是拼好的字符串（空列表也会得到一个空 div），所以按列表判断
+    source_html = ""
+    merged_html = ""
+    if is_year:
+        source_html, merged_html = _year_servant_stats_html(
+            include_supplement=not bool(rebuild_summary_html))
+    record_html = ""
+    record_note = ""
     if rebuild_summary_html:
-        cells = rebuild_summary_html
+        cells = merged_html
+        record_html = rebuild_summary_html
+        record_note = "RECONSTRUCTION"
         year_sum = ""
     elif is_year:
-        # 有逐抽明细：五星统计按从者合并，不再按卡池分框。
-        cells = _year_servant_stats_html() or year_pools
+        # 有逐抽明细：五星统计严格按从者合并；来源/卡池视图移到抽卡记录。
+        cells = merged_html or year_pools
+        record_html = source_html
+        record_note = "BY SOURCE"
     elif model.get("year_pools"):
         cells = year_pools
     elif model.get("mode") == "all":
@@ -3959,8 +4005,20 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         except Exception:
             year_accuracy = None
     grid_footer = ""
-    if detail_status_html or year_sum:
-        grid_footer = ('<div class="yfoot">' + detail_status_html + year_sum + '</div>')
+    record_footer = ""
+    if is_year:
+        if detail_status_html:
+            grid_footer = '<div class="yfoot">' + detail_status_html + '</div>'
+        if year_sum and record_html:
+            record_footer = '<div class="yfoot">' + year_sum + '</div>'
+    elif detail_status_html or year_sum:
+        grid_footer = '<div class="yfoot">' + detail_status_html + year_sum + '</div>'
+    record_section = ""
+    if is_year and record_html:
+        record_section = (
+            '<div class="sec-h"><div class="bar"></div><div class="t">抽卡记录</div>'
+            f'<div class="line"></div><div class="n">{record_note}</div></div>'
+            + record_html + record_footer)
     html = TEMPLATE.read_text(encoding="utf-8")
     for key, val in {
         "NAME": player_identity.name_html(model["name"]),
@@ -4005,6 +4063,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         "GRID": ((cells + grid_footer + rebuild_unlocated_html)
                  if (cells or rebuild_unlocated_html or grid_footer)
                  else '<div class="empty">今年还没有五星记录</div>'),
+        "RECORD_SECTION": record_section,
         "GRID_N": str(len(model["grid_year"])),
         "GRID_ALL": str(model.get("year_all", 0)),
         "GRID_NOTE": (
