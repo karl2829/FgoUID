@@ -594,6 +594,29 @@ def test_repair_invalid_off_uses_real_featured_pool_as_last_resort():
     assert alloc[1]["source"] == "unknown"
 
 
+def test_balance_off_pools_spreads_cards_by_pool_draws():
+    from core.history_year import _balance_off_pools
+
+    alloc = [
+        {"sid": 1, "year": 2025, "source": "off", "gid": 1, "name": "大池",
+         "kind": "限定", "count": 3, "evidence": "weighted"},
+        {"sid": 1, "year": 2025, "source": "up", "gid": 1, "name": "大池",
+         "kind": "限定", "count": 2, "evidence": "weighted"},
+    ]
+    pools = {
+        2025: [
+            {"gid": 1, "name": "大池", "draws": 30, "kind": "限定", "ts": 1},
+            {"gid": 2, "name": "小池1", "draws": 20, "kind": "限定", "ts": 2},
+            {"gid": 3, "name": "小池2", "draws": 50, "kind": "限定", "ts": 3},
+        ]
+    }
+    _balance_off_pools(alloc, pools, {1: "常驻"}, lambda p, sid, cat: ("off", 0.002))
+    off = [a for a in alloc if a.get("source") == "off" and int(a.get("count") or 0) > 0]
+    assert sum(int(a["count"]) for a in off) == 3
+    assert len({a["gid"] for a in off}) >= 2
+    assert all(int(a["count"]) == 1 for a in off)
+
+
 def test_history_model_title_year_follows_requested_year():
     """历史年度卡右上角必须显示请求年份，不能继承基础模型的当前年份。"""
     from core.history_year import history_model
