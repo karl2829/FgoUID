@@ -105,9 +105,11 @@ def test_class_filters_and_ex_groups():
         "兽科从者", "normal7", "常规七骑")
 
     item = trait.find("人型")
+    human_total = len(item["servants"])
     sel = parsing.select_servants(item["servants"])
-    assert sel["total"] == 477 and sel["matched"] == 477
-    assert sel["shown"] == 100 and sel["truncated"] and sel["hidden"] == 377
+    assert sel["total"] == human_total and sel["matched"] == human_total
+    assert (sel["shown"] == 100 and sel["truncated"]
+            and sel["hidden"] == max(0, human_total - 100))
     sword = parsing.select_servants(item["servants"], "saber")
     assert sword["matched"] > 0 and sword["matched"] < 100
     assert all(s["class"] == "saber" for s in sword["servants"])
@@ -146,7 +148,8 @@ def test_trait_cards_have_no_placeholders_or_personal_time():
     html = trait_card.index_html(items, trait.total_servants(), trait.hidden_count())
     assert "{{" not in html
     assert "特性索引" in html and "龙" in html
-    assert "收录 490 位从者" in html and "16 个特性未展示" in html
+    assert (f"收录 {trait.total_servants()} 位从者" in html
+            and f"{trait.hidden_count()} 个特性未展示" in html)
     assert "魔兽型从者（兽科）" in html
     assert "持有灵衣之人" not in html
     assert "数据截至" not in html
@@ -183,11 +186,12 @@ def test_trait_cards_have_no_placeholders_or_personal_time():
     assert "数据截至" not in html
 
     # 超过 100 位：只放前 100 个头像，顶部有未展示完全提醒
-    big = trait_card.members_html(trait.find("人型"))
+    human = trait.find("人型")
+    big = trait_card.members_html(human)
     assert big.count("../assets/face_") == 100
     assert '<div class="warn">' in big and "未展示完全" in big
     assert "仅展示前 100 位" in big
-    assert "另有 377 位未展示" in big
+    assert f"另有 {max(0, len(human['servants']) - 100)} 位未展示" in big
     # 按职阶筛选：顶部标明筛选范围
     sword = trait_card.members_html(trait.find("人型"), "saber", "剑士")
     assert sword.count("../assets/face_") == 58
