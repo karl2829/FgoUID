@@ -35,10 +35,15 @@ def _normal_cat(value: object) -> str:
 
 
 def _repair_invalid_off(alloc: list[dict], categories: dict[int, str],
-                        events_lookup) -> None:
-    """限定从者不能作为歪卡：改回同日真实 UP/常驻来源，否则降级为未定。"""
+                        events_lookup, first_year: dict[int, int] | None = None,
+                        snapshot_year: int = 0,
+                        base_by_sid: dict[int, int] | None = None,
+                        totals: dict[int, int] | None = None,
+                        featured_lookup=None) -> None:
+    """限定从者不能作为歪卡或来源未定；优先真实 UP/常驻来源，老副本回到基线。"""
+    first_year = first_year or {}
     for a in alloc:
-        if a.get("source") != "off":
+        if a.get("source") not in ("off", "unknown"):
             continue
         sid = int(a.get("sid") or 0)
         if _normal_cat(categories.get(sid, "")) == "常驻":
@@ -47,20 +52,74 @@ def _repair_invalid_off(alloc: list[dict], categories: dict[int, str],
         evs = [e for e in events_lookup(sid, y)
                if not e.get("fallback")
                and e.get("source") in ("up", "normal")]
-        if evs:
-            ev = max(evs, key=lambda e: (float(e.get("weight") or 0),
-                                          int(e.get("cap") or 0)))
+        ev = (max(evs, key=lambda e: (float(e.get("weight") or 0),
+                                      int(e.get("cap") or 0)))
+              if evs else None)
+        if ev is not None:
             a.update({
                 "source": ev["source"], "gid": int(ev["gid"]),
                 "name": ev["name"], "kind": ev["kind"],
                 "ts": int(ev.get("ts") or 0),
                 "evidence": "limited_off_repair",
             })
-        else:
+            continue
+        # 同年没有真实来源时，在其他年份找该从者实际开过且有抽数的 UP 池。
+        fy = int(first_year.get(sid, 0) or 0)
+        other_years = [yy for yy in range(max(2020, fy or 2020),
+                                          int(snapshot_year or 0) + 1)
+                       if yy != y]
+        moved = []
+        for yy in other_years:
+            for e in events_lookup(sid, yy):
+                if e.get("fallback") or e.get("source") not in ("up", "normal"):
+                    continue
+                moved.append((yy, e))
+        if moved:
+            yy, ev = max(moved, key=lambda pair: (
+                float(pair[1].get("weight") or 0), int(pair[1].get("cap") or 0)))
             a.update({
-                "source": "unknown", "gid": 0, "name": "来源未确定",
-                "kind": "未知", "evidence": "limited_off_cleared",
+                "year": yy, "source": ev["source"], "gid": int(ev["gid"]),
+                "name": ev["name"], "kind": ev["kind"],
+                "ts": int(ev.get("ts") or 0),
+                "evidence": "limited_off_move",
             })
+            continue
+        # 2020 前首次获得的老副本若找不到 2020 后的真实池，就归回老基线，
+        # 不再把老卡硬塞进后年，也不留下“来源未确定”。
+        if fy and fy < 2020 and base_by_sid is not None and totals is not None:
+            room = max(0, int(totals.get(sid, 0)) - int(base_by_sid.get(sid, 0)))
+            want = min(int(a.get("count") or 0), room)
+            if want > 0:
+                base_by_sid[sid] = int(base_by_sid.get(sid, 0)) + want
+                a["count"] = int(a.get("count") or 0) - want
+                a["evidence"] = "limited_off_baseline"
+                if int(a.get("count") or 0) <= 0:
+                    continue
+        # 没有抽数证据时，仍必须落到该从者真实开过的 UP 池；优先同年，
+        # 否则选离当前年最近的可用池，不再把限定卡留成“来源未确定”。
+        if featured_lookup is not None:
+            cands = list(featured_lookup(sid) or [])
+            cands = [p for p in cands if int(p.get("year") or 0) >= max(2020, fy or 2020)
+                     and (not snapshot_year or int(p.get("year") or 0) <= int(snapshot_year))]
+            if cands:
+                cands.sort(key=lambda p: (
+                    0 if int(p.get("year") or 0) == y else 1,
+                    abs(int(p.get("year") or 0) - y),
+                    -int(p.get("year") or 0),
+                    int(p.get("gid") or 0)))
+                pick = cands[0]
+                a.update({
+                    "year": int(pick["year"]), "gid": int(pick["gid"]),
+                    "name": pick["name"], "kind": pick["kind"],
+                    "source": "normal" if pick.get("kind") == KIND_NORMAL else "up",
+                    "ts": int(pick.get("ts") or 0),
+                    "evidence": "limited_feature_fallback",
+                })
+                continue
+        a.update({
+            "source": "unknown", "gid": 0, "name": "来源未确定",
+            "kind": "未知", "evidence": "limited_off_cleared",
+        })
 
 
 def _load_categories(yr, sids: set[int]) -> dict[int, str]:
@@ -436,6 +495,35 @@ def history_model(base_model: dict | None, data: dict | None,
 
     cats = _load_categories(yr, set(totals))
     classes = _load_servant_classes(yr, set(totals))
+    featured_fallback: dict[int, list[dict]] = defaultdict(list)
+    for p in all_pools:
+        st = int(p.get("started_at") or raw_times.get(int(p.get("id") or 0)) or 0)
+        if not st:
+            continue
+        try:
+            gy = int(_game_year.year_of(st, starts) or 0)
+        except Exception:
+            gy = 0
+        if not (2020 <= gy <= snapshot_year):
+            continue
+        pkind = classify_pool(str(p.get("gacha_type") or ""),
+                              str(p.get("name") or ""),
+                              p.get("featured") or (),
+                              p.get("available") or ())
+        if pkind == KIND_BAG:
+            continue
+        for fsid in p.get("featured") or ():
+            try:
+                fsid = int(fsid)
+            except (TypeError, ValueError):
+                continue
+            if fsid not in five_names:
+                continue
+            featured_fallback[fsid].append({
+                "gid": int(p.get("id") or 0),
+                "name": str(p.get("name") or ""),
+                "kind": pkind, "year": gy, "ts": st,
+            })
     target_sids = {s for s, y in first_year.items() if 2020 <= y <= 2026 and s in totals}
     old_sids = {s for s, y in first_year.items() if y < 2020 and s in totals}
     future_sids = {s for s, y in first_year.items() if y > 2026 and s in totals}
@@ -1350,7 +1438,11 @@ def history_model(base_model: dict | None, data: dict | None,
     alloc = [a for a in alloc if int(a["count"]) > 0]
 
     # ---------- 限定从者不能作为歪卡 ----------
-    _repair_invalid_off(alloc, cats, events_for)
+    _repair_invalid_off(alloc, cats, events_for, first_year=first_year,
+                        snapshot_year=snapshot_year,
+                        base_by_sid=base_by_sid, totals=totals,
+                        featured_lookup=lambda sid: featured_fallback.get(sid, []))
+    alloc = [a for a in alloc if int(a.get("count") or 0) > 0]
 
     allocated_total = sum(int(a["count"]) for a in alloc)
     b_old = sum(int(v) for v in base_by_sid.values())
