@@ -178,7 +178,8 @@ def build_fact_events(pools: list[dict], draws: dict[int, int],
             audit["draws_missing_up_lists"] += n
         rate_pool = dict(pool)
         rate_pool["featured"] = set(feats)
-        if "福袋" in name or kind == KIND_BAG:
+        is_bag = "福袋" in name or kind == KIND_BAG
+        if is_bag:
             rates = _bag_rates(rate_pool, n, five_names, copies)
             audit["bag_pools"] += 1
             audit["bag_draws"] += n
@@ -210,6 +211,7 @@ def build_fact_events(pools: list[dict], draws: dict[int, int],
                 allow_unobserved_up and not feats and not avail
                 and bool(copies) and kind not in (KIND_NORMAL, "常驻")
                 and not is_story_pool(name)),
+            "max_cards": max(1, n // 11) if is_bag else n,
         })
         audit["events"] += 1
     return {"events": events, "audit": dict(audit)}

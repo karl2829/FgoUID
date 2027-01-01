@@ -92,7 +92,8 @@ def _normalized(weights: dict[int, float], total: int) -> dict[int, float]:
 
 
 def infer_allocations(copies: dict[int, dict], events: list[dict],
-                      required: list[dict] | None = None) -> dict:
+                      required: list[dict] | None = None,
+                      extra_weight=None) -> dict:
     """按固定事实推断卡池副本数。
 
     ``copies``: ``{sid: {"count": n, "first_ts": ts}}``。
@@ -117,8 +118,12 @@ def infer_allocations(copies: dict[int, dict], events: list[dict],
             continue
         if count <= 0:
             continue
+        # 5 宝满宝；超过 5 张的副本是“超出满宝”的额外副本，可给不同先验。
+        normal_count = min(count, 5)
+        excess = max(0, count - 5)
         eligible = []
         active = []
+        extra_eligible = []
         for e in events:
             w = _weights_for(e, sid)
             if w <= 0:
@@ -130,30 +135,46 @@ def infer_allocations(copies: dict[int, dict], events: list[dict],
                 continue
             gid = int(e["gid"])
             eligible.append((gid, w, e))
+            ew = w
+            if extra_weight is not None:
+                try:
+                    ew = w * max(0.0, float(extra_weight(e, sid)))
+                except Exception:
+                    ew = w
+            if ew > 0:
+                extra_eligible.append((gid, ew, e))
             if first_ts and start <= first_ts and (not end or first_ts <= end):
                 active.append((gid, w, e))
         if not eligible:
             unresolved_first.append(sid)
             continue
+        lw = {gid: w for gid, w, _ in eligible}
+        xw = {gid: w for gid, w, _ in extra_eligible}
         if first_ts:
             if active:
                 first_candidates[sid] = [gid for gid, _, _ in active]
                 fw = {gid: w for gid, w, _ in active}
-                lw = {gid: w for gid, w, _ in eligible}
                 for gid, value in _normalized(fw, 1).items():
                     expected[(sid, gid)] = expected.get((sid, gid), 0.0) + value
-                if count > 1:
-                    for gid, value in _normalized(lw, count - 1).items():
+                if normal_count > 1:
+                    for gid, value in _normalized(lw, normal_count - 1).items():
+                        expected[(sid, gid)] = expected.get((sid, gid), 0.0) + value
+                if excess:
+                    for gid, value in _normalized(xw, excess).items():
                         expected[(sid, gid)] = expected.get((sid, gid), 0.0) + value
             else:
                 unresolved_first.append(sid)
-                lw = {gid: w for gid, w, _ in eligible}
-                for gid, value in _normalized(lw, count).items():
+                for gid, value in _normalized(lw, normal_count).items():
                     expected[(sid, gid)] = expected.get((sid, gid), 0.0) + value
+                if excess:
+                    for gid, value in _normalized(xw, excess).items():
+                        expected[(sid, gid)] = expected.get((sid, gid), 0.0) + value
         else:
-            lw = {gid: w for gid, w, _ in eligible}
-            for gid, value in _normalized(lw, count).items():
+            for gid, value in _normalized(lw, normal_count).items():
                 expected[(sid, gid)] = expected.get((sid, gid), 0.0) + value
+            if excess:
+                for gid, value in _normalized(xw, excess).items():
+                    expected[(sid, gid)] = expected.get((sid, gid), 0.0) + value
 
     # 整数化：floor 后用最大流补齐行小数部分。列容量为期望列总量向上取整，
     # 同时不允许超过该池实际抽数（避免小池被塞入不可能数量的五星）。
@@ -170,7 +191,10 @@ def infer_allocations(copies: dict[int, dict], events: list[dict],
             fractions[(sid, gid)] = frac
         col_expected[gid] += value
         col_floor[gid] += base
-    event_draws = {int(e["gid"]): int(e.get("draws") or 0) for e in events}
+    event_caps = {int(e["gid"]): int(e.get("max_cards") or e.get("draws") or 0)
+                  for e in events}
+    event_draws = {int(e["gid"]): int(e.get("draws") or 0)
+                   for e in events}
     # floor 后若某池已经超过实际抽数，先移除期望最低的格；这些副本进入行缺口，
     # 随后由最大流/余量修正重新分配。
     used = defaultdict(int)
@@ -178,7 +202,7 @@ def infer_allocations(copies: dict[int, dict], events: list[dict],
         used[gid] += n
     capacity_repairs = 0
     for gid in sorted(used):
-        limit = event_draws.get(gid, 1 << 30)
+        limit = event_caps.get(gid, 1 << 30)
         while used[gid] > limit:
             cells = [((sid, g), n) for (sid, g), n in allocations.items()
                      if g == gid and n > 0]
@@ -210,7 +234,7 @@ def infer_allocations(copies: dict[int, dict], events: list[dict],
     col_cap = {}
     for gid in col_expected:
         cap = min(int(math.ceil(col_expected.get(gid, 0.0) - 1e-9)),
-                  event_draws.get(gid, 1 << 30))
+                  event_caps.get(gid, 1 << 30))
         col_cap[gid] = max(0, cap - used.get(gid, 0))
 
     # 最大流：行需要多少，就通过分数量边给列；每格最多 +1，列不超过列容量。
@@ -247,11 +271,11 @@ def infer_allocations(copies: dict[int, dict], events: list[dict],
         while left > 0:
             cand = [(f if f > 0 else expected.get((sid, gid), 0.0), gid)
                     for (s, gid), f in fractions.items()
-                    if s == sid and used[gid] < event_draws.get(gid, 1 << 30)]
+                    if s == sid and used[gid] < event_caps.get(gid, 1 << 30)]
             if not cand:
                 cand = [(expected.get((sid, gid), 0.0), gid)
                         for gid in {g for (s, g) in expected if s == sid}
-                        if used[gid] < event_draws.get(gid, 1 << 30)]
+                        if used[gid] < event_caps.get(gid, 1 << 30)]
             if not cand:
                 break
             frac, gid = max(cand, key=lambda x: (x[0], -x[1]))
@@ -273,7 +297,7 @@ def infer_allocations(copies: dict[int, dict], events: list[dict],
         donor_gid, _ = min(donors, key=lambda x: (
             expected.get((sid, x[0]), 0.0), x[0]))
         targets = [g for g in active_ids
-                   if used.get(g, 0) < event_draws.get(g, 1 << 30)]
+                   if used.get(g, 0) < event_caps.get(g, 1 << 30)]
         if not targets:
             continue
         target_gid = max(targets, key=lambda g: (
@@ -288,6 +312,19 @@ def infer_allocations(copies: dict[int, dict], events: list[dict],
     # 池级硬保证（福袋至少出袋数张）：从该从者其他池移一张进来。
     required_repairs = 0
     required_unmet: list[dict] = []
+    req_by_gid: dict[int, dict] = {}
+    for req in required or []:
+        gid = int(req.get("gid") or 0)
+        even = {int(s) for s in (req.get("eligible") or ())}
+        need = max(0, int(req.get("count") or 0))
+        if not gid or not even or need <= 0:
+            continue
+        cur = req_by_gid.get(gid)
+        if cur is None:
+            req_by_gid[gid] = {"eligible": set(even), "need": need}
+        else:
+            cur["eligible"] |= even
+            cur["need"] = max(int(cur["need"]), need)
     for req in required or []:
         gid = int(req.get("gid") or 0)
         eligible = {int(s) for s in (req.get("eligible") or ())}
@@ -307,7 +344,15 @@ def infer_allocations(copies: dict[int, dict], events: list[dict],
                                     for a in first_candidates[sid]) <= 1
                             and gid not in first_candidates[sid]):
                         continue
-                    if used.get(gid, 0) >= event_draws.get(gid, 1 << 30):
+                    other_req = req_by_gid.get(other)
+                    if other_req and sid in other_req["eligible"]:
+                        other_have = sum(
+                            v for (ss, gg), v in allocations.items()
+                            if gg == other and ss in other_req["eligible"]
+                            and v > 0)
+                        if other_have - 1 < int(other_req["need"]):
+                            continue
+                    if used.get(gid, 0) >= event_caps.get(gid, 1 << 30):
                         continue
                     donors.append((expected.get((sid, other), 0.0), other, sid))
             if not donors:
@@ -346,6 +391,8 @@ def infer_allocations(copies: dict[int, dict], events: list[dict],
                 if fts and end and end < fts:
                     continue
                 gid = int(e["gid"])
+                # 首获副本在极少数数据冲突时允许超过袋内最小容量，
+                # 仍不超过该池实际抽数，避免直接丢失库存副本。
                 if used.get(gid, 0) >= event_draws.get(gid, 1 << 30):
                     continue
                 cand.append((w, gid))
@@ -357,6 +404,90 @@ def infer_allocations(copies: dict[int, dict], events: list[dict],
             first_fallback.append({"sid": sid, "gid": gid})
             repairs += 1
             left -= 1
+    # 双向修复：若目标池需要的从者正被另一个硬约束（如福袋）占用，
+    # 先递归给另一个硬约束补上其他可用从者，再把这张副本挪到目标池。
+    if req_by_gid:
+        def _req_have(g: int) -> int:
+            req = req_by_gid[g]
+            return sum(v for (ss, gg), v in allocations.items()
+                       if gg == g and ss in req["eligible"] and v > 0)
+
+        def _can_move(sid: int, other: int, target: int) -> bool:
+            if used.get(target, 0) >= event_caps.get(target, 1 << 30):
+                return False
+            if (sid in first_candidates and other in first_candidates[sid]
+                    and target not in first_candidates[sid]
+                    and sum(allocations.get((sid, a), 0)
+                            for a in first_candidates[sid]) <= 1):
+                return False
+            return True
+
+        def _fill_req(target: int, stack: set[int]) -> bool:
+            nonlocal required_repairs
+            req = req_by_gid.get(target)
+            if not req or _req_have(target) >= int(req["need"]):
+                return True
+            for sid in sorted(req["eligible"]):
+                donors = [other for (ss, other), v in allocations.items()
+                          if ss == sid and v > 0 and other != target
+                          and other not in stack]
+                for other in donors:
+                    if not _can_move(sid, other, target):
+                        continue
+                    oreq = req_by_gid.get(other)
+                    needs_refill = bool(
+                        oreq and sid in oreq["eligible"]
+                        and _req_have(other) - 1 < int(oreq["need"]))
+                    if needs_refill and other in stack:
+                        continue
+                    # 先把副本挪到目标池，释放来源池的容量；来源若是另一个
+                    # 硬约束，再从别处补它。补不上则回滚，不做半成品。
+                    allocations[(sid, other)] -= 1
+                    if allocations[(sid, other)] <= 0:
+                        allocations.pop((sid, other), None)
+                    allocations[(sid, target)] = allocations.get(
+                        (sid, target), 0) + 1
+                    used[other] = max(0, used.get(other, 0) - 1)
+                    used[target] = used.get(target, 0) + 1
+                    if not needs_refill:
+                        required_repairs += 1
+                        return True
+                    ok = _fill_req(other, stack | {other})
+                    if ok:
+                        required_repairs += 1
+                        return True
+                    # 回滚
+                    allocations[(sid, target)] -= 1
+                    if allocations[(sid, target)] <= 0:
+                        allocations.pop((sid, target), None)
+                    allocations[(sid, other)] = allocations.get(
+                        (sid, other), 0) + 1
+                    used[target] = max(0, used.get(target, 0) - 1)
+                    used[other] = used.get(other, 0) + 1
+            return False
+
+        changed = True
+        while changed:
+            changed = False
+            for gid in sorted(req_by_gid):
+                if _req_have(gid) < int(req_by_gid[gid]["need"]):
+                    if _fill_req(gid, {gid}):
+                        changed = True
+    # 首次回退/保底之后重新核对，避免把后来才补上的副本误报成缺口。
+    required_unmet = []
+    for req in required or []:
+        gid = int(req.get("gid") or 0)
+        eligible = {int(s) for s in (req.get("eligible") or ())}
+        need = max(0, int(req.get("count") or 0))
+        if not gid or not eligible or need <= 0:
+            continue
+        have = sum(v for (sid, g), v in allocations.items()
+                   if g == gid and sid in eligible and v > 0)
+        if have < need:
+            required_unmet.append({
+                "gid": gid, "need": need, "have": have,
+                "eligible": sorted(eligible),
+            })
     allocations = {k: v for k, v in allocations.items() if v > 0}
     unallocated = {}
     for sid, row in (copies or {}).items():
