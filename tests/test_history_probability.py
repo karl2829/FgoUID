@@ -1,0 +1,78 @@
+# -*- coding: utf-8 -*-
+"""概率重建原型：概率分布、首获约束、无年度配额。"""
+from core.history_probability import infer_allocations
+
+
+def _event(gid, draws, *, start=1, end=10**12, rate=0.002, sids=(1,)):
+    return {"gid": gid, "draws": draws, "start": start, "end": end,
+            "rates": {s: rate for s in sids}}
+
+
+def test_single_copies_do_not_all_pile_into_largest_pool():
+    # 9 个各 1 张的常驻从者；305 抽不是唯一可歪的池。
+    copies = {s: {"count": 1, "first_ts": 1} for s in range(1, 10)}
+    events = [
+        _event(305, 305, rate=0.002, sids=tuple(range(1, 10))),
+        _event(278, 278, rate=0.002, sids=tuple(range(1, 10))),
+        _event(245, 245, rate=0.002, sids=tuple(range(1, 10))),
+    ]
+    result = infer_allocations(copies, events)
+    per_pool = {}
+    for (sid, gid), n in result["allocations"].items():
+        per_pool[gid] = per_pool.get(gid, 0) + n
+    assert sum(per_pool.values()) == 9
+    assert max(per_pool.values()) <= 5
+    assert len(per_pool) >= 3
+    assert result["expected"][(1, 305)] < 0.5
+
+
+def test_first_copy_must_come_from_a_pool_open_at_first_ts():
+    copies = {1: {"count": 1, "first_ts": 150}}
+    events = [
+        {"gid": 10, "draws": 10, "start": 100, "end": 200,
+         "rates": {1: 0.008}},
+        # 20 在首次获得时还没开；即使是后来的大池也不能拿走首张。
+        {"gid": 20, "draws": 1000, "start": 300, "end": 400,
+         "rates": {1: 0.008}},
+        {"gid": 30, "draws": 100000, "start": 300, "end": 400,
+         "rates": {1: 0.008}},
+    ]
+    result = infer_allocations(copies, events)
+    assert result["allocations"] == {(1, 10): 1}
+    assert result["unresolved_first"] == []
+
+
+def test_first_constraint_is_repaired_when_expectation_rounds_elsewhere():
+    copies = {1: {"count": 2, "first_ts": 150}}
+    events = [
+        {"gid": 10, "draws": 1, "start": 100, "end": 200,
+         "rates": {1: 0.008}},
+        {"gid": 20, "draws": 100000, "start": 300, "end": 10**12,
+         "rates": {1: 0.008}},
+    ]
+    result = infer_allocations(copies, events)
+    assert result["allocations"].get((1, 10), 0) >= 1
+    assert sum(v for (s, _), v in result["allocations"].items() if s == 1) == 2
+
+
+def test_year_quota_is_not_an_input():
+    # 两个年份的池只有抽数差异；总数只由抽数×概率决定，没有年度配额。
+    copies = {1: {"count": 2, "first_ts": 1}}
+    events = [
+        {"gid": 1, "draws": 100, "start": 1, "end": 10**12,
+         "rates": {1: 0.008}},
+        {"gid": 2, "draws": 400, "start": 1, "end": 10**12,
+         "rates": {1: 0.008}},
+    ]
+    result = infer_allocations(copies, events)
+    assert sum(result["allocations"].values()) == 2
+    p1 = result["expected"][(1, 1)]
+    p2 = result["expected"][(1, 2)]
+    assert p1 == 0.4 and p2 == 1.6
+
+
+def test_unknown_first_time_marks_unresolved_but_still_allocates():
+    copies = {1: {"count": 1, "first_ts": 10}}
+    result = infer_allocations(copies, [_event(5, 100, start=100, end=200)])
+    assert result["unresolved_first"] == [1]
+    assert result["allocations"] == {(1, 5): 1}
