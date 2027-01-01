@@ -409,3 +409,5 @@ def test_2025_missing_featured_overrides():
     ov = load()
     assert 703600 in ov.get(5002783, set())   # 宫本武藏（狂战士）
     assert 1001500 in ov.get(5002776, set())  # 言峰绮礼（福袋 2025 白·A全体宝具②）
+    assert len(ov.get(5002776, set())) >= 3   # 福袋完整 5★ 名单，不是只补一张
+    assert 205000 in ov.get(5002931, set())   # Destiny Order 2025 全量
