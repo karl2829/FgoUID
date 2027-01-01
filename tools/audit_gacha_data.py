@@ -103,6 +103,11 @@ def _classify(row: dict, eff: set[int], available: set[int]) -> str:
         return "bag"
     if "剧情召唤" in name or "剧情池" in name:
         return "normal"
+    if not eff and any(x in name for x in ("Fate/Grand Order Memories Ⅱ",
+                                           "Fate/Grand Order Memories Ⅲ")):
+        # Memories Ⅱ/Ⅲ 贩售纪念是有官方原文的“概念礼装推荐召唤”，
+        # 没有从者 UP；featured=[] 是设计口径，不是缺数据。
+        return "ce_only"
     if not eff and available:
         return "special"
     if not eff:
@@ -147,6 +152,7 @@ def audit(db: str | Path, overrides_path: str | Path,
         "bags_in_scope": 0,
         "used_pools": len(used),
         "missing_featured": [],
+        "ce_only": [],
         "bags_missing_effective": [],
         "used_bags_missing_effective": [],
         "used_missing_featured": [],
@@ -207,6 +213,11 @@ def audit(db: str | Path, overrides_path: str | Path,
                 "gtype": r.get("gacha_type"),
                 "used": int(used.get(gid, 0)),
             })
+        elif kind == "ce_only":
+            out["ce_only"].append({
+                "gid": gid, "name": r.get("name"), "year": year,
+                "used": int(used.get(gid, 0)),
+            })
         if used.get(gid) and kind == "missing_featured":
             out["used_missing_featured"].append({
                 "gid": gid, "name": r.get("name"), "year": year,
@@ -247,14 +258,14 @@ def audit(db: str | Path, overrides_path: str | Path,
     for gid in sorted(set(ov) - known_gids):
         out["override_unknown_db"].append({"gid": gid, "n": len(ov[gid])})
     # 稳定排序，便于报告
-    for key in ("missing_featured", "bags_missing_effective",
+    for key in ("missing_featured", "ce_only", "bags_missing_effective",
                 "used_bags_missing_effective", "used_missing_featured",
                 "used_special_no_featured", "same_name_collisions",
                 "name_not_in_effective"):
         out[key].sort(key=lambda x: (x.get("year") or 0, x.get("gid") or 0))
     out["summary"] = {
         k: len(out[k]) for k in (
-            "missing_featured", "bags_missing_effective",
+            "missing_featured", "ce_only", "bags_missing_effective",
             "used_bags_missing_effective", "used_missing_featured",
             "used_special_no_featured", "same_name_collisions",
             "name_not_in_effective", "override_diff",
@@ -298,6 +309,7 @@ def main(argv=None) -> int:
     print("summary:", json.dumps(out["summary"], ensure_ascii=False, sort_keys=True))
     for title, key in (
         ("限时/未知池 featured 为空", "missing_featured"),
+        ("概念礼装池（无 UP，featured=[] 属设计口径）", "ce_only"),
         ("福袋有效内容为空（本次范围）", "bags_missing_effective"),
         ("有抽数的福袋内容为空", "used_bags_missing_effective"),
         ("有抽数的非福袋池 featured 为空", "used_missing_featured"),

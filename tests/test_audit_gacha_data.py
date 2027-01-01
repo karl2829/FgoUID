@@ -26,6 +26,9 @@ def _make_db(tmp_path):
          1700000000, 1700086400, "[999]", "[]"),
         # 特殊池：无 featured，有 available
         (4, "特殊池", "stone", 1700000000, 1700086400, "[]", "[100]"),
+        # Memories Ⅲ 概念礼装推荐召唤：无 UP，featured=[] 是设计口径
+        (5, "「Fate/Grand Order Memories Ⅲ」\n贩卖纪念推荐召唤", "stone",
+         1700000000, 1700086400, "[]", "[]"),
     ]
     con.executemany("INSERT INTO gacha_names VALUES(?,?,?,?,?,?,?)", rows)
     con.executemany("INSERT INTO servant_entities(id,name_cn,rarity) VALUES(?,?,?)", [
@@ -48,3 +51,5 @@ def test_audit_uses_overrides_and_flags_missing(tmp_path):
     assert out["override_unknown_db"][0]["gid"] == 9999
     assert out["name_not_in_effective"][0]["gid"] == 3
     assert out["name_not_in_effective"][0]["svt_name"] == "光之高扬斯卡娅"
+    assert out["ce_only"][0]["gid"] == 5
+    assert all(x["gid"] != 5 for x in out["missing_featured"])
