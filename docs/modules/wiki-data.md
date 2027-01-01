@@ -2,7 +2,7 @@
 module: wiki-data
 title: wiki 数据与卡片
 status: stable
-updated: 2027-01-01
+updated: 2027-01-02
 code: [tools/make_class_icons.py, core/class_icons.py, tools/sync_all.py, tools/sync_official.py, tools/sync_from_wiki.py, tools/db_release.py, core/db_version.py, core/db_update.py, tools/sync_cards_all.py, tools/sync_servant_materials.py, tools/sync_gacha_probability.py, tools/sync_traits.py, tools/sync_tokou.py, tools/sync_ce.py, tools/daily_sync.py, tools/sync_material_drops.py, data/manual_servant_cards.json, core/item_icons.py, core/hot_assets.py, core/prewarm.py, card/fetch.py, core/card.py, card/build.py, card/templates/servant_card_data.html, templates/servant_detail_card.html, core/servant_rank.py, core/servant_art.py, core/servant_art_card.py, core/servant_material.py, core/servant_material_card.py, templates/servant_material_card.html, core/gacha_expectation.py, core/gacha_expectation_card.py, templates/gacha_expectation_card.html, core/ce_card.py, core/mystic_card.py, core/strengthen_card.py, core/servant_detail.py, core/servant_detail_card.py, core/trait.py, core/trait_card.py, core/tokou.py, core/tokou_card.py, commands/wiki_data.py, commands/runtime.py]
 tests: [tests/test_class_icons.py, tests/test_db_release.py, tests/test_db_update.py, tests/test_daily_sync.py, tests/test_hot_assets.py, tests/test_prewarm_locality.py, tests/test_item_icons.py, tests/test_fetch_backoff.py, tests/test_sync_all.py, tests/test_material_drop.py, tests/test_data_contract.py, tests/test_servant_card.py, tests/test_servant_rank.py, tests/test_servant_art.py, tests/test_servant_art_card.py, tests/test_servant_material.py, tests/test_servant_material_card.py, tests/test_gacha_expectation.py, tests/test_gacha_expectation_card.py, tests/test_ce_card.py, tests/test_servant_detail.py, tests/test_traits.py, tests/test_tokou.py, tests/test_jp_translation.py]
 depends: []
@@ -830,3 +830,4 @@ SELECT COUNT(*) FROM official_gacha;          -- 12
 | 2026-12-29 | 共享 `commands/runtime.py` 登记账号密码网页登录 handler（`fgo_password_login`），登录同步支持无 bot；本模块行为未变 | 本次 |
 | 2026-12-31 | 共享 `commands/runtime.py` 支持读取上一年度年卡；本模块行为未变 | 本次 |
 | 2027-01-01 | 抽卡概率契约升级 schema v2：新增 `pity.history` 国服三阶段（无保底 / 单池1次 / 单池每330抽1个）；FGOUID 兼容旧 schema1 并新增 `core/pity_history.py` 供年度 UP 单池校验 | 本次 |
+| 2027-01-02 | 共享文件仅同步字段语义注释（首次遭遇≠获得时间，runtime/account_card/year_rebuild），本模块业务行为未变 | 本次 |

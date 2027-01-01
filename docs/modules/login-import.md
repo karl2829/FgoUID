@@ -2,7 +2,7 @@
 module: login-import
 title: 登录 / 导入
 status: stable
-updated: 2027-01-01
+updated: 2027-01-02
 code: [core/login.py, core/passport.py, core/web_login.py, web/, core/import_json.py, core/import_stage.py, core/import_meta.py, core/journey.py, core/snapshot.py, core/userprofile.py, core/profile_store.py, core/usv.py, commands/login_import.py, commands/runtime.py]
 tests: [tests/test_passport.py, tests/test_web_login.py, tests/test_master_avatar_fallback.py, tests/test_hist_store.py, tests/test_snapshot.py, tests/test_userprofile_archive.py, tests/test_command_merge.py, tests/test_account_region.py, tests/test_import_stage.py, tests/test_usv_raw.py]
 depends: []
@@ -304,3 +304,4 @@ HTTP 301 到 HTTPS，证书 Let's Encrypt 自动续期）。
 | 2026-12-30 | `fgo账号密码登录` 首行补回「10分钟内有效」，仍注明绑定 QQ 仅限本人 | 本次 |
 | 2026-12-31 | 共享 `commands/runtime.py` 支持读取上一年度年卡；本模块行为未变 | 本次 |
 | 2026-12-31 | 首次扫码/密码登录及导入建档保存后触发年度历史重建后台任务；不改登录同步流程 | 本次 |
+| 2027-01-02 | 共享文件仅同步字段语义注释（首次遭遇≠获得时间，runtime/account_card/year_rebuild），本模块业务行为未变 | 本次 |

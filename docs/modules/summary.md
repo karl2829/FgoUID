@@ -2,7 +2,7 @@
 module: summary
 title: 数据汇总
 status: stable
-updated: 2027-01-01
+updated: 2027-01-02
 code: [core/summary.py, core/summary_card.py, core/rating.py, core/summary_battles.py, core/account_card.py, core/player_identity.py, core/journey.py, core/journey_card.py, core/grand_view.py, core/nickname.py, commands/summary.py, commands/runtime.py]
 tests: [tests/test_master_avatar_fallback.py, tests/test_summary.py, tests/test_journey.py, tests/test_grand_view.py, tests/test_grand_tolerance.py, tests/test_nickname.py]
 depends: [login-import, gacha-history, profile, wiki-data]
@@ -415,3 +415,4 @@ fgo旅程记录 → userprofile.load → journey_card.get_png(model)
 | 2026-12-21 | 冠位助战规则修正：常规七骑各 1 席 + EX 特殊职阶共 2 席；`normalize_slots` 过滤旧空占位后再排席，两骑 EX2 不再把所长挤到第 10 席另起一行；档案/旅程文档同步 | 本次 |
 | 2026-12-22 | 随 `usv_raw` 多副本合并修复更新已知限制：`lv` 已取最高，旧档需 `fgo刷新` 重建；旅程百级口径不变 | 本次 |
 | 2026-12-31 | 共享 `core/account_card.py` 新增年卡 UP 投入榜；年终总结自身 UP 投入逻辑未改 | 本次 |
+| 2027-01-02 | 共享文件仅同步字段语义注释（首次遭遇≠获得时间，runtime/account_card/year_rebuild），本模块业务行为未变 | 本次 |
