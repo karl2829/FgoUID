@@ -76,3 +76,20 @@ def test_unknown_first_time_marks_unresolved_but_still_allocates():
     result = infer_allocations(copies, [_event(5, 100, start=100, end=200)])
     assert result["unresolved_first"] == [1]
     assert result["allocations"] == {(1, 5): 1}
+
+
+def test_pool_draw_capacity_is_never_exceeded():
+    # 两名单副本从者都偏向同一个只抽了 1 次的池；整数化不得在该池塞 2 张。
+    copies = {1: {"count": 1, "first_ts": 0}, 2: {"count": 1, "first_ts": 0}}
+    events = [
+        {"gid": 1, "draws": 1, "start": 0, "end": 0,
+         "rates": {1: 0.5, 2: 0.5}},
+        {"gid": 2, "draws": 10, "start": 0, "end": 0,
+         "rates": {1: 0.001, 2: 0.001}},
+    ]
+    result = infer_allocations(copies, events)
+    per_pool = {}
+    for (sid, gid), n in result["allocations"].items():
+        per_pool[gid] = per_pool.get(gid, 0) + n
+    assert per_pool.get(1, 0) <= 1
+    assert sum(result["allocations"].values()) == 2

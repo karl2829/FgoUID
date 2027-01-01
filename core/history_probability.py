@@ -14,6 +14,63 @@ import math
 from collections import defaultdict
 
 
+class _Flow:
+    """小型整数流，用于把期望矩阵按行/列容量做受控整数化。"""
+
+    def __init__(self) -> None:
+        self.g: list[list[list[int]]] = []
+
+    def node(self) -> int:
+        self.g.append([])
+        return len(self.g) - 1
+
+    def edge(self, u: int, v: int, cap: int) -> list[int]:
+        a = [v, len(self.g[v]), int(cap), 0]
+        b = [u, len(self.g[u]), 0, 0]
+        self.g[u].append(a)
+        self.g[v].append(b)
+        return a
+
+    def maxflow(self, s: int, t: int) -> int:
+        flow = 0
+        while True:
+            level = [-1] * len(self.g)
+            level[s] = 0
+            q = [s]
+            for u in q:
+                for e in self.g[u]:
+                    if e[2] > 0 and level[e[0]] < 0:
+                        level[e[0]] = level[u] + 1
+                        q.append(e[0])
+            if level[t] < 0:
+                return flow
+            it = [0] * len(self.g)
+
+            def dfs(u: int, f: int) -> int:
+                if u == t:
+                    return f
+                while it[u] < len(self.g[u]):
+                    e = self.g[u][it[u]]
+                    if e[2] > 0 and level[e[0]] == level[u] + 1:
+                        got = dfs(e[0], min(f, e[2]))
+                        if got:
+                            e[2] -= got
+                            rev = self.g[e[0]][e[1]]
+                            rev[2] += got
+                            # 记录净流量；反向边被走时要冲减正向边的净流量。
+                            e[3] += got
+                            rev[3] -= got
+                            return got
+                    it[u] += 1
+                return 0
+
+            while True:
+                got = dfs(s, 1 << 30)
+                if not got:
+                    break
+                flow += got
+
+
 def _weights_for(event: dict, sid: int) -> float:
     try:
         rate = float((event.get("rates") or {}).get(sid) or 0.0)
@@ -97,8 +154,8 @@ def infer_allocations(copies: dict[int, dict], events: list[dict]) -> dict:
             for gid, value in _normalized(lw, count).items():
                 expected[(sid, gid)] = expected.get((sid, gid), 0.0) + value
 
-    # 整数化：先取 floor，再按期望列总量分配剩余 1。列上限是期望列总量的
-    # 向上取整，避免多个单副本从者同时把同一个大池顶满。
+    # 整数化：floor 后用最大流补齐行小数部分。列容量为期望列总量向上取整，
+    # 同时不允许超过该池实际抽数（避免小池被塞入不可能数量的五星）。
     allocations: dict[tuple[int, int], int] = {}
     fractions: dict[tuple[int, int], float] = {}
     row_need: dict[int, int] = defaultdict(int)
@@ -112,6 +169,25 @@ def infer_allocations(copies: dict[int, dict], events: list[dict]) -> dict:
             fractions[(sid, gid)] = frac
         col_expected[gid] += value
         col_floor[gid] += base
+    event_draws = {int(e["gid"]): int(e.get("draws") or 0) for e in events}
+    # floor 后若某池已经超过实际抽数，先移除期望最低的格；这些副本进入行缺口，
+    # 随后由最大流/余量修正重新分配。
+    used = defaultdict(int)
+    for (sid, gid), n in allocations.items():
+        used[gid] += n
+    capacity_repairs = 0
+    for gid in sorted(used):
+        limit = event_draws.get(gid, 1 << 30)
+        while used[gid] > limit:
+            cells = [((sid, g), n) for (sid, g), n in allocations.items()
+                     if g == gid and n > 0]
+            if not cells:
+                break
+            key, _ = min(cells, key=lambda kv: (
+                expected.get(kv[0], 0.0) / max(1, kv[1]), kv[0][1], kv[0][0]))
+            allocations[key] -= 1
+            used[gid] -= 1
+            capacity_repairs += 1
     for sid, row in (copies or {}).items():
         try:
             n = int((row or {}).get("count") or 0)
@@ -120,28 +196,59 @@ def infer_allocations(copies: dict[int, dict], events: list[dict]) -> dict:
         if n > 0:
             row_need[int(sid)] = n - sum(
                 v for (s, _), v in allocations.items() if s == int(sid))
-    col_cap = {gid: max(0, int(math.ceil(col_expected.get(gid, 0.0) - 1e-9))
-                        - col_floor.get(gid, 0))
-               for gid in col_expected}
-    event_draws = {int(e["gid"]): int(e.get("draws") or 0) for e in events}
-    repairs = 0
-    for sid in sorted(row_need, key=lambda s: (-row_need[s], s)):
-        for _ in range(max(0, row_need.get(sid, 0))):
-            opts = [(frac, gid) for (s, gid), frac in fractions.items()
-                    if s == sid and frac > 0 and col_cap.get(gid, 0) > 0]
-            if not opts:
-                # 极端情况下列上限不足，仍必须满足行和；选剩余分数最大的格。
-                opts = [(frac, gid) for (s, gid), frac in fractions.items()
-                        if s == sid and frac > 0]
-                if not opts:
-                    continue
-                repairs += 1
-            frac, gid = max(opts, key=lambda x: (x[0], -x[1]))
-            used = sum(v for (s, g), v in allocations.items() if g == gid)
-            if used >= event_draws.get(gid, 1 << 30):
-                continue
+    col_cap = {}
+    for gid in col_expected:
+        cap = min(int(math.ceil(col_expected.get(gid, 0.0) - 1e-9)),
+                  event_draws.get(gid, 1 << 30))
+        col_cap[gid] = max(0, cap - used.get(gid, 0))
+
+    # 最大流：行需要多少，就通过分数量边给列；每格最多 +1，列不超过列容量。
+    rows = [sid for sid in sorted(row_need) if row_need[sid] > 0]
+    cols = sorted({gid for (s, gid), f in fractions.items()
+                   if s in row_need and f > 0})
+    flow = _Flow()
+    src = flow.node()
+    row_node = {sid: flow.node() for sid in rows}
+    col_node = {gid: flow.node() for gid in cols}
+    sink = flow.node()
+    for sid in rows:
+        flow.edge(src, row_node[sid], row_need[sid])
+    cell_edge: dict[tuple[int, int], list[int]] = {}
+    for sid in rows:
+        for gid in cols:
+            if fractions.get((sid, gid), 0.0) > 0:
+                cell_edge[(sid, gid)] = flow.edge(
+                    row_node[sid], col_node[gid], 1)
+    for gid in cols:
+        if col_cap.get(gid, 0) > 0:
+            flow.edge(col_node[gid], sink, col_cap[gid])
+    flow.maxflow(src, sink)
+    delivered = {sid: 0 for sid in rows}
+    for (sid, gid), e in cell_edge.items():
+        if e[3] > 0:
+            allocations[(sid, gid)] = allocations.get((sid, gid), 0) + int(e[3])
+            delivered[sid] = delivered.get(sid, 0) + int(e[3])
+            used[gid] += int(e[3])
+    repairs = capacity_repairs
+    # 列容量不足时，仍要保住行和；但绝不向抽数已满的池塞五星。
+    for sid in rows:
+        left = row_need[sid] - delivered.get(sid, 0)
+        while left > 0:
+            cand = [(f if f > 0 else expected.get((sid, gid), 0.0), gid)
+                    for (s, gid), f in fractions.items()
+                    if s == sid and used[gid] < event_draws.get(gid, 1 << 30)]
+            if not cand:
+                cand = [(expected.get((sid, gid), 0.0), gid)
+                        for gid in {g for (s, g) in expected if s == sid}
+                        if used[gid] < event_draws.get(gid, 1 << 30)]
+            if not cand:
+                break
+            frac, gid = max(cand, key=lambda x: (x[0], -x[1]))
             allocations[(sid, gid)] = allocations.get((sid, gid), 0) + 1
-            col_cap[gid] = max(0, col_cap.get(gid, 0) - 1)
+            used[gid] += 1
+            delivered[sid] += 1
+            repairs += 1
+            left -= 1
     # 首次获得约束：每个有开放池的从者必须至少有一张落在首次窗口内。
     for sid, active_ids in first_candidates.items():
         if any(allocations.get((sid, gid), 0) > 0 for gid in active_ids):
@@ -154,17 +261,34 @@ def infer_allocations(copies: dict[int, dict], events: list[dict]) -> dict:
         # 从非首次窗口的副本里移一张到开启窗口，优先移出期望分数最低的池。
         donor_gid, _ = min(donors, key=lambda x: (
             expected.get((sid, x[0]), 0.0), x[0]))
-        target_gid = max(active_ids, key=lambda g: (
+        targets = [g for g in active_ids
+                   if used.get(g, 0) < event_draws.get(g, 1 << 30)]
+        if not targets:
+            continue
+        target_gid = max(targets, key=lambda g: (
             _weights_for(next(e for e in events if int(e["gid"]) == g), sid),
             -g))
         allocations[(sid, donor_gid)] -= 1
         allocations[(sid, target_gid)] = allocations.get((sid, target_gid), 0) + 1
+        used[donor_gid] = max(0, used.get(donor_gid, 0) - 1)
+        used[target_gid] = used.get(target_gid, 0) + 1
         repairs += 1
 
     allocations = {k: v for k, v in allocations.items() if v > 0}
+    unallocated = {}
+    for sid, row in (copies or {}).items():
+        try:
+            n = int((row or {}).get("count") or 0)
+        except (TypeError, ValueError):
+            continue
+        got = sum(v for (s, _), v in allocations.items() if s == int(sid))
+        if n > got:
+            unallocated[int(sid)] = n - got
     return {
         "allocations": allocations,
         "expected": expected,
         "unresolved_first": sorted(set(unresolved_first)),
         "allocation_repairs": repairs,
+        "capacity_repairs": capacity_repairs,
+        "unallocated": unallocated,
     }
