@@ -3349,10 +3349,10 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         return _short(name, up, gid or None)
 
     def _year_servant_stats_html(include_supplement: bool = True) -> str:
-        """五星统计：按从者合并当年所有已知来源。
+        """五星统计：按 UP / 常驻、福袋、赠送 / 自选分组，按来源池合框。
 
-        每位从者只出现一次并显示总副本数，不展示来源/卡池/抽数；
-        无法识别从者的福袋五星单独列在下方注释中。
+        单一的来源/卡池视图；保留每张卡的来源角标、UP 池抽数和未识别福袋注释。
+        不再另渲染按从者合并的重复统计块。
         """
         year = str(model.get("year") or "")
         supp = []
@@ -3367,31 +3367,83 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             except (TypeError, ValueError, OverflowError):
                 return 0
 
-        merged: dict[int, dict] = {}
-        unknown: dict[str, int] = {}
+        def _cat(src: str) -> str:
+            if src == "bag":
+                return "bag"
+            if src in ("gift", "pick", "self"):
+                return "gift"
+            return "up"
 
-        def add_unknown(name: str, count: int) -> None:
-            if count <= 0:
-                return
-            key = str(name or "福袋未识别")
-            unknown[key] = unknown.get(key, 0) + int(count)
+        groups: dict[str, dict[int, dict]] = {
+            "up": {}, "bag": {}, "gift": {},
+        }
+        up_pools: dict[int, dict] = {}
 
-        def add_known(sid: int, name: str, count: int, ts: int) -> None:
+        def add_known(sid: int, name: str, count: int, ts: int, src: str,
+                      gid: int = 0, pool_draws: int = 0,
+                      pool_name: str = "", pool_ts: int = 0) -> None:
             if not sid or count <= 0:
                 return
-            row = merged.get(sid)
+            bucket = groups[_cat(src)]
+            row = bucket.get(sid)
             if row is None:
-                row = merged[sid] = {
-                    "svt_id": sid, "name": name or str(sid),
-                    "count": 0, "first_ts": 0,
+                row = bucket[sid] = {
+                    "svt_id": sid, "name": name or str(sid), "count": 0,
+                    "first_ts": 0, "has_up": False, "has_off": False,
+                    "has_normal": False, "has_unknown": False,
+                    "source_pool_draws": {},
                 }
             row["count"] += int(count)
             if ts and (not row["first_ts"] or ts < row["first_ts"]):
                 row["first_ts"] = int(ts)
             if name and (not row["name"] or row["name"] == str(sid)):
                 row["name"] = name
+            if src in ("up", "off", "normal", "unknown", "known"):
+                row["has_" + src] = True
+            if gid and pool_draws > 0:
+                row["source_pool_draws"][gid] = max(
+                    int(row["source_pool_draws"].get(gid) or 0), int(pool_draws))
+            if gid and _cat(src) == "up":
+                pg = up_pools.get(gid)
+                if pg is None:
+                    pg = up_pools[gid] = {
+                        "gid": gid, "name": pool_name or "",
+                        "draws": int(pool_draws or 0), "ts": int(pool_ts or 0),
+                        "cards": {},
+                    }
+                else:
+                    if pool_draws:
+                        pg["draws"] = max(int(pg.get("draws") or 0), int(pool_draws))
+                    if pool_ts and (not pg.get("ts") or pool_ts < int(pg["ts"])):
+                        pg["ts"] = int(pool_ts)
+                    if pool_name and not pg.get("name"):
+                        pg["name"] = pool_name
+                card = pg["cards"].get(sid)
+                if card is None:
+                    card = pg["cards"][sid] = {
+                        "svt_id": sid, "name": name or str(sid), "count": 0,
+                        "first_ts": 0, "has_up": False, "has_off": False,
+                        "has_normal": False, "has_unknown": False,
+                        "has_known": False,
+                    }
+                card["count"] += int(count)
+                if ts and (not card["first_ts"] or ts < card["first_ts"]):
+                    card["first_ts"] = int(ts)
+                if name and (not card["name"] or card["name"] == str(sid)):
+                    card["name"] = name
+                if src in ("up", "off", "normal", "unknown", "known"):
+                    card["has_" + src] = True
 
-        pool_unknown = False
+        unknown_pools: dict[tuple[str, int], dict] = {}
+
+        def add_unknown_pool(name: str, count: int, gid: int = 0) -> None:
+            if count <= 0:
+                return
+            key = (str(name or "福袋未识别"), int(gid or 0))
+            row = unknown_pools.setdefault(key, {"name": str(name or "福袋未识别"),
+                                                 "count": 0, "gid": int(gid or 0)})
+            row["count"] += int(count)
+
         for e in model.get("year_pools") or []:
             for c in e.get("cards") or []:
                 try:
@@ -3403,49 +3455,209 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 src = str(c.get("src") or e.get("kind") or "unknown")
                 if not sid:
                     if src == "bag" or str(e.get("kind") or "") == "福袋":
-                        add_unknown(str(e.get("name") or "福袋未识别"), count)
-                        pool_unknown = True
+                        add_unknown_pool(str(e.get("name") or "福袋未识别"),
+                                         count, int(e.get("gid") or 0))
                     continue
-                add_known(sid, str(c.get("name") or ""), count, ts)
-        if include_supplement:
-            for x in supp:
+                add_known(sid, str(c.get("name") or ""), count, ts, src,
+                          int(e.get("gid") or 0), int(e.get("draws") or 0),
+                          str(e.get("name") or ""), int(e.get("ts") or 0))
+        for x in (supp if include_supplement else []):
+            try:
+                sid = int(x.get("svt_id") or 0)
+            except (TypeError, ValueError):
+                sid = 0
+            count = max(1, int(x.get("count") or 1))
+            ts = int(x.get("ts") or 0) or _month_ts(str(x.get("month") or ""))
+            src = str(x.get("src") or "unknown")
+            if not sid:
+                # year_pools 有卡池信息时已在上面记录；仅侧车额外未具名时兜底。
+                continue
+            add_known(sid, str(x.get("name") or ""), count, ts, src)
+
+        if not unknown_pools:
+            for x in (supp if include_supplement else []):
                 try:
                     sid = int(x.get("svt_id") or 0)
                 except (TypeError, ValueError):
                     sid = 0
-                count = max(1, int(x.get("count") or 1))
-                ts = int(x.get("ts") or 0) or _month_ts(str(x.get("month") or ""))
                 if not sid:
-                    if not pool_unknown:
-                        add_unknown(str(x.get("name") or "福袋未识别"), count)
-                    continue
-                add_known(sid, str(x.get("name") or ""), count, ts)
+                    add_unknown_pool(str(x.get("name") or "福袋未识别"),
+                                     max(1, int(x.get("count") or 1)))
 
-        rows = sorted(merged.values(),
-                      key=lambda r: (-int(r.get("first_ts") or 0),
-                                     str(r.get("name") or "")))
-        parts = []
-        if rows:
-            total = sum(int(r.get("count") or 0) for r in rows)
-            cards = "".join(
-                '<div class="ysitem ystotal">'
-                f'<div class="ysimg"><img src="../assets/face_{int(r["svt_id"])}.png">'
-                f'<span class="yscount ysctop">×{int(r.get("count") or 1)}</span>'
-                '</div></div>'
-                for r in rows)
-            parts.append(
-                '<div class="ysgroup"><div class="ysgh"><b>全部从者</b>'
-                f'<span>{len(rows)} 位 · {total:,} 骑</span></div>'
-                f'<div class="ysgrid">{cards}</div></div>')
-        if unknown:
-            missing_total = sum(unknown.values())
-            miss_rows = "".join(
-                f'<div class="ysmiss">· {esc(name)} ×{count}</div>'
-                for name, count in sorted(unknown.items(),
-                                          key=lambda kv: (-kv[1], kv[0])))
-            parts.append(
+        inv: dict[int, int] = {}
+        for r in up_rows or []:
+            try:
+                sid = int(r.get("svt_id") or 0)
+                draws = int(r.get("draws") or 0)
+            except (TypeError, ValueError):
+                continue
+            if sid and draws > 0:
+                inv[sid] = max(inv.get(sid, 0), draws)
+
+        def _card(row: dict, show_draws: bool, up_layout: bool = False) -> str:
+            sid = int(row.get("svt_id") or 0)
+            if up_layout:
+                is_up = bool(row.get("has_up"))
+                if is_up:
+                    pdraws = inv.get(sid, 0)
+                    if pdraws:
+                        draw_text = f"{pdraws:,}抽"
+                    else:
+                        # 多 UP / 特殊 / 福袋等没有单 UP 投入行时，仍展示
+                        # 该从者实际来源池的抽数，不能显示成“没有数据”。
+                        pdraws = sum(int(v or 0) for v in
+                                     (row.get("source_pool_draws") or {}).values())
+                        draw_text = f"池{pdraws:,}抽" if pdraws else "—"
+                else:
+                    pdraws = sum(int(v or 0) for v in
+                                 (row.get("source_pool_draws") or {}).values())
+                    draw_text = f"池{pdraws:,}抽" if pdraws else "—"
+                if is_up:
+                    label, cls = "UP", "up"
+                elif row.get("has_off"):
+                    label, cls = "歪", "off"
+                elif row.get("has_normal"):
+                    label, cls = "常驻", "normal"
+                elif history_model and row.get("has_unknown"):
+                    label, cls = "未定", "normal"
+                elif row.get("has_known"):
+                    label, cls = "确定", "normal"
+                else:
+                    label, cls = "常驻", "normal"
+                return ('<div class="ysitem">'
+                        f'<div class="ysimg"><img src="../assets/face_{sid}.png">'
+                        f'<span class="yssrc {cls}">{label}</span>'
+                        f'<span class="yscount ysctop">×{int(row.get("count") or 1)}</span>'
+                        '</div>'
+                        f'<div class="ysdraw">{draw_text}</div>'
+                        '</div>')
+            out = ('<div class="ysitem">'
+                   f'<div class="ysimg"><img src="../assets/face_{sid}.png">'
+                   f'<span class="yscount ysctop">×{int(row.get("count") or 1)}</span>')
+            if show_draws:
+                label = ""
+                cls = ""
+                if row.get("has_up"):
+                    label = f"UP {draws:,}抽" if draws else "UP"
+                    cls = "up"
+                elif row.get("has_off"):
+                    label, cls = "歪", "off"
+                elif row.get("has_normal"):
+                    label, cls = "常驻", "normal"
+                elif row.get("has_unknown"):
+                    label, cls = "未定", "unknown"
+                if label:
+                    out += f'<span class="yssrc {cls}">{label}</span>'
+                if row.get("has_off") and row.get("has_up"):
+                    out += '<span class="ysoff">歪</span>'
+            return out + '</div></div>'
+
+        def _pool_card(card: dict) -> str:
+            sid = int(card.get("svt_id") or 0)
+            if card.get("has_up"):
+                label, cls = "UP", "up"
+            elif card.get("has_off"):
+                label, cls = "歪", "off"
+            elif card.get("has_normal"):
+                label, cls = "常驻", "normal"
+            elif history_model and card.get("has_unknown"):
+                label, cls = "未定", "normal"
+            elif card.get("has_known"):
+                label, cls = "确定", "normal"
+            else:
+                label, cls = "常驻", "normal"
+            return ('<div class="ysitem">'
+                    f'<div class="ysimg"><img src="../assets/face_{sid}.png">'
+                    f'<span class="yssrc {cls}">{label}</span>'
+                    f'<span class="yscount ysctop">×{int(card.get("count") or 1)}</span>'
+                    '</div></div>')
+
+        def _up_pool_units() -> tuple[str, str]:
+            units = []
+            for pg in up_pools.values():
+                cards = sorted(pg.get("cards", {}).values(),
+                               key=lambda r: (-int(r.get("first_ts") or 0),
+                                              str(r.get("name") or "")))
+                if not cards:
+                    continue
+                units.append((max(int(c.get("first_ts") or 0) for c in cards), pg, cards))
+            units.sort(key=lambda x: x[0], reverse=True)
+            pool_html = []
+            for _, pg, cards in units:
+                draws = int(pg.get("draws") or 0)
+                pname = _short_name(str(pg.get("name") or ""), None,
+                                    int(pg.get("gid") or 0), "")
+                pool_html.append(
+                    '<div class="yspool">'
+                    f'<div class="ypname">{esc(pname)}</div>'
+                    '<div class="yspoolframe">'
+                    + "".join(_pool_card(c) for c in cards) + '</div>'
+                    f'<div class="yspooldraw">'
+                    + (f'{draws:,}抽' if draws else '—')
+                    + '</div></div>')
+            pooled: dict[int, int] = {}
+            for pg in up_pools.values():
+                for sid, c in (pg.get("cards") or {}).items():
+                    pooled[int(sid)] = pooled.get(int(sid), 0) + int(c.get("count") or 0)
+            orphans = []
+            for r in groups["up"].values():
+                left = int(r.get("count") or 0) - pooled.get(int(r.get("svt_id") or 0), 0)
+                if left <= 0:
+                    continue
+                rr = dict(r)
+                rr["count"] = left
+                orphans.append(rr)
+            orphans.sort(key=lambda r: (-int(r.get("first_ts") or 0),
+                                        str(r.get("name") or "")))
+            orphan_html = "".join(
+                _card(r, show_draws=True, up_layout=True) for r in orphans)
+            return ("".join(pool_html), orphan_html)
+
+        note_parts = []
+        missing_total = 0
+        if unknown_pools:
+            miss_rows = []
+            for row in sorted(unknown_pools.values(),
+                              key=lambda r: (-int(r.get("count") or 1),
+                                             str(r.get("name") or ""))):
+                missing_total += int(row.get("count") or 0)
+                miss_rows.append(
+                    f'<div class="ysmiss">· {esc(str(row.get("name") or ""))}'
+                    f' ×{int(row.get("count") or 1)}</div>')
+            note_parts.append(
                 f'<div class="ysnote"><b>未识别 {missing_total} 张福袋五星'
-                '（无法确认从者）：</b>' + miss_rows + '</div>')
+                '（无法确认从者）：</b>' + "".join(miss_rows) + '</div>')
+
+        labels = [("up", "UP / 常驻"), ("bag", "福袋"), ("gift", "赠送 / 自选")]
+        parts = []
+        for cat, label in labels:
+            rows = list(groups[cat].values())
+            rows.sort(key=lambda r: (-int(r.get("first_ts") or 0),
+                                     str(r.get("name") or "")))
+            note = ""
+            if cat == "bag" and note_parts:
+                note = "".join(note_parts)
+            if not rows and not note:
+                continue
+            total = sum(int(r.get("count") or 0) for r in rows)
+            est = missing_total if cat == "bag" else 0
+            count_html = f'{total:,} 骑'
+            if est:
+                count_html += f' + <span class="est">推定 {est:,} 骑</span>'
+            if cat == "up":
+                pool_html, orphan_html = _up_pool_units()
+                body = (f'<div class="yspools">{pool_html}</div>' if pool_html else "")
+                if orphan_html:
+                    body += f'<div class="ysgrid">{orphan_html}</div>'
+            else:
+                cards = "".join(_card(r, show_draws=False,
+                                     up_layout=False) for r in rows)
+                body = f'<div class="ysgrid">{cards}</div>' if rows else ""
+            parts.append(
+                '<div class="ysgroup">'
+                f'<div class="ysgh"><b>{label}</b><span>{count_html}</span></div>'
+                + body + note
+                + '</div>')
         return "".join(parts)
 
     def _ypool_inner(e: dict) -> str:
@@ -3561,12 +3773,12 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
     if isinstance(rb, dict):
         detail_status_html = _year_rebuild_status_html(rb, model.get("year"), esc)
         rebuild_unlocated_html = _year_rebuild_unlocated_html(rb, esc)
-    merged_html = _year_servant_stats_html(
+    source_html = _year_servant_stats_html(
         include_supplement=not (isinstance(rb, dict)
                                 and rb.get("detail_available") is False))
     if is_year:
-        # 五星统计：只按从者合并，不再额外渲染来源/卡池统计块。
-        cells = merged_html
+        # 五星统计：唯一的按来源/卡池视图，不再渲染按从者合并的第二块。
+        cells = source_html or year_pools
     elif model.get("year_pools"):
         cells = year_pools
     elif model.get("mode") == "all":
