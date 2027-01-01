@@ -411,7 +411,7 @@ def test_year_card_shows_unlocated_candidates_and_detail_note():
     assert "2024 FSN" in html and "不进入年度/月度统计" in html
 
 
-def test_year_card_without_detail_uses_merged_stats_and_unlocated_note():
+def test_year_card_without_detail_uses_source_stats_and_unlocated_note():
     from core.account_card import card_html, card_model
 
     rep = {
@@ -423,7 +423,7 @@ def test_year_card_without_detail_uses_merged_stats_and_unlocated_note():
     m["year"] = 2027
     m["mode"] = "year"
     m["year_pools"] = [{
-        "kind": "限定", "gid": 1, "name": "UP卡池", "draws": 10,
+        "kind": "限定", "gid": 900001, "name": "UP卡池", "draws": 10,
         "ts": _ts(2027, 1, 2), "cards": [
             {"svt_id": 100100, "name": "阿尔托莉雅·潘德拉贡", "count": 1,
              "face": "face_100100.png", "ts": _ts(2027, 1, 1),
@@ -461,8 +461,11 @@ def test_year_card_without_detail_uses_merged_stats_and_unlocated_note():
     html = card_html(m, up_rows=[])
     assert "年度重建" not in html
     assert '<div class="t">抽卡记录</div>' not in html
-    assert html.count('<div class="ysitem ystotal">') == 2
-    assert "2 位 · 2 骑" in html
+    assert "五星统计" in html
+    assert "UP / 常驻" in html and "UP卡池" in html
+    assert html.count('<div class="ysitem">') == 2
+    assert '<div class="yspooldraw">10抽</div>' in html
+    assert '<div class="ysitem ystotal">' not in html
     assert "确定" in html and "推定" in html and "未定位" in html
     assert "玉藻前" in html and "3000万下载突破纪念" in html
     assert "未定位 <b>2</b>" in html
@@ -641,7 +644,7 @@ def test_history_model_title_year_follows_requested_year():
     assert out["title_year"] == "2023"
 
 
-def test_year_five_star_stats_merge_by_servant_with_missing_note():
+def test_year_five_star_stats_source_view_with_missing_note():
     from core.account_card import card_html, card_model
 
     rep = {
@@ -653,11 +656,11 @@ def test_year_five_star_stats_merge_by_servant_with_missing_note():
     m["year"] = 2026
     m["mode"] = "year"
     m["year_pools"] = [
-        {"kind": "限定", "gid": 1, "name": "老池", "draws": 1,
+        {"kind": "限定", "gid": 900001, "name": "老池", "draws": 1,
          "ts": _ts(2026, 1, 2), "cards": [
              {"svt_id": 100, "name": "旧从者", "count": 1, "face": "face_100.png",
               "ts": _ts(2026, 1, 2), "src": "up", "from": "coll"}]},
-        {"kind": "限定", "gid": 2, "name": "新池", "draws": 1,
+        {"kind": "限定", "gid": 900002, "name": "新池", "draws": 1,
          "ts": _ts(2026, 12, 5), "cards": [
              {"svt_id": 200, "name": "新从者", "count": 1, "face": "face_200.png",
               "ts": _ts(2026, 12, 5), "src": "up", "from": "coll"}]},
@@ -691,19 +694,24 @@ def test_year_five_star_stats_merge_by_servant_with_missing_note():
     ])
     assert "五星统计" in html
     assert '<div class="t">抽卡记录</div>' not in html
-    assert "新池" not in html and "老池" not in html
-    assert 'class="yspooldraw"' not in html and 'class="yspools"' not in html
-    assert 'class="yssrc' not in html and 'class="ysname"' not in html
+    assert "新池" in html and "老池" in html
+    assert '<div class="yspools">' in html
+    assert '<div class="yspooldraw">1抽</div>' in html
+    assert 'class="yssrc up">UP</span>' in html
+    assert 'class="ysname"' not in html
     assert html.index("face_200.png") < html.index("face_100.png")
-    assert html.count('<div class="ysitem ystotal">') == 3
+    assert html.count('<div class="ysitem ystotal">') == 0
     assert html.count('face_100.png') == 1
     assert html.count('face_200.png') == 1
     assert html.count('face_300.png') == 1
     assert '<span class="yscount ysctop">×5</span>' in html
-    assert "3 位 · 7 骑" in html
+    assert "3 位 · 7 骑" not in html
     assert "？" not in html
     assert "未识别 1 张福袋五星" in html
     assert "10周年福袋" in html
+    assert html.index("<b>UP / 常驻</b>") < html.index("<b>福袋</b>")
+    assert html.index("<b>福袋</b>") < html.index("<b>赠送 / 自选</b>")
+    assert '+ <span class="est">推定 1 骑</span>' in html
     assert "实验性功能，数据不一定准确" in html
 
 
@@ -948,8 +956,9 @@ def test_historical_year_model_uses_rebuild_summary_without_fake_draws(monkeypat
     assert "历史重建" in html and "估算准确率" in html
     assert "五星统计" in html
     assert "太公望" not in html and "阿喀琉斯" not in html
-    assert html.count('<div class="ysitem ystotal">') == 2
-    assert "2 位 · 3 骑" in html
+    assert '<div class="ysitem ystotal">' not in html
+    assert "UP / 常驻" in html
+    assert '<div class="yspool' in html
     assert "抽数/出货率不可用" not in html
     assert "最近出金" not in html
     assert "{{" not in html

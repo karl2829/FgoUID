@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """固定事实适配层：库存/首次时间/抽数/卡池概率。"""
-from core.history_facts import build_fact_events, fixed_copies
+from core.history_facts import build_fact_events, event_source, fixed_copies
 
 
 def test_fixed_copies_reads_current_inventory_and_earliest_time():
@@ -121,3 +121,70 @@ def test_fixed_copies_uses_np_level_when_total_get_num_underreports():
         "usv_raw": {"1": {"createdAt": 123, "treasureDeviceLv1": 5}},
     }
     assert fixed_copies(meta, {1: "甲"}) == {1: {"count": 5, "first_ts": 123}}
+
+
+def test_4star_only_featured_pool_does_not_become_unobserved_up():
+    """日替池只有 4★ UP 时，抽到的五星应算歪/未知，不能走缺名单先验标 UP。"""
+    pools = [{
+        "id": 30, "name": "只有四星UP的日替池", "gacha_type": "stone",
+        "featured": {9999}, "available": set(),
+        "started_at": 1, "ended_at": 2,
+    }]
+    result = build_fact_events(
+        pools, {30: 100}, {10: "常驻五星"}, {10: "常驻"},
+        copies={10: {"count": 1, "first_ts": 0}}, allow_unobserved_up=True)
+    assert result["audit"].get("pools_missing_up_lists", 0) == 0
+    event = result["events"][0]
+    assert event["featured"] == set()
+    assert event["unobserved_up"] is False
+    assert event_source(event, 10, {10: "常驻"}) == "off"
+
+
+def test_missing_up_prior_never_labels_nonfeatured_as_up():
+    pools = [{
+        "id": 31, "name": "缺名单旧限定池", "gacha_type": "stone",
+        "featured": set(), "available": set(),
+        "started_at": 1, "ended_at": 2,
+    }]
+    result = build_fact_events(
+        pools, {31: 100}, {10: "限定五星", 20: "常驻五星"},
+        {10: "期间限定", 20: "常驻"},
+        copies={10: {"count": 1, "first_ts": 0},
+                20: {"count": 1, "first_ts": 0}}, allow_unobserved_up=True)
+    event = result["events"][0]
+    assert event["unobserved_up"] is True
+    assert event_source(event, 10, {10: "期间限定"}) == "unknown"
+    assert event_source(event, 20, {20: "常驻"}) == "off"
+
+
+def test_special_pool_uses_available_for_up_and_off():
+    pools = [{
+        "id": 32, "name": "特殊池", "gacha_type": "stone",
+        "featured": set(), "available": {10, 11},
+        "started_at": 1, "ended_at": 2,
+    }]
+    result = build_fact_events(
+        pools, {32: 100}, {10: "甲", 11: "乙", 12: "丙"},
+        {10: "常驻", 11: "常驻", 12: "常驻"})
+    event = result["events"][0]
+    assert event_source(event, 10, {10: "常驻"}) == "up"
+    assert event_source(event, 12, {12: "常驻"}) == "off"
+
+
+def test_daily_ce_only_pool_is_known_empty_not_missing_up():
+    """每日替换礼装池的 featured=[] 是已知无 5★ UP，不进入缺名单先验。"""
+    pools = [{
+        "id": 33, "name": "英灵纪行推荐召唤(每日替换)", "gacha_type": "stone",
+        "featured": set(), "available": set(),
+        "started_at": 1, "ended_at": 2,
+    }]
+    result = build_fact_events(
+        pools, {33: 100}, {10: "限定五星", 20: "常驻五星"},
+        {10: "期间限定", 20: "常驻"},
+        copies={10: {"count": 1, "first_ts": 0},
+                20: {"count": 1, "first_ts": 0}}, allow_unobserved_up=True)
+    event = result["events"][0]
+    assert event["unobserved_up"] is False
+    assert result["audit"].get("pools_missing_up_lists", 0) == 0
+    assert event_source(event, 10, {10: "期间限定"}) == "unknown"
+    assert event_source(event, 20, {20: "常驻"}) == "off"

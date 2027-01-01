@@ -63,10 +63,13 @@ def fixed_copies(meta: dict, five_names: dict[int, str]) -> dict[int, dict]:
 
 
 def _normal_rates(pool: dict, five_names, categories) -> dict[int, float]:
-    feats = {int(s) for s in (pool.get("featured") or ()) if int(s) in five_names}
-    avail = {int(s) for s in (pool.get("available") or ()) if int(s) in five_names}
+    raw_feats = {int(s) for s in (pool.get("featured") or ())}
+    raw_avail = {int(s) for s in (pool.get("available") or ())}
+    feats = raw_feats & set(five_names)
+    avail = raw_avail & set(five_names)
+    # 池型用完整 featured/available（含 4★/3★）判断，再按五星名单计算概率。
     kind = classify_pool(str(pool.get("gacha_type") or ""),
-                         str(pool.get("name") or ""), feats, avail)
+                         str(pool.get("name") or ""), raw_feats, raw_avail)
     name = str(pool.get("name") or "")
     nfeat = max(1, len(feats))
     navail = max(1, len(avail))
@@ -111,7 +114,12 @@ def _bag_rates(pool: dict, draws: int, five_names,
 
 
 def event_source(event: dict, sid: int, categories: dict[int, str]) -> str:
-    """返回该池该从者的展示来源标签（up/off/normal/bag）。"""
+    """返回该池该从者的展示来源标签（up/off/normal/bag/unknown）。
+
+    普通推荐池没有 5★ UP 时（例如 4★ 日替池）仍是已知名单，不能借
+    ``unobserved_up`` 先验把抽到的 5★ 标成 UP；缺 UP 名单的旧池也一样，
+    未确认来源保持 unknown，只有真正命中的 featured / 特殊池 available 才是 up。
+    """
     sid = int(sid)
     kind = str(event.get("kind") or "")
     name = str(event.get("name") or "")
@@ -122,17 +130,21 @@ def event_source(event: dict, sid: int, categories: dict[int, str]) -> str:
         return "bag"
     if kind == KIND_NORMAL or is_story_pool(name):
         return "normal"
+    if kind == KIND_SPECIAL:
+        # 特殊池仅 available 内算 UP，池外按歪；不是整池都 up。
+        return "up" if sid in avail else "off"
+    if kind == KIND_LIMITED and sid in feats:
+        return "up"
+    if kind == KIND_LIMITED:
+        # 限定池可歪的只有常驻；限定/剧情 UP 外不冒充 UP，也尽量不标歪。
+        if sid in avail:
+            return "off"
+        if cat == "常驻":
+            return "off"
+        return "unknown"
     if sid in feats or sid in avail:
         return "up"
-    if event.get("unobserved_up"):
-        # 缺 UP 名单时以概率先验参与分配；旧年份默认不展示，
-        # 但仍需要一个稳定的来源标签供模型/审计使用。
-        return "up"
-    if kind == KIND_LIMITED and cat == "常驻":
-        return "off"
-    if kind == KIND_SPECIAL:
-        return "up"
-    return "normal" if cat in ("常驻", "剧情限定") else "up"
+    return "normal" if cat in ("常驻", "剧情限定") else "unknown"
 
 
 def build_fact_events(pools: list[dict], draws: dict[int, int],
@@ -160,14 +172,20 @@ def build_fact_events(pools: list[dict], draws: dict[int, int],
             # 新手教程池不是正式抽卡来源，且常驻开放；不能参与首获时间匹配。
             audit["tutorial_draws_excluded"] += n
             continue
-        feats = {int(s) for s in (pool.get("featured") or ()) if int(s) in five_names}
-        avail = {int(s) for s in (pool.get("available") or ()) if int(s) in five_names}
-        kind = classify_pool(ptype, name, feats, avail)
+        raw_feats = {int(s) for s in (pool.get("featured") or ())}
+        raw_avail = {int(s) for s in (pool.get("available") or ())}
+        feats = raw_feats & set(five_names)
+        avail = raw_avail & set(five_names)
+        kind = classify_pool(ptype, name, raw_feats, raw_avail)
         if kind == "友情":
             audit["friend_draws_excluded"] += n
             continue
+        # 有 4★/3★ featured（如只有四星日替）也说明该池名单已拿到，不能当缺 5★ 名单。
+        # 全部每日替换池已由 fgo-wiki 批量逐日表覆盖，空名单也是已知（如礼装池）。
+        daily_covered = "每日替换" in name
         missing_up = (kind not in (KIND_NORMAL, "常驻")
-                      and not is_story_pool(name) and not feats and not avail)
+                      and not is_story_pool(name)
+                      and not raw_feats and not raw_avail and not daily_covered)
         if missing_up:
             audit["pools_missing_up_lists"] += 1
             audit["draws_missing_up_lists"] += n
@@ -203,7 +221,7 @@ def build_fact_events(pools: list[dict], draws: dict[int, int],
             "rates": rates, "kind": kind, "name": name,
             "featured": feats, "available": avail,
             "unobserved_up": bool(
-                allow_unobserved_up and not feats and not avail
+                allow_unobserved_up and missing_up
                 and bool(copies) and kind not in (KIND_NORMAL, "常驻")
                 and not is_story_pool(name)),
             "max_cards": max(1, n // 11) if is_bag else n,
