@@ -122,6 +122,64 @@ def _repair_invalid_off(alloc: list[dict], categories: dict[int, str],
         })
 
 
+def _balance_off_pools(alloc: list[dict], pools_by_year: dict[int, list[dict]],
+                       categories: dict[int, str], rate_lookup) -> None:
+    """把同年的常驻歪卡按各限定池抽数摊开，避免整年歪卡都挤进最大池。"""
+    by_year: dict[int, list[dict]] = defaultdict(list)
+    for a in alloc:
+        if a.get("source") == "off":
+            by_year[int(a.get("year") or 0)].append(a)
+    for y, entries in by_year.items():
+        pools = [p for p in (pools_by_year.get(y) or [])
+                 if int(p.get("draws") or 0) > 0]
+        units: list[int] = []
+        unit_cands: dict[int, list[dict]] = {}
+        for a in entries:
+            if a.get("evidence") == "exact_model":
+                continue
+            sid = int(a.get("sid") or 0)
+            cat = _normal_cat(categories.get(sid, ""))
+            if cat != "常驻":
+                continue
+            if sid not in unit_cands:
+                cands = []
+                for p in pools:
+                    res = rate_lookup(p, sid, cat)
+                    if res and res[0] == "off":
+                        cands.append(p)
+                unit_cands[sid] = cands
+            cands = unit_cands.get(sid) or []
+            if not cands:
+                continue
+            units.extend([sid] * max(0, int(a.get("count") or 0)))
+            a["count"] = 0
+        if not units:
+            continue
+        all_cands: dict[int, dict] = {}
+        for sid in set(units):
+            for p in unit_cands.get(sid) or []:
+                all_cands[int(p["gid"])] = p
+        target = _largest_remainder(
+            len(units), {gid: float(p.get("draws") or 0)
+                         for gid, p in all_cands.items()})
+        assigned: dict[int, int] = {gid: 0 for gid in all_cands}
+        for sid in units:
+            cands = unit_cands.get(sid) or []
+            if not cands:
+                continue
+            p = max(cands, key=lambda q: (
+                target.get(int(q["gid"]), 0) - assigned.get(int(q["gid"]), 0),
+                int(q.get("draws") or 0), -int(q.get("gid") or 0)))
+            gid = int(p["gid"])
+            assigned[gid] = assigned.get(gid, 0) + 1
+            alloc.append({
+                "sid": sid, "year": y, "gid": gid,
+                "name": str(p.get("name") or ""), "kind": p.get("kind") or "",
+                "source": "off", "count": 1, "conf": 0.50,
+                "ts": int(p.get("ts") or 0), "evidence": "off_pool_balance",
+            })
+
+
 def _load_categories(yr, sids: set[int]) -> dict[int, str]:
     out: dict[int, str] = {}
     try:
@@ -1442,6 +1500,7 @@ def history_model(base_model: dict | None, data: dict | None,
                         snapshot_year=snapshot_year,
                         base_by_sid=base_by_sid, totals=totals,
                         featured_lookup=lambda sid: featured_fallback.get(sid, []))
+    _balance_off_pools(alloc, pools_by_year, cats, _pool_rate)
     alloc = [a for a in alloc if int(a.get("count") or 0) > 0]
 
     allocated_total = sum(int(a["count"]) for a in alloc)
