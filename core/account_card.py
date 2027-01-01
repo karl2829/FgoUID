@@ -2867,6 +2867,7 @@ def _load_year_up_meta(gids: list[int]) -> tuple[dict[int, dict], dict[int, dict
             "name": name,
             "kind": classify_pool(typ, name, feats, avail),
             "featured": feats,
+            "available": avail,
             "started_at": started_at,
             "ended_at": ended_at,
         }
@@ -2906,10 +2907,14 @@ def _load_year_up_meta(gids: list[int]) -> tuple[dict[int, dict], dict[int, dict
 def year_up_investment(model: dict, gacha_meta: dict | None = None,
                        svt_meta: dict | None = None,
                        pity_phases: list[dict] | None = None) -> list[dict]:
-    """年度卡「年度 UP 投入」：按单五星 UP 角色合并所有复刻池的抽数。
+    """年度卡「年度 UP 投入」：按五星角色合并 UP 池抽数。
 
-    只计普通石抽池里 5★ featured 恰好一名的池；福袋/常驻/特殊/多五星 UP 不参与。
-    产出只取该角色在关联 UP 池中明确归属的五星；数量仅在能确认时给出。
+    普通限定池：
+    * 5★ featured 恰好一名 → 正常参与；
+    * 多五星 UP → 只给在该池实际推断出五星的角色补行（按该池总抽数，
+      不把没出过目标卡的其它 featured 5★ 全列出来）。
+    特殊池同样只给实际出过卡的角色补行；福袋/常驻不参与。
+    产出只取该角色在关联池中明确归属的五星；数量仅在能确认时给出。
     每行附带按单池、按国服 330 抽阶段计算的 ``pity`` 校验（见 core/pity_history.py）。
     """
     if not model or str(model.get("mode") or "year") == "all":
@@ -2929,6 +2934,7 @@ def year_up_investment(model: dict, gacha_meta: dict | None = None,
         return []
 
     groups: dict[int, dict] = {}
+    extra_pools: dict[int, dict] = {}
     for p in pools:
         try:
             gid = int(p.get("gid") or 0)
@@ -2939,23 +2945,53 @@ def year_up_investment(model: dict, gacha_meta: dict | None = None,
             continue
         info = gacha_meta.get(gid) or {}
         kind = str(info.get("kind") or p.get("kind") or "")
-        if kind in ("福袋", "常驻", "特殊"):
+        if kind in ("福袋", "常驻"):
             continue
+        raw_ids = info.get("available") if kind == "特殊" else info.get("featured")
         five = []
-        for sid in info.get("featured") or []:
+        for sid in raw_ids or []:
             try:
                 sid = int(sid)
             except (TypeError, ValueError):
                 continue
             if int((svt_meta.get(sid) or {}).get("rarity") or 0) == 5:
                 five.append(sid)
-        if len(set(five)) != 1:
+        five = sorted(set(five))
+        if not five:
             continue
-        sid = five[0]
-        ent = groups.setdefault(sid, {"draws": 0, "gids": set(), "pool_draws": {}})
-        ent["draws"] += draws
-        ent["gids"].add(gid)
-        ent["pool_draws"][gid] = int(ent["pool_draws"].get(gid, 0)) + draws
+        if kind != "特殊" and len(five) == 1:
+            sid = five[0]
+            ent = groups.setdefault(sid, {"draws": 0, "gids": set(), "pool_draws": {}})
+            ent["draws"] += draws
+            ent["gids"].add(gid)
+            ent["pool_draws"][gid] = int(ent["pool_draws"].get(gid, 0)) + draws
+        else:
+            extra_pools[gid] = {"draws": draws, "five": set(five)}
+
+    # 多五星 UP / 特殊池：只有模型里实际推断出该角色卡时才补投入行，
+    # 否则会把 20 多个 featured 全列出来，也无法与五星统计对应。
+    if extra_pools:
+        hits: dict[int, set[int]] = {}
+        for e in model.get("year_pools") or []:
+            try:
+                egid = int(e.get("gid") or 0)
+            except (TypeError, ValueError):
+                egid = 0
+            for c in e.get("cards") or []:
+                try:
+                    sid = int(c.get("svt_id") or 0)
+                    cgid = int(c.get("pool_id") or egid) or egid
+                except (TypeError, ValueError):
+                    continue
+                if cgid in extra_pools and sid in extra_pools[cgid]["five"]:
+                    hits.setdefault(cgid, set()).add(sid)
+        for gid, sids in hits.items():
+            meta = extra_pools[gid]
+            for sid in sids:
+                ent = groups.setdefault(sid, {"draws": 0, "gids": set(), "pool_draws": {}})
+                ent["draws"] += meta["draws"]
+                ent["gids"].add(gid)
+                ent["pool_draws"][gid] = int(ent["pool_draws"].get(gid, 0)) + meta["draws"]
 
     if not groups:
         return []
