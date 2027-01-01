@@ -17,6 +17,7 @@ from __future__ import annotations
 import copy
 import json
 import math
+import os
 import time
 from collections import defaultdict
 from pathlib import Path
@@ -490,6 +491,11 @@ def history_model(base_model: dict | None, data: dict | None,
         want = int(year)
     except (TypeError, ValueError):
         return {}
+    if os.environ.get("FGOUID_PROB_HISTORY") == "1":
+        from .history_prob_model import history_model_prob
+        out = history_model_prob(base_model, data, want, meta)
+        if out:
+            return out
     from . import year_rebuild as yr
 
     five_names, all_pools, starts = yr._load_context()

@@ -93,6 +93,31 @@ def _bag_rates(pool: dict, draws: int, five_names,
     return {sid: per_pull for sid in eligible}
 
 
+def event_source(event: dict, sid: int, categories: dict[int, str]) -> str:
+    """返回该池该从者的展示来源标签（up/off/normal/bag）。"""
+    sid = int(sid)
+    kind = str(event.get("kind") or "")
+    name = str(event.get("name") or "")
+    feats = {int(x) for x in (event.get("featured") or ())}
+    avail = {int(x) for x in (event.get("available") or ())}
+    cat = _normal_cat(categories.get(sid, ""))
+    if kind == KIND_BAG or "福袋" in name:
+        return "bag"
+    if kind == KIND_NORMAL or is_story_pool(name):
+        return "normal"
+    if sid in feats or sid in avail:
+        return "up"
+    if event.get("unobserved_up"):
+        # 缺 UP 名单时以概率先验参与分配；旧年份默认不展示，
+        # 但仍需要一个稳定的来源标签供模型/审计使用。
+        return "up"
+    if kind == KIND_LIMITED and cat == "常驻":
+        return "off"
+    if kind == KIND_SPECIAL:
+        return "up"
+    return "normal" if cat in ("常驻", "剧情限定") else "up"
+
+
 def build_fact_events(pools: list[dict], draws: dict[int, int],
                       five_names: dict[int, str],
                       categories: dict[int, str], *,
@@ -114,6 +139,10 @@ def build_fact_events(pools: list[dict], draws: dict[int, int],
             continue
         ptype = str(pool.get("gacha_type") or "")
         name = str(pool.get("name") or "")
+        if gid == 101 or "新手教程" in name:
+            # 新手教程池不是正式抽卡来源，且常驻开放；不能参与首获时间匹配。
+            audit["tutorial_draws_excluded"] += n
+            continue
         feats = {int(s) for s in (pool.get("featured") or ()) if int(s) in five_names}
         avail = {int(s) for s in (pool.get("available") or ()) if int(s) in five_names}
         kind = classify_pool(ptype, name, feats, avail)
@@ -152,6 +181,11 @@ def build_fact_events(pools: list[dict], draws: dict[int, int],
         events.append({
             "gid": gid, "draws": n, "start": start, "end": end,
             "rates": rates, "kind": kind, "name": name,
+            "featured": feats, "available": avail,
+            "unobserved_up": bool(
+                allow_unobserved_up and not feats and not avail
+                and bool(copies) and kind not in (KIND_NORMAL, "常驻")
+                and not is_story_pool(name)),
         })
         audit["events"] += 1
     return {"events": events, "audit": dict(audit)}
