@@ -3530,7 +3530,11 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                     draw_text = f"池{pdraws:,}抽" if pdraws else "—"
                 if is_up:
                     label, cls = "UP", "up"
-                elif history_model and row.get("has_unknown") and not row.get("has_normal"):
+                elif row.get("has_off"):
+                    label, cls = "歪", "off"
+                elif row.get("has_normal"):
+                    label, cls = "常驻", "normal"
+                elif history_model and row.get("has_unknown"):
                     label, cls = "未定", "normal"
                 elif row.get("has_known"):
                     label, cls = "确定", "normal"

@@ -209,7 +209,7 @@ def test_off_banner_gets_wai_badge_without_fake_up_draws():
         "svt_id": 102, "name": "歪出来的", "draws": 100,
         "face": "face_102.png", "output": None, "obtain": "no",
     }])
-    assert '<span class="yssrc normal">常驻</span>' in html
+    assert '<span class="yssrc off">歪</span>' in html
     assert '<div class="ysdraw">池20抽</div>' in html
     assert '<span class="ysoff">歪</span>' not in html
     assert "UP 100抽" not in html
@@ -400,3 +400,12 @@ def test_closed_history_up_pool_without_card_is_no_not_uncertain():
     assert len(rows) == 1
     assert rows[0]["output"] is None
     assert rows[0]["obtain"] == "no"
+
+
+def test_2025_missing_featured_overrides():
+    """Atlas 缺名单的 2025 池/福袋要有手工补录，不能把限定角色归到别的池。"""
+    from core.gacha_featured import load
+
+    ov = load()
+    assert 703600 in ov.get(5002783, set())   # 宫本武藏（狂战士）
+    assert 1001500 in ov.get(5002776, set())  # 言峰绮礼（福袋 2025 白·A全体宝具②）
