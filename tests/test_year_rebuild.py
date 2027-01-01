@@ -908,11 +908,13 @@ def test_historical_model_baseline_bag_self_and_closure(monkeypatch):
     h25 = year_rebuild.history_model(base, rb, 2025, meta=meta)
     for h in (h24, h25):
         assert h["_target_total"] == h["_allocated_total"] == 15
-        assert h["_baseline_total"] == 8
+        assert h["_baseline_total"] >= 7
         assert not any(g.get("kind") == "未知" for g in h["year_pools"])
     bag25 = sum(int(c["count"]) for g in h25["year_pools"]
                 for c in g["cards"] if c.get("src") == "bag")
     assert h25["year_stat"]["bag_times"] == 2
+    # 2025 福袋A 的名单只有阿尔托莉雅；她的自选副本不能被改写，最终从
+    # 她的 2016-2019 基线里释放 1 张给福袋，所以两个福袋都能保证。
     assert bag25 >= 2
     picks = [int(c["count"])
              for h in (h24, h25)
@@ -974,3 +976,59 @@ def test_historical_model_2027_new_user_does_not_force_2026_exact(monkeypatch):
                            for g in hy.get("year_pools") or []
                            for c in g.get("cards") or [])
     assert total_cards == 4
+
+
+def test_2026_exact_bag_cards_must_come_from_bag_contents(monkeypatch):
+    """2026 精确/历史卡里的福袋必须服从福袋内容，不能硬塞名单外从者。"""
+    from core.account_card import card_model
+
+    pools = [
+        {"id": 7001, "name": "2026 福袋", "gacha_type": "chargeStone",
+         "started_at": _ts(2026, 1), "ended_at": _ts(2026, 2),
+         "featured": {100100}, "available": set()},
+        {"id": 7002, "name": "2026 限定池", "gacha_type": "limited",
+         "started_at": _ts(2026, 1), "ended_at": _ts(2027, 1),
+         "featured": {402900}, "available": set()},
+        {"id": 7003, "name": "2026 其他池", "gacha_type": "limited",
+         "started_at": _ts(2026, 1), "ended_at": _ts(2027, 1),
+         "featured": {1000300}, "available": set()},
+        {"id": 7004, "name": "2025 池", "gacha_type": "limited",
+         "started_at": _ts(2025, 1), "ended_at": _ts(2026, 1),
+         "featured": {100100}, "available": set()},
+    ]
+    monkeypatch.setattr(year_rebuild, "_load_context", lambda: (
+        {100100: "阿尔托莉雅", 402900: "阿喀琉斯",
+         1000300: "瞑生院祈荒"}, pools, STARTS))
+    rep = {
+        "userGame": [{"userId": 1, "name": "福袋测试", "lv": 1}],
+        "userItem": [], "userSvt": [], "userSvtCollection": [],
+        "userGacha": [], "userQuest": [], "userDeck": [],
+    }
+    base = card_model(rep, {}, "year")
+    base["year"] = 2026
+    base["mode"] = "year"
+    base["_saved_at"] = _ts(2026, 2)
+    base["year_pools"] = [{
+        "gid": 7001, "name": "2026 福袋", "kind": "福袋", "draws": 11,
+        "cards": [{"svt_id": 402900, "name": "阿喀琉斯", "count": 1,
+                   "src": "bag", "pool_id": 7001, "from": "coll"}],
+    }]
+    rb = {
+        "period": {"start": 2020, "end": 2027, "partial_end": True},
+        "detail_available": True, "years": {}, "supplement": [],
+        "servants": {}, "totals": {},
+    }
+    meta = {
+        "snapshots": {"2026": {"100100": 1, "402900": 1, "1000300": 1}},
+        "usv_raw": {"100100": {"createdAt": _ts(2025, 6)},
+                    "402900": {"createdAt": _ts(2026, 1)},
+                    "1000300": {"createdAt": _ts(2026, 1)}},
+        "sync": {"nums": {"7001": 11, "7002": 100, "7003": 100,
+                          "7004": 100}},
+    }
+    hm = year_rebuild.history_model(base, rb, 2026, meta=meta)
+    bags = [c for g in hm["year_pools"] if g.get("kind") == "福袋"
+            for c in g.get("cards") or []]
+    assert bags and all(int(c["svt_id"]) == 100100 for c in bags)
+    assert hm["_target_total"] == hm["_allocated_total"] == 3
+    assert not any(g.get("kind") == "未知" for g in hm["year_pools"])
