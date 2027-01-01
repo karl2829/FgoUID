@@ -91,7 +91,8 @@ def _normalized(weights: dict[int, float], total: int) -> dict[int, float]:
     return {gid: total * w / wsum for gid, w in weights.items()}
 
 
-def infer_allocations(copies: dict[int, dict], events: list[dict]) -> dict:
+def infer_allocations(copies: dict[int, dict], events: list[dict],
+                      required: list[dict] | None = None) -> dict:
     """按固定事实推断卡池副本数。
 
     ``copies``: ``{sid: {"count": n, "first_ts": ts}}``。
@@ -183,8 +184,18 @@ def infer_allocations(copies: dict[int, dict], events: list[dict]) -> dict:
                      if g == gid and n > 0]
             if not cells:
                 break
+            # 保护首次窗口内从者的最后一张：优先从其他格裁掉。
+            def _critical(kv) -> int:
+                sid, g = kv[0]
+                if sid not in first_candidates or g not in first_candidates[sid]:
+                    return 0
+                active_total = sum(allocations.get((sid, a), 0)
+                                   for a in first_candidates[sid])
+                return 1 if active_total <= 1 else 0
+
             key, _ = min(cells, key=lambda kv: (
-                expected.get(kv[0], 0.0) / max(1, kv[1]), kv[0][1], kv[0][0]))
+                _critical(kv), expected.get(kv[0], 0.0) / max(1, kv[1]),
+                kv[0][1], kv[0][0]))
             allocations[key] -= 1
             used[gid] -= 1
             capacity_repairs += 1
@@ -274,6 +285,78 @@ def infer_allocations(copies: dict[int, dict], events: list[dict]) -> dict:
         used[target_gid] = used.get(target_gid, 0) + 1
         repairs += 1
 
+    # 池级硬保证（福袋至少出袋数张）：从该从者其他池移一张进来。
+    required_repairs = 0
+    required_unmet: list[dict] = []
+    for req in required or []:
+        gid = int(req.get("gid") or 0)
+        eligible = {int(s) for s in (req.get("eligible") or ())}
+        need = max(0, int(req.get("count") or 0))
+        if not gid or not eligible or need <= 0:
+            continue
+        have = sum(v for (sid, g), v in allocations.items()
+                   if g == gid and sid in eligible and v > 0)
+        while have < need:
+            donors = []
+            for (sid, other), v in allocations.items():
+                if other != gid and v > 0 and sid in eligible:
+                    # 不把某从者首次窗口内的最后一张移出首次窗口
+                    if (sid in first_candidates
+                            and other in first_candidates[sid]
+                            and sum(allocations.get((sid, a), 0)
+                                    for a in first_candidates[sid]) <= 1
+                            and gid not in first_candidates[sid]):
+                        continue
+                    if used.get(gid, 0) >= event_draws.get(gid, 1 << 30):
+                        continue
+                    donors.append((expected.get((sid, other), 0.0), other, sid))
+            if not donors:
+                break
+            _, other, sid = min(donors)
+            allocations[(sid, other)] -= 1
+            allocations[(sid, gid)] = allocations.get((sid, gid), 0) + 1
+            used[other] = max(0, used.get(other, 0) - 1)
+            used[gid] = used.get(gid, 0) + 1
+            have += 1
+            required_repairs += 1
+        if have < need:
+            required_unmet.append({
+                "gid": gid, "need": need, "have": have,
+                "eligible": sorted(eligible),
+            })
+    repairs += required_repairs
+    # 首获硬约束不可行时的显式回退：若首次窗口内没有容量，把缺口放到该从者
+    # 其他合法池（通常晚于首获），并记录，不静默丢失副本。
+    first_fallback: list[dict] = []
+    for sid, row in sorted(copies.items()):
+        try:
+            n = int((row or {}).get("count") or 0)
+            fts = int((row or {}).get("first_ts") or 0)
+        except (TypeError, ValueError):
+            continue
+        got = sum(v for (s, _), v in allocations.items() if s == sid)
+        left = n - got
+        while left > 0:
+            cand = []
+            for e in events:
+                w = _weights_for(e, int(sid))
+                if w <= 0:
+                    continue
+                end = int(e.get("end") or 0)
+                if fts and end and end < fts:
+                    continue
+                gid = int(e["gid"])
+                if used.get(gid, 0) >= event_draws.get(gid, 1 << 30):
+                    continue
+                cand.append((w, gid))
+            if not cand:
+                break
+            _, gid = max(cand, key=lambda x: (x[0], -x[1]))
+            allocations[(sid, gid)] = allocations.get((sid, gid), 0) + 1
+            used[gid] = used.get(gid, 0) + 1
+            first_fallback.append({"sid": sid, "gid": gid})
+            repairs += 1
+            left -= 1
     allocations = {k: v for k, v in allocations.items() if v > 0}
     unallocated = {}
     for sid, row in (copies or {}).items():
@@ -290,5 +373,8 @@ def infer_allocations(copies: dict[int, dict], events: list[dict]) -> dict:
         "unresolved_first": sorted(set(unresolved_first)),
         "allocation_repairs": repairs,
         "capacity_repairs": capacity_repairs,
+        "required_repairs": required_repairs,
+        "required_unmet": required_unmet,
+        "first_fallback": first_fallback,
         "unallocated": unallocated,
     }

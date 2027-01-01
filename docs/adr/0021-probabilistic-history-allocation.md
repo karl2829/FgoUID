@@ -1,6 +1,6 @@
 # 0021. 历史卡池归属改为固定事实的概率重建
 
-- 状态：accepted（实现中）
+- 状态：accepted（已切换默认，旧实现可用环境变量回退）
 - 日期：2027-01-01
 - 相关：`docs/modules/gacha-history.md`、`core/history_year.py`
 
@@ -58,7 +58,7 @@
 - 第一阶段原型与固定事实适配已落地：`core/history_probability.py`、`core/history_facts.py`；暂不接生产显示，先做影子对比和概率审计。
 - 影子审计发现：部分旧卡池（尤其 2016–2019）缺少 `featured/available`，会导致首获无法落在当时开放池；接入前必须补齐这些固定事实，不能靠年度配额兜底。
 - 过渡期处理：缺 UP 名单时不使用年度配额；显式开启先验时，按该池抽数的 1% 五星率在「首次获得时间不晚于池结束时间的持有五星」上均匀分布，并记录 `unobserved_up_fallback` 审计计数。这是缺数据先验，不是官方名单；正式上线前仍应补齐旧池数据。
-- 输出适配：`core/history_prob_model.py` 把全局分配转成旧年度模型 schema；`FGOUID_PROB_HISTORY=1` 仅用于影子验证。排除教程池；通关报酬等非抽卡分类作为固定赠送来源，不参与卡池分配。
+- 输出适配：`core/history_prob_model.py` 把全局分配转成旧年度模型 schema，已默认接入 `history_model`；`FGOUID_PROB_HISTORY=0` 可回退旧实现。排除教程池；通关报酬等非抽卡分类、侧车赠送/自选作为固定赠送来源；福袋与 330 抽保底进入硬约束。年度总副本数不再是输入。
 
 ## 影响
 

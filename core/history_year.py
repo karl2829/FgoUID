@@ -491,7 +491,7 @@ def history_model(base_model: dict | None, data: dict | None,
         want = int(year)
     except (TypeError, ValueError):
         return {}
-    if os.environ.get("FGOUID_PROB_HISTORY") == "1":
+    if os.environ.get("FGOUID_PROB_HISTORY", "1") != "0":
         from .history_prob_model import history_model_prob
         out = history_model_prob(base_model, data, want, meta)
         if out:

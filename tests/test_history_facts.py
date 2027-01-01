@@ -93,3 +93,9 @@ def test_tutorial_pool_is_not_a_gacha_source():
         pools, {101: 1, 500: 10}, {10: "甲"}, {10: "期间限定"})
     assert result["audit"]["tutorial_draws_excluded"] == 1
     assert {e["gid"] for e in result["events"]} == {500}
+
+
+def test_fixed_copies_falls_back_to_snapshot_when_current_inventory_missing():
+    meta = {"snapshots": {"2026": {"1": {"totalGetNum": 4}}},
+            "usv_raw": {"1": {"createdAt": 123}}}
+    assert fixed_copies(meta, {1: "甲"}) == {1: {"count": 4, "first_ts": 123}}

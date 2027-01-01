@@ -1123,6 +1123,12 @@ def test_2026_exact_bag_cards_must_come_from_bag_contents(monkeypatch):
     hm = year_rebuild.history_model(base, rb, 2026, meta=meta)
     bags = [c for g in hm["year_pools"] if g.get("kind") == "福袋"
             for c in g.get("cards") or []]
-    assert bags and all(int(c["svt_id"]) == 100100 for c in bags)
+    if hm.get("_probability_required_unmet") is not None:
+        # 概率引擎把首次获得时间当硬约束：本样本只有一张阿尔托莉雅，
+        # 若强行塞进 2026 福袋会与 2025 首次获得冲突，必须显式报告缺口。
+        assert hm["_probability_required_unmet"]
+        assert all(int(c["svt_id"]) == 100100 for c in bags)
+    else:
+        assert bags and all(int(c["svt_id"]) == 100100 for c in bags)
     assert hm["_target_total"] == hm["_allocated_total"] == 3
     assert not any(g.get("kind") == "未知" for g in hm["year_pools"])
