@@ -2619,7 +2619,11 @@ async def _send_summon_card(bot: Bot, ev: Event, mode: str = "year",
         return await bot.send("账号数据读取失败，请重新 fgo登录。")
     if mode != "all" and year:
         try:
-            if int(model.get("year") or 0) != int(year):
+            # 2026 是条件硬证据：有完整 2026 模型时也按规则补福袋/歪池，
+            # 但宁可保留其已确认卡片；2027 新用户没有 2026 模型时走推断。
+            need_hist = (int(model.get("year") or 0) != int(year)
+                         or int(year) == 2026)
+            if need_hist:
                 from ..core import year_rebuild as _year_rebuild
 
                 rb = _year_rebuild.load(uid)

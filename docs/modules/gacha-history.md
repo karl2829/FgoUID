@@ -3,7 +3,7 @@ module: gacha-history
 title: 抽卡记录
 status: stable
 updated: 2027-01-01
-code: [core/class_icons.py, core/login.py, core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/gacha_featured.py, core/gacha_types.py, core/rating.py, core/poolname.py, core/account_card.py, core/year_rebuild.py, commands/gacha_history.py, commands/runtime.py]
+code: [core/class_icons.py, core/login.py, core/timeline.py, core/timeline_card.py, core/hist_store.py, core/recent_record.py, core/recent_record_card.py, core/draw_ledger.py, core/draw_ledger_card.py, core/gacha_rank.py, core/gacha_rank_card.py, core/gacha_featured.py, core/gacha_types.py, core/rating.py, core/poolname.py, core/account_card.py, core/year_rebuild.py, core/history_year.py, commands/gacha_history.py, commands/runtime.py]
 tests: [tests/test_master_avatar_fallback.py, tests/test_class_icons.py, tests/test_hist_store.py, tests/test_hist_infer.py, tests/test_recent_record.py, tests/test_draw_ledger.py, tests/test_timeline.py, tests/test_gacha_rank.py, tests/test_year_pools.py, tests/test_year_up_investment.py, tests/test_year_rebuild.py, tests/test_pool_window.py, tests/test_gacha_types.py]
 depends: [login-import, gacha-event]
 ---
@@ -447,7 +447,7 @@ CN 数据库五星常驻的 `gacha` 原值是「圣晶石常驻」，而歪池�
   - 行尾不显示「未获得」占位；底部小字说明排除范围与数量口径。数据来自 `year_pool_draws` + `year_pools`，不新增登录字段。
 - **按年份查看**：`fgoYYYY抽卡记录`（以及 `fgo YYYY抽卡记录`、`fgoYYYY召唤记录`）由 `fgo` 前缀路由提取年份。
   `userprofile_load` 先看当前年度模型，不匹配时读 `meta.prev_model`（跨年时 userprofile.save 保留的上一年度完整模型）；
-  两者都不匹配时若 `year_rebuild` 侧车覆盖该年度（2020 起），由 `history_model` 生成闭合历史模型：目标集合为首次获得在 2020-2026 的五星；总账优先取 2026 年度快照（2026 接入），无 2026 快照则取接入时当前累计快照（如 2027 新接入）；`year_rebuild` 侧车作为证据（known 硬年份、assigned_pool 池先验、gift 赠送事件），其余副本在 2020+ 候选池按抽数×来源权重分配；没有可验证候选池时用当年抽数最大的实际池兜底并降低置信度（不再输出未识别福袋/来源未确定占位）。`sync.nums` 提供历史的池抽数/月度抽数/福袋次数，五星统计与年度 UP 投入沿用 2026 样式，全部目标副本数量与快照闭合；年卡显示「估算准确率 N%」（历史重建卡为历史重建 + 估算准确率；完整年卡为今年图鉴 + 估算准确率）与“实验性功能，数据不一定准确”。侧车没有该年度才提示无记录。
+  两者都不匹配时若 `year_rebuild` 侧车覆盖该年度（2020 起），由 `core/history_year.py` 生成闭合历史模型（`year_rebuild.history_model` 委托）：总账以登录快照的**全部五星副本**闭合。2016–2019 先按普通石抽 × 1.0% + 福袋购买次数估算老五星基线 `B_old`，再用老从者当前副本、首次获得、侧车自选/赠送、条件精确年卡片限制基线容量（至少每个老从者 1 张，不把已确认的 2020 后副本吃掉）；剩余副本在 2020–接入年按 FGO 规则分配。普通池按 5★ 1.0%/UP 0.8%/歪 0.2%，限定池歪池只允许常驻（剧情限定只走剧情/常驻、期间限定不能歪），福袋每池至少 1 个五星，自选按 `year_pick.json`/侧车未定位覆盖，赠送按侧车；年度之间用抽数配额和从者约束做运输问题，避免全年全 UP/大幅抽数漂移，所有副本数量与登录快照闭合（老从者 2020 前基线单独显示在页脚）。2026/上一年度完整模型只作为**条件硬证据**：只认登录保存的当前模型/跨年保留的上一模型（`_saved_at`/`prev_model`），2027 新接入且没有 2026 模型时不得强制造出 2026 精确；2026 有完整模型时其已确认卡片仍会被保留，但福袋/歪池约束可修正其缺漏。`sync.nums` 提供历史池抽数/月度抽数/福袋次数；年卡显示估算准确率（历史重建卡与完整年卡均显示），侧车没有该年度才提示无记录。
   上一年度模型不套用当前年度的 `sync` 断档警示。
 - 全部记录（`mode=all`）保持原结构：`总记录 / ALL TIME` + `全部 记录` + 历史卡池 TOP 10。
 - **旧年卡读档自愈**：已落盘的年份模型里，`year_pools` 的赠送/未知组中若有被旧口径误标的常驻五星，
@@ -746,6 +746,7 @@ CN 数据库五星常驻的 `gacha` 原值是「圣晶石常驻」，而歪池�
 | 2027-01-01 | 历史重建升级为完整展示模型：`year_rebuild.history_model` 将侧车全部五星分配到年份/卡池，用 `sync.nums` 生成 `year_pool_draws`/月度抽数/福袋次数，复用 2026 数据汇总、五星统计头像墙和年度 UP 投入布局；来源缺候选归“来源未确定”，全卡保留“历史重建/实验性功能”提示 | 本次 |
 | 2027-01-01 | 历史重建改为闭合分配模型：目标为首次获得 2020-2026 的五星，按 2026/当前登录快照确定总账，重建侧车 known/assigned_pool/gift 作为证据，其余按卡池抽数×来源权重分配并强制闭合；卡面显示估算准确率，取消未识别福袋占位 | 本次 |
 | 2027-01-01 | 闭合模型补兜底与准确率：无可验证候选池时归当年最大抽数实际池（低置信度，不再有来源未确定占位）；完整年卡同样显示估算准确率 | 本次 |
+| 2027-01-01 | 历史重建按 FGO 卡池规则重做：2016-2019 普通石抽×1%+福袋估算老五星基线，全部仓库五星副本闭合；福袋每池至少 1 个五星、自选按配置/侧车覆盖、赠送独立、常驻/剧情/限定歪池资格、年度抽数概率配额、2026/上一年完整模型仅作条件硬证据（2027 新用户不强制 2026）、无来源未确定；UP 无单 UP 投入行时回退来源池抽数；2026 完整年卡也走规则补漏 | 本次 |
 | 2026-12-29 | 官方单池 500 条上限：新增 `hist_store.pool_cap_state`、同步/卡片提醒；新增 `core/hist_infer.py` 用图鉴累计/上一年度快照/获得时间逆推缺失五星并标「推定」；补 `test_hist_infer.py` 等回归；抓包确认接口只有 `gachaId`、无分页 | 本次 |
 | 2026-12-29 | 部分记录展示调整：抽卡记录卡去掉单独「部分记录」区和御主下方重复提示；部分池并入最近抽卡明细标准卡池块，整块红框注明官方限制缺失 N 条；抽卡总结纳入部分池，界面只显示可核实抽数，推定缺失五星标「推定」不显示抽数 | 本次 |
 | 2026-12-29 | 抽卡明细卡也去掉顶部额外上限提示，只在各池行内保留原因（保持原有列表展示） | 本次 |
