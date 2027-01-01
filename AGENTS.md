@@ -96,7 +96,7 @@ python tools/make_pool_short.py        # 新卡池补短名
 **动数据逻辑前先读 [`docs/DATA-RULES.md`](docs/DATA-RULES.md)**，里面是实测过的结论（术语先看 [`docs/GLOSSARY.md`](docs/GLOSSARY.md)：**灵基 1/2/3 = 战斗形象，只有三套，不是突破次数**）：
 
 - `userSvt.createdAt` 是「这一只副本」的时间；满宝后多出的副本是独立一行 → 首次获取取 `min`
-- `userSvtCollection.createdAt` 是**实装 / 图鉴登记日**，不是玩家获得时间；首次获得只能用 `userSvt`
+- `userSvtCollection.createdAt` 是**首次遭遇 / 图鉴点亮时间**，不是玩家获得时间；首次获得只能用 `userSvt`
 - `userGacha` = `gachaId + num + createdAt/updatedAt/freeDrawAt`；没有显式起止时间/类型，
   `createdAt` ≈ 卡池开放日，可用于未收录池的窗口判断/时间兜底
 - 总抽数要排除 `gacha_type='friendPoint'`（不能按池名判断）
@@ -170,7 +170,7 @@ python tools/make_pool_short.py        # 新卡池补短名
 
 - 逐抽记录只有 **60 天**（游戏端滚动删除），更早的只能靠「图鉴累计次数 + 年度快照」
 - `userSvt.createdAt` 是**单只副本**的时间（满宝后多出的副本独立成行）→ 首次获取要取 `min`
-- `userSvtCollection.createdAt` = **实装 / 图鉴登记日**，不是玩家获得时间（详见 `docs/DATA-RULES.md`）
+- `userSvtCollection.createdAt` = **首次遭遇 / 图鉴点亮时间**，不是玩家获得时间（详见 `docs/DATA-RULES.md`）
 - `userGacha` = gachaId + num + createdAt/updatedAt/freeDrawAt；没有显式类型/名称
 - 福袋必出五星，但记录过期后**无法定位是哪只** → 卡片上用问号占位
 - 详细口径见 `docs/DATA-RULES.md`，待办见 `docs/TODO.md`「已知限制」

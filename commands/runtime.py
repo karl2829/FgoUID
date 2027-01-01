@@ -2726,7 +2726,7 @@ def userprofile_load(uid, mode: str = "year", year: int | None = None):
             gtype = {}
         from ..core.account_card import apply_owned_counts, refresh_first_obtain
 
-        # 老档案的 grid.ts 曾把图鉴 createdAt（实装日）当获得时间，读档时用 userSvt 覆盖
+        # 老档案的 grid.ts 曾把图鉴 createdAt（首次遭遇日）当获得时间，读档时用 userSvt 覆盖
         base = dict(stored)
         usv = meta.get("usv_raw") or {}
         if usv:

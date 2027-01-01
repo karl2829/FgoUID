@@ -59,7 +59,7 @@
 | 表 | 语义 | 关键字段 |
 |---|---|---|
 | `userSvt` | **当前持有的每一只从者副本** | `svtId` / `createdAt` / `treasureDeviceLv1`(宝具等级) |
-| `userSvtCollection` | **图鉴 + 羁绊**（历史累计/当前羁绊） | `svtId` / `createdAt` / `totalGetNum` / `getNum` / `friendshipRank`（当前羁绊等级）/ `friendshipExceedCount`（突破次数；普通上限 = `min(16, 10 + 次数)`，玛修 800100 上限 = `min(16, 5 + 次数)`） |
+| `userSvtCollection` | **图鉴 + 羁绊**（历史累计/当前羁绊；`createdAt` 是首次遭遇/图鉴点亮，不表示拥有） | `svtId` / `createdAt` / `totalGetNum` / `getNum` / `friendshipRank`（当前羁绊等级）/ `friendshipExceedCount`（突破次数；普通上限 = `min(16, 10 + 次数)`，玛修 800100 上限 = `min(16, 5 + 次数)`） |
 | `userGacha` | 每个卡池抽了多少 + 记录时间 | `gachaId` / `num` / `createdAt` / `updatedAt` / `freeDrawAt` |
 | `gachadrawhistory` | 逐抽记录（**只保留约 60 天**）；轮换系列可能返回多天/多个 `gachaId` 的行，行内 `gachaId` 可能缺失，需按卡池开放窗口过滤 | `gachaId` / `createdAt` / `giftType` / `objectId` |
 
@@ -91,19 +91,26 @@ usv_first[sid] = ts if prev is None else min(prev, ts)
 usv_np[sid] = usv_np.get(sid, 0) + int(r.get("treasureDeviceLv1") or 1)
 ```
 
-### 1.2 `userSvtCollection.createdAt` = 从者实装 / 图鉴登记日，**不是玩家获得时间**
+### 1.2 `userSvtCollection.createdAt` = **首次遭遇 / 图鉴点亮时间**，不是玩家获得时间
 
-实测（特斯拉）：`userSvtCollection.createdAt` = 2017-01-19（上线日），
-`userSvt.createdAt` = 2026-11-07（玩家实际抽到）。两者差近 10 年。
+游戏内把从者关系分成 **未遭遇 / 未契约 / 已契约**：玩家在剧情、战斗或支援中碰见从者，
+图鉴就会点亮（首次遭遇）；只有实际抽到或赠送/自选获得后才算契约（拥有）。
+`userSvtCollection.createdAt` 记录的是首次遭遇/图鉴点亮时间，可能早于获得时间，
+也**不是全服统一的从者实装日**（不同账号的遭遇时点不同）。
+
+实测（特斯拉）：游戏内获得时间显示 2026-11-07，与 `userSvt.createdAt` 一致；
+`userSvtCollection.createdAt` 是更早的 2017-01-19（首次遭遇），两者差近 10 年。
+太公望、尼莫也同样存在“先遭遇、后契约”的时间差。
 
 所以：
 
 - **全部记录/年度记录里的「获得时间」和排序一律用 `userSvt.createdAt`**（同 `svtId` 取 `min`）；
-  不能再拿图鉴 `createdAt` 去 `min` 兜底，否则会显示成实装日期。
-- 它**不会因为新抽到而更新**（巴泽特今天抽到，它的 createdAt/updatedAt 都没变），
-  「某只什么时候又抽到了」也不能靠它判断。
-- 它可靠的字段只有 `totalGetNum` / `getNum`（累计次数）。
-- 当前副本全卖掉的从者，真实首次获得时间无法还原；宁可显示「未知」，不要用实装日期冒充。
+  不能再拿图鉴 `createdAt` 去 `min` 兜底，否则会把遭遇日期显示成获得日期。
+- 它**不会因为新抽到而更新**；“某只什么时候获得/又抽到了”也不能靠它判断。
+- 它不能用来证明玩家曾经拥有、卖掉或变还过；只表示已经遭遇。自选/赠送/首次获得判断
+  不能拿它替代 `userSvt.createdAt`。
+- 它可靠的字段另有 `totalGetNum` / `getNum`（累计次数）。
+- 当前副本全卖掉的从者，真实首次获得时间无法还原；宁可显示「未知」，不要用遭遇/实装日期冒充。
 
 ### 1.3 `totalGetNum` = 累计获得次数（含重复、含已卖掉）
 

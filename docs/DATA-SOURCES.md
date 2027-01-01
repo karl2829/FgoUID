@@ -98,7 +98,7 @@ fgo<功能>
 ### 3.6 抽卡记录（当年 / 全部 / 时间轴）
 | 数据 | 来源 |
 |---|---|
-| 每只五星的获得时间/数量/宝具等级 | 用户档 `meta.coll_raw`（首次）+ `meta.usv_raw`（副本）+ `hist`（60 天逐抽）|
+| 每只五星的获得时间/数量/宝具等级 | 用户档 `meta.usv_raw`（获得/副本）+ `meta.coll_raw`（首次遭遇、累计次数）+ `hist`（60 天逐抽）|
 | 时间轴·近一年新增图鉴 | `model`/`meta.prev_model` 的 `grid_year` 中 `from=coll` 的首次获得条目（`svt_id` 全窗口去重；旧档缺 `from` 时退回按月不重复）|
 | 卡池名/类型/开池时间/UP 名单 | `gacha_names`（wiki Mooncell 卡池一览 + Atlas 回填 featured）|
 | 福袋判定 | `gacha_names.gacha_type = chargeStone` |

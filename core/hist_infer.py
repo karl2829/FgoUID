@@ -22,18 +22,18 @@ def _int(v) -> int:
         return 0
 
 
-def _infer_times(usv_row: dict | None, coll_row: dict | None) -> list[int]:
-    """所有可能用于定位获得时间的字段（去重，保留顺序）。
+def _infer_times(usv_row: dict | None) -> list[int]:
+    """当前副本的获得时间候选（去重，保留顺序）。
 
-    ``userSvt.updatedAt`` 可能是后来重复获得的时间，``createdAt`` /
-    ``collection.createdAt`` 才是首次获得时间；不能用单个字段代表全部。
+    ``userSvt.updatedAt`` 可能是后来重复获得的时间，``createdAt`` 是这只副本首次
+    获得时间；两者都属于契约/获得时间。**不包含** ``userSvtCollection.createdAt``，
+    那只是首次遭遇/图鉴点亮时间，可能早于实际获得，不能用于定位缺失抽卡记录。
     """
     out: list[int] = []
-    for row in (usv_row or {}, coll_row or {}):
-        for key in ("updatedAt", "createdAt"):
-            ts = _int(row.get(key))
-            if ts and ts not in out:
-                out.append(ts)
+    for key in ("updatedAt", "createdAt"):
+        ts = _int((usv_row or {}).get(key))
+        if ts and ts not in out:
+            out.append(ts)
     return out
 
 
@@ -115,7 +115,7 @@ def annotate(meta: dict, stats_list: list[dict],
             gained = cur - base - int(known.get(sid, 0))
             if gained <= 0:
                 continue
-            times = _infer_times(usv.get(str(sid)) or {}, row)
+            times = _infer_times(usv.get(str(sid)) or {})
             matches: list[dict] = []
             matched_ts = 0
             for x in same_year:

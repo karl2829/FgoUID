@@ -50,6 +50,27 @@ def test_annotate_infers_missing_five_from_snapshot(monkeypatch):
     assert 102 not in got
 
 
+def test_annotate_does_not_use_collection_encounter_time(monkeypatch):
+    """图鉴 createdAt 是首次遭遇时间，即使落在缺失窗口也不能当获得时间。"""
+    _fake_year(monkeypatch)
+    now = int(time.time())
+    meta = {
+        "sync": {"hist": {"1": [[1, 100, now - 1200]]},
+                 "nums": {"1": 606},
+                 "gacha_raw": [{"gachaId": "1", "createdAt": str(now - 2000)}]},
+        # 首次遭遇落在缺失窗口内，但 userSvt 的获得时间在窗口外。
+        "coll_raw": {"100": {"totalGetNum": "5", "createdAt": str(now - 1900)}},
+        "snapshots": {"2026": {}},
+        "usv_raw": {"100": {"createdAt": str(now - 5000),
+                            "updatedAt": str(now - 4000)}},
+    }
+    stats = [{"gid": "1", "cap_hit": True, "cap_missing": 100,
+              "num": 606, "draws": 506, "started_at": now - 2000,
+              "first_ts": now - 500, "inferred_five": []}]
+    hist_infer.annotate(meta, stats, {100: {"name": "A", "rarity": 5}})
+    assert stats[0]["inferred_five"] == []
+
+
 def test_annotate_requires_prior_snapshot(monkeypatch):
     _fake_year(monkeypatch)
     now = int(time.time())

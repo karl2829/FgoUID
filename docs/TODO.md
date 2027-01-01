@@ -114,7 +114,7 @@ AGENTS 已加“文档驱动开发”入口与“文档同步”硬规则。
 | 用途 | 字段 |
 |---|---|
 | 获得时间 | ✅ `userSvt.createdAt`（和游戏图鉴显示一致） |
-| 首次获得 | ❌ `userSvtCollection.createdAt` **不可用**（不随获得更新，值与上线日期吻合） |
+| 首次获得 | ❌ `userSvtCollection.createdAt` **不可用**（是首次遭遇/图鉴点亮时间，不随获得更新） |
 | 累计次数 | ✅ `userSvtCollection.totalGetNum` |
 | 宝具等级 | ✅ `userSvt.treasureDeviceLv1` |
 
@@ -241,7 +241,7 @@ Mooncell 上也确认 10 周年福袋关联 3 个池（10周年纪念福袋 + De
 | 字段 | 能不能用来判断「获得时间」 |
 |---|---|
 | `userSvt.createdAt` | ✅ **就是游戏图鉴显示的时间**（7 只交叉验证） |
-| `userSvtCollection.createdAt` | ❌ 不可用：巴泽特今天抽到，它的 createdAt/updatedAt 都没变；且数值与角色上线时间吻合 |
+| `userSvtCollection.createdAt` | ❌ 不可用：首次遭遇/图鉴点亮时间，不等于获得时间（2027-01-02 更正：也不是实装日） |
 | `userSvtCollection.totalGetNum` | ✅ 累计获得次数（含重复、含已卖） |
 | `userSvt.treasureDeviceLv1` | ✅ 宝具等级（当前副本数） |
 
