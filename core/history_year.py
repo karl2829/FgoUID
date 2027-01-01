@@ -818,8 +818,16 @@ def history_model(base_model: dict | None, data: dict | None,
                       and (eligible is None or s in eligible)]
             if not active:
                 continue
-            # 优先选择当前剩余多/首次年份早的从者，避免把某只的最后一张全塞进福袋
-            active.sort(key=lambda s: (-int(remaining.get(s, 0)),
+            # 优先选择首次获得时间落在该福袋开放窗口内的从者；福袋保底
+            # 选到窗口外才首次获得的从者会把当期真正出货的卡挤成歪卡。
+            def _in_bag_window(s: int) -> int:
+                ft = int(first_ts.get(s, 0))
+                st = int(p.get("ts") or 0)
+                en = int(p.get("ended_at") or 0)
+                return 0 if ft and st and ft >= st and (not en or ft <= en) else 1
+
+            active.sort(key=lambda s: (_in_bag_window(s),
+                                       -int(remaining.get(s, 0)),
                                        int(first_year.get(s, 9999))))
             sid = active[0]
             add_alloc(sid, y, int(p["gid"]), p["name"], p["kind"],
