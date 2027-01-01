@@ -93,3 +93,35 @@ def test_pool_draw_capacity_is_never_exceeded():
         per_pool[gid] = per_pool.get(gid, 0) + n
     assert per_pool.get(1, 0) <= 1
     assert sum(result["allocations"].values()) == 2
+
+
+def test_required_minimum_moves_a_copy_without_breaking_totals():
+    copies = {1: {"count": 2, "first_ts": 1}}
+    events = [
+        {"gid": 1, "draws": 100, "start": 1, "end": 100,
+         "rates": {1: 0.008}},
+        {"gid": 2, "draws": 11, "start": 1, "end": 100,
+         "rates": {1: 0.09}},
+    ]
+    result = infer_allocations(
+        copies, events,
+        required=[{"gid": 2, "eligible": {1}, "count": 1}])
+    assert sum(result["allocations"].values()) == 2
+    assert sum(v for (sid, gid), v in result["allocations"].items()
+               if gid == 2) >= 1
+    assert result["required_unmet"] == []
+
+
+def test_unplaceable_first_constraint_falls_back_to_later_pool():
+    # 首次窗口内的唯一池只有 1 抽，但两名从者都声称首获在此；必须保住总量并显式记录回退。
+    copies = {1: {"count": 1, "first_ts": 150}, 2: {"count": 1, "first_ts": 150}}
+    events = [
+        {"gid": 10, "draws": 1, "start": 100, "end": 200,
+         "rates": {1: 0.008, 2: 0.008}},
+        {"gid": 20, "draws": 10, "start": 300, "end": 400,
+         "rates": {1: 0.008, 2: 0.008}},
+    ]
+    result = infer_allocations(copies, events)
+    assert sum(result["allocations"].values()) == 2
+    assert result["unallocated"] == {}
+    assert result["first_fallback"]

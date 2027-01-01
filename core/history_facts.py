@@ -19,17 +19,28 @@ def _normal_cat(value: object) -> str:
 def fixed_copies(meta: dict, five_names: dict[int, str]) -> dict[int, dict]:
     """当前五星仓库副本数与首次获得时间（最早 createdAt）。"""
     out: dict[int, dict] = {}
-    coll = (meta or {}).get("coll_raw") or {}
-    usv = (meta or {}).get("usv_raw") or {}
+    meta = meta or {}
+    coll = meta.get("coll_raw") or {}
+    if not isinstance(coll, dict) or not coll:
+        snaps = meta.get("snapshots") or {}
+        if isinstance(snaps, dict) and snaps:
+            if isinstance(snaps.get("2026"), dict) and snaps.get("2026"):
+                coll = snaps["2026"]
+            else:
+                numeric = sorted((k for k in snaps if str(k).isdigit()),
+                                 key=lambda k: int(k))
+                if numeric:
+                    coll = snaps.get(numeric[-1]) or {}
+    usv = meta.get("usv_raw") or {}
     for sid_s, row in coll.items():
         try:
             sid = int(sid_s)
         except (TypeError, ValueError):
             continue
-        if sid not in five_names or not isinstance(row, dict):
+        if sid not in five_names:
             continue
         try:
-            count = int(row.get("totalGetNum") or 0)
+            count = int(row.get("totalGetNum") or 0) if isinstance(row, dict) else int(row or 0)
         except (TypeError, ValueError):
             count = 0
         if count <= 0:
@@ -122,7 +133,8 @@ def build_fact_events(pools: list[dict], draws: dict[int, int],
                       five_names: dict[int, str],
                       categories: dict[int, str], *,
                       copies: dict[int, dict] | None = None,
-                      allow_unobserved_up: bool = False) -> dict:
+                      allow_unobserved_up: bool = False,
+                      name_hints: dict[str, set[int]] | None = None) -> dict:
     """把卡池元数据 + 抽数固定成事件表，并返回审计计数。"""
     events: list[dict] = []
     audit = Counter()
@@ -145,6 +157,16 @@ def build_fact_events(pools: list[dict], draws: dict[int, int],
             continue
         feats = {int(s) for s in (pool.get("featured") or ()) if int(s) in five_names}
         avail = {int(s) for s in (pool.get("available") or ()) if int(s) in five_names}
+        if name_hints:
+            hinted = set()
+            for token, sids in name_hints.items():
+                if len(token) >= 2 and token in name:
+                    hinted |= {int(sid) for sid in sids
+                               if int(sid) in five_names}
+            if hinted and not hinted <= feats:
+                feats |= hinted
+                audit["pools_name_up_hint"] += 1
+                audit["draws_name_up_hint"] += n
         kind = classify_pool(ptype, name, feats, avail)
         if kind == "友情":
             audit["friend_draws_excluded"] += n
@@ -154,12 +176,14 @@ def build_fact_events(pools: list[dict], draws: dict[int, int],
         if missing_up:
             audit["pools_missing_up_lists"] += 1
             audit["draws_missing_up_lists"] += n
+        rate_pool = dict(pool)
+        rate_pool["featured"] = set(feats)
         if "福袋" in name or kind == KIND_BAG:
-            rates = _bag_rates(pool, n, five_names, copies)
+            rates = _bag_rates(rate_pool, n, five_names, copies)
             audit["bag_pools"] += 1
             audit["bag_draws"] += n
         else:
-            rates = _normal_rates(pool, five_names, categories)
+            rates = _normal_rates(rate_pool, five_names, categories)
             if missing_up and allow_unobserved_up and copies:
                 end = int(pool.get("closed_at") or pool.get("ended_at") or 0)
                 eligible = {int(sid) for sid, row in copies.items()

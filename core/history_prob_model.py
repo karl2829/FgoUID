@@ -31,19 +31,20 @@ def _first_year(ts: int, starts: dict) -> int:
 def build_history_output(base_model, data, want: int, meta: dict, *,
                          five_names: dict, all_pools: list[dict], starts: dict,
                          categories: dict[int, str], nums: dict[int, int],
-                         copies: dict[int, dict]) -> dict:
+                         copies: dict[int, dict], rb: dict | None = None,
+                         name_hints: dict[str, set[int]] | None = None) -> dict:
     """纯输出适配，便于不依赖 DB 的单测。"""
     gacha_cats = {"圣晶石常驻", "常驻", "期间限定", "剧情限定",
                   "圣晶石期间限定", "常驻（圣晶石）"}
     hard_rows: list[dict] = []
     gacha_copies: dict[int, dict] = {}
+    # 非抽卡分类（例如通关报酬）全部是固定赠送；其余副本进入概率分配。
     for sid, row in (copies or {}).items():
         count = int((row or {}).get("count") or 0)
         if count <= 0:
             continue
+        first_ts = int((row or {}).get("first_ts") or 0)
         if str(categories.get(int(sid), "") or "") not in gacha_cats:
-            # 非抽卡来源（如通关报酬）是固定事实，不参与卡池分配。
-            first_ts = int((row or {}).get("first_ts") or 0)
             hard_rows.append({
                 "sid": int(sid), "year": _first_year(first_ts, starts),
                 "gid": 0, "name": "通关报酬" if str(
@@ -51,13 +52,129 @@ def build_history_output(base_model, data, want: int, meta: dict, *,
                 "kind": "赠送", "source": "gift", "count": count,
                 "conf": 1.0, "ts": first_ts,
             })
+        else:
+            gacha_copies[int(sid)] = dict(row)
+
+    def _sub_hard(sid: int, count: int) -> None:
+        row = gacha_copies.get(int(sid))
+        if not row:
+            return
+        row["count"] = max(0, int(row.get("count") or 0) - int(count))
+        if row["count"] <= 0:
+            gacha_copies.pop(int(sid), None)
+
+    info = rb if isinstance(rb, dict) else {}
+    hard_by_sid: dict[int, int] = defaultdict(int)
+    # 侧车已确认的赠送/自选是硬事实。
+    for item in info.get("supplement") or []:
+        if not isinstance(item, dict):
             continue
-        gacha_copies[int(sid)] = dict(row)
+        src = str(item.get("src") or "")
+        if src not in ("gift", "pick", "self"):
+            continue
+        try:
+            sid = int(item.get("svt_id") or 0)
+            n = int(item.get("count") or 0)
+            y = int(item.get("year") or 0)
+        except (TypeError, ValueError):
+            continue
+        if not sid or n <= 0 or sid not in five_names:
+            continue
+        hard_rows.append({
+            "sid": sid, "year": y, "gid": 0, "name": "赠送" if src == "gift" else "自选",
+            "kind": "赠送" if src == "gift" else "自选", "source": src,
+            "count": n, "conf": 1.0, "ts": int(item.get("ts") or 0),
+        })
+        hard_by_sid[sid] += n
+        _sub_hard(sid, n)
+    # 侧车未定位的自选机会：按候选年份和年度自选次数硬分配。
+    try:
+        from .history_year import _pick_windows
+        pick_windows = _pick_windows()
+    except Exception:
+        pick_windows = {}
+    pick_used: dict[int, int] = defaultdict(int)
+    for key, row in (info.get("servants") or {}).items():
+        if not isinstance(row, dict):
+            continue
+        if str(row.get("unlocated_reason") or "") != "self_select_candidate":
+            continue
+        try:
+            sid = int(key)
+            left = int(row.get("unlocated") or 0)
+        except (TypeError, ValueError):
+            continue
+        cands = []
+        for c in row.get("unlocated_candidates") or []:
+            if isinstance(c, dict):
+                try:
+                    cands.append(int(c.get("year") or 0))
+                except (TypeError, ValueError):
+                    pass
+        for y in sorted({y for y in cands if y > 0}):
+            if left <= 0:
+                break
+            cap = int((pick_windows.get(y) or {}).get("count") or 0)
+            room = max(0, cap - pick_used.get(y, 0))
+            n = min(left, room)
+            if n <= 0:
+                continue
+            hard_rows.append({
+                "sid": sid, "year": y, "gid": 0, "name": "自选", "kind": "自选",
+                "source": "pick", "count": n, "conf": 1.0,
+                "ts": int((pick_windows.get(y) or {}).get("start") or 0),
+            })
+            hard_by_sid[sid] += n
+            pick_used[y] += n
+            left -= n
+            _sub_hard(sid, n)
+    # 补齐副本数（极少数侧车重复计数时不把负库存写成缺失）
+    for sid, n in hard_by_sid.items():
+        total = sum(int(r["count"]) for r in hard_rows if int(r["sid"]) == sid)
+        if total > int((copies.get(sid) or {}).get("count") or 0):
+            # 回退：不重复记赠送/自选，保持总量
+            hard_rows = [r for r in hard_rows if not (int(r["sid"]) == sid)]
+            gacha_copies[sid] = dict(copies.get(sid) or {})
     built = build_fact_events(
         all_pools, nums, five_names, categories,
-        copies=gacha_copies, allow_unobserved_up=True)
+        copies=gacha_copies, allow_unobserved_up=True,
+        name_hints=name_hints)
     events = built["events"]
-    result = infer_allocations(gacha_copies, events)
+    required = []
+    for e in events:
+        if not (e.get("kind") == KIND_BAG or "福袋" in str(e.get("name") or "")):
+            continue
+        elig = {int(x) for x in (e.get("featured") or ())}
+        elig |= {int(x) for x in (e.get("available") or ())}
+        elig |= set((e.get("rates") or {}).keys())
+        if elig:
+            required.append({
+                "gid": int(e["gid"]), "eligible": elig,
+                "count": max(1, int(e.get("draws") or 0) // 11),
+            })
+    try:
+        from .pity_history import (load_phases, min_guaranteed_outputs,
+                                   phase_for_pool)
+        phases = load_phases()
+    except Exception:
+        phases = []
+    if phases:
+        for e in events:
+            if e.get("kind") == KIND_BAG or "福袋" in str(e.get("name") or ""):
+                continue
+            gid = int(e.get("gid") or 0)
+            draws = int(e.get("draws") or 0)
+            start = int(e.get("start") or 0)
+            try:
+                need = int(min_guaranteed_outputs(
+                    phase_for_pool(phases, gid, start), draws))
+            except Exception:
+                need = 0
+            feats = {int(x) for x in (e.get("featured") or ())
+                     if int(x) in (e.get("rates") or {})}
+            if need > 0 and feats:
+                required.append({"gid": gid, "eligible": feats, "count": need})
+    result = infer_allocations(gacha_copies, events, required=required)
     by_gid = {int(e["gid"]): e for e in events}
     pool_year = {}
     for e in events:
@@ -83,13 +200,14 @@ def build_history_output(base_model, data, want: int, meta: dict, *,
                   for sid, row in copies.items()}
     year_rows = [r for r in rows if r["year"] == int(want)]
 
-    groups: dict[int, dict] = {}
+    groups: dict[object, dict] = {}
     for r in year_rows:
         gid = r["gid"]
-        g = groups.get(gid)
+        gkey = gid if gid else (0, r["source"])
+        g = groups.get(gkey)
         if g is None:
             e = by_gid.get(gid) or {}
-            g = groups[gid] = {
+            g = groups[gkey] = {
                 "gid": gid, "name": r["name"], "kind": r["kind"],
                 "draws": int(e.get("draws") or 0), "cards": [],
                 "ts": int(e.get("start") or r.get("ts") or 0),
@@ -178,6 +296,9 @@ def build_history_output(base_model, data, want: int, meta: dict, *,
         "_unallocated": result.get("unallocated") or {},
         "_probability_prior_audit": built.get("audit") or {},
         "_probability_capacity_repairs": int(result.get("capacity_repairs") or 0),
+        "_probability_required_repairs": int(result.get("required_repairs") or 0),
+        "_probability_required_unmet": result.get("required_unmet") or [],
+        "_probability_first_fallback": result.get("first_fallback") or [],
     })
     out.pop("last_five", None)
     out.pop("_incomplete", None)
@@ -203,7 +324,31 @@ def history_model_prob(base_model, data, year: int, meta: dict) -> dict:
     nums = yr._gacha_nums(meta)
     copies = fixed_copies(meta, five_names)
     categories = _load_categories(yr, set(five_names))
+    name_hints: dict[str, set[int]] = defaultdict(set)
+    try:
+        from .db import _conn
+        con = _conn()
+        try:
+            rows = con.execute(
+                "SELECT id, name_cn, aliases FROM servant_entities WHERE rarity=5"
+            ).fetchall()
+            for row in rows:
+                try:
+                    sid = int(row["id"])
+                except (TypeError, ValueError, KeyError):
+                    continue
+                vals = [str(row["name_cn"] or "")]
+                vals.extend(str(row["aliases"] or "").replace("，", ",").split(","))
+                for val in vals:
+                    val = val.strip()
+                    if len(val) < 2 or val.isdigit() or val not in val.strip("0123456789"):
+                        continue
+                    name_hints[val].add(sid)
+        finally:
+            con.close()
+    except Exception:
+        name_hints = {}
     return build_history_output(
         base_model, data, want, meta, five_names=five_names,
         all_pools=all_pools, starts=starts, categories=categories,
-        nums=nums, copies=copies)
+        nums=nums, copies=copies, rb=data, name_hints=name_hints)
