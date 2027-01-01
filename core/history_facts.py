@@ -52,6 +52,12 @@ def fixed_copies(meta: dict, five_names: dict[int, str]) -> dict[int, dict]:
                 first_ts = int(row_usv.get("createdAt") or 0)
             except (TypeError, ValueError):
                 first_ts = 0
+            # 活动赠送/临时加入可能只把 totalGetNum 记 1，但宝具等级已经是 NP5。
+            # 最低副本数不得小于当前宝具等级，否则 NP5 赠送会被拆成未分配副本。
+            try:
+                count = max(count, int(row_usv.get("treasureDeviceLv1") or 0))
+            except (TypeError, ValueError):
+                pass
         out[sid] = {"count": count, "first_ts": first_ts}
     return out
 
@@ -133,8 +139,7 @@ def build_fact_events(pools: list[dict], draws: dict[int, int],
                       five_names: dict[int, str],
                       categories: dict[int, str], *,
                       copies: dict[int, dict] | None = None,
-                      allow_unobserved_up: bool = False,
-                      name_hints: dict[str, set[int]] | None = None) -> dict:
+                      allow_unobserved_up: bool = False) -> dict:
     """把卡池元数据 + 抽数固定成事件表，并返回审计计数。"""
     events: list[dict] = []
     audit = Counter()
@@ -157,16 +162,6 @@ def build_fact_events(pools: list[dict], draws: dict[int, int],
             continue
         feats = {int(s) for s in (pool.get("featured") or ()) if int(s) in five_names}
         avail = {int(s) for s in (pool.get("available") or ()) if int(s) in five_names}
-        if name_hints:
-            hinted = set()
-            for token, sids in name_hints.items():
-                if len(token) >= 2 and token in name:
-                    hinted |= {int(sid) for sid in sids
-                               if int(sid) in five_names}
-            if hinted and not hinted <= feats:
-                feats |= hinted
-                audit["pools_name_up_hint"] += 1
-                audit["draws_name_up_hint"] += n
         kind = classify_pool(ptype, name, feats, avail)
         if kind == "友情":
             audit["friend_draws_excluded"] += n

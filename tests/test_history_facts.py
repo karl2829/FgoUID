@@ -99,3 +99,25 @@ def test_fixed_copies_falls_back_to_snapshot_when_current_inventory_missing():
     meta = {"snapshots": {"2026": {"1": {"totalGetNum": 4}}},
             "usv_raw": {"1": {"createdAt": 123}}}
     assert fixed_copies(meta, {1: "甲"}) == {1: {"count": 4, "first_ts": 123}}
+
+
+def test_pool_name_does_not_inject_a_same_named_servant_into_featured():
+    pools = [{
+        "id": 77, "name": "阿尔托莉雅推荐召唤", "gacha_type": "stone",
+        "featured": {20}, "available": set(),
+        "started_at": 1, "ended_at": 2,
+    }]
+    result = build_fact_events(
+        pools, {77: 100}, {10: "阿尔托莉雅", 20: "其他"},
+        {10: "期间限定", 20: "期间限定"})
+    event = result["events"][0]
+    assert event["featured"] == {20}
+    assert 10 not in event["rates"]
+
+
+def test_fixed_copies_uses_np_level_when_total_get_num_underreports():
+    meta = {
+        "coll_raw": {"1": {"totalGetNum": 1}},
+        "usv_raw": {"1": {"createdAt": 123, "treasureDeviceLv1": 5}},
+    }
+    assert fixed_copies(meta, {1: "甲"}) == {1: {"count": 5, "first_ts": 123}}

@@ -1161,8 +1161,15 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
     except Exception:
         bag_pools_win = []
     bag_groups = [e for e in year_pools if e.get("kind") == "福袋"]
+
+    def _bag_times_of(events: list[dict]) -> int:
+        return sum(max(0, math.ceil(int(e.get("draws") or 0) / 11.0))
+                   for e in events)
+
     year_stat = {
-        "bag_times": len(bag_pools_win) or len(bag_groups),  # 福袋次数（含未定位）
+        # 福袋次数按 11 抽一次购买累计，不是按卡池个数。
+        "bag_times": _bag_times_of([{"draws": gacha_num.get(g, 0)}
+                                    for g in bag_pools_win]) or _bag_times_of(bag_groups),
         "bag_unknown": len([e for e in bag_groups if e.get("unknown")]),
         "total": sum(int(c.get("count") or 1) for c in yg),
         "up": ycount["up"], "off": ycount["off"], "bag": ycount["bag"],
@@ -1193,7 +1200,7 @@ def card_model(rep: dict, histories: dict[str, list[dict]], mode: str = "year",
         year_pools.sort(key=lambda e: -int(e.get("ts") or 0))
         # 占位组是在统计之后才加的，这里补算福袋次数和未定位数
         _bags = [e for e in year_pools if e.get("kind") == "福袋"]
-        year_stat["bag_times"] = len(_bags)
+        year_stat["bag_times"] = _bag_times_of(_bags)
         year_stat["bag_unknown"] = len([e for e in _bags if e.get("unknown")])
     except Exception:
         pass

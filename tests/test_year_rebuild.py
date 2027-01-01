@@ -881,7 +881,7 @@ def test_historical_year_model_uses_rebuild_summary_without_fake_draws(monkeypat
     from core.account_card import card_html, card_model
 
     monkeypatch.setattr(year_rebuild, "_load_context", lambda: (
-        {100100: "阿尔托莉雅", 402900: "阿喀琉斯"},
+        {404300: "太公望", 402900: "阿喀琉斯"},
         [{"id": 5002329, "name": "池", "gacha_type": "limited",
           "started_at": _ts(2023, 1, 1), "ended_at": _ts(2024, 1, 1),
           "featured": {402900}, "available": set()}],
@@ -902,12 +902,12 @@ def test_historical_year_model_uses_rebuild_summary_without_fake_draws(monkeypat
                    "bag_unknown": 0},
         "supplement": [
             {"year": 2023, "month": "2023-02", "count": 2, "src": "normal",
-             "svt_id": 100100, "name": "阿尔托莉雅", "ts": 1675922400},
+             "svt_id": 404300, "name": "太公望", "ts": 1675922400},
             {"year": 2023, "month": "2023-05", "count": 1, "src": "up",
              "svt_id": 402900, "name": "阿喀琉斯", "ts": 1683968400},
         ],
         "servants": {
-            "100100": {"name": "阿尔托莉雅", "known": {"2023": 2},
+            "404300": {"name": "太公望", "known": {"2023": 2},
                        "inferred": {}, "unlocated": 0},
             "402900": {"name": "阿喀琉斯", "known": {},
                        "inferred": {"2023": 1},
@@ -918,8 +918,8 @@ def test_historical_year_model_uses_rebuild_summary_without_fake_draws(monkeypat
         },
     }
     meta = {
-        "snapshots": {"2026": {"100100": 2, "402900": 1}},
-        "usv_raw": {"100100": {"createdAt": _ts(2023, 2, 1)},
+        "snapshots": {"2026": {"404300": 2, "402900": 1}},
+        "usv_raw": {"404300": {"createdAt": _ts(2023, 2, 1)},
                     "402900": {"createdAt": _ts(2023, 5, 1)}},
         "sync": {"nums": {"5002329": 44}},
     }
@@ -933,7 +933,7 @@ def test_historical_year_model_uses_rebuild_summary_without_fake_draws(monkeypat
                for g in hm["year_pools"] for c in g.get("cards") or []) == 3
     assert "历史重建" in html and "估算准确率" in html
     assert "五星统计" in html
-    assert "阿尔托莉雅" not in html and "阿喀琉斯" not in html
+    assert "太公望" not in html and "阿喀琉斯" not in html
     assert "抽数/出货率不可用" not in html
     assert "最近出金" not in html
     assert "{{" not in html
@@ -1007,14 +1007,16 @@ def test_historical_model_baseline_bag_self_and_closure(monkeypatch):
     bag25 = sum(int(c["count"]) for g in h25["year_pools"]
                 for c in g["cards"] if c.get("src") == "bag")
     assert h25["year_stat"]["bag_times"] == 2
-    # 2025 福袋A 的名单只有阿尔托莉雅；她的自选副本不能被改写，最终从
-    # 她的 2016-2019 基线里释放 1 张给福袋，所以两个福袋都能保证。
+    # 2025 福袋A 的名单只有阿尔托莉雅；最终从她的 2016-2019 基线里释放
+    # 1 张给福袋，所以两个福袋都能保证。
     assert bag25 >= 2
     picks = [int(c["count"])
              for h in (h24, h25)
              for g in h["year_pools"] for c in g["cards"]
              if c.get("src") == "pick"]
-    assert sum(picks) >= 2
+    # 阿尔托莉雅首次获得在 2016，远早于 2024/2025 自选窗口；按“开图鉴/未拥有”
+    # 先验，这些已拥有从者的额外副本不应再推断为自选。
+    assert sum(picks) == 0
 
 
 def test_historical_model_2027_new_user_does_not_force_2026_exact(monkeypatch):
