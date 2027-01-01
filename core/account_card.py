@@ -3475,7 +3475,14 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 is_up = bool(row.get("has_up"))
                 if is_up:
                     pdraws = inv.get(sid, 0)
-                    draw_text = f"{pdraws:,}抽" if pdraws else "—"
+                    if pdraws:
+                        draw_text = f"{pdraws:,}抽"
+                    else:
+                        # 多 UP / 特殊 / 福袋等没有单 UP 投入行时，仍展示
+                        # 该从者实际来源池的抽数，不能显示成“没有数据”。
+                        pdraws = sum(int(v or 0) for v in
+                                     (row.get("source_pool_draws") or {}).values())
+                        draw_text = f"池{pdraws:,}抽" if pdraws else "—"
                 else:
                     pdraws = sum(int(v or 0) for v in
                                  (row.get("source_pool_draws") or {}).values())
@@ -3865,7 +3872,11 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         "POOL_DRAWS": f"{model['pool_draws']:,}",
         "YEAR": str(model["year"]),
         "TITLE_YEAR": model.get("title_year", str(model["year"])),
-        "EXP_NOTE": ("实验性功能，数据不一定准确" if is_year else ""),
+        "EXP_NOTE": (
+            ("实验性功能，数据不一定准确"
+             + (f' · 2020前基线 {int(model.get("_baseline_total") or 0)} 骑'
+                if int(model.get("_baseline_total") or 0) > 0 else ""))
+            if is_year else ""),
         "TODAY": _stamp(model)[0],
         "DATA_AT": _stamp(model)[1],
         "DATA_CLS": "warn" if _stamp(model)[2] else "",

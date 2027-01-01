@@ -843,3 +843,134 @@ def test_historical_year_model_uses_rebuild_summary_without_fake_draws(monkeypat
     assert "抽数/出货率不可用" not in html
     assert "最近出金" not in html
     assert "{{" not in html
+
+
+def test_historical_model_baseline_bag_self_and_closure(monkeypatch):
+    """2016-2019 老五星基线、福袋保证、自选覆盖和总量闭合。"""
+    from core.account_card import card_model
+
+    pools = [
+        {"id": 6001, "name": "2016 老池", "gacha_type": "limited",
+         "started_at": _ts(2016), "ended_at": _ts(2017),
+         "featured": {100100}, "available": set()},
+        {"id": 6002, "name": "2023 池", "gacha_type": "limited",
+         "started_at": _ts(2023), "ended_at": _ts(2024),
+         "featured": {402900}, "available": set()},
+        {"id": 6003, "name": "2024 池", "gacha_type": "limited",
+         "started_at": _ts(2024), "ended_at": _ts(2025),
+         "featured": {1000300}, "available": set()},
+        {"id": 6004, "name": "2025 福袋A", "gacha_type": "chargeStone",
+         "started_at": _ts(2025), "ended_at": _ts(2026),
+         "featured": {100100}, "available": set()},
+        {"id": 6005, "name": "2025 福袋B", "gacha_type": "chargeStone",
+         "started_at": _ts(2025), "ended_at": _ts(2026),
+         "featured": {402900}, "available": set()},
+    ]
+    monkeypatch.setattr(year_rebuild, "_load_context", lambda: (
+        {100100: "阿尔托莉雅", 402900: "阿喀琉斯",
+         1000300: "瞑生院祈荒"}, pools, STARTS))
+    rep = {
+        "userGame": [{"userId": 1, "name": "基线测试", "lv": 1}],
+        "userItem": [], "userSvt": [], "userSvtCollection": [],
+        "userGacha": [], "userQuest": [], "userDeck": [],
+    }
+    base = card_model(rep, {}, "year")
+    rb = {
+        "period": {"start": 2020, "end": 2027, "partial_end": True},
+        "detail_available": True,
+        "years": {"2025": {"confirmed": 2, "inferred": 0, "total": 2,
+                           "bag_unknown": 0, "partial": False}},
+        "totals": {"confirmed": 2, "inferred": 0, "unlocated": 2,
+                   "unlocated_self_select": 2, "bag_unknown": 0},
+        "supplement": [],
+        "servants": {
+            "100100": {"name": "阿尔托莉雅", "known": {},
+                       "inferred": {}, "unlocated": 2,
+                       "unlocated_reason": "self_select_candidate",
+                       "unlocated_candidates": [{"year": 2024},
+                                                {"year": 2025}]},
+            "402900": {"name": "阿喀琉斯", "known": {"2023": 3},
+                       "inferred": {}, "unlocated": 0},
+            "1000300": {"name": "瞑生院祈荒", "known": {"2024": 2},
+                        "inferred": {}, "unlocated": 0},
+        },
+    }
+    meta = {
+        "snapshots": {"2026": {"100100": 10, "402900": 3,
+                               "1000300": 2}},
+        "usv_raw": {"100100": {"createdAt": _ts(2016)},
+                    "402900": {"createdAt": _ts(2023)},
+                    "1000300": {"createdAt": _ts(2024)}},
+        "sync": {"nums": {"6001": 3000, "6002": 300, "6003": 200,
+                          "6004": 11, "6005": 11}},
+    }
+    h24 = year_rebuild.history_model(base, rb, 2024, meta=meta)
+    h25 = year_rebuild.history_model(base, rb, 2025, meta=meta)
+    for h in (h24, h25):
+        assert h["_target_total"] == h["_allocated_total"] == 15
+        assert h["_baseline_total"] == 8
+        assert not any(g.get("kind") == "未知" for g in h["year_pools"])
+    bag25 = sum(int(c["count"]) for g in h25["year_pools"]
+                for c in g["cards"] if c.get("src") == "bag")
+    assert h25["year_stat"]["bag_times"] == 2
+    assert bag25 >= 2
+    picks = [int(c["count"])
+             for h in (h24, h25)
+             for g in h["year_pools"] for c in g["cards"]
+             if c.get("src") == "pick"]
+    assert sum(picks) >= 2
+
+
+def test_historical_model_2027_new_user_does_not_force_2026_exact(monkeypatch):
+    """2027 新接入且无 2026 快照/模型时，2026 只按规则推断，不强制精确。"""
+    from core.account_card import card_model
+
+    pools = [
+        {"id": 6101, "name": "2023 池", "gacha_type": "limited",
+         "started_at": _ts(2023), "ended_at": _ts(2024),
+         "featured": {402900}, "available": set()},
+        {"id": 6102, "name": "2024 池", "gacha_type": "limited",
+         "started_at": _ts(2024), "ended_at": _ts(2025),
+         "featured": {1000300}, "available": set()},
+    ]
+    monkeypatch.setattr(year_rebuild, "_load_context", lambda: (
+        {402900: "阿喀琉斯", 1000300: "瞑生院祈荒"}, pools, STARTS))
+    rep = {
+        "userGame": [{"userId": 1, "name": "2027新用户", "lv": 1}],
+        "userItem": [], "userSvt": [], "userSvtCollection": [],
+        "userGacha": [], "userQuest": [], "userDeck": [],
+    }
+    base = card_model(rep, {}, "year")
+    base["year"] = 2027
+    base.pop("_saved_at", None)
+    base.pop("year_pools", None)
+    rb = {
+        "period": {"start": 2020, "end": 2027, "partial_end": True},
+        "detail_available": True,
+        "years": {"2026": {"confirmed": 1, "inferred": 2, "total": 3,
+                           "bag_unknown": 0, "partial": False}},
+        "supplement": [], "servants": {},
+        "totals": {"confirmed": 1, "inferred": 2, "unlocated": 0,
+                   "unlocated_self_select": 0, "bag_unknown": 0},
+    }
+    meta = {
+        "snapshots": {"2027": {"402900": 2, "1000300": 2}},
+        "usv_raw": {"402900": {"createdAt": _ts(2023)},
+                    "1000300": {"createdAt": _ts(2024)}},
+        "sync": {"nums": {"6101": 300, "6102": 200}},
+        "current_year": 2027,
+    }
+    hm = year_rebuild.history_model(base, rb, 2026, meta=meta)
+    assert hm["_snapshot_from"] == "current"
+    assert hm["_target_snapshot_year"] == 2027
+    assert "2026" not in hm["_exact_years"]
+    assert hm["_target_total"] == hm["_allocated_total"] == 4
+    assert not any(g.get("kind") == "未知" for g in hm["year_pools"])
+    # 2026 没有抽数可以没有卡；年度总量应在有抽数的 2023/2024 年闭合
+    total_cards = 0
+    for y in range(2020, 2027):
+        hy = year_rebuild.history_model(base, rb, y, meta=meta)
+        total_cards += sum(max(1, int(c.get("count") or 1))
+                           for g in hy.get("year_pools") or []
+                           for c in g.get("cards") or [])
+    assert total_cards == 4

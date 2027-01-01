@@ -1823,3 +1823,11 @@ def build_for_account(account, now: int | None = None) -> dict | None:
         data["bind_baseline"] = old["bind_baseline"]
     save(account, data)
     return data
+
+
+def history_model(base_model: dict | None, data: dict | None,
+                  year: int, meta: dict | None = None) -> dict:
+    """委托给按 FGO 卡池规则构建的闭合历史模型。"""
+    from .history_year import history_model as _history_model
+
+    return _history_model(base_model, data, year, meta=meta)
