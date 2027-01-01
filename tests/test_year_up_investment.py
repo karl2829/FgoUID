@@ -380,3 +380,23 @@ def test_year_up_investment_includes_multi_and_special_pools_with_cards():
     assert rows[100]["output"] == {"count": 1}
     assert rows[200]["output"] == {"count": 2}
     assert [x["gid"] for x in rows[200]["pool_draws"]] == [12]
+
+
+def test_closed_history_up_pool_without_card_is_no_not_uncertain():
+    """闭合历史模型里，UP 池无卡就是 0 个，不能仍显示未确认。"""
+    from core.account_card import year_up_investment
+
+    model = {
+        "mode": "year",
+        "_history_model": True,
+        "_historical_rebuild": True,
+        "grid": [{"svt_id": 100, "np": 5}],
+        "year_pool_draws": [{"gid": 1, "draws": 337}],
+        "year_pools": [],
+    }
+    gacha = {1: {"kind": "限定", "featured": {100}, "name": "池"}}
+    svt = {100: {"name": "目标", "rarity": 5}}
+    rows = year_up_investment(model, gacha, svt)
+    assert len(rows) == 1
+    assert rows[0]["output"] is None
+    assert rows[0]["obtain"] == "no"
