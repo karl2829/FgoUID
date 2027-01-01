@@ -550,6 +550,50 @@ def test_repair_invalid_off_only_converts_non_standard_off():
     assert alloc[1]["source"] == "off" and alloc[1]["gid"] == 1
 
 
+def test_repair_invalid_off_moves_to_real_year_or_old_baseline():
+    from core.history_year import _repair_invalid_off
+
+    alloc = [
+        {"sid": 1, "year": 2023, "source": "off", "gid": 1, "name": "旧池",
+         "kind": "限定", "count": 1},
+        {"sid": 2, "year": 2023, "source": "off", "gid": 1, "name": "旧池",
+         "kind": "限定", "count": 1},
+    ]
+    base = {1: 4}
+    totals = {1: 5, 2: 1}
+    first_year = {1: 2019, 2: 2021}
+    real = {"sid": 2, "year": 2021, "source": "up", "gid": 9,
+            "name": "真池", "kind": "限定", "weight": 1.0, "cap": 10,
+            "ts": 1, "fallback": False}
+
+    def lookup(sid, year):
+        return [real] if sid == 2 and year == 2021 else []
+
+    _repair_invalid_off(alloc, {1: "期间限定", 2: "期间限定"}, lookup,
+                        first_year=first_year, snapshot_year=2026,
+                        base_by_sid=base, totals=totals)
+    assert alloc[0]["count"] == 0 and base[1] == 5
+    assert alloc[1]["year"] == 2021 and alloc[1]["gid"] == 9
+    assert alloc[1]["source"] == "up"
+
+
+def test_repair_invalid_off_uses_real_featured_pool_as_last_resort():
+    from core.history_year import _repair_invalid_off
+
+    alloc = [{"sid": 3, "year": 2025, "source": "unknown", "gid": 0,
+              "name": "来源未确定", "kind": "未知", "count": 1},
+             {"sid": 4, "year": 2025, "source": "unknown", "gid": 0,
+              "name": "来源未确定", "kind": "未知", "count": 1}]
+    pool = {"gid": 99, "name": "真实UP池", "kind": "限定", "year": 2025, "ts": 1}
+    _repair_invalid_off(alloc, {3: "期间限定", 4: "期间限定"},
+                        lambda sid, y: [], snapshot_year=2026,
+                        featured_lookup=lambda sid: [pool] if sid == 3 else [])
+    assert alloc[0]["source"] == "up" and alloc[0]["gid"] == 99
+    assert alloc[0]["name"] == "真实UP池"
+    # 没有任何真实可查的从者池时，仍保留兜底，不能硬编造。
+    assert alloc[1]["source"] == "unknown"
+
+
 def test_history_model_title_year_follows_requested_year():
     """历史年度卡右上角必须显示请求年份，不能继承基础模型的当前年份。"""
     from core.history_year import history_model
