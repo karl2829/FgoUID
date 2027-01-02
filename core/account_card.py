@@ -3685,9 +3685,15 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 key = r.get("group_key") or (0, str(r.get("group_name") or ""))
                 g = buckets.get(key)
                 if g is None:
+                    gid = 0
+                    if isinstance(key, tuple) and key:
+                        try:
+                            gid = int(key[0] or 0)
+                        except (TypeError, ValueError):
+                            gid = 0
                     g = buckets[key] = {
                         "name": str(r.get("group_name") or ""),
-                        "rows": [],
+                        "gid": gid, "rows": [],
                     }
                 g["rows"].append(r)
             units = sorted(
@@ -3705,6 +3711,8 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 if not cards:
                     continue
                 name = g["name"] or ("福袋" if cat == "bag" else "赠送 / 自选")
+                if cat == "bag" and g["name"]:
+                    name = _short_name(g["name"], None, int(g.get("gid") or 0), "福袋")
                 out.append(
                     '<div class="yspool grouppool">'
                     f'<div class="ypname">{esc(name)}</div>'
