@@ -65,7 +65,7 @@ python3 tools/annual_snapshot.py --year 2026 --apply
 ### 1.4 年度重建已移除（不改写年度快照）
 
 - `core/year_rebuild.py`、`core/history_year.py` 和年度重建侧车已删除；首次接入/同步不再生成年度重建后台任务。
-- 历史年度卡按需由 `core/history_prob_model.py`（概率模型 v4）根据固定库存/首抽/抽数/卡池概率生成；输出按从者的来源概率/期望与年度期望汇总，年度总数只作为输出，不设「未定」硬类别。
+- 历史年度卡按需由 `core/history_prob_model.py`（概率模型 v4）根据固定库存/首抽/抽数/卡池概率生成；当前/上一年度精确年卡中的抽卡来源是固定证据，输出按从者的来源概率/期望与年度期望汇总，年度总数只作为输出，不设「未定」硬类别。模型实现与后续提升路线见 [PROBABILITY-MODEL.md](PROBABILITY-MODEL.md)。
 - 旧侧车中仅 `pick/self/bag` 等可验证固定事件迁移到 `core/gacha_facts.py`；`known/inferred/assigned_pool/unlocated`、年度总数、`up/normal` 补充全部丢弃。
 - 不写入 `meta.snapshots`；正式 `snapshots` 仍只由真实登录观测值更新；概率推断不混入月度统计与命中率。
 
