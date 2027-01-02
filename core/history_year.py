@@ -1628,6 +1628,8 @@ def history_model(base_model: dict | None, data: dict | None,
     year_stat.setdefault("self", 0)
     year_stat.setdefault("total", 0)
     year_stat.setdefault("bag_times", 0)
+    year_stat["draws"] = int(year_stat["up"] + year_stat["off"])
+    year_stat["rate"] = (year_stat["up"] / year_stat["draws"] * 100.0) if year_stat["draws"] else 0.0
 
     # 准确率：逐副本置信度加权
     conf_sum = sum(float(a.get("conf") or 0) * int(a["count"]) for a in rows)
