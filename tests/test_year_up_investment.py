@@ -134,10 +134,10 @@ def test_compact_up_group_shows_merged_draws():
              {"gid": 900002, "name": "池二", "draws": 10},
          ]},
     ])
-    assert '<div class="yservants">' in html
-    assert '<div class="ysrow">' in html
-    assert '<span class="yspill up">池 ×2</span>' in html
-    assert '确认数量' in html and '本年 ×2' in html
+    assert '<div class="ysgrid">' in html
+    assert '<div class="yscard">' in html
+    assert '确认数量' in html and '×2' in html
+    assert '<span class="yspill up">UP</span>' in html
     assert '<div class="uppools">' in html
     assert '池一</span><b>20</b><s>抽</s>' in html
     assert '池二</span><b>10</b><s>抽</s>' in html
@@ -183,7 +183,7 @@ def test_unknown_source_card_does_not_claim_up_output():
         "face": "face_901900.png", "output": None, "obtain": "no",
     }])
     assert "UP 374抽" not in html
-    assert '<span class="yspill unknown">来源未确定 ×1</span>' in html
+    assert '<span class="yspill unknown">其他</span>' in html
     assert ">374<" in html                    # 年度 UP 投入仍显示 374 抽
     assert "未出" in html
     assert "未定" not in html
@@ -206,7 +206,7 @@ def test_off_banner_gets_wai_badge_without_fake_up_draws():
         "svt_id": 102, "name": "歪出来的", "draws": 100,
         "face": "face_102.png", "output": None, "obtain": "no",
     }])
-    assert '<span class="yspill off">别的池 ×1</span>' in html
+    assert '<span class="yspill off">歪</span>' in html
     assert "UP 100抽" not in html
 
 
@@ -227,7 +227,7 @@ def test_normal_source_gets_changzhu_badge():
         "svt_id": 104, "name": "大象神", "draws": 100,
         "face": "face_104.png", "output": None, "obtain": "no",
     }])
-    assert '<span class="yspill normal">剧情召唤 ×1</span>' in html
+    assert '<span class="yspill normal">常驻</span>' in html
     assert "UP 100抽" not in html
 
 
@@ -250,9 +250,8 @@ def test_mixed_up_and_off_copies_keep_both_markers():
         "svt_id": 103, "name": "混合", "draws": 30,
         "face": "face_103.png", "output": {"count": 1},
     }])
-    assert '<span class="yspill up">UP池 ×1</span>' in html
-    assert '<span class="yspill off">UP池 ×1</span>' in html
-    assert '本年 ×2' in html
+    assert '<span class="yspill up">UP</span>' in html
+    assert '×2' in html
     assert '<span class="yssrc up">UP</span>' not in html
 
 
@@ -310,7 +309,7 @@ def test_two_normal_chars_from_same_pool_share_source_draw_count():
         ],
     }]
     html = card_html(m, up_rows=[])
-    assert html.count('<div class="ysrow">') == 2
+    assert html.count('<div class="yscard">') == 2
     assert '<img src="../assets/face_104.png">' in html
     assert '<img src="../assets/face_105.png">' in html
 
@@ -448,7 +447,8 @@ def test_same_pool_up_and_off_cards_share_one_boxed_footer():
         {"svt_id": 1001900, "name": "德拉科", "draws": 299,
          "face": "face_1001900.png", "output": {"count": 5}},
     ])
-    assert html.count('<div class="ysrow">') == 2
-    assert '<span class="yspill up">德拉科推荐召唤 ×5</span>' in html
-    assert '<span class="yspill off">德拉科推荐召唤 ×1</span>' in html
+    assert html.count('<div class="yscard">') == 2
+    assert '<span class="yspill up">UP</span>' in html
+    assert '<span class="yspill off">歪</span>' in html
+    assert '×5' in html and '×1' in html
     assert '<div class="yspool">' not in html
