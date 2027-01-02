@@ -20,7 +20,7 @@ from pathlib import Path
 
 from .class_icons import icon_name
 from . import item_icons
-from . import card_time, game_year, player_identity, render, store, year_rebuild
+from . import card_time, game_year, player_identity, render, store
 from .db import DB_PATH
 from . import grand_view
 from .gacha_types import (KIND_SPECIAL, classify_pool, is_story_pool,
@@ -3173,87 +3173,20 @@ def _rebuild_item_html(name: str, count: int, extra: str, esc) -> str:
     return out + '</div>'
 
 
-def _year_rebuild_status_html(rb: dict, year, esc) -> str:
-    """有逐抽明细时也展示数据状态：确定/推定/未定位。"""
-    br = year_rebuild.year_breakdown(rb, year)
-    if not br:
-        return ''
-    total = (int(br.get("display_confirmed") or 0)
-             + int(br.get("display_inferred") or 0)
-             + int(br.get("unlocated") or 0))
-    if not total:
-        return ''
-    return (
-        '<div class="ystat">'
-        f'<span class="yb ok">确定 <b>{int(br.get("display_confirmed") or 0):,}</b></span>'
-        f'<span class="yb est">推定 <b>{int(br.get("display_inferred") or 0):,}</b></span>'
-        f'<span class="yb unk">未定位 <b>{int(br.get("unlocated") or 0):,}</b></span>'
-        f'<span class="yb tot">合计 <b>{int(br.get("display_total") or 0):,}</b></span>'
-        '</div>'
-    )
-
-
-def _year_rebuild_unlocated_html(rb: dict, esc) -> str:
-    items = (year_rebuild.display_summary(rb).get("unlocated_items") or [])
-    if not items:
-        return ''
-    rows = []
-    for it in items:
-        cs = it.get("candidates") or []
-        extra = _rebuild_event_text(cs, esc)
-        if not extra:
-            extra = ("赠送" if it.get("reason") == "gift" else
-                     ("来源不可考" if it.get("reason") == "other" else ""))
-        rows.append(_rebuild_item_html(it.get("name") or "", it.get("count") or 0,
-                                       extra, esc))
-    return (
-        '<div class="ybs ybs-unloc">'
-        '<div class="ybs-h"><span class="dot unk"></span>未定位'
-        f' <span class="ybs-n">无法确认来源的副本</span></div>'
-        + "".join(rows)
-        + '<div class="ybs-note">未定位副本没有独立获得时间，不进入年度/月度统计。</div>'
-        '</div>')
-
-
 def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
     esc = _html.escape
     is_year = str(model.get("mode") or "year") != "all"
     historical = bool(model.get("_historical_rebuild")) if is_year else False
     history_model = bool(model.get("_history_model")) if is_year else False
-    legacy_historical = historical and not history_model
+    legacy_historical = False
     if is_year and up_rows is None:
         up_rows = year_up_investment(model)
     up_rows = up_rows or []
-    rb = (model.get("_year_rebuild")
-          if is_year and not history_model else None)
-    sum_model = (model if historical else
-                 (year_rebuild.supplement_year_model(model, rb)
-                  if isinstance(rb, dict) else model))
-    year_summary = (None if legacy_historical
-                    else (_year_card_summary(sum_model) if is_year else None))
+    rb = None
+    year_summary = _year_card_summary(model) if is_year else None
     rate_suffix = "<s>%</s>"
     avg_line = ""
-    if legacy_historical:
-        br = year_rebuild.year_breakdown(rb, model.get("year"))
-        summary_title = "数据汇总"
-        summary_sub = "RECONSTRUCTION"
-        summary_tier = "历史重建"
-        summary_rate = "—"
-        summary_avg = "—"
-        summary_style = "color:#E3C36B"
-        rate_suffix = ""
-        avg_line = "无逐抽明细，抽数/出货率不可用"
-        summary_kv = (
-            f'<div class="kv"><span class="k">确认</span><span class="dots"></span>'
-            f'<span class="v">{int(br.get("display_confirmed") or 0):,}<s>骑</s></span></div>'
-            f'<div class="kv"><span class="k">推定</span><span class="dots"></span>'
-            f'<span class="v">{int(br.get("display_inferred") or 0):,}<s>骑</s></span></div>'
-            f'<div class="kv"><span class="k">未定位</span><span class="dots"></span>'
-            f'<span class="v">{int(br.get("unlocated") or 0):,}<s>骑</s></span></div>'
-            f'<div class="kv"><span class="k">合计</span><span class="dots"></span>'
-            f'<span class="v">{int(br.get("display_total") or 0):,}<s>骑</s></span></div>')
-        grid_title = "五星统计"
-    elif year_summary is not None:
+    if year_summary is not None:
         summary_title = "数据汇总"
         summary_sub = "RECONSTRUCTION" if history_model else "SUMMARY"
         summary_tier = esc(year_summary["tier"])
@@ -3788,7 +3721,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
     _pools_sorted = sorted(model.get("year_pools") or [],
                            key=lambda e: -int(e.get("ts") or 0))
     year_pools = _rows_html(_pools_sorted)
-    st = sum_model.get("year_stat") or {}
+    st = model.get("year_stat") or {}
     year_sum = ""
     if st.get("total"):
         def _b(keys: str, n: int) -> str:
@@ -3818,12 +3751,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             + '</div>')
     rebuild_unlocated_html = ""
     detail_status_html = ""
-    if isinstance(rb, dict):
-        detail_status_html = _year_rebuild_status_html(rb, model.get("year"), esc)
-        rebuild_unlocated_html = _year_rebuild_unlocated_html(rb, esc)
-    source_html = _year_servant_stats_html(
-        include_supplement=not (isinstance(rb, dict)
-                                and rb.get("detail_available") is False))
+    source_html = _year_servant_stats_html()
     if is_year:
         # 五星统计：唯一的按来源/卡池视图，不再渲染按从者合并的第二块。
         cells = source_html or year_pools
@@ -3933,18 +3861,6 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         try:
             if model.get("_accuracy") is not None:
                 year_accuracy = float(model.get("_accuracy"))
-            else:
-                rb_acc = model.get("_year_rebuild") or rb
-                if isinstance(rb_acc, dict):
-                    br_acc = year_rebuild.year_breakdown(rb_acc, model.get("year"))
-                    total_acc = int(br_acc.get("display_total") or 0)
-                    if total_acc > 0:
-                        conf_acc = int(br_acc.get("display_confirmed") or 0)
-                        inf_acc = int(br_acc.get("display_inferred") or 0)
-                        bag_acc = int(br_acc.get("bag_unknown") or 0)
-                        year_accuracy = (
-                            conf_acc * 0.95 + inf_acc * 0.65 + bag_acc * 0.40
-                        ) / total_acc
         except Exception:
             year_accuracy = None
     grid_footer = ""
@@ -3958,16 +3874,17 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             suffix = "（第一版）" if prob_model_version.lower() in ("v1", "1", "1.0") else ""
             model_version_text = f"概率模型 {esc(prob_model_version)}{suffix}"
         else:
-            model_version_text = "历史重建模型"
+            model_version_text = "概率模型"
         acc_clause = (f'右上「模型置信度 {year_accuracy * 100:.0f}%」为各卡池归属期望份额的加权值，'
                       if year_accuracy is not None else '')
         model_note_html = (
             '<div class="modelnote"><b>模型说明</b>：本卡使用'
-            f'{model_version_text}，普通/限定池按 1% 五星基础率（UP 合计 0.8%、'
-            '歪 0.2%；多 UP 平分 UP 部分；福袋按当期名单）、开放时间与累计抽数，'
-            '对未明来源的五星做概率分配。已知年度（快照/记录）优先；'
-            '未确认且按该池抽数×单抽概率出现概率低于 5% 的归属回落到该年「未定」。'
-            '角标带「推定」的卡为低置信推断（池归属期望份额 &lt; 50%）；'
+            f'{model_version_text}，固定输入为当前五星库存、首次获得时间、卡池抽数与'
+            '开放窗口；普通/限定池按 1% 五星基础率（UP 合计 0.8%、歪 0.2%；多 UP '
+            '平分 UP 部分；福袋按当期名单）用概率分配卡池与年份。年度总数是推算结果，'
+            '不是输入；不使用年度重建/年度配额数据。按该池抽数×单抽概率出现概率'
+            '低于 5% 的归属回落到该年「未定」。角标带「推定」的卡为低置信推断'
+            '（池归属期望份额 &lt; 50%）；'
             + acc_clause
             + '不是单池中奖率，结果仅供参考。</div>')
     html = TEMPLATE.read_text(encoding="utf-8")
@@ -3989,7 +3906,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         "RATE_W": f"{min(100, max(4, model['ratio'] / 1.6 * 100)):.0f}",
         "RATE": summary_rate,
         "RATE_SUFFIX": rate_suffix,
-        "HINT": ("历史重建：总抽数来自历史卡池累计，五星数量与来源为推定"
+        "HINT": ("概率重建：总抽数来自历史卡池累计，五星数量与来源为推定"
                  if history_model else
                  ("" if historical else
                   ("角色对应抽数为估算数据，不一定准确（取该角色 UP 卡池累计抽数）"
@@ -4017,9 +3934,9 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         "GRID_N": str(len(model["grid_year"])),
         "GRID_ALL": str(model.get("year_all", 0)),
         "GRID_NOTE": (
-            (("历史重建 · 模型置信度 "
+            (("概率重建 · 模型置信度 "
               f'{year_accuracy * 100:.0f}%')
-             if year_accuracy is not None else "历史重建")
+             if year_accuracy is not None else "概率重建")
             if historical else
             (f'{len(model["grid_year"])} 骑（仅当前持有）'
              if model.get("mode") == "all"
@@ -4032,7 +3949,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         "YEAR": str(model["year"]),
         "TITLE_YEAR": model.get("title_year", str(model["year"])),
         "EXP_NOTE": (
-            (("历史重建结果"
+            (("概率重建结果"
               + (f" · {model_version_text}" if model_version_text else "")
               + " · 推断项仅供参考")
              + (f' · 2020前基线 {int(model.get("_baseline_total") or 0)} 骑'

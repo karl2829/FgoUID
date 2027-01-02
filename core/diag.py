@@ -130,12 +130,6 @@ def report(uid: str | None = None, session_left: int = 0) -> str:
             lines.append("年度快照：" + snapshot.summary(userprofile.load_meta(uid) or {}))
         except Exception:
             pass
-        try:
-            from . import year_rebuild
-
-            lines.append(year_rebuild.summary(uid))
-        except Exception:
-            pass
     else:
         lines.append("你的档案：还没有（fgo登录 或 fgo导入）")
     return "\n".join(lines)

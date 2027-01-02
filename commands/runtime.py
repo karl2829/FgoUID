@@ -2120,7 +2120,6 @@ async def _refresh_job(bot: Bot, ev: Event, info: dict, account: str | None,
             account = userprofile.account_key(region, account)
             profile_store.bind(ev.user_id, fgo_uid, region)
         userprofile.save(account, model, meta)
-        _schedule_year_rebuild(account)
         _save_session(ev.user_id, info["sess"], latest_usk)
         region_cn = {"android": "安卓", "ios": "苹果", "uo": "渠道"}.get(region, region)
         await bot.send(f"刷新完成（{region_cn}区）：{model['five_owned']} 骑五星 · {get_year_span(model)}")
@@ -2187,43 +2186,6 @@ def _spawn_sync(coro) -> None:
     task = asyncio.create_task(coro)
     _SYNC_TASKS.add(task)
     task.add_done_callback(_SYNC_TASKS.discard)
-
-_REBUILD_TASKS: set = set()
-_REBUILD_ACTIVE: set[str] = set()
-
-def _schedule_year_rebuild(account) -> None:
-    """首次接入/旧档补跑：后台生成年度历史重建侧车，不阻塞登录。"""
-    if not account:
-        return
-    key = str(account)
-    if key in _REBUILD_ACTIVE:
-        return
-    try:
-        from ..core import year_rebuild
-        if not year_rebuild.needs_rebuild(key):
-            return
-    except Exception:
-        return
-    _REBUILD_ACTIVE.add(key)
-
-    async def _run():
-        try:
-            data = await asyncio.to_thread(year_rebuild.build_for_account, key)
-            if data is not None:
-                logger.info(
-                    "[FGOUID] 年度历史重建完成："
-                    f"锚定 {data.get('totals', {}).get('anchored_servants', 0)} 只，"
-                    f"确认 {data.get('totals', {}).get('confirmed', 0)}，"
-                    f"推定 {data.get('totals', {}).get('inferred', 0)}，"
-                    f"未定位 {data.get('totals', {}).get('unlocated', 0)}")
-        except Exception as e:
-            logger.warning(f"[FGOUID] 年度历史重建失败：{e}")
-        finally:
-            _REBUILD_ACTIVE.discard(key)
-
-    task = asyncio.create_task(_run())
-    _REBUILD_TASKS.add(task)
-    task.add_done_callback(_REBUILD_TASKS.discard)
 
 _PENDING_CONFIRM: dict[str, float] = {}
 
@@ -2385,7 +2347,6 @@ async def _login_sync_job(bot: Bot | None, ev: Event | None, qq: str, sess: dict
         region = str(sess.get("region") or "")
         account = userprofile.account_key(region, fgo_uid)
         userprofile.save(account, model, meta)
-        _schedule_year_rebuild(account)
         profile_store.bind(qq, fgo_uid, region)
         _save_session(qq, sess, latest_usk)
         _LOGIN_LOCK[qq] = time.time()          # 全部成功后才计冷却
@@ -2619,32 +2580,18 @@ async def _send_summon_card(bot: Bot, ev: Event, mode: str = "year",
         return await bot.send("账号数据读取失败，请重新 fgo登录。")
     if mode != "all" and year:
         try:
-            # 2026 是条件硬证据：有完整 2026 模型时也按规则补福袋/歪池，
-            # 但宁可保留其已确认卡片；2027 新用户没有 2026 模型时走推断。
-            need_hist = (int(model.get("year") or 0) != int(year)
-                         or int(year) == 2026)
-            if need_hist:
-                from ..core import year_rebuild as _year_rebuild
+            from ..core import game_year as _gy
+            from ..core import userprofile as _profile
+            from ..core.history_prob_model import history_model_prob
+            from ..core.gacha_facts import load as _facts_load
 
-                rb = _year_rebuild.load(uid)
-                if rb and str(int(year)) in (rb.get("years") or {}):
-                    from ..core import userprofile as _profile
-
-                    meta = _profile.load_meta(uid) or {}
-                    model = _year_rebuild.history_model(model, rb, int(year),
-                                                        meta=meta)
-        except Exception:
-            pass
-    if mode != "all":
-        try:
-            from ..core import year_rebuild as _year_rebuild
-
-            _rb = _year_rebuild.load(uid)
-            if _rb:
-                if model.get("_historical_rebuild"):
-                    _rb = dict(_rb)
-                    _rb["detail_available"] = False
-                model["_year_rebuild"] = _rb
+            target = int(year)
+            if target >= 2020 and target != int(_gy.current_year()):
+                meta = _profile.load_meta(uid) or {}
+                facts = _facts_load(uid)
+                hist = history_model_prob(model, facts, target, meta)
+                if hist:
+                    model = hist
         except Exception:
             pass
     try:
@@ -2669,7 +2616,7 @@ async def _send_summon_card(bot: Bot, ev: Event, mode: str = "year",
             f"{year} 年没有可用的抽卡记录。\n"
             "· 当前年度：fgo年抽卡记录\n"
             f"· 上一年度：fgo{prev_year}抽卡记录\n"
-            "· 2020 年起的历史年度：fgo2020抽卡记录 ～ fgo2025抽卡记录（历史重建）\n"
+            "· 2020 年起的历史年度：fgo2020抽卡记录 ～ fgo2025抽卡记录（概率重建）\n"
             "· 历史五星：fgo全部抽卡记录")
     if not image_on(ev):
         if model.get("_historical_rebuild"):
@@ -2808,48 +2755,38 @@ def _self_heal_bag(uid, model):
     return model
 
 def _historical_year_text(model: dict, year) -> str:
-    """历史年度无完整模型时的文字兜底（重建口径）。"""
-    from ..core import year_rebuild as _year_rebuild
+    """历史年度的文字兜底：只读概率模型输出，不依赖年度重建侧车。"""
+    lines = [f"{year} 年抽卡记录（概率重建）"]
+    try:
+        from ..core.account_card import _year_card_summary
 
-    rb = model.get("_year_rebuild") or {}
-    br = _year_rebuild.year_breakdown(rb, year)
-    lines = [f"{year} 年抽卡记录（历史重建）"]
-    if model.get("_history_model"):
-        try:
-            from ..core.account_card import _year_card_summary
-
-            ys = _year_card_summary(model)
-            lines.append(
-                f"总抽 {ys['draws']:,} · 五星 {ys['five']} 骑 · "
-                f"出货率 {ys['rate']:.2f}% · 平均 {ys['avg']:.1f} 抽/五星（推定）")
-        except Exception:
-            pass
-    lines.append(
-        f"确认 {int(br.get('display_confirmed') or 0)} 骑 · "
-        f"推定 {int(br.get('display_inferred') or 0)} 骑 · "
-        f"未定位 {int(br.get('unlocated') or 0)} 骑")
-    items = []
-    for it in (br.get("confirmed_items") or [])[:8]:
-        items.append(f"{it.get('name')}×{it.get('count')}")
-    if items:
-        lines.append("确认：" + "、".join(items))
+        ys = _year_card_summary(model)
+        lines.append(
+            f"总抽 {ys['draws']:,} · 五星 {ys['five']} 骑 · "
+            f"出货率 {ys['rate']:.2f}% · 平均 {ys['avg']:.1f} 抽/五星（推定）")
+    except Exception:
+        pass
+    st = model.get("year_stat") or {}
+    if st:
+        lines.append(
+            f"总计 {int(st.get('total') or 0)} 骑 · UP {int(st.get('up') or 0)} · "
+            f"歪 {int(st.get('off') or 0)} · 常驻 {int(st.get('normal') or 0)} · "
+            f"未定 {int(st.get('unknown') or 0)} · 福袋 {int(st.get('bag_times') or 0)} 次 · "
+            f"自选/赠送 {int(st.get('self') or 0)}")
     if model.get("_history_model"):
         ver = str(model.get("_probability_model_version") or "").strip()
-        ver_text = (f"概率模型 {ver}" + ("（第一版）" if ver.lower() in ("v1", "1", "1.0") else "")
-                    if ver else "历史重建模型")
+        ver_text = f"概率模型 {ver}" if ver else "概率模型"
         acc = model.get("_accuracy")
         conf_text = (f" · 模型置信度 {float(acc) * 100:.0f}%"
                      if acc is not None else "")
         lines.append(
-            f"模型：{ver_text}按普通/限定池约 1% 五星基础率、UP/歪/常驻资格、"
-            "开放时间与累计抽数对未明来源五星做概率分配；未确认且低概率的池归属回落未定"
+            f"模型：{ver_text}，固定输入为库存、首次获得时间、卡池抽数与开放窗口，"
+            "年度总数是输出；未确认且低概率的池归属回落未定"
             f"{conf_text}（各池归属期望份额加权，不是单池中奖率）；"
             "低置信推断仅供参考。")
-        lines.append("历史重建：总抽数来自历史卡池累计，五星与来源为推定；可用 fgo全部抽卡记录 查看历史五星。")
     else:
         lines.append("无逐抽明细，抽数/出货率不可用；可用 fgo全部抽卡记录 查看历史五星。")
     return "\n".join(lines)
-
 
 def _summon_text(model: dict, mode: str) -> str:
     head = f"{model['name']} Lv.{model['lv']} · UID {model['friend_code']}"
@@ -2858,21 +2795,7 @@ def _summon_text(model: dict, mode: str) -> str:
     tail = f"平均 {model['avg']:.1f} 抽/五星 · {model['tier']}"
     names = "、".join(g["name"] for g in model["grid_year"][:12])
     title = "全部五星" if mode == "all" else f"{model['year']} 年五星"
-    text = f"{head}\n{stat}\n{tail}\n{title}：{names}"
-    if mode != "all":
-        try:
-            from ..core import year_rebuild
-
-            rb = year_rebuild.display_summary(model.get("_year_rebuild"), model.get("year"))
-            if rb and rb.get("period_end"):
-                if (rb.get("detail_available") is False
-                        or rb.get("confirmed") or rb.get("inferred") or rb.get("unlocated")):
-                    text += (f"\n确定 {rb.get('display_confirmed', rb['confirmed'])} / "
-                             f"推定 {rb.get('display_inferred', rb['inferred'])} / "
-                             f"未定位 {rb['unlocated']}")
-        except Exception:
-            pass
-    return text
+    return f"{head}\n{stat}\n{tail}\n{title}：{names}"
 
 async def fgo_set_notice(bot: Bot, ev: Event):
     if _rate_limited(bot, ev):
