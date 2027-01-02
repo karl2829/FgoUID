@@ -517,11 +517,20 @@ def test_bag_estimated_cards_show_probability_self_fixed_does_not():
              "face": "face_202.png", "ts": 2, "src": "self", "from": "coll",
              "est": False, "conf": 0.85,
          }]},
+        {"kind": "赠送", "gid": 0, "name": "赠送", "draws": 0, "ts": 0,
+         "cards": [{
+             "svt_id": 2801200, "name": "所罗门", "count": 1,
+             "face": "face_2801200.png", "ts": 0, "src": "gift", "from": "coll",
+             "est": False, "conf": 0.8,
+         }]},
     ]
     html = card_html(m, up_rows=[])
     assert html.count('class="yssrc bag">福袋</span>') == 2
     assert html.count('class="ysprob">概率40%</span>') == 2
+    assert '福袋A' in html
     assert '赠送 / 自选' in html
+    # 2026 赠送所罗门与自选共用「全世界1亿下载突破纪念」活动名。
+    assert '全世界1亿下载突破纪念' in html
     assert '推定福袋' not in html and '推定自选' not in html
-    # 自选是模型硬推断，不伪造概率；只有福袋两处概率标签。
+    # 自选/赠送是模型硬推断，不伪造概率；只有福袋两处概率标签。
     assert html.count('class="ysprob"') == 2

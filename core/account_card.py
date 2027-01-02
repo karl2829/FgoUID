@@ -3303,6 +3303,17 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         不再另渲染按从者合并的重复统计块。
         """
         year = str(model.get("year") or "")
+        campaign = ""
+        gift_sids: set[int] = set()
+        try:
+            yraw = json.loads((PKG / "overrides" / "year_pick.json").read_text(
+                encoding="utf-8")).get(year)
+            if isinstance(yraw, dict):
+                campaign = str(yraw.get("campaign") or "").strip()
+                gift_sids = {int(x) for x in (yraw.get("gift_servants") or [])
+                             if str(x).isdigit()}
+        except Exception:
+            pass
         supp = []
         if isinstance(rb, dict):
             supp = [x for x in (rb.get("supplement") or [])
@@ -3334,15 +3345,35 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                       conf: float = 1.0, est: bool = False) -> None:
             if not sid or count <= 0:
                 return
-            bucket = groups[_cat(src)]
-            row = bucket.get(sid)
+            cat = _cat(src)
+            bucket = groups[cat]
+            group_name = ""
+            group_key = None
+            if cat == "up":
+                row_key = sid
+            else:
+                if cat == "bag":
+                    group_name = str(pool_name or "福袋")
+                    group_key = (int(gid or 0), group_name)
+                else:
+                    if src in ("pick", "self"):
+                        group_name = campaign or "自选"
+                    elif src == "gift" and campaign and int(sid) in gift_sids:
+                        group_name = campaign
+                    else:
+                        group_name = "赠送" if src == "gift" else (
+                            "自选" if src in ("pick", "self") else "赠送")
+                    group_key = (0, group_name)
+                row_key = (sid, group_key)
+            row = bucket.get(row_key)
             if row is None:
-                row = bucket[sid] = {
+                row = bucket[row_key] = {
                     "svt_id": sid, "name": name or str(sid), "count": 0,
                     "first_ts": 0, "has_up": False, "has_off": False,
                     "has_normal": False, "has_unknown": False,
                     "low_est": bool(est) and float(conf) < low_conf_limit,
                     "source_pool_draws": {}, "parts": {},
+                    "group_name": group_name, "group_key": group_key,
                 }
             row["count"] += int(count)
             parts = row.setdefault("parts", {})
@@ -3648,6 +3679,39 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 _card(r, show_draws=True, up_layout=True) for r in orphans)
             return ("".join(pool_html), orphan_html)
 
+        def _named_group_units(cat: str) -> str:
+            buckets: dict[object, dict] = {}
+            for r in groups[cat].values():
+                key = r.get("group_key") or (0, str(r.get("group_name") or ""))
+                g = buckets.get(key)
+                if g is None:
+                    g = buckets[key] = {
+                        "name": str(r.get("group_name") or ""),
+                        "rows": [],
+                    }
+                g["rows"].append(r)
+            units = sorted(
+                buckets.values(),
+                key=lambda g: (-max(int(r.get("first_ts") or 0)
+                                    for r in g["rows"]),
+                               str(g["name"] or "")))
+            out = []
+            for g in units:
+                cards = "".join(
+                    _card(r, show_draws=False, up_layout=False)
+                    for r in sorted(g["rows"],
+                                    key=lambda r: (-int(r.get("first_ts") or 0),
+                                                   str(r.get("name") or ""))))
+                if not cards:
+                    continue
+                name = g["name"] or ("福袋" if cat == "bag" else "赠送 / 自选")
+                out.append(
+                    '<div class="yspool grouppool">'
+                    f'<div class="ypname">{esc(name)}</div>'
+                    f'<div class="yspoolframe">{cards}</div>'
+                    '</div>')
+            return "".join(out)
+
         note_parts = []
         missing_total = 0
         if unknown_pools:
@@ -3686,9 +3750,8 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 if orphan_html:
                     body += f'<div class="ysgrid">{orphan_html}</div>'
             else:
-                cards = "".join(_card(r, show_draws=False,
-                                     up_layout=False) for r in rows)
-                body = f'<div class="ysgrid">{cards}</div>' if rows else ""
+                cards = _named_group_units(cat)
+                body = f'<div class="yspools">{cards}</div>' if cards else ""
             parts.append(
                 '<div class="ysgroup">'
                 f'<div class="ysgh"><b>{label}</b><span>{count_html}</span></div>'
