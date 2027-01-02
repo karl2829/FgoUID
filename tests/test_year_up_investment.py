@@ -486,13 +486,14 @@ def test_estimated_cards_show_conditional_probability_and_split_stacks():
         ],
     }]
     html = card_html(m, up_rows=[])
-    # 推定副本拆成单张、每张显示条件概率；固定副本保留 ×2 且不显示概率。
-    assert html.count('推定UP</span>') == 2
-    assert html.count('class="ysprob">61%</span>') == 2
-    assert '推定UP 100%' not in html
-    assert '>UP</span>' in html
+    # 推定副本拆成单张、每张显示「概率N%」；固定副本保留 ×2 且不显示概率。
+    assert html.count('class="ysprob">概率61%</span>') == 2
+    assert 'class="yssrc up">UP</span>' in html
+    assert '推定UP' not in html
     assert '×2' in html
     assert '×1' in html
+    assert '年度重建' not in html and '年度配额' not in html
+    assert '右下角「概率N%」' in html
 
 
 def test_bag_estimated_cards_show_probability_self_fixed_does_not():
@@ -518,9 +519,9 @@ def test_bag_estimated_cards_show_probability_self_fixed_does_not():
          }]},
     ]
     html = card_html(m, up_rows=[])
-    assert html.count('推定福袋</span>') == 2
-    assert html.count('class="ysprob">40%</span>') == 2
+    assert html.count('class="yssrc bag">福袋</span>') == 2
+    assert html.count('class="ysprob">概率40%</span>') == 2
     assert '赠送 / 自选' in html
-    assert '推定自选' not in html
+    assert '推定福袋' not in html and '推定自选' not in html
     # 自选是模型硬推断，不伪造概率；只有福袋两处概率标签。
     assert html.count('class="ysprob"') == 2
