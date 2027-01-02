@@ -62,13 +62,12 @@ python3 tools/annual_snapshot.py --year 2026 --apply
 - [ ] 跑 `tests/test_game_year.py`、`test_snapshot.py`、`test_recent_record.py`、`test_timeline.py`、`test_summary.py`、`test_userprofile_archive.py`，以及全量门禁。
 - [ ] 如需改代码：按 `DEV-WORKFLOW.md` 走 worktree 分支、门禁、合并推送；数据类改动先在 wiki/DB 发布。
 
-### 1.4 首次接入的历史重建（不改写年度快照）
+### 1.4 年度重建已移除（不改写年度快照）
 
-- 首次接入（或缺少重建结果）时，后台生成 `data/FGOUID/year_rebuild/<region>/<uid>.json.gz`；
-- 锚点、确认、推定补足与未定位规则见 `docs/modules/gacha-history.md` §8.2.2；
-- 重建结果不写入 `meta.snapshots`，不能当成真实年末快照；
-- 正式 `snapshots` 仍只由真实登录观测值更新；
-- 侧车记录 `source_gacha_version`，旧池 UP 名单等卡池数据更新后会自动重算；年卡和时间轴展示确认/推定/未定位摘要，推定不混入月度统计与命中率。
+- `core/year_rebuild.py`、`core/history_year.py` 和年度重建侧车已删除；首次接入/同步不再生成年度重建后台任务。
+- 历史年度卡按需由 `core/history_prob_model.py`（概率模型 v3）根据固定库存/首抽/抽数/卡池概率生成；年度总数只作为输出。
+- 旧侧车中仅 `pick/self/bag` 等可验证固定事件迁移到 `core/gacha_facts.py`；`known/inferred/assigned_pool/unlocated`、年度总数、`up/normal` 补充全部丢弃。
+- 不写入 `meta.snapshots`；正式 `snapshots` 仍只由真实登录观测值更新；概率推断不混入月度统计与命中率。
 
 ## 2. 开池后验证（当天 / 第一次同步后）
 

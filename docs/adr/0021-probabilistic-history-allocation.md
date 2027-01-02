@@ -2,7 +2,7 @@
 
 - 状态：accepted（已切换默认，旧实现可用环境变量回退）
 - 日期：2027-01-01
-- 相关：`docs/modules/gacha-history.md`、`core/history_year.py`
+- 相关：`docs/modules/gacha-history.md`、`core/history_prob_model.py`、`core/history_context.py`、`core/gacha_facts.py`
 
 ## 背景
 
@@ -24,7 +24,7 @@
 - 每个卡池 ID 的非友情点抽数 `D_p`（必须先通过数据审计）
 - 卡池开放时间、类型、UP/可用名单、`available`/福袋内容
 - 卡池概率：常规池五星 1%、限定池 UP 0.8%/歪 0.2%、福袋规则、330 抽保底、自选/赠送
-- 已有精确模型或侧车中**可验证**的来源记录
+- 已保存的精确年度模型、逐抽记录或**可验证**的固定事件记录（`gacha_facts`）
 
 ### 推断量（soft/latent）
 
@@ -72,3 +72,12 @@
 - 福袋、330 保底和自选/赠送作为硬需求槽位；硬需求之间采用「先补位再释放」的递归修复，不能用后续需求把已满足的福袋/保底卡片偷走，最终 `required_unmet` 统一复核。
 - 福袋每袋最低 1 张；袋容量先按袋数限制，只有当首次获得/硬约束在所有合法池都无处可放时才允许不超过抽数的溢出回退。
 - 5 宝满宝作为行为先验：每名从者前 5 张走普通概率；超过 5 张的额外副本在 9 周年前优先福袋、9 周年后普通池可作为 NP6/120+5 目标；该先验不改变固定库存/首次时间事实。
+
+
+## 实现补充（2027-01-02 晚，v3）
+
+- v2 曾将旧年度重建侧车的 `known` 年度数量作为硬约束回灌概率模型，违反本 ADR；已撤销，年度总数只作为输出。
+- `core/year_rebuild.py`、`core/history_year.py` 及年度重建侧车（`data/FGOUID/year_rebuild/`）已移除，不再后台生成、读取或作为输入。
+- 旧侧车中只有可验证的固定事件（`pick/self/bag`）迁移到 `core/gacha_facts.py` 的极小事实层；`up/normal` 补充、`known/inferred/assigned_pool/unlocated`、年度总数等年度重建产出全部丢弃。
+- 固定赠送从者（`year_pick.gift_servants`）按配置与玩家库存补足，不依赖旧侧车 supplement。
+- 历史年度卡改为按需直接调用 `core/history_prob_model.py`，模型版本 v3；不再有 `FGOUID_PROB_HISTORY=0` 的旧引擎回退。

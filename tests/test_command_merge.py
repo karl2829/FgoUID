@@ -300,16 +300,15 @@ def test_gacha_rank_alias_and_known_subcommands():
     assert '"抽卡群排行": "fgo_gacha_rank"' in space
 
 
-def test_year_rebuild_attached_only_to_year_cards_and_text_has_labels():
-    """年卡命令链路：非全部模式挂侧车；全部记录不带重建摘要。"""
+def test_probability_history_path_uses_fixed_facts_not_sidecar():
+    """历史年度卡直接从概率引擎生成，不再读取年度重建侧车。"""
     src = _src()
     i = src.index("async def _send_summon_card")
     body = src[i:src.index("def userprofile_load", i)]
-    assert 'if mode != "all":' in body
-    assert "year_rebuild.load(uid)" in body
-    assert "年度重建（" not in src
-    assert "display_confirmed" in src and "display_inferred" in src
-    assert "history_model" in src and "_historical_rebuild" in src
+    assert "gacha_facts" in body and "history_model_prob" in body
+    assert "_historical_rebuild" in body
+    assert "year_rebuild" not in body
+    assert not (ROOT / "commands" / "runtime.py").read_text(encoding="utf-8").count("_schedule_year_rebuild")
     gsrc = (ROOT / "commands" / "gacha_history.py").read_text(encoding="utf-8")
     assert "data['window']['five']" in gsrc
     assert "年度重建" not in gsrc
