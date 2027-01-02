@@ -333,3 +333,24 @@ def test_year_servant_view_renders_probabilities_without_unknown():
     assert '甲' in html and '持有 ×3' in html
     assert '本年期望 3' in html and '100%' in html
     assert '测试限定' in html and '未定' not in html
+
+
+def test_year_servant_view_caps_rows_and_summarizes_remainder():
+    import html as _html
+
+    from core.account_card import _year_servants_html
+
+    entries = [
+        {"svt_id": i, "name": f"从者{i}", "face": f"face_{i}.png",
+         "total": 1, "expected": 1.0 / (i + 1), "prob": 1.0,
+         "sources": [{"name": "池", "source": "up", "year": 2025,
+                      "gid": 1, "expected": 1.0, "prob": 1.0,
+                      "fixed": False}]}
+        for i in range(60)
+    ]
+    model = {"_history_model": True, "year_servants": entries}
+    html = _year_servants_html(model, _html.escape)
+    assert html.count('class="ysrow"') == 50
+    assert 'class="ysrest"' in html
+    assert '其余 10 名从者' in html
+    assert '本年期望合计' in html
