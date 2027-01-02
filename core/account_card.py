@@ -3174,6 +3174,20 @@ def _rebuild_item_html(name: str, count: int, extra: str, esc) -> str:
 
 
 
+def _pct_text(value) -> str:
+    try:
+        x = float(value or 0.0) * 100.0
+    except (TypeError, ValueError):
+        x = 0.0
+    if x <= 0:
+        return "0%"
+    if x < 0.1:
+        return "<0.1%"
+    if abs(x - round(x)) < 0.05:
+        return f"{int(round(x))}%"
+    return f"{x:.1f}%"
+
+
 def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
     esc = _html.escape
     is_year = str(model.get("mode") or "year") != "all"
@@ -3355,13 +3369,15 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                         pg["ts"] = int(pool_ts)
                     if pool_name and not pg.get("name"):
                         pg["name"] = pool_name
-                card = pg["cards"].get(sid)
+                card_key = (int(sid), bool(est), round(float(conf), 4))
+                card = pg["cards"].get(card_key)
                 if card is None:
-                    card = pg["cards"][sid] = {
+                    card = pg["cards"][card_key] = {
                         "svt_id": sid, "name": name or str(sid), "count": 0,
                         "first_ts": 0, "has_up": False, "has_off": False,
                         "has_normal": False, "has_unknown": False,
-                        "has_known": False,
+                        "has_known": False, "est": bool(est),
+                        "prob": float(conf),
                         "low_est": bool(est) and float(conf) < low_conf_limit,
                     }
                 card["count"] += int(count)
@@ -3531,13 +3547,27 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 label, cls = "确定", "normal"
             else:
                 label, cls = "常驻", "normal"
-            label = _est_prefix(card) + label
-            if card.get("low_est"):
-                cls += " low"
+            is_est = bool(card.get("est"))
+            prob = float(card.get("prob") if card.get("prob") is not None else 1.0)
+            if is_est:
+                label = f"推定{label}"
+                if prob < 0.5:
+                    cls += " low"
+            n = max(1, int(card.get("count") or 1))
+            # 推定副本按单张显示，避免 ×N 让概率指向不清；固定副本继续叠放。
+            # 左上放“推定+来源”，右上放数量，右下单独放概率，避免 72px 头像上互相遮挡。
+            if is_est:
+                return "".join(
+                    '<div class="ysitem">'
+                    f'<div class="ysimg"><img src="../assets/face_{sid}.png">'
+                    f'<span class="yssrc {cls}">{esc(label)}</span>'
+                    '<span class="yscount ysctop">×1</span>'
+                    f'<span class="ysprob">{esc(_pct_text(prob))}</span>'
+                    '</div></div>' for _ in range(n))
             return ('<div class="ysitem">'
                     f'<div class="ysimg"><img src="../assets/face_{sid}.png">'
-                    f'<span class="yssrc {cls}">{label}</span>'
-                    f'<span class="yscount ysctop">×{int(card.get("count") or 1)}</span>'
+                    f'<span class="yssrc {cls}">{esc(label)}</span>'
+                    f'<span class="yscount ysctop">×{n}</span>'
                     '</div></div>')
 
         def _up_pool_units() -> tuple[str, str]:
@@ -3568,8 +3598,9 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                     + '</div></div>')
             pooled: dict[int, int] = {}
             for pg in up_pools.values():
-                for sid, c in (pg.get("cards") or {}).items():
-                    pooled[int(sid)] = pooled.get(int(sid), 0) + int(c.get("count") or 0)
+                for c in (pg.get("cards") or {}).values():
+                    sid = int(c.get("svt_id") or 0)
+                    pooled[sid] = pooled.get(sid, 0) + int(c.get("count") or 0)
             orphans = []
             for r in groups["up"].values():
                 left = int(r.get("count") or 0) - pooled.get(int(r.get("svt_id") or 0), 0)
@@ -3882,7 +3913,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             '<div class="modelnote"><b>模型说明</b>：本卡使用'
             f'{model_version_text}。模型内部按固定输入（当前五星库存、首次获得时间、卡池抽数/开放窗口、1% 基础率）计算每名从者的来源概率；本卡沿用定稿展示，把每池数量作为模型点估计取整，池归属/来源角标标「推定」，概率分布明细不铺到卡面。'
             '年度总数是模型输出，不是输入；不使用年度重建/年度配额数据。'
-            '角标带「推定」的为低置信推断；'
+            '角标「推定」后的百分比为该副本来自当前来源的条件概率（固定副本不显示概率）；'
             + acc_clause
             + '不是单池中奖率，结果仅供参考。</div>')
     html = TEMPLATE.read_text(encoding="utf-8")

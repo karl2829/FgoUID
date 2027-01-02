@@ -342,6 +342,8 @@ def test_saved_exact_year_card_pins_later_bag_copy():
     cards21 = [c for g in out21["year_pools"] for c in g.get("cards") or []
                if c.get("svt_id") == 10]
     assert sum(int(c.get("count") or 0) for c in cards21) == 1
+    assert cards21[0].get("est") is True
+    assert abs(float(cards21[0].get("conf") or 0) - 1.0) < 1e-9
     out27 = build_history_output(
         {}, data, 2027, {}, five_names={10: "甲"}, all_pools=pools,
         starts={}, categories={10: "期间限定"}, nums={1: 1000, 2: 11},

@@ -464,3 +464,32 @@ def test_same_pool_up_and_off_cards_share_one_boxed_footer():
     assert '<span class="yscount ysctop">×1</span>' in html
     assert '<div class="ysdraw">' not in html
     assert '池299抽' not in html
+
+
+def test_estimated_cards_show_conditional_probability_and_split_stacks():
+    from core.account_card import card_html, card_model
+
+    m = card_model(_rep(), {}, "year")
+    m["year"] = 2026
+    m["mode"] = "year"
+    m["_historical_rebuild"] = True
+    m["_history_model"] = True
+    m["year_pools"] = [{
+        "kind": "限定", "gid": 1, "name": "池", "draws": 30,
+        "ts": 1, "cards": [
+            {"svt_id": 101, "name": "推定角色", "count": 2,
+             "face": "face_101.png", "ts": 1, "src": "up", "from": "coll",
+             "est": True, "conf": 0.61},
+            {"svt_id": 102, "name": "固定角色", "count": 2,
+             "face": "face_102.png", "ts": 1, "src": "up", "from": "coll",
+             "est": False, "conf": 1.0},
+        ],
+    }]
+    html = card_html(m, up_rows=[])
+    # 推定副本拆成单张、每张显示条件概率；固定副本保留 ×2 且不显示概率。
+    assert html.count('推定UP</span>') == 2
+    assert html.count('class="ysprob">61%</span>') == 2
+    assert '推定UP 100%' not in html
+    assert '>UP</span>' in html
+    assert '×2' in html
+    assert '×1' in html
