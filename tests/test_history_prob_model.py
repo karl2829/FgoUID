@@ -211,3 +211,28 @@ def test_self_select_falls_back_to_earlier_quota_when_latest_is_full():
     cards = _pick_cards(out)
     # 2025 已被显式自选占用；201100 的首次获得也在 2022 永久窗内，可回退。
     assert [(c["svt_id"], c["count"]) for c in cards] == [(sid, 1)]
+
+
+def test_probability_confidence_tracks_expected_share_and_marks_inference():
+    start = _ts(2025, 6, 1)
+    first = _ts(2025, 6, 1, 12)
+    pools = [
+        {"id": 1, "name": "小池", "gacha_type": "stone",
+         "featured": {10}, "available": set(),
+         "started_at": start, "ended_at": start + 86400},
+        {"id": 2, "name": "大池", "gacha_type": "stone",
+         "featured": {10}, "available": set(),
+         "started_at": start, "ended_at": start + 86400},
+    ]
+    out = build_history_output(
+        {}, {}, 2025, {}, five_names={10: "甲"},
+        all_pools=pools, starts={}, categories={10: "期间限定"},
+        nums={1: 100, 2: 300},
+        copies={10: {"count": 5, "first_ts": first}})
+    assert out["_probability_model_version"] == "v1"
+    cards = [c for g in out["year_pools"] for c in g.get("cards") or []
+             if c.get("est") is not None]
+    assert cards and all(c["est"] for c in cards)
+    assert min(float(c.get("conf") or 0) for c in cards) < 0.5
+    assert max(float(c.get("conf") or 0) for c in cards) <= 0.95
+    assert out["_accuracy"] < 0.72

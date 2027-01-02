@@ -3378,10 +3378,12 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             "up": {}, "bag": {}, "gift": {},
         }
         up_pools: dict[int, dict] = {}
+        low_conf_limit = 0.5
 
         def add_known(sid: int, name: str, count: int, ts: int, src: str,
                       gid: int = 0, pool_draws: int = 0,
-                      pool_name: str = "", pool_ts: int = 0) -> None:
+                      pool_name: str = "", pool_ts: int = 0,
+                      conf: float = 1.0, est: bool = False) -> None:
             if not sid or count <= 0:
                 return
             bucket = groups[_cat(src)]
@@ -3391,6 +3393,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                     "svt_id": sid, "name": name or str(sid), "count": 0,
                     "first_ts": 0, "has_up": False, "has_off": False,
                     "has_normal": False, "has_unknown": False,
+                    "low_est": bool(est) and float(conf) < low_conf_limit,
                     "source_pool_draws": {},
                 }
             row["count"] += int(count)
@@ -3425,8 +3428,11 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                         "first_ts": 0, "has_up": False, "has_off": False,
                         "has_normal": False, "has_unknown": False,
                         "has_known": False,
+                        "low_est": bool(est) and float(conf) < low_conf_limit,
                     }
                 card["count"] += int(count)
+                if bool(est) and float(conf) < low_conf_limit:
+                    card["low_est"] = True
                 if ts and (not card["first_ts"] or ts < card["first_ts"]):
                     card["first_ts"] = int(ts)
                 if name and (not card["name"] or card["name"] == str(sid)):
@@ -3460,7 +3466,9 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                     continue
                 add_known(sid, str(c.get("name") or ""), count, ts, src,
                           int(e.get("gid") or 0), int(e.get("draws") or 0),
-                          str(e.get("name") or ""), int(e.get("ts") or 0))
+                          str(e.get("name") or ""), int(e.get("ts") or 0),
+                          conf=float(c.get("conf") if c.get("conf") is not None else 1.0),
+                          est=bool(c.get("est")))
         for x in (supp if include_supplement else []):
             try:
                 sid = int(x.get("svt_id") or 0)
@@ -3494,6 +3502,23 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             if sid and draws > 0:
                 inv[sid] = max(inv.get(sid, 0), draws)
 
+        def _src_rank(row: dict) -> int:
+            """UP 优先、常驻最后；歪/未定/确定夹在中间（0 最高优先）。"""
+            if row.get("has_up"):
+                return 0
+            if row.get("has_off"):
+                return 1
+            if row.get("has_unknown"):
+                return 2
+            if row.get("has_normal"):
+                return 3
+            if row.get("has_known"):
+                return 4
+            return 5
+
+        def _est_prefix(row: dict) -> str:
+            return "推定" if row.get("low_est") else ""
+
         def _card(row: dict, show_draws: bool, up_layout: bool = False) -> str:
             sid = int(row.get("svt_id") or 0)
             if up_layout:
@@ -3524,6 +3549,9 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                     label, cls = "确定", "normal"
                 else:
                     label, cls = "常驻", "normal"
+                label = _est_prefix(row) + label if label in ("UP", "歪", "常驻", "未定", "确定") else label
+                if row.get("low_est"):
+                    cls += " low"
                 return ('<div class="ysitem">'
                         f'<div class="ysimg"><img src="../assets/face_{sid}.png">'
                         f'<span class="yssrc {cls}">{label}</span>'
@@ -3547,6 +3575,9 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 elif row.get("has_unknown"):
                     label, cls = "未定", "unknown"
                 if label:
+                    label = _est_prefix(row) + label
+                    if row.get("low_est"):
+                        cls += " low"
                     out += f'<span class="yssrc {cls}">{label}</span>'
                 if row.get("has_off") and row.get("has_up"):
                     out += '<span class="ysoff">歪</span>'
@@ -3566,6 +3597,9 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 label, cls = "确定", "normal"
             else:
                 label, cls = "常驻", "normal"
+            label = _est_prefix(card) + label
+            if card.get("low_est"):
+                cls += " low"
             return ('<div class="ysitem">'
                     f'<div class="ysimg"><img src="../assets/face_{sid}.png">'
                     f'<span class="yssrc {cls}">{label}</span>'
@@ -3576,14 +3610,17 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             units = []
             for pg in up_pools.values():
                 cards = sorted(pg.get("cards", {}).values(),
-                               key=lambda r: (-int(r.get("first_ts") or 0),
+                               key=lambda r: (_src_rank(r),
+                                              -int(r.get("first_ts") or 0),
                                               str(r.get("name") or "")))
                 if not cards:
                     continue
-                units.append((max(int(c.get("first_ts") or 0) for c in cards), pg, cards))
-            units.sort(key=lambda x: x[0], reverse=True)
+                units.append((_src_rank(cards[0]),
+                              max(int(c.get("first_ts") or 0) for c in cards),
+                              pg, cards))
+            units.sort(key=lambda x: (x[0], -x[1], str(x[2].get("name") or "")))
             pool_html = []
-            for _, pg, cards in units:
+            for _, _, pg, cards in units:
                 draws = int(pg.get("draws") or 0)
                 pname = _short_name(str(pg.get("name") or ""), None,
                                     int(pg.get("gid") or 0), "")
@@ -3607,7 +3644,8 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 rr = dict(r)
                 rr["count"] = left
                 orphans.append(rr)
-            orphans.sort(key=lambda r: (-int(r.get("first_ts") or 0),
+            orphans.sort(key=lambda r: (_src_rank(r),
+                                        -int(r.get("first_ts") or 0),
                                         str(r.get("name") or "")))
             orphan_html = "".join(
                 _card(r, show_draws=True, up_layout=True) for r in orphans)
@@ -3632,7 +3670,8 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         parts = []
         for cat, label in labels:
             rows = list(groups[cat].values())
-            rows.sort(key=lambda r: (-int(r.get("first_ts") or 0),
+            rows.sort(key=lambda r: (_src_rank(r),
+                                     -int(r.get("first_ts") or 0),
                                      str(r.get("name") or "")))
             note = ""
             if cat == "bag" and note_parts:
@@ -3902,6 +3941,24 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
     grid_footer = ""
     if detail_status_html or year_sum:
         grid_footer = '<div class="yfoot">' + detail_status_html + year_sum + '</div>'
+    prob_model_version = str(model.get("_probability_model_version") or "").strip()
+    model_version_text = ""
+    model_note_html = ""
+    if historical:
+        if prob_model_version:
+            suffix = "（第一版）" if prob_model_version.lower() in ("v1", "1", "1.0") else ""
+            model_version_text = f"概率模型 {esc(prob_model_version)}{suffix}"
+        else:
+            model_version_text = "历史重建模型"
+        acc_clause = (f'右上「模型置信度 {year_accuracy * 100:.0f}%」为各卡池归属期望份额的加权值，'
+                      if year_accuracy is not None else '')
+        model_note_html = (
+            '<div class="modelnote"><b>模型说明</b>：本卡使用'
+            f'{model_version_text}，按普通/限定池约 1% 五星基础率（福袋按当期名单）、'
+            'UP/歪/常驻资格、开放时间与累计抽数，对未明来源的五星做概率分配。'
+            '角标带「推定」的卡为低置信推断（池归属期望份额 &lt; 50%）；'
+            + acc_clause
+            + '不是单池中奖率，结果仅供参考。</div>')
     html = TEMPLATE.read_text(encoding="utf-8")
     for key, val in {
         "NAME": player_identity.name_html(model["name"]),
@@ -3949,7 +4006,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         "GRID_N": str(len(model["grid_year"])),
         "GRID_ALL": str(model.get("year_all", 0)),
         "GRID_NOTE": (
-            (("历史重建 · 估算准确率 "
+            (("历史重建 · 模型置信度 "
               f'{year_accuracy * 100:.0f}%')
              if year_accuracy is not None else "历史重建")
             if historical else
@@ -3958,11 +4015,18 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
              else (f'今年图鉴 {model.get("year_mine", 0)}/{model.get("year_all", 0)}'
                    + (f' · 估算准确率 {year_accuracy * 100:.0f}%'
                       if year_accuracy is not None else "")))),
+        "MODEL_NOTE": model_note_html,
         "GRID_TOTAL": str(model["grid_total"]),
         "POOL_DRAWS": f"{model['pool_draws']:,}",
         "YEAR": str(model["year"]),
         "TITLE_YEAR": model.get("title_year", str(model["year"])),
         "EXP_NOTE": (
+            (("历史重建结果"
+              + (f" · {model_version_text}" if model_version_text else "")
+              + " · 推断项仅供参考")
+             + (f' · 2020前基线 {int(model.get("_baseline_total") or 0)} 骑'
+                if int(model.get("_baseline_total") or 0) > 0 else ""))
+            if historical else
             ("实验性功能，数据不一定准确"
              + (f' · 2020前基线 {int(model.get("_baseline_total") or 0)} 骑'
                 if int(model.get("_baseline_total") or 0) > 0 else ""))
