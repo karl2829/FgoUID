@@ -644,6 +644,41 @@ def test_history_model_title_year_follows_requested_year():
     assert out["title_year"] == "2023"
 
 
+def test_source_view_orders_up_first_normal_last_and_marks_low_confidence():
+    from core.account_card import card_html, card_model
+
+    rep = {
+        "userGame": [{"userId": 1, "name": "测试", "lv": 1}],
+        "userItem": [], "userSvt": [], "userSvtCollection": [],
+        "userGacha": [], "userQuest": [], "userDeck": [],
+    }
+    m = card_model(rep, {}, "year")
+    m["year"] = 2026
+    m["mode"] = "year"
+    m["year_pools"] = [
+        # 较旧但含 UP/歪：必须排在较新的常驻池之前；池内 UP 在歪之前。
+        {"kind": "限定", "gid": 900001, "name": "UP池", "draws": 15,
+         "ts": _ts(2026, 1, 2), "cards": [
+             {"svt_id": 101, "name": "歪从者", "count": 1, "face": "face_101.png",
+              "ts": _ts(2026, 1, 4), "src": "off", "from": "coll",
+              "conf": 0.4, "est": True},
+             {"svt_id": 100, "name": "UP从者", "count": 1, "face": "face_100.png",
+              "ts": _ts(2026, 1, 2), "src": "up", "from": "coll",
+              "conf": 0.2, "est": True}]},
+        {"kind": "常驻", "gid": 900002, "name": "常驻池", "draws": 150,
+         "ts": _ts(2026, 12, 5), "cards": [
+             {"svt_id": 300, "name": "常驻从者", "count": 1, "face": "face_300.png",
+              "ts": _ts(2026, 12, 5), "src": "normal", "from": "coll",
+              "conf": 0.3, "est": True}]},
+    ]
+    html = card_html(m, up_rows=[])
+    assert html.index("UP池") < html.index("常驻池")
+    assert html.index("face_100.png") < html.index("face_101.png")
+    assert '<span class="yssrc up low">推定UP</span>' in html
+    assert '<span class="yssrc off low">推定歪</span>' in html
+    assert '<span class="yssrc normal low">推定常驻</span>' in html
+
+
 def test_year_five_star_stats_source_view_with_missing_note():
     from core.account_card import card_html, card_model
 
@@ -953,7 +988,9 @@ def test_historical_year_model_uses_rebuild_summary_without_fake_draws(monkeypat
     assert hm["year_pools"]
     assert sum(max(1, int(c.get("count") or 1))
                for g in hm["year_pools"] for c in g.get("cards") or []) == 3
-    assert "历史重建" in html and "估算准确率" in html
+    assert "历史重建" in html and "模型置信度" in html
+    assert "模型说明" in html and "概率模型 v1（第一版）" in html
+    assert "1% 五星基础率" in html
     assert "五星统计" in html
     assert "太公望" not in html and "阿喀琉斯" not in html
     assert '<div class="ysitem ystotal">' not in html

@@ -2834,6 +2834,17 @@ def _historical_year_text(model: dict, year) -> str:
     if items:
         lines.append("确认：" + "、".join(items))
     if model.get("_history_model"):
+        ver = str(model.get("_probability_model_version") or "").strip()
+        ver_text = (f"概率模型 {ver}" + ("（第一版）" if ver.lower() in ("v1", "1", "1.0") else "")
+                    if ver else "历史重建模型")
+        acc = model.get("_accuracy")
+        conf_text = (f" · 模型置信度 {float(acc) * 100:.0f}%"
+                     if acc is not None else "")
+        lines.append(
+            f"模型：{ver_text}按普通/限定池约 1% 五星基础率、UP/歪/常驻资格、"
+            "开放时间与累计抽数对未明来源五星做概率分配"
+            f"{conf_text}（各池归属期望份额加权，不是单池中奖率）；"
+            "低置信推断仅供参考。")
         lines.append("历史重建：总抽数来自历史卡池累计，五星与来源为推定；可用 fgo全部抽卡记录 查看历史五星。")
     else:
         lines.append("无逐抽明细，抽数/出货率不可用；可用 fgo全部抽卡记录 查看历史五星。")

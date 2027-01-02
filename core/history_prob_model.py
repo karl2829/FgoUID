@@ -1,8 +1,7 @@
 """用固定事实+概率分配构造与 ``history_model`` 兼容的输出。
 
 这是新引擎的适配层：全局分配只调用一次，再把请求年份的分配组装成旧卡片
-需要的结构。当前通过环境变量 ``FGOUID_PROB_HISTORY=1`` 可做影子验证，默认
-仍走旧实现。
+需要的结构。当前默认启用；设置 ``FGOUID_PROB_HISTORY=0`` 可回退旧实现做对照。
 """
 from __future__ import annotations
 
@@ -15,6 +14,8 @@ from . import game_year
 from .history_facts import build_fact_events, event_source, fixed_copies
 from .history_probability import infer_allocations
 from .gacha_types import KIND_BAG, KIND_NORMAL
+
+PROB_MODEL_VERSION = "v1"
 
 
 def _first_year(ts: int, starts: dict) -> int:
@@ -289,19 +290,41 @@ def build_history_output(base_model, data, want: int, meta: dict, *,
     pool_year = {}
     for e in events:
         pool_year[int(e["gid"])] = _first_year(int(e.get("start") or 0), starts)
+    # 每个从者的概率分配置信度 = 该池的期望份额（不是统一的 0.72）。
+    # 旧池/低抽数池分配到的“估算副本”会因此显示较低的置信度，避免把概率最优的
+    # 整数分摊误读成确定来源；精确/侧车硬事实仍用各自固定置信度。
+    expected_map = result.get("expected") or {}
+    expected_total: dict[int, float] = defaultdict(float)
+    for (_sid, _gid), _val in expected_map.items():
+        try:
+            expected_total[int(_sid)] += max(0.0, float(_val or 0.0))
+        except (TypeError, ValueError):
+            continue
     rows = list(hard_rows)
     for (sid, gid), count in result["allocations"].items():
         e = by_gid.get(int(gid))
         if not e:
             continue
-        src = event_source(e, sid, categories)
+        sid_int = int(sid)
+        gid_int = int(gid)
+        src = event_source(e, sid_int, categories)
         ts = int(e.get("start") or 0)
-        conf = 0.72 if not e.get("unobserved_up") else 0.35
+        total_exp = expected_total.get(sid_int, 0.0)
+        share = 0.0
+        if total_exp > 0:
+            try:
+                share = float(expected_map.get((sid_int, gid_int), 0.0) or 0.0) / total_exp
+            except (TypeError, ValueError):
+                share = 0.0
+        if e.get("unobserved_up"):
+            conf = min(0.35, max(0.05, share))
+        else:
+            conf = min(0.95, max(0.05, share))
         rows.append({
-            "sid": int(sid), "year": pool_year.get(int(gid), 0),
-            "gid": int(gid), "name": str(e.get("name") or ""),
+            "sid": sid_int, "year": pool_year.get(gid_int, 0),
+            "gid": gid_int, "name": str(e.get("name") or ""),
             "kind": str(e.get("kind") or ""), "source": src,
-            "count": int(count), "conf": conf, "ts": ts,
+            "count": int(count), "conf": conf, "est": True, "ts": ts,
         })
     total_snapshot = sum(int((v or {}).get("count") or 0)
                          for v in copies.values())
@@ -327,6 +350,8 @@ def build_history_output(base_model, data, want: int, meta: dict, *,
             "svt_id": sid, "name": five_names.get(sid, ""),
             "count": r["count"], "src": r["source"], "ts": r["ts"],
             "pool_id": gid, "from": "coll",
+            "conf": float(r.get("conf") or 1.0),
+            "est": bool(r.get("est")),
             "face": f"face_{sid}.png",
             "face_url": f"https://static.atlasacademy.io/JP/Faces/f_{sid}0.png",
             "owned": True,
@@ -411,6 +436,7 @@ def build_history_output(base_model, data, want: int, meta: dict, *,
         "_probability_required_repairs": int(result.get("required_repairs") or 0),
         "_probability_required_unmet": result.get("required_unmet") or [],
         "_probability_first_fallback": result.get("first_fallback") or [],
+        "_probability_model_version": PROB_MODEL_VERSION,
     })
     out.pop("last_five", None)
     out.pop("_incomplete", None)
