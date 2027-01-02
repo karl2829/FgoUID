@@ -71,27 +71,36 @@ def _normal_rates(pool: dict, five_names, categories) -> dict[int, float]:
     kind = classify_pool(str(pool.get("gacha_type") or ""),
                          str(pool.get("name") or ""), raw_feats, raw_avail)
     name = str(pool.get("name") or "")
-    nfeat = max(1, len(feats))
-    navail = max(1, len(avail))
-    std_count = max(1, sum(1 for s in five_names
-                           if _normal_cat(categories.get(s, "")) == "常驻"))
+    # FGO 5★总出货率为 1.0%：有 5★UP 时 UP(合计)0.8% + 歪0.2%；
+    # 没有 5★UP 时全部 1.0% 按歪/可获得名单分摊。UP 每名按 0.8%/人数，
+    # 双 UP 每人 0.4%，不是每人 0.8%。
+    std5 = {s for s in five_names
+            if _normal_cat(categories.get(s, "")) == "常驻"}
+    story5 = {s for s in five_names
+              if _normal_cat(categories.get(s, "")) in ("常驻", "剧情限定")}
+    nfeat = len(feats)
     rates: dict[int, float] = {}
-    for sid in five_names:
-        cat = _normal_cat(categories.get(sid, ""))
-        if kind == KIND_LIMITED:
-            if sid in feats:
+    if kind == KIND_LIMITED:
+        if nfeat:
+            for sid in feats:
                 rates[sid] = 0.008 / nfeat
-            elif sid in avail:
-                noff = max(1, sum(1 for s in avail if s not in feats))
-                rates[sid] = 0.002 / noff
-            elif cat == "常驻":
-                rates[sid] = 0.002 / std_count
-        elif kind == KIND_SPECIAL:
-            if sid in avail:
-                rates[sid] = 0.008 / navail
-        elif kind == KIND_NORMAL or is_story_pool(name):
-            if sid in avail or cat in ("常驻", "剧情限定"):
-                rates[sid] = 0.01 / (navail if avail else std_count)
+        off = (avail - feats) if avail else (std5 - feats)
+        off_total = 0.002 if nfeat else 0.01
+        if off:
+            for sid in off:
+                rates[sid] = off_total / len(off)
+    elif kind == KIND_SPECIAL:
+        # 特殊池没有独立 UP 名单；available 就是可获得的 5★ 集合。
+        # 这些卡在展示口径上计 UP，但总概率仍是 1.0%。
+        eligible = avail if avail else story5
+        if eligible:
+            for sid in eligible:
+                rates[sid] = 0.01 / len(eligible)
+    elif kind == KIND_NORMAL or is_story_pool(name):
+        eligible = avail if avail else story5
+        if eligible:
+            for sid in eligible:
+                rates[sid] = 0.01 / len(eligible)
     return rates
 
 
