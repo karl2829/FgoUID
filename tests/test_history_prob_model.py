@@ -314,3 +314,38 @@ def test_probability_output_keeps_distribution_without_unknown_or_threshold():
         assert out["year_stat"].get("unknown", 0) == 0
         assert out["year_pools"]
         assert "_probability_plausibility_filtered" not in out
+
+
+def test_saved_exact_year_card_pins_later_bag_copy():
+    """当前/上一年已保存年卡是硬事实：2027 福袋抽到的第 2 宝不能回推成 2021 双黄。"""
+    start21 = _ts(2021, 2, 1)
+    start27 = _ts(2027, 1, 1)
+    pools = [
+        {"id": 1, "name": "2021 池", "gacha_type": "stone",
+         "featured": {10}, "available": set(),
+         "started_at": start21, "ended_at": _ts(2021, 3, 1)},
+        {"id": 2, "name": "2027 福袋", "gacha_type": "chargeStone",
+         "featured": {10}, "available": set(),
+         "started_at": start27, "ended_at": _ts(2027, 1, 10)},
+    ]
+    exact = {"year": 2027, "year_pools": [{
+        "gid": 2, "name": "2027 福袋", "kind": "福袋",
+        "cards": [{"svt_id": 10, "name": "甲", "count": 1,
+                   "src": "bag", "ts": start27 + 1}],
+    }]}
+    data = {"supplement": [], "_exact_records": [exact]}
+    copies = {10: {"count": 2, "first_ts": start21 + 60}}
+    out21 = build_history_output(
+        {}, data, 2021, {}, five_names={10: "甲"}, all_pools=pools,
+        starts={}, categories={10: "期间限定"}, nums={1: 1000, 2: 11},
+        copies=copies, rb=data)
+    cards21 = [c for g in out21["year_pools"] for c in g.get("cards") or []
+               if c.get("svt_id") == 10]
+    assert sum(int(c.get("count") or 0) for c in cards21) == 1
+    out27 = build_history_output(
+        {}, data, 2027, {}, five_names={10: "甲"}, all_pools=pools,
+        starts={}, categories={10: "期间限定"}, nums={1: 1000, 2: 11},
+        copies=copies, rb=data)
+    cards27 = [c for g in out27["year_pools"] for c in g.get("cards") or []
+               if c.get("svt_id") == 10]
+    assert [(c.get("src"), int(c.get("count") or 0)) for c in cards27] == [("bag", 1)]

@@ -2589,6 +2589,21 @@ async def _send_summon_card(bot: Bot, ev: Event, mode: str = "year",
             if target >= 2020 and target != int(_gy.current_year()):
                 meta = _profile.load_meta(uid) or {}
                 facts = _facts_load(uid)
+                # 当前/上一年度已保存的完整年卡是真实观测证据，必须固定下来；
+                # 否则后续年度（如 2027 福袋）的副本可能被概率回推到历史年份。
+                exact = []
+                try:
+                    cur = _profile.load(uid)
+                    if isinstance(cur, dict) and not cur.get("_history_model"):
+                        exact.append(cur)
+                    prev = _profile.load_prev(uid, int(_gy.current_year()) - 1)
+                    if (isinstance(prev, dict) and not prev.get("_history_model")
+                            and all(id(prev) != id(x) for x in exact)):
+                        exact.append(prev)
+                except Exception:
+                    pass
+                if exact:
+                    facts["_exact_records"] = exact
                 hist = history_model_prob(model, facts, target, meta)
                 if hist:
                     model = hist
