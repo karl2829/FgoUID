@@ -162,6 +162,66 @@ def build_history_output(base_model, data, want: int, meta: dict, *,
             })
             hard_by_sid[sid] += gift_count
             _sub_hard(sid, gift_count)
+    # 当前/上一年度已保存的完整年卡是真实观测：把可确认的抽卡来源副本固定回
+    # 其年份/卡池。否则概率回推会把后续年度（如 2027 福袋）的副本推回 2021 小池。
+    exact_records = info.get("_exact_records") if isinstance(info.get("_exact_records"), list) else None
+    if not exact_records:
+        exact_records = []
+        if (isinstance(base_model, dict)
+                and not base_model.get("_history_model")
+                and str(base_model.get("mode") or "year") != "all"):
+            exact_records = [base_model]
+    seen_models: set[int] = set()
+    for em in exact_records:
+        if not isinstance(em, dict) or em.get("_history_model"):
+            continue
+        if id(em) in seen_models:
+            continue
+        seen_models.add(id(em))
+        try:
+            ey = int(em.get("year") or 0)
+        except (TypeError, ValueError):
+            continue
+        if ey <= 0:
+            continue
+        for g in em.get("year_pools") or []:
+            if not isinstance(g, dict):
+                continue
+            try:
+                gid = int(g.get("gid") or 0)
+            except (TypeError, ValueError):
+                gid = 0
+            if gid <= 0:
+                continue
+            gname = str(g.get("name") or "")
+            gkind = str(g.get("kind") or "")
+            for c in g.get("cards") or []:
+                if not isinstance(c, dict):
+                    continue
+                src = str(c.get("src") or "")
+                if src not in ("up", "off", "normal", "bag"):
+                    continue
+                try:
+                    sid = int(c.get("svt_id") or 0)
+                    cnt = int(c.get("count") or 0)
+                except (TypeError, ValueError):
+                    continue
+                if sid <= 0 or cnt <= 0:
+                    continue
+                row = gacha_copies.get(sid)
+                if not row:
+                    continue
+                take = min(cnt, int(row.get("count") or 0))
+                if take <= 0:
+                    continue
+                hard_rows.append({
+                    "sid": sid, "year": ey, "gid": gid,
+                    "name": gname or "保存记录", "kind": gkind or "",
+                    "source": src, "count": take, "conf": 1.0,
+                    "est": False, "ts": int(c.get("ts") or g.get("ts") or 0),
+                })
+                _sub_hard(sid, take)
+
     # 补齐副本数（极少数侧车重复计数时不把负库存写成缺失）
     for sid, n in hard_by_sid.items():
         total = sum(int(r["count"]) for r in hard_rows if int(r["sid"]) == sid)
@@ -174,6 +234,15 @@ def build_history_output(base_model, data, want: int, meta: dict, *,
         copies=gacha_copies, allow_unobserved_up=True)
     events = built["events"]
     required = []
+    fixed_bag_by_gid: dict[int, int] = defaultdict(int)
+    for r in hard_rows:
+        try:
+            rgid = int(r.get("gid") or 0)
+            rn = int(r.get("count") or 0)
+        except (TypeError, ValueError):
+            continue
+        if rgid > 0 and str(r.get("source") or "") == "bag" and rn > 0:
+            fixed_bag_by_gid[rgid] += rn
     for e in events:
         if not (e.get("kind") == KIND_BAG or "福袋" in str(e.get("name") or "")):
             continue
@@ -181,10 +250,12 @@ def build_history_output(base_model, data, want: int, meta: dict, *,
         elig |= {int(x) for x in (e.get("available") or ())}
         elig |= set((e.get("rates") or {}).keys())
         if elig:
-            required.append({
-                "gid": int(e["gid"]), "eligible": elig,
-                "count": max(1, int(e.get("draws") or 0) // 11),
-            })
+            need = max(1, int(e.get("draws") or 0) // 11)
+            need = max(0, need - fixed_bag_by_gid.get(int(e["gid"]), 0))
+            if need > 0:
+                required.append({
+                    "gid": int(e["gid"]), "eligible": elig, "count": need,
+                })
     try:
         from .pity_history import (load_phases, min_guaranteed_outputs,
                                    phase_for_pool)
