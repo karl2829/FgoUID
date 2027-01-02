@@ -2762,17 +2762,23 @@ def _historical_year_text(model: dict, year) -> str:
 
         ys = _year_card_summary(model)
         lines.append(
-            f"总抽 {ys['draws']:,} · 五星 {ys['five']} 骑 · "
+            f"总抽 {ys['draws']:,} · 五星期望 {float(ys['five']):.1f} 骑 · "
             f"出货率 {ys['rate']:.2f}% · 平均 {ys['avg']:.1f} 抽/五星（推定）")
     except Exception:
         pass
     st = model.get("year_stat") or {}
     if st:
         lines.append(
-            f"总计 {int(st.get('total') or 0)} 骑 · UP {int(st.get('up') or 0)} · "
-            f"歪 {int(st.get('off') or 0)} · 常驻 {int(st.get('normal') or 0)} · "
-            f"未定 {int(st.get('unknown') or 0)} · 福袋 {int(st.get('bag_times') or 0)} 次 · "
-            f"自选/赠送 {int(st.get('self') or 0)}")
+            f"期望总计 {float(st.get('total') or 0):.1f} 骑 · "
+            f"UP {float(st.get('up') or 0):.1f} · 歪 {float(st.get('off') or 0):.1f} · "
+            f"常驻 {float(st.get('normal') or 0):.1f} · "
+            f"福袋 {int(st.get('bag_times') or 0)} 次 · "
+            f"自选/赠送 {float(st.get('self') or 0):.1f}")
+    top = model.get("year_servants") or []
+    if top:
+        bits = [f"{x.get('name')} {float(x.get('prob') or 0) * 100:.0f}%"
+                for x in top[:5]]
+        lines.append("按本年期望：" + "、".join(bits))
     if model.get("_history_model"):
         ver = str(model.get("_probability_model_version") or "").strip()
         ver_text = f"概率模型 {ver}" if ver else "概率模型"
@@ -2781,8 +2787,8 @@ def _historical_year_text(model: dict, year) -> str:
                      if acc is not None else "")
         lines.append(
             f"模型：{ver_text}，固定输入为库存、首次获得时间、卡池抽数与开放窗口，"
-            "年度总数是输出；未确认且低概率的池归属回落未定"
-            f"{conf_text}（各池归属期望份额加权，不是单池中奖率）；"
+            "年度总数是输出；来源显示概率与期望，低概率照实显示"
+            f"{conf_text}（各从者最高来源概率按本年期望加权，不是单池中奖率）；"
             "低置信推断仅供参考。")
     else:
         lines.append("无逐抽明细，抽数/出货率不可用；可用 fgo全部抽卡记录 查看历史五星。")

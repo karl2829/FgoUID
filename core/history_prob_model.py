@@ -15,7 +15,7 @@ from .history_facts import build_fact_events, event_source, fixed_copies
 from .history_probability import infer_allocations
 from .gacha_types import KIND_BAG, KIND_NORMAL
 
-PROB_MODEL_VERSION = "v3"
+PROB_MODEL_VERSION = "v4"
 
 
 def _first_year(ts: int, starts: dict) -> int:
@@ -303,57 +303,8 @@ def build_history_output(base_model, data, want: int, meta: dict, *,
     allocations = result.get("allocations") or {}
     required_gids = {int(r.get("gid") or 0) for r in (required or [])
                      if isinstance(r, dict) and int(r.get("gid") or 0)}
-    unlocated_unknown: dict[tuple[int, int], int] = defaultdict(int)
-
-    # 低概率保护：对“未确认年度”的池归属，若按该池实际抽数和单抽概率，
-    # 出现当前数量的概率低于 5%，不再把它硬塞在小抽数池里（17 抽双黄、1 抽
-    # UP 这类“不像 1%”的推断会进入同年未定）。已知年度 confirmed 的份额优先
-    # 保留，不被这条规则误删。
-    plaus_filtered = 0
-    plaus_threshold = 0.05
-
-    def _plausible_count(lam: float, cap: int) -> int:
-        if lam <= 0 or cap <= 0:
-            return 0
-        # 最大 k <= cap 使 P(Poisson(lam) >= k) >= threshold。
-        term = math.exp(-lam)
-        cdf = term
-        best = 0
-        for k in range(1, cap + 1):
-            if 1.0 - cdf >= plaus_threshold:
-                best = k
-            else:
-                break
-            term *= lam / k
-            cdf += term
-        return best
-
-    for (_sid, _gid), _n in list(allocations.items()):
-        _n = int(_n or 0)
-        if _n <= 0:
-            continue
-        _e = by_gid.get(int(_gid))
-        if not _e:
-            continue
-        if (int(_gid) in required_gids or _e.get("kind") == KIND_BAG
-                or "福袋" in str(_e.get("name") or "")):
-            continue
-        _p = 0.0
-        try:
-            _p = float((_e.get("rates") or {}).get(int(_sid)) or 0.0)
-        except (TypeError, ValueError):
-            _p = 0.0
-        _draws = int(_e.get("draws") or 0)
-        if _p <= 0 or _draws <= 0:
-            continue
-        _keep = min(_n, _plausible_count(_p * _draws, _n))
-        if _keep < _n:
-            allocations[(int(_sid), int(_gid))] = _keep
-            unlocated_unknown[(int(_sid), int(pool_year.get(int(_gid), 0)))] += _n - _keep
-            plaus_filtered += _n - _keep
-    # 每个从者的概率分配置信度 = 该池的期望份额（不是统一的 0.72）。
-    # 旧池/低抽数池分配到的“估算副本”会因此显示较低的置信度，避免把概率最优的
-    # 整数分摊误读成确定来源；精确/侧车硬事实仍用各自固定置信度。
+    # 概率模型 v4：不再做 5% 阈值拒绝，也不生成「未定」桶。
+    # expected 给出每个 (从者, 池) 的期望副本数；整份库存按期望闭合。
     rows = list(hard_rows)
     for (sid, gid), count in result["allocations"].items():
         if int(count or 0) <= 0:
@@ -365,31 +316,14 @@ def build_history_output(base_model, data, want: int, meta: dict, *,
         gid_int = int(gid)
         src = event_source(e, sid_int, categories)
         ts = int(e.get("start") or 0)
-        total_exp = expected_total.get(sid_int, 0.0)
-        share = 0.0
-        if total_exp > 0:
-            try:
-                share = float(expected_map.get((sid_int, gid_int), 0.0) or 0.0) / total_exp
-            except (TypeError, ValueError):
-                share = 0.0
-        if e.get("unobserved_up"):
-            conf = min(0.35, max(0.05, share))
-        else:
-            conf = min(0.95, max(0.05, share))
+        conf = 0.0
+        if expected_total.get(sid_int, 0.0) > 0:
+            conf = float(expected_map.get((sid_int, gid_int), 0.0) or 0.0) / expected_total[sid_int]
         rows.append({
             "sid": sid_int, "year": pool_year.get(gid_int, 0),
             "gid": gid_int, "name": str(e.get("name") or ""),
             "kind": str(e.get("kind") or ""), "source": src,
             "count": int(count), "conf": conf, "est": True, "ts": ts,
-        })
-    for (sid, yy), n in sorted(unlocated_unknown.items()):
-        if n <= 0:
-            continue
-        rows.append({
-            "sid": int(sid), "year": int(yy), "gid": 0, "name": "未定",
-            "kind": "未定", "source": "unknown", "count": int(n),
-            "conf": 0.2, "est": False,
-            "ts": int((copies.get(int(sid)) or {}).get("first_ts") or 0),
         })
     total_snapshot = sum(int((v or {}).get("count") or 0)
                          for v in copies.values())
@@ -398,6 +332,108 @@ def build_history_output(base_model, data, want: int, meta: dict, *,
                   for sid, row in copies.items()}
     year_rows = [r for r in rows if r["year"] == int(want)]
 
+    # ---- 按从者的概率分布（唯一展示口径）----
+    # 固定事件是确定来源；其余副本按 (池抽数 × 单抽概率) 的后验权重分布。
+    # 每个来源的概率 = 该来源期望副本数 / 该从者持有副本数；不设阈值/未知桶。
+    hard_by_sid: dict[int, list[dict]] = defaultdict(list)
+    for r in hard_rows:
+        try:
+            hard_by_sid[int(r["sid"])].append(r)
+        except (TypeError, ValueError):
+            continue
+    exp_by_sid: dict[int, list[dict]] = defaultdict(list)
+    for (sid, gid), val in expected_map.items():
+        try:
+            v = float(val or 0.0)
+        except (TypeError, ValueError):
+            continue
+        if v <= 0.0:
+            continue
+        e = by_gid.get(int(gid))
+        if not e:
+            continue
+        exp_by_sid[int(sid)].append({
+            "gid": int(gid),
+            "year": int(pool_year.get(int(gid), 0)),
+            "name": str(e.get("name") or ""),
+            "source": event_source(e, int(sid), categories),
+            "kind": str(e.get("kind") or ""),
+            "draws": int(e.get("draws") or 0),
+            "ts": int(e.get("start") or 0),
+            "expected": v,
+        })
+    servant_probs: list[dict] = []
+    year_servants: list[dict] = []
+    for sid in sorted(copies):
+        total = int((copies.get(sid) or {}).get("count") or 0)
+        if total <= 0:
+            continue
+        fixed = hard_by_sid.get(int(sid), [])
+        sources: list[dict] = []
+        for r in fixed:
+            cnt = int(r.get("count") or 0)
+            if cnt <= 0:
+                continue
+            sources.append({
+                "name": str(r.get("name") or ""),
+                "source": str(r.get("source") or ""),
+                "kind": str(r.get("kind") or ""),
+                "year": int(r.get("year") or 0), "gid": 0,
+                "expected": float(cnt), "prob": cnt / total,
+                "fixed": True, "draws": 0, "ts": int(r.get("ts") or 0),
+            })
+        for ent in exp_by_sid.get(int(sid), []):
+            sources.append({
+                "name": ent["name"], "source": ent["source"],
+                "kind": ent["kind"], "year": ent["year"], "gid": ent["gid"],
+                "expected": ent["expected"], "prob": ent["expected"] / total,
+                "fixed": False, "draws": ent["draws"], "ts": ent["ts"],
+            })
+        accounted = sum(float(x["expected"]) for x in sources)
+        gap = max(0.0, float(total) - accounted)
+        if gap > 1e-7:
+            sources.append({
+                "name": "无可用卡池", "source": "missing", "kind": "数据缺口",
+                "year": 0, "gid": 0, "expected": gap, "prob": gap / total,
+                "fixed": False, "draws": 0, "ts": 0,
+            })
+        sources.sort(key=lambda x: (-float(x["prob"]), int(x["year"]), str(x["name"])))
+        year_expected: dict[int, float] = defaultdict(float)
+        for x in sources:
+            year_expected[int(x["year"])] += float(x["expected"])
+        years = [
+            {"year": int(y), "expected": float(v), "prob": float(v) / total}
+            for y, v in sorted(year_expected.items()) if v > 0
+        ]
+        conf = max((float(x["prob"]) for x in sources), default=0.0)
+        entry = {
+            "svt_id": int(sid), "name": five_names.get(int(sid), ""),
+            "face": f"face_{int(sid)}.png", "total": total,
+            "years": years, "sources": sources,
+            "map_year": max(years, key=lambda x: (x["prob"], -x["year"]))["year"]
+            if years else 0,
+            "confidence": conf,
+        }
+        servant_probs.append(entry)
+        target_expected = float(year_expected.get(int(want), 0.0))
+        if target_expected > 1e-9:
+            ye = dict(entry)
+            ye["expected"] = target_expected
+            ye["prob"] = target_expected / total
+            year_servants.append(ye)
+    year_servants.sort(key=lambda x: (-x["expected"], -x["total"], str(x["name"])))
+    allocated_expected = sum(float(x.get("expected") or 0.0)
+                             for ent in servant_probs
+                             for x in (ent.get("sources") or []))
+    baseline_expected = sum(float(x.get("expected") or 0.0)
+                            for ent in servant_probs
+                            for x in (ent.get("sources") or [])
+                            if 0 < int(x.get("year") or 0) < 2020)
+    base_by_sid_expected: dict[int, float] = defaultdict(float)
+    for ent in servant_probs:
+        for x in ent.get("sources") or []:
+            if 0 < int(x.get("year") or 0) < 2020:
+                base_by_sid_expected[int(ent["svt_id"])] += float(x.get("expected") or 0.0)
     groups: dict[object, dict] = {}
     for r in year_rows:
         gid = r["gid"]
@@ -427,16 +463,26 @@ def build_history_output(base_model, data, want: int, meta: dict, *,
     yp.sort(key=lambda g: (-int(g.get("ts") or 0),
                            str(g.get("name") or "")))
 
-    st = defaultdict(int)
-    for r in year_rows:
-        n = int(r["count"])
-        st["total"] += n
-        if r["source"] in ("up", "off", "normal", "bag"):
-            st[r["source"]] += n
-        elif r["source"] in ("gift", "pick", "self"):
-            st["self"] += n
-        else:
-            st["unknown"] += n
+    # 年度数据汇总：期望口径（与按从者展示同源），不是整数归属。
+    st = defaultdict(float)
+    for ent in year_servants:
+        st["total"] += float(ent.get("expected") or 0.0)
+        for x in ent.get("sources") or []:
+            if int(x.get("year") or 0) != int(want):
+                continue
+            val = float(x.get("expected") or 0.0)
+            src = str(x.get("source") or "")
+            if src in ("gift", "pick", "self"):
+                st["self"] += val
+            elif src == "bag":
+                st["bag"] += val
+            elif src in ("up", "off", "normal"):
+                st[src] += val
+            elif src == "missing":
+                st["missing"] += val
+            else:
+                st["normal"] += val
+    st = defaultdict(float, st)
     bags = [e for e in events if pool_year.get(int(e["gid"])) == int(want)
             and (e.get("kind") == KIND_BAG or "福袋" in str(e.get("name") or ""))]
     # 福袋次数按「11 抽一次购买」累计，而不是按卡池个数；同池多袋不能只算 1 次。
@@ -463,14 +509,13 @@ def build_history_output(base_model, data, want: int, meta: dict, *,
                 monthly[time.strftime("%Y-%m", time.localtime(ts))] += int(e["draws"])
             except Exception:
                 pass
-    baseline = sum(int(r["count"]) for r in rows if int(r["year"] or 0) < 2020)
+    allocated = allocated_expected
+    baseline = baseline_expected
     post = allocated - baseline
-    base_by_sid = defaultdict(int)
-    for r in rows:
-        if int(r["year"] or 0) < 2020:
-            base_by_sid[int(r["sid"])] += int(r["count"])
-    conf_sum = sum(float(r["conf"]) * int(r["count"]) for r in year_rows)
-    cnt_sum = sum(int(r["count"]) for r in year_rows)
+    base_by_sid = base_by_sid_expected
+    conf_sum = sum(float(e.get("confidence") or 0.0) * float(e.get("expected") or 0.0)
+                   for e in year_servants)
+    cnt_sum = sum(float(e.get("expected") or 0.0) for e in year_servants)
     first_collection = sum(1 for sid, fy in first_year.items()
                            if fy == int(want) and int((copies.get(sid) or {}).get("count") or 0) > 0)
     now_year = _first_year(int(time.time()), starts)
@@ -479,7 +524,7 @@ def build_history_output(base_model, data, want: int, meta: dict, *,
     out = copy.deepcopy(base_model) if isinstance(base_model, dict) else {}
     out.update({
         "year": int(want), "title_year": str(want), "mode": "year",
-        "year_pools": yp, "year_pool_draws": year_pool_draws,
+        "year_pools": [], "year_pool_draws": year_pool_draws,
         "monthly_draws": {k: v for k, v in monthly.items()
                           if k.startswith(f"{int(want):04d}-")},
         "year_stat": dict(st), "grid_year": [],
@@ -504,7 +549,8 @@ def build_history_output(base_model, data, want: int, meta: dict, *,
         "_probability_required_repairs": int(result.get("required_repairs") or 0),
         "_probability_required_unmet": result.get("required_unmet") or [],
         "_probability_first_fallback": result.get("first_fallback") or [],
-        "_probability_plausibility_filtered": int(plaus_filtered),
+        "servant_probs": servant_probs,
+        "year_servants": year_servants,
         "_probability_model_version": PROB_MODEL_VERSION,
     })
     out.pop("last_five", None)

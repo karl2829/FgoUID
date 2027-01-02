@@ -81,3 +81,10 @@
 - 旧侧车中只有可验证的固定事件（`pick/self/bag`）迁移到 `core/gacha_facts.py` 的极小事实层；`up/normal` 补充、`known/inferred/assigned_pool/unlocated`、年度总数等年度重建产出全部丢弃。
 - 固定赠送从者（`year_pick.gift_servants`）按配置与玩家库存补足，不依赖旧侧车 supplement。
 - 历史年度卡改为按需直接调用 `core/history_prob_model.py`，模型版本 v3；不再有 `FGOUID_PROB_HISTORY=0` 的旧引擎回退。
+
+
+## 实现补充（2027-01-02，v4）
+
+- 输出层改为概率/期望：`servant_probs` 给出每名从者的来源/年度概率分布，`year_servants` 给出本年期望>0 的从者及概率；`year_pools` 不再作为概率年卡输出。
+- 年卡五星统计按从者展示（持有总数为观测整数；本年期望、来源概率来自模型），顶部汇总为期望；不再强制每个池整数、不做 5% 阈值、不设「未定」硬类别。
+- 精确年度模型仍按实际记录聚合到从者；概率年卡不显示依赖逐池确定归属的 UP 投入榜。

@@ -2816,9 +2816,9 @@ def _year_card_summary(model: dict) -> dict:
                     if p.get("kind") == "福袋")
     if not bag_draws and bag_times:
         bag_draws = bag_times * 11
-    five = int(st.get("total") or 0)
-    bag_five = int(st.get("bag") or 0)
-    self_n = int(st.get("self") or 0)
+    five = float(st.get("total") or 0)
+    bag_five = float(st.get("bag") or 0)
+    self_n = float(st.get("self") or 0)
     pure_draws = max(draws - bag_draws + bag_times, 1)
     pure_five = max(five - bag_five - self_n, 0)
     if pure_five:
@@ -3173,6 +3173,144 @@ def _rebuild_item_html(name: str, count: int, extra: str, esc) -> str:
     return out + '</div>'
 
 
+
+def _ys_pct(p) -> str:
+    try:
+        x = float(p or 0.0) * 100.0
+    except (TypeError, ValueError):
+        x = 0.0
+    if x <= 0:
+        return "0%"
+    if x < 0.1:
+        return "<0.1%"
+    if abs(x - round(x)) < 0.05:
+        return f"{int(round(x))}%"
+    return f"{x:.1f}%"
+
+
+def _ys_expected(v) -> str:
+    try:
+        x = float(v or 0.0)
+    except (TypeError, ValueError):
+        x = 0.0
+    if abs(x - round(x)) < 1e-6:
+        return str(int(round(x)))
+    return f"{x:.2f}".rstrip("0").rstrip(".")
+
+
+def _ys_name(name: str, n: int = 24) -> str:
+    text = str(name or "").strip()
+    return text if len(text) <= n else text[:n - 1] + "…"
+
+
+def _ys_cls(src: str) -> str:
+    return {"up": "up", "off": "off", "normal": "normal",
+            "bag": "bag", "gift": "self", "pick": "self",
+            "self": "self"}.get(str(src or ""), "unknown")
+
+
+def _year_servants_html(model: dict, esc) -> str:
+    """年度五星统计：按从者展示。概率模型显示来源概率；精确模型显示实际来源。"""
+    history = bool(model.get("_history_model"))
+    entries = model.get("year_servants") if history else None
+    if history and not isinstance(entries, list):
+        entries = []
+    if not history or not isinstance(entries, list):
+        # 精确年度模型：从 year_pools 聚合到从者
+        agg: dict[int, dict] = {}
+        for g in model.get("year_pools") or []:
+            if not isinstance(g, dict):
+                continue
+            gname = str(g.get("name") or "")
+            gkind = str(g.get("kind") or "")
+            for c in g.get("cards") or []:
+                if not isinstance(c, dict):
+                    continue
+                try:
+                    sid = int(c.get("svt_id") or 0)
+                except (TypeError, ValueError):
+                    continue
+                if sid <= 0:
+                    continue
+                row = agg.get(sid)
+                if row is None:
+                    row = agg[sid] = {
+                        "svt_id": sid,
+                        "name": str(c.get("name") or ""),
+                        "face": str(c.get("face") or f"face_{sid}.png"),
+                        "total": 0, "sources": [],
+                    }
+                cnt = int(c.get("count") or 1)
+                row["total"] += cnt
+                row["sources"].append({
+                    "name": gname,
+                    "source": str(c.get("src") or gkind),
+                    "count": cnt,
+                })
+        entries = sorted(agg.values(), key=lambda x: (-x["total"], x["name"]))
+        if not entries:
+            return ""
+        parts = []
+        for row in entries:
+            by_src: dict[tuple[str, str], int] = {}
+            for x in row.get("sources") or []:
+                key = (str(x.get("name") or ""), str(x.get("source") or ""))
+                by_src[key] = by_src.get(key, 0) + int(x.get("count") or 0)
+            items = sorted(by_src.items(), key=lambda kv: (-kv[1], kv[0][0]))
+            pills = []
+            for (nm, src), cnt in items[:4]:
+                cls = _ys_cls(src)
+                pills.append(f'<span class="yspill {cls}">'
+                             f'{esc(_ys_name(nm, 20))} ×{cnt}</span>')
+            rest = sum(c for _kv, c in items[4:])
+            if rest:
+                pills.append(f'<span class="yspill other">其他 ×{rest}</span>')
+            parts.append(
+                '<div class="ysrow">'
+                f'<div class="ysface"><img src="../assets/{esc(row["face"])}"></div>'
+                '<div class="ysbody"><div class="yshead">'
+                f'<span class="ysname">{esc(row["name"])}</span>'
+                f'<span class="yscnt">本年 ×{row["total"]}</span></div>'
+                f'<div class="ysprobs">{"".join(pills)}</div></div></div>')
+        return '<div class="yservants">' + "".join(parts) + '</div>'
+
+    if not entries:
+        return ""
+    parts = []
+    for row in entries:
+        total = int(row.get("total") or 0)
+        exp = _ys_expected(row.get("expected"))
+        p = _ys_pct(row.get("prob"))
+        sources = [x for x in (row.get("sources") or [])
+                   if isinstance(x, dict) and float(x.get("prob") or 0) > 1e-9]
+        sources.sort(key=lambda x: -float(x.get("prob") or 0))
+        pills = []
+        for x in sources[:4]:
+            src = str(x.get("source") or "")
+            cls = _ys_cls(src)
+            nm = _ys_name(str(x.get("name") or "来源"), 20)
+            if x.get("fixed"):
+                label = f"{nm} ×{_ys_expected(x.get('expected'))}"
+            else:
+                label = f"{nm} {_ys_pct(x.get('prob'))}"
+            yr = int(x.get("year") or 0)
+            if yr:
+                label = f"{yr} · {label}"
+            pills.append(f'<span class="yspill {cls}">{esc(label)}</span>')
+        rest = sum(float(x.get("prob") or 0) for x in sources[4:])
+        if rest > 1e-9:
+            pills.append(f'<span class="yspill other">其他来源 {esc(_ys_pct(rest))}</span>')
+        parts.append(
+            '<div class="ysrow">'
+            f'<div class="ysface"><img src="../assets/{esc(str(row.get("face") or ("face_%s.png" % row.get("svt_id"))))}"></div>'
+            '<div class="ysbody"><div class="yshead">'
+            f'<span class="ysname">{esc(str(row.get("name") or ""))}</span>'
+            f'<span class="yscnt">持有 ×{total}</span>'
+            f'<span class="ysexp">本年期望 {exp} · {p}</span></div>'
+            f'<div class="ysprobs">{"".join(pills)}</div></div></div>')
+    return '<div class="yservants">' + "".join(parts) + '</div>'
+
+
 def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
     esc = _html.escape
     is_year = str(model.get("mode") or "year") != "all"
@@ -3180,7 +3318,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
     history_model = bool(model.get("_history_model")) if is_year else False
     legacy_historical = False
     if is_year and up_rows is None:
-        up_rows = year_up_investment(model)
+        up_rows = [] if history_model else year_up_investment(model)
     up_rows = up_rows or []
     rb = None
     year_summary = _year_card_summary(model) if is_year else None
@@ -3194,17 +3332,25 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         summary_avg = f'{year_summary["avg"]:.1f}'
         summary_style = year_summary["tier_style"]
         avg_line = f"平均 {summary_avg} 抽 / 五星"
+        if history_model:
+            five_text = f'{float(year_summary["five"]):,.1f}'
+            self_text = f'{float(year_summary["self"]):,.1f}'
+            five_label = "五星期望"
+        else:
+            five_text = f'{int(round(float(year_summary["five"]))):,}'
+            self_text = f'{int(round(float(year_summary["self"]))):,}'
+            five_label = "五星从者"
         summary_kv = (
             f'<div class="kv"><span class="k">总抽数</span><span class="dots"></span>'
             f'<span class="v">{year_summary["draws"]:,}<s>抽</s></span></div>'
-            f'<div class="kv"><span class="k">五星从者</span><span class="dots"></span>'
-            f'<span class="v">{year_summary["five"]:,}<s>骑</s></span></div>'
+            f'<div class="kv"><span class="k">{five_label}</span><span class="dots"></span>'
+            f'<span class="v">{five_text}<s>骑</s></span></div>'
             f'<div class="kv"><span class="k">新增图鉴</span><span class="dots"></span>'
             f'<span class="v">{year_summary["new_collection"]:,}<s>骑</s></span></div>'
             f'<div class="kv"><span class="k">福袋次数</span><span class="dots"></span>'
             f'<span class="v">{year_summary["bag_times"]:,}<s>次</s></span></div>'
             f'<div class="kv"><span class="k">自选 / 赠送</span><span class="dots"></span>'
-            f'<span class="v">{year_summary["self"]:,}<s>骑</s></span></div>')
+            f'<span class="v">{self_text}<s>骑</s></span></div>')
         grid_title = "五星统计"
     else:
         summary_title = "总记录"
@@ -3723,7 +3869,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
     year_pools = _rows_html(_pools_sorted)
     st = model.get("year_stat") or {}
     year_sum = ""
-    if st.get("total"):
+    if st.get("total") and not history_model:
         def _b(keys: str, n: int) -> str:
             return f'{_TAG_SPAN.get(keys, "")} {n}'
 
@@ -3751,10 +3897,10 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             + '</div>')
     rebuild_unlocated_html = ""
     detail_status_html = ""
-    source_html = _year_servant_stats_html()
+    source_html = _year_servants_html(model, esc)
     if is_year:
-        # 五星统计：唯一的按来源/卡池视图，不再渲染按从者合并的第二块。
-        cells = source_html or year_pools
+        # 五星统计：按从者展示（概率模型显示来源概率与期望）。
+        cells = source_html
     elif model.get("year_pools"):
         cells = year_pools
     elif model.get("mode") == "all":
@@ -3875,16 +4021,16 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             model_version_text = f"概率模型 {esc(prob_model_version)}{suffix}"
         else:
             model_version_text = "概率模型"
-        acc_clause = (f'右上「模型置信度 {year_accuracy * 100:.0f}%」为各卡池归属期望份额的加权值，'
+        acc_clause = (f'右上「模型置信度 {year_accuracy * 100:.0f}%」为各从者最高来源概率按本年期望加权；'
                       if year_accuracy is not None else '')
         model_note_html = (
             '<div class="modelnote"><b>模型说明</b>：本卡使用'
             f'{model_version_text}，固定输入为当前五星库存、首次获得时间、卡池抽数与'
             '开放窗口；普通/限定池按 1% 五星基础率（UP 合计 0.8%、歪 0.2%；多 UP '
-            '平分 UP 部分；福袋按当期名单）用概率分配卡池与年份。年度总数是推算结果，'
-            '不是输入；不使用年度重建/年度配额数据。按该池抽数×单抽概率出现概率'
-            '低于 5% 的归属回落到该年「未定」。角标带「推定」的卡为低置信推断'
-            '（池归属期望份额 &lt; 50%）；'
+            '平分 UP 部分；福袋按当期名单）计算每名从者的候选来源/年度分布。'
+            '持有数量是观测整数；按本年期望列出从者，来源显示各池/年度概率，'
+            '低概率仍按低概率显示，不做阈值截断。年度总数是输出，不是输入；'
+            '不使用年度重建/年度配额数据。顶部汇总为期望值；'
             + acc_clause
             + '不是单池中奖率，结果仅供参考。</div>')
     html = TEMPLATE.read_text(encoding="utf-8")
@@ -3937,6 +4083,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             (("概率重建 · 模型置信度 "
               f'{year_accuracy * 100:.0f}%')
              if year_accuracy is not None else "概率重建")
+            + (" · 按本年期望排序" if model.get("year_servants") is not None else "")
             if historical else
             (f'{len(model["grid_year"])} 骑（仅当前持有）'
              if model.get("mode") == "all"
@@ -3993,7 +4140,9 @@ async def get_card_png(model: dict, quality: str = "std") -> bytes | None:
     # 全部记录卡（上百骑五星平铺）hd PNG 到 4~5MB，base64 有截断风险 → 同分辨率 WebP
     if quality == "hd" and model.get("mode") == "all" and len(model.get("grid_year") or []) >= 80:
         quality = "std"
-    up_rows = year_up_investment(model) if str(model.get("mode") or "year") != "all" else []
+    up_rows = ([] if model.get("_history_model")
+               else (year_up_investment(model)
+                     if str(model.get("mode") or "year") != "all" else []))
     html = card_html(model, up_rows=up_rows)
     key = hashlib.sha1((html + quality).encode("utf-8")).hexdigest()[:12]
     d = store.file("cards")
@@ -4011,6 +4160,15 @@ async def get_card_png(model: dict, quality: str = "std") -> bytes | None:
         for _c in _e.get("cards") or []:
             if _c.get("face") and _c.get("face_url"):
                 mapping[_c["face"]] = _c["face_url"]
+    for _c in model.get("year_servants") or []:
+        try:
+            _sid = int(_c.get("svt_id") or 0)
+        except (TypeError, ValueError):
+            _sid = 0
+        _f = _c.get("face") or (f"face_{_sid}.png" if _sid else "")
+        if _f and _sid:
+            mapping.setdefault(_f,
+                               f"https://static.atlasacademy.io/JP/Faces/f_{_sid}0.png")
     for p in model["pools"]:
         for f in p["faces"]:
             mapping[f["face"]] = f["face_url"]
