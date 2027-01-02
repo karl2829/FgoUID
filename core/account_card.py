@@ -3250,6 +3250,9 @@ def _year_servants_html(model: dict, esc) -> str:
         entries = sorted(agg.values(), key=lambda x: (-x["total"], x["name"]))
         if not entries:
             return ""
+        all_entries = entries
+        entries = all_entries[:50]
+        rest_rows = all_entries[50:]
         parts = []
         for row in entries:
             by_src: dict[tuple[str, str], int] = {}
@@ -3272,10 +3275,18 @@ def _year_servants_html(model: dict, esc) -> str:
                 f'<span class="ysname">{esc(row["name"])}</span>'
                 f'<span class="yscnt">本年 ×{row["total"]}</span></div>'
                 f'<div class="ysprobs">{"".join(pills)}</div></div></div>')
+        if rest_rows:
+            rest_n = len(rest_rows)
+            rest_total = sum(int(x.get("total") or 0) for x in rest_rows)
+            parts.append(
+                f'<div class="ysrest">其余 {rest_n} 名从者 · 本年持有 {rest_total} 骑</div>')
         return '<div class="yservants">' + "".join(parts) + '</div>'
 
     if not entries:
         return ""
+    all_entries = entries
+    entries = all_entries[:50]
+    rest_rows = all_entries[50:]
     parts = []
     for row in entries:
         total = int(row.get("total") or 0)
@@ -3308,6 +3319,11 @@ def _year_servants_html(model: dict, esc) -> str:
             f'<span class="yscnt">持有 ×{total}</span>'
             f'<span class="ysexp">本年期望 {exp} · {p}</span></div>'
             f'<div class="ysprobs">{"".join(pills)}</div></div></div>')
+    if rest_rows:
+        rest_n = len(rest_rows)
+        rest_exp = sum(float(x.get("expected") or 0.0) for x in rest_rows)
+        parts.append(
+            f'<div class="ysrest">其余 {rest_n} 名从者 · 本年期望合计 {rest_exp:.1f} 骑</div>')
     return '<div class="yservants">' + "".join(parts) + '</div>'
 
 
@@ -4029,7 +4045,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             '开放窗口；普通/限定池按 1% 五星基础率（UP 合计 0.8%、歪 0.2%；多 UP '
             '平分 UP 部分；福袋按当期名单）计算每名从者的候选来源/年度分布。'
             '持有数量是观测整数；按本年期望列出从者，来源显示各池/年度概率，'
-            '低概率仍按低概率显示，不做阈值截断。年度总数是输出，不是输入；'
+            '低概率仍按低概率显示，不做阈值截断；从者行最多展示 50 名，其余以期望合计列在底部。年度总数是输出，不是输入；'
             '不使用年度重建/年度配额数据。顶部汇总为期望值；'
             + acc_clause
             + '不是单池中奖率，结果仅供参考。</div>')
@@ -4182,8 +4198,12 @@ async def get_card_png(model: dict, quality: str = "std") -> bytes | None:
     local_q = PKG / "assets" / "cls_unknown.png"
     if local_q.is_file():
         images["../assets/cls_unknown.png"] = local_q.read_bytes()
-    png = await render.render_png(html, TEMPLATE.parent, quality=quality,
-                                  extra_images=images, bleed=40, margin=8)
+    try:
+        png = await render.render_png(html, TEMPLATE.parent, quality=quality,
+                                      extra_images=images, bleed=40, margin=8)
+    except Exception:
+        # 超长图片等渲染失败时退回文字，不能让命令完全无响应。
+        return None
     try:
         path.write_bytes(png)
         for stale in d.glob("acct_*.img"):

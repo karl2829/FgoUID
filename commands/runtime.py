@@ -2622,7 +2622,10 @@ async def _send_summon_card(bot: Bot, ev: Event, mode: str = "year",
         if model.get("_historical_rebuild"):
             return await bot.send(_historical_year_text(model, year))
         return await bot.send(_summon_text(model, mode))
-    png = await get_card_png(model, quality_of(ev))
+    try:
+        png = await get_card_png(model, quality_of(ev))
+    except Exception:
+        png = None
     if png:
         return await bot.send(MessageSegment.image(png))
     if model.get("_historical_rebuild"):
