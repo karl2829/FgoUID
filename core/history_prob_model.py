@@ -380,6 +380,9 @@ def build_history_output(base_model, data, want: int, meta: dict, *,
     for k in ("unknown", "up", "off", "normal", "bag", "self", "total",
               "bag_times"):
         st.setdefault(k, 0)
+    # 与精确年模型同口径：UP 命中率 = UP / (UP + 歪)。
+    st["draws"] = int(st["up"] + st["off"])
+    st["rate"] = (st["up"] / st["draws"] * 100.0) if st["draws"] else 0.0
 
     year_pool_draws = [
         {"gid": int(e["gid"]), "name": str(e.get("name") or ""),

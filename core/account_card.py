@@ -3794,6 +3794,13 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
         def _b(keys: str, n: int) -> str:
             return f'{_TAG_SPAN.get(keys, "")} {n}'
 
+        # 历史模型早期输出未写 rate；显示层从 up/off 同口径兜底，不能落到 0%。
+        rate_val = st.get("rate")
+        if rate_val is None:
+            denom = int(st.get("up") or 0) + int(st.get("off") or 0)
+            rate_val = (int(st.get("up") or 0) / denom * 100.0) if denom else 0.0
+        else:
+            rate_val = float(rate_val)
         year_sum = (
             '<div class="ysum"><span class="tot">总计</span>'
             f'<b>{st["total"]}</b> 骑'
@@ -3805,7 +3812,7 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             f'<span class="sep"></span>{_b("self", st.get("self", 0))}'
             f'<span class="sep"></span><span class="rate">'
             + ("UP 推定命中率 " if history_model else "UP 命中率 ")
-            + f'{st.get("rate", 0):.1f}%</span>'
+            + f'{rate_val:.1f}%</span>'
             + '</div>')
     rebuild_unlocated_html = ""
     detail_status_html = ""

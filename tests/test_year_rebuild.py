@@ -991,6 +991,10 @@ def test_historical_year_model_uses_rebuild_summary_without_fake_draws(monkeypat
     assert "历史重建" in html and "模型置信度" in html
     assert "模型说明" in html and "概率模型 v1（第一版）" in html
     assert "1% 五星基础率" in html
+    assert "UP 推定命中率 33.3%" in html
+    # 旧历史模型没有 rate 字段时，显示层按 up/(up+off) 兜底，不能显示成 0%。
+    hm["year_stat"].pop("rate", None)
+    assert "UP 推定命中率 33.3%" in card_html(hm, up_rows=[])
     assert "五星统计" in html
     assert "太公望" not in html and "阿喀琉斯" not in html
     assert '<div class="ysitem ystotal">' not in html

@@ -30,6 +30,8 @@ def test_probabilistic_output_closes_and_handles_reward():
     assert out["year_stat"]["total"] == 6
     assert out["year_stat"]["up"] == 5
     assert out["year_stat"]["self"] == 1
+    assert out["year_stat"]["draws"] == 5
+    assert out["year_stat"]["rate"] == 100.0
     p = next(g for g in out["year_pools"] if g["gid"] == 1)
     assert [(c["name"], c["count"], c["src"]) for c in p["cards"]] == [
         ("甲", 5, "up")]
