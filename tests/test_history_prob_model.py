@@ -329,28 +329,35 @@ def test_year_servant_view_renders_probabilities_without_unknown():
         starts={}, categories={10: "期间限定"}, nums={1: 100},
         copies={10: {"count": 3, "first_ts": start + 60}})
     html = _year_servants_html(out, _html.escape)
-    assert 'class="yservants"' in html
-    assert '甲' in html and '持有 ×3' in html
-    assert '本年期望 3' in html and '100%' in html
-    assert '测试限定' in html and '未定' not in html
+    assert 'class="ysgrid"' in html and 'class="yscard"' in html
+    assert '甲' in html and '×3' in html
+    assert '推定UP' in html and '未定' not in html
 
 
-def test_year_servant_view_caps_rows_and_summarizes_remainder():
+def test_year_servant_view_only_uses_target_year_sources():
     import html as _html
 
     from core.account_card import _year_servants_html
 
-    entries = [
-        {"svt_id": i, "name": f"从者{i}", "face": f"face_{i}.png",
-         "total": 1, "expected": 1.0 / (i + 1), "prob": 1.0,
-         "sources": [{"name": "池", "source": "up", "year": 2025,
-                      "gid": 1, "expected": 1.0, "prob": 1.0,
-                      "fixed": False}]}
-        for i in range(60)
-    ]
-    model = {"_history_model": True, "year_servants": entries}
+    def _ent(name, expected, src, year, fixed=False):
+        return {"svt_id": 1, "name": name, "face": "face_1.png", "total": 2,
+                "expected": expected, "prob": 0.5,
+                "sources": [{"name": f"{year}池", "source": src, "year": year,
+                             "gid": 1, "expected": expected, "prob": 0.5,
+                             "fixed": fixed}]}
+
+    model = {"_history_model": True, "year": 2026, "year_servants": [
+        # 本年来源是常驻，另一个来源属于 2025；卡片只能出现 2026 的来源标签。
+        _ent("甲", 1.0, "normal", 2026),
+        _ent("乙", 1.0, "up", 2026),
+        _ent("丙", 0.4, "up", 2025),
+    ]}
+    model["year_servants"][0]["sources"].append(
+        {"name": "2025池", "source": "up", "year": 2025, "gid": 2,
+         "expected": 0.5, "prob": 0.5, "fixed": False})
     html = _year_servants_html(model, _html.escape)
-    assert html.count('class="ysrow"') == 50
-    assert 'class="ysrest"' in html
-    assert '其余 10 名从者' in html
-    assert '本年期望合计' in html
+    assert 'class="ysgrid"' in html
+    assert '甲' in html and '推定常驻' in html
+    assert '乙' in html and '推定UP' in html
+    assert '2025池' not in html and '2025' not in html
+    assert '丙' not in html
