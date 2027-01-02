@@ -32,11 +32,13 @@ def test_probabilistic_output_closes_and_handles_reward():
     assert out["year_stat"]["self"] == 1
     assert out["year_stat"]["draws"] == 5
     assert out["year_stat"]["rate"] == 100.0
-    p = next(g for g in out["year_pools"] if g["gid"] == 1)
-    assert [(c["name"], c["count"], c["src"]) for c in p["cards"]] == [
-        ("甲", 5, "up")]
-    assert any(g["name"] == "通关报酬" and g["kind"] == "赠送"
-               for g in out["year_pools"])
+    by_sid = {e["svt_id"]: e for e in out["servant_probs"]}
+    assert by_sid[10]["total"] == 5
+    assert by_sid[10]["sources"][0]["source"] == "up"
+    assert abs(by_sid[10]["sources"][0]["prob"] - 1.0) < 1e-9
+    assert by_sid[20]["total"] == 1
+    assert abs(sum(x["prob"] for x in by_sid[20]["sources"]) - 1.0) < 1e-9
+    assert out["year_pools"] == []
 
 
 def _self_select_sidecar(sid, years=(), unlocated=1):
@@ -49,8 +51,20 @@ def _self_select_sidecar(sid, years=(), unlocated=1):
 
 
 def _pick_cards(out):
-    return [c for g in out.get("year_pools") or []
-            for c in g.get("cards") or [] if c.get("src") == "pick"]
+    out_cards = []
+    for ent in out.get("servant_probs") or []:
+        for src in ent.get("sources") or []:
+            if (src.get("fixed") and src.get("source") in ("pick", "self")
+                    and int(src.get("year") or 0) == int(out.get("year") or 0)):
+                out_cards.append({
+                    "svt_id": ent.get("svt_id"),
+                    "name": ent.get("name"),
+                    "count": int(round(float(src.get("expected") or 0))),
+                    "ts": int(src.get("ts") or 0),
+                    "src": src.get("source"),
+                    "year": int(src.get("year") or 0),
+                })
+    return out_cards
 
 
 def test_self_select_requires_first_acquisition_inside_exchange_window():
@@ -142,9 +156,10 @@ def test_bag_times_counts_purchases_and_bag_double_supplement_is_kept():
         all_pools=[bag, big], starts={}, categories={100: "期间限定"},
         nums={9001: 11, 9002: 300},
         copies={100: {"count": 2, "first_ts": ts + 1}}, rb=side)
-    bag_cards = [c for g in out["year_pools"] for c in g["cards"]
-                 if c["src"] == "bag"]
-    assert sum(int(c["count"]) for c in bag_cards) == 2
+    ent = out["servant_probs"][0]
+    assert ent["total"] == 2
+    assert any(x.get("source") == "bag" and x.get("fixed") for x in ent["sources"])
+    assert abs(sum(x["prob"] for x in ent["sources"]) - 1.0) < 1e-9
     assert out["year_stat"]["bag_times"] == 1
 
     out2 = build_history_output(
@@ -170,8 +185,7 @@ def test_self_select_not_inferred_when_featured_pool_was_drawn_in_window():
         nums={9501: 300},
         copies={sid: {"count": 1, "first_ts": win["start"] + 60}}, rb={})
     assert _pick_cards(out) == []
-    assert any(c.get("src") == "up" for g in out["year_pools"]
-               for c in g.get("cards") or [])
+    assert any(x.get("source") == "up" for x in out["servant_probs"][0]["sources"])
 
 
 def test_fixed_gift_base_copy_closes_gift_servant_without_fake_draw():
@@ -231,13 +245,14 @@ def test_probability_confidence_tracks_expected_share_and_marks_inference():
         all_pools=pools, starts={}, categories={10: "期间限定"},
         nums={1: 100, 2: 300},
         copies={10: {"count": 5, "first_ts": first}})
-    assert out["_probability_model_version"] == "v3"
-    cards = [c for g in out["year_pools"] for c in g.get("cards") or []
-             if c.get("est") is not None]
-    assert cards and all(c["est"] for c in cards)
-    assert min(float(c.get("conf") or 0) for c in cards) < 0.5
-    assert max(float(c.get("conf") or 0) for c in cards) <= 0.95
-    assert out["_accuracy"] < 0.72
+    assert out["_probability_model_version"] == "v4"
+    ent = out["servant_probs"][0]
+    assert ent["total"] == 5
+    assert abs(ent["confidence"] - 0.75) < 1e-6
+    assert abs(out["_accuracy"] - 0.75) < 1e-6
+    assert all(0.0 <= x["prob"] <= 1.0 for x in ent["sources"])
+    assert abs(sum(x["prob"] for x in ent["sources"]) - 1.0) < 1e-9
+    assert out["year_pools"] == []
 
 
 def test_sidecar_known_annual_counts_are_not_hard_probability_inputs():
@@ -262,16 +277,16 @@ def test_sidecar_known_annual_counts_are_not_hard_probability_inputs():
         {}, side, 2027, {}, five_names={10: "甲"}, all_pools=pools,
         starts={}, categories={10: "期间限定"}, nums={1: 1000, 2: 10},
         copies={10: {"count": 2, "first_ts": start1 + 60}}, rb=side)
-    c25 = [c for g in out25["year_pools"] for c in g.get("cards") or []]
-    c27 = [c for g in out27["year_pools"] for c in g.get("cards") or []]
-    # 概率上两张都去 1000 抽池，不因侧车 known2027 被硬拆走。
-    assert sum(int(c["count"]) for c in c25 if c.get("svt_id") == 10) == 2
-    assert not c27
+    y25 = {int(x["year"]): float(x["prob"]) for x in out25["servant_probs"][0]["years"]}
+    y27 = {int(x["year"]): float(x["prob"]) for x in out27["servant_probs"][0]["years"]}
+    # known 年度不参与硬约束：2027 池抽数很小，但仍保留一个正概率尾项。
+    assert y25.get(2025, 0.0) > 0.95
+    assert 0.0 < y27.get(2027, 0.0) < 0.05
     assert "_probability_known_year_moves" not in out25
     assert "_probability_known_year_unmet" not in out25
 
 
-def test_low_probability_unconfirmed_allocations_fall_back_to_unlocated():
+def test_probability_output_keeps_distribution_without_unknown_or_threshold():
     start = _ts(2025, 6, 1)
     pool = {"id": 1, "name": "17 抽池", "gacha_type": "stone",
             "featured": {10}, "available": set(),
@@ -286,20 +301,35 @@ def test_low_probability_unconfirmed_allocations_fall_back_to_unlocated():
             starts={}, categories={10: "期间限定"}, nums={1: 17},
             copies=copies, rb=side)
 
-    # 17 抽出现 2 张 UP 的概率 <5%，超出的未确认归属落未定；侧车 known
-    # 年度数量不再是概率硬约束，不能用来保护/拆分池归属。
-    out = _out(1)
-    cards = [c for g in out["year_pools"] for c in g.get("cards") or []]
-    pool_cards = [c for g in out["year_pools"] if g.get("gid") == 1
-                  for c in g.get("cards") or []]
-    assert sum(int(c["count"]) for c in pool_cards) == 1
-    assert sum(int(c["count"]) for c in cards if c.get("src") == "unknown") == 1
-    assert out["_probability_plausibility_filtered"] == 1
-    assert out["_target_total"] == out["_allocated_total"] == 2
+    for known in (1, 2):
+        out = _out(known)
+        entry = out["servant_probs"][0]
+        assert entry["total"] == 2
+        assert abs(sum(x["prob"] for x in entry["sources"]) - 1.0) < 1e-9
+        assert all(x["source"] != "unknown" and x["name"] != "未定"
+                   for x in entry["sources"])
+        assert out["year_servants"]
+        assert abs(out["year_stat"]["total"] - 2.0) < 1e-9
+        assert out["year_stat"].get("unknown", 0) == 0
+        assert out["year_pools"] == []
+        assert "_probability_plausibility_filtered" not in out
 
-    out_known = _out(2)
-    pool_cards = [c for g in out_known["year_pools"] if g.get("gid") == 1
-                  for c in g.get("cards") or []]
-    assert sum(int(c["count"]) for c in pool_cards) == 1
-    assert out_known["_probability_plausibility_filtered"] == 1
-    assert out_known["year_stat"]["unknown"] == 1
+
+def test_year_servant_view_renders_probabilities_without_unknown():
+    import html as _html
+
+    from core.account_card import _year_servants_html
+
+    start = _ts(2025, 6, 1)
+    pool = {"id": 1, "name": "测试限定", "gacha_type": "stone",
+            "featured": {10}, "available": set(),
+            "started_at": start, "ended_at": start + 86400}
+    out = build_history_output(
+        {}, {}, 2025, {}, five_names={10: "甲"}, all_pools=[pool],
+        starts={}, categories={10: "期间限定"}, nums={1: 100},
+        copies={10: {"count": 3, "first_ts": start + 60}})
+    html = _year_servants_html(out, _html.escape)
+    assert 'class="yservants"' in html
+    assert '甲' in html and '持有 ×3' in html
+    assert '本年期望 3' in html and '100%' in html
+    assert '测试限定' in html and '未定' not in html
