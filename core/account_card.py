@@ -3529,13 +3529,13 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                                 "gift": "赠送"}.get(src, "推定")
                         cls = {"bag": "bag", "pick": "self", "self": "self",
                                "gift": "self"}.get(src, "normal")
-                        label = f"推定{base}"
+                        label = base
                         items.append("".join(
                             '<div class="ysitem">'
                             f'<div class="ysimg"><img src="../assets/face_{sid}.png">'
                             f'<span class="yssrc {cls}">{esc(label)}</span>'
                             '<span class="yscount ysctop">×1</span>'
-                            f'<span class="ysprob">{esc(_pct_text(prob))}</span>'
+                            f'<span class="ysprob">概率{esc(_pct_text(prob))}</span>'
                             '</div></div>' for _ in range(n)))
                     else:
                         items.append('<div class="ysitem">'
@@ -3583,20 +3583,18 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                 label, cls = "常驻", "normal"
             is_est = bool(card.get("est"))
             prob = float(card.get("prob") if card.get("prob") is not None else 1.0)
-            if is_est:
-                label = f"推定{label}"
-                if prob < 0.5:
-                    cls += " low"
+            if is_est and prob < 0.5:
+                cls += " low"
             n = max(1, int(card.get("count") or 1))
             # 推定副本按单张显示，避免 ×N 让概率指向不清；固定副本继续叠放。
-            # 左上放“推定+来源”，右上放数量，右下单独放概率，避免 72px 头像上互相遮挡。
+            # 左上只放来源，右上数量，右下写「概率N%」，避免 72px 头像上互相遮挡。
             if is_est:
                 return "".join(
                     '<div class="ysitem">'
                     f'<div class="ysimg"><img src="../assets/face_{sid}.png">'
                     f'<span class="yssrc {cls}">{esc(label)}</span>'
                     '<span class="yscount ysctop">×1</span>'
-                    f'<span class="ysprob">{esc(_pct_text(prob))}</span>'
+                    f'<span class="ysprob">概率{esc(_pct_text(prob))}</span>'
                     '</div></div>' for _ in range(n))
             return ('<div class="ysitem">'
                     f'<div class="ysimg"><img src="../assets/face_{sid}.png">'
@@ -3945,11 +3943,10 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                       if year_accuracy is not None else '')
         model_note_html = (
             '<div class="modelnote"><b>模型说明</b>：本卡使用'
-            f'{model_version_text}。模型内部按固定输入（当前五星库存、首次获得时间、卡池抽数/开放窗口、1% 基础率）计算每名从者的来源概率；本卡沿用定稿展示，把每池数量作为模型点估计取整，池归属/来源角标标「推定」，概率分布明细不铺到卡面。'
-            '年度总数是模型输出，不是输入；不使用年度重建/年度配额数据。'
-            '角标「推定」后的百分比为该副本来自当前来源的条件概率（固定副本不显示概率）；'
+            f'{model_version_text}。模型依据当前五星库存、首次获得时间、卡池抽数与开放窗口，按 1% 五星基础率计算各从者的年份/来源概率；卡面数量与年度总数均为取整后的模型估计。'
+            '右下角「概率N%」表示该副本来自当前来源的条件概率（先扣除已确定副本；无概率标签的来源为固定来源），不是单池中奖率。'
             + acc_clause
-            + '不是单池中奖率，结果仅供参考。</div>')
+            + '结果仅供参考。</div>')
     html = TEMPLATE.read_text(encoding="utf-8")
     for key, val in {
         "NAME": player_identity.name_html(model["name"]),
