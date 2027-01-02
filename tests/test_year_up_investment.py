@@ -505,7 +505,7 @@ def test_bag_estimated_cards_show_probability_self_fixed_does_not():
     m["_historical_rebuild"] = True
     m["_history_model"] = True
     m["year_pools"] = [
-        {"kind": "福袋", "gid": 9001, "name": "福袋A", "draws": 22, "ts": 1,
+        {"kind": "福袋", "gid": 9001, "name": "福袋召唤2026（红·四骑士·A宝具【贰】）", "draws": 22, "ts": 1,
          "cards": [{
              "svt_id": 201, "name": "袋A", "count": 2,
              "face": "face_201.png", "ts": 1, "src": "bag", "from": "coll",
@@ -527,7 +527,8 @@ def test_bag_estimated_cards_show_probability_self_fixed_does_not():
     html = card_html(m, up_rows=[])
     assert html.count('class="yssrc bag">福袋</span>') == 2
     assert html.count('class="ysprob">概率40%</span>') == 2
-    assert '福袋A' in html
+    assert '2026福袋·红四骑士A贰' in html
+    assert '福袋召唤2026（红·四骑士·A宝具【贰】）' not in html
     assert '赠送 / 自选' in html
     # 2026 赠送所罗门与自选共用「全世界1亿下载突破纪念」活动名。
     assert '全世界1亿下载突破纪念' in html
