@@ -1,8 +1,8 @@
 # 0021. 历史卡池归属改为固定事实的概率重建
 
-- 状态：accepted（已切换默认，旧实现可用环境变量回退）
-- 日期：2027-01-01
-- 相关：`docs/modules/gacha-history.md`、`core/history_prob_model.py`、`core/history_context.py`、`core/gacha_facts.py`
+- 状态：accepted（当前 v4，唯一实现，无环境变量回退）
+- 日期：2027-01-01（2027-01-02 更新）
+- 相关：[历史概率模型实现与路线](../PROBABILITY-MODEL.md)、`docs/modules/gacha-history.md`、`core/history_prob_model.py`、`core/history_context.py`、`core/gacha_facts.py`
 
 ## 背景
 
@@ -55,10 +55,10 @@
 - 先对每个从者的副本计算各池的期望计数；
 - 再按行和列约束做整数化，保持每池总数贴近期望；
 - 对首次获得时间、保底、福袋、自选/赠送逐条后验检查；
-- 第一阶段原型与固定事实适配已落地：`core/history_probability.py`、`core/history_facts.py`；暂不接生产显示，先做影子对比和概率审计。
+- 第一阶段原型与固定事实适配已落地：`core/history_probability.py`、`core/history_facts.py`；后续已接入生产显示（当前实现见 v4 和 [历史概率模型](../PROBABILITY-MODEL.md)）。
 - 影子审计发现：部分旧卡池（尤其 2016–2019）缺少 `featured/available`，会导致首获无法落在当时开放池；接入前必须补齐这些固定事实，不能靠年度配额兜底。
 - 过渡期处理：缺 UP 名单时不使用年度配额；显式开启先验时，按该池抽数的 1% 五星率在「首次获得时间不晚于池结束时间的持有五星」上均匀分布，并记录 `unobserved_up_fallback` 审计计数。这是缺数据先验，不是官方名单；正式上线前仍应补齐旧池数据。
-- 输出适配：`core/history_prob_model.py` 把全局分配转成旧年度模型 schema，已默认接入 `history_model`；`FGOUID_PROB_HISTORY=0` 可回退旧实现。排除教程池；通关报酬等非抽卡分类、侧车赠送/自选作为固定赠送来源；福袋与 330 抽保底进入硬约束。年度总副本数不再是输入。
+- 输出适配：`core/history_prob_model.py` 把全局分配转成旧年度模型 schema，已默认接入 `history_model`；后续实现已移除 `FGOUID_PROB_HISTORY=0` 回退。排除教程池；通关报酬等非抽卡分类、`gacha_facts`/`year_pick` 的固定赠送/自选作为固定来源；福袋与 330 抽保底进入硬约束。年度总副本数不再是输入。
 
 ## 影响
 
@@ -80,14 +80,14 @@
 - `core/year_rebuild.py`、`core/history_year.py` 及年度重建侧车（`data/FGOUID/year_rebuild/`）已移除，不再后台生成、读取或作为输入。
 - 旧侧车中只有可验证的固定事件（`pick/self/bag`）迁移到 `core/gacha_facts.py` 的极小事实层；`up/normal` 补充、`known/inferred/assigned_pool/unlocated`、年度总数等年度重建产出全部丢弃。
 - 固定赠送从者（`year_pick.gift_servants`）按配置与玩家库存补足，不依赖旧侧车 supplement。
-- 历史年度卡改为按需直接调用 `core/history_prob_model.py`，模型版本 v3；不再有 `FGOUID_PROB_HISTORY=0` 的旧引擎回退。
+- 历史实现：模型版本曾为 v3；当前为 v4，已移除 `FGOUID_PROB_HISTORY=0` 旧引擎回退。
 
 
 ## 实现补充（2027-01-02，v4）
 
-- 输出层改为概率/期望：`servant_probs` 给出每名从者的来源/年度概率分布，`year_servants` 给出本年期望>0 的从者及概率；`year_pools` 不再作为概率年卡输出。
+- 输出层保留概率/期望：`servant_probs` 给出每名从者的来源/年度概率分布，`year_servants` 给出本年期望>0 的从者及概率；同时输出 `year_pools`/`year_stat` 作为定稿展示层的点估计，点估计不反向约束概率模型。
 - 年卡默认展示沿用已定稿的来源/卡池分组、来源条与年度 UP 投入布局；模型内部保留概率/期望，展示层把模型映射为每池点估计取整。概率卡显示该副本来自当前来源的条件概率：左上只标来源（UP/福袋等），右下「概率N%」；概率副本按单张显示，固定副本保留叠放且不显示概率。自选在模型中是硬推断事件，没有概率分布，不显示概率。模型说明只保留用户需要知道的计算依据、点估计口径、概率与模型置信度含义、结果仅供参考，不展开年度重建/年度配额等内部实现。
 - 展示层改变不改变模型口径；概率输出字段 `servant_probs`/`year_servants` 仍保留。
-- 精确年度模型仍按实际记录聚合到从者；概率年卡不显示依赖逐池确定归属的 UP 投入榜。
-
+- 定稿展示仍包含年度 UP 投入等由展示点估计生成的区域；这些数值不是模型概率，不能作为概率推断的输入。
 - 当前/上一年度已保存的完整年卡（`userprofile.load` / `load_prev`）作为精确观测传入概率推理；其中的抽卡来源副本固定到年份/池并先从库存扣除，福袋保底需求相应扣减。
+- 当前实现、输入证据、已知限制与提升准确度的路线见 [历史概率模型](../PROBABILITY-MODEL.md)。

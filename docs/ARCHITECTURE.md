@@ -2,7 +2,7 @@
 
 > 文档体系入口。新会话按这个顺序读：
 > **本页 → [`GLOSSARY.md`](GLOSSARY.md) → [`modules/README.md`](modules/README.md) → 目标模块文档**。
-> 最后核对：2026-12-28。
+> 最后核对：2027-01-02。
 
 ## 0. 文档地图
 
@@ -15,6 +15,7 @@
 | `modules/<模块>.md` | 单个模块的需求与实现 | 改该模块前必读 |
 | [`adr/`](adr/README.md) | 架构决策记录（不可逆/反复争论的）| 想推翻旧设计前 |
 | [`DATA-RULES.md`](DATA-RULES.md) | 账号数据口径（实测结论）| 动数字前 |
+| [`PROBABILITY-MODEL.md`](PROBABILITY-MODEL.md) | 历史概率模型 v4 的实现、验证与提升路线 | 改历史年度/概率模型前 |
 | [`DATA-SOURCES.md`](DATA-SOURCES.md) | 每个数字/每张图的来源 | 接数据源前 |
 | [`FEATURES.md`](FEATURES.md) | 旧版指令总表（逐步拆进模块文档）| 查历史实现 |
 | [`CARD-STYLE.md`](CARD-STYLE.md) | 卡片视觉规范 | 改模板/样式前 |

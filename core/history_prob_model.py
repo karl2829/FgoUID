@@ -1,7 +1,7 @@
 """用固定事实+概率分配构造与 ``history_model`` 兼容的输出。
 
-这是新引擎的适配层：全局分配只调用一次，再把请求年份的分配组装成旧卡片
-需要的结构。当前默认启用；设置 ``FGOUID_PROB_HISTORY=0`` 可回退旧实现做对照。
+当前唯一实现（模型版本 v4）；不再有年度重建或环境变量回退。
+实现说明、输入证据与提升路线见 ``docs/PROBABILITY-MODEL.md``。
 """
 from __future__ import annotations
 
