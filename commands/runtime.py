@@ -2842,7 +2842,7 @@ def _historical_year_text(model: dict, year) -> str:
                      if acc is not None else "")
         lines.append(
             f"模型：{ver_text}按普通/限定池约 1% 五星基础率、UP/歪/常驻资格、"
-            "开放时间与累计抽数对未明来源五星做概率分配"
+            "开放时间与累计抽数对未明来源五星做概率分配；未确认且低概率的池归属回落未定"
             f"{conf_text}（各池归属期望份额加权，不是单池中奖率）；"
             "低置信推断仅供参考。")
         lines.append("历史重建：总抽数来自历史卡池累计，五星与来源为推定；可用 fgo全部抽卡记录 查看历史五星。")

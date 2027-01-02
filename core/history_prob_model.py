@@ -15,7 +15,7 @@ from .history_facts import build_fact_events, event_source, fixed_copies
 from .history_probability import infer_allocations
 from .gacha_types import KIND_BAG, KIND_NORMAL
 
-PROB_MODEL_VERSION = "v1"
+PROB_MODEL_VERSION = "v2"
 
 
 def _first_year(ts: int, starts: dict) -> int:
@@ -290,9 +290,6 @@ def build_history_output(base_model, data, want: int, meta: dict, *,
     pool_year = {}
     for e in events:
         pool_year[int(e["gid"])] = _first_year(int(e.get("start") or 0), starts)
-    # 每个从者的概率分配置信度 = 该池的期望份额（不是统一的 0.72）。
-    # 旧池/低抽数池分配到的“估算副本”会因此显示较低的置信度，避免把概率最优的
-    # 整数分摊误读成确定来源；精确/侧车硬事实仍用各自固定置信度。
     expected_map = result.get("expected") or {}
     expected_total: dict[int, float] = defaultdict(float)
     for (_sid, _gid), _val in expected_map.items():
@@ -300,8 +297,197 @@ def build_history_output(base_model, data, want: int, meta: dict, *,
             expected_total[int(_sid)] += max(0.0, float(_val or 0.0))
         except (TypeError, ValueError):
             continue
+    # 侧车 known 是已确认的年度数量（来自精确年模型/逐抽/首获），不能因为
+    # 新概率引擎忘了它而把 2027 的副本挪回 2021 的小抽数池。先按 known
+    # 年度下限补齐；当前年份没有可按卡池的事件时，落成该年度的“未定”行。
+    known_moves = 0
+    known_unmet = 0
+    known_required: dict[tuple[int, int], int] = {}
+    known_unknown: dict[tuple[int, int], int] = defaultdict(int)
+    allocations = result.get("allocations") or {}
+    hard_year: dict[int, dict[int, int]] = defaultdict(lambda: defaultdict(int))
+    for r in hard_rows:
+        try:
+            hard_year[int(r["sid"])][int(r["year"])] += int(r["count"] or 0)
+        except (TypeError, ValueError, KeyError):
+            continue
+    used_gid: dict[int, int] = defaultdict(int)
+    for (_sid, _gid), _n in allocations.items():
+        used_gid[int(_gid)] += max(0, int(_n or 0))
+    required_gids = {int(r.get("gid") or 0) for r in (required or [])
+                     if isinstance(r, dict) and int(r.get("gid") or 0)}
+
+    def _pool_weight(e: dict, sid: int) -> float:
+        try:
+            return float((e.get("rates") or {}).get(sid) or 0.0) * int(e.get("draws") or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    known_sources = (info.get("servants") if isinstance(info, dict) else {}) or {}
+    for sid_s, srv in known_sources.items():
+        if not isinstance(srv, dict):
+            continue
+        try:
+            sid = int(sid_s)
+        except (TypeError, ValueError):
+            continue
+        if int((copies.get(sid) or {}).get("count") or 0) <= 0:
+            continue
+        known_years: dict[int, int] = {}
+        for y_s, n_s in (srv.get("known") or {}).items():
+            try:
+                yy, nn = int(y_s), int(n_s or 0)
+            except (TypeError, ValueError):
+                continue
+            if yy and nn > 0:
+                known_years[yy] = nn
+        if not known_years:
+            continue
+        required: dict[int, int] = {}
+        for yy, nn in known_years.items():
+            extra = max(0, nn - int(hard_year.get(sid, {}).get(yy, 0)))
+            if extra:
+                required[yy] = extra
+        total_gacha = sum(max(0, int(n or 0)) for (s, _g), n in allocations.items()
+                          if int(s) == sid)
+        if not required or sum(required.values()) > total_gacha:
+            if sum(required.values()) > total_gacha:
+                known_unmet += sum(required.values()) - total_gacha
+            continue
+        for _yy, _nn in required.items():
+            known_required[(sid, _yy)] = int(_nn)
+
+        def _year_alloc(y: int) -> int:
+            return sum(max(0, int(n or 0)) for (s, g), n in allocations.items()
+                       if int(s) == sid and int(pool_year.get(int(g), 0)) == y)
+
+        for yy in sorted(required):
+            need = required[yy] - _year_alloc(yy)
+            while need > 0:
+                donors = []
+                for (s, g), n in list(allocations.items()):
+                    if int(s) != sid or int(n or 0) <= 0:
+                        continue
+                    gy = int(pool_year.get(int(g), 0))
+                    if gy == yy or int(g) in required_gids:
+                        continue
+                    # 不拿走另一个 known 年度刚补足的最低份额。
+                    if _year_alloc(gy) <= int(required.get(gy, 0)):
+                        continue
+                    donors.append((float(expected_map.get((sid, int(g)), 0.0)),
+                                   int(n), int(g)))
+                if not donors:
+                    # 允许从任何非目标年度挪一张，保证已知年度优先。
+                    donors = [(float(expected_map.get((sid, int(g)), 0.0)),
+                               int(n), int(g))
+                              for (s, g), n in allocations.items()
+                              if int(s) == sid and int(n or 0) > 0
+                              and int(pool_year.get(int(g), 0)) != yy
+                              and int(g) not in required_gids]
+                if not donors:
+                    known_unmet += 1
+                    break
+                _, _, donor_gid = min(donors, key=lambda x: (x[0], x[1], x[2]))
+                targets = []
+                for e in events:
+                    gid = int(e["gid"])
+                    if int(pool_year.get(gid, 0)) != yy:
+                        continue
+                    w = _pool_weight(e, sid)
+                    if w <= 0:
+                        continue
+                    cap = int(e.get("max_cards") or e.get("draws") or 0)
+                    if used_gid.get(gid, 0) >= cap:
+                        continue
+                    targets.append((w, gid))
+                allocations[(sid, donor_gid)] = int(allocations.get((sid, donor_gid), 0)) - 1
+                used_gid[donor_gid] = max(0, used_gid.get(donor_gid, 0) - 1)
+                known_moves += 1
+                if not targets:
+                    known_unknown[(sid, yy)] += 1
+                    need -= 1
+                    continue
+                _w, target_gid = max(targets, key=lambda x: (x[0], -x[1]))
+                allocations[(sid, target_gid)] = int(allocations.get((sid, target_gid), 0)) + 1
+                used_gid[target_gid] = used_gid.get(target_gid, 0) + 1
+                need -= 1
+    # 低概率保护：对“未确认年度”的池归属，若按该池实际抽数和单抽概率，
+    # 出现当前数量的概率低于 5%，不再把它硬塞在小抽数池里（17 抽双黄、1 抽
+    # UP 这类“不像 1%”的推断会进入同年未定）。已知年度 confirmed 的份额优先
+    # 保留，不被这条规则误删。
+    plaus_filtered = 0
+    plaus_threshold = 0.05
+    protected: dict[tuple[int, int], int] = defaultdict(int)
+
+    def _plausible_count(lam: float, cap: int) -> int:
+        if lam <= 0 or cap <= 0:
+            return 0
+        # 最大 k <= cap 使 P(Poisson(lam) >= k) >= threshold。
+        term = math.exp(-lam)
+        cdf = term
+        best = 0
+        for k in range(1, cap + 1):
+            if 1.0 - cdf >= plaus_threshold:
+                best = k
+            else:
+                break
+            term *= lam / k
+            cdf += term
+        return best
+
+    by_sid_year: dict[tuple[int, int], list[tuple[int, int, int]]] = defaultdict(list)
+    for (_sid, _gid), _n in allocations.items():
+        if int(_n or 0) > 0:
+            by_sid_year[(int(_sid), int(pool_year.get(int(_gid), 0)))].append(
+                (int(_sid), int(_gid), int(_n)))
+    for (_sid, _yy), _cells in by_sid_year.items():
+        need = int(known_required.get((_sid, _yy), 0))
+        if need <= 0:
+            continue
+        ordered = sorted(
+            _cells,
+            key=lambda c: (
+                float((by_gid.get(c[1]) or {}).get("rates", {}).get(_sid) or 0.0)
+                * int((by_gid.get(c[1]) or {}).get("draws") or 0),
+                c[2], -c[1]),
+            reverse=True)
+        for _s, _g, _n in ordered:
+            if need <= 0:
+                break
+            take = min(need, _n)
+            protected[(_s, _g)] += take
+            need -= take
+    for (_sid, _gid), _n in list(allocations.items()):
+        _n = int(_n or 0)
+        if _n <= 0:
+            continue
+        _e = by_gid.get(int(_gid))
+        if not _e:
+            continue
+        if (int(_gid) in required_gids or _e.get("kind") == KIND_BAG
+                or "福袋" in str(_e.get("name") or "")):
+            continue
+        _p = 0.0
+        try:
+            _p = float((_e.get("rates") or {}).get(int(_sid)) or 0.0)
+        except (TypeError, ValueError):
+            _p = 0.0
+        _draws = int(_e.get("draws") or 0)
+        if _p <= 0 or _draws <= 0:
+            continue
+        _keep = min(_n, max(protected.get((int(_sid), int(_gid)), 0),
+                            _plausible_count(_p * _draws, _n)))
+        if _keep < _n:
+            allocations[(int(_sid), int(_gid))] = _keep
+            known_unknown[(int(_sid), int(pool_year.get(int(_gid), 0)))] += _n - _keep
+            plaus_filtered += _n - _keep
+    # 每个从者的概率分配置信度 = 该池的期望份额（不是统一的 0.72）。
+    # 旧池/低抽数池分配到的“估算副本”会因此显示较低的置信度，避免把概率最优的
+    # 整数分摊误读成确定来源；精确/侧车硬事实仍用各自固定置信度。
     rows = list(hard_rows)
     for (sid, gid), count in result["allocations"].items():
+        if int(count or 0) <= 0:
+            continue
         e = by_gid.get(int(gid))
         if not e:
             continue
@@ -325,6 +511,15 @@ def build_history_output(base_model, data, want: int, meta: dict, *,
             "gid": gid_int, "name": str(e.get("name") or ""),
             "kind": str(e.get("kind") or ""), "source": src,
             "count": int(count), "conf": conf, "est": True, "ts": ts,
+        })
+    for (sid, yy), n in sorted(known_unknown.items()):
+        if n <= 0:
+            continue
+        rows.append({
+            "sid": int(sid), "year": int(yy), "gid": 0, "name": "未定",
+            "kind": "未定", "source": "unknown", "count": int(n),
+            "conf": 0.2, "est": False,
+            "ts": int((copies.get(int(sid)) or {}).get("first_ts") or 0),
         })
     total_snapshot = sum(int((v or {}).get("count") or 0)
                          for v in copies.values())
@@ -439,6 +634,9 @@ def build_history_output(base_model, data, want: int, meta: dict, *,
         "_probability_required_repairs": int(result.get("required_repairs") or 0),
         "_probability_required_unmet": result.get("required_unmet") or [],
         "_probability_first_fallback": result.get("first_fallback") or [],
+        "_probability_known_year_moves": int(known_moves),
+        "_probability_known_year_unmet": int(known_unmet),
+        "_probability_plausibility_filtered": int(plaus_filtered),
         "_probability_model_version": PROB_MODEL_VERSION,
     })
     out.pop("last_five", None)

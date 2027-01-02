@@ -188,3 +188,43 @@ def test_daily_ce_only_pool_is_known_empty_not_missing_up():
     assert result["audit"].get("pools_missing_up_lists", 0) == 0
     assert event_source(event, 10, {10: "期间限定"}) == "unknown"
     assert event_source(event, 20, {20: "常驻"}) == "off"
+
+
+def test_normal_and_limited_rates_sum_to_one_percent_with_dual_split():
+    from core.history_facts import _normal_rates
+
+    five = {10: "A", 11: "B", 20: "C", 21: "D", 30: "E"}
+    cats = {10: "期间限定", 11: "期间限定", 20: "常驻", 21: "常驻",
+            30: "剧情限定"}
+    dual = {"id": 901, "name": "双 UP", "gacha_type": "stone",
+            "featured": {10, 11}, "available": set()}
+    rates = _normal_rates(dual, five, cats)
+    assert abs(rates[10] - 0.004) < 1e-12
+    assert abs(rates[11] - 0.004) < 1e-12
+    assert abs(rates[20] - 0.001) < 1e-12
+    assert abs(rates[21] - 0.001) < 1e-12
+    assert 30 not in rates
+    assert abs(sum(rates.values()) - 0.01) < 1e-12
+
+    # 单 UP 是 0.8%，常驻总歪 0.2%（排除已作为 UP 的常驻），合计仍 1%。
+    single = {"id": 902, "name": "单 UP", "gacha_type": "stone",
+              "featured": {20}, "available": set()}
+    rates = _normal_rates(single, five, cats)
+    assert abs(rates[20] - 0.008) < 1e-12
+    assert abs(rates[21] - 0.002) < 1e-12
+    assert 20 not in [s for s, r in rates.items() if s != 20 and r]
+    assert abs(sum(rates.values()) - 0.01) < 1e-12
+
+    # 剧情/常驻池总五星 1%，标准+剧情限定都计入分母（旧版只有 1.2857%）。
+    story = {"id": 903, "name": "剧情召唤", "gacha_type": "stone",
+             "featured": set(), "available": set()}
+    rates = _normal_rates(story, five, cats)
+    assert set(rates) == {20, 21, 30}
+    assert abs(sum(rates.values()) - 0.01) < 1e-12
+
+    # 特殊池 available 是全部可获得五星，总五星仍 1%。
+    special = {"id": 904, "name": "特殊池", "gacha_type": "stone",
+               "featured": set(), "available": {10, 20}}
+    rates = _normal_rates(special, five, cats)
+    assert set(rates) == {10, 20}
+    assert abs(sum(rates.values()) - 0.01) < 1e-12

@@ -231,10 +231,73 @@ def test_probability_confidence_tracks_expected_share_and_marks_inference():
         all_pools=pools, starts={}, categories={10: "期间限定"},
         nums={1: 100, 2: 300},
         copies={10: {"count": 5, "first_ts": first}})
-    assert out["_probability_model_version"] == "v1"
+    assert out["_probability_model_version"] == "v2"
     cards = [c for g in out["year_pools"] for c in g.get("cards") or []
              if c.get("est") is not None]
     assert cards and all(c["est"] for c in cards)
     assert min(float(c.get("conf") or 0) for c in cards) < 0.5
     assert max(float(c.get("conf") or 0) for c in cards) <= 0.95
     assert out["_accuracy"] < 0.72
+
+
+def test_known_year_constraints_do_not_pull_future_copies_into_old_pool():
+    start1 = _ts(2025, 6, 1)
+    start2 = _ts(2027, 1, 1)
+    pools = [
+        {"id": 1, "name": "2025 池", "gacha_type": "stone",
+         "featured": {10}, "available": set(),
+         "started_at": start1, "ended_at": _ts(2025, 7, 1)},
+        {"id": 2, "name": "2027 池", "gacha_type": "stone",
+         "featured": {10}, "available": set(),
+         "started_at": start2, "ended_at": _ts(2027, 2, 1)},
+    ]
+    side = {"supplement": [],
+            "servants": {"10": {"known": {"2025": 1, "2027": 1}}}}
+    out25 = build_history_output(
+        {}, side, 2025, {}, five_names={10: "甲"}, all_pools=pools,
+        starts={}, categories={10: "期间限定"}, nums={1: 1000, 2: 10},
+        copies={10: {"count": 2, "first_ts": start1 + 60}}, rb=side)
+    out27 = build_history_output(
+        {}, side, 2027, {}, five_names={10: "甲"}, all_pools=pools,
+        starts={}, categories={10: "期间限定"}, nums={1: 1000, 2: 10},
+        copies={10: {"count": 2, "first_ts": start1 + 60}}, rb=side)
+    c25 = [c for g in out25["year_pools"] for c in g.get("cards") or []]
+    c27 = [c for g in out27["year_pools"] for c in g.get("cards") or []]
+    assert sum(int(c["count"]) for c in c25 if c.get("svt_id") == 10) == 1
+    assert sum(int(c["count"]) for c in c27 if c.get("svt_id") == 10) == 1
+    assert out25["_probability_known_year_unmet"] == 0
+    assert out25["_probability_known_year_moves"] >= 1
+
+
+def test_low_probability_unconfirmed_allocations_fall_back_to_unlocated():
+    start = _ts(2025, 6, 1)
+    pool = {"id": 1, "name": "17 抽池", "gacha_type": "stone",
+            "featured": {10}, "available": set(),
+            "started_at": start, "ended_at": _ts(2025, 7, 1)}
+    copies = {10: {"count": 2, "first_ts": start + 60}}
+
+    def _out(known):
+        side = {"supplement": [],
+                "servants": {"10": {"known": {"2025": known}}}}
+        return build_history_output(
+            {}, side, 2025, {}, five_names={10: "甲"}, all_pools=[pool],
+            starts={}, categories={10: "期间限定"}, nums={1: 17},
+            copies=copies, rb=side)
+
+    # 1 张已确认 + 1 张推定：17 抽出现 2 张 UP 的概率 <5%，未确认那张落未定。
+    out = _out(1)
+    cards = [c for g in out["year_pools"] for c in g.get("cards") or []]
+    pool_cards = [c for g in out["year_pools"] if g.get("gid") == 1
+                  for c in g.get("cards") or []]
+    assert sum(int(c["count"]) for c in pool_cards) == 1
+    assert sum(int(c["count"]) for c in cards if c.get("src") == "unknown") == 1
+    assert out["_probability_plausibility_filtered"] == 1
+    assert out["_target_total"] == out["_allocated_total"] == 2
+
+    # 2 张是已知年度 confirmed：不因低概率被删，保留 2 张（仍是低概率但来源有据）。
+    out_known = _out(2)
+    pool_cards = [c for g in out_known["year_pools"] if g.get("gid") == 1
+                  for c in g.get("cards") or []]
+    assert sum(int(c["count"]) for c in pool_cards) == 2
+    assert out_known["_probability_plausibility_filtered"] == 0
+    assert out_known["year_stat"]["unknown"] == 0

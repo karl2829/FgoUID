@@ -989,7 +989,7 @@ def test_historical_year_model_uses_rebuild_summary_without_fake_draws(monkeypat
     assert sum(max(1, int(c.get("count") or 1))
                for g in hm["year_pools"] for c in g.get("cards") or []) == 3
     assert "历史重建" in html and "模型置信度" in html
-    assert "模型说明" in html and "概率模型 v1（第一版）" in html
+    assert "模型说明" in html and "概率模型 v2" in html
     assert "1% 五星基础率" in html
     assert "UP 推定命中率 33.3%" in html
     # 旧历史模型没有 rate 字段时，显示层按 up/(up+off) 兜底，不能显示成 0%。

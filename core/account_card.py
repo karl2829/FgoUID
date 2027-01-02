@@ -3808,6 +3808,8 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
             f'<span class="sep"></span>{_b("off", st.get("off", 0))}'
             + (f'<span class="sep"></span>{_b("normal", st.get("normal", 0))}'
                if st.get("normal") else "")
+            + (f'<span class="sep"></span>{_b("unknown", st.get("unknown", 0))}'
+               if st.get("unknown") else "")
             + f'<span class="sep"></span>{_b("bag", st.get("bag_times", st.get("bag", 0)))}<s>次</s>'
             f'<span class="sep"></span>{_b("self", st.get("self", 0))}'
             f'<span class="sep"></span><span class="rate">'
@@ -3961,8 +3963,10 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                       if year_accuracy is not None else '')
         model_note_html = (
             '<div class="modelnote"><b>模型说明</b>：本卡使用'
-            f'{model_version_text}，按普通/限定池约 1% 五星基础率（福袋按当期名单）、'
-            'UP/歪/常驻资格、开放时间与累计抽数，对未明来源的五星做概率分配。'
+            f'{model_version_text}，普通/限定池按 1% 五星基础率（UP 合计 0.8%、'
+            '歪 0.2%；多 UP 平分 UP 部分；福袋按当期名单）、开放时间与累计抽数，'
+            '对未明来源的五星做概率分配。已知年度（快照/记录）优先；'
+            '未确认且按该池抽数×单抽概率出现概率低于 5% 的归属回落到该年「未定」。'
             '角标带「推定」的卡为低置信推断（池归属期望份额 &lt; 50%）；'
             + acc_clause
             + '不是单池中奖率，结果仅供参考。</div>')
