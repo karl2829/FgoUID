@@ -493,3 +493,34 @@ def test_estimated_cards_show_conditional_probability_and_split_stacks():
     assert '>UP</span>' in html
     assert '×2' in html
     assert '×1' in html
+
+
+def test_bag_estimated_cards_show_probability_self_fixed_does_not():
+    from core.account_card import card_html, card_model
+
+    m = card_model(_rep(), {}, "year")
+    m["year"] = 2026
+    m["mode"] = "year"
+    m["_historical_rebuild"] = True
+    m["_history_model"] = True
+    m["year_pools"] = [
+        {"kind": "福袋", "gid": 9001, "name": "福袋A", "draws": 22, "ts": 1,
+         "cards": [{
+             "svt_id": 201, "name": "袋A", "count": 2,
+             "face": "face_201.png", "ts": 1, "src": "bag", "from": "coll",
+             "est": True, "conf": 0.4,
+         }]},
+        {"kind": "自选", "gid": 0, "name": "自选", "draws": 0, "ts": 2,
+         "cards": [{
+             "svt_id": 202, "name": "自选B", "count": 1,
+             "face": "face_202.png", "ts": 2, "src": "self", "from": "coll",
+             "est": False, "conf": 0.85,
+         }]},
+    ]
+    html = card_html(m, up_rows=[])
+    assert html.count('推定福袋</span>') == 2
+    assert html.count('class="ysprob">40%</span>') == 2
+    assert '赠送 / 自选' in html
+    assert '推定自选' not in html
+    # 自选是模型硬推断，不伪造概率；只有福袋两处概率标签。
+    assert html.count('class="ysprob"') == 2

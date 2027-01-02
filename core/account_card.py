@@ -3342,9 +3342,17 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                     "first_ts": 0, "has_up": False, "has_off": False,
                     "has_normal": False, "has_unknown": False,
                     "low_est": bool(est) and float(conf) < low_conf_limit,
-                    "source_pool_draws": {},
+                    "source_pool_draws": {}, "parts": {},
                 }
             row["count"] += int(count)
+            parts = row.setdefault("parts", {})
+            pk = (bool(est), round(float(conf), 4) if bool(est) else 1.0)
+            part = parts.get(pk)
+            if part is None:
+                part = parts[pk] = {"count": 0, "ts": 0, "src": str(src or "")}
+            part["count"] += int(count)
+            if ts and (not part["ts"] or ts < part["ts"]):
+                part["ts"] = int(ts)
             if ts and (not row["first_ts"] or ts < row["first_ts"]):
                 row["first_ts"] = int(ts)
             if name and (not row["name"] or row["name"] == str(sid)):
@@ -3509,6 +3517,32 @@ def card_html(model: dict, up_rows: list[dict] | None = None) -> str:
                         '</div>'
                         f'<div class="ysdraw">{draw_text}</div>'
                         '</div>')
+            parts = row.get("parts") or {}
+            if parts and not show_draws:
+                items = []
+                for (is_est, prob), part in sorted(
+                        parts.items(), key=lambda kv: (kv[0][0], -kv[0][1])):
+                    n = max(1, int(part.get("count") or 1))
+                    if is_est:
+                        src = str(part.get("src") or "")
+                        base = {"bag": "福袋", "pick": "自选", "self": "自选",
+                                "gift": "赠送"}.get(src, "推定")
+                        cls = {"bag": "bag", "pick": "self", "self": "self",
+                               "gift": "self"}.get(src, "normal")
+                        label = f"推定{base}"
+                        items.append("".join(
+                            '<div class="ysitem">'
+                            f'<div class="ysimg"><img src="../assets/face_{sid}.png">'
+                            f'<span class="yssrc {cls}">{esc(label)}</span>'
+                            '<span class="yscount ysctop">×1</span>'
+                            f'<span class="ysprob">{esc(_pct_text(prob))}</span>'
+                            '</div></div>' for _ in range(n)))
+                    else:
+                        items.append('<div class="ysitem">'
+                                     f'<div class="ysimg"><img src="../assets/face_{sid}.png">'
+                                     f'<span class="yscount ysctop">×{n}</span>'
+                                     '</div></div>')
+                return "".join(items)
             out = ('<div class="ysitem">'
                    f'<div class="ysimg"><img src="../assets/face_{sid}.png">'
                    f'<span class="yscount ysctop">×{int(row.get("count") or 1)}</span>')
