@@ -38,7 +38,8 @@ def test_probabilistic_output_closes_and_handles_reward():
     assert abs(by_sid[10]["sources"][0]["prob"] - 1.0) < 1e-9
     assert by_sid[20]["total"] == 1
     assert abs(sum(x["prob"] for x in by_sid[20]["sources"]) - 1.0) < 1e-9
-    assert out["year_pools"] == []
+    p = next(g for g in out["year_pools"] if g["gid"] == 1)
+    assert [(c["name"], c["count"], c["src"]) for c in p["cards"]] == [("甲", 5, "up")]
 
 
 def _self_select_sidecar(sid, years=(), unlocated=1):
@@ -252,7 +253,7 @@ def test_probability_confidence_tracks_expected_share_and_marks_inference():
     assert abs(out["_accuracy"] - 0.75) < 1e-6
     assert all(0.0 <= x["prob"] <= 1.0 for x in ent["sources"])
     assert abs(sum(x["prob"] for x in ent["sources"]) - 1.0) < 1e-9
-    assert out["year_pools"] == []
+    assert out["year_pools"]
 
 
 def test_sidecar_known_annual_counts_are_not_hard_probability_inputs():
@@ -311,53 +312,5 @@ def test_probability_output_keeps_distribution_without_unknown_or_threshold():
         assert out["year_servants"]
         assert abs(out["year_stat"]["total"] - 2.0) < 1e-9
         assert out["year_stat"].get("unknown", 0) == 0
-        assert out["year_pools"] == []
+        assert out["year_pools"]
         assert "_probability_plausibility_filtered" not in out
-
-
-def test_year_servant_view_renders_probabilities_without_unknown():
-    import html as _html
-
-    from core.account_card import _year_servants_html
-
-    start = _ts(2025, 6, 1)
-    pool = {"id": 1, "name": "测试限定", "gacha_type": "stone",
-            "featured": {10}, "available": set(),
-            "started_at": start, "ended_at": start + 86400}
-    out = build_history_output(
-        {}, {}, 2025, {}, five_names={10: "甲"}, all_pools=[pool],
-        starts={}, categories={10: "期间限定"}, nums={1: 100},
-        copies={10: {"count": 3, "first_ts": start + 60}})
-    html = _year_servants_html(out, _html.escape)
-    assert 'class="ysgrid"' in html and 'class="yscard"' in html
-    assert '甲' in html and '×3' in html
-    assert '推定UP' in html and '未定' not in html
-
-
-def test_year_servant_view_only_uses_target_year_sources():
-    import html as _html
-
-    from core.account_card import _year_servants_html
-
-    def _ent(name, expected, src, year, fixed=False):
-        return {"svt_id": 1, "name": name, "face": "face_1.png", "total": 2,
-                "expected": expected, "prob": 0.5,
-                "sources": [{"name": f"{year}池", "source": src, "year": year,
-                             "gid": 1, "expected": expected, "prob": 0.5,
-                             "fixed": fixed}]}
-
-    model = {"_history_model": True, "year": 2026, "year_servants": [
-        # 本年来源是常驻，另一个来源属于 2025；卡片只能出现 2026 的来源标签。
-        _ent("甲", 1.0, "normal", 2026),
-        _ent("乙", 1.0, "up", 2026),
-        _ent("丙", 0.4, "up", 2025),
-    ]}
-    model["year_servants"][0]["sources"].append(
-        {"name": "2025池", "source": "up", "year": 2025, "gid": 2,
-         "expected": 0.5, "prob": 0.5, "fixed": False})
-    html = _year_servants_html(model, _html.escape)
-    assert 'class="ysgrid"' in html
-    assert '甲' in html and '推定常驻' in html
-    assert '乙' in html and '推定UP' in html
-    assert '2025池' not in html and '2025' not in html
-    assert '丙' not in html

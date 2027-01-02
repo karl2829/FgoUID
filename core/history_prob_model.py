@@ -463,26 +463,18 @@ def build_history_output(base_model, data, want: int, meta: dict, *,
     yp.sort(key=lambda g: (-int(g.get("ts") or 0),
                            str(g.get("name") or "")))
 
-    # 年度数据汇总：期望口径（与按从者展示同源），不是整数归属。
-    st = defaultdict(float)
-    for ent in year_servants:
-        st["total"] += float(ent.get("expected") or 0.0)
-        for x in ent.get("sources") or []:
-            if int(x.get("year") or 0) != int(want):
-                continue
-            val = float(x.get("expected") or 0.0)
-            src = str(x.get("source") or "")
-            if src in ("gift", "pick", "self"):
-                st["self"] += val
-            elif src == "bag":
-                st["bag"] += val
-            elif src in ("up", "off", "normal"):
-                st[src] += val
-            elif src == "missing":
-                st["missing"] += val
-            else:
-                st["normal"] += val
-    st = defaultdict(float, st)
+    # 年度展示统计：沿用定稿展示的点估计口径；模型概率分布仍保留在
+    # servant_probs/year_servants 中供内部使用。这里不改变模型概率。
+    st = defaultdict(int)
+    for r in year_rows:
+        n = int(r["count"])
+        st["total"] += n
+        if r["source"] in ("up", "off", "normal", "bag"):
+            st[r["source"]] += n
+        elif r["source"] in ("gift", "pick", "self"):
+            st["self"] += n
+        else:
+            st["unknown"] += n
     bags = [e for e in events if pool_year.get(int(e["gid"])) == int(want)
             and (e.get("kind") == KIND_BAG or "福袋" in str(e.get("name") or ""))]
     # 福袋次数按「11 抽一次购买」累计，而不是按卡池个数；同池多袋不能只算 1 次。
@@ -524,7 +516,7 @@ def build_history_output(base_model, data, want: int, meta: dict, *,
     out = copy.deepcopy(base_model) if isinstance(base_model, dict) else {}
     out.update({
         "year": int(want), "title_year": str(want), "mode": "year",
-        "year_pools": [], "year_pool_draws": year_pool_draws,
+        "year_pools": yp, "year_pool_draws": year_pool_draws,
         "monthly_draws": {k: v for k, v in monthly.items()
                           if k.startswith(f"{int(want):04d}-")},
         "year_stat": dict(st), "grid_year": [],
